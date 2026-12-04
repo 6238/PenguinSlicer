@@ -1271,3 +1271,21 @@ T10.3. The relay's shape tests read the as-built examples through `service_fakes
 (was `as_of_pr9`), which adds the final report's `printer_fault` and `last_print`'s
 `stopped_by` and `printer_fault`. The other way, the reading whole as the plan writes it,
 would make the rule build a reading for a connector that sends none.
+
+**T11.4 (PR-11): the relay hears `print_stop` without listing it, reads a sync's sent ids
+before its snapshot, and ends a stopped print at once.** `abilities.parse` now keeps the names
+in `abilities.HEARD` (`RELAYS` and `print_stop`), so the relay gives a print stop only to a
+connector that lists it while `RELAYS` stays equal to this tree's connector's list, which
+`tests/test_abilities_together.py` holds; `print_stop` joins `RELAYS` with the connector's
+half (T11.3). A sync's `print_stops_sent` and `watching` are read before its snapshot, so a
+print that ended in the same report, or after a restart of the relay, ends stopped by the user
+who asked; and once the stop was sent, a print the printer shows no more ends stopped at
+once, not after the two minutes of `delivery.print_vanished`, since whether the H2S ends a
+stopped print `FAILED` or `IDLE` is not seen. A print stop is not given while the connector
+watches a print other than the watch it names, the relay's own half of "never a second
+print". The minute and the thirty seconds are settings (`print_stop_lapse_s`,
+`printer_not_stopped_s`). The page's `stopped_by` and `print_stop` carry `you`, decided at
+each answer from the record's user key, a stream's included. The other ways: listing
+`print_stop` in `RELAYS` now would break the joined abilities test until T11.3; reading the
+sent ids after the snapshot would end such a print `delivery.print_failed`; waiting for the
+vanish rule would leave a stopped print looking "no news" for two minutes.

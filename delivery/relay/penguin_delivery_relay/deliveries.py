@@ -214,6 +214,10 @@ class Delivery:
         self.seen = pr.Seen()
         #: The printer's codes at its last report while this job printed, for the log.
         self.printer_codes = ()
+        #: `{"kind": "user", "user_key", "name"}` once the connector said it told the printer
+        #: to stop this print (the relay's print stop, PR-11): from then on a print that ends
+        #: other than finished, or that the printer no longer shows, ends stopped by that user.
+        self.print_stop_by = None
         #: When the job last had fresh word (not stale), for OUTCOME_UNKNOWN_AFTER_SECONDS.
         self.fresh_at = now
         self.report = None
@@ -419,6 +423,15 @@ class Delivery:
         if not self.printer_has_it(snapshot):
             # Another file, no file, or the printer idle with ours still named: the print
             # is not under way. Counted only while the printer reports.
+            if self.print_stop_by is not None:
+                # The printer was told to stop it and shows it no more: stopped by that
+                # user, at once (whether the H2S ends a stopped print FAILED or IDLE is
+                # believed, not seen).
+                self.extras.pop('printer_fault', None)
+                self.extras.pop('at_the_printer', None)
+                self.extras['stopped_by'] = self.print_stop_by
+                self._change(now, state=CANCELLED)
+                return
             if self.not_seen_since is None:
                 self.not_seen_since = now
             elif now - self.not_seen_since >= self.vanish_after_s:
@@ -464,7 +477,7 @@ class Delivery:
             was_waiting = self.stage == 'waiting_for_person'
             self.extras.pop('printer_fault', None)
             self.extras.pop('at_the_printer', None)
-            end = ending(state == 'finished', fault, was_waiting)
+            end = ending(state == 'finished', fault, was_waiting, self.print_stop_by)
             if end.state == DONE:
                 self.extras.update(extras)
                 self._change(now, state=DONE, stage_fraction=1.0)

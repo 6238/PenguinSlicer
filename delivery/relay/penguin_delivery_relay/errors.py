@@ -100,16 +100,30 @@ CODES = {
         'Wait for the printer to show the print, or look at the printer\'s screen.', False,
         'starting'),
     'delivery.already_finished': Code(
-        'This print has already ended, so there is nothing to cancel or stop following.',
+        'This print has already ended, so there is nothing to cancel, stop or stop '
+        'following.',
         'Look at the print\'s last report to see how it ended.', False),
+    # -- the print stop (PR-11) ------------------------------------------------------------
+    'delivery.nothing_printing': Code(
+        'Nothing is printing now, so there is nothing to stop.',
+        'Look at the printer\'s status at the top of the panel.', False),
+    'delivery.print_stop_unavailable': Code(
+        'This printer connector cannot stop a print from here.',
+        'Stop the print at the printer\'s screen. Starting the printer connector again '
+        'brings it up to date, so that later prints can be stopped from here.', False),
+    'delivery.print_stop_lapsed': Code(
+        'The print could not be stopped from here.',
+        'Stop it at the printer\'s screen.', True),
+    'delivery.printer_did_not_stop': Code(
+        'The printer did not stop.',
+        'Stop the print at the printer\'s screen.', True),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',
         'Stop the print on the printer\'s own screen if it should not go on.', False,
         'printing'),
     'delivery.not_started': Code(
-        'This print has not been started on the printer yet, so there is nothing to stop '
-        'following.',
+        'This print has not been started on the printer yet, so it can still be cancelled.',
         'Cancel the print instead if it should not go ahead.', False, None, 'cancel'),
     'delivery.start_without_instance': Code(
         'The computer the printer connector runs on asked to start a print without naming '
@@ -251,10 +265,11 @@ FALLBACK = 'delivery.job_failed'
 _COMPILED = tuple((code, re.compile(pattern)) for code, pattern in RULES)
 
 #: What to do at the printer while a print waits for a person: the relay's one fixed
-#: sentence (contracts/wizard-front-server.md, `at_the_printer`). The sentence that offers
-#: Stop print joins it once a print can be stopped from PenguinSlicer.
+#: sentence (contracts/wizard-front-server.md, `at_the_printer`), with the sentence that offers
+#: Stop print when the print's `stop_offered` is true.
 AT_THE_PRINTER = ("Fix the error showing on the printer's screen, then resume the print from "
                   "the printer's screen.")
+AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + ' To stop the print instead, press Stop print.'
 
 
 #: The most characters of evidence an error report's `detail` carries, and of a connector's

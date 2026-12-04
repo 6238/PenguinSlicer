@@ -796,6 +796,17 @@ class PrinterRelay:
             self._transitions.clear()
             self._transitions.extend(kept)
 
+    def print_stop_sent(self, job_id, stopped_by):
+        """The connector told the printer to stop this delivery job's print, for the user in
+        `stopped_by` (`{"kind": "user", "user_key", "name"}`): a print that then ends other
+        than finished ends stopped by that user. Returns whether the job is held."""
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None or delivery.final:
+                return False
+            delivery.print_stop_by = dict(stopped_by)
+            return True
+
     def peek_start(self, code, job_id, instance):
         """What `grant_start` would answer now, changing nothing: 'start' (and whether it
         would be the first yes), 'cancelled', 'refused', 'unknown' or 'no_instance'.

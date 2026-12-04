@@ -690,8 +690,25 @@ starts, otherwise wait for the delivery job to end before sending again. After t
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
 
-Stopping or pausing a running print is not offered. It is done at the printer's screen,
-where the person stopping it can see the printer.
+Stopping or pausing a running print is not offered yet. It is done at the printer's
+screen, where the person stopping it can see the printer.
+
+**Stopping a print from PenguinSlicer: the relay's half is built.** The connector's half,
+the request from the page and the button are not yet, so no user can stop a print from
+here today. When they are, any user of the group may ask to stop the print the printer is
+running, whoever sent it and wherever it was started, once its start has been allowed. The
+relay writes the request down before it answers, with who asked and when, so that a deploy
+or a restart loses nothing. Two users pressing at once make one request. The relay hands the
+request to the connector at each check-in, and only to a connector that says it can act on
+it; the connector tells the printer once, and says so at each check-in after. If the
+connector has not said so within a minute of the asking (it was off, it restarted, or the
+printer did not answer), the page says the print could not be stopped from here and to stop
+it at the printer's screen. If the printer is still printing thirty seconds after it was
+told, the page says the printer did not stop. Either way the user may ask again. A print
+that ends after the printer was told ends as stopped by the user who asked, and the printer
+then reads free; a print that finishes first ends as finished, and the request is dropped.
+Each step is a line in the log with the user. Whether the H2S ends a stopped print in its
+failed state or simply goes idle is not yet seen; both end the print as stopped.
 
 ### What the printer's status documents mean
 

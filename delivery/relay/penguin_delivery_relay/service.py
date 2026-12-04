@@ -47,6 +47,14 @@ from .relay import PrinterRelay, bounded_report, new_job_id, normalize_code
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
 #: A delivery job's id: `j` and eight lowercase hexadecimal digits.
 DELIVERY_ID_RE = re.compile(r'j[0-9a-f]{8}')
+#: The id of one unbroken watch of a print by the connector: `w` and sixteen digits.
+WATCH_ID_RE = re.compile(r'w[0-9a-f]{16}')
+#: A print stop's id: `s` and sixteen lowercase hexadecimal digits.
+PRINT_STOP_ID_RE = re.compile(r's[0-9a-f]{16}')
+#: The states of a print stop that is still on its way: given at each sync.
+LIVE_STOP = frozenset({'asked', 'given', 'sent'})
+#: The most ids of a sync's `print_stops_sent` the relay reads (the connector names one).
+MAX_SENT_IDS = 20
 #: The token's salt, apart from the code as built's (whose tokens carry a pairing code).
 TOKEN_SALT = 'penguinslicer-connector-token'
 #: The most characters of an id a page sent that a line of the log carries.
@@ -146,6 +154,32 @@ def wait_sentence(retry_after):
     return 'Wait a minute, then try again.'
 
 
+def read_watching(value):
+    """A sync's `watching`, `{"id", "job"}`, when it has the contract's form, else None."""
+    if not isinstance(value, dict):
+        return None
+    watch, job = value.get('id'), value.get('job')
+    if not isinstance(watch, str) or not WATCH_ID_RE.fullmatch(watch):
+        return None
+    if job is not None and not (isinstance(job, str) and DELIVERY_ID_RE.fullmatch(job)):
+        return None
+    return {'id': watch, 'job': job}
+
+
+def read_sent_ids(value):
+    """The print stops' ids among the first MAX_SENT_IDS of a sync's `print_stops_sent`."""
+    if not isinstance(value, list):
+        return frozenset()
+    return frozenset(item for item in value[:MAX_SENT_IDS]
+                     if isinstance(item, str) and PRINT_STOP_ID_RE.fullmatch(item))
+
+
+def _stop_user(stop):
+    """A print stop's `stopped_by` for the delivery job's record."""
+    asked_by = stop.get('asked_by') or {}
+    return {'kind': 'user', 'user_key': asked_by.get('user_key'), 'name': asked_by.get('name')}
+
+
 def _without_send_stage(report):
     """A refusal of a send carries no `where`: no delivery job exists, and a send is no
     stage (the contract's example of a busy printer)."""
@@ -243,6 +277,8 @@ class _Heard:
     version: str = 'unknown'
     #: The abilities the connector listed in its last request heard (abilities.py).
     abilities: frozenset = frozenset()
+    #: The print the connector watched at its last sync (`watching`), or None.
+    watching: Optional[dict] = None
 
 
 @dataclass
@@ -270,10 +306,12 @@ class Subscription:
     """A page following one delivery job: `first`, then the listener for each new report;
     `close()` any number of times, from any thread."""
 
-    def __init__(self, relay, delivery_id, listener):
+    def __init__(self, relay, delivery_id, listener, asker=None):
         self._relay = relay
         self.delivery_id = delivery_id
         self._listener = listener
+        #: Who follows it: each report is given as this user reads it (`stopped_by.you`).
+        self._asker = asker
         self._lock = threading.Lock()
         self._last = -1
         self._closed = False
@@ -301,6 +339,8 @@ class Subscription:
             if report is not None:
                 self._last = report['sequence']
             final = report is None or report['state'] in dl.FINAL
+        if report is not None and self._asker is not None:
+            report = self._relay._shown_report(report, self._asker, self.delivery_id)
         self._listener(report)
         if final:
             self.close()
@@ -354,6 +394,9 @@ class Relay:
         #: (group, connector id) -> the events of its held syncs: set to end each wait at once
         #: (a delivery job published for it, its group unpaired, the relay stopping).
         self._holds = {}
+        #: The printers (`(group, connector)`) whose print ended after the connector told the
+        #: printer to stop it, until the printer shows a print again: they read free.
+        self._stopped_here = set()
         self._started_at = None
         self._stopping = threading.Event()
         self._stopped = False
@@ -488,6 +531,11 @@ class Relay:
             self.log('record_removed', group=delivery.group, delivery=delivery.id,
                      why='a day after its delivery job ended')
         self._note_silences(groups, now)
+        for group_id, group in groups:
+            if group.paired is not None and group.paired.get('print_stop') is not None:
+                # A print stop's minute and its thirty seconds, between the syncs and the
+                # status requests that also apply them.
+                self._print_stop_step(group_id)
         for group_id, group in groups:
             paired = group.paired
             if (paired is not None and paired.get('token_collected_at') is None
@@ -708,6 +756,10 @@ class Relay:
                 self._connectors.setdefault(paired['connector'], group_id)
         for delivery in restore:
             self._restore(delivery)
+        stop = paired.get('print_stop') if paired is not None else None
+        if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
+            # The connector said before the restart that it told the printer to stop it.
+            self.engine.print_stop_sent(stop['job'], _stop_user(stop))
         if restore:
             self._settle([d.id for d in restore])
         return group
@@ -1162,11 +1214,38 @@ class Relay:
                 'stage_label': dl.STAGE_LABELS[stage], 'elapsed_s': 0.0,
                 'sequence': int(record.get('sequence') or 0), 'file': record['file']}
 
-    def _delivery_object(self, delivery, report=None):
+    def _delivery_object(self, delivery, asker, report=None):
+        report = report if report is not None else self._report(delivery)
         return {'id': delivery.id, 'slice': delivery.record['slice'],
                 'sent_at': delivery.record['sent_at'],
                 'ended_at': delivery.record.get('ended_at'),
-                'progress': report if report is not None else self._report(delivery)}
+                'progress': self._shown_report(report, asker, delivery.id)}
+
+    def _shown_report(self, report, asker, delivery_id):
+        """A delivery job's progress report as this user is given it: `stopped_by` of a
+        print stop from PenguinSlicer as `{"kind": "user", "name", "you"}`, `you` by user key
+        (the record keeps the user key); while it goes on, the group's print stop that names
+        it, and the sentence at the printer that offers Stop print when the connector can
+        stop a print."""
+        report = dict(report)
+        stopped_by = report.get('stopped_by')
+        if isinstance(stopped_by, dict) and stopped_by.get('kind') == 'user':
+            report['stopped_by'] = {'kind': 'user', 'name': stopped_by.get('name'),
+                                    'you': stopped_by.get('user_key') == asker.user_key}
+        if report.get('state') in dl.FINAL:
+            return report
+        group = self._group(asker.group)
+        with self._lock:
+            paired = group.paired
+            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
+            heard = self._heard.get((asker.group, paired['connector'])) \
+                if paired is not None else None
+            can_stop = heard is not None and 'print_stop' in heard.abilities
+        if self._names(stop, delivery_id):
+            report['print_stop'] = self._print_stop_shown(stop, asker)
+        if report.get('at_the_printer') and can_stop:
+            report['at_the_printer'] = errors.AT_THE_PRINTER_WITH_STOP
+        return report
 
     # -- the printer object --------------------------------------------------------------
 
@@ -1182,6 +1261,8 @@ class Relay:
         connector = paired['connector']
         with self._lock:
             heard = copy.copy(self._heard.get((asker.group, connector)))
+        can_stop = heard is not None and 'print_stop' in heard.abilities
+        stop = paired.get('print_stop') if isinstance(paired.get('print_stop'), dict) else None
         live = self._live(asker.group)
         printer = dict(empty, name=paired['printer_name'],
                        pairing='complete' if paired.get('token_collected_at')
@@ -1192,7 +1273,7 @@ class Relay:
                                  'outdated': self._outdated(heard.abilities)}
         report = self._report(live) if live is not None else None
         if live is not None:
-            printer['current'] = self._current_of_delivery(asker, live, report)
+            printer['current'] = self._current_of_delivery(asker, live, report, can_stop, stop)
         if paired.get('token_collected_at') is None:
             printer['state'] = 'not_heard_from'
             printer['current'] = None
@@ -1238,7 +1319,10 @@ class Relay:
         if main == 'unreachable':
             printer['state'] = 'unreachable'
         elif main in ('running', 'paused'):
-            current = self._current_at_the_printer(snapshot, reading, seen)
+            watching = heard.watching if heard is not None else None
+            current = self._current_at_the_printer(
+                snapshot, reading, seen, watching['id'] if watching else None, can_stop,
+                stop, asker)
             if current['at_the_printer'] is not None:           # waiting for a person
                 printer['state'] = 'waiting_for_person'
             elif reading is not None and reading.stage \
@@ -1247,10 +1331,13 @@ class Relay:
             else:
                 printer['state'] = 'printing'
             printer['current'] = current
-        elif main in ('error', 'idle') and dl.is_stop_sign(
-                reading.fault if reading is not None else pr.fault_from_text(snapshot.get('error'))):
-            # After a stop at the printer's screen the printer is free, as after a print
-            # that finished: its cancelling code is the sign of the stop, not a fault.
+        elif main in ('error', 'idle') and (
+                (asker.group, connector) in self._stopped_here or dl.is_stop_sign(
+                    reading.fault if reading is not None
+                    else pr.fault_from_text(snapshot.get('error')))):
+            # After a stop, at the printer's screen or from PenguinSlicer, the printer is
+            # free, as after a print that finished: a cancelling code is the sign of the
+            # stop, not a fault.
             printer['state'] = 'free'
         elif main == 'error' or (main == 'idle' and reading is not None and reading.serious):
             # A connector that passes on the printer's report says idle whatever stands on
@@ -1274,18 +1361,26 @@ class Relay:
             return None
         return value
 
-    def _current_of_delivery(self, asker, delivery, report):
+    def _current_of_delivery(self, asker, delivery, report, can_stop=False, stop=None):
         record = delivery.record
         you = delivery.sender_key == asker.user_key
         waiting = report.get('stage') == 'waiting_for_person'
         stale = bool(report.get('stale'))
         stages = report.get('printer_stages_seen')
+        # Stop print once the start was allowed, to a connector that can stop a print.
+        allowed = record.get('start_allowed_at') is not None or bool(
+            (self.engine.facts(delivery.id) or {}).get('gate_passed'))
+        offered = bool(can_stop and allowed and report.get('state') not in dl.FINAL)
         return {
             'from_penguinslicer': True,
             'sender': {'name': record['sender'].get('name'), 'you': you},
             'description': record.get('description'),
             'delivery': delivery.id,
             'sent_at': record['sent_at'],
+            'print': delivery.id,
+            'stop_offered': offered,
+            'print_stop': self._print_stop_shown(stop, asker)
+            if self._names(stop, delivery.id) else None,
             'percent': self._figure(report.get('percent')),
             'sent_percent': self._sent_percent(report),
             'layer': self._figure(report.get('layer')),
@@ -1293,7 +1388,7 @@ class Relay:
             'remaining_min': self._figure(report.get('remaining_min')),
             'printer_stages_seen': list(stages) if isinstance(stages, list) else [],
             'printer_fault': report.get('printer_fault') if waiting else None,
-            'at_the_printer': report.get('at_the_printer') if waiting else None,
+            'at_the_printer': self._at_the_printer(offered) if waiting else None,
             'stale': stale,
             'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
             else None,
@@ -1312,11 +1407,18 @@ class Relay:
             return None
         return int(max(0, min(100, sent * 100 // total)))
 
-    def _current_at_the_printer(self, snapshot, reading, seen):
+    def _current_at_the_printer(self, snapshot, reading, seen, watch=None, can_stop=False,
+                                stop=None, asker=None):
         """`current` for a print not sent from PenguinSlicer: from the relay's reading of the
         printer's report and its marks of the print (`seen`); for a connector that passes on
         no report, its figures as it reports them, no stages, and its error as a code
-        alone. The name the printer gives the print is never in it."""
+        alone. The name the printer gives the print is never in it. `watch` is the id of the
+        connector's watch of it, the id a print stop names, or None."""
+        offered = bool(can_stop and watch is not None)
+        shown = None
+        if watch is not None and isinstance(stop, dict) and (
+                stop.get('print') == watch or stop.get('watch') == watch):
+            shown = self._print_stop_shown(stop, asker)
         if reading is not None:
             given = seen is not None and seen.figures_given
             waiting = snapshot.get('state') == 'paused' or reading.waiting
@@ -1341,6 +1443,7 @@ class Relay:
         return {
             'from_penguinslicer': False, 'sender': None, 'description': None,
             'delivery': None, 'sent_at': None,
+            'print': watch, 'stop_offered': offered, 'print_stop': shown,
             'percent': figures['percent'],
             'sent_percent': None,
             'layer': figures['layer'],
@@ -1348,9 +1451,247 @@ class Relay:
             'remaining_min': figures['remaining_min'],
             'printer_stages_seen': stages,
             'printer_fault': fault.as_object() if waiting and fault else None,
-            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
+            'at_the_printer': self._at_the_printer(offered) if waiting else None,
             'stale': False, 'stale_age_s': None,
         }
+
+    @staticmethod
+    def _at_the_printer(offered):
+        """The relay's sentence at the printer, offering Stop print when the print can be
+        stopped from here."""
+        return errors.AT_THE_PRINTER_WITH_STOP if offered else errors.AT_THE_PRINTER
+
+    # -- the print stop ----------------------------------------------------------------------
+
+    @staticmethod
+    def _names(stop, delivery_id):
+        """Does the group's print stop name this delivery job?"""
+        return (isinstance(stop, dict) and delivery_id is not None
+                and (stop.get('print') == delivery_id or stop.get('job') == delivery_id))
+
+    def _print_stop_shown(self, stop, asker):
+        """The page's `print_stop`: its state, who asked (`you` by user key), when, and with
+        `lapsed` or `not_stopped` the error report that says why it did not stop the print."""
+        asked_by = stop.get('asked_by') or {}
+        state = stop.get('state')
+        what = (f'delivery job {stop["job"]}' if stop.get('job')
+                else f'the print watched as {stop.get("watch")}')
+        error = None
+        if state == 'lapsed':
+            given = (f'was given at {stop["given_at"]}' if stop.get('given_at')
+                     else 'was never given to the connector')
+            error = errors.report_for_code(
+                'delivery.print_stop_lapsed',
+                detail=f'print stop {stop.get("id")} of {what} asked at {stop.get("asked_at")} '
+                       f'{given} and was not sent to the printer within '
+                       f'{self.settings.print_stop_lapse_s:g} s')
+        elif state == 'not_stopped':
+            error = errors.report_for_code(
+                'delivery.printer_did_not_stop',
+                detail=f'print stop {stop.get("id")} of {what} was sent to the printer at '
+                       f'{stop.get("sent_at")}; the printer still showed the print '
+                       f'{self.settings.printer_not_stopped_s:g} s later')
+        return {'state': state,
+                'by': {'name': asked_by.get('name'),
+                       'you': asker is not None
+                       and asked_by.get('user_key') == asker.user_key},
+                'asked_at': stop.get('asked_at'), 'error': error}
+
+    def _stop_line(self, event, group_id, connector, stop, **fields):
+        asked_by = stop.get('asked_by') or {}
+        self.log(event, group=group_id, connector=connector, print_stop=stop.get('id'),
+                 print=stop.get('print'), delivery=stop.get('job'), watch=stop.get('watch'),
+                 user_key=asked_by.get('user_key'), user_name=asked_by.get('name'), **fields)
+
+    def _print_stop_verdict(self, group_id, connector, stop, now):
+        """What is due to the group's print stop now: None, `('drop', why, stopped)` when its
+        print has ended (`stopped`: after the connector sent it, so the print was stopped
+        from here), `('lapsed',)` or `('not_stopped',)`."""
+        state = stop.get('state')
+        job = stop.get('job')
+        ended, going = None, False
+        if job is not None:
+            with self._lock:
+                delivery = self._deliveries.get(job)
+            if delivery is None or delivery.group != group_id:
+                ended = 'ended'
+            else:
+                if delivery.ended is None:
+                    facts = self.engine.facts(job)
+                    if facts is not None and facts['final']:
+                        self._settle([job])
+                if delivery.ended is not None:
+                    ended = 'finished' if delivery.ended == 'done' else 'ended'
+                going = ended is None
+        else:
+            snapshot, _received = self.engine.printer_status((group_id, connector))
+            main = (snapshot or {}).get('state')
+            if main in ('running', 'paused'):
+                going = True
+            elif main == 'finished':
+                ended = 'finished'
+            elif main in ('idle', 'error'):
+                ended = 'ended'
+        if ended == 'finished':
+            return ('drop', 'the print finished first', False)
+        if ended == 'ended':
+            return ('drop', 'the print ended', state == 'sent')
+        asked = rec.seconds_of(stop.get('asked_at'))
+        sent = rec.seconds_of(stop.get('sent_at'))
+        if state in ('asked', 'given') and asked is not None \
+                and now - asked >= self.settings.print_stop_lapse_s:
+            return ('lapsed',)
+        if state == 'sent' and going and sent is not None \
+                and now - sent >= self.settings.printer_not_stopped_s:
+            return ('not_stopped',)
+        return None
+
+    def _print_stop_step(self, group_id):
+        """Apply what is due to the group's print stop (its print ended, its minute, its
+        thirty seconds), write it and its line, and return the print stop as it stands
+        after, or None. A store that refuses the write is a `record_write_failed` line, and
+        the next sync, round or status request applies it again."""
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
+            connector = paired['connector'] if paired is not None else None
+        if not isinstance(stop, dict):
+            return None
+        verdict = self._print_stop_verdict(group_id, connector, stop, self.clock.now())
+        if verdict is None:
+            return stop
+        made = []
+
+        def change(record):
+            made.clear()
+            current = record.get('print_stop')
+            if not isinstance(current, dict) or (current.get('id'), current.get('state')) != (
+                    stop.get('id'), stop.get('state')):
+                return None
+            if verdict[0] == 'drop':
+                del record['print_stop']
+            else:
+                current['state'] = verdict[0]
+            made.append(True)
+            return record
+
+        try:
+            written = self._update_paired(group_id, change)
+        except _Abort:
+            return None
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what=f'print stop {verdict[0]}', error=str(error))
+            return stop
+        if made:
+            if verdict[0] == 'drop':
+                if verdict[2]:
+                    with self._lock:
+                        self._stopped_here.add((group_id, connector))
+                self._stop_line('print_stop_dropped', group_id, connector, stop,
+                                why=verdict[1], state=stop.get('state'))
+            else:
+                self._stop_line(f'print_stop_{verdict[0]}', group_id, connector, stop)
+        return written.get('print_stop')
+
+    def print_stop_heard(self, printer, body):
+        """A sync's word on the print stop, read before its snapshot so that a print stop
+        sent is known before an end in the same report: the print the connector watches, and
+        the print stops it says it sent (`print_stops_sent`). An id named again changes
+        nothing. A store that refuses the write is a line, and the next sync names it
+        again; the delivery job learns it at once either way."""
+        watching = read_watching(body.get('watching'))
+        with self._lock:
+            heard = self._heard.setdefault(printer, _Heard())
+            heard.watching = watching
+            if body.get('state') in ('running', 'paused'):
+                self._stopped_here.discard(printer)
+        sent = read_sent_ids(body.get('print_stops_sent'))
+        if not sent:
+            return
+        group_id, connector = printer
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
+        if (not isinstance(stop, dict) or paired.get('connector') != connector
+                or stop.get('id') not in sent
+                or stop.get('state') not in ('asked', 'given', 'lapsed')):
+            return
+        now = self.clock.now()
+        made = []
+
+        def change(record):
+            made.clear()
+            current = record.get('print_stop')
+            if (record.get('connector') != connector or not isinstance(current, dict)
+                    or current.get('id') != stop['id']
+                    or current.get('state') not in ('asked', 'given', 'lapsed')):
+                return None
+            current['state'] = 'sent'
+            current['sent_at'] = rec.stamp(now)
+            made.append(True)
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='print stop sent', error=str(error))
+        if stop.get('job'):
+            self.engine.print_stop_sent(stop['job'], _stop_user(stop))
+        if made:
+            self._stop_line('print_stop_sent', group_id, connector, stop)
+
+    def print_stop_for_sync(self, printer, can_stop):
+        """The sync answer's `print_stop` for this connector, or None: the group's print stop
+        while it is asked, given or sent, to a connector that lists `print_stop`, and never
+        while the connector watches a print other than the one the print stop names. The
+        first giving is written (`given`, `given_at`) and is a line."""
+        group_id, connector = printer
+        stop = self._print_stop_step(group_id)
+        if not isinstance(stop, dict) or stop.get('state') not in LIVE_STOP or not can_stop:
+            return None
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+            heard = self._heard.get(printer)
+            watching = heard.watching if heard is not None else None
+        if paired is None or paired.get('connector') != connector:
+            return None
+        if (stop.get('watch') is not None and watching is not None
+                and watching['id'] != stop['watch']):
+            return None
+        if stop.get('state') == 'asked':
+            now = self.clock.now()
+            made = []
+
+            def change(record):
+                made.clear()
+                current = record.get('print_stop')
+                if not isinstance(current, dict) or current.get('id') != stop['id'] \
+                        or current.get('state') != 'asked':
+                    return None
+                current['state'] = 'given'
+                current['given_at'] = current.get('given_at') or rec.stamp(now)
+                made.append(True)
+                return record
+
+            try:
+                self._update_paired(group_id, change)
+            except _Abort:
+                return None
+            except StoreUnavailable as error:
+                # Given all the same: the connector acts on it once, and the next sync
+                # writes the giving.
+                self.log('record_write_failed', group=group_id, connector=connector,
+                         what='print stop given', error=str(error))
+            if made:
+                self._stop_line('print_stop_given', group_id, connector, stop)
+        return {'id': stop['id'], 'watch': stop.get('watch'), 'job': stop.get('job')}
 
     def _ended_within_keep(self, deliveries, now):
         ended = [d for d in deliveries if d.ended is not None
@@ -1418,10 +1759,108 @@ class Relay:
         if limited is not None:
             return limited
         group = self._group(asker.group)
+        self._print_stop_step(asker.group)        # its minute and its thirty seconds
         printer = self._printer_object(asker, group)
         self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
                  state=printer['state'])
         return Answer(200, {'printer': printer})
+
+    @_uncounted_on_store_failure
+    def stop_print(self, asker, print_id):
+        """`POST /api/printer/print-stop`: a print stop of the print `print_id` names (a
+        delivery job's id, or the id of the connector's watch of a print not sent from
+        PenguinSlicer), written to the paired-printer record before the answer. One live
+        print stop for a printer: a second press for the same print answers with it."""
+        limited = self._changes_limited('stop_print', asker)
+        if limited is not None:
+            return limited
+        group = self._group(asker.group)
+        self._print_stop_step(asker.group)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        connector = paired['connector'] if paired is not None else None
+        with self._lock:
+            heard = copy.copy(self._heard.get((asker.group, connector)))
+        watching = heard.watching if heard is not None else None
+        if isinstance(print_id, str) and DELIVERY_ID_RE.fullmatch(print_id):
+            delivery = self._of_askers_group(asker, print_id)
+            self._live(asker.group)                # an end the engine holds is written
+            what = f'delivery job {delivery.id}'
+            if delivery.ended is not None:
+                return self._refused('stop_print', asker, 409, errors.report_for_code(
+                    'delivery.already_finished',
+                    detail=f'print stop of {what} asked; it ended {delivery.ended} at '
+                           f'{delivery.record.get("ended_at")}'), delivery=delivery.id)
+            if paired is None:
+                return self._nothing_printing(asker, print_id, connector, watching)
+            facts = self.engine.facts(delivery.id) or {}
+            if delivery.record.get('start_allowed_at') is None and not facts.get('gate_passed'):
+                return self._refused('stop_print', asker, 409, errors.report_for_code(
+                    'delivery.not_started',
+                    detail=f'print stop of {what} asked; the start was not yet allowed'),
+                    delivery=delivery.id)
+            job = delivery.id
+            watch = watching['id'] if watching is not None and watching['job'] == job \
+                else None
+        elif isinstance(print_id, str) and WATCH_ID_RE.fullmatch(print_id):
+            if paired is None or watching is None or watching['id'] != print_id:
+                return self._nothing_printing(asker, print_id, connector, watching)
+            what = f'the print watched as {print_id}'
+            job, watch = watching['job'], print_id
+        else:
+            self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
+                     delivery=print_id[:MAX_ID_CHARS] if isinstance(print_id, str) else None)
+            raise UnknownDelivery(print_id)
+        if heard is None or 'print_stop' not in heard.abilities:
+            return self._refused('stop_print', asker, 409, errors.report_for_code(
+                'delivery.print_stop_unavailable',
+                detail=f'print stop of {what} asked; connector {connector} did not list '
+                       'print_stop in its last request'), delivery=job)
+        now = self.clock.now()
+        stop_id = 's' + secrets.token_hex(8)
+        made, replaced = [], []
+
+        def change(record):
+            made.clear()
+            replaced.clear()
+            current = record.get('print_stop')
+            if isinstance(current, dict) and current.get('state') in LIVE_STOP:
+                if current.get('print') == print_id or (job is not None
+                                                        and current.get('job') == job):
+                    return None                    # the same print's: answered with it
+                replaced.append(current)
+            record['print_stop'] = {
+                'id': stop_id, 'print': print_id, 'watch': watch, 'job': job,
+                'asked_by': {'user_key': asker.user_key, 'name': asker.user_name},
+                'asked_at': rec.stamp(now), 'given_at': None, 'sent_at': None,
+                'state': 'asked'}
+            made.append(record['print_stop'])
+            return record
+
+        try:
+            self._update_paired(asker.group, change)
+        except _Abort:
+            return self._nothing_printing(asker, print_id, connector, None)
+        if made:
+            for old in replaced:
+                self._stop_line('print_stop_dropped', asker.group, connector, old,
+                                why='a print stop of another print replaced it',
+                                state=old.get('state'))
+            self._stop_line('print_stop_asked', asker.group, connector, made[0])
+            # A held sync of the connector is answered now, to give it at once.
+            self._wake_holds((asker.group, connector))
+        self.log('stop_print', status=202, group=asker.group, user_key=asker.user_key,
+                 user_name=asker.user_name, connector=connector, delivery=job,
+                 print_stop=made[0]['id'] if made else None, repeat=not made or None)
+        return Answer(202, {'printer': self._printer_object(asker, group)})
+
+    def _nothing_printing(self, asker, print_id, connector, watching):
+        held = (f'the relay holds watch {watching["id"]}' if watching is not None
+                else 'the relay holds no watch of a print')
+        return self._refused('stop_print', asker, 409, errors.report_for_code(
+            'delivery.nothing_printing',
+            detail=f'print stop of {print_id} asked in group {asker.group}; {held}'
+                   + (f' for connector {connector}' if connector else '')))
 
     def pair(self, asker, code):
         """Each typing is counted toward the user's wrong codes before it is looked at, and
@@ -1633,7 +2072,7 @@ class Relay:
                 return limited
             self.log('send', status=202, group=asker.group, user_key=asker.user_key,
                      delivery=live.id, slice=sliced_file.slice, repeat=True)
-            return Answer(202, {'delivery': self._delivery_object(live)})
+            return Answer(202, {'delivery': self._delivery_object(live, asker)})
         limited = self._changes_limited('send', asker)
         if limited is not None:
             return limited
@@ -1686,7 +2125,7 @@ class Relay:
         self.log('send', status=202, group=asker.group, user_key=asker.user_key,
                  delivery=delivery_id, connector=connector, slice=sliced_file.slice,
                  size_bytes=sliced_file.size_bytes)
-        return Answer(202, {'delivery': self._delivery_object(delivery)})
+        return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
 
     def _send_refusal(self, asker, paired, live):
         """The report of the first thing in the way of a send, or None: the contract's
@@ -1732,7 +2171,7 @@ class Relay:
         report = self._report(delivery)
         self.log('delivery', status=200, group=asker.group, user_key=asker.user_key,
                  delivery=delivery.id, state=report['state'], stage=report['stage'])
-        return Answer(200, {'progress': report})
+        return Answer(200, {'progress': self._shown_report(report, asker, delivery.id)})
 
     @_uncounted_on_store_failure
     def cancel(self, asker, delivery_id):
@@ -1805,7 +2244,7 @@ class Relay:
         report = self._report(delivery)
         self.log(call, status=status, group=asker.group, user_key=asker.user_key,
                  delivery=delivery.id, state=report['state'], stage=report['stage'])
-        return Answer(status, {'progress': report})
+        return Answer(status, {'progress': self._shown_report(report, asker, delivery.id)})
 
     @_uncounted_on_store_failure
     def stop_following(self, asker, delivery_id):
@@ -1863,17 +2302,18 @@ class Relay:
             live = None
         last = self._ended_within_keep(self._under_pairing(self._group(asker.group), own),
                                        self.clock.now())
-        body = {'live': self._delivery_object(live) if live is not None else None,
-                'last_print': self._delivery_object(last) if last is not None else None}
+        body = {'live': self._delivery_object(live, asker) if live is not None else None,
+                'last_print': self._delivery_object(last, asker) if last is not None
+                else None}
         self.log('mine', status=200, group=asker.group, user_key=asker.user_key,
                  delivery=live.id if live is not None else None)
         return Answer(200, body)
 
     def subscribe(self, asker, delivery_id, listener):
         delivery = self._of_askers_group(asker, delivery_id)
-        subscription = Subscription(self, delivery.id, listener)
+        subscription = Subscription(self, delivery.id, listener, asker)
         first = self._report(delivery)
-        subscription.first = first
+        subscription.first = self._shown_report(first, asker, delivery.id)
         subscription._last = first['sequence']
         # This line is written between `first` and joining the list, outside the lock: the
         # tests run a sync from the log function here to make a report in that window.

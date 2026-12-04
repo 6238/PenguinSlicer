@@ -202,3 +202,51 @@ def test_a_print_going_on_writes_no_line_per_sync_beyond_its_request_line(bench)
         bench.sync(running(file, percent))
     added = [event for _c, event, _f in bench.log[before:]]
     assert added == ['connector_request'] * 10
+
+
+def test_each_step_is_a_line_with_the_user(bench):
+    """Each step of a print stop (asked, given, sent, lapsed, not stopped, dropped) is one
+    line with the user who asked, the group, the connector, the print stop and the delivery
+    job (the design of Thu 2026-12-03, "Stopping a print")."""
+    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'print_stop,printer_messages'})
+    bench.paired()
+
+    def going(job, sent=()):
+        body = dict(running(f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'),
+                    watching={'id': 'w' + '1' * 16, 'job': job}, print_stops_sent=list(sent))
+        assert bench.sync(body).status_code == 200
+
+    def stop_id():
+        return bench.paired_record()['print_stop']['id']
+
+    # Asked, given, sent, and dropped when the print ended.
+    first = bench.printing()
+    bench.relay.stop_print(SAM, first)
+    going(first)
+    going(first, [stop_id()])
+    bench.finish(first)
+    # Lapsed.
+    second = bench.printing()
+    bench.relay.stop_print(SAM, second)
+    going(second)
+    bench.clock.advance(60)
+    bench.relay.tick()
+    # Not stopped.
+    bench.relay.stop_print(SAM, second)
+    going(second)
+    going(second, [stop_id()])
+    bench.clock.advance(30)
+    going(second, [stop_id()])
+    steps = ('print_stop_asked', 'print_stop_given', 'print_stop_sent', 'print_stop_lapsed',
+             'print_stop_not_stopped', 'print_stop_dropped')
+    lines = [(event, fields) for _c, event, fields in bench.log if event in steps]
+    assert [event for event, _f in lines] == [
+        'print_stop_asked', 'print_stop_given', 'print_stop_sent', 'print_stop_dropped',
+        'print_stop_asked', 'print_stop_given', 'print_stop_lapsed',
+        'print_stop_asked', 'print_stop_given', 'print_stop_sent', 'print_stop_not_stopped']
+    for event, fields in lines:
+        assert (fields['user_key'], fields['user_name'], fields['group'],
+                fields['connector']) == (SAM.user_key, 'Sam Rivera', GROUP,
+                                         bench.paired_record()['connector']), event
+        assert fields['delivery'] in (first, second), event
+        assert fields['print_stop'].startswith('s'), event

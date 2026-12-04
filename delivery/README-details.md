@@ -421,7 +421,10 @@ Everything in this section is not code yet.
     part, which is built: a delivery job is its group's
     ([What the wizard needs](#what-the-wizard-needs)) and the endings
     ([How a print ended](#how-a-print-ended));
-  - PR-11, the print stop;
+  - PR-11, the print stop, but for the relay's part, which is built
+    ([The print stop](#the-print-stop)): `print_stop` joining the relay's `RELAYS` with the
+    connector's list, the connector's watches and its stop, the front server's request and
+    the wizard's Stop print;
   - PR-12, printed files removed from the printer;
   - PR-13, what the plate needs, the nozzle and the filament sources in the printer's
     status, and a send refused for the nozzle;
@@ -1082,7 +1085,9 @@ serves no page itself.
 
 ### Cancellation
 
-A delivery job can be cancelled at any point before the printer is told to start it:
+After the start is allowed a print is stopped instead, by a print stop
+([The print stop](#the-print-stop)). A delivery job can be cancelled at any point before the
+printer is told to start it:
 while queued, waiting for the printer, downloading or uploading. A queued job is
 cancelled at once. A job the connector holds is marked; the next sync tells the connector, which
 stops the download or the upload (both check between blocks), removes a partly uploaded
@@ -1662,10 +1667,14 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.rate_limited` | Over one of the page's limits (`429`, with `Retry-After`) | yes |
 | `delivery.cancel_too_late` | Cancel after the connector said the start command went to the printer, or after the printer showed the print | no |
 | `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print at the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
-| `delivery.already_finished` | Cancel or stop-following after a final state | no |
+| `delivery.already_finished` | Cancel, stop-following or a print stop after a final state ("…nothing to cancel, stop or stop following.") | no |
+| `delivery.nothing_printing` | A print stop (`stop_print`) naming a watch's id while the relay holds no watch of the printer, or another watch (`409`) | no |
+| `delivery.print_stop_unavailable` | A print stop while the paired connector did not list `print_stop` in its last request (`409`) | no |
+| `delivery.print_stop_lapsed` | In `current.print_stop.error` (and a delivery job's report's `print_stop`): the connector did not say it sent the print stop within a minute of the asking | yes |
+| `delivery.printer_did_not_stop` | In the same place: the print still went or waited thirty seconds after the connector said it sent the print stop | yes |
 | `delivery.still_reporting` | Stop-following while the printer still reports the print (it is running, or waiting for a person): only the printer can stop it | no |
 | `delivery.start_not_shown_yet` | Stop-following past the gate while the printer answers but has not shown the print yet: the connector is still watching for it | no |
-| `delivery.not_started` | Stop-following before the start gate (`action`: `cancel`) | no |
+| `delivery.not_started` | Stop-following or a print stop before the start gate (`action`: `cancel`; "…so it can still be cancelled.") | no |
 | `delivery.pairing_code_unknown` | `pair`: a typed code that no connector offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
 | `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
@@ -1710,7 +1719,8 @@ No error report carries a meaning of the printer's code: the printer's own words
 
 ### How a print ended
 
-Built in PR-10 (the print stop from PenguinSlicer comes with PR-11). When the printer's
+Built in PR-10, and the relay's part of the print stop from PenguinSlicer in PR-11
+([The print stop](#the-print-stop)). When the printer's
 report ends a print the relay follows (`FINISH`, the connector's `finished`, or `FAILED`,
 its `error`), one function decides how, `deliveries.ending(finished, fault, was_waiting,
 print_stop)`, where `fault` is the relay's reading of the printer's fault at the end and
@@ -1719,7 +1729,7 @@ print_stop)`, where `fault` is the relay's reading of the printer's fault at the
 | What the relay sees | The record | The final report | `last_print.ended` |
 |---|---|---|---|
 | The printer reports the print finished | `ended` `done` | `done` | `done` |
-| A print stop the connector sent (PR-11) | `ended` `cancelled`, `stopped_by` `{"kind": "user", …}` | `cancelled`, `stopped_by` | `stopped` |
+| A print stop the connector sent, then the print ended other than finished, or the printer no longer shows it | `ended` `cancelled`, `stopped_by` `{"kind": "user", "user_key", "name"}` | `cancelled`, `stopped_by` `{"kind": "user", "name", "you"}`, `printer_fault` null | `stopped` |
 | The print ended and its fault is an error of the print whose key is in `STOP_KEYS` | `ended` `cancelled`, `stopped_by` `{"kind": "printer"}` | `cancelled`, `stopped_by` `{"kind": "printer"}`, `printer_fault` null | `stopped` |
 | The print ended while it waited for a person with a fault, and no sign of a stop | `ended` `failed` | `failed`, `delivery.print_ended_while_waiting`, `printer_fault` | `failed` |
 | Any other bad ending | `ended` `failed` | `failed`, `delivery.print_failed`, `printer_fault` (null when none) | `failed` |
@@ -1753,6 +1763,83 @@ each row (`test_a_print_the_printer_reports_finished_ends_done`,
 `test_the_icon_reads_free_after_a_stop_at_the_printer`,
 `test_a_record_of_a_stopped_print_is_read_by_the_previous_code_as_cancelled` and
 `test_an_upload_that_failed_says_the_printers_storage_may_be_full`.
+
+### The print stop
+
+The relay's part is built in PR-11; the connector's part (its watches, the one message that
+stops a print, `may_stop`), the front server's request and the wizard's Stop print are not
+(see [To be built](#to-be-built)). Any user of the group may stop any print the printer is
+running, whoever sent it and wherever it was started.
+
+**Asking.** `Relay.stop_print(asker, print_id)` takes the printer object's `current.print`:
+a delivery job's id, or the id of the connector's watch of a print not sent from
+PenguinSlicer (`w` and sixteen hexadecimal digits, the sync body's `watching.id`). It is
+counted in the user's ten changes a minute (`429` past them), then answers `409` in this
+order: `delivery.already_finished` (the delivery job has ended), `delivery.nothing_printing`
+(a watch's id other than the watch the relay holds, or none), `delivery.not_started`
+(`action` `cancel`: the start was not yet allowed), `delivery.print_stop_unavailable` (the
+connector did not list `print_stop` in its last request). Any other id, and a delivery job
+of another group, raise `UnknownDelivery`. Otherwise the print stop is written to the
+paired-printer record's `print_stop` (`{"id", "print", "watch", "job", "asked_by",
+"asked_at", "given_at", "sent_at", "state"}`, `id` `s` and sixteen hexadecimal digits)
+before the answer, `202` with the printer object; a store that fails raises
+`StoreUnavailable`, changes nothing and counts nothing. One print stop for a printer: a
+press for a print whose print stop is `asked`, `given` or `sent` answers `202` with that one
+and writes nothing, also from another front server process (the record's conditional write
+reads it again). `watch` is the watch the relay holds for that print when asked, null when
+none (a print stop pressed before the printer shows the print); `job` the delivery job's id,
+or the watch's `job`.
+
+**Giving and learning.** At each sync of a connector that lists `print_stop`, the sync's
+answer carries `print_stop` `{"id", "watch", "job"}` while it is `asked`, `given` or
+`sent` (after `sent`, so that a connector whose word was lost says it again), but never while
+the connector watches a print other than the watch the print stop names. The first giving
+writes `given` and `given_at`. A sync's `print_stops_sent` (the first twenty ids read) that
+names the print stop makes it `sent` with `sent_at`, once; an id named again changes
+nothing. It is read before the sync's snapshot, so that a print that ended in the same
+report ends stopped, and a relay restarted after the connector sent learns it at the next
+sync. From then the delivery job's print (`Delivery.print_stop_by`, also set from a record
+read after a restart) that ends other than finished, or that the printer shows no more, ends
+`cancelled` with `stopped_by` the user who asked ([How a print ended](#how-a-print-ended)).
+
+**Its minute and its thirty seconds** (`RelaySettings.print_stop_lapse_s`, 60, and
+`printer_not_stopped_s`, 30), applied at each sync, each round (`tick`) and each status
+request, so a status request between two rounds sees them: `asked` or `given` 60 s after
+`asked_at` (across a restart) becomes `lapsed`; `sent` 30 s after `sent_at`, while the
+print still goes or waits, becomes `not_stopped`. Neither is given again; the page then shows
+`delivery.print_stop_lapsed` or `delivery.printer_did_not_stop` and offers Stop print again,
+which makes a new print stop. When the print ends, however it ends, the print stop is removed
+from the record: a print that finished first ends `done`. A print ended after the stop was
+sent leaves the printer reading `free`, its main state `error` or `idle` included, until it
+shows a print again.
+
+**What the page reads.** `current` gains `print` (the delivery job's id; for a print started
+at the printer the watch's id, null while the connector names none), `stop_offered` (the
+connector listed `print_stop` and the start was allowed, or a watch is named) and
+`print_stop` (`{"state", "by": {"name", "you"}, "asked_at", "error"}`, the group's print stop
+of this print). A delivery job's report carries the same `print_stop` while it goes on, and
+`stopped_by` `{"kind": "user", "name", "you"}`, `you` by user key for each answer, a
+stream's included. `at_the_printer` gains "To stop the print instead, press Stop print."
+when the connector can stop a print.
+
+**Lines**, each with `user_key` and `user_name` of who asked, `group`, `connector`,
+`print_stop`, `print`, `delivery` and `watch` when set: `print_stop_asked`,
+`print_stop_given`, `print_stop_sent`, `print_stop_lapsed`, `print_stop_not_stopped`,
+`print_stop_dropped` (`why`: the print finished first, the print ended, or a print stop of
+another print replaced it), and `stop_print` for the request.
+
+**Abilities.** The relay hears `print_stop` from a connector (`abilities.HEARD`) but does not
+yet list it in `RELAYS`: `tests/test_abilities_together.py` holds the relay's list equal to
+the connector's, so it joins `RELAYS` with the connector's half.
+
+Believed, not seen from the H2S: whether a stopped print ends `FAILED` or `IDLE`; both end
+the delivery job stopped by the user once the stop was sent.
+
+*Tests:* `relay/tests/test_relay_print_stop.py` (each row of the design's table "What
+happens to a print stop", the minute and the thirty seconds, the store, restarts, two users
+at once, each refusal, the connector without the ability, hostile `watching` and
+`print_stops_sent`), `test_each_step_is_a_line_with_the_user` in
+`relay/tests/test_relay_log.py`.
 
 ## The contract's Relay
 

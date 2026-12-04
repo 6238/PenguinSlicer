@@ -59,24 +59,28 @@ _PR9_GONE = ('waiting_for', 'waiting_label', 'printer_error', 'printer_error_mea
              'failure_details')
 
 
-def as_of_pr10(value):
-    """An as-built example of the page's answers with the fields PR-9 and PR-10 change, as
+def as_of_pr11(value):
+    """An as-built example of the page's answers with the fields PR-9 to PR-11 change, as
     the contract's "To be built" fixes them: a progress report that follows the print carries
     `printer_stages_seen` (and `printer_fault` in place of `failure_details`), `current`
     carries `printer_stages_seen` and `printer_fault`, and the wait's labels are gone (PR-9);
     a final progress report always carries `printer_fault`, and `last_print` carries
-    `stopped_by` and `printer_fault` (PR-10). Until the contracts' examples follow (T9.5,
-    T10.3), the shape tests hold the relay to this."""
+    `stopped_by` and `printer_fault` (PR-10); `current` carries `print`, `stop_offered` and
+    `print_stop` (PR-11). Until the contracts' examples follow (T9.5, T10.3, T11.5), the
+    shape tests hold the relay to this."""
     if isinstance(value, list):
-        return [as_of_pr10(item) for item in value]
+        return [as_of_pr11(item) for item in value]
     if not isinstance(value, dict):
         return value
-    value = {key: as_of_pr10(item) for key, item in value.items()}
+    value = {key: as_of_pr11(item) for key, item in value.items()}
     if 'failure_details' in value:
         value['printer_fault'] = {'code': '0300-4002', 'message': None, 'kind': 'print_error'}
     if 'from_penguinslicer' in value:                       # `current`
         value.setdefault('printer_stages_seen', [])
         value.setdefault('printer_fault', None)
+        value.setdefault('print', value.get('delivery'))
+        value.setdefault('stop_offered', False)
+        value.setdefault('print_stop', None)
     elif 'job' in value and 'sequence' in value:            # a progress report
         if 'printer_stage' in value or value.get('stage') in ('printing',
                                                               'waiting_for_person'):
@@ -378,6 +382,8 @@ class Bench:
         #: version does (`reported`); False plays one of the previous version.
         self.reports = True
         self.instance = 'shop-pc-4182-1732816300'
+        #: The headers the connector names itself with: AGENT, or another list of abilities.
+        self.agent = dict(AGENT)
         if start:
             # The relay's start without its thread: `tick` is called by the tests.
             self.relay._started_at = self.clock.now()
@@ -390,6 +396,7 @@ class Bench:
                       settings=settings or self.relay.settings)
         bench.token = self.token
         bench.reports = self.reports
+        bench.agent = dict(self.agent)
         return bench
 
     # -- the connector --------------------------------------------------------------------
@@ -408,7 +415,7 @@ class Bench:
         return answer
 
     def headers(self, token=None):
-        return dict(AGENT, Authorization=f'Bearer {token or self.token}')
+        return dict(self.agent, Authorization=f'Bearer {token or self.token}')
 
     def sync(self, snapshot=IDLE, progress=None, token=None):
         body = dict(reported(snapshot) if self.reports and isinstance(snapshot, dict)

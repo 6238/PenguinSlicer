@@ -152,6 +152,9 @@ def test_a_name_the_relay_does_not_know_is_ignored_and_a_long_header_is_cut():
     assert abilities.parse('') == frozenset()
     assert abilities.parse('fault_codes, printer_messages ,teleport') == {'printer_messages'}
     assert abilities.parse('PRINTER_MESSAGES') == frozenset()
+    # `print_stop` is heard, though the relay does not list it yet (PR-11).
+    assert abilities.parse('print_stop,teleport') == {'print_stop'}
+    assert 'print_stop' not in abilities.RELAYS
     assert abilities.parse('printer_messages,' + 'x' * 600) == {'printer_messages'}
     # At most 512 characters are read: a name past them is not seen, one cut by them is not
     # a name.

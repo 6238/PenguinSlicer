@@ -212,6 +212,9 @@ def make_connector_app(relay):
         hold = body.pop('hold', None) is True
         printer = (group, connector)
         relay.engine.note_connector(printer)
+        # The print the connector watches and the print stops it sent, before the snapshot:
+        # a print that ended after the connector told the printer to stop it ends stopped.
+        relay.print_stop_heard(printer, body)
         job = relay.engine.store_status(printer, body, progress,
                                         reading=relay.read_report(printer, body))
         relay.clear_silence(connector, group)
@@ -243,6 +246,14 @@ def make_connector_app(relay):
         # to a connector whose request lists the ability (left out means false).
         if 'printer_messages' in theirs():
             answer['printer_messages'] = settings.printer_messages
+        # `print_stop`: the group's print stop, given only to a connector that lists the
+        # ability, at each sync until the print ends, it lapses or the printer did not stop.
+        try:
+            print_stop = relay.print_stop_for_sync(printer, 'print_stop' in theirs())
+        except StoreUnavailable as error:
+            return unavailable('sync', error, connector=connector, group=group)
+        if print_stop is not None:
+            answer['print_stop'] = print_stop
         if g.get('new_token'):
             answer['token'] = g.new_token
         return jsonify(answer)
