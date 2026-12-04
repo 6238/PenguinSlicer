@@ -197,7 +197,8 @@ answers again, with how long it was out; that a print arrived from PenguinSlicer
 print could not be sent to the printer, and at which step; for a print it sent, that the
 print started, and then that it finished, was ended at the printer, or that the connector
 lost sight of it; and that it is stopping. Everything else (each try, each wait, each step
-of a delivery job, the line every ten minutes that it is waiting for a print, and the
+of a delivery job, the line every ten minutes that it is waiting for a print, the reminders
+that it is still waiting for its settings or for a pairing, said once on the screen, and the
 details of any error) goes to its log file and, as a short report, to PenguinSlicer
 ([The log, and connector telemetry](#the-log-and-connector-telemetry)), so the screen of a
 connector that has run for a week is still readable. No screen line names a web address
@@ -226,7 +227,10 @@ takes six steps, in order, and stops at the first that fails:
    Windows fills it in.
 3. **The secure connection** on the status port. If it fails, the sentence names what failed.
 4. **The access code.** The printer must accept the access code typed. If it refuses: check
-   it against the one on the printer's screen, and type it again at the next pair.
+   it against the one on the printer's screen, and type it again at the next pair. Only a
+   refusal the printer gives for a wrong code is said this way; a login the printer does not
+   answer, or turns down for another cause, is said as a login that did not complete, with
+   what failed, and the advice to pair again and, if it goes on, turn the printer off and on.
 5. **The first message.** Asked for its whole report under the serial number typed, the
    printer must send one message within ten seconds. If it accepts the code and sends
    nothing: check the serial number, then that the printer is in LAN-only mode with Developer

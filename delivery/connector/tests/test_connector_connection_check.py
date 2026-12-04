@@ -37,6 +37,8 @@ class Session:
     def first_message(self, serial, wait_s):
         self.net.calls.append(('first_message', serial, wait_s))
         self.net.clock.advance(self.net.took.get('first_message', 0.05))
+        if 'first_message' in self.net.fail:
+            raise self.net.fail['first_message']
         return self.net.message
 
     def close(self):
@@ -194,6 +196,73 @@ def test_the_login_timing_out_is_the_logins_failure_with_its_reason(clock):
     net = Network(clock, fail={'login': TimeoutError('the printer did not answer the login')})
     failure = cc.the_failure(net.check())
     assert (failure.name, failure.reason) == ('login', 'timeout')
+    code, sentence = cc.sentence(failure, None, COMMANDS)
+    # Nothing says the access code was wrong: the printer never answered the login.
+    assert code == 'delivery.check_access_code'
+    assert 'refused the access code' not in sentence
+    assert 'did not complete the login' in sentence
+    assert 'the printer did not answer the login' in sentence
+    assert '`./connector.py pair`' in sentence
+
+
+def test_a_login_the_printer_turned_down_for_another_cause_is_not_the_access_code():
+    """Only the refused-login codes of the printer's table (printer.ACCESS_REFUSED) blame
+    the access code; any other failed answer to the login is the login failing."""
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+    for name in ('Bad user name or password', 'Not authorized'):
+        assert isinstance(cc.login_failure(ReasonCode(PacketTypes.CONNACK, name)),
+                          cc.LoginRefused), name
+    for name in ('Server unavailable', 'Unsupported protocol version',
+                 'Client identifier not valid', 'Unspecified error'):
+        error = cc.login_failure(ReasonCode(PacketTypes.CONNACK, name))
+        assert not isinstance(error, cc.LoginRefused), name
+        assert isinstance(error, OSError) and name in str(error)
+        net = Network(FakeClock(), fail={'login': error})
+        failure = cc.the_failure(net.check())
+        assert (failure.name, failure.reason) == ('login', 'other')
+        assert 'refused the access code' not in cc.sentence(failure, None, COMMANDS)[1]
+
+
+def test_an_address_that_cannot_be_a_name_is_the_ports_failure_not_a_traceback(clock):
+    """`192.168.1..5`: the system's name lookup refuses it with a UnicodeError, a
+    ValueError and not an OSError. It is the ports' failure, the address being wrong, and
+    the system is not asked: nothing on this computer is in the way of a mistyped name."""
+    error = UnicodeError("encoding with 'idna' codec failed (UnicodeError: label empty or "
+                         "too long)")
+    net = Network(clock, fail={'mqtt_port': error}, finding=IN_THE_WAY)
+    steps = net.check()
+    assert outcomes(steps) == [('ports', 'failed')] + [
+        (name, 'not_reached') for name in cc.STEPS[1:]]
+    failure = cc.the_failure(steps)
+    assert (failure.name, failure.reason) == ('ports', 'name')
+    assert not [c for c in net.calls if c[0] == 'system']
+    code, sentence = cc.sentence(failure, failure.finding, COMMANDS)
+    assert code == 'delivery.check_unreachable'
+    assert 'the address is wrong' in sentence and 'label empty' in sentence
+
+
+def test_an_address_the_real_name_lookup_refuses_is_the_ports_failure(clock):
+    """The real piece that opens a port, on an address the system refuses before any packet
+    is sent."""
+    steps = cc.check('192.168.1..5', None, None, None, system=lambda *a: None, clock=clock,
+                     reach_only=True)
+    failure = cc.the_failure(steps)
+    assert (failure.name, failure.reason) == ('ports', 'name')
+
+
+def test_a_serial_the_printer_library_refuses_is_the_first_messages_failure(clock):
+    """A serial holding `#` or `+`: the printer library refuses the subscription with a
+    ValueError."""
+    net = Network(clock, fail={'first_message': ValueError('Invalid subscription filter.')})
+    steps = net.check()
+    assert outcomes(steps)[3:] == [('login', 'ok'), ('first_message', 'failed'),
+                                   ('file_port', 'not_reached')]
+    failure = cc.the_failure(steps)
+    assert (failure.reason, failure.detail) == ('other', 'Invalid subscription filter.')
+    assert all(session.closed for session in net.sessions)
+    code, sentence = cc.sentence(failure, None, COMMANDS)
+    assert code == 'delivery.check_no_message' and 'check the serial number' in sentence
 
 
 def test_the_first_message_failing_first(clock):
@@ -290,7 +359,10 @@ def test_no_steps_failure_is_reported_under_anothers_words():
     said = {}
     for name in cc.STEPS:
         finding = IN_THE_WAY if name == 'system' else None
-        said[name] = cc.sentence(failed(name), finding, COMMANDS)
+        # The login's row is the access code refused; a login that failed otherwise has
+        # its own sentence (test_the_login_timing_out_is_the_logins_failure_with_its_reason).
+        reason = 'access_code' if name == 'login' else 'other'
+        said[name] = cc.sentence(failed(name, reason), finding, COMMANDS)
     codes = [code for code, _ in said.values()]
     sentences = [sentence for _, sentence in said.values()]
     assert len(set(codes)) == 6 and len(set(sentences)) == 6

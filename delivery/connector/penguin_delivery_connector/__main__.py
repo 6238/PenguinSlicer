@@ -403,28 +403,36 @@ def parse_printer_ports(text):
 def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
                            clock=time.monotonic, interval=5.0, log_every=60.0,
                            not_paired_every=IDLE_LOG_EVERY,
-                           commands=commands_module.DEFAULT):
+                           commands=commands_module.DEFAULT, repeat=None):
     """Block until the config file is there AND the connector can talk to the relay: it holds
     a token, or a pairing code is waiting to be offered (in the pairing code's file, or the
     lasting code of a config written by the connector as built).
 
     A connector with neither could only offer nothing. Waiting beats exiting for the same
     reason wait_for_config waits: whoever started it sees the one message they need. Says
-    so once at the start and then every ten minutes, the rhythm of the run loop's line for
-    the same state (IDLE_LOG_EVERY); a missing file is said once a minute (`log_every`)."""
+    so through `log` once at the start, and then through `repeat` (`log` when None) every ten
+    minutes, the rhythm of the run loop's line for the same state (IDLE_LOG_EVERY); a missing
+    file is said once through `log`, then once a minute (`log_every`) through `repeat`. `run`
+    gives the screen as `log` and its log file as `repeat`: a condition that lasts is one
+    line on the screen."""
+    repeat = repeat or log
     started = clock()
     last_log = None
     while True:
         config = cfg.wait_for_config(path, log=log, sleep=sleep, clock=clock,
                                      interval=interval, log_every=log_every,
-                                     commands=commands)
+                                     commands=commands, repeat=repeat)
         if config.token or is_pairing_code(config.pairing_code) or (
                 code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
-        if last_log is None or now - last_log >= not_paired_every:
-            log(f"{path} holds no token and no pairing code is waiting -- run "
-                f"{commands.say('pair')} first (waited {int(now - started)}s)")
+        said = (f"{path} holds no token and no pairing code is waiting -- run "
+                f"{commands.say('pair')} first")
+        if last_log is None:
+            log(said)
+            last_log = now
+        elif now - last_log >= not_paired_every:
+            repeat(f"{said} (waited {int(now - started)}s)")
             last_log = now
         sleep(interval)
 
@@ -551,8 +559,11 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
     download_dir = download_dir or args.download_dir
     commands = _commands(args)
     try:
-        config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
-                                        clock=clock, sleep=sleep, commands=commands)
+        # Each waiting condition once on the screen; its reminders in the log file only.
+        config = wait_for_paired_config(
+            args.config, code_path=args.pairing_code, log=log, clock=clock, sleep=sleep,
+            commands=commands,
+            repeat=lambda line: telling.note('waiting_for_settings', line))
     except KeyboardInterrupt:
         # Ctrl-C while waiting, from an administrator running this by hand: not a crash.
         log(STOPPING)

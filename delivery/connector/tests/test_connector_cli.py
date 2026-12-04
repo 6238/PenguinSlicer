@@ -420,6 +420,24 @@ class TestPairRunsTheConnectionCheck(PairTestCase):
              'command': 'pair'}])
         self.assertNotIn('12345678', json.dumps(body))
 
+    def test_an_address_that_cannot_be_a_name_is_the_ports_sentence_not_a_traceback(self):
+        """`192.168.1..5`, typed: the real connection check, whose name lookup refuses it
+        before any packet is sent."""
+        def real_check(address, serial, access_code, ports=None, *, clock=None,
+                       reach_only=False):
+            return cc.check(address, serial, access_code, ports, system=lambda *a: None,
+                            clock=clock, reach_only=reach_only)
+
+        self.check = real_check
+        rc = self.run_pair(['192.168.1..5', '01P00A', '12345678'])
+        self.assertEqual(rc, 1)
+        self.assertIn('This computer cannot reach the printer at that address', self.said())
+        self.assertNotIn('printer serial', self.out.getvalue())
+        self.assertFalse(os.path.exists(self.path))
+        [(body, _token)] = self.relay.telemetry_bodies
+        self.assertEqual(body['reports'][0]['fields']['step'], 'ports')
+        self.assertEqual(body['reports'][0]['fields']['reason'], 'name')
+
     def test_a_failed_reach_is_reported_too(self):
         self.check = self.failing('ports')
         self.run_pair(self.TYPED)
@@ -823,7 +841,8 @@ class TestRun(RunTestCase):
 
     def test_the_waiting_message_is_logged_every_ten_minutes_as_the_run_loop_says_it(self):
         """The same state, the same rhythm: the run loop says a connector with no code is not
-        paired every ten minutes (IDLE_LOG_EVERY), and so does the wait before it."""
+        paired every ten minutes (IDLE_LOG_EVERY), and so does the wait before it, in the log
+        file; the screen says it once, a condition that lasts."""
         self.write_config(token='')
 
         def fix_it_after_twenty_one_minutes(seconds):
@@ -832,7 +851,8 @@ class TestRun(RunTestCase):
                 pairing.save_code(self.code_path, '7K3MQ9XW')
 
         self.run_run(sleep=fix_it_after_twenty_one_minutes)
-        self.assertEqual(self.out.getvalue().count('no pairing code'), 3)
+        shown, logged = self._screen_and_log_file('no pairing code')
+        self.assertEqual((len(shown), len(logged)), (1, 3))
 
     def write_config_as_built(self, token=''):
         with open(self.path, 'w', encoding='utf-8') as fh:
@@ -894,6 +914,42 @@ class TestRun(RunTestCase):
         self.assertTrue(main_mod.is_pairing_code('7K3MQ9XW'))
         for bad in ('', '7K3M-Q9XW', '7K3MQ9X', '7K3MQ9XWW', '7k3mq9xw', 'IIIIIIII', None):
             self.assertFalse(main_mod.is_pairing_code(bad), bad)
+
+    def _held_until(self, seconds):
+        """A sleep that moves the fake clock, then stops `run` with a Ctrl-C once `seconds`
+        have passed."""
+        began = self.clock()
+
+        def sleep(step):
+            self.clock.sleep(step)
+            if self.clock() - began >= seconds:
+                raise KeyboardInterrupt
+        return sleep
+
+    def _screen_and_log_file(self, needle):
+        with open(os.path.join(self.dir, 'logs', 'connector.log'), encoding='utf-8') as fh:
+            logged = [line for line in fh if needle in line]
+        shown = [line for line in self.out.getvalue().splitlines() if needle in line]
+        return shown, logged
+
+    def test_a_run_waiting_for_its_settings_says_so_once_on_the_screen(self):
+        """A condition that lasts is one line on the screen; each later reminder goes only
+        to the log file."""
+        self.assertEqual(self.run_run(sleep=self._held_until(180)), 0)
+        shown, logged = self._screen_and_log_file('waiting for')
+        self.assertEqual(len(shown), 1)
+        self.assertIn("run `uv run connector.py pair` first", shown[0])
+        self.assertNotIn('waited', shown[0])
+        self.assertEqual(len(logged), 3)        # at the start, after one and two minutes
+        self.assertIn('(waited 120s)', logged[-1])
+
+    def test_a_run_waiting_for_a_pairing_says_so_once_on_the_screen(self):
+        self.write_config(token='', pairing_code='')
+        self.assertEqual(self.run_run(sleep=self._held_until(25 * 60)), 0)
+        shown, logged = self._screen_and_log_file('holds no token')
+        self.assertEqual(len(shown), 1)
+        self.assertNotIn('waited', shown[0])
+        self.assertEqual(len(logged), 3)        # at the start, after ten and twenty minutes
 
     def test_a_missing_config_file_is_waited_for(self):
         """`run` can be started before `pair`."""

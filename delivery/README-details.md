@@ -636,12 +636,16 @@ check stops at the first that fails and marks the rest `not_reached`:
 | `ports` | Opens the printer's two ports, 8883 and 990, each within `PORT_LIMIT_S` (5 s) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
 | `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.py`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
 | `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection failed: <what failed>." |
-| `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | "The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run `<pair>`." |
+| `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run `<pair>`." Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<pair>` again; if it goes on, turn the printer off and on." |
 | `first_message` | Subscribes under the serial and asks for a whole report; one message must come within `FIRST_MESSAGE_WAIT_S` (10 s) | `delivery.check_no_message` | "The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on." |
 | `file_port` | The secure connection and the same login on the file port, and one listing | `delivery.check_file_port` | "The printer's file port refused the same login: a send would fail at the upload (<what failed>)." |
 
 When `ports` fails and the system finds something, `system` is the failure and its sentence
-is said; when it finds nothing, `system` is `ok` and the failure stays `ports`. No step's
+is said; when it finds nothing, `system` is `ok` and the failure stays `ports`. An address
+the system's name lookup refuses before sending anything (`192.168.1..5`, a `UnicodeError`,
+which is a `ValueError`) is `ports` failed with reason `name`, and the system is not asked
+(`not_reached`). A `ValueError` from the first message (the printer library refuses a
+serial holding `#` or `+`) is `first_message` failed with reason `other`. No step's
 failure is said in another's words. The real network pieces are plain sockets, paho for the
 login and the first message, and a small `ftplib` class for the file port's implicit FTPS;
 their waits are a fixed number of turns of paho's loop (`POLL_S`, 0.2 s), never a read of
@@ -2074,7 +2078,11 @@ once. Pairing needs the code on the connector's screen.
    clock), a connector still unpaired makes a new code, writes it to the file, and shows it
    with the words that the old one ran out. A connector with neither a token nor a code
    offers nothing, and says every ten minutes (`IDLE_LOG_EVERY`) to run `pair`; so does
-   `run` started with neither, while it waits (`wait_for_paired_config`). A code whose
+   `run` started with neither, while it waits (`wait_for_paired_config`), once on the
+   screen and every ten minutes after in its log file only (the note `waiting_for_settings`);
+   a `run` waiting for a settings file that is missing or unreadable likewise says why once
+   on the screen, again when the reason changes, and once a minute in its log file only
+   (`config.wait_for_config`, `repeat`). A code whose
    token was collected is never offered again, even when its file could not be removed
    then: the run loop remembers it (`RunLoop.used_code`) and removes the file when it
    finds it again.

@@ -189,17 +189,20 @@ def save_token(token, path=DEFAULT_CONFIG_PATH):
 
 def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.monotonic,
                     log=print, interval=5.0, log_every=60.0,
-                    commands=commands_module.DEFAULT):
+                    commands=commands_module.DEFAULT, repeat=None):
     """Block until the config file can be read, then return it.
 
     `run` may be started before `pair` has been run. Waiting beats exiting: whoever started
     it sees why it waits. The same goes for a file that is there but unreadable (a wrong
     owner) or unparseable (a half-finished hand edit, or a `pair` that died mid-write): wait
-    and say why, because the fix is a person at the connector's computer either way. Logs once at
-    the start and then once a minute, on the monotonic clock, so a connector's computer with
-    no network time source behaves like any other."""
+    and say why, because the fix is a person at the connector's computer either way. Says
+    why through `log` at the start and whenever the reason changes, and then once a minute
+    through `repeat` (`log` when None) with how long it has waited, on the monotonic clock,
+    so a connector's computer with no network time source behaves like any other."""
+    repeat = repeat or log
     started = clock()
     last_log = None
+    last_reason = None
     while True:
         try:
             return load_config(path)
@@ -212,9 +215,11 @@ def wait_for_config(path=DEFAULT_CONFIG_PATH, *, sleep=time.sleep, clock=time.mo
         except (OSError, tomllib.TOMLDecodeError) as exc:
             reason = f"cannot read it: {exc}"
         now = clock()
-        if last_log is None or now - last_log >= log_every:
-            waited = int(now - started)
-            log(f"waiting for {path} -- {reason} (waited {waited}s)")
+        if reason != last_reason:
+            log(f"waiting for {path} -- {reason}")
+            last_log, last_reason = now, reason
+        elif now - last_log >= log_every:
+            repeat(f"waiting for {path} -- {reason} (waited {int(now - started)}s)")
             last_log = now
         sleep(interval)
 

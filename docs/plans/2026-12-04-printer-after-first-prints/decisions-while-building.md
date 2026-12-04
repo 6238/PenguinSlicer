@@ -1083,3 +1083,24 @@ the one failure of `make -C delivery test-upstream` in four runs seen by the con
 (`test_paired_sent_through_every_stage_to_a_finished_print`, cause not found); and the one
 failure of `front/tests/test_server.py::test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read`
 seen by the front track, not reproduced in 120 runs.
+
+**The independent review of PR-4 to PR-7: the connection check's holes, the login's blame,
+and the waiting lines.** All three findings were real and are fixed with tests first. A
+typed address the system's name lookup refuses (`192.168.1..5`, a `UnicodeError`) is the
+`ports` failure with the reason `name`, and the system is not asked, since nothing on the
+computer is in the way of a mistyped name; the other way, asking the system with a
+`ValueError` it has no row for, would only ever find nothing. A `ValueError` from the first
+message (a serial with `#` or `+`) is `first_message` failed, reason `other`, whose sentence
+already says to check the serial. The login blames the access code only when the printer
+answered with a code of `printer.ACCESS_REFUSED`, made public so that the connection check
+and the printer link read one correctable table; any other failed answer is a
+`ConnectionError` (`login_failure`), and a login that failed for any reason but the access
+code has a sentence of its own under the login's same code
+(`delivery.check_access_code`), so the six codes of the contract are unchanged; the other
+way, a seventh code, changes the contract for a sentence. `run` waiting for its settings or
+for a pairing says so once on the screen (again only when the reason changes) and sends its
+reminders, with how long it has waited, to the log file as the note `waiting_for_settings`;
+before the settings are read there is no telemetry, so the note reaches the log file only.
+The existing test of the ten-minute rhythm now reads that rhythm in the log file; the other
+way, `Telling.lasting`, needs an end line that a wait which ends by starting the connector
+does not have.

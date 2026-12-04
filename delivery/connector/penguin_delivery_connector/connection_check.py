@@ -34,6 +34,7 @@ from dataclasses import dataclass
 import paho.mqtt.client as paho_mqtt
 
 from penguin_delivery_connector import system_check
+from penguin_delivery_connector.printer import ACCESS_REFUSED
 from penguin_delivery_connector.telemetry import connect_reason
 
 #: The steps, in order.
@@ -132,6 +133,13 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
     for port in (mqtt_port, ftps_port):
         try:
             connect(address, port, PORT_LIMIT_S).close()
+        except ValueError as error:
+            # An address the system's name lookup refuses before sending anything
+            # (`192.168.1..5` raises a UnicodeError): the address is wrong, and nothing on
+            # this computer is in the way, so the system is not asked.
+            steps.append(Step('ports', FAILED, 'name', ms(began),
+                              detail=f'port {port}: {_detail(error, access_code)}'))
+            return rest()
         except OSError as error:
             steps.append(Step('ports', FAILED, _reason(error), ms(began),
                               detail=f'port {port}: {_detail(error, access_code)}'))
@@ -168,7 +176,8 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
     began = clock()
     try:
         heard = session.first_message(serial, first_message_wait_s)
-    except OSError as error:
+    except (OSError, ValueError) as error:
+        # A ValueError: the printer library refuses a serial holding `#` or `+`.
         failed('first_message', began, error)
         return rest()
     finally:
@@ -233,9 +242,14 @@ def sentence(step, finding, commands):
         text = finding.sentence if finding is not None else detail
     elif step.name == 'tls':
         text = f"The secure connection failed: {detail}."
-    elif step.name == 'login':
+    elif step.name == 'login' and step.reason == 'access_code':
         text = ("The printer refused the access code. Check it against the one on the "
                 f"printer's screen, and type it again when you run {commands.say('pair')}.")
+    elif step.name == 'login':
+        # No answer, a dropped connection, or a refusal for a cause other than the access
+        # code: nothing says the code is wrong.
+        text = (f"The printer did not complete the login ({detail}). Run "
+                f"{commands.say('pair')} again; if it goes on, turn the printer off and on.")
     elif step.name == 'first_message':
         text = ("The printer accepted the access code and sent nothing under this serial "
                 "number: check the serial number, then that the printer is in LAN-only mode "
@@ -317,7 +331,8 @@ class MqttSession:
 
 def mqtt_login(host, port, access_code, timeout_s):
     """Log in on the status port; a MqttSession. Raises LoginRefused when the printer
-    refuses the access code, OSError when it does not answer."""
+    refuses the access code, OSError when it does not answer or turns the login down for
+    another cause (login_failure)."""
     client = paho_mqtt.Client(paho_mqtt.CallbackAPIVersion.VERSION2,
                               protocol=paho_mqtt.MQTTv311)
     client.username_pw_set(USER, access_code)
@@ -334,8 +349,17 @@ def mqtt_login(host, port, access_code, timeout_s):
         raise TimeoutError('the printer did not answer the login')
     if answers[0].is_failure:
         session.close()
-        raise LoginRefused(str(answers[0]))
+        raise login_failure(answers[0])
     return session
+
+
+def login_failure(reason):
+    """The error of a login the printer answered with a failure: LoginRefused only for the
+    refused-login codes of the printer's table (printer.ACCESS_REFUSED, kept there so one
+    correction holds for both), else a ConnectionError naming the printer's answer."""
+    if getattr(reason, 'value', None) in ACCESS_REFUSED:
+        return LoginRefused(str(reason))
+    return ConnectionError(f'the printer turned down the login: {reason}')
 
 
 class ImplicitFtps(ftplib.FTP_TLS):

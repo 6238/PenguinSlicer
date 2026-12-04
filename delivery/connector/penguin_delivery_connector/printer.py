@@ -32,7 +32,7 @@ from penguin_delivery_connector.telemetry import connect_reason
 
 #: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
 #: password", "not authorized") and 134 and 135 (MQTT 5): the access code refused.
-_ACCESS_REFUSED = frozenset({4, 5, 134, 135})
+ACCESS_REFUSED = frozenset({4, 5, 134, 135})
 
 # The only state names that leave this module.
 IDLE = 'idle'
@@ -664,7 +664,7 @@ class PrinterLink:
         code = args[4] if len(args) > 4 else None
         if code is not None and getattr(code, 'is_failure', False):
             value = getattr(code, 'value', None)
-            self._tell('failed', reason='access_code' if value in _ACCESS_REFUSED else 'other',
+            self._tell('failed', reason='access_code' if value in ACCESS_REFUSED else 'other',
                        detail=f'the printer refused the connection: {_one_line(code)}',
                        next_try_s=self._next_try_s())
             return
