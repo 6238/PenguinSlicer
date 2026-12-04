@@ -809,3 +809,33 @@ second request go before the code is typed, since at six seconds the token now c
 it and the story's point, two refused connections reported before pairing, would otherwise
 no longer be what it shows; the other way, asserting them verified, changes what the test is
 about.
+
+**T4.6 (PR-4): the address placeholder stands inside double quotes, twice, and is replaced
+by the address as it is.** `connector.py` needs the address in its metadata block (a TOML
+string, the wheel's URL) and in Python (`ADDRESS = "…"`, handed to the entry). Both places
+are inside double quotes, so the front server writes the address's own characters there;
+T4.5's "written with `json.dumps`" holds because an address of the strict form has no quote
+and no backslash, so `json.dumps(address)` is the address in quotes, and the front server
+must write it without the quotes (a test in `test_connector_file.py` holds the placeholder
+inside quotes). The other way, one placeholder read by Python from its own metadata block,
+puts a TOML parser into the frozen file for no gain.
+
+**T4.6 (PR-4): Ctrl-C during the fetch stops the file; it does not run the old copy.** The
+plan's step 3 lists Ctrl-C with the failures that write the fallback line and go on, then
+says Ctrl-C ends with status 130 and no traceback. A person who presses Ctrl-C while the
+code is fetched means to stop, so the file returns 130, writes nothing (the fallback line
+would say a copy is running when none is) and imports nothing; Ctrl-C while the code is
+loaded is the same. The other way, writing the line and running the old copy, starts a
+connector the person tried to stop. Also beyond the plan: when the fetch failed and no copy
+is on the computer (the import fails), a second dated line says so, naming the address and
+the package index, then `uv`'s lines, status 1, never a traceback.
+
+**T4.9 (PR-4): the folder standing for the package index is made in the test's own folder,
+not kept under `tests/uv/index/`.** The test fills and removes it, so a folder in the
+checkout would be written by the suite; the toy's second dependency, `toyextra`, is in it
+too, for the wheel that adds a dependency. The toy's wheel is packed by the relay's own
+`pack_connector` with the real template, so the test also proves a hand-written wheel installs
+with the real `uv`. First run, Fri 2026-12-04 with `uv` 0.8.14 on an aarch64 Linux machine:
+8 passed in 8.2 s; without `--reinstall-package` the changed code and the added dependency are
+not picked up (seen by mutation). The other way, a shared folder under the checkout, breaks
+two suites run at once.

@@ -407,8 +407,8 @@ Everything in this section is not code yet.
     asking every second. Of it, printer delivery's parts built so far are in the body, under
     [Running the connector](#running-the-connector): any address with no redirect followed,
     the entry `connector.py` calls with the commands in each system's form, the connector's
-    code packed as one wheel, and an offer every six seconds with no option; the template
-    `connector.py` itself is not built, so the front server cannot yet pack the real folder;
+    code packed as one wheel, an offer every six seconds with no option, and the template
+    `connector.py` with its test against the real `uv`;
   - PR-5, the connection check;
   - PR-6, the connector's screen while it runs;
   - PR-7, from the log to a test;
@@ -507,6 +507,50 @@ address it was given by. A settings folder that cannot be made or written is a s
 write to, and start it from there."), never a traceback, from `pair` and from `run`.
 `connector_started` carries `fetched`, `fetch_error` and `code_of`
 ([Connector telemetry](#connector-telemetry)).
+
+**`connector.py`, the file a person downloads** (`connector/connector.py`, the template;
+standard library only; every line of it is frozen in each copy downloaded). Its first line is
+`#!/usr/bin/env -S uv run --quiet --script`; its PEP 723 block asks for Python
+`>=3.11,<3.15`, one dependency, `penguin-delivery-connector @
+__PENGUINSLICER_ADDRESS__/connector/penguin_delivery_connector-1.1.0-py3-none-any.whl`, and
+`[tool.uv]` `required-version = ">=0.8.14"`, the only `uv` its behaviour was seen at; an older
+`uv` stops with its own sentence naming the version. `ADDRESS_PLACEHOLDER` stands twice,
+each time inside double quotes (the block's TOML string and `ADDRESS = "…"`), so the front
+server writes the address there as it is: an address of the strict form holds no quote and
+no backslash. Its one function, `main(run_child=subprocess.run,
+importer=importlib.import_module, wall=time.time, out=sys.stderr)`, takes the settings
+folder `printer-connector` beside the file (from `os.path.abspath(__file__)`, whatever the
+working folder), runs `[$UV or "uv", "sync", "--quiet", "--script", <itself>,
+"--reinstall-package", "penguin-delivery-connector"]` with `UV_HTTP_TIMEOUT=10` and
+`UV_HTTP_RETRIES=1`, its output captured and nothing read from the keyboard, and then
+returns `entry.run(address=, script=, home=, fetched=, fetch_error=, argv=sys.argv[1:])`.
+When the fetch fails or `uv` cannot be started it writes one dated line, "Could not fetch
+the printer connector's latest code; running the copy on this computer." (naming no
+culprit: the fetch asks PenguinSlicer for the wheel and the package index for its pins),
+keeps the last five lines of `uv`'s error, at most 2,000 characters, as `fetch_error`, and
+goes on. Ctrl-C during the fetch, or while the code is loaded, ends with `130`, nothing
+written and no traceback. With no copy on the computer as well, it says so in a second dated
+line naming the address and the package index, prints `uv`'s lines and exits `1`. It names
+no command: the command is what was typed after the file's name
+(`connector/tests/test_connector_file.py`, the template filled, loaded and called with the
+child process, the clock, the import and the screen injected).
+
+**`connector.py` with the real `uv`** (`make test-uv`, marker `uv`, never in the fast suite;
+`connector/tests/uv/test_connector_file_with_uv.py`). A toy package of the same name and
+version (`connector/tests/uv/toy/`, one dependency `toydep==1.0`), packed by `pack_connector`
+with the real template, is served with the filled template from a loopback server on a port
+the system picks (with `Cache-Control: no-store`, as the front server serves it); a folder of
+the test's holding `toydep`'s and `toyextra`'s wheels is `uv`'s only place to find packages
+(`UV_NO_INDEX`, `UV_FIND_LINKS`), standing for the package index; `UV_CACHE_DIR` is in the
+test's folder, `UV_PYTHON` the test's interpreter, `UV_PYTHON_DOWNLOADS=never`. It checks the
+first fetch and run; a changed code picked up at the next start; the fallback line and the
+last code with the server stopped; the fallback line and a `fetch_error` with the server
+answering and the packages' folder gone; a new wheel that adds a dependency; a file asking
+for `uv` `>=99` stopping with `uv`'s own sentence; `uv run connector.py` and `./connector.py`
+(the second skipped on Windows); and a folder with a space inside another project, whose
+`pyproject.toml` and folder are left as they were. First run, Fri 2026-12-04 with `uv` 0.8.14
+on an aarch64 Linux machine: 8 passed in 8.2 s. A later `uv` may keep a script's environment
+otherwise; this target, run with whatever `uv` is installed, is the only check of it.
 
 **The commands in each system's form** (`commands.Commands(script, platform, executable)`,
 `.pair`, `.run`, `.status`, `.say(*words)`), from the file's own name as saved: on Windows
@@ -3625,6 +3669,7 @@ make -C delivery test-properties  # the random sequences: before a commit, and b
 make -C delivery test-sim         # the connector against the simulated printer
 make -C delivery test-upstream    # the upstream check (the library, and test-sim)
 make -C delivery test-together    # the together run on real threads and a fake clock
+make -C delivery test-uv          # connector.py with the installed uv, over loopback
 ```
 
 The fast suite opens no socket and never waits on the clock: the relay takes a `clock`
