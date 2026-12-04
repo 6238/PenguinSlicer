@@ -645,8 +645,8 @@ class Relay:
     def _read(self, name, kind):
         """(record, marker), or (None, None) when there is none. A record that cannot be
         read is a `record_unreadable` line and StoreUnavailable. A paired-printer record
-        without its connector id (one written before the rename, under the key `daemon`)
-        cannot be read: no old form is kept."""
+        without its connector id (one written before the rename, under the old key) cannot
+        be read: no old form is kept."""
         try:
             data, marker = self.store.get(name)
         except NotFound:

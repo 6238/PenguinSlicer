@@ -1576,7 +1576,7 @@ cancel written before a restart ends the waiting job; the 3 minutes count from `
 across a restart; a store that fails the write of the grant gets no yes; a record of
 format 2, one with an `ended` outside the five endings, or one that cannot be read is
 refused with its line; a delivery job's record or a paired-printer record written before
-the rename, under the key `daemon` at format 1, is refused the same way and raises nothing
+the rename, under the connector id's old key at format 1, is refused the same way and raises nothing
 else, a paired-printer record waiting for its token included
 (`test_a_record_with_the_key_of_before_the_rename_is_unreadable_and_raises_nothing_else`);
 the records written are in
