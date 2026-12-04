@@ -19,7 +19,7 @@ from penguin_delivery_relay.testing import store_tests
 
 from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, CONNECTOR, EXAMPLES, EXAMPLES_CONNECTOR, GROUP, IDLE, KEY, OLD_KEY,
                            OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
-                           SlicedFiles, as_of_pr9, example, running, same_shape, sliced_file)
+                           SlicedFiles, as_of_pr10, example, running, same_shape, sliced_file)
 from records_before_the_rename import OLD_DELIVERY_RECORD, OLD_PAIRED_RECORD_WAITING
 from secret_guard import NOT_THE_CONNECTORS_WORDS
 
@@ -616,7 +616,7 @@ def test_a_printing_report_is_the_examples_shape(bench):
     job = bench.printing()
     answer = bench.relay.delivery(ALEX, job)
     assert answer.status == 200
-    same_shape(answer.body, as_of_pr9(example('wizard-front/printer-delivery-printing.json')))
+    same_shape(answer.body, as_of_pr10(example('wizard-front/printer-delivery-printing.json')))
     assert answer.body['progress']['percent'] == 38
 
 
@@ -626,7 +626,7 @@ def test_a_done_report_carries_sliced_file_kept_and_is_the_examples_shape(bench)
     bench.clock.advance(2241)
     bench.finish(job)
     answer = bench.relay.delivery(ALEX, job)
-    same_shape(answer.body, as_of_pr9(example('wizard-front/printer-delivery-done.json')))
+    same_shape(answer.body, as_of_pr10(example('wizard-front/printer-delivery-done.json')))
     assert answer.body['progress']['sliced_file_kept'] == {
         'slice': '5e2b8c19', 'expires_at': '2026-11-28T20:49:51Z', 'expires_in_s': 7200}
     record = bench.record(job)
@@ -635,7 +635,7 @@ def test_a_done_report_carries_sliced_file_kept_and_is_the_examples_shape(bench)
                                               'figures_given') if key in record}
     assert marks == {'printer_stages_seen': ['printing'],
                      'figures_first': {'percent': None, 'layer': 0}, 'figures_given': True}
-    same_shape(record, as_of_pr9(example('relay-caller/delivery-record-ended.json')))
+    same_shape(record, as_of_pr10(example('relay-caller/delivery-record-ended.json')))
     assert record['ended'] == 'done' and record['ended_at'] == '2026-11-28T18:49:51Z'
     assert 'sliced_file_kept' not in record['final_report']
     assert bench.files.expiry_calls[-1] == (ALEX.user_key, '5e2b8c19', False,
@@ -727,7 +727,7 @@ def test_a_cancel_before_collection_is_200_cancelled_and_so_again(bench):
     job = bench.send()
     first = bench.relay.cancel(ALEX, job)
     assert first.status == 200
-    same_shape(first.body, example('wizard-front/printer-cancel-cancelled.json'))
+    same_shape(first.body, as_of_pr10(example('wizard-front/printer-cancel-cancelled.json')))
     assert first.body['progress']['state'] == 'cancelled'
     assert first.body['progress']['sliced_file_kept']['slice'] == '5e2b8c19'
     assert bench.relay.cancel(ALEX, job) == first
@@ -791,12 +791,12 @@ def test_stop_following_a_stale_print_ends_it_and_is_the_examples_shape(bench):
     bench.clock.advance(712)
     answer = bench.relay.stop_following(ALEX, job)
     assert answer.status == 200
-    same_shape(answer.body, as_of_pr9(example('wizard-front/printer-stop-following.json')))
+    same_shape(answer.body, as_of_pr10(example('wizard-front/printer-stop-following.json')))
     assert answer.body['progress']['error']['code'] == 'delivery.outcome_unknown'
     assert bench.relay.stop_following(ALEX, job) == answer
     assert bench.record(job)['ended'] == 'stopped_following'
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, as_of_pr9(example('wizard-front/printer-not-followed.json'))['printer'])
+    same_shape(printer, as_of_pr10(example('wizard-front/printer-not-followed.json'))['printer'])
     assert printer['state'] == 'offline'
     assert printer['last_print']['ended'] == 'stopped_following'
 
@@ -842,7 +842,7 @@ def test_mine_gives_the_users_live_job_and_last_print_and_never_anothers(bench):
     bench.finish(first)
     live = bench.printing()
     answer = bench.relay.mine(ALEX)
-    same_shape(answer.body, as_of_pr9(example('wizard-front/printer-mine.json')))
+    same_shape(answer.body, as_of_pr10(example('wizard-front/printer-mine.json')))
     assert answer.body['live']['id'] == live
     assert answer.body['last_print']['id'] == first
     assert answer.body['last_print']['progress']['state'] == 'done'
@@ -859,7 +859,7 @@ def test_the_users_own_print_after_another_users_finished_one(bench):
     bench.finish(sams, layers=134)
     bench.printing()
     printer = bench.relay.printer(ALEX).body['printer']
-    expected = as_of_pr9(example('wizard-front/printer-printing-yours.json'))['printer']
+    expected = as_of_pr10(example('wizard-front/printer-printing-yours.json'))['printer']
     same_shape(printer, expected)
     assert printer['current']['sender'] == {'name': 'Alex Chen', 'you': True}
     assert printer['last_print']['sender'] == {'name': 'Sam Rivera', 'you': False}
@@ -878,7 +878,7 @@ def test_a_free_printer_after_another_users_finished_print_is_the_example(bench)
     bench.finish(sams, layers=134)
     answer = bench.relay.printer(ALEX)
     assert answer.status == 200
-    expected = example('wizard-front/printer-free.json')
+    expected = as_of_pr10(example('wizard-front/printer-free.json'))
     same_shape(answer.body, expected)
     printer = answer.body['printer']
     assert printer['state'] == 'free' and printer['current'] is None
@@ -906,7 +906,7 @@ def test_a_print_started_at_the_printer_is_the_example(bench):
                        stage='heating_nozzle'))
     bench.sync(running('Bracket.gcode.3mf', 12, layer=9, layers=160, remaining=95))
     printer = bench.relay.printer(ALEX).body['printer']
-    expected = as_of_pr9(example('wizard-front/printer-busy-at-the-printer.json'))['printer']
+    expected = as_of_pr10(example('wizard-front/printer-busy-at-the-printer.json'))['printer']
     expected['current']['printer_stages_seen'] = ['heating_bed', 'heating_nozzle', 'printing']
     assert printer == expected
     assert 'Bracket' not in json.dumps(printer)
@@ -919,7 +919,7 @@ def test_another_users_print_waiting_for_filament_is_the_examples_shape(bench):
     bench.sync(dict(running(file, 54, layer=81, layers=150, remaining=41), state='paused',
                     stage='paused_filament_runout', error='PRINT_ERROR_07008011'))
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, as_of_pr9(example('wizard-front/printer-waiting-for-person.json'))['printer'])
+    same_shape(printer, as_of_pr10(example('wizard-front/printer-waiting-for-person.json'))['printer'])
     assert printer['state'] == 'waiting_for_person'
     assert printer['current']['printer_fault']['code'] == '0700-8011'
     assert printer['current']['at_the_printer'] == errors.AT_THE_PRINTER
@@ -930,7 +930,7 @@ def test_a_followed_print_gone_quiet_reads_offline_and_stale(bench):
     bench.printing()
     bench.clock.advance(154)
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, as_of_pr9(example('wizard-front/printer-gone-quiet.json'))['printer'])
+    same_shape(printer, as_of_pr10(example('wizard-front/printer-gone-quiet.json'))['printer'])
     assert (printer['state'], printer['silent_for_s'], printer['silent_at_least']) == (
         'offline', 154, False)
     assert printer['current']['stale'] is True
@@ -944,7 +944,7 @@ def test_a_failed_last_print_reads_failed_with_its_layer(bench):
     bench.sync(dict(running(file, 38, layer=51, layers=134), state='error',
                     error='PRINT_ERROR_03004002', stage_code=0))
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, as_of_pr9(example('wizard-front/printer-failed.json'))['printer'])
+    same_shape(printer, as_of_pr10(example('wizard-front/printer-failed.json'))['printer'])
     assert printer['state'] == 'failed'
     assert printer['last_print']['ended'] == 'failed'
     assert printer['last_print']['error']['code'] == 'delivery.print_failed'
@@ -968,7 +968,7 @@ def test_a_plate_on_its_way_reads_the_share_uploaded_to_every_user_of_the_group(
     bench.uploading(job, sent=9_437_184, total=9_437_184)
     assert bench.relay.printer(SAM).body['printer']['current']['sent_percent'] == 100
     printer = bench.relay.printer(SAM).body['printer']
-    same_shape(printer, as_of_pr9(example('wizard-front/printer-sending.json'))['printer'])
+    same_shape(printer, as_of_pr10(example('wizard-front/printer-sending.json'))['printer'])
     # Past the start it is no longer on its way: null again, while the printer's percent
     # takes over.
     assert bench.start(job).get_json()['start'] is True
@@ -1028,18 +1028,24 @@ def test_a_print_failed_at_the_printer_carries_the_printers_fault(bench, error, 
     bench.sync(dict(running(file, 38, layer=51, layers=134), state='error', error=error,
                     stage_code=0))
     final = bench.relay.delivery(ALEX, job).body['progress']
+    # The plan's T10.2 row "any other bad ending": `failed`, "The print failed.", with the
+    # fault (null when the printer set none, a final report always carrying the field).
     assert final['state'] == 'failed' and final['error']['code'] == 'delivery.print_failed'
-    assert 'failure_details' not in final
+    assert final['error']['message'] == 'The print failed.'
+    assert 'failure_details' not in final and 'stopped_by' not in final
     if fault is None:
-        assert 'printer_fault' not in final
+        assert final['printer_fault'] is None
     else:
         assert {key: final['printer_fault'][key] for key in fault} == fault
     # Kept on the record: the same after a restart, and in the user's last print.
     again = bench.restarted()
-    assert again.relay.delivery(ALEX, job).body['progress'].get('printer_fault') == \
-        final.get('printer_fault')
-    assert again.relay.mine(ALEX).body['last_print']['progress'].get('printer_fault') == \
-        final.get('printer_fault')
+    assert again.relay.delivery(ALEX, job).body['progress']['printer_fault'] == \
+        final['printer_fault']
+    assert again.relay.mine(ALEX).body['last_print']['progress']['printer_fault'] == \
+        final['printer_fault']
+    last = again.relay.printer(SAM).body['printer']['last_print']
+    assert (last['ended'], last['stopped_by'], last['printer_fault']) == (
+        'failed', None, final['printer_fault'])
 
 
 def test_after_a_restart_a_finished_prints_final_report_is_given_again(bench):
@@ -1066,10 +1072,10 @@ def test_a_failed_report_is_the_examples_shape(bench):
     bench.sync(dict(running(file, 38, layer=51, layers=134), state='error',
                     error='PRINT_ERROR_03004002', stage_code=0))
     body = bench.relay.delivery(ALEX, job).body
-    same_shape(body, as_of_pr9(example('wizard-front/printer-delivery-failed.json')))
+    same_shape(body, as_of_pr10(example('wizard-front/printer-delivery-failed.json')))
 
 
-@pytest.mark.parametrize('ending', ['stopped', 'vanished', 'upload_failed', 'outcome_unknown'])
+@pytest.mark.parametrize('ending', ['vanished', 'upload_failed', 'outcome_unknown'])
 def test_a_failure_the_printer_did_not_report_carries_no_details(bench, ending):
     bench.paired()
     if ending == 'upload_failed':
@@ -1078,10 +1084,7 @@ def test_a_failure_the_printer_did_not_report_carries_no_details(bench, ending):
                   code='delivery.upload_failed')
     else:
         job = bench.printing()
-        file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
-        if ending == 'stopped':
-            bench.sync(dict(running(file, 38), state='error', error='PRINT_ERROR_0300400C'))
-        elif ending == 'vanished':
+        if ending == 'vanished':
             bench.sync(dict(IDLE))
             bench.clock.advance(121)
             bench.sync(dict(IDLE))
@@ -1091,6 +1094,156 @@ def test_a_failure_the_printer_did_not_report_carries_no_details(bench, ending):
     final = bench.relay.delivery(ALEX, job).body['progress']
     assert final['state'] == 'failed', final
     assert 'failure_details' not in final, final
+    assert final['printer_fault'] is None
+
+
+# -- how a print ended (PR-10): one test for each row of the plan's T10.2 -------------------
+
+def _ends(bench, job, state, error=None, **figures):
+    """The printer's report of the job's print at its end (or before it, `state` running
+    or paused), at 61 percent, layer 73 of 120."""
+    file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
+    snapshot = dict(running(file, figures.pop('percent', 61), layer=73, layers=120,
+                            remaining=17), state=state, error=error, **figures)
+    assert bench.sync(snapshot).status_code == 200
+
+
+def test_a_print_the_printer_reports_finished_ends_done(bench):
+    bench.paired()
+    job = bench.printing()
+    bench.finish(job)
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert (final['state'], final['printer_fault']) == ('done', None)
+    assert 'stopped_by' not in final and 'error' not in final
+    assert 'stopped_by' not in bench.record(job)
+    last = bench.relay.printer(SAM).body['printer']['last_print']
+    assert (last['ended'], last['stopped_by'], last['error'], last['printer_fault']) == (
+        'done', None, None, None)
+
+
+@pytest.mark.parametrize('stop', ['PRINT_ERROR_0300400C', 'PRINT_ERROR_0500400E'])
+def test_a_print_ended_with_a_cancelling_code_is_stopped_at_the_printer(bench, stop):
+    bench.paired()
+    job = bench.printing()
+    _ends(bench, job, 'error', stop)
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert (final['state'], final['stopped_by'], final['printer_fault']) == (
+        'cancelled', {'kind': 'printer'}, None)
+    assert 'error' not in final and 'cancel_reason' not in final
+    assert (final['layer'], final['total_layers']) == (73, 120)
+    record = bench.record(job)
+    assert (record['ended'], record['stopped_by']) == ('cancelled', {'kind': 'printer'})
+    assert record['final_report']['stopped_by'] == {'kind': 'printer'}
+    last = bench.relay.printer(SAM).body['printer']['last_print']
+    assert (last['ended'], last['stopped_by'], last['error'], last['printer_fault']) == (
+        'stopped', {'kind': 'printer'}, None, None)
+    ended = bench.log.events('delivery_ended')[-1]
+    assert (ended['ended'], ended['stopped_by']) == ('cancelled', 'printer')
+    # A cancel of a print stopped at the printer is not a cancel of the user's.
+    answer = bench.relay.cancel(SAM, job)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.already_finished')
+
+
+def test_a_print_that_ended_while_it_waited_with_a_fault_ended_while_waiting(bench):
+    bench.paired()
+    job = bench.printing()
+    _ends(bench, job, 'paused', 'PRINT_ERROR_05008061', stage='paused_by_user', percent=62)
+    _ends(bench, job, 'error', 'PRINT_ERROR_05008061', percent=62)
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    fault = {'code': '0500-8061',
+             'message': 'No print plate detected. Please make sure it is placed correctly.',
+             'kind': 'print_error'}
+    assert (final['state'], final['printer_fault']) == ('failed', fault)
+    # The contract's sentences (wizard-front-server.md, "How a print ended"); T10.3 moves its
+    # example over the as-built ones, until when no test reads it.
+    assert {key: final['error'][key] for key in ('code', 'message', 'remedy', 'retryable',
+                                                 'where')} == {
+        'code': 'delivery.print_ended_while_waiting',
+        'message': 'The print ended while the printer was waiting for someone.',
+        'remedy': 'Look at the printer and clear its screen, then send the print again.',
+        'retryable': True, 'where': {'stage': 'waiting_for_person'}}
+    assert '05008061' in final['error']['detail'] or '0500-8061' in final['error']['detail']
+    assert 'stopped_by' not in final
+    last = bench.relay.printer(SAM).body['printer']['last_print']
+    assert (last['ended'], last['error']['code'], last['printer_fault']) == (
+        'failed', 'delivery.print_ended_while_waiting', fault)
+
+
+def test_a_pause_with_no_fault_then_a_failure_is_the_print_failed(bench):
+    # The wait's row needs a fault: a pause with none, then an end with none, is "failed".
+    bench.paired()
+    job = bench.printing()
+    _ends(bench, job, 'paused', stage='paused_by_user')
+    _ends(bench, job, 'error')
+    error = bench.relay.delivery(ALEX, job).body['progress']['error']
+    assert error['code'] == 'delivery.print_failed'
+
+
+@pytest.mark.parametrize('after', ['error', 'idle'])
+def test_the_icon_reads_free_after_a_stop_at_the_printer(bench, after):
+    bench.paired()
+    job = bench.printing()
+    _ends(bench, job, 'error', 'PRINT_ERROR_0300400C')
+    # The printer goes on reporting its main state with the cancelling code standing.
+    bench.sync(dict(IDLE, state=after, error='PRINT_ERROR_0300400C'))
+    printer = bench.relay.printer(SAM).body['printer']
+    assert (printer['state'], printer['current']) == ('free', None)
+    assert printer['last_print']['ended'] == 'stopped'
+
+
+def test_a_print_started_at_the_printer_and_stopped_there_leaves_it_free(bench):
+    bench.paired()
+    bench.sync(running('Bracket.gcode.3mf', 12, layer=9, layers=160))
+    bench.sync(dict(IDLE, state='error', error='PRINT_ERROR_0500400E'))
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
+
+
+#: The previous deploy's reading of a delivery job's record (service.py at 92f436f, the
+#: commit before PR-10's endings), kept as it was, to show that a record of a stopped print
+#: is read there as cancelled, so that no group is refused during or after a deploy.
+_PREVIOUS_ENDINGS = frozenset({'done', 'failed', 'cancelled', 'stopped_following', 'given_up'})
+
+
+def _previous_check_delivery_record(record):
+    for key in ('id', 'group', 'connector', 'slice', 'file', 'sha256', 'download',
+                'sent_at'):
+        if not isinstance(record.get(key), str):
+            raise rec.Unreadable(f'a delivery job\'s record without {key}')
+    sender = record.get('sender')
+    if not isinstance(sender, dict) or not isinstance(sender.get('user_key'), str):
+        raise rec.Unreadable('a delivery job\'s record without its sender')
+    if record.get('ended') is not None and record['ended'] not in _PREVIOUS_ENDINGS:
+        raise rec.Unreadable(f'a delivery job\'s record ended {record["ended"]!r:.40}')
+    for key in ('sent_at', 'collected_at', 'cancel_asked_at', 'start_allowed_at',
+                'start_sent_at', 'ended_at'):
+        rec.seconds_of(record.get(key))
+
+
+def test_a_record_of_a_stopped_print_is_read_by_the_previous_code_as_cancelled(bench):
+    bench.paired()
+    job = bench.printing()
+    _ends(bench, job, 'error', 'PRINT_ERROR_0300400C')
+    record = bench.record(job)
+    _previous_check_delivery_record(record)
+    assert record['ended'] == 'cancelled'
+    assert record['final_report']['state'] == 'cancelled'
+
+
+def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
+    bench.paired()
+    job = bench.collected()
+    bench.ack(job, ok=False, error='552 Requested action aborted: exceeded storage allocation',
+              code='delivery.upload_failed')
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert {key: final['error'][key] for key in ('code', 'message', 'remedy', 'retryable',
+                                                 'where')} == {
+        'code': 'delivery.upload_failed',
+        'message': "The file could not be sent to the printer; the printer's storage may be "
+                   'full.',
+        'remedy': 'Check that the printer is switched on and on its network and that its '
+                  'storage has room, then send the print again.',
+        'retryable': True, 'where': {'stage': 'uploading'}}
+    assert final['printer_fault'] is None
 
 
 @pytest.mark.parametrize('snapshot, state', [
@@ -1230,7 +1383,7 @@ def stream_reports(name):
 
 
 def test_a_subscriptions_reports_are_the_shapes_of_the_events_example(bench):
-    expected = as_of_pr9(stream_reports('wizard-front/printer-delivery-events.txt'))
+    expected = as_of_pr10(stream_reports('wizard-front/printer-delivery-events.txt'))
     bench.paired()
     job = bench.send()
     heard = []

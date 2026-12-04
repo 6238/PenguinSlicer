@@ -28,12 +28,56 @@ Nothing here waits or reads a clock of its own: every method takes `now` from th
 injected clock, and the relay's lock guards every call.
 """
 
+from dataclasses import dataclass
+from typing import Optional
+
 from . import errors
 from . import faults
 from . import printer_reading as pr
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed', 'cancelled'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
+
+
+@dataclass(frozen=True)
+class Ending:
+    """How a print the relay followed ended: the final state, who stopped it (with
+    `cancelled`), and for `failed` the error report's code and the printer's fault."""
+    state: str
+    stopped_by: Optional[dict] = None
+    code: Optional[str] = None
+    fault: Optional[pr.Fault] = None
+
+
+def is_stop_sign(fault):
+    """Is the printer's fault the sign of a stop at its screen: an error of the print whose
+    key is one of the cancelling codes (faults.STOP_KEYS)? Believed, not seen from the H2S:
+    the spec's table "What is not yet seen from the H2S"."""
+    return fault is not None and fault.kind == 'print_error' and fault.key in faults.STOP_KEYS
+
+
+def ending(finished, fault, was_waiting, print_stop=None) -> Ending:
+    """The one rule for how a print ended, once the printer's report shows it ended.
+
+    `finished`: the printer reports the print finished. `fault`: the printer's fault at the
+    end (printer_reading.Fault, or None). `was_waiting`: the print waited for a person when
+    it ended. `print_stop`: the `stopped_by` of a print stop the connector sent to the
+    printer for this print (PR-11), or None.
+
+    Finished is `done` whatever stands; a print stop sent is stopped by its user; a
+    cancelling code is stopped at the printer, with no fault (the code is the sign of the
+    stop); an end while waiting with a fault is `delivery.print_ended_while_waiting`; any
+    other is `delivery.print_failed`. A stopped print ends `cancelled`, never a new state,
+    so that a relay and a page of the previous deploy read it."""
+    if finished:
+        return Ending(DONE)
+    if print_stop is not None:
+        return Ending(CANCELLED, stopped_by=print_stop)
+    if is_stop_sign(fault):
+        return Ending(CANCELLED, stopped_by={'kind': 'printer'})
+    if was_waiting and fault is not None:
+        return Ending(FAILED, code='delivery.print_ended_while_waiting', fault=fault)
+    return Ending(FAILED, code='delivery.print_failed', fault=fault)
 
 STAGES = (
     ('waiting_for_connector', 'Waiting for the printer connector'),
@@ -102,7 +146,7 @@ FINAL_TTL_SECONDS = 24 * 60 * 60
 
 _EXTRAS = ('printer_stage', 'printer_stage_label', 'printer_stages_seen', 'percent', 'layer',
            'total_layers', 'remaining_min', 'bytes_sent', 'bytes_total', 'cancel_requested',
-           'printer_fault', 'at_the_printer', 'unrecognised', 'waited_s')
+           'printer_fault', 'at_the_printer', 'unrecognised', 'waited_s', 'stopped_by')
 #: The printer states in which the printer's own report shows a print under way.
 _GOING = frozenset({'running', 'paused'})
 
@@ -209,6 +253,9 @@ class Delivery:
         for key in _EXTRAS:
             if self.extras.get(key) is not None:
                 report[key] = self.extras[key]
+        if self.state in FINAL:
+            # Always on a final report: the fault the print ended with, null when none.
+            report['printer_fault'] = self.extras.get('printer_fault')
         if self.cancel_requested and not self.final:
             report['cancel_requested'] = True
         if self.stale_age is not None:
@@ -413,28 +460,31 @@ class Delivery:
             self.printer_codes = (fault.code_shown,) if fault else ()
             waiting = state == 'paused'
         if state in ('finished', 'error'):
-            # An end is no wait: what the wait showed goes.
+            # An end is no wait: what the wait showed goes, and the rule decides how it ended.
+            was_waiting = self.stage == 'waiting_for_person'
             self.extras.pop('printer_fault', None)
             self.extras.pop('at_the_printer', None)
-        if state == 'finished':
-            self.extras.update(extras)
-            self._change(now, state=DONE, stage_fraction=1.0)
-            return
-        if state == 'error':
-            # The figures of the failed print are kept on its final report: the layer at
-            # which it stopped is what a user is told.
+            end = ending(state == 'finished', fault, was_waiting)
+            if end.state == DONE:
+                self.extras.update(extras)
+                self._change(now, state=DONE, stage_fraction=1.0)
+                return
+            # The figures of the print are kept on its final report: the layer at which it
+            # stopped is what a user is told.
             self.extras.update({key: value for key, value in extras.items()
                                 if value is not None})
+            if end.state == CANCELLED:
+                self.extras['stopped_by'] = end.stopped_by
+                self._change(now, state=CANCELLED)
+                return
             codes = ', '.join(self.printer_codes) or 'with no code'
-            detail = (f"printer error {codes}; stage "
+            waited = ' while it waited for a person, with no cancelling code' \
+                if was_waiting else ''
+            detail = (f"printer error {codes}{waited}; stage "
                       f"{snapshot.get('stage_code')!r}; {snapshot.get('percent')!r} percent")
-            if fault is not None and fault.kind == 'print_error' \
-                    and fault.key in faults.STOP_KEYS:
-                self.fail(now, errors.report_for_code('delivery.print_stopped', detail=detail))
-            else:
-                if fault is not None:
-                    self.extras['printer_fault'] = fault.as_object()
-                self.fail(now, errors.report_for_code('delivery.print_failed', detail=detail))
+            if end.fault is not None:
+                self.extras['printer_fault'] = end.fault.as_object()
+            self.fail(now, errors.report_for_code(end.code, detail=detail))
             return
         # Running, or waiting for a person (a pause, or a stage the printer waits in).
         # Never an end: the stage says so, with the printer's fault and what to do at the

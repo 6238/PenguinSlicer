@@ -15,7 +15,7 @@
       "ended": "failed",
       "error": {
         "code": "delivery.print_failed",
-        "message": "The print failed partway through.",
+        "message": "The print failed.",
         "remedy": "Look at the printer and clear its screen, then send the print again.",
         "retryable": true,
         "detail": "printer error PRINT_ERROR_03004002; stage 0; 38 percent",

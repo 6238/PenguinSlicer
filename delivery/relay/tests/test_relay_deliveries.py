@@ -15,6 +15,7 @@ import pytest
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
+from penguin_delivery_relay import printer_reading as pr
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay.connector_app import MAX_REQUEST_BYTES
 
@@ -494,6 +495,46 @@ class TestStaleness:
         assert shop.report(job_id)['sequence'] == first['sequence']
 
 
+class TestTheEndingRule:
+    """`deliveries.ending`, the one rule for how a print the relay followed ended: one test
+    for each row of the plan's T10.2."""
+
+    STOP = pr.Fault('0300400C', 'print_error', '0300-400C', 'The task was canceled.')
+    PLATE = pr.Fault('05008061', 'print_error', '0500-8061', 'No print plate detected.')
+    HEALTH = pr.Fault('0300010000040001', 'health', '0300-0100-0004-0001', None, 4)
+
+    @pytest.mark.parametrize('fault', [None, PLATE, STOP])
+    @pytest.mark.parametrize('was_waiting', [False, True])
+    def test_finished_is_done_whatever_stands(self, fault, was_waiting):
+        assert dl.ending(True, fault, was_waiting) == dl.Ending(dl.DONE)
+
+    @pytest.mark.parametrize('was_waiting', [False, True])
+    def test_a_cancelling_code_is_stopped_at_the_printer_with_no_fault(self, was_waiting):
+        assert dl.ending(False, self.STOP, was_waiting) == dl.Ending(
+            dl.CANCELLED, stopped_by={'kind': 'printer'})
+
+    def test_a_cancelling_code_as_a_health_reports_key_is_no_stop(self):
+        health = pr.Fault('0300400C00000000', 'health', 'x', None, 0)
+        assert dl.ending(False, health, False).state == dl.FAILED
+
+    @pytest.mark.parametrize('fault', [PLATE, HEALTH])
+    def test_an_end_while_waiting_with_a_fault_and_no_stop_ended_while_waiting(self, fault):
+        assert dl.ending(False, fault, True) == dl.Ending(
+            dl.FAILED, code='delivery.print_ended_while_waiting', fault=fault)
+
+    @pytest.mark.parametrize('fault, was_waiting', [(None, False), (None, True),
+                                                    (PLATE, False), (HEALTH, False)])
+    def test_any_other_bad_ending_is_the_print_failed(self, fault, was_waiting):
+        assert dl.ending(False, fault, was_waiting) == dl.Ending(
+            dl.FAILED, code='delivery.print_failed', fault=fault)
+
+    def test_a_print_stop_given_is_stopped_by_its_user_unless_it_finished(self):
+        by = {'kind': 'user', 'user_key': 'k', 'name': 'Sam Rivera'}
+        assert dl.ending(False, self.PLATE, True, print_stop=by) == dl.Ending(
+            dl.CANCELLED, stopped_by=by)
+        assert dl.ending(True, None, False, print_stop=by) == dl.Ending(dl.DONE)
+
+
 class TestPrintOutcomes:
     def test_an_error_code_that_ends_the_print_fails_it_with_the_printers_fault(self, shop):
         job_id = shop.through_to_printing()
@@ -502,7 +543,7 @@ class TestPrintOutcomes:
         report = shop.report(job_id)
         assert report['state'] == 'failed'
         assert report['error']['code'] == 'delivery.print_failed'
-        assert report['error']['message'] == 'The print failed partway through.'
+        assert report['error']['message'] == 'The print failed.'
         assert '0700-8011' in report['error']['detail']
         assert report['printer_fault']['code'] == '0700-8011'
         assert report['printer_fault']['kind'] == 'print_error'
@@ -511,7 +552,7 @@ class TestPrintOutcomes:
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, state='error', error='HMS_9999_0000_0001_0001'))
         report = shop.report(job_id)
-        assert report['error']['message'] == 'The print failed partway through.'
+        assert report['error']['message'] == 'The print failed.'
         assert '9999-0000-0001-0001' in report['error']['detail']
         assert report['printer_fault'] == {'code': '9999-0000-0001-0001', 'message': None,
                                            'kind': 'health'}
@@ -520,14 +561,26 @@ class TestPrintOutcomes:
     def test_a_stop_at_the_printer_is_reported_as_stopped(self, shop, stop):
         job_id = shop.through_to_printing()
         shop.sync(shop.reported(job_id, state='error', print_error=stop))
-        error = shop.report(job_id)['error']
-        assert error['code'] == 'delivery.print_stopped'
+        report = shop.report(job_id)
+        assert (report['state'], report['stopped_by'], report['printer_fault']) == (
+            'cancelled', {'kind': 'printer'}, None)
+        assert 'error' not in report
 
     def test_a_previous_connectors_stop_code_is_reported_as_stopped(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_0300400C'))
-        error = shop.report(job_id)['error']
-        assert error['code'] == 'delivery.print_stopped'
+        report = shop.report(job_id)
+        assert (report['state'], report['stopped_by']) == ('cancelled', {'kind': 'printer'})
+
+    def test_a_previous_connectors_end_after_a_pause_with_a_fault_ended_while_waiting(
+            self, shop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.printing(job_id, state='paused', error='PRINT_ERROR_05008061'))
+        shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_05008061'))
+        report = shop.report(job_id)
+        assert report['error']['code'] == 'delivery.print_ended_while_waiting'
+        assert report['printer_fault'] == {'code': '0500-8061', 'message': None,
+                                           'kind': 'print_error'}
 
     def test_an_error_that_clears_is_not_a_failure_until_it_ends_the_print(self, shop):
         """An HMS entry that does not stop the print leaves the state running."""
@@ -1226,19 +1279,18 @@ class TestOnlyThisPrintsFigures:
         assert shop.report(job_id)['printer_fault'] == {
             'code': '0500-FFFF', 'message': None, 'kind': 'print_error'}
 
-    @pytest.mark.parametrize('end, code', [(0x07008011, 'delivery.print_failed'),
-                                           (0x0300400C, 'delivery.print_stopped')])
+    @pytest.mark.parametrize('end, state', [(0x07008011, 'failed'), (0x0300400C, 'cancelled')])
     def test_the_waiting_stopping_and_failing_lines_hold_the_printers_codes(self, shop, end,
-                                                                           code):
+                                                                           state):
         job_id = shop.through_to_printing()
         shop.sync(shop.reported(job_id, state='paused', print_error=PLATE,
                                 hms=[{'attr': BED_ATTR, 'code': LEVEL_4}]))
         shop.sync(shop.reported(job_id, state='error', print_error=end))
-        assert shop.report(job_id)['error']['code'] == code
+        assert shop.report(job_id)['state'] == state
         lines = shop.bench.log.events('delivery_stage')
         waiting = [line for line in lines if line['stage'] == 'waiting_for_person']
         assert waiting[0]['printer_codes'] == ['0500-8061', '0300-0100-0004-0001']
-        ended = [line for line in lines if line['state'] == 'failed']
+        ended = [line for line in lines if line['state'] == state]
         shown = f'{end:08X}'[:4] + '-' + f'{end:08X}'[4:]
         assert ended[0]['printer_codes'] == [shown]
         assert shop.bench.log.events('delivery_ended')[0]['printer_codes'] == [shown]

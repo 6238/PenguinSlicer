@@ -470,8 +470,8 @@ gone by not hearing from it, and the two limits are set by the rhythms above.
 A healthy idle connector is never silent for much more than a minute, so two minutes means
 it has missed two rounds. A printing connector syncs every 10 seconds, so 40 seconds means
 it has missed four, and that is how long a connector that died during a print goes
-unnoticed. Silence never ends a delivery job; what the sender can do about a stale one
-is in [Stop following](#stop-following).
+unnoticed. Silence never ends a delivery job; what a user of the group can do about a
+stale one is in [Stop following](#stop-following).
 
 **A printer not yet heard from.** A paired connector from which the relay has had no sync
 at all is neither online nor offline: the relay knows nothing of its printer. That is so
@@ -643,11 +643,20 @@ so each reading is a table in the relay that a reading of the log corrects, neve
 the connector. These marks are kept with the delivery job, so a restart of the server loses
 none.
 
-A delivery job that runs its course ends in one of three ways. **Done**: the printer reported the print
-finished. **Failed**: it ended without a finished print, with an error report that says
-which of many things happened (never collected, never started, the printer refused the
-start, the print ended badly, the print was stopped at the printer, or the outcome is
-unknown). When the printer itself reported the print failed with a fault, the report also
+A delivery job that runs its course ends in one of four ways. **Done**: the printer reported the print
+finished. **Stopped**: the print ended with the printer's sign of a stop at its screen
+(one of the two codes the printer's own tables word as a cancelling); a stop is told as a
+stop, never as a failure, the printer reads free afterwards, and the record of it keeps
+the form of a cancel, so a server of the previous version that reads it during a deploy
+reads a cancel and refuses no group. That a stop at the printer's screen sets such a code
+is believed from Orca's tables and not yet seen from the H2S; the codes are a table the
+relay holds, corrected from the log if the printer shows otherwise. **Failed**: it ended
+without a finished print, with an error report that says which of many things happened
+(never collected, never started, the printer refused the start, the file could not be
+sent, which may mean the printer's storage is full, the print failed, the print ended
+while the printer was waiting for someone, or the outcome is unknown). A print that ended
+while the printer waited for someone with a fault, and with no sign of a stop, is told so
+in words that say neither "stopped" nor "failed". When the printer itself reported the print failed with a fault, the report also
 carries that fault: its code, written as the printer's screen writes it, and the printer's
 own words for it where the relay's tables hold them. No sentence names a print by the name
 the printer gives it unless PenguinSlicer sent it. Printer
@@ -898,13 +907,13 @@ delivery job up from what the relay and the printer say.
 A delivery job past the start gate cannot be cancelled and cannot be ended by silence.
 If the connector's computer dies during a ten-hour print, the delivery job would otherwise
 hold the printer in PenguinSlicer's eyes until someone revived that computer. **Stop
-following** is the way out: the sender of the print gives up a delivery job that nobody
+following** is the way out: any user of the group gives up a delivery job that nobody
 can hear.
 
-- It is offered to, and accepted from, the sender of the print only. The wizard shows
-  the link to nobody else, and the relay checks that the request comes from the user who
-  sent that delivery job, whom its record names; a request from any other user of the
-  group is refused.
+- It is accepted from any user of the group, as cancelling and following a delivery job
+  are: a delivery job is its group's, and there are no permissions inside a group. A
+  request from a user of another group is answered as one for a print the server does not
+  know.
 - It is offered only for a delivery job past the start gate whose progress report is
   stale.
 - The delivery job ends as **stopped following**, never as failed, with one honest
@@ -924,9 +933,9 @@ can hear.
   unknown, never that the print failed. Any fresh progress report in between starts the
   day again.
 
-So when the sender is away, a stale print holds the printer for the whole group until
-the connector reports again or the relay gives the print up after its day without word.
-That is the price of letting nobody but the sender declare a print lost.
+So a stale print holds the printer for the whole group until the connector reports
+again, a user of the group stops following it, or the relay gives the print up after its
+day without word.
 
 The relay reports these two endings apart from a failure at the printer, so that the
 printer-status icon and the printer details say that how the print ended is not known and
@@ -934,8 +943,9 @@ never that it failed. That is the recommendation of an item the wizard's guide h
 to the owner
 ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 
-Built, with the stale limit of 40 seconds and the check of the sender: any other user of
-the group is told, as for a print they never sent, that there is no such delivery job.
+Built, with the stale limit of 40 seconds and the check of the group: a user of another
+group is told, as for a print the server does not know, that there is no such delivery
+job.
 
 ## What the relay keeps, and where
 
@@ -1007,8 +1017,8 @@ reports go on counting from the last one written. A record written by a newer ve
 one that cannot be read, is refused with a line in the log, and the request that needed
 it is answered as when the store cannot be reached, which the page tries again quietly.
 
-The sender in the record is also what Stop following is checked against
-([Stop following](#stop-following)).
+The group in the record is what every request that names a delivery job is checked
+against ([Stop following](#stop-following)).
 
 Four of these serve the wizard, whose [guide](../wizard/README.md) requires them, and
 the relay gives each:
@@ -1216,8 +1226,8 @@ of its pairing code.
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for
 two things it cannot check. The first is who is asking: the signed-in user and the
 current group. Three of the relay's rules rest on it: a send goes to the current group's
-printer, pairing and unpairing act on the current group, and Stop following is accepted
-from the sender of the print only. The second is whose a sliced file is. The relay
+printer, pairing and unpairing act on the current group, and a request that names a
+delivery job is answered only for one of the current group. The second is whose a sliced file is. The relay
 cannot tell that, so its caller must refuse a send that names a sliced file the
 signed-in user may not use. That check is the front server's, by user key (the signed-in
 user's Onshape id) and by the group the plate was sliced under: it is the front server,
@@ -1312,8 +1322,8 @@ say.
 
 A print is started only by a signed-in user whose current group has a
 paired-printer record. Inside a group there is no further limit: any user of the group
-may send, pair and unpair. One act alone belongs to a single user, Stop following, which
-is the sender's. Two consequences are accepted on purpose:
+may send, pair and unpair, and follow, cancel or stop following any print of the group,
+whoever sent it. Two consequences are accepted on purpose:
 
 - **Any user of a group can start a print from anywhere.** They need not be near the
   printer, or in the building.
@@ -1847,7 +1857,7 @@ offline and cleared at its next sync
 relay's half of: the delivery job's record with the start gate's answer in it, read back
 after a restart; the sliced file read through the front server at the connector's fetch,
 with no copy of the relay's own ([The sliced file](#the-sliced-file)); Stop following
-accepted from the sender only; the sender, the plate's description, the end time and the
+accepted from any user of the group; the sender, the plate's description, the end time and the
 failed layer; a page finding its user's delivery job. And, on both halves: the
 replacement of the relay's secret key, a connector on the previous key given a new token that
 it saves, with a line in the log at each use of the previous key
@@ -1981,7 +1991,7 @@ matters because a second page or an old page can ask for what the wizard withhol
 - **The relay refuses to unpair while a delivery job of that group has not ended.** A
   user who gets past the wizard is told that the printer is printing and to unpair when
   the print has ended. The cost: a group whose connector's computer died during a print
-  cannot unpair until the sender of the print has used
+  cannot unpair until a user of the group has used
   [Stop following](#stop-following), or until the relay gives the print up after a day.
 - **The relay allows it and ends the delivery job** as failed, saying that the printer
   was unpaired and the print may still be running. The print goes on at the printer

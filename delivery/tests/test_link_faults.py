@@ -663,7 +663,7 @@ def test_an_error_that_ends_the_print_fails_it_with_the_printers_code(tmp_path):
     assert shop.drive(60, lambda: shop.final(job_id))
     report = shop.report(job_id)
     assert report['error']['code'] == 'delivery.print_failed'
-    assert report['error']['message'] == 'The print failed partway through.'
+    assert report['error']['message'] == 'The print failed.'
     assert report['printer_fault']['code'] == '0700-8011'
 
 

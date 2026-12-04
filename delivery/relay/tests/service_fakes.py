@@ -59,25 +59,33 @@ _PR9_GONE = ('waiting_for', 'waiting_label', 'printer_error', 'printer_error_mea
              'failure_details')
 
 
-def as_of_pr9(value):
-    """An as-built example of the page's answers with the fields PR-9 changes, as the
-    contract's "To be built" fixes them: a progress report that follows the print carries
+def as_of_pr10(value):
+    """An as-built example of the page's answers with the fields PR-9 and PR-10 change, as
+    the contract's "To be built" fixes them: a progress report that follows the print carries
     `printer_stages_seen` (and `printer_fault` in place of `failure_details`), `current`
-    carries `printer_stages_seen` and `printer_fault`, and the wait's labels are gone. Until
-    the contracts' examples follow (T9.5), the shape tests hold the relay to this."""
+    carries `printer_stages_seen` and `printer_fault`, and the wait's labels are gone (PR-9);
+    a final progress report always carries `printer_fault`, and `last_print` carries
+    `stopped_by` and `printer_fault` (PR-10). Until the contracts' examples follow (T9.5,
+    T10.3), the shape tests hold the relay to this."""
     if isinstance(value, list):
-        return [as_of_pr9(item) for item in value]
+        return [as_of_pr10(item) for item in value]
     if not isinstance(value, dict):
         return value
-    value = {key: as_of_pr9(item) for key, item in value.items()}
+    value = {key: as_of_pr10(item) for key, item in value.items()}
     if 'failure_details' in value:
         value['printer_fault'] = {'code': '0300-4002', 'message': None, 'kind': 'print_error'}
     if 'from_penguinslicer' in value:                       # `current`
         value.setdefault('printer_stages_seen', [])
         value.setdefault('printer_fault', None)
-    elif 'job' in value and 'sequence' in value and (
-            'printer_stage' in value or value.get('stage') in ('printing', 'waiting_for_person')):
-        value.setdefault('printer_stages_seen', [])             # a progress report
+    elif 'job' in value and 'sequence' in value:            # a progress report
+        if 'printer_stage' in value or value.get('stage') in ('printing',
+                                                              'waiting_for_person'):
+            value.setdefault('printer_stages_seen', [])
+        if value.get('state') in ('done', 'failed', 'cancelled'):
+            value.setdefault('printer_fault', None)
+    elif 'ended' in value and 'delivery' in value and 'sender' in value:    # `last_print`
+        value.setdefault('stopped_by', None)
+        value.setdefault('printer_fault', None)
     for key in _PR9_GONE:
         value.pop(key, None)
     return value

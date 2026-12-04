@@ -857,7 +857,8 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
         if report['state'] == 'done':
             assert name in shown or exempt_done, ('done, never shown', report)
         if code in ('delivery.printer_error_at_start', 'delivery.print_failed',
-                    'delivery.print_stopped'):
+                    'delivery.print_ended_while_waiting') \
+                or report.get('stopped_by') == {'kind': 'printer'}:
             assert exempt_end, ('a printer error that never happened', report)
         if code in ('delivery.start_timeout', 'delivery.start_other_file'):
             assert name not in shown or slow, ('"did not start", but it printed', report)

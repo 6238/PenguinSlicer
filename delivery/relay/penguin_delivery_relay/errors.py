@@ -85,15 +85,15 @@ CODES = {
     'delivery.cancel_too_late': Code(
         'The start command for this print has already been sent to the printer, so it can '
         'no longer be cancelled from here.',
-        'Stop the print on the printer\'s own screen if it should not go on.', False,
-        'starting'),
+        'Press Stop print, or stop the print at the printer\'s screen, if it should not go '
+        'on.', False, 'starting'),
     'delivery.start_being_sent': Code(
         'The computer the printer connector runs on has been told to start this print and '
         'may already have sent the start command, so it can no longer be cancelled from '
         'here.',
-        'Look at the printer: if this print starts, stop it on the printer\'s own screen; if '
-        'it does not, wait for this print\'s report to end before sending it again.', False,
-        'starting'),
+        'Look at the printer: if this print starts, press Stop print or stop it at the '
+        'printer\'s screen; if it does not, wait for this print\'s report to end before '
+        'sending it again.', False, 'starting'),
     'delivery.start_not_shown_yet': Code(
         'The printer is still answering and has not yet shown whether this print started, '
         'so PenguinSlicer is still following it.',
@@ -182,9 +182,9 @@ CODES = {
         'Send the print again, and ask an administrator to check the network of the computer '
         'the printer connector runs on if it fails twice.', True, 'downloading'),
     'delivery.upload_failed': Code(
-        'The file could not be sent to the printer.',
-        'Check that the printer is switched on and on its network, then send the print '
-        'again.', True, 'uploading'),
+        'The file could not be sent to the printer; the printer\'s storage may be full.',
+        'Check that the printer is switched on and on its network and that its storage has '
+        'room, then send the print again.', True, 'uploading'),
     'delivery.start_refused': Code(
         'The printer refused to start the print.',
         'Check the printer screen for a message, then send the print again.', True,
@@ -205,12 +205,13 @@ CODES = {
         'connector runs on if it fails twice.', True),
     # -- a print that started -----------------------------------------------------------
     'delivery.print_failed': Code(
-        'The print failed partway through.',
+        'The print failed.',
         'Look at the printer and clear its screen, then send the print again.', True,
         'printing'),
-    'delivery.print_stopped': Code(
-        'The print was stopped at the printer.',
-        'Send the print again if it should be printed after all.', True, 'printing'),
+    'delivery.print_ended_while_waiting': Code(
+        'The print ended while the printer was waiting for someone.',
+        'Look at the printer and clear its screen, then send the print again.', True,
+        'waiting_for_person'),
     'delivery.print_vanished': Code(
         'The printer stopped reporting this print without saying it finished.',
         'Look at the printer to see whether the part is complete.', False, 'printing'),

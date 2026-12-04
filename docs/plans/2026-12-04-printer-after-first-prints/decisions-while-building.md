@@ -1243,3 +1243,31 @@ id taken out) and names no other; `delivery.printer_busy_at_start` and
 told apart. The connector's `detail` is evidence for support and may still hold the printer's
 name; the sentences a user reads never do. The other way, naming no print in any refusal, would
 lose the name of a print a user of the group sent.
+
+**T10.0 and T10.1 (PR-10): nothing seen, and the relay's half of "a delivery job is its
+group's" only.** The running copy's log folder held no `printer_message` line on Fri 2026-12-04,
+so the stop at the printer's screen is built as believed (a cancelling code in
+`faults.STOP_KEYS`, `FAILED` after it) and `STOP_KEYS` is unchanged. The relay answers any
+user of the group for `delivery`, `cancel`, `stop_following` and `subscribe`, and gives the id
+in `current.delivery` and `last_print.delivery` to every user of the group; `mine` stays the
+user's own. The front server's detail words for `front.delivery_unknown` ("no delivery job
+`<id>` in group `<group>`") were left to the front server's step, since its test reads the
+as-built example that T10.3 moves. The other way, changing the front server here, would edit
+another track's files and its example ahead of T10.3.
+
+**T10.2 (PR-10): `ending(finished, fault, was_waiting, print_stop)` takes the printer's
+fault, not the whole reading.** A connector of the previous version passes on no report, only
+an error text, so the rule takes the one thing both give, the fault (from the reading, or
+`fault_from_text`), and whether the printer reported the print finished. A cancelling code
+counts only as an error of the print, not as a health report's key. Every final report now
+carries `printer_fault` (null when none), as the contract says, and a cancel of a print
+stopped at the printer is `delivery.already_finished`, not a `200` cancel, since the user did
+not cancel it. With no print going, a printer whose main state is `error` or `idle` with a
+cancelling code standing reads `free`, whoever started the print. The as-built examples'
+sentences that changed (`printer-failed.json`, `printer-delivery-failed.json`,
+`printer-cancel-too-late.json`, `printer-cancel-start-being-sent.json`) were rewritten in
+place, since `delivery/tests/test_words.py` holds them to the codes; their shapes are left for
+T10.3. The relay's shape tests read the as-built examples through `service_fakes.as_of_pr10`
+(was `as_of_pr9`), which adds the final report's `printer_fault` and `last_print`'s
+`stopped_by` and `printer_fault`. The other way, the reading whole as the plan writes it,
+would make the rule build a reading for a connector that sends none.

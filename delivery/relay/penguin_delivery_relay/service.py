@@ -978,6 +978,10 @@ class Relay:
                 report = copy.deepcopy(facts['report'])
                 report.pop('sliced_file_kept', None)
                 record['final_report'] = report
+                if report.get('stopped_by') is not None:
+                    # A stopped print: `ended` stays `cancelled`, which a relay of the
+                    # previous deploy reads; who stopped it is beside it.
+                    record['stopped_by'] = report['stopped_by']
                 changed = True
             if not changed:
                 return None
@@ -1001,6 +1005,7 @@ class Relay:
             self.log('delivery_ended', group=delivery.group, user_key=delivery.sender_key,
                      delivery=delivery.id, connector=delivery.connector, slice=record['slice'],
                      ended=record.get('ended') or self._ending(delivery, facts),
+                     stopped_by=((facts['report'] or {}).get('stopped_by') or {}).get('kind'),
                      code=((facts['report'] or {}).get('error') or {}).get('code'),
                      **self._codes_of_a_fault(facts['state'], facts['stage'],
                                               facts['printer_codes']),
@@ -1242,6 +1247,11 @@ class Relay:
             else:
                 printer['state'] = 'printing'
             printer['current'] = current
+        elif main in ('error', 'idle') and dl.is_stop_sign(
+                reading.fault if reading is not None else pr.fault_from_text(snapshot.get('error'))):
+            # After a stop at the printer's screen the printer is free, as after a print
+            # that finished: its cancelling code is the sign of the stop, not a fault.
+            printer['state'] = 'free'
         elif main == 'error' or (main == 'idle' and reading is not None and reading.serious):
             # A connector that passes on the printer's report says idle whatever stands on
             # the printer's screen; the relay says failed when a fault of it is serious.
@@ -1276,7 +1286,7 @@ class Relay:
             'description': record.get('description'),
             'delivery': delivery.id,
             'sent_at': record['sent_at'],
-            'percent':self._figure(report.get('percent')),
+            'percent': self._figure(report.get('percent')),
             'sent_percent': self._sent_percent(report),
             'layer': self._figure(report.get('layer')),
             'total_layers': self._figure(report.get('total_layers')),
@@ -1367,18 +1377,38 @@ class Relay:
         record = delivery.record
         final = record.get('final_report') or {}
         you = delivery.sender_key == asker.user_key
+        stopped_by = self._stopped_by(asker, record)
+        ended = 'stopped' if stopped_by is not None else record['ended']
         return {
             'sender': {'name': record['sender'].get('name'), 'you': you},
             'description': record.get('description'),
             'delivery': delivery.id,
             'sent_at': record['sent_at'],
-            'ended_at':record['ended_at'],
-            'ended': record['ended'],
-            'error': final.get('error') if record['ended'] not in ('done', 'cancelled')
+            'ended_at': record['ended_at'],
+            'ended': ended,
+            'stopped_by': stopped_by,
+            'error': final.get('error') if ended not in ('done', 'cancelled', 'stopped')
             else None,
+            # A cancelling code is the sign of a stop, not a fault.
+            'printer_fault': final.get('printer_fault') if ended != 'stopped' else None,
             'layer': self._figure(final.get('layer')),
             'total_layers': self._figure(final.get('total_layers')),
         }
+
+    @staticmethod
+    def _stopped_by(asker, record):
+        """`last_print.stopped_by` of a stopped print's record (`ended` `cancelled` with
+        `stopped_by`), else None: `{"kind": "printer"}`, or for a print stop from
+        PenguinSlicer `{"kind": "user", "name", "you"}`, `you` by user key."""
+        stopped_by = record.get('stopped_by')
+        if record.get('ended') != 'cancelled' or not isinstance(stopped_by, dict):
+            return None
+        if stopped_by.get('kind') == 'user':
+            return {'kind': 'user', 'name': stopped_by.get('name'),
+                    'you': stopped_by.get('user_key') == asker.user_key}
+        if stopped_by.get('kind') == 'printer':
+            return {'kind': 'printer'}
+        return None
 
     # -- the calls for a page's requests -------------------------------------------------
 
@@ -1744,7 +1774,7 @@ class Relay:
                 if delivery.ended is None:
                     self._settle([delivery.id])
                 ended = delivery.ended or self._ending(delivery, facts)
-                if ended == 'cancelled':
+                if ended == 'cancelled' and not delivery.record.get('stopped_by'):
                     return self._ok('cancel', asker, delivery, 200)
                 return self._refused('cancel', asker, 409, errors.report_for_code(
                     'delivery.already_finished', detail=f'delivery job {delivery.id} has '
