@@ -877,3 +877,57 @@ track wrote the row as the contract gives it (level `warning`, as its example; a
 `printer_messages_dropped`), the same row T5.3 builds, to agree at the join. The other way,
 leaving the connector's table without the row until the join, drops every report the check
 makes.
+
+**T6.1 (PR-6): a note's own fields are at most eight, each a text, a number or a yes or no,
+and both tables say so.** The contract gives the event `note` as "`kind` (a word) and that
+line's cleaned fields". Both tables now hold a row `note` with `kind` alone and a mark that
+the event carries fields of its own: the connector keeps the first eight whose name is a
+word and whose value is a text, a number or a yes or no, cleaned as every field is; the
+relay keeps the same, with `delivery` held to a delivery job's id, and counts the rest
+unknown. A kind that is not a word travels as `other` (the relay drops it). The line's text
+never travels. The other way, a free object of fields, lets a note carry anything into the
+log folder and past the report's 2,048 bytes.
+
+**T6.1, T6.2 (PR-6): `Telling.note` takes its kind and text positionally, the watches take
+the Telling, and the run loop's `log` is the test's log file.** The `error` event has a field
+named `kind`, so `note(kind, text, /, **fields)`. `RelayWatch` and `PrinterWatch` take the
+Telling in place of telemetry (it holds the telemetry), since each says one line when its
+condition begins and one when it ends; `telemetry.py` does not import `telling.py`.
+`RunLoop` takes `telling=`; without one (only a test) it makes one with no screen whose log
+file hands each line's text to `log`, so that a test reading `log` still sees every line,
+the screen's and the notes'. Every `telemetry.note` the run loop made before is now a note
+with a line of the log file (the event and its short fields). The other way, a second path
+for the old `log`, would leave lines the guard and the server never see.
+
+**T6.2 (PR-6): which lines stay on the screen, and how the server's silence is measured.**
+On the screen: started (the address and the printer's name, else its model, else its
+address), the pairing code, paired, unpaired (once; the ten-minute reminder that the
+connector is not paired is a note), the token refused after a key replacement (the person
+must act), PenguinSlicer and the printer not answering (one line at the first failure, one at
+the answer, with how long it lasted, measured on the wall clock the screen dates its lines
+with), a print arrived, a delivery job that ended unacknowledged as started ("The print could
+not be sent to the printer:" and the step, by its code; `FAILED_STEP_WORDS` has a word for
+every code the connector sends, `delivery.filament_source_empty_at_start` among them though
+PR-14 builds it), a print of its own started and how it ended, errors of `run`'s settings,
+and stopping. Telemetry's own requests count toward the silence, as they counted toward
+`relay_unreachable`, so a server that answers telemetry ends the silence. Each try now makes
+a note, so tests that held the server unreachable for the syncs alone also hold it so for
+telemetry. The other way, a silence of the syncs alone, would say the server is away while
+it answers.
+
+**T6.4 (PR-6): "a file's name" on the screen is a print's file.** The guard's scan of the
+screen's lines refuses a route (`/printer/`, `/connector/`, `/download/`, the served
+`/connector.py`), a delivery job's id, and a name ending `.gcode`, `.3mf` or `.part`. The
+settings' paths that `run`'s own errors name stay: they tell the person where to look, and
+they are no delivery's. The other way, refusing every path, would leave those errors unable
+to say which settings they mean.
+
+**T6.3 (PR-6): a print is "ours" by its name, and an idle printer after going is lost
+sight.** `PrintSighting` counts a print as this connector's when its name carries a delivery
+job's id as the connector writes it, so a restarted connector says how a print it sent
+before the restart ended. A watch ends as "finished" on `finished` and as "ended at the
+printer" on `error` under the same name; `idle`, another name, a picture not whole or not
+fresh, or a reconnection (which makes such pictures) breaks it as "lost sight". Every watch,
+ours or not, is a note. It is fed the picture the main loop's sync takes at each tick of a
+paired connector, before the sync decides whether to post. The other way, a set of names this process sent, says
+nothing after a restart.
