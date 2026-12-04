@@ -41,6 +41,29 @@ for the builders of both sides: no contract leaves a name for one builder to set
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.
 
+## Shapes not yet built
+
+A name or shape fixed for a later pull request, before any component builds it, is written
+into its contract under a heading that begins "To be built" (for printer delivery after the
+first prints, "To be built: printer delivery after the first prints"), each with the pull
+request that builds it. Its examples go under
+[examples/to-be-built/](examples/to-be-built/README.md), whose README lists every file
+there, with what it is and the pull request that builds it. No component's test reads an
+example there as built, so `main` keeps working between pull requests. The pull request
+that builds a shape moves its text out of "To be built" into the body of the contract, moves
+its example over the as-built one of the same path under `examples/`, and deletes it from
+`to-be-built/` with its row.
+
+`python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
+these rules, and the fast suites that run `check_user_words.py` run it too: every file is in
+the README and every row has its file; every example parses, a stream example line by line;
+every error report among them has the error report's required fields, and its `message`
+and `remedy` hold neither a word a user never reads nor the words of before the rename; every
+code of a "To be built" table whose row names an example has that example; and no example
+there has the same bytes as the as-built one of the same path. Until every row's file is
+written, it runs with `--allow-missing`, which passes a row whose file is not there yet.
+`--self-test` plants one bad file of each kind and fails unless the check fails on each.
+
 ## Sizes a user reads
 
 This is the one rule for every size of a file that a user reads, in a sentence of any

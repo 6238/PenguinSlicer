@@ -40,6 +40,29 @@ KIND = CHECK.kinds(ERROR_REPORT_DOC)                 # code -> "service" or "use
 SERVICE_WORDS = CHECK.service_words(ERROR_REPORT_DOC)  # {"message": ..., "remedy": ...}
 NEVER_READ_RE = CHECK.NEVER_READ_RE
 
+
+def _to_be_built_check():
+    """contracts/scripts/check_to_be_built.py, the contracts' check of the examples of shapes
+    not yet built, run wherever check_user_words.py is."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "check_to_be_built", CONTRACTS / "scripts" / "check_to_be_built.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+TO_BE_BUILT = _to_be_built_check()
+
+
+def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
+    # allow_missing while rows of the folder's README still wait for their files.
+    assert TO_BE_BUILT.check(CONTRACTS.parent, allow_missing=True) == []
+
+
+def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
+    assert TO_BE_BUILT.self_test() == []
+
 REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
 OPTIONAL = {"where": dict, "action": str, "orca_sentence": str}
 # The two failures about a gap with nothing under it, the only ones whose report carries

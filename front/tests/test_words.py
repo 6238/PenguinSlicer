@@ -37,6 +37,28 @@ def _check_user_words():
 
 
 WORDS = _check_user_words()
+
+
+def _check_to_be_built():
+    """The contracts' check of the examples of shapes not yet built
+    (contracts/scripts/check_to_be_built.py), run wherever check_user_words.py is."""
+    spec = importlib.util.spec_from_file_location(
+        "check_to_be_built", ROOT / "contracts" / "scripts" / "check_to_be_built.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+TO_BE_BUILT = _check_to_be_built()
+
+
+def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
+    # allow_missing while rows of the folder's README still wait for their files.
+    assert TO_BE_BUILT.check(ROOT, allow_missing=True) == []
+
+
+def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
+    assert TO_BE_BUILT.self_test() == []
 KINDS = WORDS.kinds(CONTRACT.read_text())
 #: "team" is never a user's word but in the one phrase the service's words use.
 NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
