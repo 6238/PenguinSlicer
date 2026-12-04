@@ -1537,9 +1537,10 @@ real front server and the real slice service together, with the stand-in Orca, d
 wizard in a browser, and restarts the slice service at each row's moment
 ([the architecture](../docs/architecture.md#keeping-it-true)).
 
-A change to the slice service is checked by someone who did not write it: the suites are
-rerun in random order, the changed checks are broken on purpose to see a test fail, and
-hostile inputs are tried.
+A change to the slice service is checked once, as a finished whole before it merges, by
+someone who did not write it: the suites are rerun in random order, the riskiest changed
+checks are broken on purpose to see a test fail, and hostile inputs are tried wherever the
+change reads something from outside.
 
 ## What is built and what is not
 
