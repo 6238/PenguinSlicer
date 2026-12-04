@@ -227,7 +227,7 @@ page folder does. No limit is put on these requests (an 80 kB answer from memory
 - `test_no_other_path_under_connector_is_served` (`/connector/../settings.py`,
   `/connector/other.whl`)
 
-- [ ] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
+- [x] Tests seen to fail; built; `make -C front test`, `make -C front coverage` pass;
       committed
 
 ### T4.6 `connector.py` (after T4.3's interface)
@@ -760,7 +760,7 @@ read first, every key path whose value it replaced and every text value it left 
 at `start_sent`; a stretch with no start is all `messages_before_start`; the access code
 anywhere fails it; an address is replaced; the output loads and plays in the simulator.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T7.3 Documents
 

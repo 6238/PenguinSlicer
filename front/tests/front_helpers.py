@@ -65,6 +65,42 @@ def make_dist(folder, *, index=True, placeholder=True):
     return folder
 
 
+#: The stand-in template of the printer connector's one file: the shape the plan gives the
+#: real one (T4.6), a PEP 723 block whose one dependency is the wheel at the front server's
+#: address, and the address again in a Python string.
+CONNECTOR_TEMPLATE = """\
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11,<3.15"
+# dependencies = [
+#     "penguin-delivery-connector @ __PENGUINSLICER_ADDRESS__/connector/\
+penguin_delivery_connector-1.1.0-py3-none-any.whl",
+# ]
+#
+# [tool.uv]
+# required-version = ">=0.8.14"
+# ///
+\"\"\"A stand-in for the printer connector's one file, for the front server's tests.\"\"\"
+
+ADDRESS = "__PENGUINSLICER_ADDRESS__"
+"""
+
+
+def make_connector(folder, *, template=CONNECTOR_TEMPLATE):
+    """A printer connector's folder of the layout the packing reads: the template
+    `connector.py` (left out when `template` is None), `pyproject.toml` and the package."""
+    folder = Path(folder)
+    (folder / "penguin_delivery_connector").mkdir(parents=True, exist_ok=True)
+    (folder / "penguin_delivery_connector" / "__init__.py").write_text(
+        '"""A stand-in for the printer connector\'s package."""\n')
+    (folder / "pyproject.toml").write_text(
+        '[project]\nname = "penguin-delivery-connector"\nversion = "1.1.0"\n'
+        'requires-python = ">=3.11"\ndependencies = ["requests==2.31.0"]\n')
+    if template is not None:
+        (folder / "connector.py").write_text(template)
+    return folder
+
+
 def nobody_listens():
     """An address on the loopback where nothing listens: a port the system chose and gave
     back, so no test reaches a slice service another program runs on its default port."""
@@ -75,22 +111,29 @@ def nobody_listens():
 
 def environ(tmp_path, **extra):
     """The settings of a front server on fresh folders under `tmp_path`, with the development
-    identity on and a fixed cookie key; a value of None in `extra` removes that setting."""
+    identity on, a fixed cookie key and a stand-in printer connector's folder; a value of None
+    in `extra` removes that setting."""
     dist = tmp_path / "dist"
     if not dist.exists():
         make_dist(dist)
+    connector = tmp_path / "connector"
+    if not connector.exists():
+        make_connector(connector)
     settings = {"PENGUIN_DEV_IDENTITY": "1", "PENGUIN_COOKIE_KEY": KEY,
                 "PENGUIN_STATE_DIR": str(tmp_path / "state"),
                 "PENGUIN_LOG_DIR": str(tmp_path / "log"),
-                "PENGUIN_WIZARD_DIST": str(dist), "PENGUIN_SLICE_URL": nobody_listens()}
+                "PENGUIN_WIZARD_DIST": str(dist), "PENGUIN_SLICE_URL": nobody_listens(),
+                "PENGUIN_CONNECTOR_DIR": str(connector)}
     settings.update(extra)
     return {name: value for name, value in settings.items() if value is not None}
 
 
-def front(tmp_path, clock, log=None, *, version=VERSION, **extra):
-    """The front server's application on fresh folders; `extra` as for `environ`."""
+def front(tmp_path, clock, log=None, *, version=VERSION, relay_package=None, **extra):
+    """The front server's application on fresh folders, with the relay of `relay_package`
+    when one is given; `extra` as for `environ`."""
     return create_app(Settings.from_environ(environ(tmp_path, **extra)), clock=clock,
-                      log=log if log is not None else Lines(), version=version)
+                      log=log if log is not None else Lines(), version=version,
+                      relay_package=relay_package)
 
 
 def sign_in(client):

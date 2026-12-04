@@ -985,3 +985,40 @@ so a step that passed is written at that level too. The relay checks `step`, `ou
 its reasons. The other way, a fixed set of reasons now, would drop the field for every reason
 T5.4 adds. The event sits after `printer_messages_dropped`, among the events a connector with
 no token may send.
+
+**T4.5: the address goes in as the inside of a JSON string; the front server holds its own
+placeholder; the real package borrows the stand-in's packing until the join.** The template's
+placeholder stands inside string literals (the PEP 723 block's TOML string and, per T4.6, a
+Python string), so the front server writes `json.dumps(address)[1:-1]`; the strict form
+admits no character that needs escaping, so this is the address itself. The front server
+names `__PENGUINSLICER_ADDRESS__` itself and refuses a packing whose template lacks it,
+since the contract fixes `pack_connector`, `ConnectorFiles` and `ConnectorUnusable` but not
+the placeholder as an export. Every application of the fast suite gets a stand-in connector
+folder, and while `penguin_delivery_relay` has no `pack_connector` (T4.4 is built in another
+tree) a fixture in `front/tests/conftest.py` lends it the stand-in's for the test; after the
+join it does nothing and the real packing packs the stand-in folder. The two rows and the
+section of the contract move into its body, the page's printer-request tests now count only
+`/api/printer` paths, `PENGUIN_BASE_URL` with an unclosed bracket is now a `SettingError`
+instead of an uncaught `ValueError`, and a refusal of `/connector.py` writes
+`connector_py_refused` (its reason, never the `Host`). The other ways: `json.dumps` with its
+quotes, which breaks a template whose placeholder is already quoted; reading the placeholder
+from the relay package, a name the contract does not fix; or routing the two paths outside
+the web framework, as the relay's are, which would keep them out of the contract's table.
+
+**T7.2 (PR-7): where the cut takes what the log does not hold.** The printer's serial
+number is in no log line, so `scenario-from-log` takes it from `SERIAL=` or else from
+`printer_serial` in the connector's settings file, and stops naming both when neither is
+given. `after_s` is the seconds since the message before it in the same list (the first
+after the start: since `start_sent`), which is what a player that waits before each
+message needs. The uploaded file is the first `subtask_name` after the start; every other
+print's name, and every name in a stretch with no start, is `{other}`. Two `start_sent`
+reports in the stretch stop it. A message that is not JSON cannot be a scenario's message,
+so it is left out and said so (its bytes are still searched for the access code). The H2S
+is believed to give its address as a number under `ip`, low byte first, so that key is
+replaced by 192.0.2.1 written the same way; dotted text with a leading zero, such as a
+firmware version, is not an address. Each of these is a table at the top of the script.
+The written scenario carries `"idle": {}`, since today's simulator requires the key. The
+test that it loads and plays builds the simulated printer without starting it and plays
+each message through its own `_fill` and `publish_message`, as T7.1's form says, since
+T7.1's player is built in another tree. The other ways: an invented variable for the
+serial; `after_s` counted from the list's start; failing on a message that is not JSON.

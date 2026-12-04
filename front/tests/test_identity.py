@@ -132,16 +132,21 @@ def test_with_the_development_identity_off_signin_is_not_offered(tmp_path, clock
 
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
-NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out"}
+NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
+              "/connector.py", "/connector/<wheel>"}
 
 
-def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path, clock):
+@pytest.mark.parametrize("relay", [False, True])
+def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path, clock, relay):
+    import relay_fake
     from test_rules import offered
 
-    app = front(tmp_path, clock)
+    app = front(tmp_path, clock, relay_package=relay_fake) if relay else front(tmp_path, clock)
     client = app.test_client()
     found = offered(app)
-    assert {path for _method, path in found} & NO_SIGN_IN == {"/", "/signin"}
+    # The printer connector's file and its code are offered only with a relay.
+    assert {path for _method, path in found} & NO_SIGN_IN == {"/", "/signin"} | (
+        {"/connector.py", "/connector/<wheel>"} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:
             continue

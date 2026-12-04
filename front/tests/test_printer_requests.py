@@ -44,8 +44,11 @@ def ask(client, call, headers=None, **kwargs):
 # Offered only with a relay.
 
 def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offered(app):
+    # The page's nine printer requests, and the printer connector's file and its code.
     phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
-    assert len(phase_5) == 9
+    assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 9
+    assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
+        ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
     assert offered(app) == BUILT | phase_5
 
 
