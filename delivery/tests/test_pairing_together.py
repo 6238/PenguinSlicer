@@ -255,9 +255,9 @@ def test_a_connector_off_through_a_restart_of_the_front_server_reconnects_too(sh
     delivery = answer.body['delivery']['id']
     assert len(shop.printer.started) == 1
     assert shop.printer.started[0].endswith(f'-{delivery}.gcode.3mf')
-    assert shop.lines('pairing code:') == ['pairing code: B6MQ-DN77 -- type it into '
+    assert shop.lines('Pairing code:') == ['Pairing code: B6MQ-DN77. Type it into '
                                            'PenguinSlicer, in the printer details, within '
-                                           '15 minutes']
+                                           '15 minutes.']
 
 
 def test_the_connectors_files_are_readable_by_their_owner_only(shop):

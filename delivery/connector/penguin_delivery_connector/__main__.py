@@ -41,6 +41,7 @@ from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as b
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
 from penguin_delivery_connector.log_file import LogFile
+from penguin_delivery_connector.telling import Telling
 from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
@@ -525,21 +526,27 @@ def _fetch_fields(fetch):
 def _run(args, *, out, download_dir, clock, sleep, wall, boot):
     resolve_paths(args)
     # The record on this computer of what happened, each line with its date and time
-    # (log_file.py); the screen keeps its lines as they are.
+    # (log_file.py); the screen says only what the person needs, each line dated
+    # (telling.py). Telemetry joins once the settings are read.
     log_file = LogFile(args.log_dir, wall)
 
-    def log(*parts):
-        print(*parts, file=out, flush=True)
-        log_file.write(' '.join(str(part) for part in parts))
+    def show(line):
+        print(line, file=out, flush=True)
 
+    telling = Telling(show, log_file, None, wall)
     try:
-        return _run_logged(args, log=log, download_dir=download_dir, clock=clock,
+        return _run_logged(args, telling=telling, download_dir=download_dir, clock=clock,
                            sleep=sleep, wall=wall, boot=boot)
     finally:
         log_file.close()
 
 
-def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
+#: The screen's line when the connector stops.
+STOPPING = 'The printer connector is stopping.'
+
+
+def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
+    log = telling.say
     download_dir = download_dir or args.download_dir
     commands = _commands(args)
     try:
@@ -547,7 +554,7 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
                                         clock=clock, sleep=sleep, commands=commands)
     except KeyboardInterrupt:
         # Ctrl-C while waiting, from an administrator running this by hand: not a crash.
-        log("stopping")
+        log(STOPPING)
         return 0
     # Refuse an address the connector must not talk to before anything is opened; preflight()
     # makes the same check again.
@@ -579,33 +586,39 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
 
     # Every message the printer sends, held until the relay takes it (printer_messages.py).
     printer_messages = PrinterMessages(access_code=config.access_code or '')
+    # The printer library's warnings are notes: the log file and the server, not the screen.
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          log=log, ports=config.printer_ports(), clock=clock,
+                          log=lambda line: telling.note('printer_library', line, said=line),
+                          ports=config.printer_ports(), clock=clock,
                           on_printer_message=printer_messages.arrived, wall_clock=wall)
     relay = RelayClient(config.backend_url, token=config.token or None)
     telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
                                 download_dir=download_dir)
     telemetry.printer_messages = printer_messages
+    telling.telemetry = telemetry
     printer.on_connection = telemetry_module.PrinterWatch(
-        telemetry, clock, address=config.printer_ip,
-        found_by='discovered' if config.printer_name else 'typed', say=log)
-    loop = RunLoop(config, relay, printer, log=log, clock=clock,
+        telling, clock, address=config.printer_ip,
+        found_by='discovered' if config.printer_name else 'typed')
+    loop = RunLoop(config, relay, printer, clock=clock,
                    download_dir=download_dir,
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
-                   commands=commands)
+                   commands=commands, telling=telling)
     log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
-        f"{config.backend_url}; printer at {config.printer_ip}; files in "
-        f"{os.path.dirname(args.config)}")
+        f"{config.backend_url}, for {_printer_named(config)}.")
     began = clock()
-    telemetry.note('connector_started', paired=bool(config.token),
-                   previous_run=telemetry_module.previous_run(args.running),
-                   relay_host=urlparse(config.backend_url).hostname or '',
-                   printer_model=config.printer_model or None,
-                   # Whether this start's fetch of the code succeeded, uv's last lines when it
-                   # did not, and which code runs; none of them under `python -m`.
-                   **_fetch_fields(getattr(args, 'fetch', None)), code_of=CODE_OF)
+    telling.note('connector_started',
+                 f"the printer connector, version {VERSION} ({CODE_OF}), started for "
+                 f"PenguinSlicer at {config.backend_url}; printer at {config.printer_ip}; "
+                 f"files in {os.path.dirname(args.config)}",
+                 paired=bool(config.token),
+                 previous_run=telemetry_module.previous_run(args.running),
+                 relay_host=urlparse(config.backend_url).hostname or '',
+                 printer_model=config.printer_model or None,
+                 # Whether this start's fetch of the code succeeded, uv's last lines when it
+                 # did not, and which code runs; none of them under `python -m`.
+                 **_fetch_fields(getattr(args, 'fetch', None)), code_of=CODE_OF)
     telemetry_module.mark_run(args.running, telemetry_module.RUNNING)
     status = 0
     why = 'error'
@@ -618,20 +631,22 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
         log(f"error: {e}")
         status = 2
     except KeyboardInterrupt:
-        log("stopping")
+        log(STOPPING)
         why = 'keyboard'
     except Exception as e:
         # A connect that throws -- no bambulabs_api in the venv, a socket the connector's
-        # computer cannot open -- is a message and an exit code, not a traceback in the log.
+        # computer cannot open -- is a message and an exit code, not a traceback on the
+        # screen: the traceback goes to the log file.
         log(f"error: could not start: {e}")
-        telemetry.note_error('starting', e)
+        telling.note_error('starting', e)
         status = 1
     finally:
         # Ends the job thread's waits at once; its file is never started after this.
         loop.stop()
         loop.executor.shutdown(wait=True)
         printer.disconnect()
-        telemetry.note('connector_stopping', why=why, ran_s=round(clock() - began, 1))
+        telling.note('connector_stopping', f'stopping ({why}) after {round(clock() - began, 1)} s',
+                     why=why, ran_s=round(clock() - began, 1))
         # One last request, so that the stop and what came just before it reach the relay;
         # what it cannot send is lost with the process, as the design says.
         telemetry.flush()

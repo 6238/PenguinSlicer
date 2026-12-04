@@ -22,7 +22,8 @@ from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import RelayClient
 from penguin_delivery_relay import RelaySettings
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop, _Lines
+from penguin_delivery_connector.telling import Telling
 
 import connector_fakes
 from service_fakes import ALEX, GROUP, Bench, sliced_file
@@ -92,11 +93,13 @@ class Story:
         self.link = pr.PrinterLink('192.168.1.40', '01P00A', '40917253',
                                    printer_factory=factory, clock=self.mono,
                                    on_printer_message=hook, wall_clock=self.wall.now)
-        self.link.on_connection = tm.PrinterWatch(self.telemetry, self.mono,
+        # What the connector says: every line's text to `screen`, as RunLoop's own default
+        # does, and the notes to telemetry.
+        self.telling = Telling(None, _Lines(self.screen), self.telemetry, self.wall.now)
+        self.link.on_connection = tm.PrinterWatch(self.telling, self.mono,
                                                   address='192.168.1.40', found_by='typed')
         self.loop = RunLoop(self.config, self.client, self.link, clock=self.mono,
-                            sleep=self.advance,
-                            log=lambda *a: self.screen.append(' '.join(map(str, a))),
+                            sleep=self.advance, telling=self.telling,
                             executor=InlineExecutor(), download_dir=self.downloads,
                             pairing_code_path=self.code_path, rand=lambda: 0.0,
                             telemetry=self.telemetry)
@@ -150,8 +153,15 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     # -- what a person reading only the log finds ---------------------------------------
     lines = [(component, event, fields) for component, event, fields in story.bench.log
              if fields.get('connector') == CONNECTOR]
+    # What the connector's log file holds beyond the first set of events: its notes, each
+    # with its kind (the line's text stays on the connector's computer).
+    kinds = [fields['kind'] for component, event, fields in lines
+             if component == 'connector' and event == 'note']
+    for kind in ('pairing_waiting', 'idle', 'fetching', 'uploading', 'ack_sent'):
+        assert kind in kinds, kind
     # What the connector said happened on its computer, in the order of its `n`.
-    assert [event for component, event, _fields in lines if component == 'connector'] == [
+    assert [event for component, event, _fields in lines
+            if component == 'connector' and event != 'note'] == [
         'connector_started', 'printer_connecting', 'printer_connect_failed', 'pairing_offered',
         'printer_connecting', 'printer_connect_failed', 'printer_connecting',
         'printer_connected', 'printer_connection_lost', 'printer_connecting',
@@ -199,7 +209,8 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
         expected = json.load(handle)['reports']
     sent = [{'event': event, 'fields': {k: v for k, v in fields.items()
                                         if k in tm.EVENTS[event][2] and k not in IGNORED}}
-            for component, event, fields in story.bench.log if component == 'connector']
+            for component, event, fields in story.bench.log
+            if component == 'connector' and event != 'note']      # the first set's alone
     for report in expected:
         report['fields'] = {k: v for k, v in report['fields'].items() if k not in IGNORED}
     expected = [dict(r, fields={k: (delivery if v == '<delivery>' else v)

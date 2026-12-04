@@ -144,7 +144,7 @@ def test_an_old_word_only_in_the_log_file_is_not_a_screen_finding(no_secret_in_a
     ('2026-12-04 20:51:07 job j8f3a2c1 ended', "holds a delivery job's id"),
     ('2026-12-04 20:51:07 sent part-j8f3a2c1.gcode.3mf', "holds a delivery job's id"),
     ('2026-12-04 20:51:07 sent part.gcode.3mf', "holds a file's name"),
-    ('2026-12-04 20:51:07 could not read config.toml', "holds a file's name"),
+    ('2026-12-04 20:51:07 sent the file part.gcode', "holds a file's name"),
 ])
 def test_a_screen_line_out_of_its_rules_is_found(no_secret_in_a_line, text, fault):
     """The scans of the screen's lines over the whole suite (secret_guard.screen_faults)."""

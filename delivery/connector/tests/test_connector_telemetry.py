@@ -15,6 +15,7 @@ from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
+from penguin_delivery_connector import telling as tl
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   RelayUnreachable, Unpaired)
 
@@ -74,9 +75,12 @@ class Connector:
                       'runtime': 'CPython 3.11.9'},
             homes=(self.home, '/home/alex'), folders=(self.downloads,))
         self.screen = []
+        #: What the connector says: its screen here, no log file, and its telemetry.
+        self.telling = tl.Telling(self.screen.append, None, self.telemetry, self.wall)
 
     def events(self):
-        return [r['event'] for r in self.telemetry.pending()]
+        """The events of the first set noted, without the notes of the log file's lines."""
+        return [r['event'] for r in self.telemetry.pending() if r['event'] != tm.NOTE]
 
     def reports(self, event):
         """The fields of every report of `event` the connector noted: those it sent, then those
@@ -107,7 +111,7 @@ class Connector:
 
         link = pr.PrinterLink('192.168.1.40', '01P00A', ACCESS_CODE,
                               printer_factory=factory, clock=self.clock)
-        link.on_connection = tm.PrinterWatch(self.telemetry, self.clock,
+        link.on_connection = tm.PrinterWatch(self.telling, self.clock,
                                              address='192.168.1.40', found_by='discovered')
         link.connect()
         return link, mqtt
@@ -535,6 +539,9 @@ def test_an_unpairing_is_noted_once(connector):
 
 def test_the_relay_out_of_reach_is_noted_once_it_answers_with_how_long_and_why(connector):
     loop = connector.loop()
+    # Out of reach for telemetry's own request too (the first failed try is a note to send);
+    # telemetry's next request is answered, after the sync's last failure.
+    connector.relay.telemetry_answers = [RelayUnreachable('telemetry failed: no answer')]
     connector.relay.sync_error = ChallengeDetected('expected JSON from the relay')
     loop.tick()
     connector.clock.advance(60)
@@ -545,7 +552,7 @@ def test_the_relay_out_of_reach_is_noted_once_it_answers_with_how_long_and_why(c
     assert 'relay_unreachable' not in connector.events()
     loop.tick()
     [fields] = connector.reports('relay_unreachable')
-    assert fields['failures'] == 2 and fields['last_reason'] == 'timeout'
+    assert fields['failures'] == 3 and fields['last_reason'] == 'timeout'
     assert fields['for_s'] == 120              # from the first failure to the answer
 
 
@@ -569,7 +576,7 @@ def test_a_page_in_front_of_the_relay_is_the_reason_challenge():
 def test_an_older_relay_answering_404_is_not_the_relay_out_of_reach(connector):
     """The older relay has no telemetry route: its 404 is an answer. The reports are kept
     and sent again with the backoff, and no relay_unreachable is noted for it."""
-    connector.telemetry.watch = tm.RelayWatch(connector.telemetry, connector.clock)
+    connector.telemetry.watch = tm.RelayWatch(connector.telling, connector.clock)
     connector.telemetry.note('computer_slept', slept_s=40)
     connector.relay.telemetry_answers = [RelayError('telemetry answered 404'),
                                       RelayError('telemetry answered 404')]
@@ -585,7 +592,7 @@ def test_an_older_relay_answering_404_is_not_the_relay_out_of_reach(connector):
 def test_a_page_in_front_of_the_relay_answering_telemetry_is_the_relay_out_of_reach(connector):
     """A ChallengeDetected is a RelayError, yet the page that raised it is not the relay:
     the relay is out of reach, and said so once it answers."""
-    connector.telemetry.watch = tm.RelayWatch(connector.telemetry, connector.clock)
+    connector.telemetry.watch = tm.RelayWatch(connector.telling, connector.clock)
     connector.telemetry.note('computer_slept', slept_s=40)
     connector.relay.telemetry_answers = [ChallengeDetected('expected JSON from the relay')]
     connector.telemetry.send_due()
@@ -933,7 +940,7 @@ def test_since_is_the_time_of_the_first_drop_not_of_the_report_dropped(connector
 
 
 def test_a_relay_out_of_reach_keeps_the_reports_and_waits_the_backoff(connector):
-    connector.telemetry.watch = tm.RelayWatch(connector.telemetry, connector.clock)
+    connector.telemetry.watch = tm.RelayWatch(connector.telling, connector.clock)
     connector.telemetry.note('computer_slept', slept_s=40)
     connector.relay.telemetry_answers = [RelayUnreachable('telemetry failed: refused'),
                                       RelayUnreachable('telemetry failed: refused')]

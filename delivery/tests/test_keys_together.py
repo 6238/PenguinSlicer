@@ -117,7 +117,7 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 401
     said = shop.lines('no longer accepts')
     assert len(said) == 1 and 'Unpair the printer in PenguinSlicer' in said[0]
-    new_code = shop.lines('pairing code:')[-1]
+    new_code = shop.lines('Pairing code:')[-1]
     assert 'NEWC-0DE1' in new_code
     assert cfg.load_config(shop.config_path).token == ''
     # What the connector's screen says to do: unpair, then type the new code.

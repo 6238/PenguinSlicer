@@ -54,10 +54,11 @@ CONNECTOR_LOG_FILE = 'connector log file'
 #: A screen line begins with the date and the time: `2026-12-04 20:51:07 `.
 SCREEN_DATED = re.compile(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ')
 #: What no screen line holds: a route (the relay's and the front server's own paths), a
-#: delivery job's id, and the name of a sliced file, a download or a settings file.
-SCREEN_ROUTE = re.compile(r'/printer/|/connector/|/download/|/connector\.py')
+#: delivery job's id, and the name of a print's file (a sliced file, as sent, downloaded or
+#: on the printer). The settings' folder, which a person may need to find, is not a print's.
+SCREEN_ROUTE = re.compile(r'/printer/|/connector/|/download/|(?<![.\w])/connector\.py')
 SCREEN_DELIVERY = re.compile(r'(?<![0-9A-Za-z])j[0-9a-f]{7,8}(?![0-9A-Za-z])')
-SCREEN_FILE = re.compile(r'\.(?:gcode|3mf|part|toml)(?![0-9A-Za-z])', re.IGNORECASE)
+SCREEN_FILE = re.compile(r'\.(?:gcode|3mf|part)(?![0-9A-Za-z])', re.IGNORECASE)
 #: The component the guard files the connector's telemetry reports under.
 CONNECTOR_REPORT = 'connector report'
 #: The component the guard files the printer messages a connector offers to send under.

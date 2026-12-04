@@ -661,13 +661,28 @@ class Telemetry:
         self._backoff = min(self._backoff * 2, BACKOFF_CAP)
 
 
-class RelayWatch:
-    """The relay out of reach: noted once it answers again, with for how long, how many
-    requests failed and the last reason."""
+#: The screen's lines for the server not answering, and for the printer not answering: one
+#: when it begins (telling.SINCE becomes the time of day), one when it ends.
+RELAY_SILENT = 'PenguinSlicer has not answered since {since}.'
+RELAY_BACK = 'PenguinSlicer is answering again, {after}.'
+PRINTER_SILENT = 'The printer has not answered since {since}.'
+PRINTER_BACK = 'The printer is answering again, {after}.'
 
-    def __init__(self, telemetry, clock):
-        self.telemetry = telemetry
+
+def _ended(telling, words):
+    return lambda seconds: words.replace('{after}', telling.after(seconds))
+
+
+class RelayWatch:
+    """The relay out of reach: one line on the screen when the first request fails, one when
+    it answers again (`telling.lasting`), and the report, noted once it answers again, with
+    for how long, how many requests failed and the last reason. `telling` is the Telling
+    (telling.py) of the connector's screen, log file and telemetry."""
+
+    def __init__(self, telling, clock):
+        self.telling = telling
         self.clock = clock
+        self.silence = telling.lasting('server', RELAY_SILENT, _ended(telling, RELAY_BACK))
         self._since = None
         self._failures = 0
         self._last = None
@@ -677,37 +692,41 @@ class RelayWatch:
             self._since = self.clock()
         self._failures += 1
         self._last = error
+        self.silence.begin()
 
     def answered(self):
         if self._since is None:
             return
         error = self._last
-        self.telemetry.note('relay_unreachable', for_s=round(self.clock() - self._since, 1),
-                            failures=self._failures, last_reason=relay_reason(error),
-                            detail=_one_line(error))
+        for_s = round(self.clock() - self._since, 1)
+        self.telling.note('relay_unreachable',
+                          f'PenguinSlicer answered again after {for_s} s and '
+                          f'{self._failures} failed request(s); the last: {_one_line(error)}',
+                          for_s=for_s, failures=self._failures,
+                          last_reason=relay_reason(error), detail=_one_line(error))
         self._since, self._failures, self._last = None, 0, None
+        self.silence.end()
 
 
 class PrinterWatch:
-    """What the printer library says about its connection, as reports: each attempt, its
-    success or failure with the reason and the wait before the next, a connection lost, and
-    the first connection after a loss. Called on the library's own thread."""
+    """What the printer library says about its connection: each attempt, its success or
+    failure with the reason and the wait before the next, a connection lost, and the first
+    connection after a loss, each a line of the log file and its report; and one line on the
+    screen when the printer stops answering (or does not answer at the start) and one when
+    it answers again (`telling.lasting`). Called on the library's own thread."""
 
-    def __init__(self, telemetry, clock, *, address, found_by, say=None):
-        """`say`: a line on the connector's own screen, once when the printer stops answering
-        (or does not answer at the start) and once when it answers again, so that whoever
-        looks at that computer sees what the log sees."""
-        self.telemetry = telemetry
+    def __init__(self, telling, clock, *, address, found_by):
+        self.telling = telling
         self.clock = clock
         self.address = address
         self.found_by = found_by
-        self._say = say or (lambda line: None)
+        self.silence = telling.lasting('printer', PRINTER_SILENT,
+                                       _ended(telling, PRINTER_BACK))
         self._lock = threading.Lock()
         self.attempt = 0
         self._attempt_at = None
         self._connected_at = None
         self._lost_at = None
-        self._said_away = False
 
     def __call__(self, kind, **facts):
         try:
@@ -719,34 +738,38 @@ class PrinterWatch:
     def _attempting(self):
         self.attempt += 1
         self._attempt_at = self.clock()
-        self.telemetry.note('printer_connecting', attempt=self.attempt,
-                            printer_address=self.address, found_by=self.found_by)
+        self.telling.note('printer_connecting',
+                          f'connecting to the printer at {self.address} (attempt '
+                          f'{self.attempt})',
+                          attempt=self.attempt, printer_address=self.address,
+                          found_by=self.found_by)
 
     def _took_ms(self):
         return None if self._attempt_at is None else int((self.clock() - self._attempt_at) * 1000)
 
     def _failed(self, reason, detail=None, next_try_s=None):
-        self.telemetry.note('printer_connect_failed', attempt=self.attempt, reason=reason,
-                            took_ms=self._took_ms(), next_try_s=next_try_s, detail=detail)
-        if not self._said_away:
-            self._said_away = True
-            self._say(f"the printer at {self.address} does not answer ({reason}); "
-                      "trying again")
+        self.telling.note('printer_connect_failed',
+                          f'the printer at {self.address} did not answer ({reason}'
+                          + (f': {detail}' if detail else '') + ')'
+                          + (f'; trying again in {next_try_s} s' if next_try_s is not None
+                             else ''),
+                          attempt=self.attempt, reason=reason, took_ms=self._took_ms(),
+                          next_try_s=next_try_s, detail=detail)
+        self.silence.begin()
 
     def _connected(self, tls_version=None):
         now = self.clock()
-        self.telemetry.note('printer_connected', attempt=self.attempt, took_ms=self._took_ms(),
-                            tls_version=tls_version)
+        self.telling.note('printer_connected', f'connected to the printer at {self.address}',
+                          attempt=self.attempt, took_ms=self._took_ms(),
+                          tls_version=tls_version)
         if self._lost_at is not None:
-            self.telemetry.note('printer_reconnected',
-                                out_of_reach_s=round(now - self._lost_at, 1),
-                                attempts=self.attempt)
-            self._say(f"the printer at {self.address} is answering again, after "
-                      f"{int(now - self._lost_at)} s")
+            self.telling.note('printer_reconnected',
+                              f'the printer at {self.address} answered again after '
+                              f'{int(now - self._lost_at)} s',
+                              out_of_reach_s=round(now - self._lost_at, 1),
+                              attempts=self.attempt)
             self._lost_at = None
-        elif self._said_away:
-            self._say(f"the printer at {self.address} is answering")
-        self._said_away = False
+        self.silence.end()
         self._connected_at = now
         self.attempt = 0
 
@@ -754,14 +777,14 @@ class PrinterWatch:
         if self._connected_at is None:
             return                          # the end of a refused attempt, said already
         now = self.clock()
-        self.telemetry.note('printer_connection_lost',
-                            connected_s=round(now - self._connected_at, 1), reason=reason,
-                            last_document_age_s=last_document_age_s, detail=detail)
+        self.telling.note('printer_connection_lost',
+                          f'the printer at {self.address} stopped answering ({reason}'
+                          + (f': {detail}' if detail else '') + ')',
+                          connected_s=round(now - self._connected_at, 1), reason=reason,
+                          last_document_age_s=last_document_age_s, detail=detail)
         self._connected_at = None
         self._lost_at = now
-        self._said_away = True
-        self._say(f"the printer at {self.address} stopped answering ({reason}); trying to "
-                  "reach it again")
+        self.silence.begin()
 
 
 class LoopWatch:

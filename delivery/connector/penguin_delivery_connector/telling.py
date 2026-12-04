@@ -101,6 +101,9 @@ class Telling:
     `telemetry` is connector telemetry (None notes no report, which only a test, or the time
     before the settings are read, may have); `wall` is that computer's clock."""
 
+    #: How long a condition lasted, in words (for the lines of `lasting`).
+    after = staticmethod(after)
+
     def __init__(self, screen, log_file, telemetry, wall):
         self.screen = screen
         self.log_file = log_file
@@ -148,15 +151,16 @@ class Telling:
         else:
             telemetry.note(telemetry_module.NOTE, **{**fields, 'kind': kind})
 
-    def note_error(self, doing, error, *, delivery=None):
-        """An exception caught: its whole traceback in the log file only, and the `error`
-        report, which names its kind, its message and the connector's frames."""
+    def note_error(self, doing, error, *, delivery=None, said=None):
+        """An exception caught: its whole traceback in the log file only, after `said` (else
+        what the connector was doing), and the `error` report, which names its kind, its
+        message and the connector's frames."""
         try:
             text = ''.join(traceback.format_exception(type(error), error,
                                                       error.__traceback__))
         except Exception:                   # noqa: BLE001
             text = repr(error)
-        self.note(telemetry_module.ERROR, f'{doing}: {text}',
+        self.note(telemetry_module.ERROR, f'{said or doing}: {text}',
                   **telemetry_module.error_fields(doing, error, delivery=delivery))
 
     def lasting(self, key, began, ended):

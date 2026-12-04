@@ -75,7 +75,8 @@ class TestExchange(RunLoopTestCase):
         self.assertEqual(self.saved_tokens, [('signed', self.config.path)])
         self.assertEqual(self.relay.token, 'signed')
         self.assertEqual(self.config.token, 'signed')
-        self.assertEqual(self.lines('paired with PenguinSlicer'), ['paired with PenguinSlicer'])
+        self.assertEqual(self.lines('paired with PenguinSlicer'),
+                         ['The printer connector is paired with PenguinSlicer.'])
 
     def test_once_paired_the_next_tick_syncs(self):
         loop = self.make()

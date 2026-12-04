@@ -597,8 +597,9 @@ class TestRun(RunTestCase):
     def test_run_names_the_printer_connector_when_it_starts(self):
         self.write_config()
         self.run_run()
-        self.assertIn(f'The printer connector, version {main_mod.VERSION}, is running for PenguinSlicer '
-                      'at https://example.test; printer at 10.0.0.42', self.out.getvalue())
+        self.assertIn(f'The printer connector, version {main_mod.VERSION}, is running for '
+                      'PenguinSlicer at https://example.test, for the printer at 10.0.0.42.',
+                      self.out.getvalue())
 
     def test_run_offers_its_pairing_code_every_six_seconds(self):
         self.write_config()
@@ -644,7 +645,7 @@ class TestRun(RunTestCase):
         with mock.patch.object(FakePrinterLink, 'disconnect', interrupt, create=True):
             self.assertEqual(self.run_run(), 0)
         self.assertEqual(self.executor.shutdowns, 1)
-        self.assertTrue(self.out.getvalue().rstrip().endswith('stopping'))
+        self.assertTrue(self.out.getvalue().rstrip().endswith(main_mod.STOPPING))
 
     def test_off_the_main_thread_the_interrupts_are_left_alone(self):
         """Only the main thread may take SIGINT; elsewhere the handler is not installed and
@@ -669,7 +670,8 @@ class TestRun(RunTestCase):
         purpose."""
         self.write_config(printer_model='H2S')
         self.assertEqual(self.run_run(), 0)
-        reports = self.sent_reports()
+        # The notes of the log file's other lines go between them.
+        reports = [r for r in self.sent_reports() if r['event'] != 'note']
         self.assertEqual([r['event'] for r in reports], ['connector_started', 'connector_stopping'])
         self.assertEqual(reports[0]['fields'], {'paired': True, 'previous_run': 'first',
                                                 'relay_host': 'example.test',
