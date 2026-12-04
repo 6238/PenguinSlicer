@@ -213,28 +213,46 @@ test('the check finds the printer connector\'s old names, planted, and lets its 
   ]) assert.deepEqual(forbidden(allowed), [], allowed);
 });
 
-// The page "How to pair a printer" without its code: its fenced blocks and its inline code are
-// commands and addresses a user types, not sentences.
-export function guideLines(text) {
+// The page "How to pair a printer" as paragraphs, without its code: its fenced blocks and its
+// inline code are commands and addresses a user types, not sentences. A paragraph is a run of
+// non-blank lines outside the fenced blocks, joined with single spaces so that a name wrapped
+// across a line break is read whole, with the number of its first line.
+export function guideParagraphs(text) {
   const out = [];
   let fenced = false;
+  let current = null;
+  const close = () => {
+    if (current) out.push([current.first, current.lines.join(' ').replace(/`[^`]*`/g, '')]);
+    current = null;
+  };
   text.split('\n').forEach((line, index) => {
-    if (/^\s*```/.test(line)) { fenced = !fenced; return; }
-    if (!fenced) out.push([index + 1, line.replace(/`[^`]*`/g, '')]);
+    if (/^\s*```/.test(line)) { close(); fenced = !fenced; return; }
+    if (fenced) return;
+    if (line.trim() === '') { close(); return; }
+    if (!current) current = { first: index + 1, lines: [] };
+    current.lines.push(line.trim());
   });
+  close();
   return out;
 }
 
-test('guideLines leaves out the page\'s code, fenced and inline, and keeps the rest', () => {
-  const lines = guideLines('Type this:\n\n   ```\n   python -m daemon\n   ```\n\nThen `daemon run` in the window.');
-  assert.deepEqual(lines.map(([, line]) => line), ['Type this:', '', '', 'Then  in the window.']);
-  assert.deepEqual(lines.map(([n]) => n), [1, 2, 6, 7]);
+test('guideParagraphs leaves out the page\'s code, fenced and inline, and joins the lines of each paragraph', () => {
+  const paragraphs = guideParagraphs('Type this:\n\n   ```\n   python -m daemon\n   ```\n\nThen `daemon run` in\nthe window.\n\n\nAsk the `a\nb` end.');
+  assert.deepEqual(paragraphs.map(([, text]) => text), ['Type this:', 'Then  in the window.', 'Ask the  end.']);
+  assert.deepEqual(paragraphs.map(([n]) => n), [1, 7, 11]);
+});
+
+test('the page\'s check reads a name wrapped across a line break whole', () => {
+  const faultsOf = (text) => guideParagraphs(text).flatMap(([, paragraph]) => forbidden(paragraph));
+  assert.notDeepEqual(faultsOf('It shows a new code; ask the PenguinSlicer\nprogram again.'), []);
+  assert.notDeepEqual(faultsOf('Ask the computer\nbeside it.'), []);
+  assert.deepEqual(faultsOf('Start the printer\nconnector again.'), []);
 });
 
 test('the page How to pair a printer says none of the old words', () => {
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
-  const lines = guideLines(page);
-  assert.ok(lines.length > 100, `only ${lines.length} lines read`);
-  const faults = lines.flatMap(([n, line]) => forbidden(line).map((word) => `line ${n}: "${word}" in ${JSON.stringify(line.trim())}`));
+  const paragraphs = guideParagraphs(page);
+  assert.ok(paragraphs.length > 30, `only ${paragraphs.length} paragraphs read`);
+  const faults = paragraphs.flatMap(([n, text]) => forbidden(text).map((word) => `paragraph at line ${n}: "${word}" in ${JSON.stringify(text)}`));
   assert.deepEqual(faults, []);
 });
