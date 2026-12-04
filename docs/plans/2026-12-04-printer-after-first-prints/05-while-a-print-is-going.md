@@ -368,7 +368,7 @@ layer 59 of 59, 0 minutes and stage -1, from a finished state: values seen on Th
 `test_simulated_printer.py` (200-329, 402-413, 710-814), `delivery/tests/test_together.py`
 (236-302), `test_link_faults.py` (628-682), `link_faults.py` (`h2s_document` gains `hms`).
 
-- [ ] `make -C delivery test-sim`, `test`, `test-together` pass; committed
+- [x] `make -C delivery test-sim`, `test` pass; committed (`test-together`: its files are T9.8's, see decisions-while-building)
 
 ### T9.8 Joined, and documents
 
@@ -712,7 +712,7 @@ answers `stop` in both forms; a QoS 1 publish is acknowledged, lines 392-396; sc
 `stop`: `obey` or `ignore`, and `stopped` messages; `start_at_screen(name)`), scenarios
 `stop_obeyed.json`, `stop_ignored.json`; tests `test_simulated_printer.py`.
 
-- [ ] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
 
 ### T11.8 Across the halves and joined (after T11.3, T11.7)
 

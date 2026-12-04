@@ -1,7 +1,7 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "The filament runs out: the printer pauses (stg_cur 6) with print_error 0x07008011 set while it waits; someone loads filament and resumes; the print finishes. INVENTED: whether the H2S sets print_error while paused is on the hardware checklist.",
+  "description": "The filament runs out: the printer pauses (stg_cur 6) with print_error 0x07008011 (Orca's table for the H2S: 'AMS filament ran out. Please insert a new filament into the same AMS slot.') set while it waits; someone loads filament and resumes; the print finishes. INVENTED: whether the H2S sets print_error while paused is on the hardware checklist.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",

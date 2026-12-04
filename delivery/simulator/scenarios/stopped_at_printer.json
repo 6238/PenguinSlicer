@@ -1,7 +1,7 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "Someone pauses the print at the printer, resumes it, then stops it (print_error 0x0300400C, INVENTED as the H2S's code for a cancelled task).",
+  "description": "Someone pauses the print at the printer, resumes it, then stops it (print_error 0x0300400C, which Orca's table for the H2S words 'The task was canceled.'). BELIEVED: that a stop at the screen sets that code (the spec's table 'What is not yet seen from the H2S'; the stop of Thu 2026-12-03 was seen to end as a failure).",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",

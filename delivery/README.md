@@ -1643,8 +1643,14 @@ status documents and receives commands, and the encrypted file upload. It is scr
 scenario files, each a sequence of status documents: a whole print; uploads that are cut
 off, come up short or are refused; a start command that is ignored; another file started
 instead; an error that ends a print; a pause, a resume and a stop at the printer; an
-error that appears and clears; filament running out; the cover opened; a printer that
-shows the print 90 seconds late; the previous print's end under the new file's name. A
+error that appears and clears; filament running out; the front door opened; the plate not
+in place; a printer that shows the print 90 seconds late; the previous print's end under
+the new file's name; a print started from a finished one whose first report still carries
+that print's figures. The fault codes they carry are believed, taken from Orca's table for
+the H2S, and each scenario says what was seen and what is believed; what a code means is
+read by the relay, never written into a scenario. It takes a stop, in the printer library's
+form or in Orca's, and either ends the print or, as a printer that ignores it, plays on; and
+a print can be started at its screen, as someone at the printer would. A
 scenario also says whether each status document goes out whole or, as the H2S is believed
 to do, whole only once at each connection and as the changed values after that; and a test
 can have it send any message at all, one that is not a status document or not readable

@@ -5,6 +5,19 @@ is **invented**: only one real status document of the H2S has been recorded (its
 are in `connector/tests/fixtures/h2s_status.json`, `running_as_reported_by_h2s`), and the
 rest follows the first hardware test's notes and what the printer library reads.
 
+Each description says what in it was **seen** (and where: on the printer's screen, or in the
+hardware walk of Thu 2026-12-03) and what is **believed**, as the spec's table "What is not
+yet seen from the H2S" believes it. A fault code is one of Orca's table for the H2S
+(`hms_en_093.json` of Orca 2.4.2), quoted with its words, or says it is in no table. What a
+stage or a code means is never the scenario's to say: the relay reads it from its own
+tables, so a calibration from the log changes a scenario's data and the relay's tables, not
+code. The believed ones: `left_over_figures` (a print started from the finished state, the
+previous print's layer 59 of 59, 0 minutes and stage -1 in the answer to the start: values
+seen, field names believed), `plate_not_in_place` (homing, then a pause with 0x05008061:
+seen on the screen only), `cover_open` (0x03008042), `filament_runout`, `error_mid_print`
+and `error_clears` (0x07008011), `stopped_at_printer` (0x0300400C), and `stop_obeyed` and
+`stop_ignored` (a stop sent from PenguinSlicer, which cannot be seen before it is built).
+
 | Key | Meaning |
 |---|---|
 | `description` | What the scenario plays, and what in it is invented |
@@ -13,6 +26,8 @@ rest follows the first hardware test's notes and what the printer library reads.
 | `idle` | The status document before any print |
 | `upload` | How the FTPS server answers a `STOR`: `{}` stores it and answers 226; `reply` another final line (the 426 case); `short_by` keeps that many bytes fewer; `cut_bytes` drops the connection after that many bytes and answers 426; `refuse` answers 550 |
 | `start` | `accept` (the default) starts the uploaded file; `ignore` does nothing |
+| `stop` | How a stop is answered, in the printer library's plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default) ends a print going or waiting with `stopped`; `ignore` records the stop and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its QoS and whether it ended a print |
+| `stopped` | Whole messages in the form of `messages_after_start`, played in place of what was left of the print once a stop is obeyed, the first at once. Left out, the believed ending: `FAILED` with `print_error` 0x0300400C ("The task was canceled.") |
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3; `fail` makes the handshake fail on both ports with the printer's alert (`tls_fail`) |
 | `listen` | `both` (the default); `status_only` or `files_only` keeps the other port bound and refusing every connection (`listen_status_only`, `listen_files_only`) |
 | `file_login` | `accept` (the default); `refuse` makes the file port answer 530 to the access code the status port takes (`file_login_refused`) |
