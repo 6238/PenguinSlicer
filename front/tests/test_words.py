@@ -37,6 +37,9 @@ def _check_user_words():
 
 
 WORDS = _check_user_words()
+KINDS = WORDS.kinds(CONTRACT.read_text())
+#: "team" is never a user's word but in the one phrase the service's words use.
+NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
 
 
 def _check_to_be_built():
@@ -59,9 +62,6 @@ def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
 
 def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
     assert TO_BE_BUILT.self_test() == []
-KINDS = WORDS.kinds(CONTRACT.read_text())
-#: "team" is never a user's word but in the one phrase the service's words use.
-NOT_THE_USERS = re.compile(r"student|mentor|\bteam\b|Onshape", re.IGNORECASE)
 
 
 def assert_readable(code, message, remedy):

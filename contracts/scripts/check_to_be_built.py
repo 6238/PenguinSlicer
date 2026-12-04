@@ -137,9 +137,13 @@ def _to_be_built_sections(text):
 
 
 def _example_exists(examples, name):
-    for prefix in ("contracts/", "examples/", "to-be-built/"):
+    """Whether the example a row names is there. A path under to-be-built/ is looked for
+    there alone; any other path, under to-be-built/ or as built; a bare name, at any depth."""
+    for prefix in ("contracts/", "examples/"):
         if name.startswith(prefix):
             name = name[len(prefix):]
+    if name.startswith("to-be-built/"):
+        return (examples / name).is_file()
     if "/" in name:
         return (examples / "to-be-built" / name).is_file() or (examples / name).is_file()
     return any(path.is_file() for path in examples.rglob(name))
@@ -347,6 +351,16 @@ def _bad_cases():
              "## Built", "### Deeper\n\n| `delivery.deeper_thing` | `absent-deeper.json` |\n\n"
              "## Built")),
          "absent-deeper.json", True),
+        ("a To be built row naming a to-be-built/ path whose file is only as built",
+         lambda r: (_write(r / "contracts" / "examples" / "wizard-front" / "only-built.json",
+                           '{"as": "built"}\n'),
+                    (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
+                        "## Built", "| `delivery.other_thing` | "
+                        "`to-be-built/wizard-front/only-built.json` |\n\n## Built"))),
+         "only-built.json", True),
+        ("an error report inside a list without its detail",
+         lambda r: good(r).write_text(json.dumps({"errors": [_report(detail=None)]})),
+         "detail", True),
         ("a to-be-built example with the bytes of the as-built one",
          lambda r: (r / "contracts" / "examples" / "wizard-front" / "good.json").write_bytes(
              good(r).read_bytes()), "good.json", True),

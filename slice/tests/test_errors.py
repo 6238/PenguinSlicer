@@ -39,6 +39,16 @@ ERROR_REPORT_DOC = (CONTRACTS / "error-report.md").read_text()
 KIND = CHECK.kinds(ERROR_REPORT_DOC)                 # code -> "service" or "user"
 SERVICE_WORDS = CHECK.service_words(ERROR_REPORT_DOC)  # {"message": ..., "remedy": ...}
 NEVER_READ_RE = CHECK.NEVER_READ_RE
+REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
+OPTIONAL = {"where": dict, "action": str, "orca_sentence": str}
+# The two failures about a gap with nothing under it, the only ones whose report carries
+# Orca's own sentence (contracts/error-report.md, orca_sentence), and that sentence as the
+# fake Orca writes it, which is the pinned Orca's (tests_orca pins it).
+ORCA_SENTENCE_CODES = ("slice.empty_layers", "slice.empty_layers_with_supports")
+ORCAS_GAP_SENTENCE = "Object can't be printed for empty layer between 9.9 and 11.34."
+WHERE_KEYS = {"part", "instance", "other_instance", "height_mm", "stage", "missing_parts"}
+STAGES = {"checking", "queued", "building", "slicing", "saving", "fetching"}
+BOX = box_stl(20, 20, 10)
 
 
 def _to_be_built_check():
@@ -62,17 +72,6 @@ def test_the_examples_of_shapes_not_yet_built_hold_to_their_rules():
 
 def test_the_check_of_shapes_not_yet_built_fails_on_each_bad_file_it_plants():
     assert TO_BE_BUILT.self_test() == []
-
-REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
-OPTIONAL = {"where": dict, "action": str, "orca_sentence": str}
-# The two failures about a gap with nothing under it, the only ones whose report carries
-# Orca's own sentence (contracts/error-report.md, orca_sentence), and that sentence as the
-# fake Orca writes it, which is the pinned Orca's (tests_orca pins it).
-ORCA_SENTENCE_CODES = ("slice.empty_layers", "slice.empty_layers_with_supports")
-ORCAS_GAP_SENTENCE = "Object can't be printed for empty layer between 9.9 and 11.34."
-WHERE_KEYS = {"part", "instance", "other_instance", "height_mm", "stage", "missing_parts"}
-STAGES = {"checking", "queued", "building", "slicing", "saving", "fetching"}
-BOX = box_stl(20, 20, 10)
 
 
 def plate_configuration(**changes):

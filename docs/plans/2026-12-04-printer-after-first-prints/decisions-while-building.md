@@ -52,4 +52,6 @@ suite for the sake of a third, which would run the same check a third time.
 looked for under `to-be-built/` and then as-built. That a file named in the README is under
 `to-be-built/` is item 1's check, not item 4's. The other way was to require the example
 under `to-be-built/` alone, which would fail a "To be built" row that also names, for
-comparison, an as-built example it does not change.
+comparison, an as-built example it does not change. A path that itself begins
+`to-be-built/` (alone or after `contracts/examples/`) is looked for there alone, since such
+a row names no as-built example.
