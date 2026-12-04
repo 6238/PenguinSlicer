@@ -15,6 +15,8 @@ access code and no serial number is written here.
 | Pairing is nearly instantaneous, not up to forty seconds | Thu 2026-12-03 | [How a group and a daemon are paired](../../../delivery/README.md#how-a-group-and-a-daemon-are-paired) |
 | The daemon's commands are short and keep their files in the folder they are run from | Thu 2026-12-03 | [What the administrator does, once](../../../delivery/README.md#what-the-administrator-does-once) |
 | A user reads "the printer connector", never "daemon", and no sentence says the computer is beside the printer | Thu 2026-12-03 | [The words a user reads](#the-words-a-user-reads-to-be-changed) |
+| Before a send, the plate's filament and nozzle are checked against the printer's | Thu 2026-12-03 | Item 9 below; a feature of its own, with a design spec |
+| A time left and a finish are shown only once the printer has given them | Thu 2026-12-03 | Item 8 below |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
 | The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
 
@@ -173,6 +175,24 @@ this print; until then the card says that each is not known yet. Which of the pr
 fields tells a real zero from "not worked out" is to be read from a recording of a
 print's first status documents. The standing requirement on progress already says how
 far through is "never invented".
+
+### 9. Checking the plate's settings against what is on the printer
+
+Asked for by the owner on Thu 2026-12-03, after Orca's own button that brings the
+printer's filaments and nozzle into the slicer: before a plate is sent, PenguinSlicer
+checks that the filament and the nozzle the plate was sliced for are the ones on the
+printer, and says so when they are not. As built nothing checks: the sliced file is
+opaque to printer delivery, and a plate sliced for a 0.6 mm nozzle is sent to a printer
+with any nozzle.
+
+This is a feature of its own, across the daemon, the relay, both printer contracts, the
+front server and the wizard, and it starts with a design spec. What the spec must settle:
+what the H2S reports of its nozzle and of each loaded filament (to be read from a
+recording; believed, from Bambu's other printers, to be the nozzle's diameter and kind and
+each spool's material and colour, and not checked for the H2S); whether a mismatch stops
+a send or warns; whether the printer's filaments are offered in the Settings step as
+Orca offers them, or only checked at Send; and how a filament the printer cannot
+identify is treated.
 
 ## The words a user reads: to be changed
 
