@@ -228,3 +228,14 @@ range and a formula written as text, which each side would have to interpret.
 opening sentence now says the file describes the code as built "but for its last section",
 and its contents list names that section; otherwise the opening would be false. And
 `contracts/README.md`'s paragraph on the script names the new check.
+
+**T2.7 (PR-2): the sliced file's "To be built" holds the profiles sentence as it is to read,
+and no table of keys.** The sentence under Contents stays as built and the section quotes
+its new wording ("Printer delivery never opens the sliced file: what the plate needs ... it
+reads from the summary"), taken from the spec's table of what changes elsewhere, so the body
+stays true of the code until PR-13 moves it. The opening "Everything in this file is true
+of the code as built" gained "but its last section", as T2.6 did for `connector-relay.md`.
+The four examples are the as-built ones with the three fields added at the end of each
+summary; no `| Example | Keys |` table was written, since the check requires one only under
+`connector-relay/`, and the other way, a keys table for four copies of one summary, would
+repeat the three-row field table.
