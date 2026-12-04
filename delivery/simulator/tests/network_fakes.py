@@ -1,4 +1,4 @@
-"""Fakes that put the network events between the daemon and the simulated printer in an
+"""Fakes that put the network events between the connector and the simulated printer in an
 order the test writes down.
 
 The suite against the simulated printer passes real messages over loopback sockets. Each

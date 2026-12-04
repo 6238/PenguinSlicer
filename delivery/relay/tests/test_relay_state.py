@@ -1,6 +1,6 @@
 """The relay's working memory (relay.py, `PrinterRelay`) without any application: the
 printer records, the send refusals, the job slot and its deadlines, the pairing code's
-normal form and the job ids. The contract's Relay keys the records by daemon id; these
+normal form and the job ids. The contract's Relay keys the records by connector id; these
 tests use the engine's default key, the pairing code's normal form, which checks that every
 entry point applies the key."""
 
@@ -41,21 +41,21 @@ STATUS_DAY = 24 * 60 * 60
 
 
 class RelayTestCase(unittest.TestCase):
-    """Shared fixture: an engine on a fake clock, its daemon heard."""
+    """Shared fixture: an engine on a fake clock, its connector heard."""
 
     CODE = '7K3MQ9XW'
 
     def setUp(self):
         self.clock = FakeClock()
         self.relay = PrinterRelay(clock=self.clock)
-        self.relay.note_daemon(self.CODE)
+        self.relay.note_connector(self.CODE)
 
     def claim(self, job_id='j8f3a2c1', filename='sample_part.gcode.3mf'):
         return self.relay.claim_job(self.CODE, job_id=job_id, download_path='/download/tok',
                                     filename=filename, group_number=6238)
 
     def online(self, snapshot=IDLE):
-        self.relay.note_daemon(self.CODE)
+        self.relay.note_connector(self.CODE)
         self.relay.store_status(self.CODE, snapshot)
 
     def hand_out_a_job(self, filename='sample_part.gcode.3mf'):
@@ -80,16 +80,16 @@ class RelayTestCase(unittest.TestCase):
 
 
 class TestRecords(RelayTestCase):
-    def test_note_daemon_creates_a_record_and_returns_the_key(self):
+    def test_note_connector_creates_a_record_and_returns_the_key(self):
         fresh = PrinterRelay(clock=self.clock)
-        self.assertEqual(fresh.note_daemon('7k3m-q9xw'), self.CODE)
+        self.assertEqual(fresh.note_connector('7k3m-q9xw'), self.CODE)
         self.assertEqual(fresh.counts()['records'], 1)
         self.assertEqual(fresh.printer_status(self.CODE), (None, None))
 
-    def test_note_daemon_ignores_a_malformed_key(self):
+    def test_note_connector_ignores_a_malformed_key(self):
         fresh = PrinterRelay(clock=self.clock)
-        self.assertIsNone(fresh.note_daemon('nope'))
-        self.assertIsNone(fresh.note_daemon(None))
+        self.assertIsNone(fresh.note_connector('nope'))
+        self.assertIsNone(fresh.note_connector(None))
         self.assertEqual(fresh.counts()['records'], 0)
 
     def test_the_snapshot_and_its_arrival_come_from_the_relay_clock(self):
@@ -106,13 +106,13 @@ class TestRecords(RelayTestCase):
         self.assertEqual(at, self.clock.now)          # it still arrived
 
     def test_status_dropped_after_twenty_four_hours(self):
-        """Only a sync refreshes the snapshot, so a record a daemon keeps alive with other
+        """Only a sync refreshes the snapshot, so a record a connector keeps alive with other
         requests still loses its day-old status. The two lives are equal, so the touch has
         to fall between them for this to exercise the status branch rather than the
         record one."""
         self.online()
         self.clock.advance(12 * 60 * 60)
-        self.relay.note_daemon(self.CODE)    # an acknowledgement, say, touches the record
+        self.relay.note_connector(self.CODE)    # an acknowledgement, say, touches the record
         self.clock.advance(13 * 60 * 60)     # the snapshot is now 25 hours old
         self.assertEqual(self.relay.printer_status(self.CODE), (None, None))
         self.assertEqual(self.relay.counts()['records'], 1)
@@ -141,25 +141,25 @@ class TestSendRefusals(RelayTestCase):
                          (False, 'No printer paired', None))
         self.assertEqual(self.relay.refusal_for('ABCDEFGH'), 'No printer paired')
 
-    def test_refused_when_no_daemon_has_been_heard_since_the_record_was_made(self):
-        """A record rebuilt from a delivery job's record after a restart, before the daemon's
+    def test_refused_when_no_connector_has_been_heard_since_the_record_was_made(self):
+        """A record rebuilt from a delivery job's record after a restart, before the connector's
         first request."""
         fresh = PrinterRelay(clock=self.clock)
         fresh.restore(self.CODE, job_id='jdone0001', filename='f', size=1, sha256='0' * 64,
                       download_path='/d', sent_at=self.clock.now, collected_at=self.clock.now,
-                      cancel_asked=False, start_allowed_to='daemon-1',
+                      cancel_asked=False, start_allowed_to='connector-1',
                       start_allowed_at=self.clock.now, start_sent=True, sequence=3)
         ok, reason, job = fresh.claim_job(self.CODE, job_id='j8f3a2c1',
                                           download_path='/download/tok',
                                           filename='sample_part.gcode.3mf', group_number=None)
         self.assertEqual((ok, reason, job),
-                         (False, "The daemon's computer has not reported since the service "
+                         (False, "The connector's computer has not reported since the service "
                                  'started; check the setup guide.', None))
 
     def test_refused_when_heard_but_no_snapshot_yet(self):
         self.assertEqual(self.claim()[1], 'No printer reporting yet; try again in a moment.')
 
-    def test_refused_when_the_daemon_has_gone_quiet(self):
+    def test_refused_when_the_connector_has_gone_quiet(self):
         self.online()
         self.clock.advance(7 * 60)
         self.assertEqual(self.claim()[1], 'Printer offline, last seen 7 min ago')
@@ -175,7 +175,7 @@ class TestSendRefusals(RelayTestCase):
     def test_refused_while_paused_unreachable_or_unrecognised(self):
         for state, unrecognised, expected in (
                 ('paused', None, 'Paused, a file'),
-                ('unreachable', None, "Printer unreachable from the daemon's computer"),
+                ('unreachable', None, "Printer unreachable from the connector's computer"),
                 ('unrecognised', "gcode_state 'SLICING'",
                  "Printer state not recognised: gcode_state 'SLICING'"),
                 ('busy', None, "Printer state not recognised: state 'busy'"),
@@ -189,7 +189,7 @@ class TestSendRefusals(RelayTestCase):
 
     def test_a_printer_whose_last_print_ended_badly_is_free(self):
         """Round 3, defect 4: a stopped or failed print leaves the printer free; the
-        daemon starts the next one only on a fresh report of a free printer."""
+        connector starts the next one only on a fresh report of a free printer."""
         for error in ('PRINT_ERROR_0300400C', 'HMS_0300_0100_0001_0004', None):
             with self.subTest(error=error):
                 self.setUp()
@@ -235,7 +235,7 @@ class TestJobLifecycle(RelayTestCase):
         self.assertEqual(first['handed_out_at'], self.clock.now)
         self.clock.advance(5)
         again = self.relay.store_status(self.CODE, IDLE)
-        self.assertEqual(again['id'], 'j8f3a2c1')     # a restarted daemon sees it again
+        self.assertEqual(again['id'], 'j8f3a2c1')     # a restarted connector sees it again
         self.assertEqual(again['handed_out_at'], first['handed_out_at'])   # not re-stamped
         self.assertEqual(self.relay.hand_out(self.CODE)['id'], 'j8f3a2c1')
 
@@ -243,7 +243,7 @@ class TestJobLifecycle(RelayTestCase):
         self.assertIsNone(self.relay.store_status(self.CODE, IDLE))
         self.assertIsNone(self.relay.hand_out(self.CODE))
 
-    def test_an_unpublished_job_is_handed_to_no_daemon_until_published(self):
+    def test_an_unpublished_job_is_handed_to_no_connector_until_published(self):
         self.online()
         self.relay.claim_job(self.CODE, job_id='j8f3a2c1', download_path='/d', filename='f',
                              group_number=None, published=False)
@@ -286,7 +286,7 @@ class TestJobLifecycle(RelayTestCase):
         self.assertEqual(self.relay.finish_job(self.CODE, 'j8f3a2c1', ok=True, reason=None),
                          (False, None))
 
-    def test_a_failed_ack_keeps_the_daemons_reason_in_the_report(self):
+    def test_a_failed_ack_keeps_the_connectors_reason_in_the_report(self):
         self.hand_out_a_job()
         self.relay.finish_job(self.CODE, 'j8f3a2c1', ok=False,
                               reason='Upload to printer failed: connection refused')
@@ -328,11 +328,11 @@ class TestJobLifecycle(RelayTestCase):
 
 
 class TestAfterARestart(RelayTestCase):
-    def test_a_daemons_request_recreates_the_record(self):
-        """A new engine starts empty; the daemon's next sync brings the printer back."""
+    def test_a_connectors_request_recreates_the_record(self):
+        """A new engine starts empty; the connector's next sync brings the printer back."""
         fresh = PrinterRelay(clock=self.clock)          # stands in for the new process
         self.assertEqual(fresh.printer_status(self.CODE), (None, None))
-        fresh.note_daemon(self.CODE)                    # what a valid token does
+        fresh.note_connector(self.CODE)                    # what a valid token does
         fresh.store_status(self.CODE, running('sample_part-j8f3a2c1.gcode.3mf'))
         self.assertEqual(fresh.printer_status(self.CODE)[0]['state'], 'running')
         self.assertTrue(fresh.ping(self.CODE)['online'])
@@ -374,8 +374,8 @@ class TestEveryEntryPointAppliesTheKey(RelayTestCase):
 
     TYPED = '7k3m-q9xw'
 
-    def test_note_daemon_accepts_the_other_spelling_without_a_ghost_record(self):
-        self.assertEqual(self.relay.note_daemon(self.TYPED), self.CODE)
+    def test_note_connector_accepts_the_other_spelling_without_a_ghost_record(self):
+        self.assertEqual(self.relay.note_connector(self.TYPED), self.CODE)
         self.assertEqual(self.relay.counts()['records'], 1)
 
     def test_store_status_finish_job_and_the_slot_accept_the_other_spelling(self):
@@ -390,7 +390,7 @@ class TestEveryEntryPointAppliesTheKey(RelayTestCase):
 
     def test_a_malformed_key_is_refused_everywhere_and_never_raises(self):
         for bad in (None, '', 'nope', 'OIL!', {'a': 1}):
-            self.assertIsNone(self.relay.note_daemon(bad), bad)
+            self.assertIsNone(self.relay.note_connector(bad), bad)
             self.assertIsNone(self.relay.store_status(bad, IDLE), bad)
             self.assertIsNone(self.relay.hand_out(bad), bad)
             self.assertEqual(self.relay.finish_job(bad, 'j8f3a2c1', ok=True, reason=None),
@@ -454,10 +454,10 @@ class TestNoFlaskImport(unittest.TestCase):
 
 
 class TestStripJobSuffix(unittest.TestCase):
-    """The daemon uploads 'sample_part-<job id>.gcode.3mf' so the printer's own display
+    """The connector uploads 'sample_part-<job id>.gcode.3mf' so the printer's own display
     names the job; a refusal names the file without that suffix."""
 
-    def test_strips_the_job_id_the_daemon_added(self):
+    def test_strips_the_job_id_the_connector_added(self):
         self.assertEqual(relay_module.strip_job_suffix('sample_part-j8f3a2c1.gcode.3mf'),
                          'sample_part.gcode.3mf')
 

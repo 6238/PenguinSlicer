@@ -7,7 +7,7 @@ What happens inside the relay at a restart (its codes on offer lost, its offline
 sequence going on from the record's) is printer delivery's and tested there; here each row
 checks what the front server does for it: the state bucket it hands the relay holds the
 relay's records and the sliced files across the restart, the sliced file a print uses is
-kept and opened for the daemon, the relay is started again and stopped first, its answers
+kept and opened for the connector, the relay is started again and stopped first, its answers
 reach the page unchanged, and a page's delivery stream is closed and opens again. A front
 server is stopped here as a deploy stops it (the relay first, then the pages' streams and
 the followings) and started again on the same folders. Nothing waits a number of seconds."""
@@ -90,13 +90,13 @@ def send(client):
 
 # The front server restarts.
 
-def test_a_delivery_job_waiting_for_its_daemon_fetches_its_sliced_file_after_a_restart(
+def test_a_delivery_job_waiting_for_its_connector_fetches_its_sliced_file_after_a_restart(
         restarts, standin):
     first = restarts.start()
     write_stored(bucket_of(first))
     assert send(signed_in(first)).status_code == 202
     restarts.stop(first)
-    standin.stop()  # the daemon's fetch passes through no slice service
+    standin.stop()  # the connector's fetch passes through no slice service
     second = restarts.start()
     relay_of(second).uses[(GROUP, JOB)] = relay_fake.SliceUse(live=True, last_ended_at=None)
     files = relay_of(second).made_with["sliced_files"]
@@ -143,7 +143,7 @@ def test_a_page_following_a_print_has_its_stream_closed_and_opens_it_again_after
     again.wait_for_end()
 
 
-def test_a_daemon_silent_before_the_restart_is_offline_at_least_as_the_relay_answers(
+def test_a_connector_silent_before_the_restart_is_offline_at_least_as_the_relay_answers(
         restarts):
     first = restarts.start()
     restarts.stop(first)

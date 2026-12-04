@@ -20,13 +20,13 @@ What a test controls:
 - `relay.uses[(group, slice)]`: what `slice_use` answers; `relay.firsts[delivery]`: a
   subscription's first report (by default the first report of the events example);
   `relay.feed(delivery, report)`: a new report (or None, the record gone) to its listeners.
-- `relay.daemon_answer`: what `daemon_app` answers, `(status, headers, body)`, or an
-  exception it raises; `relay.daemon_requests` records each request that reached it, and
-  `relay.on_daemon_request(request)` is called on its thread before it is answered.
+- `relay.connector_answer`: what `connector_app` answers, `(status, headers, body)`, or an
+  exception it raises; `relay.connector_requests` records each request that reached it, and
+  `relay.on_connector_request(request)` is called on its thread before it is answered.
 - `relay.write(component, event, fields)`: a line through the `log` it was made with, as
-  the real relay writes its own lines and each daemon telemetry report it accepts.
+  the real relay writes its own lines and each connector telemetry report it accepts.
 
-A pairing code given to `pair` and a daemon's token in a request's `Authorization` header
+A pairing code given to `pair` and a connector's token in a request's `Authorization` header
 are noted as secrets for the watch (tests/secret_watch.py), so a line or an answer of the
 front server holding one fails the test.
 
@@ -134,8 +134,8 @@ class SliceUse:
 
 
 @dataclass
-class DaemonRequest:
-    """One request that reached `daemon_app`, as it reached it."""
+class ConnectorRequest:
+    """One request that reached `connector_app`, as it reached it."""
     method: str
     path: str
     query: str
@@ -239,24 +239,24 @@ class Relay:
         #: subscription's listener inside `subscribe`, before it returns, as the real relay
         #: does for a report made while it subscribes.
         self.during_subscribe = {}
-        #: While set, each request to `daemon_app` is held, as the real relay holds an idle
-        #: daemon's sync, until `stop()` answers it `{"job": null, "holds": true,
+        #: While set, each request to `connector_app` is held, as the real relay holds an idle
+        #: connector's sync, until `stop()` answers it `{"job": null, "holds": true,
         #: "stopping": true}`; `held` is set once a request is being held.
-        self.hold_daemon_requests = False
+        self.hold_connector_requests = False
         self.held = threading.Event()
         self._stopped_event = threading.Event()
         self._subscriptions = []
-        self.daemon_answer = ("200 OK", [("Content-Type", "application/json")],
-                              b'{"stand_in": "daemon_app"}')
-        self.daemon_requests = []
+        self.connector_answer = ("200 OK", [("Content-Type", "application/json")],
+                              b'{"stand_in": "connector_app"}')
+        self.connector_requests = []
         self.started = False
         self.stopped = False
         self.started_at = None
         #: Called at the start of `stop()`, for a test to see the moment.
         self.on_stop = None
-        #: Called with each `DaemonRequest` on the request's thread before it is answered,
-        #: as the real relay writes a `daemon` line for each telemetry report it accepts.
-        self.on_daemon_request = None
+        #: Called with each `ConnectorRequest` on the request's thread before it is answered,
+        #: as the real relay writes a `connector` line for each telemetry report it accepts.
+        self.on_connector_request = None
 
     # Scripting.
 
@@ -358,7 +358,7 @@ class Relay:
 
     def write(self, component, event, fields):
         """One line through the `log` the front server supplied, as the relay writes each
-        of its lines (`relay`) and each daemon telemetry report it accepts (`daemon`)."""
+        of its lines (`relay`) and each connector telemetry report it accepts (`connector`)."""
         self.made_with["log"](component, event, fields)
 
     # What the front server asks for itself.
@@ -368,8 +368,8 @@ class Relay:
         with self._lock:
             return self.uses.get((group, slice), SliceUse(live=False, last_ended_at=None))
 
-    def previous_key_daemons(self):
-        self._run("previous_key_daemons", {})
+    def previous_key_connectors(self):
+        self._run("previous_key_connectors", {})
         return []
 
     # Start, stop.
@@ -398,9 +398,9 @@ class Relay:
                 subscription.close()
                 listener(None)
 
-    # The daemon's requests.
+    # The connector's requests.
 
-    def daemon_app(self, environ, start_response):
+    def connector_app(self, environ, start_response):
         length = environ.get("CONTENT_LENGTH") or "0"
         body = environ["wsgi.input"].read(int(length)) if int(length) else b""
         headers = {key[5:].replace("_", "-").title(): value for key, value in environ.items()
@@ -410,17 +410,17 @@ class Relay:
                 headers[key.replace("_", "-").title()] = environ[key]
         token = headers.get("Authorization", "")
         if token.startswith("Bearer "):
-            secret_watch.current.secret(token[len("Bearer "):])  # a daemon's token
-        request = DaemonRequest(
+            secret_watch.current.secret(token[len("Bearer "):])  # a connector's token
+        request = ConnectorRequest(
             method=environ["REQUEST_METHOD"], path=environ["PATH_INFO"],
             query=environ.get("QUERY_STRING", ""), headers=headers, body=body,
             remote_addr=environ.get("REMOTE_ADDR"),
             url_scheme=environ.get("wsgi.url_scheme"))
         with self._lock:
-            self.daemon_requests.append(request)
-            answer = self.daemon_answer
-            hook = self.on_daemon_request
-            holding = self.hold_daemon_requests and not self.stopped
+            self.connector_requests.append(request)
+            answer = self.connector_answer
+            hook = self.on_connector_request
+            holding = self.hold_connector_requests and not self.stopped
         if hook is not None:
             hook(request)
         if holding:

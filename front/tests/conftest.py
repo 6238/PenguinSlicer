@@ -183,8 +183,8 @@ def _no_secret_written(monkeypatch):
 def _watch_the_real_relay(monkeypatch, watch):
     """The secrets printer delivery's real relay hands out or is handed, noted for the watch
     as the stand-in notes its own (tests/relay_fake.py): each pairing code typed (as typed,
-    normalised and in its display form), each daemon's token the relay issues, and the
-    unguessable part of each address a daemon fetches a sliced file from. A line or an
+    normalised and in its display form), each connector's token the relay issues, and the
+    unguessable part of each address a connector fetches a sliced file from. A line or an
     answer of the front server holding one fails the test."""
     import re
 

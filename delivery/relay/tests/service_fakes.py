@@ -1,7 +1,7 @@
 """Stand-ins for what the front server supplies the contract's Relay (contracts/relay-caller.md,
 "What the front server supplies"): a store in memory that can be made to fail, sliced files
 in memory, a clock the test moves, and a list as the log. Plus a bench that drives a relay
-through its calls and its daemon routes, and the check that an answer has the shape of the
+through its calls and its connector routes, and the check that an answer has the shape of the
 page's example file.
 
 Nothing here touches a socket, a file outside pytest's tmp_path, or the real clock.
@@ -24,10 +24,10 @@ EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', 
 #: Alex Chen and Sam Rivera.
 GROUP = '61a9c0d2e4b7f80012345678'
 OTHER_GROUP = '72b0d1e3f5c8a90123456789'
-#: The examples' daemon id: `d` and sixteen hexadecimal digits, as the contract says.
-DAEMON = 'd3f8a61c09b27e450'
-EXAMPLES_DAEMON = DAEMON
-OTHER_DAEMON = 'd0000000000000a1'
+#: The examples' connector id: `d` and sixteen hexadecimal digits, as the contract says.
+CONNECTOR = 'd3f8a61c09b27e450'
+EXAMPLES_CONNECTOR = CONNECTOR
+OTHER_CONNECTOR = 'd0000000000000a1'
 ALEX = Asker('5f0c2a9e1b7d4c3a8e6f1234', 'Alex Chen', GROUP)
 SAM = Asker('6a1d3b0f2c8e5d4b9f7a2345', 'Sam Rivera', GROUP)
 ALEX_ELSEWHERE = Asker(ALEX.user_key, ALEX.user_name, OTHER_GROUP)
@@ -279,7 +279,7 @@ class Log(list):
 
 
 class Bench:
-    """One relay on fakes, and its daemon driven through `daemon_app`."""
+    """One relay on fakes, and its connector driven through `connector_app`."""
 
     def __init__(self, *, store=None, clock=None, files=None, keys=None, settings=None,
                  start=True):
@@ -291,7 +291,7 @@ class Bench:
         self.relay = Relay(store=self.store, sliced_files=self.files, clock=self.clock,
                            log=self.log, secret_keys=self.keys,
                            settings=settings or RelaySettings(dev=True))
-        self.client = self.relay.daemon_app.test_client()
+        self.client = self.relay.connector_app.test_client()
         self.token = None
         self.instance = 'shop-pc-4182-1732816300'
         if start:
@@ -307,17 +307,17 @@ class Bench:
         bench.token = self.token
         return bench
 
-    # -- the daemon --------------------------------------------------------------------
+    # -- the connector --------------------------------------------------------------------
 
-    def offer(self, code=CODE, daemon=DAEMON, name='Shop H2S', model='H2S'):
+    def offer(self, code=CODE, connector=CONNECTOR, name='Shop H2S', model='H2S'):
         body = {'code': code}
-        if daemon is not None:
-            body['daemon'] = daemon
+        if connector is not None:
+            body['connector'] = connector
         if name is not None:
             body['printer_name'] = name
         if model is not None:
             body['printer_model'] = model
-        answer = self.client.post('/printer/daemon/pair', json=body, headers=AGENT)
+        answer = self.client.post('/printer/connector/pair', json=body, headers=AGENT)
         if answer.status_code == 200:
             self.token = answer.get_json()['token']
         return answer
@@ -329,16 +329,16 @@ class Bench:
         body = dict(snapshot)
         if progress is not None:
             body['job_progress'] = progress
-        return self.client.post('/printer/daemon/sync', json=body,
+        return self.client.post('/printer/connector/sync', json=body,
                                 headers=self.headers(token))
 
     def start(self, job, instance=None):
-        return self.client.post(f'/printer/daemon/jobs/{job}/start',
+        return self.client.post(f'/printer/connector/jobs/{job}/start',
                                 json={'instance': instance or self.instance},
                                 headers=self.headers())
 
     def ack(self, job, ok=True, **body):
-        return self.client.post(f'/printer/daemon/jobs/{job}/ack', json=dict(body, ok=ok),
+        return self.client.post(f'/printer/connector/jobs/{job}/ack', json=dict(body, ok=ok),
                                 headers=self.headers())
 
     def fetch(self, path):
@@ -347,7 +347,7 @@ class Bench:
     # -- the steps of a whole delivery ---------------------------------------------------
 
     def paired(self, asker=ALEX):
-        """The group paired, its token collected and the daemon synced idle."""
+        """The group paired, its token collected and the connector synced idle."""
         assert self.offer().status_code == 404
         assert self.relay.pair(asker, 'b6mq dn77').status == 201
         assert self.offer().status_code == 200

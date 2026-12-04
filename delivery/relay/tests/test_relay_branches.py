@@ -2,7 +2,7 @@
 test reached (the final review: branch coverage of the relay's package had fallen against
 0df33aa). Each is a case a caller can meet: a time that is not one, a store that cannot
 read, write, remove or list, a log function that raises, a record written by another
-process between a read and a write, two records naming one daemon.
+process between a read and a write, two records naming one connector.
 
 The contract's Relay on the fakes of service_fakes; the folder store on a temporary
 folder."""
@@ -16,9 +16,9 @@ from penguin_delivery_relay import FolderStore
 from penguin_delivery_relay import records as rec
 from penguin_delivery_relay.contract import ConditionFailed, NotFound, StoreUnavailable
 
-from service_fakes import (ALEX, CODE, DAEMON, GROUP, OTHER_GROUP, Bench, MemoryStore,
+from service_fakes import (ALEX, CODE, CONNECTOR, GROUP, OTHER_GROUP, Bench, MemoryStore,
                            sliced_file)
-from test_relay_one_group_per_daemon import FRESH_CODE, MALLORY, offer
+from test_relay_one_group_per_connector import FRESH_CODE, MALLORY, offer
 
 
 # -- the records' times ------------------------------------------------------------------------
@@ -115,21 +115,21 @@ def test_a_log_function_that_raises_never_reaches_the_caller():
     bench.relay._log_function = broken
     bench.relay.log('x')
     bench.relay.log_fields('x', {})
-    bench.relay.log_daemon('x', {})
+    bench.relay.log_connector('x', {})
     bench.offer()
     assert bench.relay.pair(ALEX, CODE).status == 201
 
 
-def test_two_records_naming_one_daemon_are_a_line_and_the_first_is_its_group():
+def test_two_records_naming_one_connector_are_a_line_and_the_first_is_its_group():
     store = MemoryStore()
     first = Bench(store=store).paired()
     record = dict(first.paired_record(), group=OTHER_GROUP)
     store.records[f'printer/paired/{OTHER_GROUP}.json'] = json.dumps(record).encode()
     after = first.restarted()
-    hashes, daemons = after.relay._index()
-    assert daemons[DAEMON] in (GROUP, OTHER_GROUP)
-    [line] = after.log.events('daemon_in_two_groups')
-    assert line['daemon'] == DAEMON
+    hashes, connectors = after.relay._index()
+    assert connectors[CONNECTOR] in (GROUP, OTHER_GROUP)
+    [line] = after.log.events('connector_in_two_groups')
+    assert line['connector'] == CONNECTOR
 
 
 def test_a_pairing_ended_for_a_second_group_is_put_back_when_the_new_record_fails():
@@ -146,7 +146,7 @@ def test_a_pairing_ended_for_a_second_group_is_put_back_when_the_new_record_fail
     bench.store.put = put
     with pytest.raises(StoreUnavailable):
         bench.relay.pair(MALLORY, FRESH_CODE)
-    assert bench.paired_record()['daemon'] == DAEMON           # the first pairing is back
+    assert bench.paired_record()['connector'] == CONNECTOR           # the first pairing is back
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
     assert bench.log.events('pairing_ended') == []
 
@@ -180,22 +180,22 @@ def test_a_new_record_written_by_another_process_first_puts_the_first_pairing_ba
     bench.store.put = put
     answer = bench.relay.pair(MALLORY, FRESH_CODE)
     assert (answer.status, answer.body['code']) == (409, 'delivery.already_paired')
-    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.paired_record()['connector'] == CONNECTOR
 
 
 def test_an_index_behind_its_record_is_mended_and_pairs():
     bench = Bench()
     bench.offer()
     bench.relay._index()
-    bench.relay._daemons[DAEMON] = OTHER_GROUP                 # a record since removed
+    bench.relay._connectors[CONNECTOR] = OTHER_GROUP                 # a record since removed
     assert bench.relay.pair(ALEX, CODE).status == 201
-    assert bench.relay._daemons[DAEMON] == GROUP
+    assert bench.relay._connectors[CONNECTOR] == GROUP
 
 
-def test_the_engines_key_is_a_group_and_a_daemon_id_or_nothing():
+def test_the_engines_key_is_a_group_and_a_connector_id_or_nothing():
     from penguin_delivery_relay.service import printer_key
-    assert printer_key((GROUP, DAEMON)) == (GROUP, DAEMON)
-    for junk in (DAEMON, ('', DAEMON), (GROUP, 'not-a-daemon'), (GROUP,), [GROUP, DAEMON]):
+    assert printer_key((GROUP, CONNECTOR)) == (GROUP, CONNECTOR)
+    for junk in (CONNECTOR, ('', CONNECTOR), (GROUP, 'not-a-connector'), (GROUP,), [GROUP, CONNECTOR]):
         assert printer_key(junk) is None
 
 
@@ -216,7 +216,7 @@ def test_a_pairing_the_round_cannot_undo_is_a_line_and_tried_again():
 def test_no_sync_is_held_once_the_relay_has_stopped():
     bench = Bench()
     bench.relay.stop()
-    assert bench.relay.hold_begin((GROUP, DAEMON)) is None
+    assert bench.relay.hold_begin((GROUP, CONNECTOR)) is None
 
 
 @pytest.mark.parametrize('call', ['cancel', 'stop_following'])
@@ -229,10 +229,10 @@ def test_a_cancel_or_a_stop_following_past_the_users_changes_is_limited(call):
     assert (answer.status, answer.body['code']) == (429, 'delivery.rate_limited')
 
 
-def test_an_offer_under_a_daemon_id_an_old_index_names_is_on_offer():
+def test_an_offer_under_a_connector_id_an_old_index_names_is_on_offer():
     bench = Bench()
     bench.relay._index()
-    bench.relay._daemons[DAEMON] = OTHER_GROUP          # that group has no record
+    bench.relay._connectors[CONNECTOR] = OTHER_GROUP          # that group has no record
     assert bench.offer().status_code == 404
     assert bench.relay.pair(ALEX, CODE).status == 201
 

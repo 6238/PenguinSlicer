@@ -23,7 +23,7 @@ const MINE = '/api/printer/mine';
 const DELIVERIES = '/api/printer/deliveries';
 const FINAL = new Set(['done', 'failed', 'cancelled']);
 // The stages before the relay allows the start: Cancel sending is offered while one of them holds.
-const BEFORE_START = new Set(['waiting_for_daemon', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
+const BEFORE_START = new Set(['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
 const HEATING = new Set(['heating_bed', 'heating_nozzle']);
 const OUTCOME_UNKNOWN = 'delivery.outcome_unknown';
 const START_REFUSALS = new Set(['delivery.start_being_sent', 'delivery.cancel_too_late']);
@@ -53,8 +53,8 @@ const timeOf = (iso) => {
 // printer heats its bed or nozzle, else under Printing, with waiting for a person. A running
 // `printing` that carries none of the printer's own word (no printer_stage, no percent) stays
 // where the printer's word last put the card, `printerAt` (Heating or Printing): that is the first
-// report after a restart of the front server, whose relay holds no figures until the daemon's next
-// sync. With no such word yet (`printerAt` null: the daemon has acknowledged the start, the printer
+// report after a restart of the front server, whose relay holds no figures until the connector's next
+// sync. With no such word yet (`printerAt` null: the connector has acknowledged the start, the printer
 // has not reported it), it stays under Starting.
 const printerSaid = (r) => r.printer_stage != null || isNumber(r.percent);
 export function trackOf(r, printerAt = null) {
@@ -86,7 +86,7 @@ function printerPlace(r, before) {
 // The printer's own figures of the last report that carried the printer's word, and the moment
 // they are as of (the report's arrival, or its last news when it had gone quiet): what a delivery
 // job keeps as `figures`, for the first report after a restart of the front server, which carries
-// none of them until the daemon's next sync (docs/architecture.md, "The front server restarts":
+// none of them until the connector's next sync (docs/architecture.md, "The front server restarts":
 // "a print card keeps its last figures").
 // Only the figures: where the card stands on the track after a restart is `printerAt`'s, and the
 // printer's words of its stage are never shown again as if new.
@@ -101,7 +101,7 @@ function keptFigures(r, now, before) {
 // first report after a restart of the front server, shown with the kept figures.
 const wantsKept = (r, figures) => figures && r.state === 'running' && r.stage === 'printing' && !printerSaid(r);
 
-// Whether a report shows the whole file uploaded to the printer (the daemon may then wait for a
+// Whether a report shows the whole file uploaded to the printer (the connector may then wait for a
 // fresh report of the printer before it asks to start): what a delivery job keeps as `uploaded`
 // until a fetch or an upload begins again.
 const WAITS = new Set(['waiting_for_printer', 'waiting_for_earlier_print']);

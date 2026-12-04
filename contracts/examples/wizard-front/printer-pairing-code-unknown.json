@@ -3,5 +3,5 @@
   "message": "No computer beside a printer is showing that code right now.",
   "remedy": "Check the code and try again in a moment.",
   "retryable": true,
-  "detail": "no daemon is offering the code typed, or its hash is in a paired-printer record"
+  "detail": "no connector is offering the code typed, or its hash is in a paired-printer record"
 }

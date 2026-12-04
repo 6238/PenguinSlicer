@@ -24,6 +24,6 @@
       "layer": 122,
       "total_layers": 200
     },
-    "daemon": {"version": "1.1.0", "outdated": false}
+    "connector": {"version": "1.1.0", "outdated": false}
   }
 }

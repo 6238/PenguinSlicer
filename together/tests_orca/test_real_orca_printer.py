@@ -1,14 +1,14 @@
 """The printer's walk with the real Orca, in a browser (wizard/README-details.md, "By phase",
 phase 5 item 9): the wizard paired with the simulated printer through the printer details, a
 small real part sliced by the pinned Orca through the slice service, sent from the Send step,
-and followed on the print card through the real relay inside the front server, the real daemon
+and followed on the print card through the real relay inside the front server, the real connector
 and the simulated printer to a finished print and the last-print note; the printer receives the
 real Orca's bytes. Under the real-Orca lock (`make -C together test-orca`)."""
 
 import pytest
 
 from joined.plates import PULLEY
-from joined.printer import Daemon, SimulatedPrinter
+from joined.printer import Connector, SimulatedPrinter
 from joined.wizard_printer import (last_print_note, pair_in_the_details, press_send, seen,
                                    wait_card, wait_icon, watch)
 
@@ -29,11 +29,11 @@ def test_a_plate_sliced_by_the_real_orca_is_sent_and_followed_to_a_finished_prin
         wizard, slice_service, printer, tmp_path):
     w = wizard(width=480, height=900)
     front = w.front
-    daemon = Daemon(tmp_path / "daemon-home", front.url, printer)
+    connector = Connector(tmp_path / "connector-home", front.url, printer)
     try:
         watch(w)
         wait_icon(w, "t === 'No printer'", "the icon saying No printer")
-        name, _said = pair_in_the_details(w, front, daemon)
+        name, _said = pair_in_the_details(w, front, connector)
         w.add_parts([PULLEY])
         w.next("settings")
         w.next("layout")
@@ -57,4 +57,4 @@ def test_a_plate_sliced_by_the_real_orca_is_sent_and_followed_to_a_finished_prin
         assert data == made and len(data) == details["size_bytes"]
         assert w.problems == []
     finally:
-        daemon.close()
+        connector.close()

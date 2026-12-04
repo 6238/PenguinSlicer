@@ -7,7 +7,7 @@
 // The code is sent as typed, trimmed: the front server and the relay read it as printer delivery
 // does (spaces and hyphens dropped, small letters as capitals, O as 0, I and L as 1), so the page
 // never reads it itself. A pairing whose answer was lost is sent again by the module that makes
-// every request; when that resend meets the wrong-code answer (the daemon collected its token
+// every request; when that resend meets the wrong-code answer (the connector collected its token
 // meanwhile, so the code is no longer offered), the page asks GET /api/printer and shows the
 // success if the group now has a printer.
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';

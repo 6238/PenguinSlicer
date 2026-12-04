@@ -3,5 +3,5 @@
   "message": "The printer has not reported its status yet.",
   "remedy": "Wait a moment, then send the print again.",
   "retryable": true,
-  "detail": "daemon d3f8a61c09b27e450 has synced without a status of the printer"
+  "detail": "connector d3f8a61c09b27e450 has synced without a status of the printer"
 }

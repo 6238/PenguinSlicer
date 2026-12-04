@@ -2,7 +2,7 @@
 // (wizard/README-details.md, "By phase", phase 5 item 3; "The printer, from phase 5", "The
 // printer-status icon"): asking GET /api/printer when the page opens, every PRINTER_POLL_S after
 // and at once when asked to; what the icon says for every `state` of the contract; and what the
-// details say for each, with the lines of a print no longer followed and of an old daemon. The
+// details say for each, with the lines of a print no longer followed and of an old connector. The
 // fake front server is the Node fake with its printer's model, on the fake clock. The drawing,
 // the opening on rest and the pinning by a click are in tests_browser/test_printer_icon.py.
 import { test } from 'node:test';
@@ -335,7 +335,7 @@ test('the two links lead to the page on how to pair a printer, which exists with
   const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'guides', 'how-to-pair-a-printer.md'), 'utf8');
   assert.match(page, /^# How to pair a printer$/m);
   assert.match(page, /^## When the program is out of date$/m);
-  const old = details({ ...printerOf('printer-free.json'), daemon: { version: '1.0.3', outdated: true } });
+  const old = details({ ...printerOf('printer-free.json'), connector: { version: '1.0.3', outdated: true } });
   assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#when-the-program-is-out-of-date`);
 });
 
@@ -440,7 +440,7 @@ test('offline since before a restart: "at least"', () => {
   assert.deepEqual(text(details(printerOf('printer-offline-at-least.json'))), ['Not heard from for at least 3 minutes.']);
 });
 
-test('the daemon out of the printer\'s reach, and a state not understood, with no print followed', () => {
+test('the connector out of the printer\'s reach, and a state not understood, with no print followed', () => {
   const free = printerOf('printer-free.json');
   assert.deepEqual(text(details({ ...free, state: 'unreachable', last_print: null })),
     ['Shop H2S does not answer the computer beside it. Check that the printer is switched on and on its network.']);
@@ -471,21 +471,21 @@ test('the line of a print no longer followed, under any row until the next print
   assert.ok(!text(details(nextPrint)).some((t) => t.includes('Stopped following')));
 });
 
-test('an old daemon: the line and the link, under any row', () => {
+test('an old connector: the line and the link, under any row', () => {
   const free = printerOf('printer-free.json');
-  const d = details({ ...free, daemon: { version: '1.0.3', outdated: true } });
+  const d = details({ ...free, connector: { version: '1.0.3', outdated: true } });
   const last = d.rows.at(-1);
   assert.equal(last.note, 'The PenguinSlicer program on the computer beside Shop H2S is out of date.');
   assert.equal(last.link.text, 'How to update it');
   assert.equal(d.rows.length, 3);
 });
 
-test('an old daemon\'s line comes under a print\'s rows too, and under every state but no printer', () => {
+test('an old connector\'s line comes under a print\'s rows too, and under every state but no printer', () => {
   const outdated = { version: '1.0.3', outdated: true };
   const line = 'The PenguinSlicer program on the computer beside Shop H2S is out of date.';
   for (const name of ['printer-printing-yours.json', 'printer-busy-at-the-printer.json', 'printer-waiting-for-person.json',
     'printer-gone-quiet.json', 'printer-failed.json', 'printer-not-followed.json', 'printer-offline-at-least.json']) {
-    const d = details({ ...printerOf(name), daemon: outdated });
+    const d = details({ ...printerOf(name), connector: outdated });
     assert.equal(d.rows.at(-1).note, line, name);
     assert.equal(d.rows.at(-1).link.text, 'How to update it', name);
   }
@@ -515,7 +515,7 @@ test('an answer outside the contract that the page cannot show is the grey dot a
     'current not an object': { ...printing, current: 7 },
     'a sender without a name': { ...printing, current: { ...printing.current, sender: { you: true } } },
     'silent_for_s not a number': { ...offline, silent_for_s: 'long' },
-    'daemon not an object': { ...free, daemon: 'old' },
+    'connector not an object': { ...free, connector: 'old' },
   };
   for (const [what, printer] of Object.entries(outside)) {
     assert.equal(isPrinter(printer), false, what);

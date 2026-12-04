@@ -1,5 +1,5 @@
-"""Daemon telemetry, the relay's half (README-details.md, "Daemon telemetry"), on a fake
-clock and a list as its log: `POST /printer/daemon/telemetry` through `daemon_app`."""
+"""Connector telemetry, the relay's half (README-details.md, "Connector telemetry"), on a fake
+clock and a list as its log: `POST /printer/connector/telemetry` through `connector_app`."""
 
 import json
 import os
@@ -8,13 +8,13 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import telemetry as tm
-from service_fakes import AGENT, DAEMON, GROUP, OTHER_GROUP, Bench
+from service_fakes import AGENT, CONNECTOR, GROUP, OTHER_GROUP, Bench
 
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'telemetry')
 PLATFORM = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
             'runtime': 'CPython 3.12.7'}
-HEAD = ['daemon', 'group', 'verified', 'daemon_version', 'os', 'os_version', 'machine',
-        'runtime', 'boot', 'n', 'daemon_time', 'level']
+HEAD = ['connector', 'group', 'verified', 'connector_version', 'os', 'os_version', 'machine',
+        'runtime', 'boot', 'n', 'connector_time', 'level']
 
 
 def fixture(name):
@@ -31,8 +31,8 @@ def report(n, event='computer_slept', fields=None, at='2026-11-28T18:02:09.880Z'
     return {'n': n, 'at': at, 'event': event, 'level': 'info', 'fields': fields}
 
 
-def body(reports, *, daemon=DAEMON, boot='b71c0e2a', version='1.1.0', platform=None):
-    return {'daemon': daemon, 'boot': boot, 'version': version,
+def body(reports, *, connector=CONNECTOR, boot='b71c0e2a', version='1.1.0', platform=None):
+    return {'connector': connector, 'boot': boot, 'version': version,
             'platform': dict(PLATFORM) if platform is None else platform,
             'reports': reports}
 
@@ -43,11 +43,11 @@ def post(bench, data, *, token=None, address='203.0.113.7', raw=None):
         headers['Authorization'] = f'Bearer {token}'
     kwargs = {'data': raw, 'content_type': 'application/json'} if raw is not None \
         else {'json': data}
-    return bench.client.post('/printer/daemon/telemetry', headers=headers,
+    return bench.client.post('/printer/connector/telemetry', headers=headers,
                              environ_base={'REMOTE_ADDR': address}, **kwargs)
 
 
-def lines(bench, component='daemon'):
+def lines(bench, component='connector'):
     return [(event, fields) for comp, event, fields in bench.log if comp == component]
 
 
@@ -68,9 +68,9 @@ def test_each_event_of_the_table_sent_with_exactly_its_fields_becomes_one_line_i
     for (event, fields), sent in zip(written, reports):
         row = tm.EVENTS[event]
         assert list(fields) == HEAD + [name for name in row['fields'] if name in sent['fields']]
-        assert fields['daemon'] == DAEMON and fields['group'] == GROUP
+        assert fields['connector'] == CONNECTOR and fields['group'] == GROUP
         assert fields['verified'] is True and fields['level'] == EXAMPLES[event]['level']
-        assert fields['daemon_time'] == sent['at'] and fields['n'] == sent['n']
+        assert fields['connector_time'] == sent['at'] and fields['n'] == sent['n']
         for name, value in sent['fields'].items():
             assert fields[name] == value, (event, name)
 
@@ -85,18 +85,18 @@ def test_the_relays_table_is_the_fixture_files_table():
 
 
 def test_a_line_is_the_contracts_example_line(bench):
-    """contracts/examples/relay-caller/log-line-telemetry.json, but for the daemon id: the
+    """contracts/examples/relay-caller/log-line-telemetry.json, but for the connector id: the
     examples' id has fifteen digits where the contract says sixteen (service_fakes)."""
     example = json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', '..',
                                           'contracts', 'examples', 'relay-caller',
                                           'log-line-telemetry.json'), encoding='utf-8'))
     sent = {key: value for key, value in example['fields'].items()
             if key in tm.EVENTS['printer_connect_failed']['fields']}
-    post(bench, body([{'n': 17, 'at': example['fields']['daemon_time'],
+    post(bench, body([{'n': 17, 'at': example['fields']['connector_time'],
                        'event': 'printer_connect_failed', 'level': 'warning',
                        'fields': sent}], boot=example['fields']['boot']), token=bench.token)
     [(event, fields)] = lines(bench)
-    expected = dict(example['fields'], daemon=DAEMON)
+    expected = dict(example['fields'], connector=CONNECTOR)
     assert event == example['event']
     assert list(fields.items()) == list(expected.items())
 
@@ -105,7 +105,7 @@ def test_the_fixture_files_exchanges_answer_as_written():
     for exchange in fixture('exchanges.json')['exchanges']:
         bench = Bench().paired()
         token = {'paired': bench.token, 'none': None, 'bad': 'not-a-token',
-                 'unpaired': bench.relay.issue_token(DAEMON, OTHER_GROUP, None)}[exchange['token']]
+                 'unpaired': bench.relay.issue_token(CONNECTOR, OTHER_GROUP, None)}[exchange['token']]
         answer = post(bench, exchange['body'], token=token)
         assert answer.status_code == exchange['status'], exchange['name']
         assert answer.get_json() == exchange['answer'], exchange['name']
@@ -128,10 +128,10 @@ def test_a_field_not_in_its_row_and_an_event_not_in_the_list_are_dropped_and_cou
     unknown = bench.log.events('telemetry_unknown')
     assert sorted((u['event'], u['count']) for u in unknown) == [
         ('computer_slept', 2), ('printer_on_fire', 1)]
-    assert all(u['daemon'] == DAEMON for u in unknown)
+    assert all(u['connector'] == CONNECTOR for u in unknown)
 
 
-def test_unknown_lines_are_written_at_most_once_a_minute_for_each_daemon(bench):
+def test_unknown_lines_are_written_at_most_once_a_minute_for_each_connector(bench):
     post(bench, body([report(1, 'nope')]), token=bench.token)
     post(bench, body([report(2, 'nope')]), token=bench.token)
     assert [u['count'] for u in bench.log.events('telemetry_unknown')] == [1]
@@ -169,7 +169,7 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
     trace's outermost frames going first, then the detail, then the message, then the
     longest other text, each cut marked by `…`; the whole line is then about 2.5 KB."""
     wide = '\U0001F600'
-    frames = ' > '.join(f'penguin_delivery_daemon.m{i}:f:{i}' for i in range(200))
+    frames = ' > '.join(f'penguin_delivery_connector.m{i}:f:{i}' for i in range(200))
     fields = {'doing': 'uploading', 'kind': wide * 300, 'message': wide * 300,
               'where': wide * 300, 'trace': wide * 1000 + frames[-1000:],
               'delivery': 'j8f3a2c10'}
@@ -184,7 +184,7 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
     assert len(json.dumps(line).encode()) <= 2_600
     # The trace was cut first, from its oldest end, down to its newest frames.
     assert own['trace'].startswith('…') and own['trace'].endswith(
-        ' > penguin_delivery_daemon.m199:f:199')
+        ' > penguin_delivery_connector.m199:f:199')
     assert own['doing'] == 'uploading' and own['delivery'] == 'j8f3a2c10'
 
 
@@ -192,9 +192,9 @@ def test_an_ascii_error_over_2048_bytes_loses_trace_frames_and_keeps_its_texts_w
     """An ordinary error: a 300-character message and a trace of frames that, together,
     are over 2,048 bytes. The trace's outermost frames go first, so the message, the kind
     and the where come through whole."""
-    frames = ' > '.join(f'penguin_delivery_daemon.m{i}:f:{i}' for i in range(200))[-2000:]
+    frames = ' > '.join(f'penguin_delivery_connector.m{i}:f:{i}' for i in range(200))[-2000:]
     fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
-              'where': 'penguin_delivery_daemon.printer:upload:412',
+              'where': 'penguin_delivery_connector.printer:upload:412',
               'trace': frames, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -203,7 +203,7 @@ def test_an_ascii_error_over_2048_bytes_loses_trace_frames_and_keeps_its_texts_w
     assert {name: own[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')} \
         == {name: fields[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')}
     assert own['trace'].startswith('… > ')
-    assert own['trace'].endswith(' > penguin_delivery_daemon.m199:f:199')
+    assert own['trace'].endswith(' > penguin_delivery_connector.m199:f:199')
     assert len(own['trace']) < len(fields['trace'])
 
 
@@ -211,7 +211,7 @@ def test_after_the_message_the_longest_other_text_is_cut_first(bench):
     """A trace of one frame cannot lose frames; once the message is the cut mark alone,
     the longer of the where and the kind is cut and the shorter kept whole."""
     fields = {'doing': 'uploading', 'kind': ('OSError ' * 13)[:100], 'message': 'm' * 300,
-              'where': ('penguin_delivery_daemon.printer:upload:412 ' * 6)[:250],
+              'where': ('penguin_delivery_connector.printer:upload:412 ' * 6)[:250],
               'trace': 't' * 1700, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -227,7 +227,7 @@ def test_texts_of_equal_length_are_cut_with_the_kind_last(bench):
     """The where and the kind at the same length: the where is cut first, so the
     exception's class is the last text to go before the trace."""
     fields = {'doing': 'uploading', 'kind': ('OSError ' * 38)[:300], 'message': 'm' * 300,
-              'where': ('penguin_delivery_daemon.printer:upload:412 ' * 7)[:300],
+              'where': ('penguin_delivery_connector.printer:upload:412 ' * 7)[:300],
               'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -239,7 +239,7 @@ def test_texts_of_equal_length_are_cut_with_the_kind_last(bench):
 
 def test_a_report_within_2048_bytes_is_written_whole(bench):
     fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
-              'where': 'penguin_delivery_daemon.printer:upload:412',
+              'where': 'penguin_delivery_connector.printer:upload:412',
               'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', fields)]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -254,7 +254,7 @@ def test_a_value_of_the_wrong_kind_is_dropped_and_a_word_out_of_its_set_is_other
     assert line['reason'] == 'other'
     for name in ('attempt', 'took_ms', 'next_try_s', 'detail'):
         assert name not in line
-    post(bench, body([report(2, 'daemon_stopping', {'why': 'boredom', 'ran_s': 3})]),
+    post(bench, body([report(2, 'connector_stopping', {'why': 'boredom', 'ran_s': 3})]),
          token=bench.token)
     assert 'why' not in lines(bench)[-1][1]
     post(bench, body([report(3, 'job_received', {'delivery': '../etc', 'size_bytes': 1})]),
@@ -276,7 +276,7 @@ def test_the_version_is_cut_to_32_and_a_non_ascii_platform_character_is_a_questi
     post(bench, body([report(1)], version='1.' + '9' * 38, platform=platform),
          token=bench.token)
     [(_, line)] = lines(bench)
-    assert line['daemon_version'] == ('1.' + '9' * 38)[:32]
+    assert line['connector_version'] == ('1.' + '9' * 38)[:32]
     assert line['os'] == 'W?ndows?X' and line['machine'] == 'm' * 64
 
 
@@ -288,21 +288,21 @@ def test_no_token_writes_unverified_with_no_group_and_drops_events_after_pairing
     assert answer.get_json() == {'accepted_through': 3}
     written = lines(bench)
     assert [event for event, _ in written] == ['computer_slept', 'error']
-    assert all(f['verified'] is False and f['group'] is None and f['daemon'] == DAEMON
+    assert all(f['verified'] is False and f['group'] is None and f['connector'] == CONNECTOR
                for _, f in written)
 
 
-def test_a_bad_token_is_401_and_an_unpaired_daemons_token_403_and_nothing_is_written(bench):
+def test_a_bad_token_is_401_and_an_unpaired_connectors_token_403_and_nothing_is_written(bench):
     assert post(bench, body([report(1)]), token='forged').status_code == 401
-    unpaired = bench.relay.issue_token(DAEMON, OTHER_GROUP, None)
+    unpaired = bench.relay.issue_token(CONNECTOR, OTHER_GROUP, None)
     answer = post(bench, body([report(1)]), token=unpaired)
     assert answer.status_code == 403 and answer.get_json() == {'error': 'unpaired'}
     assert lines(bench) == []
-    assert [line['status'] for line in bench.log.events('daemon_request')
+    assert [line['status'] for line in bench.log.events('connector_request')
             if line['route'] == 'telemetry'] == [401, 403]
 
 
-def test_a_store_that_fails_to_prove_a_token_is_503_and_the_daemon_keeps_its_reports(bench):
+def test_a_store_that_fails_to_prove_a_token_is_503_and_the_connector_keeps_its_reports(bench):
     restarted = bench.restarted()             # the group's records not yet read
     restarted.store.failing = True
     answer = post(restarted, body([report(1)]), token=bench.token)
@@ -316,20 +316,20 @@ def test_a_store_that_fails_to_prove_a_token_is_503_and_the_daemon_keeps_its_rep
 
 def test_plain_http_is_refused_outside_development(bench):
     secure = Bench(settings=RelaySettings(dev=False))
-    answer = secure.client.post('/printer/daemon/telemetry', json=body([report(1)]),
+    answer = secure.client.post('/printer/connector/telemetry', json=body([report(1)]),
                                 headers=AGENT, base_url='http://relay.test')
     assert answer.status_code == 403 and answer.get_json() == {'error': 'HTTPS required'}
     assert lines(secure) == []
 
 
-def test_an_outdated_daemon_is_not_refused_its_telemetry():
-    bench = Bench(settings=RelaySettings(dev=True, oldest_daemon_version='9.0.0'))
+def test_an_outdated_connector_is_not_refused_its_telemetry():
+    bench = Bench(settings=RelaySettings(dev=True, oldest_connector_version='9.0.0'))
     answer = post(bench, body([report(1)]))
     assert answer.status_code == 200 and len(lines(bench)) == 1
 
 
-def test_a_token_naming_another_daemon_is_refused_401(bench):
-    answer = post(bench, body([report(1)], daemon='d00000000000000a1'), token=bench.token)
+def test_a_token_naming_another_connector_is_refused_401(bench):
+    answer = post(bench, body([report(1)], connector='d00000000000000a1'), token=bench.token)
     assert answer.status_code == 401 and lines(bench) == []
 
 
@@ -361,8 +361,8 @@ def _shaped(**changes):
 
 @pytest.mark.parametrize('sent, error', [
     (['a list'], 'the body is not a JSON object'),
-    (_shaped(daemon='d123'), 'daemon is not a daemon id'),
-    (_shaped(daemon=None), 'daemon is not a daemon id'),
+    (_shaped(connector='d123'), 'connector is not a connector id'),
+    (_shaped(connector=None), 'connector is not a connector id'),
     (_shaped(boot='B71C0E2A'), 'boot is not eight hexadecimal digits'),
     (_shaped(boot=7), 'boot is not eight hexadecimal digits'),
     (_shaped(platform='Windows'), 'platform is not an object'),
@@ -384,7 +384,7 @@ def test_a_body_not_of_the_shape_is_400_naming_what_is_wrong(bench, sent, error)
 
 
 def test_a_body_nested_too_deep_and_an_n_past_10_to_the_12_are_400(bench):
-    deep = '{"daemon": ' + '[' * 15_000 + ']' * 15_000 + '}'
+    deep = '{"connector": ' + '[' * 15_000 + ']' * 15_000 + '}'
     answer = post(bench, None, token=bench.token, raw=deep)
     assert answer.status_code == 400
     assert answer.get_json() == {'error': 'the body is not a JSON object'}
@@ -409,16 +409,16 @@ def test_a_missing_version_or_platform_field_is_written_unknown(bench):
     del sent['version']
     assert post(bench, sent, token=bench.token).status_code == 200
     [(_, line)] = lines(bench)
-    assert line['daemon_version'] == 'unknown' and line['os'] == 'Linux'
+    assert line['connector_version'] == 'unknown' and line['os'] == 'Linux'
     assert line['os_version'] == 'unknown' and line['machine'] == 'unknown'
     assert line['runtime'] == 'unknown'
 
 
 # -- the limits -------------------------------------------------------------------------------
 
-def test_a_daemon_sending_every_ten_seconds_is_never_refused_and_the_thirteenth_is_429(bench):
+def test_a_connector_sending_every_ten_seconds_is_never_refused_and_the_thirteenth_is_429(bench):
     n = 0
-    for _ in range(3):                       # three minutes at the daemon's pace
+    for _ in range(3):                       # three minutes at the connector's pace
         n += 1
         assert post(bench, body([report(n)]), token=bench.token).status_code == 200
         for _ in range(6):
@@ -463,7 +463,7 @@ def test_the_5001st_report_of_a_day_is_dropped_and_the_days_line_written(bench):
     bench.clock.advance(24 * 3600)
     bench.relay.tick()
     [day] = bench.log.events('telemetry_day_full')
-    assert day['daemon'] == DAEMON and day['count'] == 2 and day['scope'] == 'daemon'
+    assert day['connector'] == CONNECTOR and day['count'] == 2 and day['scope'] == 'connector'
     post(bench, body([report(5003)]), token=bench.token)
     assert len(lines(bench)) == 5001
 
@@ -492,7 +492,7 @@ def test_the_whole_relay_keeps_at_most_300_unverified_reports_a_minute(bench):
     assert kept == 300 and len(lines(bench)) == 300
     assert post(bench, body([report(1)]), address='198.51.100.99').get_json() == \
         {'accepted_through': 0}
-    # A paired daemon is not touched.
+    # A paired connector is not touched.
     assert post(bench, body([report(1)]), token=bench.token).get_json() == \
         {'accepted_through': 1}
 
@@ -533,7 +533,7 @@ def test_the_10001st_unverified_report_of_a_day_is_dropped_with_its_one_line():
     bench.clock.advance(24 * 3600)
     bench.relay.tick()
     [day] = bench.log.events('telemetry_day_full')
-    assert day['daemon'] is None and day['scope'] == 'relay' and day['count'] == 1
+    assert day['connector'] is None and day['scope'] == 'relay' and day['count'] == 1
 
 
 def test_one_address_past_1000_unverified_reports_a_day_is_dropped():
@@ -562,7 +562,7 @@ def test_a_repeated_request_is_written_once(bench):
     assert len(lines(bench)) == 4
 
 
-def test_an_unverified_request_claiming_a_verified_daemon_changes_nothing_it_takes(bench):
+def test_an_unverified_request_claiming_a_verified_connector_changes_nothing_it_takes(bench):
     post(bench, body([report(n) for n in range(1, 18)]), token=bench.token)
     claimed = post(bench, body([report(10_000)]))
     assert claimed.get_json() == {'accepted_through': 10_000}
@@ -597,17 +597,17 @@ def test_2001_unverified_boots_keep_2000_keys_and_an_hour_forgets_one():
     assert len(lines(bench)) == 2004
 
 
-def test_a_verified_daemons_new_boot_leaves_one_key_for_it(bench):
+def test_a_verified_connectors_new_boot_leaves_one_key_for_it(bench):
     post(bench, body([report(1), report(2)]), token=bench.token)
     post(bench, body([report(1)], boot='00000002'), token=bench.token)
     assert len(bench.relay.telemetry._verified) == 1
     assert [f['boot'] for _, f in lines(bench)] == ['b71c0e2a', 'b71c0e2a', '00000002']
 
 
-def test_every_answer_writes_its_request_line_with_the_daemon_and_its_version(bench):
+def test_every_answer_writes_its_request_line_with_the_connector_and_its_version(bench):
     post(bench, body([report(1)]), token=bench.token)
     post(bench, body([report(1)], boot='00000009'))
-    requests = [f for f in bench.log.events('daemon_request') if f['route'] == 'telemetry']
-    assert [(r['status'], r.get('daemon'), r.get('group'), r['daemon_version'],
+    requests = [f for f in bench.log.events('connector_request') if f['route'] == 'telemetry']
+    assert [(r['status'], r.get('connector'), r.get('group'), r['connector_version'],
              r['accepted_through']) for r in requests] == [
-        (200, DAEMON, GROUP, '1.1.0', 1), (200, DAEMON, None, '1.1.0', 1)]
+        (200, CONNECTOR, GROUP, '1.1.0', 1), (200, CONNECTOR, None, '1.1.0', 1)]

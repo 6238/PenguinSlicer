@@ -5,10 +5,10 @@ so that the test itself passes."""
 
 import pytest
 
-from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.run_loop import RunLoop
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.run_loop import RunLoop
 
-from daemon_fakes import FakePrinter, FakeRelay
+from connector_fakes import FakePrinter, FakeRelay
 from service_fakes import ALEX, KEY, Bench, sliced_file
 
 
@@ -58,23 +58,23 @@ def test_a_secret_key_is_found(no_secret_in_a_line, paired, form):
 
 
 def test_a_printers_access_code_is_found(no_secret_in_a_line, paired):
-    DaemonConfig(backend_url='https://relay.test', access_code='40917253')
+    ConnectorConfig(backend_url='https://relay.test', access_code='40917253')
     assert planted(no_secret_in_a_line, paired, detail='access code 40917253 refused')
 
 
 @pytest.mark.parametrize('field, value', [('access_code', '58203917'),
                                           ('token', 'a-token-saved-later-0123')])
-def test_a_secret_set_in_a_daemons_settings_after_their_creation_is_found(
+def test_a_secret_set_in_a_connectors_settings_after_their_creation_is_found(
         no_secret_in_a_line, paired, field, value):
-    config = DaemonConfig(backend_url='https://relay.test')
+    config = ConnectorConfig(backend_url='https://relay.test')
     setattr(config, field, value)
     assert planted(no_secret_in_a_line, paired, detail=f'refused {value}')
 
 
-def daemon_said(guard, text, config=None):
-    """A line the daemon's run loop writes to its screen, through the `log` it was given."""
+def connector_said(guard, text, config=None):
+    """A line the connector's run loop writes to its screen, through the `log` it was given."""
     shown = []
-    config = config or DaemonConfig(backend_url='https://relay.test', token='signed-token-0123',
+    config = config or ConnectorConfig(backend_url='https://relay.test', token='signed-token-0123',
                                     access_code='40917253', pairing_code='B6MQDN77')
     loop = RunLoop(config, FakeRelay(token=config.token), FakePrinter(), log=shown.append)
     loop.log(text)
@@ -85,32 +85,32 @@ def daemon_said(guard, text, config=None):
 
 
 @pytest.mark.parametrize('secret', ['signed-token-0123', '40917253', 'key'])
-def test_a_token_access_code_or_key_on_the_daemons_screen_is_found(
+def test_a_token_access_code_or_key_on_the_connectors_screen_is_found(
         no_secret_in_a_line, paired, secret):
     text = KEY.decode() if secret == 'key' else secret
-    assert daemon_said(no_secret_in_a_line, f'refused {text}')
+    assert connector_said(no_secret_in_a_line, f'refused {text}')
 
 
 @pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS'])
-def test_an_old_word_on_the_daemons_screen_is_found(no_secret_in_a_line, text):
+def test_an_old_word_on_the_connectors_screen_is_found(no_secret_in_a_line, text):
     shown = []
-    loop = RunLoop(DaemonConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),
+    loop = RunLoop(ConnectorConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),
                    log=shown.append)
     loop.log(f'{text} to pair it')
     assert no_secret_in_a_line.old_words() == [f'{text} to pair it']
     no_secret_in_a_line.reset()
 
 
-def test_the_pairing_code_on_the_daemons_screen_is_not_a_finding(no_secret_in_a_line):
+def test_the_pairing_code_on_the_connectors_screen_is_not_a_finding(no_secret_in_a_line):
     """The screen shows the code on purpose, for the administrator to type it."""
-    assert daemon_said(no_secret_in_a_line, 'Pairing code: B6MQ-DN77') == []
+    assert connector_said(no_secret_in_a_line, 'Pairing code: B6MQ-DN77') == []
 
 
 def report_kept(guard, text, *, homes=('/home/alex-the-user',),
-                folders=('/tmp/daemon-downloads',)):
-    """A report a daemon's telemetry keeps, put past its cleaning on purpose."""
-    from penguin_delivery_daemon import telemetry as tm
-    config = DaemonConfig(backend_url='https://relay.test', token='signed-token-0123',
+                folders=('/tmp/connector-downloads',)):
+    """A report a connector's telemetry keeps, put past its cleaning on purpose."""
+    from penguin_delivery_connector import telemetry as tm
+    config = ConnectorConfig(backend_url='https://relay.test', token='signed-token-0123',
                           access_code='40917253', pairing_code='B6MQDN77')
     telemetry = tm.Telemetry(FakeRelay(token=config.token), config, version='1.1.0',
                              clock=lambda: 0.0, wall=lambda: 0.0, boot='00000001',
@@ -124,17 +124,17 @@ def report_kept(guard, text, *, homes=('/home/alex-the-user',),
 
 @pytest.mark.parametrize('text', ['signed-token-0123', '40917253', 'B6MQ-DN77', 'b6mqdn77',
                                   '/home/alex-the-user/config.toml',
-                                  '/tmp/daemon-downloads/x.part'])
-def test_a_secret_a_pairing_code_or_a_folder_in_a_daemons_report_is_found(
+                                  '/tmp/connector-downloads/x.part'])
+def test_a_secret_a_pairing_code_or_a_folder_in_a_connectors_report_is_found(
         no_secret_in_a_line, text):
     assert report_kept(no_secret_in_a_line, f'failed: {text}')
 
 
-def test_a_files_contents_in_a_daemons_report_is_found(no_secret_in_a_line):
+def test_a_files_contents_in_a_connectors_report_is_found(no_secret_in_a_line):
     import secret_guard
     no_secret_in_a_line.note_contents(b'G1 X10 Y10 ; a sliced file')
     assert report_kept(no_secret_in_a_line, 'G1 X10 Y10 ; a sliced file')
-    assert secret_guard.DAEMON_REPORT == 'daemon report'
+    assert secret_guard.CONNECTOR_REPORT == 'connector report'
 
 
 def test_a_report_without_a_secret_is_not_found(no_secret_in_a_line):

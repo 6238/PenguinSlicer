@@ -1,5 +1,5 @@
 """The error reports: one test per failure kind, each producing the failure on purpose
-through the contract's Relay (its calls and its daemon routes, on the fakes of
+through the contract's Relay (its calls and its connector routes, on the fakes of
 service_fakes) or, for the engine's own refusal texts, through the engine, then checking
 the report a caller receives.
 
@@ -33,7 +33,7 @@ def assert_contract_shape(report):
 
 
 def online(snapshot=IDLE):
-    """A relay whose group is paired and whose daemon has just synced `snapshot`."""
+    """A relay whose group is paired and whose connector has just synced `snapshot`."""
     bench = Bench().paired()
     assert bench.sync(snapshot).status_code == 200
     return bench
@@ -56,7 +56,7 @@ def ended_report(bench, job):
 
 def failed_by_text(reason):
     """A delivery job collected, then acknowledged as failed with the text `reason` and no
-    code, as a daemon older than this version does."""
+    code, as a connector older than this version does."""
     bench = online()
     job = bench.collected()
     assert bench.ack(job, ok=False, error=reason).status_code == 200
@@ -73,21 +73,21 @@ def test_not_paired():
     assert_contract_shape(report)
 
 
-def test_daemon_never_reported():
+def test_connector_never_reported():
     bench = Bench()
     assert bench.offer().status_code == 404
     assert bench.relay.pair(ALEX, 'B6MQDN77').status == 201      # no token collected yet
     report = refused_send(bench)
-    assert report['code'] == 'delivery.daemon_never_reported'
+    assert report['code'] == 'delivery.connector_never_reported'
     assert report['retryable'] is True
     assert_contract_shape(report)
 
 
 def test_no_printer_status_from_the_engines_refusal():
     """A record with no snapshot: the engine's text, read as its code. The Relay itself
-    refuses sooner (`delivery.daemon_never_reported`) whenever the daemon has not synced."""
+    refuses sooner (`delivery.connector_never_reported`) whenever the connector has not synced."""
     engine = PrinterRelay(clock=FakeClock())
-    engine.note_daemon('7K3MQ9XW')
+    engine.note_connector('7K3MQ9XW')
     ok, reason, _job = engine.claim_job('7K3MQ9XW', job_id='j8f3a2c1',
                                         download_path='/printer/download/t', filename='f',
                                         group_number=None)
@@ -97,12 +97,12 @@ def test_no_printer_status_from_the_engines_refusal():
     assert_contract_shape(report)
 
 
-def test_daemon_silent_names_the_minutes():
-    """The relay hears the daemon, not the printer: the message says which went quiet."""
+def test_connector_silent_names_the_minutes():
+    """The relay hears the connector, not the printer: the message says which went quiet."""
     bench = online()
     bench.clock.advance(7 * 60)
     report = refused_send(bench)
-    assert report['code'] == 'delivery.daemon_silent'
+    assert report['code'] == 'delivery.connector_silent'
     assert report['message'] == ('The computer beside the printer was last heard from 7 '
                                  'minutes ago.')
     assert_contract_shape(report)
@@ -141,7 +141,7 @@ def test_busy_without_a_percent_never_says_none():
 
 
 def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail():
-    """Round 3, defect 1: a main state the daemon does not know refuses the send with its
+    """Round 3, defect 1: a main state the connector does not know refuses the send with its
     own report, true whatever the printer is doing, retryable."""
     bench = online(dict(IDLE, state='unrecognised', unrecognised="gcode_state 'SLICING'"))
     report = refused_send(bench)
@@ -190,7 +190,7 @@ def test_job_not_picked_up():
     bench.relay.tick()
     report = ended_report(bench, job)
     assert report['code'] == 'delivery.job_not_picked_up'
-    assert report['where'] == {'stage': 'waiting_for_daemon'}
+    assert report['where'] == {'stage': 'waiting_for_connector'}
     assert_contract_shape(report)
 
 
@@ -278,14 +278,14 @@ def test_every_rule_is_reachable_and_produces_the_contract_shape():
     """Each rule's own example text must land on that rule, not on an earlier one."""
     examples = {
         'delivery.not_paired': 'No printer paired',
-        'delivery.daemon_never_reported': ("The daemon's computer has not "
+        'delivery.connector_never_reported': ("The connector's computer has not "
                                            'reported since the service started; check '
                                            'the setup guide.'),
         'delivery.no_printer_status': 'No printer reporting yet; try again in a moment.',
-        'delivery.daemon_silent': 'Printer offline, last seen 0 min ago',
+        'delivery.connector_silent': 'Printer offline, last seen 0 min ago',
         'delivery.printer_busy': 'Printer busy, printing a file',
         'delivery.printer_paused': 'Paused, a file',
-        'delivery.printer_unreachable': "Printer unreachable from the daemon's computer",
+        'delivery.printer_unreachable': "Printer unreachable from the connector's computer",
         'delivery.printer_state_unrecognised': "Printer state not recognised: state 'x'",
         'delivery.job_in_flight': 'A job is already on its way to the printer',
         'delivery.job_not_picked_up': 'printer did not pick up the job',
@@ -340,9 +340,9 @@ def test_every_code_builds_a_report_of_the_contract_shape():
 
 
 def test_an_unknown_code_is_reported_truthfully_with_the_code_kept_in_detail():
-    report = errors.report_for_code('delivery.from_a_newer_daemon', detail='evidence')
+    report = errors.report_for_code('delivery.from_a_newer_connector', detail='evidence')
     assert report['code'] == 'delivery.job_failed'
-    assert report['detail'] == "code 'delivery.from_a_newer_daemon' from the daemon; evidence"
+    assert report['detail'] == "code 'delivery.from_a_newer_connector' from the connector; evidence"
     assert_contract_shape(report)
 
 
@@ -355,9 +355,9 @@ def test_the_guide_lists_exactly_the_codes_printer_delivery_can_report():
     assert listed == set(errors.CODES)
 
 
-# The daemon's failure codes, built from the `fields` its acknowledgement carries (defect 3):
+# The connector's failure codes, built from the `fields` its acknowledgement carries (defect 3):
 # each sentence in full, with no "unknown" where a figure belongs.
-DAEMON_SENTENCES = [
+CONNECTOR_SENTENCES = [
     ('delivery.start_timeout', {'seconds': 60},
      'The printer did not show the print as started within 60 seconds.'),
     ('delivery.printer_unreachable_at_start', {'minutes': 10},
@@ -372,15 +372,15 @@ DAEMON_SENTENCES = [
 ]
 
 
-@pytest.mark.parametrize('code, fields, sentence', DAEMON_SENTENCES)
-def test_a_daemon_failure_reads_with_its_figures(code, fields, sentence):
-    report = errors.error_report('whatever the daemon said', code=code, fields=fields)
+@pytest.mark.parametrize('code, fields, sentence', CONNECTOR_SENTENCES)
+def test_a_connector_failure_reads_with_its_figures(code, fields, sentence):
+    report = errors.error_report('whatever the connector said', code=code, fields=fields)
     assert report['code'] == code
     assert report['message'] == sentence
     assert 'unknown' not in report['message']
 
 
-@pytest.mark.parametrize('code, fields, sentence', DAEMON_SENTENCES)
+@pytest.mark.parametrize('code, fields, sentence', CONNECTOR_SENTENCES)
 def test_the_figures_reach_the_report_through_the_ack_route(code, fields, sentence):
     bench = online()
     job = bench.collected()
@@ -389,11 +389,11 @@ def test_the_figures_reach_the_report_through_the_ack_route(code, fields, senten
 
 
 def test_only_known_short_plain_fields_are_kept():
-    kept = errors.daemon_fields({'name': 'n' * 500, 'percent': 5, 'seconds': True,
+    kept = errors.connector_fields({'name': 'n' * 500, 'percent': 5, 'seconds': True,
                                  'minutes': [1], 'error': '', 'junk': 'x',
                                  'detail': 'not a field'})
     assert kept == {'name': 'n' * errors.MAX_FIELD_CHARS, 'percent': 5}
-    assert errors.daemon_fields(['not', 'a', 'dict']) == {}
+    assert errors.connector_fields(['not', 'a', 'dict']) == {}
 
 
 def test_a_detail_that_is_not_text_is_kept_as_its_json_and_cut():

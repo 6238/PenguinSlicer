@@ -4,7 +4,7 @@ happened").
 Each line is one JSON object: `time` (UTC, RFC 3339, to the millisecond, as the slice
 service's lines are), `component`, `event`, then whatever the line concerns. The front
 server's own lines (`write`) and the lines it writes for another component (`write_as`:
-component `wizard` for the page's reports, and from phase 5 `relay` and `daemon` for the
+component `wizard` for the page's reports, and from phase 5 `relay` and `connector` for the
 relay that runs in its process, through `relaying.relay_log`) go to standard output at once;
 the lines it gathers from the slice service (`gather`) are already in the slice service's
 own output and are not printed again.

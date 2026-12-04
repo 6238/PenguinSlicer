@@ -384,7 +384,7 @@ class FakeFrontServer:
             self.printer.deliveries[delivery_id] = {"report": report, "slice": slice, "sent_at": sent_at, "kept": kept}
 
     def offer_code(self, code):
-        """A pairing code a daemon offers, besides the example files' B6MQDN77."""
+        """A pairing code a connector offers, besides the example files' B6MQDN77."""
         with self.lock:
             self.printer.offered.add(code)
 

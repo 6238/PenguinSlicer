@@ -172,7 +172,7 @@ def test_open_gives_the_sliced_file_in_pieces_with_its_size(files, bucket, log):
     assert len(pieces) > 1 and max(map(len, pieces)) <= 1 << 20
     reader.close()  # a second close is harmless
     [line] = log.events("sliced_file_served")
-    assert line["to"] == "daemon" and line["whole"] is True and line["group"] == GROUP
+    assert line["to"] == "connector" and line["whole"] is True and line["group"] == GROUP
 
 
 def test_open_never_applies_the_two_hour_rule(files, bucket, clock):
@@ -233,7 +233,7 @@ def test_expiry_with_a_print_live_has_null_times_and_calls_nothing_of_the_relay(
     # The sliced files the application made its relay with; every call of the relay is
     # scripted to fail, and none is made.
     files = relay.made_with["sliced_files"]
-    for call in list(relay_fake.REQUESTS) + ["slice_use", "previous_key_daemons"]:
+    for call in list(relay_fake.REQUESTS) + ["slice_use", "previous_key_connectors"]:
         relay.fail(call, AssertionError(f"the relay's {call} was called from expiry"))
     write_stored(bucket)
     at(clock, ENDED + 9 * HOUR)

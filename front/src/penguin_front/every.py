@@ -2,7 +2,7 @@
 sliced files, and the once-a-minute line on how full the server is.
 
 `Every(clock, seconds, action, log, name)` runs `action` once at `start`, then each time
-`seconds` have passed, on a daemon thread of its own, until `stop`. A failure of `action`
+`seconds` have passed, on a background thread of its own, until `stop`. A failure of `action`
 writes `loop_failed` (`loop`, `trace`) and the loop goes on. `wait_for_runs(n)` is for the
 tests: it returns once `action` has run `n` times.
 """

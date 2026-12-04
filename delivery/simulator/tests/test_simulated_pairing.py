@@ -1,6 +1,6 @@
-"""Phase 5's pairing, unpairing and a daemon that was off, with the simulated printer
+"""Phase 5's pairing, unpairing and a connector that was off, with the simulated printer
 (`make test-sim`): the real PrinterLink over loopback sockets to simulator/printer.py, the
-daemon's real RelayClient and RunLoop, and the contract's Relay on fakes, reached through
+connector's real RelayClient and RunLoop, and the contract's Relay on fakes, reached through
 an in-process session. The printer's status the relay shows is the one the simulated
 printer sent. Every wait is on an event (network_fakes.Arrivals) or a fake clock."""
 
@@ -11,13 +11,13 @@ import unittest
 
 import pytest
 
-from penguin_delivery_daemon import config as cfg
-from penguin_delivery_daemon import pairing
-from penguin_delivery_daemon import printer as pr
-from penguin_delivery_daemon import run_loop as rl
-from penguin_delivery_daemon.relay_client import RelayClient
+from penguin_delivery_connector import config as cfg
+from penguin_delivery_connector import pairing
+from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import run_loop as rl
+from penguin_delivery_connector.relay_client import RelayClient
 
-from daemon_fakes import FakeClock
+from connector_fakes import FakeClock
 from network_fakes import Arrivals
 from service_fakes import ALEX, SAM, Bench
 from simulator.printer import SimulatedPrinter
@@ -26,7 +26,7 @@ from together.transport import InProcessSession
 pytestmark = pytest.mark.simulator
 
 BASE = 'https://relay.test'
-DAEMON = 'd3f8a61c09b27e450'
+CONNECTOR = 'd3f8a61c09b27e450'
 
 
 class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
@@ -41,11 +41,11 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
         self.logged = []
         self.relay_bench = Bench()
         self.relay = self.relay_bench.relay
-        self.session = InProcessSession(self.relay.daemon_app)
+        self.session = InProcessSession(self.relay.connector_app)
         self.config_path = os.path.join(self.tmp, 'config.toml')
         self.code_path = os.path.join(self.tmp, 'pairing-code.json')
-        cfg.save_config(cfg.DaemonConfig(
-            backend_url=BASE, daemon_id=DAEMON, printer_ip='127.0.0.1',
+        cfg.save_config(cfg.ConnectorConfig(
+            backend_url=BASE, connector_id=CONNECTOR, printer_ip='127.0.0.1',
             printer_serial=self.sim.serial, access_code=self.sim.access_code,
             printer_name='Shop H2S', printer_model='H2S',
             printer_mqtt_port=self.sim.ports['mqtt'],
@@ -56,7 +56,7 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
         self.relay_bench.clock.advance(seconds)
         self.mono.advance(seconds)
 
-    def start_daemon(self):
+    def start_connector(self):
         """`run`, from the files on disk, with the real link to the simulated printer."""
         config = cfg.load_config(self.config_path)
         link = pr.PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
@@ -80,7 +80,7 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
         return self.relay.printer(ALEX).body['printer']
 
     def test_paired_unpaired_and_back_after_a_week_off(self):
-        loop, link = self.start_daemon()
+        loop, link = self.start_connector()
         loop.tick()                                       # the offer
         self.assertEqual(self.relay.pair(ALEX, 'b6mq-dn77').status, 201)
         self.tick(loop, 30)                               # the token collected
@@ -94,11 +94,11 @@ class TestPairedWithTheSimulatedPrinter(unittest.TestCase):
         link.disconnect()
         self.advance(7 * 24 * 3600)
         self.assertEqual(self.printer_object()['state'], 'offline')
-        loop, link = self.start_daemon()
+        loop, link = self.start_connector()
         made = len(self.session.calls)
         loop.tick()
         self.assertEqual([path for _m, path in self.session.calls[made:]],
-                         ['/printer/daemon/sync'])
+                         ['/printer/connector/sync'])
         self.assertEqual(self.printer_object()['state'], 'free')
 
         # Unpaired: refused, said so, and nothing more is sent.

@@ -1,5 +1,5 @@
 """Phase 5's item 12: the limits on the rate of requests, counted for each signed-in user on
-the page's calls and for each daemon (by daemon id) on the daemon's routes; the offer of a
+the page's calls and for each connector (by connector id) on the connector's routes; the offer of a
 pairing code, which has neither, for the whole relay and for the address it came from.
 
 Every limit is reached on the fake clock and lifts when its minute has passed. The figures
@@ -11,12 +11,12 @@ from penguin_delivery_relay import Asker, RelaySettings
 from penguin_delivery_relay.limits import PRUNE_ABOVE, Limit, RateLimiter
 
 from relay_fakes import FakeClock
-from service_fakes import (AGENT, ALEX, CODE, DAEMON, GROUP, IDLE, OTHER_GROUP,
+from service_fakes import (AGENT, ALEX, CODE, CONNECTOR, GROUP, IDLE, OTHER_GROUP,
                            SAM, Bench, sliced_file)
 
 OTHER_CODE = 'C7NRE0H8'
-SECOND_DAEMON = 'd00000000000000a1'
-#: A user of the second group, with its own printer and daemon.
+SECOND_CONNECTOR = 'd00000000000000a1'
+#: A user of the second group, with its own printer and connector.
 RIO = Asker('7b2e4c1a3d9f6e5c0a8b3456', 'Rio Park', OTHER_GROUP)
 
 
@@ -95,25 +95,25 @@ def test_a_wait_of_up_to_half_a_minute_is_named_in_seconds():
     assert refused.body['remedy'] == 'Wait 25 seconds, then try again.'
 
 
-# -- the daemon's routes: each daemon has an allowance of its own ---------------------------
+# -- the connector's routes: each connector has an allowance of its own ---------------------------
 
-def two_daemons(settings):
-    """One relay with two groups paired, each with its own daemon, both synced once."""
+def two_connectors(settings):
+    """One relay with two groups paired, each with its own connector, both synced once."""
     bench = Bench(settings=settings)
     bench.paired()
     first = bench.token
-    assert bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON, name='Lab X1').status_code == 404
+    assert bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1').status_code == 404
     assert bench.relay.pair(RIO, OTHER_CODE).status == 201
-    assert bench.offer(code=OTHER_CODE, daemon=SECOND_DAEMON, name='Lab X1').status_code == 200
+    assert bench.offer(code=OTHER_CODE, connector=SECOND_CONNECTOR, name='Lab X1').status_code == 200
     second = bench.token
     bench.token = first
     return bench, first, second
 
 
-def test_two_daemons_each_have_their_own_allowance_of_syncs():
-    bench, first, second = two_daemons(RelaySettings(dev=True, syncs_per_minute=3))
-    assert bench.relay.read_token(second) == (SECOND_DAEMON, OTHER_GROUP)
-    # The first daemon's sync in `paired` counted one of its three.
+def test_two_connectors_each_have_their_own_allowance_of_syncs():
+    bench, first, second = two_connectors(RelaySettings(dev=True, syncs_per_minute=3))
+    assert bench.relay.read_token(second) == (SECOND_CONNECTOR, OTHER_GROUP)
+    # The first connector's sync in `paired` counted one of its three.
     assert [bench.sync(token=first).status_code for _ in range(2)] == [200, 200]
     refused = bench.sync(token=first)
     assert refused.status_code == 429
@@ -125,11 +125,11 @@ def test_two_daemons_each_have_their_own_allowance_of_syncs():
     assert bench.sync(token=second).status_code == 200
 
 
-def test_two_daemons_each_have_their_own_allowance_of_other_requests():
-    bench, first, second = two_daemons(RelaySettings(dev=True, daemon_requests_per_minute=2))
+def test_two_connectors_each_have_their_own_allowance_of_other_requests():
+    bench, first, second = two_connectors(RelaySettings(dev=True, connector_requests_per_minute=2))
 
     def ping(token):
-        return bench.client.get('/printer/daemon/ping',
+        return bench.client.get('/printer/connector/ping',
                                 headers=dict(AGENT, Authorization=f'Bearer {token}'))
 
     assert [ping(first).status_code for _ in range(3)] == [200, 200, 429]
@@ -138,32 +138,32 @@ def test_two_daemons_each_have_their_own_allowance_of_other_requests():
     assert ping(first).status_code == 200
 
 
-def test_a_daemons_syncs_and_its_other_requests_are_counted_apart():
+def test_a_connectors_syncs_and_its_other_requests_are_counted_apart():
     bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=2,
-                                         daemon_requests_per_minute=2))
+                                         connector_requests_per_minute=2))
     bench.paired()                                        # one sync
     assert bench.sync().status_code == 200
     assert bench.sync().status_code == 429
-    ping = bench.client.get('/printer/daemon/ping', headers=bench.headers())
+    ping = bench.client.get('/printer/connector/ping', headers=bench.headers())
     assert ping.status_code == 200
 
 
-def test_a_token_that_does_not_verify_is_counted_for_its_address_not_a_daemon():
+def test_a_token_that_does_not_verify_is_counted_for_its_address_not_a_connector():
     bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=2))
     bench.paired()
     for _ in range(2):
         assert bench.sync(token='forged').status_code == 401
     assert bench.sync(token='forged').status_code == 429
-    # The paired daemon, behind another address, still syncs.
-    other = bench.client.post('/printer/daemon/sync', json=IDLE, headers=bench.headers(),
+    # The paired connector, behind another address, still syncs.
+    other = bench.client.post('/printer/connector/sync', json=IDLE, headers=bench.headers(),
                               environ_base={'REMOTE_ADDR': '10.0.0.9'})
     assert other.status_code == 200
 
 
 # -- the offer of a pairing code: the whole relay, and each address -------------------------
 
-def offer_from(bench, address, code=CODE, daemon=DAEMON):
-    return bench.client.post('/printer/daemon/pair', json={'code': code, 'daemon': daemon},
+def offer_from(bench, address, code=CODE, connector=CONNECTOR):
+    return bench.client.post('/printer/connector/pair', json={'code': code, 'connector': connector},
                              headers=AGENT, environ_base={'REMOTE_ADDR': address})
 
 
@@ -189,7 +189,7 @@ def test_the_whole_relay_stops_at_sixty_offers_a_minute_and_lifts_after_it():
     refused = offer_from(bench, '198.51.100.200')
     assert refused.status_code == 429
     assert refused.headers['Retry-After'] == '60'
-    assert [line['code'] for line in bench.log.events('daemon_request')
+    assert [line['code'] for line in bench.log.events('connector_request')
             if line['status'] == 429] == ['rate_limited']
     bench.clock.advance(60)
     assert offer_from(bench, '198.51.100.200').status_code == 404
@@ -225,15 +225,15 @@ def test_the_figures_are_the_guides():
     settings = RelaySettings()
     assert (settings.status_per_minute, settings.progress_per_minute,
             settings.changes_per_minute, settings.wrong_codes_per_minute) == (120, 120, 10, 10)
-    assert (settings.syncs_per_minute, settings.daemon_requests_per_minute) == (120, 60)
+    assert (settings.syncs_per_minute, settings.connector_requests_per_minute) == (120, 60)
     assert (settings.offers_per_minute, settings.offers_per_address_per_minute,
             settings.downloads_per_address_per_minute) == (60, 10, 30)
 
 
-def test_the_group_of_the_second_daemon_is_its_own():
-    bench, _first, second = two_daemons(RelaySettings(dev=True))
-    assert bench.paired_record(OTHER_GROUP)['daemon'] == SECOND_DAEMON
-    assert bench.paired_record(GROUP)['daemon'] == DAEMON
+def test_the_group_of_the_second_connector_is_its_own():
+    bench, _first, second = two_connectors(RelaySettings(dev=True))
+    assert bench.paired_record(OTHER_GROUP)['connector'] == SECOND_CONNECTOR
+    assert bench.paired_record(GROUP)['connector'] == CONNECTOR
     assert bench.sync(token=second).status_code == 200
 
 

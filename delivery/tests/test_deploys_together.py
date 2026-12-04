@@ -1,13 +1,13 @@
 """Phase 5's item 13 with both halves together: the plan's standing requirement "Deploys".
 The front server is stopped and started again (a deploy) at every moment of a delivery job:
-before each request the daemon makes, from the send to the print's end. After each, the print
-goes on, the daemon keeps working, nothing is left in an unknown state, and the page that
+before each request the connector makes, from the send to the print's end. After each, the print
+goes on, the connector keeps working, nothing is left in an unknown state, and the page that
 followed the delivery job, told `None` at the stop, follows it again on the new relay to its
-end. Each deploy is run with the daemon made for this version and again with a client that
-reads the relay as the daemon made for the previous version does
-(previous_daemon.PreviousVersionClient).
+end. Each deploy is run with the connector made for this version and again with a client that
+reads the relay as the connector made for the previous version does
+(previous_connector.PreviousVersionClient).
 
-The daemon is the real RunLoop and RelayClient, its job's waits ticking the loop as the job
+The connector is the real RunLoop and RelayClient, its job's waits ticking the loop as the job
 thread and the loop's thread would interleave (as in link_faults.Shop); the relay is the
 contract's Relay on the fakes of service_fakes, one store kept across every restart; the
 printer is link_faults' CountingPrinter, which finishes a print two minutes after it starts.
@@ -15,14 +15,14 @@ Both clocks are fake and move together. No socket, no thread, no waiting."""
 
 import pytest
 
-from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import RelayClient
-from penguin_delivery_daemon.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import RelayClient
+from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 
-import daemon_fakes
+import connector_fakes
 from link_faults import BASE, CountingPrinter, FaultyLink
-from previous_daemon import PREVIOUS_VERSION, PreviousVersionClient
-from service_fakes import ALEX, DAEMON, GROUP, Bench, sliced_file
+from previous_connector import PREVIOUS_VERSION, PreviousVersionClient
+from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
 #: Long enough for any delivery job here to end: the print is two minutes.
 DRIVE_S = 15 * 60
@@ -31,10 +31,10 @@ DATA = b'sliced bytes for the deploys' * 20
 
 class DeployingLink(FaultyLink):
     """The link, which also deploys the front server just before a chosen request reaches
-    it: `deploy_before` counts the daemon's requests from the send on."""
+    it: `deploy_before` counts the connector's requests from the send on."""
 
     def __init__(self, shop):
-        super().__init__(shop.relay.daemon_app, shop)
+        super().__init__(shop.relay.connector_app, shop)
         self.shop = shop
         self.counted = None             # requests delivered since the send; None before
         self.deploy_before = None
@@ -95,17 +95,17 @@ class DeployShop:
         self.client_class = client
         self.bench = Bench(settings=settings)
         self.bench.paired()
-        self.mono = daemon_fakes.FakeClock()
+        self.mono = connector_fakes.FakeClock()
         self.timers = []
         self.deploys = []               # (the stage at the deploy, the request's path, how)
         self.relays = [self.bench]
         self.link = DeployingLink(self)
         self.printer = CountingPrinter(self)
-        self.config = DaemonConfig(backend_url=BASE, token=self.bench.token, daemon_id=DAEMON,
+        self.config = ConnectorConfig(backend_url=BASE, token=self.bench.token, connector_id=CONNECTOR,
                                    path=str(tmp_path / 'config.toml'))
         self.logged = []
         self._depth = 0
-        self.loop = self.new_daemon()
+        self.loop = self.new_connector()
         self.page = None
         self.slow_fetch = False
 
@@ -152,13 +152,13 @@ class DeployShop:
     def relay(self):
         return self.bench.relay
 
-    def new_daemon(self):
+    def new_connector(self):
         client = self.client_class(BASE, token=self.config.token, session=self.link)
 
         def save_token(token, path):
             self.config.token = token
 
-        sleep = daemon_fakes.SleepBound(self.job_sleep, 'the deploying daemon',
+        sleep = connector_fakes.SleepBound(self.job_sleep, 'the deploying connector',
                                         seconds=12 * 3600)
         return RunLoop(self.config, client, self.printer, clock=self.mono, sleep=sleep,
                        rand=lambda: 0.5,
@@ -192,7 +192,7 @@ class DeployShop:
         """The replacement, with the same settings unless the deploy brings `settings`."""
         self.bench = self.bench.restarted(settings)
         self.relays.append(self.bench)
-        self.link.use_app(self.relay.daemon_app)
+        self.link.use_app(self.relay.connector_app)
 
     # driving
     def send(self):
@@ -222,7 +222,7 @@ def one_delivery(tmp_path, deploy_before=None, how='restart', stages=True,
     shop = DeployShop(tmp_path, client)
     shop.link.deploy_before = deploy_before
     shop.link.how = how
-    for _ in range(3):                                     # the daemon syncs idle first
+    for _ in range(3):                                     # the connector syncs idle first
         shop.advance(1)
         shop.loop.tick()
     delivery = shop.send()
@@ -234,7 +234,7 @@ def one_delivery(tmp_path, deploy_before=None, how='restart', stages=True,
 
 def check_whole(shop, delivery):
     """What every deploy must leave: the print started once and run to its end, the record
-    ended `done` with its moments, nothing of the group's left unended, the daemon still the
+    ended `done` with its moments, nothing of the group's left unended, the connector still the
     group's, and the page told the end."""
     remote = f'Gusset_Plate-20261128-1205-{delivery}.gcode.3mf'
     assert shop.printer.commanded == [remote], shop.printer.commanded
@@ -246,7 +246,7 @@ def check_whole(shop, delivery):
     live = [name for name in shop.bench.store.list(f'printer/deliveries/{GROUP}/')
             if shop.bench.store.json(name)['ended'] is None]
     assert live == []
-    assert shop.bench.paired_record()['daemon'] == DAEMON
+    assert shop.bench.paired_record()['connector'] == CONNECTOR
     assert shop.loop.relay.token == shop.bench.token
     assert shop.page.reports[-1]['state'] == 'done'
     assert shop.page.reports[-1]['sliced_file_kept'] is not None
@@ -285,21 +285,21 @@ def test_a_deploy_before_any_request_of_a_delivery_leaves_it_whole(tmp_path, how
             # again at once, and reopens on the new one.)
             assert shop.page.nones == 1 if how == 'restart' else shop.page.nones >= 1
     # The deploys fell at every stage the delivery job passes through.
-    assert {'waiting_for_daemon', 'waiting_for_printer', 'downloading', 'uploading',
+    assert {'waiting_for_connector', 'waiting_for_printer', 'downloading', 'uploading',
             'starting', 'printing'} <= stages, stages
 
 
 @pytest.mark.parametrize('how', ['restart', 'stop_first'])
-def test_a_daemon_made_for_the_previous_version_keeps_working_through_a_deploy(
+def test_a_connector_made_for_the_previous_version_keeps_working_through_a_deploy(
         tmp_path, how, subtests):
-    """The same deploys, before each request of a delivery job, with a daemon that reads the
+    """The same deploys, before each request of a delivery job, with a connector that reads the
     sync's answer as the previous version does: `job` only, never `holds`, `stopping` or
-    `token` (previous_daemon.PreviousVersionClient)."""
+    `token` (previous_connector.PreviousVersionClient)."""
     clean, delivery = one_delivery(tmp_path / 'clean', client=PreviousVersionClient)
     moments = clean.link.counted        # before check_whole, whose own sync is not one
     check_whole(clean, delivery)
     # Every request of the delivery came from it (the bench's own pairing sync is 1.1.0's).
-    agents = [line['daemon_version'] for line in clean.bench.log.events('daemon_request')]
+    agents = [line['connector_version'] for line in clean.bench.log.events('connector_request')]
     assert agents[-moments:] == [PREVIOUS_VERSION] * moments
     for number in range(moments):
         with subtests.test(deploy_before=number, how=how):
@@ -325,7 +325,7 @@ def test_two_deploys_in_one_delivery_leave_it_whole(tmp_path):
 
 @pytest.mark.parametrize('before', [1, 5, 25, 30])
 def test_a_relay_that_answers_nothing_for_a_while_is_waited_for(tmp_path, before):
-    """A deploy whose replacement takes 90 s to answer: the daemon waits and tries again,
+    """A deploy whose replacement takes 90 s to answer: the connector waits and tries again,
     and takes the delivery job up from its record once the new relay answers."""
     shop = DeployShop(tmp_path)
     for _ in range(3):
@@ -346,9 +346,9 @@ def test_a_relay_that_answers_nothing_for_a_while_is_waited_for(tmp_path, before
     check_whole(shop, delivery)
 
 
-def test_a_deploy_while_the_daemon_is_off_leaves_the_delivery_to_its_return(tmp_path):
-    """The daemon's computer is off across the deploy, during the print: the print goes on
-    at the printer, and the daemon, back, follows it to its end on the new relay."""
+def test_a_deploy_while_the_connector_is_off_leaves_the_delivery_to_its_return(tmp_path):
+    """The connector's computer is off across the deploy, during the print: the print goes on
+    at the printer, and the connector, back, follows it to its end on the new relay."""
     shop = DeployShop(tmp_path)
     for _ in range(3):
         shop.advance(1)
@@ -365,6 +365,6 @@ def test_a_deploy_while_the_daemon_is_off_leaves_the_delivery_to_its_return(tmp_
     shop.page.reopen_if_closed()
     assert shop.relay.printer(ALEX).body['printer']['state'] in ('printing', 'not_heard_from')
     shop.advance(30)
-    shop.loop = shop.new_daemon()                     # switched on again
+    shop.loop = shop.new_connector()                     # switched on again
     shop.drive(DRIVE_S)
     check_whole(shop, delivery)

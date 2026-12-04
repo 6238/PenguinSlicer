@@ -21,26 +21,26 @@ from time import sleep as top_sleep
 
 import pytest
 
-from penguin_delivery_daemon import printer as pr
-from penguin_delivery_daemon import run_loop as rl
-from penguin_delivery_daemon import start_record
-from penguin_delivery_daemon.config import DaemonConfig
+from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import run_loop as rl
+from penguin_delivery_connector import start_record
+from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_relay import relay as relay_module
 
-import daemon_fakes
+import connector_fakes
 import wall_clock
 from wall_clock import GUARD
 
 
 def make_loop(tmp_path, **overrides):
-    kwargs = dict(clock=daemon_fakes.FakeClock(), sleep=lambda s: None, log=lambda *a: None,
+    kwargs = dict(clock=connector_fakes.FakeClock(), sleep=lambda s: None, log=lambda *a: None,
                   executor=rl.InlineExecutor(), download_dir=str(tmp_path),
                   save_token=lambda *a: None, instance='guard-test')
     kwargs.update(overrides)
-    config = DaemonConfig(backend_url='https://example.test', pairing_code='7K3MQ9XW',
+    config = ConnectorConfig(backend_url='https://example.test', pairing_code='7K3MQ9XW',
                           token='signed', path=str(tmp_path / 'c.toml'))
-    return rl.RunLoop(config, daemon_fakes.FakeRelay(token='signed'),
-                      daemon_fakes.FakePrinter(), **kwargs)
+    return rl.RunLoop(config, connector_fakes.FakeRelay(token='signed'),
+                      connector_fakes.FakePrinter(), **kwargs)
 
 
 def test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep():
@@ -187,9 +187,9 @@ def test_a_module_that_bound_the_real_clocks_before_the_guard_is_swapped_and_put
     assert waits(1) == (GUARD.stand_ins['time.monotonic'], GUARD.stand_ins['time.sleep'])
 
 
-def test_a_real_clock_default_deep_in_the_daemon_is_caught_and_names_the_test():
+def test_a_real_clock_default_deep_in_the_connector_is_caught_and_names_the_test():
     link = pr.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
-                          printer_factory=daemon_fakes.FakeBambuPrinter)
+                          printer_factory=connector_fakes.FakeBambuPrinter)
     link.connect()
     link.snapshot()
     taken = GUARD.take()
@@ -248,7 +248,7 @@ def test_a_run_loop_left_to_sleep_on_a_real_event_is_caught(tmp_path):
 
 
 def test_the_fake_clocks_event_is_no_real_wait(tmp_path):
-    clock = daemon_fakes.ThreadClock()
+    clock = connector_fakes.ThreadClock()
     loop = make_loop(tmp_path, sleep=None, clock=clock, stopping=clock.event())
     loop.stop()
     assert loop.sleep(30) is True

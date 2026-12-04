@@ -1,8 +1,8 @@
 """The stand-in caller (together/caller.py): the front server's part for one machine, on the
 contract's Relay. The page's printer requests answer as the relay's calls do, with the front
 server's own refusals as error reports; every path under /printer/ reaches the relay's
-daemon_app unchanged; a progress stream gives the contract's events; the one sliced file is
-kept by the front server's rule. The daemon is played by plain requests; the clock is
+connector_app unchanged; a progress stream gives the contract's events; the one sliced file is
+kept by the front server's rule. The connector is played by plain requests; the clock is
 service_fakes' fake front server clock. No socket, no thread, no waiting."""
 
 import hashlib
@@ -17,7 +17,7 @@ from service_fakes import AGENT, IDLE, Clock, Log, running
 from together.caller import SLICE, USER, StandInCaller
 
 DATA = b'the sample sliced file, whole'
-DAEMON = 'd0123456789abcdef'
+CONNECTOR = 'd0123456789abcdef'
 CODE = 'B6MQDN77'
 
 
@@ -35,8 +35,8 @@ class Shop:
         self.token = None
 
     def offer(self):
-        answer = self.client.post('/printer/daemon/pair', headers=AGENT,
-                                  json={'code': CODE, 'daemon': DAEMON,
+        answer = self.client.post('/printer/connector/pair', headers=AGENT,
+                                  json={'code': CODE, 'connector': CONNECTOR,
                                         'printer_name': 'Shop H2S', 'printer_model': 'H2S'})
         if answer.status_code == 200:
             self.token = answer.get_json()['token']
@@ -46,10 +46,10 @@ class Shop:
         body = dict(snapshot)
         if progress is not None:
             body['job_progress'] = progress
-        return self.client.post('/printer/daemon/sync', json=body,
+        return self.client.post('/printer/connector/sync', json=body,
                                 headers=dict(AGENT, Authorization=f'Bearer {self.token}'))
 
-    def daemon(self, method, path, **kwargs):
+    def connector(self, method, path, **kwargs):
         return self.client.open(path, method=method,
                                 headers=dict(AGENT, Authorization=f'Bearer {self.token}'),
                                 **kwargs)
@@ -84,7 +84,7 @@ def shop(tmp_path):
     return Shop(tmp_path)
 
 
-def test_pairing_through_the_page_hands_the_daemon_its_token(shop):
+def test_pairing_through_the_page_hands_the_connector_its_token(shop):
     assert shop.client.get('/api/printer').get_json()['printer']['state'] == 'no_printer'
     shop.paired()
     printer = shop.client.get('/api/printer').get_json()['printer']
@@ -92,7 +92,7 @@ def test_pairing_through_the_page_hands_the_daemon_its_token(shop):
     assert printer['state'] == 'free'
 
 
-def test_a_whole_delivery_through_the_page_and_the_daemons_routes(shop):
+def test_a_whole_delivery_through_the_page_and_the_connectors_routes(shop):
     shop.paired()
     delivery = shop.send()
     job = shop.sync().get_json()['job']
@@ -100,10 +100,10 @@ def test_a_whole_delivery_through_the_page_and_the_daemons_routes(shop):
     fetched = shop.client.get(job['download_path'])
     assert fetched.status_code == 200 and fetched.get_data() == DATA
     assert job['sha256'] == hashlib.sha256(DATA).hexdigest() and job['size'] == len(DATA)
-    started = shop.daemon('POST', f'/printer/daemon/jobs/{delivery}/start',
+    started = shop.connector('POST', f'/printer/connector/jobs/{delivery}/start',
                           json={'instance': 'one-machine-1'})
     assert started.get_json()['start'] is True
-    assert shop.daemon('POST', f'/printer/daemon/jobs/{delivery}/ack',
+    assert shop.connector('POST', f'/printer/connector/jobs/{delivery}/ack',
                        json={'ok': True}).status_code == 200
     file = f'sample_part-{delivery}'
     shop.sync(running(file, 40))
@@ -187,7 +187,7 @@ def test_a_store_that_fails_is_state_bucket_unreachable(shop, monkeypatch):
     assert 'StoreUnavailable' in report['detail']
 
 
-def test_every_path_under_printer_reaches_the_daemon_app_and_no_other(shop):
+def test_every_path_under_printer_reaches_the_connector_app_and_no_other(shop):
     answer = shop.client.get('/printer/no-such-route')
     assert answer.status_code == 404 and answer.get_json() == {'error': 'not found'}
     answer = shop.client.get('/no-such-page')
@@ -211,7 +211,7 @@ def test_a_progress_stream_gives_version_the_first_report_each_new_one_and_ends(
     assert next(events) == 'event: version\ndata: {"version": "stand-in"}\n\n'
     first = next(events)
     assert first.startswith('event: progress\nid: ')
-    assert json.loads(first.split('data: ', 1)[1])['stage'] == 'waiting_for_daemon'
+    assert json.loads(first.split('data: ', 1)[1])['stage'] == 'waiting_for_connector'
     assert shop.client.post(f'/api/printer/deliveries/{delivery}/cancel').status_code == 200
     final = json.loads(next(events).split('data: ', 1)[1])
     assert final['state'] == 'cancelled'

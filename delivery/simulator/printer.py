@@ -1,4 +1,4 @@
-"""A simulated Bambu H2S for the daemon to talk to over real loopback sockets.
+"""A simulated Bambu H2S for the connector to talk to over real loopback sockets.
 
 It speaks as much of the printer's two protocols as the pinned printer library uses:
 
@@ -20,8 +20,8 @@ status documents of the print, which the caller plays one step at a time with `s
 Nothing advances on its own, so a test decides every moment; the waits are events.
 
 The sequences are INVENTED from the one real status document the first hardware test
-recorded (daemon/tests/fixtures/h2s_status.json, `running_as_reported_by_h2s`) and from
-what the hardware test notes say the H2S reports. `python -m penguin_delivery_daemon
+recorded (connector/tests/fixtures/h2s_status.json, `running_as_reported_by_h2s`) and from
+what the hardware test notes say the H2S reports. `python -m penguin_delivery_connector
 record` captures real ones; a recording replaces a scenario's `print` steps as it is.
 """
 

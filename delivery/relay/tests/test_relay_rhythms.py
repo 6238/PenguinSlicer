@@ -1,6 +1,6 @@
 """Phase 5's items 7 and 10 on the relay's side: the held wait, staleness at 40 s, the
 printer not yet heard from, and how long a printer has been silent, written once to the
-paired-printer record and cleared at the daemon's next sync.
+paired-printer record and cleared at the connector's next sync.
 
 A held sync is posted on a thread of its own and sleeps on the fake clock; the test moves
 the clock, or makes the event that ends the wait (a send, an unpairing, a stop), and then
@@ -13,7 +13,7 @@ import pytest
 from penguin_delivery_relay import Asker, RelaySettings, StoreUnavailable
 from penguin_delivery_relay import records as rec
 
-from service_fakes import (ALEX, DAEMON, GROUP, IDLE, OTHER_DAEMON, OTHER_GROUP, SAM, Bench,
+from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench,
                            MemoryStore, running, sliced_file)
 
 #: The real seconds a test waits for a held sync's answer: a ceiling, reached only by a
@@ -33,7 +33,7 @@ class Held:
     def __init__(self, bench, snapshot=IDLE, *, token=None, hold=True):
         self.response = None
         self.done = threading.Event()
-        client = bench.relay.daemon_app.test_client()
+        client = bench.relay.connector_app.test_client()
         body = dict(snapshot)
         if hold is not None:
             body['hold'] = hold
@@ -41,7 +41,7 @@ class Held:
 
         def run():
             try:
-                self.response = client.post('/printer/daemon/sync', json=body,
+                self.response = client.post('/printer/connector/sync', json=body,
                                             headers=headers)
             finally:
                 self.done.set()
@@ -58,17 +58,17 @@ class Held:
 def held_sync(bench, snapshot=IDLE, **body):
     """A sync asking to be held, posted on the test's own thread: one the relay must answer
     at once (a hold would sleep on the fake clock until its ceiling, and fail)."""
-    return bench.client.post('/printer/daemon/sync', json=dict(snapshot, hold=True, **body),
+    return bench.client.post('/printer/connector/sync', json=dict(snapshot, hold=True, **body),
                              headers=bench.headers())
 
 
 def sync_lines(bench):
-    return [f for f in bench.log.events('daemon_request') if f['route'] == 'sync']
+    return [f for f in bench.log.events('connector_request') if f['route'] == 'sync']
 
 
 # -- the held wait ------------------------------------------------------------------------
 
-def test_an_idle_daemons_held_sync_is_answered_after_55_s_with_no_job(bench):
+def test_an_idle_connectors_held_sync_is_answered_after_55_s_with_no_job(bench):
     bench.paired()
     held = Held(bench)
     bench.clock.wait_for_sleepers(1)
@@ -94,7 +94,7 @@ def test_a_send_during_a_held_sync_answers_it_at_once_with_the_job(bench):
 
 
 def test_a_held_syncs_answer_keeps_a_newer_snapshot(bench):
-    """A print started at the printer's screen while an idle sync is held: the daemon's
+    """A print started at the printer's screen while an idle sync is held: the connector's
     unheld sync says running, and the held sync's end at 55 s does not put idle back."""
     bench.paired()
     held = Held(bench)
@@ -103,7 +103,7 @@ def test_a_held_syncs_answer_keeps_a_newer_snapshot(bench):
     bench.clock.advance(55)
     assert held.answer().get_json()['job'] is None
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'printing'
-    snapshot, _at = bench.relay.engine.printer_status((GROUP, DAEMON))
+    snapshot, _at = bench.relay.engine.printer_status((GROUP, CONNECTOR))
     assert snapshot['state'] == 'running'
 
 
@@ -116,10 +116,10 @@ def test_a_send_between_the_syncs_look_and_the_hold_is_handed_out_at_once(bench)
     original = bench.relay.hold_begin
     sent = []
 
-    def hold_begin(daemon):
+    def hold_begin(connector):
         if not sent:
             sent.append(bench.send())
-        return original(daemon)
+        return original(connector)
 
     bench.relay.hold_begin = hold_begin
     answer = held_sync(bench)
@@ -132,9 +132,9 @@ def test_a_send_to_another_groups_printer_does_not_end_a_held_sync(bench):
     bench.paired()
     mine = bench.token
     elsewhere = Asker(SAM.user_key, SAM.user_name, OTHER_GROUP)
-    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 404
+    assert bench.offer(code='C0DE2222', connector=OTHER_CONNECTOR).status_code == 404
     assert bench.relay.pair(elsewhere, 'C0DE2222').status == 201
-    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 200
+    assert bench.offer(code='C0DE2222', connector=OTHER_CONNECTOR).status_code == 200
     assert bench.sync(token=bench.token).status_code == 200
     held = Held(bench, token=mine)
     bench.clock.wait_for_sleepers(1)
@@ -166,7 +166,7 @@ def test_no_sync_is_held_while_the_printer_is_printing(bench, snapshot):
     assert 'held_s' not in sync_lines(bench)[-1]
 
 
-def test_no_sync_is_held_while_the_daemon_holds_a_delivery_job(bench):
+def test_no_sync_is_held_while_the_connector_holds_a_delivery_job(bench):
     bench.paired()
     job = bench.collected()
     answer = held_sync(bench, job_progress={'id': job, 'stage': 'downloading'})
@@ -182,7 +182,7 @@ def test_no_sync_is_held_while_the_daemon_holds_a_delivery_job(bench):
 
 def test_no_sync_is_held_that_carries_a_delivery_jobs_progress(bench):
     """A sync carrying `job_progress` is answered at once though the relay knows of no
-    live delivery job of that daemon (a job the daemon still reports after it ended)."""
+    live delivery job of that connector (a job the connector still reports after it ended)."""
     bench.paired()
     answer = held_sync(bench, job_progress={'id': 'j99999999', 'stage': 'downloading'})
     assert answer.status_code == 200
@@ -194,19 +194,19 @@ def test_a_sync_that_does_not_ask_to_be_held_is_answered_at_once(bench):
     bench.paired()
     answer = bench.sync()
     assert answer.get_json() == {'job': None, 'holds': True, 'stopping': False}
-    # Only `true` asks: a daemon as built sends no `hold` and is answered at once.
+    # Only `true` asks: a connector as built sends no `hold` and is answered at once.
     for hold in (False, 'yes', 1, None, [True]):
-        response = bench.client.post('/printer/daemon/sync', json=dict(IDLE, hold=hold),
+        response = bench.client.post('/printer/connector/sync', json=dict(IDLE, hold=hold),
                                      headers=bench.headers())
         assert response.status_code == 200
     assert bench.clock.calls == 0
-    # The field is the daemon's request, never part of the printer's status.
-    snapshot, _at = bench.relay.engine.printer_status((GROUP, DAEMON))
+    # The field is the connector's request, never part of the printer's status.
+    snapshot, _at = bench.relay.engine.printer_status((GROUP, CONNECTOR))
     assert 'hold' not in snapshot
 
 
-def test_a_new_held_sync_of_a_daemon_ends_its_earlier_one(bench):
-    """One held sync per daemon: a daemon re-posting after a proxy cut its connection, or
+def test_a_new_held_sync_of_a_connector_ends_its_earlier_one(bench):
+    """One held sync per connector: a connector re-posting after a proxy cut its connection, or
     a token used twice, holds one request thread, not one per sync."""
     bench.paired()
     first = Held(bench)
@@ -222,7 +222,7 @@ def test_a_new_held_sync_of_a_daemon_ends_its_earlier_one(bench):
 
 
 def replaced_hold(bench):
-    """A daemon's held sync replaced by its re-post: the first is answered and ends its own
+    """A connector's held sync replaced by its re-post: the first is answered and ends its own
     hold, and the second is then the one held."""
     bench.paired()
     first = Held(bench)
@@ -257,9 +257,9 @@ def test_a_stop_answers_every_held_sync_at_once_and_none_is_held_after(bench):
     bench.paired()
     elsewhere = Asker(SAM.user_key, SAM.user_name, OTHER_GROUP)
     mine = bench.token
-    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 404
+    assert bench.offer(code='C0DE2222', connector=OTHER_CONNECTOR).status_code == 404
     assert bench.relay.pair(elsewhere, 'C0DE2222').status == 201
-    assert bench.offer(code='C0DE2222', daemon=OTHER_DAEMON).status_code == 200
+    assert bench.offer(code='C0DE2222', connector=OTHER_CONNECTOR).status_code == 200
     first, second = Held(bench, token=mine), Held(bench, token=bench.token)
     bench.clock.wait_for_sleepers(2)
     bench.relay.stop()
@@ -325,7 +325,7 @@ def test_a_print_silent_40_s_is_fresh_and_41_s_stale(bench):
     assert (current['stale'], current['stale_age_s']) == (True, 41)
 
 
-def test_a_daemon_silent_two_minutes_is_online_and_one_more_second_offline(bench):
+def test_a_connector_silent_two_minutes_is_online_and_one_more_second_offline(bench):
     bench.paired()
     bench.clock.advance(120)
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
@@ -334,13 +334,13 @@ def test_a_daemon_silent_two_minutes_is_online_and_one_more_second_offline(bench
     assert (printer['state'], printer['silent_for_s']) == ('offline', 121)
 
 
-def test_a_paired_daemon_not_yet_heard_from_refuses_a_send_then_reads_offline(bench):
+def test_a_paired_connector_not_yet_heard_from_refuses_a_send_then_reads_offline(bench):
     bench.offer()
     bench.relay.pair(ALEX, 'B6MQDN77')
     bench.offer()                                 # its token collected, no sync yet
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'not_heard_from'
     bench.files.add(sliced_file())
-    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.daemon_never_reported'
+    assert bench.relay.send(ALEX, sliced_file()).body['code'] == 'delivery.connector_never_reported'
     bench.clock.advance(121)
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'offline'
 
@@ -351,7 +351,7 @@ def paired_writes(bench, group=GROUP):
     return bench.store.writes.count(f'printer/paired/{group}.json')
 
 
-def test_a_daemon_gone_offline_writes_the_time_of_its_last_sync_once(bench):
+def test_a_connector_gone_offline_writes_the_time_of_its_last_sync_once(bench):
     bench.paired()
     last_sync = bench.clock.now()
     before = paired_writes(bench)
@@ -363,9 +363,9 @@ def test_a_daemon_gone_offline_writes_the_time_of_its_last_sync_once(bench):
         bench.relay.tick()
     assert paired_writes(bench) == before + 1
     assert bench.paired_record()['silent_since'] == rec.stamp(last_sync)
-    lines = bench.log.events('daemon_offline')
+    lines = bench.log.events('connector_offline')
     assert len(lines) == 1 and lines[0]['silent_since'] == rec.stamp(last_sync)
-    assert lines[0]['daemon'] and lines[0]['group'] == GROUP
+    assert lines[0]['connector'] and lines[0]['group'] == GROUP
 
 
 def test_after_a_restart_the_silence_is_counted_from_the_recorded_time(bench):
@@ -385,7 +385,7 @@ def test_after_a_restart_the_silence_is_counted_from_the_recorded_time(bench):
         bench.store.writes.count(f'printer/paired/{GROUP}.json')
 
 
-def test_a_daemon_silent_from_just_before_a_restart_is_silent_at_least_since_it(bench):
+def test_a_connector_silent_from_just_before_a_restart_is_silent_at_least_since_it(bench):
     bench.paired()
     bench.clock.advance(60)                       # silent, but not yet offline
     after = bench.restarted()
@@ -456,25 +456,25 @@ def test_a_second_outage_writes_its_own_time(bench):
     assert bench.paired_record()['silent_since'] == rec.stamp(second)
 
 
-def test_a_daemon_paired_again_and_awaiting_its_token_is_never_written_offline(bench):
-    """The relay remembers when it last heard a daemon across an unpairing. Paired again
-    with the same daemon, its new record awaits the token: no silence is written to it,
+def test_a_connector_paired_again_and_awaiting_its_token_is_never_written_offline(bench):
+    """The relay remembers when it last heard a connector across an unpairing. Paired again
+    with the same connector, its new record awaits the token: no silence is written to it,
     since the new pairing has not been heard from at all."""
     bench.paired()
     assert bench.relay.unpair(SAM).status == 200
     assert bench.offer(code='C0DE3333').status_code == 404
     assert bench.relay.pair(ALEX, 'C0DE3333').status == 201
-    assert bench.paired_record()['daemon'] == DAEMON
+    assert bench.paired_record()['connector'] == CONNECTOR
     bench.clock.advance(125)                      # past two minutes, within the 15 for the token
     bench.relay.tick()
     assert bench.paired_record()['silent_since'] is None
-    assert bench.log.events('daemon_offline') == []
+    assert bench.log.events('connector_offline') == []
 
 
 def test_a_time_another_process_wrote_first_is_left_alone_and_not_written_in_the_log(bench):
-    """During a deploy two front server processes may both have heard the daemon. When the
+    """During a deploy two front server processes may both have heard the connector. When the
     other one writes the time first, this one finds it on its conditional write's retry,
-    writes nothing and writes no `daemon_offline` line: one line per outage."""
+    writes nothing and writes no `connector_offline` line: one line per outage."""
     bench.paired()
     last_sync = bench.clock.now()
     name = f'printer/paired/{GROUP}.json'
@@ -486,7 +486,7 @@ def test_a_time_another_process_wrote_first_is_left_alone_and_not_written_in_the
     bench.relay.tick()
     assert paired_writes(bench) == writes
     assert bench.paired_record()['silent_since'] == rec.stamp(last_sync)
-    assert bench.log.events('daemon_offline') == []
+    assert bench.log.events('connector_offline') == []
 
 
 def test_the_offline_rule_is_written_by_the_relays_own_round(bench):

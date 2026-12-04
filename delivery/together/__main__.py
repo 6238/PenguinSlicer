@@ -1,4 +1,4 @@
-"""Pair a daemon, send a sample sliced file through the relay and the daemon to the
+"""Pair a connector, send a sample sliced file through the relay and the connector to the
 stand-in printer, and follow it to the end of its print.
 
     make -C delivery together              # over loopback HTTP, on an ephemeral port
@@ -6,17 +6,17 @@ stand-in printer, and follow it to the end of its print.
 
 Everything runs in this one process: the contract's Relay behind the stand-in caller
 (together/caller.py, served by werkzeug on 127.0.0.1 and a port the system picks, or called
-in-process), the daemon's real run loop on its own thread, the stand-in printer, and a page
-that does what the wizard does: type the daemon's pairing code, ask for the printer's
+in-process), the connector's real run loop on its own thread, the stand-in printer, and a page
+that does what the wizard does: type the connector's pairing code, ask for the printer's
 status, send the sliced file and follow the delivery job to its end. Every change it sees
 is printed. The exit status is 0 when the stand-in printer received the very bytes of the
 sliced file, started it once and the delivery job ended `done`, 1 otherwise.
 
-The relay, the daemon and the caller share one clock. By hand it is RealTime, which runs
-`--speed` times faster than real time, so the daemon's five-second syncs take a quarter
+The relay, the connector and the caller share one clock. By hand it is RealTime, which runs
+`--speed` times faster than real time, so the connector's five-second syncs take a quarter
 of a second at the default speed of twenty. The tests pass a fake clock instead
-(daemon_fakes.ThreadClock, in turns): the threads that take part (the caller, the
-daemon's loop and its job thread) move it only when every one of them waits on it, so no
+(connector_fakes.ThreadClock, in turns): the threads that take part (the caller, the
+connector's loop and its job thread) move it only when every one of them waits on it, so no
 wall-clock time passes in the tests. Every line printed carries the seconds of that clock
 since the start. Nothing is written outside a temporary directory that is removed at the
 end.
@@ -35,9 +35,9 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from werkzeug.serving import make_server
 
-from penguin_delivery_daemon.config import DaemonConfig
-from penguin_delivery_daemon.relay_client import RelayClient
-from penguin_delivery_daemon.run_loop import RunLoop
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import RelayClient
+from penguin_delivery_connector.run_loop import RunLoop
 
 from together.caller import SLICE, StandInCaller
 from together.relay_server import SAMPLE, QuietRequestHandler
@@ -46,8 +46,8 @@ from together.transport import InProcessSession
 
 #: An obviously fake pairing code, valid in the relay's alphabet, as `pair` would write it.
 PAIRING_CODE = 'DEM0C0DE'
-#: The run's daemon id, as `pair` would make it: `d` and sixteen hexadecimal digits.
-DAEMON_ID = 'd70ae7e2000000001'
+#: The run's connector id, as `pair` would make it: `d` and sixteen hexadecimal digits.
+CONNECTOR_ID = 'd70ae7e2000000001'
 
 #: How long, in real seconds, a thread of the run has to end once it is asked to stop. A
 #: ceiling: each ends in a fraction of a second, and one still running past it fails the
@@ -96,7 +96,7 @@ class Serving:
 #: once a second as the wizard's Send step does, within the relay's 120 a minute.
 POLL_SECONDS = 1.0
 #: How long the page waits before it types the code again after the relay did not know it
-#: (the daemon's offer not yet in): within the relay's ten wrong codes a minute.
+#: (the connector's offer not yet in): within the relay's ten wrong codes a minute.
 RETYPE_SECONDS = 7.0
 #: The wall-clock time the run's clock starts from, for the relay's clock: any fixed
 #: moment would do.
@@ -148,7 +148,7 @@ class _SpedUpEvent:
 
 
 class TakingPart:
-    """The daemon's one worker thread, which takes part in the run's clock while a job runs
+    """The connector's one worker thread, which takes part in the run's clock while a job runs
     on it (a fake clock that moves in turns waits for it too)."""
 
     def __init__(self, clock):
@@ -192,7 +192,7 @@ class Printer:
 
 
 class WatchedRelayClient(RelayClient):
-    """The daemon's real client, printing the moment a sync hands a delivery job out: the
+    """The connector's real client, printing the moment a sync hands a delivery job out: the
     relay hands it out inside that sync, between two of the page's polls."""
 
     def __init__(self, *args, say, **kwargs):
@@ -205,13 +205,13 @@ class WatchedRelayClient(RelayClient):
         job = answer.get('job')
         if job and job['id'] not in self._seen:
             self._seen.add(job['id'])
-            self._say('daemon', f"sync handed out delivery job {job['id']}")
+            self._say('connector', f"sync handed out delivery job {job['id']}")
         return answer
 
 
 class RunClock:
     """The front server's clock (now, sleep, wake) on the run's clock: its seconds from a
-    fixed moment. The run starts no thread of the relay's and its daemon asks for no held
+    fixed moment. The run starts no thread of the relay's and its connector asks for no held
     sync (it is given no runner for one), so the relay never sleeps; the page does the
     relay's round (`tick`) at each of its polls instead."""
 
@@ -280,8 +280,8 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     clock = clock or RealTime(speed)
     say = Printer(out, clock)
     scratch = tempfile.mkdtemp(prefix='penguin-delivery-together-')
-    # The relay, the daemon and the page run on the one clock, so the relay's deadlines and
-    # rate-limit windows keep step with the daemon's rhythms and the page's polls.
+    # The relay, the connector and the page run on the one clock, so the relay's deadlines and
+    # rate-limit windows keep step with the connector's rhythms and the page's polls.
     stand_in = StandInCaller(store_root=os.path.join(scratch, 'state'),
                              sliced_path=sliced_path, clock=RunClock(clock),
                              log=relay_log(say))
@@ -289,29 +289,29 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
     server = None
     if in_process:
         base_url = 'http://relay.test'
-        page = daemon_session = InProcessSession(stand_in.app)
+        page = connector_session = InProcessSession(stand_in.app)
     else:
         server = make_server('127.0.0.1', 0, stand_in.app, threaded=True,
                              request_handler=QuietRequestHandler)
         serving = Serving(server)
         base_url = f'http://127.0.0.1:{server.server_port}'
-        page, daemon_session = requests.Session(), requests.Session()
+        page, connector_session = requests.Session(), requests.Session()
     say('relay', f'listening at {base_url}' if server else 'called in-process')
 
     if printer is None:
         printer = StandInPrinter(on_change=lambda text: say('printer', text))
-    config = DaemonConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
-                          daemon_id=DAEMON_ID, printer_name='Stand-in printer',
+    config = ConnectorConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
+                          connector_id=CONNECTOR_ID, printer_name='Stand-in printer',
                           printer_model='Stand-in', path=os.path.join(scratch, 'config.toml'))
     # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`
     # ends every wait of the loop and of its job thread at once.
-    loop = RunLoop(config, WatchedRelayClient(base_url, session=daemon_session, say=say),
+    loop = RunLoop(config, WatchedRelayClient(base_url, session=connector_session, say=say),
                    printer, clock=clock, stopping=clock.event(),
                    executor=TakingPart(clock),
-                   log=lambda *parts: say('daemon', *parts),
+                   log=lambda *parts: say('connector', *parts),
                    download_dir=scratch, save_token=lambda token, path: None)
 
-    def run_daemon():
+    def run_connector():
         try:
             loop.run_forever()
         finally:
@@ -338,7 +338,7 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
         return None
 
     def typed():
-        """Type the daemon's code until the relay knows it (its first offer is in)."""
+        """Type the connector's code until the relay knows it (its first offer is in)."""
         while clock() < deadline:
             answer = ask('post', '/api/printer/pairing', json={'code': PAIRING_CODE})
             say('page', f"pairing answered {answer.get('printer', {}).get('pairing') or answer.get('code')}")
@@ -347,12 +347,12 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
             clock.sleep(RETYPE_SECONDS)
         return False
 
-    daemon_thread = threading.Thread(target=run_daemon, daemon=True)
+    connector_thread = threading.Thread(target=run_connector, daemon=True)
     clock.join()                                  # this thread, the page, takes part
     try:
-        clock.join()                              # and the daemon's loop, from its start
-        daemon_thread.start()
-        clock.sleep(POLL_SECONDS)                 # the daemon offers its code
+        clock.join()                              # and the connector's loop, from its start
+        connector_thread.start()
+        clock.sleep(POLL_SECONDS)                 # the connector offers its code
         if not typed():
             say('page', 'the pairing code was never taken')
             return 1
@@ -395,8 +395,8 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
         clock.leave()                             # the page is done
         loop.stop()
         try:
-            if daemon_thread.is_alive():
-                joined(daemon_thread, "the daemon's loop")   # the stop ends its waits
+            if connector_thread.is_alive():
+                joined(connector_thread, "the connector's loop")   # the stop ends its waits
             loop.executor.shutdown(wait=True)
             if server is not None:
                 serving.stop()
@@ -414,7 +414,7 @@ def main(argv=None):
     parser.add_argument('--in-process', action='store_true',
                         help='call the relay app directly instead of over loopback HTTP')
     parser.add_argument('--speed', type=float, default=20.0,
-                        help="how many times faster than real time the daemon's clock runs")
+                        help="how many times faster than real time the connector's clock runs")
     parser.add_argument('--timeout', type=float, default=30.0)
     args = parser.parse_args(argv)
     return run(sliced_path=os.path.abspath(args.file), in_process=args.in_process,

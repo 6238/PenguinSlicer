@@ -1,10 +1,10 @@
-"""The relay's log lines and the daemons' telemetry, written through the `log` the front
+"""The relay's log lines and the connectors' telemetry, written through the `log` the front
 server supplies (README-details.md, "Running the relay, from phase 5", "The log" and "Phase
 5: the printer", item 9; contracts/relay-caller.md, "The log" of what the front server
 supplies and "The log").
 
 The relay calls `log(component, event, fields)` for each of its own lines (`relay`) and for
-each daemon telemetry report it accepts (`daemon`). The front server adds `time`,
+each connector telemetry report it accepts (`connector`). The front server adds `time`,
 `component` and `event` first, writes the line to standard output and keeps it for the
 minute's file in the log bucket, as for its own lines; it never raises, and never calls the
 relay."""
@@ -88,8 +88,8 @@ def test_the_line_reaches_the_minutes_file_under_its_day_in_utc(tmp_path, stdout
     assert file_lines(path) == [given["line"]] + written(stdout)[1:]
 
 
-def test_the_two_components_are_relay_and_daemon():
-    assert RELAY_COMPONENTS == ("relay", "daemon")
+def test_the_two_components_are_relay_and_connector():
+    assert RELAY_COMPONENTS == ("relay", "connector")
 
 
 # A line of another form: still written, never as another component's.
@@ -108,10 +108,10 @@ def test_a_line_naming_another_component_is_written_as_the_relays_with_the_name_
 
 def test_a_field_cannot_replace_the_time_the_component_or_the_event(tmp_path, clock, stdout):
     log = a_log(tmp_path, clock, stdout)
-    relay_log(log)("daemon", "boot", {"time": "then", "component": "front", "event": "x",
+    relay_log(log)("connector", "boot", {"time": "then", "component": "front", "event": "x",
                                       "n": 1})
     [line] = written(stdout)
-    assert (line["component"], line["event"], line["n"]) == ("daemon", "boot", 1)
+    assert (line["component"], line["event"], line["n"]) == ("connector", "boot", 1)
     assert line["time"] != "then"
 
 
@@ -156,7 +156,7 @@ def test_a_mapping_whose_items_cannot_be_read_still_writes_one_line(tmp_path, cl
                                   "password"])
 def test_a_field_only_a_secret_fills_is_withheld_and_named(tmp_path, clock, stdout, name):
     log = a_log(tmp_path, clock, stdout)
-    relay_log(log)("relay", "sync", {"daemon": "d0123456789abcdef", name: "s3cr3t-value-42"})
+    relay_log(log)("relay", "sync", {"connector": "d0123456789abcdef", name: "s3cr3t-value-42"})
     [line] = written(stdout)
     assert line[name] == WITHHELD and line["withheld"] == [name]
     assert "s3cr3t-value-42" not in stdout.getvalue()
@@ -410,7 +410,7 @@ def test_lines_from_many_threads_at_once_each_reach_the_file_whole(tmp_path, clo
     def many(t):
         begin.wait()
         for n in range(100):
-            write("daemon" if n % 2 else "relay", "line", {"thread": t, "n": n})
+            write("connector" if n % 2 else "relay", "line", {"thread": t, "n": n})
 
     threads = [threading.Thread(target=many, args=(t,)) for t in range(8)]
     for thread in threads:
@@ -425,9 +425,9 @@ def test_lines_from_many_threads_at_once_each_reach_the_file_whole(tmp_path, clo
     assert len(written(stdout)) == 800
 
 
-# The running front server: a daemon's telemetry over HTTP, gathered with every other line.
+# The running front server: a connector's telemetry over HTTP, gathered with every other line.
 
-def test_a_daemons_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(tmp_path,
+def test_a_connectors_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(tmp_path,
                                                                                 stdout):
     import penguin_front.server as server_module
 
@@ -458,13 +458,13 @@ def test_a_daemons_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(
     finally:
         server_module.build = real_build
     relay = built[0].extensions["penguin_front"]["relay"]
-    # As the real relay does for a report it accepts: one `daemon` line, on the request's
+    # As the real relay does for a report it accepts: one `connector` line, on the request's
     # thread; and a line of its own from a thread of its own.
-    relay.on_daemon_request = lambda request: relay.write(
-        "daemon", given["event"], given["fields"])
+    relay.on_connector_request = lambda request: relay.write(
+        "connector", given["event"], given["fields"])
     try:
         with loopback_client(f"http://127.0.0.1:{servers[0].effective_port}") as client:
-            answer = client.post("/printer/daemon/telemetry",
+            answer = client.post("/printer/connector/telemetry",
                                  headers={"Authorization": f"Bearer {token}"},
                                  json={"reports": [{"event": given["event"]}]})
         assert answer.status_code == 200
@@ -476,12 +476,12 @@ def test_a_daemons_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(
         stop_server(servers[0])
         thread.join(10)
     assert result == [0]
-    assert token in secret_watch.current.secrets  # a daemon's token is watched
+    assert token in secret_watch.current.secrets  # a connector's token is watched
     printed = written(stdout)
-    daemon_lines = [line for line in printed if line["component"] == "daemon"]
-    assert daemon_lines == [given["line"]]
+    connector_lines = [line for line in printed if line["component"] == "connector"]
+    assert connector_lines == [given["line"]]
     in_files = [line for path in files(tmp_path) for line in file_lines(path)]
-    assert [line for line in in_files if line["component"] == "daemon"] == [given["line"]]
+    assert [line for line in in_files if line["component"] == "connector"] == [given["line"]]
     assert [line["event"] for line in in_files if line["component"] == "relay"] == \
         ["tick_swept"]
     assert {line["event"] for line in in_files} >= {"start", "stop"}

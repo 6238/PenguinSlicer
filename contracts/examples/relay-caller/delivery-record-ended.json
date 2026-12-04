@@ -2,7 +2,7 @@
   "format": 1,
   "id": "j19a3f6b0",
   "group": "61a9c0d2e4b7f80012345678",
-  "daemon": "d3f8a61c09b27e450",
+  "connector": "d3f8a61c09b27e450",
   "slice": "8d41e7a0",
   "file": "Spacer-20261128-1449.gcode.3mf",
   "size_bytes": 1210442,

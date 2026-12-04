@@ -14,7 +14,7 @@ make -C together test TESTS=tests/test_browser_printer.py   # part of the suite,
 ```
 
 From phase 5 it also runs printer delivery's two processes beside them: the front server
-running printer delivery's real relay, the real daemon and the simulated printer, over HTTP
+running printer delivery's real relay, the real connector and the simulated printer, over HTTP
 (`tests/test_printer.py`) and with the real wizard in Chromium (`tests/test_browser_printer.py`,
 from pairing in the printer details to a finished print and the common cases around it), and one
 walk with the real Orca (`tests_orca/test_real_orca_printer.py`). It is built against the
@@ -61,50 +61,50 @@ importing their code.
   to know when a step has settled. The page runs on its own clock, since the servers are real
   processes with no fake clock.
 
-- **The simulated printer and the daemon** (`joined/printer.py`) run from printer
+- **The simulated printer and the connector** (`joined/printer.py`) run from printer
   delivery's environment (`make -C delivery install`, which `install` runs): the simulated
   printer on two ports the system chooses, found by the line naming them, keeping each file
-  it receives for the test to compare with the sliced file; the daemon's `pair` answered on
+  it receives for the test to compare with the sliced file; the connector's `pair` answered on
   its standard input as an administrator answers it, its `run` stopped by Ctrl-C (`SIGINT`)
   and started again from the same home. The front server is given a relay key, as it is
-  given its cookie key, so a restart keeps the daemon's token. A second user of the
+  given its cookie key, so a restart keeps the connector's token. A second user of the
   development group is a cookie the front server's own code seals with the suite's cookie
   key (`joined/seal_cookie.py`, run with the front server's Python). Three timers of the
-  daemon's are real and are waited for as events: its offer of the pairing code, every 30 s
-  by default and every 6 s here by the daemon's own setting (`run --pairing-offer-seconds`,
+  connector's are real and are waited for as events: its offer of the pairing code, every 30 s
+  by default and every 6 s here by the connector's own setting (`run --pairing-offer-seconds`,
   `joined/printer.py`'s `OFFER_S`), but for the test of a code typed across a restart, which
   needs the thirty; its sync every 10 s while a print runs; and its telemetry every 10 s and at
   its stop. A test marked `upload_rate` has the simulated printer read an upload at that many
   bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
-  quiet 40 s after the daemon's last word.
-- **The daemon's story in the log** (`tests/test_printer.py`): every event of daemon
+  quiet 40 s after the connector's last word.
+- **The connector's story in the log** (`tests/test_printer.py`): every event of connector
   telemetry's first set that the four processes can produce arrives in the front server's log
   folder, named in the test with the test that makes it (`ACROSS`): starting, pairing and
   connecting to the printer; every stage of a delivery job, each with its id; the printer lost,
   each try failing and the printer found again; the relay out of reach across a restart; a
-  failed fetch (the sliced file removed before the daemon fetches it); a failed upload (the
-  scenario `upload_refused`); an exception raised in the daemon on purpose (a folder where its
-  note of a start command is written, so the write raises and no start is sent); the daemon
+  failed fetch (the sliced file removed before the connector fetches it); a failed upload (the
+  scenario `upload_refused`); an exception raised in the connector on purpose (a folder where its
+  note of a start command is written, so the write raises and no start is sent); the connector
   running late (stopped with `SIGSTOP` in the wait between two passes of its loop while the
-  simulated printer sends four status documents 2.5 s apart, `Daemon.hold_up`); and the
-  daemon unpaired. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
+  simulated printer sends four status documents 2.5 s apart, `Connector.hold_up`); and the
+  connector unpaired. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
   reason (`NOT_ACROSS`), and a test holds the two lists to printer
   delivery's own list of the first set (`delivery/relay/tests/fixtures/telemetry/events.json`,
-  read as data). No secret, and no folder of the daemon's computer, is in any line.
-- **A daemon of the previous version** (`joined/printer.py`'s `PreviousDaemon`): the daemon as
-  it was at the commit that first built the relay as the contract's `Relay` (version 1.0.0),
-  its package taken from the repository's history with `git archive` and run ahead of the package as
-  built in printer delivery's environment, with its own `pair` and `run`. It pairs from its code
-  (offered every 30 s, its own rhythm), comes back after a restart of the front server, and
-  prints a plate sent to it, against the real front server.
+  read as data). No secret, and no folder of the connector's computer, is in any line.
+- **No connector of the previous version.** The joined test of a connector of the previous
+  version against the real front server was retired with the connector's rename, since the
+  names on the wire changed with no old form kept and no version had been released. Old and
+  new together are tested again when abilities are built
+  ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  "Old and new together").
 - **The printer in the browser** (`joined/wizard_printer.py`): the icon's word and the print
   card's model are kept by the page itself as they change (`watch`, `seen`), so that a test can
   say they followed a delivery job through every stage without having looked at each moment;
   pairing is done in the printer details as a user does it. Across a restart of the front
   server during a print, every Printing card the page draws, from the percent shown before
   the stop to the end of the print, has a percent: the card keeps its last figures until the
-  daemon's next sync brings new ones.
+  connector's next sync brings new ones.
 
 - **The queue, sizes, the last lines at a stop, nested parts and the Send step's link:** one slice running and four
   waiting, the fifth told the slicer is busy, unchanged by the front server

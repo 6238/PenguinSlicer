@@ -111,16 +111,16 @@ const feed = async (t, r) => { t.server.feedDelivery(ID, r); await t.clock.advan
 // ---- the track
 
 test('each of printer delivery\'s nine stages stands under its word of the track', () => {
-  for (const name of ['waiting_for_daemon', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']) {
+  for (const name of ['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']) {
     assert.deepEqual(trackOf({ state: 'running', stage: name }), { at: 0, mark: 'now' }, name);
   }
-  assert.deepEqual(trackOf({ state: 'queued', stage: 'waiting_for_daemon' }), { at: 0, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'queued', stage: 'waiting_for_connector' }), { at: 0, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'starting' }), { at: 1, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'start_not_shown' }), { at: 1, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_bed' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'heating_nozzle' }), { at: 2, mark: 'now' });
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'printing' }), { at: 3, mark: 'now' });
-  // `printing` from the daemon's acknowledgment of the start, before the printer's own report
+  // `printing` from the connector's acknowledgment of the start, before the printer's own report
   // (no printer_stage and no percent): still under Starting, never Heating lit as done before
   // the printer has heated; the printer's first word takes it on
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing' }), { at: 1, mark: 'now' });
@@ -182,7 +182,7 @@ test('the front server restarted during a print: its first report, with none of 
   assert.deepEqual(c.cells.find((x) => x[1] === 'expected finish'), ['8:33 pm', 'expected finish'], 'never 8:34 pm, the restart\'s moment (8:01:10 pm) plus 33 minutes');
   assert.equal(c.stale, null);
   assert.equal(t.sending.model().button.label, 'Printing…');
-  // the daemon's next sync brings the figures, which replace the kept ones
+  // the connector's next sync brings the figures, which replace the kept ones
   await feed(t, report(51, { percent: 40, layer: 80, remaining_min: 30 }));
   assert.equal(card(t).pct, '40%');
   assert.deepEqual(card(t).cells.find((x) => x[1] === 'layer'), ['80 of 200', 'layer']);
@@ -209,7 +209,7 @@ test('the figures kept through a restart are the last the printer gave: a card t
   assert.equal(c.pct, '38%');
   assert.equal(c.stage, null);
   assert.equal(c.waiting, null);
-  // the daemon's acknowledgment of the start, before the printer's first report: nothing to keep
+  // the connector's acknowledgment of the start, before the printer's first report: nothing to keep
   t = await setUp();
   await sent(t);
   await feed(t, stage(12, 'printing', { stage_label: 'Printing' }));
@@ -288,7 +288,7 @@ test('the wait after the upload keeps the bar full: 100%, with the file said to 
     assert.equal(c.stage, `The file is on the printer. ${label}`, name);
     assert.equal(c.cancel.offered, true, 'still before the start');
   }
-  // the daemon fetched and uploads again: its own share, not the earlier upload's
+  // the connector fetched and uploads again: its own share, not the earlier upload's
   await feed(t, stage(9, 'uploading', { stage_label: 'Sending the file to the printer', bytes_sent: 1, bytes_total: 4 }));
   assert.equal(card(t).pct, '25%');
   await feed(t, stage(10, 'waiting_for_printer', { stage_label: 'Waiting for the printer to answer' }));
@@ -570,7 +570,7 @@ test('the note comes from the status too: the user\'s own last print that finish
 
 // ---- Cancel sending
 
-test('Cancel sending while the daemon has not collected it: cancelled at once, the card goes, the notification, the keeping moved; it goes when the plate is sent again', async () => {
+test('Cancel sending while the connector has not collected it: cancelled at once, the card goes, the notification, the keeping moved; it goes when the plate is sent again', async () => {
   const t = await setUp();
   await sent(t);
   const outcome = await t.printing.cancel();
@@ -588,7 +588,7 @@ test('Cancel sending while the daemon has not collected it: cancelled at once, t
   assert.equal(t.panel.notices.find((n) => n.key === notice.key), undefined);
 });
 
-test('Cancel sending once the daemon holds it: marked (202), the button saying Cancelling…, then the stream\'s cancelled report ends it with the notification', async () => {
+test('Cancel sending once the connector holds it: marked (202), the button saying Cancelling…, then the stream\'s cancelled report ends it with the notification', async () => {
   const t = await setUp();
   await sent(t);
   await feed(t, stage(6, 'uploading', { bytes_sent: 1, bytes_total: 4, state: 'running' }));
@@ -735,7 +735,7 @@ test('a restart of the front server: the stream reopened, its first report taken
   assert.equal(t.server.made('GET', EVENTS).length, 2);
   const c = card(t);
   assert.equal(c.head, 'Printing');
-  assert.equal(c.pct, '38%', 'the last figures kept until the daemon\'s next sync');
+  assert.equal(c.pct, '38%', 'the last figures kept until the connector\'s next sync');
   await feed(t, report(41, { percent: 39 }));
   assert.equal(card(t).pct, '39%');
 });

@@ -44,7 +44,7 @@ unconfirmed; they are marked, and listed at the end under
    Prompt) and type this one line, which fetches the program and installs it:
 
    ```
-   python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/daemon"
+   python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/connector"
    ```
 
    It takes a minute or so and ends with a line beginning "Successfully installed".
@@ -53,7 +53,7 @@ unconfirmed; they are marked, and listed at the end under
    your browser, such as `https://` followed by its name:
 
    ```
-   python -m penguin_delivery_daemon pair --backend ADDRESS
+   python -m penguin_delivery_connector pair --backend ADDRESS
    ```
 
    The address is required the first time: without it the program says so and pairs nothing.
@@ -77,7 +77,7 @@ unconfirmed; they are marked, and listed at the end under
 4. **Start the program and leave it running.** In the terminal window, type:
 
    ```
-   python -m penguin_delivery_daemon run
+   python -m penguin_delivery_connector run
    ```
 
    Leave that window open. Until the pairing is finished the program shows the pairing
@@ -136,7 +136,7 @@ is already paired and names the printer. To pair it afresh on purpose, first unp
 printer in PenguinSlicer, then type at the computer beside the printer:
 
 ```
-python -m penguin_delivery_daemon pair --fresh
+python -m penguin_delivery_connector pair --fresh
 ```
 
 It shows a new code; type it in PenguinSlicer.
@@ -163,7 +163,7 @@ no pairing again should be needed; this too is unconfirmed.
   without disturbing it:
 
   ```
-  python -m penguin_delivery_daemon status
+  python -m penguin_delivery_connector status
   ```
 
 - **The printer's status reads Offline and the details say the printer does not answer the

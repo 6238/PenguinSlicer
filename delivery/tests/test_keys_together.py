@@ -1,5 +1,5 @@
 """Phase 5's item 11 with both halves together: the relay's secret key replaced under a
-daemon started from its files, the daemon's real RelayClient and RunLoop talking to the
+connector started from its files, the connector's real RelayClient and RunLoop talking to the
 contract's Relay through an in-process session. The shop is the one of
 `test_pairing_together.py`."""
 
@@ -7,12 +7,12 @@ import hashlib
 
 import pytest
 
-from penguin_delivery_daemon import config as cfg
+from penguin_delivery_connector import config as cfg
 from penguin_delivery_relay import SecretKeys
 
-from previous_daemon import PreviousVersionClient
+from previous_connector import PreviousVersionClient
 from service_fakes import ALEX, SAM, Bench
-from test_pairing_together import BASE, DAEMON, Shop
+from test_pairing_together import BASE, CONNECTOR, Shop
 from together.transport import InProcessSession
 
 NEW_KEY = b'n' * 32
@@ -25,7 +25,7 @@ def deployed(shop, keys):
     shop.relay.stop()
     bench = Bench(store=old.store, clock=old.clock, files=old.files, keys=keys)
     shop.relay_bench, shop.relay = bench, bench.relay
-    shop.session = InProcessSession(bench.relay.daemon_app)
+    shop.session = InProcessSession(bench.relay.connector_app)
     shop.loop.relay._session = shop.session
     shop.loop.quiet_until = None        # the deploy's random wait is item 7's, tested there
 
@@ -35,7 +35,7 @@ def shop(tmp_path):
     return Shop(tmp_path).paired()
 
 
-def test_a_planned_replacement_renews_the_daemons_token_and_interrupts_nothing(shop):
+def test_a_planned_replacement_renews_the_connectors_token_and_interrupts_nothing(shop):
     old_key = shop.relay_bench.keys.current
     old_token = shop.loop.relay.token
     deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
@@ -47,22 +47,22 @@ def test_a_planned_replacement_renews_the_daemons_token_and_interrupts_nothing(s
     shop.tick(5)                                  # the first sync with the new one
     record = shop.relay_bench.paired_record()
     assert record['token_key'] == hashlib.sha256(NEW_KEY).hexdigest()[:16]
-    assert shop.relay.previous_key_daemons() == []
+    assert shop.relay.previous_key_connectors() == []
     # The previous key removed, as the procedure says once no record shows it.
     deployed(shop, SecretKeys(current=NEW_KEY))
     shop.tick(5)
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 200
     assert shop.send().status == 202
     shop.tick(5)
     assert len(shop.printer.started) == 1
     assert shop.lines('pairing code:')[1:] == []  # never asked to pair again
 
 
-def test_a_daemon_made_for_the_previous_version_keeps_working_while_the_previous_key_is_kept(
+def test_a_connector_made_for_the_previous_version_keeps_working_while_the_previous_key_is_kept(
         shop):
-    """A daemon that reads the sync's answer as the previous version does never takes the
+    """A connector that reads the sync's answer as the previous version does never takes the
     new token: it goes on with its old one, a send is printed, and it stays listed among
-    the daemons still to be given a new token. Once the previous key is removed it must be
+    the connectors still to be given a new token. Once the previous key is removed it must be
     paired again (the record's "Targets missed")."""
     old_key = shop.relay_bench.keys.current
     old_token = shop.loop.relay.token
@@ -72,8 +72,8 @@ def test_a_daemon_made_for_the_previous_version_keeps_working_while_the_previous
     shop.tick(5)
     assert shop.loop.relay.token == old_token
     assert cfg.load_config(shop.config_path).token == old_token
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
-    assert [d['daemon'] for d in shop.relay.previous_key_daemons()] == [DAEMON]
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 200
+    assert [d['connector'] for d in shop.relay.previous_key_connectors()] == [CONNECTOR]
     assert shop.send().status == 202
     for _ in range(10):
         shop.tick(5)
@@ -81,23 +81,23 @@ def test_a_daemon_made_for_the_previous_version_keeps_working_while_the_previous
     deployed(shop, SecretKeys(current=NEW_KEY))
     shop.loop.relay = PreviousVersionClient(BASE, token=old_token, session=shop.session)
     shop.tick(5)
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 401
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 401
 
 
-def test_a_daemon_restarted_after_the_renewal_starts_with_the_new_token(shop):
+def test_a_connector_restarted_after_the_renewal_starts_with_the_new_token(shop):
     deployed(shop, SecretKeys(current=NEW_KEY, previous=shop.relay_bench.keys.current))
     shop.tick(5)
     renewed = shop.loop.relay.token
     shop.loop.stop()
-    shop.loop = shop.start_daemon()
+    shop.loop = shop.start_connector()
     shop.loop.relay._session = shop.session
     assert shop.loop.relay.token == renewed
     deployed(shop, SecretKeys(current=NEW_KEY))
     shop.tick(5)
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 200
 
 
-def test_two_replacements_in_a_row_leave_a_daemon_that_synced_between_them_paired(shop):
+def test_two_replacements_in_a_row_leave_a_connector_that_synced_between_them_paired(shop):
     first = shop.relay_bench.keys.current
     deployed(shop, SecretKeys(current=NEW_KEY, previous=first))
     shop.tick(5)
@@ -107,19 +107,19 @@ def test_two_replacements_in_a_row_leave_a_daemon_that_synced_between_them_paire
     shop.tick(5)
     deployed(shop, SecretKeys(current=NEWER_KEY))
     shop.tick(5)
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 200
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 200
 
 
-def test_after_an_emergency_replacement_the_daemon_says_it_must_be_paired_again(shop):
+def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_again(shop):
     deployed(shop, SecretKeys(current=NEW_KEY))   # the leaked key is not kept
     shop.tick(5)
-    assert shop.relay_bench.log.events('daemon_request')[-1]['status'] == 401
+    assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 401
     said = shop.lines('no longer accepts')
     assert len(said) == 1 and 'Unpair the printer in PenguinSlicer' in said[0]
     new_code = shop.lines('pairing code:')[-1]
     assert 'NEWC-0DE1' in new_code
     assert cfg.load_config(shop.config_path).token == ''
-    # What the daemon's screen says to do: unpair, then type the new code.
+    # What the connector's screen says to do: unpair, then type the new code.
     assert shop.relay.unpair(SAM).status == 200
     shop.tick(30)
     assert shop.relay.pair(ALEX, 'NEWC-0DE1').status == 201

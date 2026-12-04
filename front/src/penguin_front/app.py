@@ -25,7 +25,7 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, daemon_routes, identity, pages, parts, printer, reports,
+from . import (asking, configuration, connector_routes, identity, pages, parts, printer, reports,
                settings_table, slices, streams)
 from .streams import Streams
 from .sweep import Sweeper
@@ -106,9 +106,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
                  streams, reports, printer):
         part.register(app)
-    # The daemon's requests, every path under /printer/, go to the relay before any rule of
+    # The connector's requests, every path under /printer/, go to the relay before any rule of
     # a page's request is applied.
-    app.wsgi_app = daemon_routes.routing(app.wsgi_app, ctx)
+    app.wsgi_app = connector_routes.routing(app.wsgi_app, ctx)
 
     @app.before_request
     def not_offered():

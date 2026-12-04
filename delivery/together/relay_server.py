@@ -3,13 +3,13 @@ hand on one machine.
 
     python -m together.relay_server --port 8787 --state /tmp/pd-state
 
-It serves the contract's Relay in development mode (the daemon's requests over plain HTTP)
+It serves the contract's Relay in development mode (the connector's requests over plain HTTP)
 on 127.0.0.1 only, behind the stand-in caller (together/caller.py): every request is the one
 user of the one group, and the slice `sample` names the sliced file `--file` (the
 placeholder sample by default). The page's printer requests are under `/api/printer`, as
-the page's contract has them; the daemon's are under `/printer/`. The relay's records are
+the page's contract has them; the connector's are under `/printer/`. The relay's records are
 kept in `--state` (a scratch folder by default, removed at the stop), and its lines go to
-the terminal. A fresh secret key is made at each start, so a daemon paired against an
+the terminal. A fresh secret key is made at each start, so a connector paired against an
 earlier run is told to pair again. Ctrl-C stops it. Never use it for a real shop: it signs
 in everyone as one user. See "Try it on one machine" in delivery/README-details.md.
 """

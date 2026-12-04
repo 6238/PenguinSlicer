@@ -326,7 +326,7 @@ TIME_OF_DAY_STAMPS = {
         "the simulated printer's printed lines, by hand",
     ('together/relay_server.py', 'log', 'time.strftime'):
         "the relay's printed lines, by hand",
-    ('daemon/penguin_delivery_daemon/__main__.py', 'cmd_record', 'time.strftime'):
+    ('connector/penguin_delivery_connector/__main__.py', 'cmd_record', 'time.strftime'):
         "the name of a recordings file, at the printer",
 }
 

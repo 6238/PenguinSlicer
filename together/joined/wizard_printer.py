@@ -60,24 +60,24 @@ def close_details(w):
     w.page.wait_for_selector("#pstat-pop", state="hidden")
 
 
-def pair_in_the_details(w, front, daemon):
+def pair_in_the_details(w, front, connector):
     """Pairing as an administrator does it: `pair` on the computer beside the printer shows a
     code, `run` offers it (the front server's log shows the offer refused until the code is
-    typed), the code is typed into the printer details' pairing form, and the daemon's next
+    typed), the code is typed into the printer details' pairing form, and the connector's next
     offer collects its token. Waits until the icon shows the printer free; gives the printer's
     name and the notification."""
-    code = daemon.pair()
+    code = connector.pair()
     mark = front.running.mark()
-    daemon.start()
-    front.running.wait_for_event("daemon_request", route="pair", status=404, since=mark)
+    connector.start()
+    front.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
     open_details(w)
     w.page.fill("#pp-code", code.lower().replace("-", " "))
     w.page.press("#pp-code", "Enter")
     w.until("return document.querySelector('#notices .n-what') !== null;", what="the pairing's notification")
     said = w.page.locator("#notices .n-what").inner_text()
     front.running.wait_for_event("token_collected", since=mark)
-    daemon.wait_for(r"paired with PenguinSlicer", "the daemon's word that it is paired")
-    # The icon shows the grey dot and "…" until the daemon's first sync, then Free at the
+    connector.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
+    # The icon shows the grey dot and "…" until the connector's first sync, then Free at the
     # page's next ask (every 10 s).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
     close_details(w)
@@ -123,5 +123,5 @@ def notices(w):
 
 
 #: A wait longer than the suite's backstop, for a real timer of the relay's that a test waits
-#: through as an event: a print gone quiet 40 s after the daemon's last word.
+#: through as an event: a print gone quiet 40 s after the connector's last word.
 QUIET_BACKSTOP_MS = (BACKSTOP_S + 30) * 1000

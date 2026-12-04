@@ -7,6 +7,6 @@
     "silent_at_least": true,
     "current": null,
     "last_print": null,
-    "daemon": null
+    "connector": null
   }
 }

@@ -1,7 +1,7 @@
 [project]
 name = "penguin-delivery-relay"
 version = "1.0.0"
-description = "Printer delivery's relay: holds jobs and the printer's last status, and pairs with a daemon"
+description = "Printer delivery's relay: holds jobs and the printer's last status, and pairs with a connector"
 requires-python = ">=3.11"
 dependencies = [
     "flask>=3.0,<4",

@@ -116,17 +116,17 @@ def test_a_pairing_code_the_page_types_is_watched_in_each_form_it_could_be_writt
     assert watch.leaks() == [("a test's log", "B6MQ D…")]
 
 
-def test_a_daemons_token_reaching_the_relay_is_watched(tmp_path, clock, watch):
+def test_a_connectors_token_reaching_the_relay_is_watched(tmp_path, clock, watch):
     import relay_fake
 
     relay = relay_fake.Relay(store=None, sliced_files=None, clock=clock, log=None,
                              secret_keys=relay_fake.SecretKeys(current=bytes(32)),
                              settings=relay_fake.RelaySettings())
-    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/printer/daemon/sync",
-               "HTTP_AUTHORIZATION": "Bearer a-daemon-token-only-this-test-uses",
+    environ = {"REQUEST_METHOD": "POST", "PATH_INFO": "/printer/connector/sync",
+               "HTTP_AUTHORIZATION": "Bearer a-connector-token-only-this-test-uses",
                "wsgi.input": io.BytesIO(b"")}
-    relay.daemon_app(environ, lambda status, headers: None)
-    assert "a-daemon-token-only-this-test-uses" in watch.secrets
+    relay.connector_app(environ, lambda status, headers: None)
+    assert "a-connector-token-only-this-test-uses" in watch.secrets
 
 
 def test_a_short_value_is_not_searched_for(watch):

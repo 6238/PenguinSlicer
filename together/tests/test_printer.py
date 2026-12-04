@@ -1,14 +1,14 @@
 """The printer, joined (front/README-details.md, "Phase 5: the printer", item 10): the real
 front server running printer delivery's real relay, the real slice service with its stand-in
-Orca, the real daemon as its own process and the simulated printer, each started by its own
+Orca, the real connector as its own process and the simulated printer, each started by its own
 start command on ports the system chooses with fresh folders. The test drives the front
-server over HTTP as the wizard would (`joined/page.py`) and the daemon by its commands
+server over HTTP as the wizard would (`joined/page.py`) and the connector by its commands
 (`joined/printer.py`).
 
 Every wait is on an event (a line a process writes, a report on a progress stream) behind
-the backstop. Three of the daemon's and the relay's timers are real and cannot be faked
-across processes; their figures are in the batch's records: the daemon offers its pairing
-code every 30 s by default, which the suite shortens to 6 s with the daemon's own setting
+the backstop. Three of the connector's and the relay's timers are real and cannot be faked
+across processes; their figures are in the batch's records: the connector offers its pairing
+code every 30 s by default, which the suite shortens to 6 s with the connector's own setting
 (`run --pairing-offer-seconds`, `joined.printer.OFFER_S`) but for the test of a code typed
 across a restart, which needs the thirty; it syncs every 10 s while a print runs, and it
 sends its telemetry every 10 s and at its stop."""
@@ -25,11 +25,11 @@ from joined.paths import EXAMPLES, ROOT
 from joined.plates import clamp_plate
 from joined.waits import BACKSTOP_S
 
-DAEMON_ID = r"d[0-9a-f]{16}"
-#: The longest wait the daemon's backoff makes between two requests to an unanswering relay
-#: (`BACKOFF_CAP` of `penguin_delivery_daemon.run_loop`, read across the process boundary as
-#: a figure, since the daemon is another project).
-DAEMON_BACKOFF_CAP_S = 60.0
+CONNECTOR_ID = r"d[0-9a-f]{16}"
+#: The longest wait the connector's backoff makes between two requests to an unanswering relay
+#: (`BACKOFF_CAP` of `penguin_delivery_connector.run_loop`, read across the process boundary as
+#: a figure, since the connector is another project).
+CONNECTOR_BACKOFF_CAP_S = 60.0
 
 
 def as_example(body, name):
@@ -40,36 +40,36 @@ def as_example(body, name):
         assert body[key] == example[key], (key, body, example)
 
 
-def paired(page, front, daemon):
-    """Pairing as an administrator does it: `pair` on the daemon's computer shows a code,
-    `run` offers it, the code is typed into the page, and the daemon's next offer collects
+def paired(page, front, connector):
+    """Pairing as an administrator does it: `pair` on the connector's computer shows a code,
+    `run` offers it, the code is typed into the page, and the connector's next offer collects
     its token; then its first sync. Gives the code."""
-    code = daemon.pair()
+    code = connector.pair()
     mark = front.running.mark()
-    daemon.start()
-    front.running.wait_for_event("daemon_request", route="pair", status=404, since=mark)
+    connector.start()
+    front.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
     status, body, _ = page.pair(code.lower().replace("-", " "))
     assert status == 201, body
-    assert body["printer"]["pairing"] == "awaiting_daemon"
+    assert body["printer"]["pairing"] == "awaiting_connector"
     front.running.wait_for_event("token_collected", since=mark)
-    front.running.wait_for_event("daemon_request", route="sync", status=200, since=mark)
-    daemon.wait_for(r"paired with PenguinSlicer", "the daemon's word that it is paired")
+    front.running.wait_for_event("connector_request", route="sync", status=200, since=mark)
+    connector.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
     return code
 
 
-def test_pairing_from_the_daemons_code_to_a_paired_printer(page, front_server, daemon):
+def test_pairing_from_the_connectors_code_to_a_paired_printer(page, front_server, connector):
     status, body, _ = page.printer()
     assert (status, body["printer"]["state"]) == (200, "no_printer")
-    paired(page, front_server, daemon)
+    paired(page, front_server, connector)
     status, body, _ = page.printer()
     printer = body["printer"]
     assert status == 200
     assert (printer["state"], printer["pairing"]) == ("free", "complete")
     assert printer["name"]
-    # The daemon keeps its token and never the code; the code's own file is gone.
-    assert 'token = ""' not in daemon.config_text()
-    assert daemon.code.replace("-", "") not in daemon.config_text()
-    assert not (daemon.home / "pairing-code.json").exists()
+    # The connector keeps its token and never the code; the code's own file is gone.
+    assert 'token = ""' not in connector.config_text()
+    assert connector.code.replace("-", "") not in connector.config_text()
+    assert not (connector.home / "pairing-code.json").exists()
 
 
 def sliced(page):
@@ -96,12 +96,12 @@ def stages(stream):
 
 
 def test_a_plate_sliced_and_sent_is_followed_to_a_finished_print_of_its_own_bytes(
-        page, front_server, daemon, simulated_printer):
-    paired(page, front_server, daemon)
+        page, front_server, connector, simulated_printer):
+    paired(page, front_server, connector)
     slice_id, data = sliced(page)
     delivery = sent(page, slice_id)
     assert delivery["slice"] == slice_id
-    assert delivery["progress"]["stage"] == "waiting_for_daemon"
+    assert delivery["progress"]["stage"] == "waiting_for_connector"
     # What the wizard relies on from the moment a send is accepted (the gaps' entry 22):
     # the printer's status shows the user's own print, and `live` names it.
     _status, body, _ = page.printer()
@@ -116,7 +116,7 @@ def test_a_plate_sliced_and_sent_is_followed_to_a_finished_print_of_its_own_byte
     # Every stage the stream carried is one of the contract's, in the order of a print, and
     # the printer's own stages are among them.
     seen = stages(stream)
-    assert seen[0] in ("waiting_for_daemon", "downloading", "uploading", "starting"), seen
+    assert seen[0] in ("waiting_for_connector", "downloading", "uploading", "starting"), seen
     assert seen[-1] == "printing" and "starting" in seen, seen
     [name] = simulated_printer.received()
     assert simulated_printer.received()[name] == data
@@ -131,51 +131,51 @@ def test_a_plate_sliced_and_sent_is_followed_to_a_finished_print_of_its_own_byte
 
 
 def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
-        page, front_server, daemon, simulated_printer, slice_service):
+        page, front_server, connector, simulated_printer, slice_service):
     slice_id, _data = sliced(page)
     # No printer paired.
     status, body, _ = page.send(slice_id)
     assert (status, body["code"]) == (409, "delivery.not_paired")
     as_example(body, "printer-send-not-paired.json")
-    paired(page, front_server, daemon)
+    paired(page, front_server, connector)
     second = Page(front_server, cookie=front_server.second_user_cookie())
     try:
         accepted = second.submit(clamp_plate(second))
         assert second.follow(accepted["id"])[-1]["state"] == "done"
-        # A print of the group's in flight that the printer does not show: the daemon is
+        # A print of the group's in flight that the printer does not show: the connector is
         # switched off once it has synced (its last sync well inside the two minutes), so
         # the first send waits for it, and a second user's send finds that delivery job.
-        assert daemon.stop() == 0
+        assert connector.stop() == 0
         delivery = sent(page, slice_id)
-        assert delivery["progress"]["stage"] == "waiting_for_daemon"
+        assert delivery["progress"]["stage"] == "waiting_for_connector"
         status, body, _ = second.send(accepted["id"])
         assert (status, body["code"]) == (409, "delivery.job_in_flight"), body
         as_example(body, "printer-send-job-in-flight.json")
-        # Busy: the daemon back, the print going, and the printer's own report showing it.
+        # Busy: the connector back, the print going, and the printer's own report showing it.
         mark = front_server.running.mark()
-        daemon.start()
+        connector.start()
         stream = page.delivery_stream(delivery["id"])
         stream.wait_for_stage("printing")
-        front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+        front_server.running.wait_for_event("connector_request", route="sync", status=200,
                                             state="running", since=mark)
         status, body, _ = second.send(accepted["id"])
         assert (status, body["code"]) == (409, "delivery.printer_busy"), body
         stream.wait_closed()
-        # Unreachable: the printer switched off while idle; the daemon's next sync says so.
+        # Unreachable: the printer switched off while idle; the connector's next sync says so.
         mark = front_server.running.mark()
         simulated_printer.stop()
-        front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+        front_server.running.wait_for_event("connector_request", route="sync", status=200,
                                             state="unreachable", since=mark)
         status, body, _ = second.send(accepted["id"])
         assert (status, body["code"]) == (409, "delivery.printer_unreachable"), body
         as_example(body, "printer-send-printer-unreachable.json")
-        # Never reported: the daemon switched off, then the front server restarted; the new
+        # Never reported: the connector switched off, then the front server restarted; the new
         # relay has heard no sync from it.
-        assert daemon.stop() == 0
+        assert connector.stop() == 0
         restarted(front_server)
         status, body, _ = second.send(accepted["id"])
-        assert (status, body["code"]) == (409, "delivery.daemon_never_reported"), body
-        as_example(body, "printer-send-daemon-never-reported.json")
+        assert (status, body["code"]) == (409, "delivery.connector_never_reported"), body
+        as_example(body, "printer-send-connector-never-reported.json")
         # An expired sliced file: its file gone from the state folder, as the backstop
         # removes one, and the record still `stored`. The front server's own check comes
         # before the relay's.
@@ -190,10 +190,10 @@ def test_a_send_is_refused_for_each_reason_the_joined_components_can_produce(
 
 @pytest.mark.scenario("no_main_state")
 def test_a_send_to_a_printer_whose_state_is_not_recognised_is_refused(
-        page, front_server, daemon):
-    # The printer's documents carry no main state: the daemon cannot tell whether a print is
+        page, front_server, connector):
+    # The printer's documents carry no main state: the connector cannot tell whether a print is
     # going on, and says so at its syncs.
-    paired(page, front_server, daemon)
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     status, body, _ = page.send(slice_id)
     assert (status, body["code"]) == (409, "delivery.printer_state_unrecognised"), body
@@ -201,17 +201,17 @@ def test_a_send_to_a_printer_whose_state_is_not_recognised_is_refused(
     as_example(body, "printer-send-state-unrecognised.json")
 
 
-# Each status document of the print stays 12 s, so its pause outlasts the daemon's 10 s
+# Each status document of the print stays 12 s, so its pause outlasts the connector's 10 s
 # between syncs while a print runs, and one sync is sure to carry it.
 @pytest.mark.scenario("pause_resume")
 @pytest.mark.printer_step(12.0)
-def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemon):
-    paired(page, front_server, daemon)
+def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, connector):
+    paired(page, front_server, connector)
     first, _data = sliced(page)
     second, _data = sliced(page)
     mark = front_server.running.mark()
     sent(page, first)
-    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+    front_server.running.wait_for_event("connector_request", route="sync", status=200,
                                         state="paused", since=mark)
     status, body, _ = page.send(second)
     assert (status, body["code"]) == (409, "delivery.printer_paused"), body
@@ -229,23 +229,23 @@ def test_a_send_while_the_printer_is_paused_is_refused(page, front_server, daemo
 
 @pytest.mark.scenario("upload_refused")
 def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
-    daemon_id = daemon_id_of(daemon)
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
     slice_id, _data = sliced(page)
     mark = front_server.running.mark()
     delivery = sent(page, slice_id)
     download = download_of(front_server, delivery["id"])
     stream = page.delivery_stream(delivery["id"])
-    # The printer refuses each upload, so the daemon holds the job, trying again; each
-    # failed try is the daemon's report "upload_failed" in the front server's log.
-    daemon.wait_for(r"upload", "the daemon's first try at the upload")
+    # The printer refuses each upload, so the connector holds the job, trying again; each
+    # failed try is the connector's report "upload_failed" in the front server's log.
+    connector.wait_for(r"upload", "the connector's first try at the upload")
     failed = told(front_server, "upload_failed", since=mark, delivery=delivery["id"])
     assert failed["attempt"] >= 1 and failed["reason"], failed
     assert simulated_printer.access_code not in json.dumps(failed)
-    # The daemon holds the job, so the cancel is only marked (contracts/wizard-front-server.md,
+    # The connector holds the job, so the cancel is only marked (contracts/wizard-front-server.md,
     # "cancel a send"): 202 with its latest report saying `cancel_requested`, and `cancelled`
-    # comes later on the stream, once the daemon has stopped.
+    # comes later on the stream, once the connector has stopped.
     status, body, _ = page.cancel(delivery["id"])
     assert status == 202, body
     example = json.loads((EXAMPLES / "wizard-front" / "printer-cancel-marked.json").read_text())
@@ -267,22 +267,22 @@ def test_a_cancel_while_sending_ends_the_delivery_job_cancelled(
     assert not any("command: project_file" in line.text
                    for line in simulated_printer.running.lines)
     # The failed uploads in the log folder, and no secret in any line of it.
-    lines = gathered_after_stop(front_server, daemon)
-    uploads = [line for line in daemons_lines(lines, daemon_id)
+    lines = gathered_after_stop(front_server, connector)
+    uploads = [line for line in connectors_lines(lines, connector_id)
                if line["event"] == "upload_failed"]
     assert uploads and all(line["delivery"] == delivery["id"] for line in uploads), uploads
-    no_secret_in(lines, download, *secrets_of(front_server, daemon, simulated_printer, code))
+    no_secret_in(lines, download, *secrets_of(front_server, connector, simulated_printer, code))
 
 
 @pytest.mark.printer_step(3.0)
 def test_a_print_gone_quiet_is_stopped_following_by_its_sender_only(
-        page, front_server, daemon, simulated_printer):
-    paired(page, front_server, daemon)
+        page, front_server, connector, simulated_printer):
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     stream = page.delivery_stream(delivery["id"])
     stream.wait_for_stage("printing")
-    # The printer goes away mid-print: the daemon reports it unreachable, and the print has
+    # The printer goes away mid-print: the connector reports it unreachable, and the print has
     # gone quiet at once (delivery/README-details.md, "Stop following").
     simulated_printer.stop()
     stream.wait_for(lambda report: report.get("stale") is True, "the print gone quiet")
@@ -298,91 +298,91 @@ def test_a_print_gone_quiet_is_stopped_following_by_its_sender_only(
     assert body["printer"]["last_print"]["ended"] == "stopped_following", body
 
 
-def test_unpairing_refuses_the_daemon_after_it(page, front_server, daemon):
-    paired(page, front_server, daemon)
+def test_unpairing_refuses_the_connector_after_it(page, front_server, connector):
+    paired(page, front_server, connector)
     mark = front_server.running.mark()
     status, body, _ = page.unpair()
     assert (status, body["printer"]["state"]) == (200, "no_printer")
-    front_server.running.wait_for_event("daemon_request", route="sync", status=403,
+    front_server.running.wait_for_event("connector_request", route="sync", status=403,
                                         code="unpaired", since=mark)
-    daemon.wait_for(r"has been unpaired in PenguinSlicer", "the daemon's word that it was unpaired")
-    assert 'token = ""' in daemon.config_text()
-    # The daemon says so in the log too, sent with no token, as a daemon unpaired may.
-    told(front_server, "daemon_unpaired", since=mark)
+    connector.wait_for(r"has been unpaired in PenguinSlicer", "the connector's word that it was unpaired")
+    assert 'token = ""' in connector.config_text()
+    # The connector says so in the log too, sent with no token, as a connector unpaired may.
+    told(front_server, "connector_unpaired", since=mark)
     status, body, _ = page.unpair()
     assert (status, body["printer"]["state"]) == (200, "no_printer")
 
 
-def test_a_daemon_switched_off_and_on_again_needs_no_pairing_again(page, front_server, daemon):
-    paired(page, front_server, daemon)
-    assert daemon.stop() == 0
+def test_a_connector_switched_off_and_on_again_needs_no_pairing_again(page, front_server, connector):
+    paired(page, front_server, connector)
+    assert connector.stop() == 0
     mark = front_server.running.mark()
-    daemon.start()
+    connector.start()
     # Its first sync may come before it has reached the printer again (`unreachable`); the
     # one after brings the printer's status.
-    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
+    front_server.running.wait_for_event("connector_request", route="sync", status=200,
                                         state="idle", since=mark)
     _status, body, _ = page.printer()
     assert body["printer"]["state"] == "free", body
-    assert not any("pairing code:" in line.text for line in daemon.running.lines)
+    assert not any("pairing code:" in line.text for line in connector.running.lines)
     slice_id, _data = sliced(page)
     stream = page.delivery_stream(sent(page, slice_id)["id"]).wait_closed()
     assert stream.final["state"] == "done"
 
 
-# Daemon telemetry across the real processes (delivery/README-details.md, "Daemon
-# telemetry"): the daemon's story, as the owner asked for it, read from the front server's
+# Connector telemetry across the real processes (delivery/README-details.md, "Connector
+# telemetry"): the connector's story, as the owner asked for it, read from the front server's
 # log folder alone. Each event of the first set that the four processes can produce is
 # named here with the test that makes it arrive; the two that they cannot are named with
 # the reason, and `test_every_event_of_the_first_set_is_produced_across_the_processes_or_
 # said_why_not` holds the two lists to printer delivery's own list of the first set.
 
-#: The daemon's own list of the first set, the file both halves are held to (data, not code).
+#: The connector's own list of the first set, the file both halves are held to (data, not code).
 FIRST_SET = ROOT / "delivery" / "relay" / "tests" / "fixtures" / "telemetry" / "events.json"
 #: Each event produced across the processes, with the test that asserts its line.
 ACROSS = {
-    "daemon_started": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "pairing_offered": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "printer_connecting": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "printer_connected": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "job_received": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "fetch_done": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "upload_done": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "gate_answered": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "start_sent": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "connector_started": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "pairing_offered": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "printer_connecting": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "printer_connected": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "job_received": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "fetch_done": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "upload_done": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "gate_answered": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "start_sent": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
     "first_status_after_start":
-        "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "job_ended": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
-    "daemon_stopping": "test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret",
+        "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "job_ended": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
+    "connector_stopping": "test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret",
     "printer_connection_lost":
-        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+        "test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
     "printer_connect_failed":
-        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+        "test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
     "printer_reconnected":
-        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+        "test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
     "relay_unreachable":
-        "test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
-    "fetch_failed": "test_a_fetch_that_fails_in_the_daemon_is_told_in_the_log_folder",
+        "test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_them_again",
+    "fetch_failed": "test_a_fetch_that_fails_in_the_connector_is_told_in_the_log_folder",
     "upload_failed": "test_a_cancel_while_sending_ends_the_delivery_job_cancelled",
-    "error": "test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder",
-    "daemon_unpaired": "test_unpairing_refuses_the_daemon_after_it",
-    "daemon_late": "test_a_daemon_held_up_past_its_wait_says_it_ran_late",
+    "error": "test_an_exception_raised_in_the_connector_on_purpose_is_told_in_the_log_folder",
+    "connector_unpaired": "test_unpairing_refuses_the_connector_after_it",
+    "connector_late": "test_a_connector_held_up_past_its_wait_says_it_ran_late",
 }
 #: The events of the first set the four processes cannot be made to produce, and why: each
 #: is held only in printer delivery's own suite, on its fake clock and its fake relay.
 NOT_ACROSS = {
     "computer_slept": "needs the computer's wall clock to jump thirty seconds past the "
-                      "daemon's own clock, which no process here can do to another; a daemon "
+                      "connector's own clock, which no process here can do to another; a connector "
                       "held up (`SIGSTOP`) does not do it, since the monotonic clock it "
                       "measures on counts on while it is stopped",
     "reports_dropped": "has three causes and the four processes make none of them: "
-                       "`memory_full` needs 500 reports unsent in the daemon's memory, about an "
-                       "hour and a half of a relay out of reach while the daemon runs on; "
+                       "`memory_full` needs 500 reports unsent in the connector's memory, about an "
+                       "hour and a half of a relay out of reach while the connector runs on; "
                        "`refused` needs the relay to answer a request of reports 400, which it "
-                       "does only to a body not of the request's shape, which the real daemon "
+                       "does only to a body not of the request's shape, which the real connector "
                        "does not send; `too_large` needs a report still over 2,048 bytes once "
                        "its trace, detail and message are shortened, which only a fault in the "
-                       "daemon's own code would make",
+                       "connector's own code would make",
 }
 STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_sent",
          "first_status_after_start", "job_ended")
@@ -401,21 +401,21 @@ def test_every_event_of_the_first_set_is_produced_across_the_processes_or_said_w
 
 
 def told(front, event, *, since=0, **fields):
-    """The daemon's report `event` as the front server wrote it, waited for: its telemetry
+    """The connector's report `event` as the front server wrote it, waited for: its telemetry
     reaches the relay at most every 10 s."""
-    return front.running.wait_for_event(event, since=since, component="daemon", **fields)
+    return front.running.wait_for_event(event, since=since, component="connector", **fields)
 
 
-def daemon_id_of(daemon):
-    return re.search(r'daemon_id = "([^"]+)"', daemon.config_text()).group(1)
+def connector_id_of(connector):
+    return re.search(r'connector_id = "([^"]+)"', connector.config_text()).group(1)
 
 
-def gathered_after_stop(front, daemon):
-    """The daemon stopped (its stop sends its last reports), then the front server (its stop
+def gathered_after_stop(front, connector):
+    """The connector stopped (its stop sends its last reports), then the front server (its stop
     writes what it gathered into the log folder): every line of the log folder."""
     mark = front.running.mark()
-    assert daemon.stop() == 0
-    told(front, "daemon_stopping", since=mark)
+    assert connector.stop() == 0
+    told(front, "connector_stopping", since=mark)
     front.stop()
     return front.gathered()
 
@@ -427,8 +427,8 @@ def no_secret_in(lines, *secrets):
             f"a secret in the log: {str(secret)[:4]}…"
 
 
-def secrets_of(front, daemon, printer, code, *more):
-    token = re.search(r'token = "([^"]*)"', daemon.config_text()).group(1)
+def secrets_of(front, connector, printer, code, *more):
+    token = re.search(r'token = "([^"]*)"', connector.config_text()).group(1)
     return [s for s in (token, code, code.replace("-", ""), printer.access_code,
                         front.relay_key, front.cookie_key, *more) if s]
 
@@ -438,31 +438,31 @@ def download_of(front, delivery_id):
     return json.loads(record.read_text())["download"]
 
 
-def daemons_lines(lines, daemon_id):
-    """The daemon's own lines of one daemon, in the order it noted them (its `boot` and its
+def connectors_lines(lines, connector_id):
+    """The connector's own lines of one connector, in the order it noted them (its `boot` and its
     count `n`: a batch of reports arrives at one moment of the front server's)."""
-    told_lines = [line for line in lines if line["component"] == "daemon"]
-    assert told_lines and all(line.get("daemon") == daemon_id for line in told_lines)
+    told_lines = [line for line in lines if line["component"] == "connector"]
+    assert told_lines and all(line.get("connector") == connector_id for line in told_lines)
     return told_lines
 
 
-def test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
+def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     page.delivery_stream(delivery["id"]).wait_closed()
-    token = re.search(r'token = "([^"]+)"', daemon.config_text()).group(1)
-    daemon_id = daemon_id_of(daemon)
+    token = re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
+    connector_id = connector_id_of(connector)
     download = download_of(front_server, delivery["id"])
-    lines = gathered_after_stop(front_server, daemon)
-    told_lines = daemons_lines(lines, daemon_id)
+    lines = gathered_after_stop(front_server, connector)
+    told_lines = connectors_lines(lines, connector_id)
     events = [line["event"] for line in told_lines]
     # Starting, pairing and connecting to the printer.
-    for event in ("daemon_started", "pairing_offered", "printer_connecting",
-                  "printer_connected", "daemon_stopping"):
+    for event in ("connector_started", "pairing_offered", "printer_connecting",
+                  "printer_connected", "connector_stopping"):
         assert event in events, (event, events)
-    [started] = [line for line in told_lines if line["event"] == "daemon_started"]
+    [started] = [line for line in told_lines if line["event"] == "connector_started"]
     assert started["previous_run"] == "first"
     connected = next(line for line in told_lines if line["event"] == "printer_connected")
     assert connected["attempt"] >= 1
@@ -474,207 +474,155 @@ def test_the_daemons_story_of_a_print_reaches_the_log_folder_with_no_secret(
     assert by_event["fetch_done"]["bytes"] == by_event["upload_done"]["bytes"] > 0
     assert by_event["gate_answered"]["outcome"] == "start"
     assert by_event["job_ended"]["ok"] is True
-    # One daemon's story from the log alone: every line naming it, relay's and daemon's.
-    story = [line["event"] for line in lines if line.get("daemon") == daemon_id]
-    for event in ("token_collected", "send", "delivery_ended", "daemon_stopping"):
+    # One connector's story from the log alone: every line naming it, relay's and connector's.
+    story = [line["event"] for line in lines if line.get("connector") == connector_id]
+    for event in ("token_collected", "send", "delivery_ended", "connector_stopping"):
         assert event in story, (event, story)
     no_secret_in(lines, token, code, code.replace("-", ""), download,
                  simulated_printer.access_code, front_server.relay_key, front_server.cookie_key)
 
 
-def test_the_daemons_story_of_losing_the_printer_and_the_relay_and_finding_them_again(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
-    daemon_id = daemon_id_of(daemon)
+def test_the_connectors_story_of_losing_the_printer_and_the_relay_and_finding_them_again(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
     # The printer switched off: the connection lost, then each try at it failing.
     mark = front_server.running.mark()
     simulated_printer.stop()
     lost = told(front_server, "printer_connection_lost", since=mark)
     failed = told(front_server, "printer_connect_failed", since=mark)
     assert lost["connected_s"] >= 0 and failed["reason"], failed
-    # Switched on again: the daemon finds it by itself, and says how long it was out.
+    # Switched on again: the connector finds it by itself, and says how long it was out.
     mark = front_server.running.mark()
     simulated_printer.restart()
     told(front_server, "printer_connected", since=mark)
     back = told(front_server, "printer_reconnected", since=mark)
     assert back["attempts"] >= 1 and back["out_of_reach_s"] > 0, back
     # The front server stopped, as at a deploy, and started again once a request of the
-    # daemon's has failed (its screen says when it will try again); once the relay answers
-    # again the daemon says for how long it was out.
-    seen = daemon.running.mark()
+    # connector's has failed (its screen says when it will try again); once the relay answers
+    # again the connector says for how long it was out.
+    seen = connector.running.mark()
     front_server.stop()
-    daemon.wait_for(r"retrying in \d+s", "the daemon's word that the relay did not answer",
+    connector.wait_for(r"retrying in \d+s", "the connector's word that the relay did not answer",
                     since=seen)
     front_server.restart()
-    # The daemon's next try may be a whole backoff away (it doubles from 5 s to its cap of
+    # The connector's next try may be a whole backoff away (it doubles from 5 s to its cap of
     # 60 s while the front server is down, and a slow restart on a busy machine lets it grow):
     # its first sync with the new process is awaited behind that cap and the usual backstop.
-    front_server.running.wait_for_event("daemon_request", route="sync", status=200,
-                                        backstop_s=DAEMON_BACKOFF_CAP_S + BACKSTOP_S)
+    front_server.running.wait_for_event("connector_request", route="sync", status=200,
+                                        backstop_s=CONNECTOR_BACKOFF_CAP_S + BACKSTOP_S)
     gone = told(front_server, "relay_unreachable")     # the new process's lines, from its first
     assert gone["failures"] >= 1 and gone["last_reason"], gone
-    lines = gathered_after_stop(front_server, daemon)
-    events = [line["event"] for line in daemons_lines(lines, daemon_id)]
+    lines = gathered_after_stop(front_server, connector)
+    events = [line["event"] for line in connectors_lines(lines, connector_id)]
     for event in ("printer_connection_lost", "printer_connect_failed", "printer_connected",
                   "printer_reconnected", "relay_unreachable"):
         assert event in events, (event, events)
     assert events.index("printer_connection_lost") < events.index("printer_reconnected")
-    no_secret_in(lines, *secrets_of(front_server, daemon, simulated_printer, code))
+    no_secret_in(lines, *secrets_of(front_server, connector, simulated_printer, code))
 
 
-def test_a_fetch_that_fails_in_the_daemon_is_told_in_the_log_folder(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
-    daemon_id = daemon_id_of(daemon)
+def test_a_fetch_that_fails_in_the_connector_is_told_in_the_log_folder(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
     slice_id, _data = sliced(page)
-    # The daemon switched off while the send is accepted, and the sliced file removed from the
+    # The connector switched off while the send is accepted, and the sliced file removed from the
     # state folder before it comes back, as the backstop removes one: its fetch is refused.
-    assert daemon.stop() == 0
+    assert connector.stop() == 0
     delivery = sent(page, slice_id)
     download = download_of(front_server, delivery["id"])
     for path in front_server.state.rglob(f"{slice_id}*"):
         if not path.name.endswith(".json"):
             path.unlink()
     mark = front_server.running.mark()
-    daemon.start()
+    connector.start()
     failed = told(front_server, "fetch_failed", since=mark, delivery=delivery["id"])
     assert failed["attempt"] == 1 and failed["reason"], failed
     stream = page.delivery_stream(delivery["id"]).wait_closed()
     assert stream.final["state"] == "failed", stream.reports[-3:]
     told(front_server, "job_ended", since=mark, delivery=delivery["id"], ok=False)
-    lines = gathered_after_stop(front_server, daemon)
-    fetch = [line for line in daemons_lines(lines, daemon_id) if line["event"] == "fetch_failed"]
+    lines = gathered_after_stop(front_server, connector)
+    fetch = [line for line in connectors_lines(lines, connector_id) if line["event"] == "fetch_failed"]
     assert fetch and fetch[0]["delivery"] == delivery["id"]
     assert not simulated_printer.received()
-    no_secret_in(lines, download, *secrets_of(front_server, daemon, simulated_printer, code))
+    no_secret_in(lines, download, *secrets_of(front_server, connector, simulated_printer, code))
 
 
-def test_an_exception_raised_in_the_daemon_on_purpose_is_told_in_the_log_folder(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
-    daemon_id = daemon_id_of(daemon)
+def test_an_exception_raised_in_the_connector_on_purpose_is_told_in_the_log_folder(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
     slice_id, _data = sliced(page)
-    # The daemon writes its note of a start command to its home before it sends the command
+    # The connector writes its note of a start command to its home before it sends the command
     # (`start.json`, through `start.json.tmp`); a folder in the way makes that write raise, so
-    # the daemon sends no start command and ends the delivery job failed.
-    (daemon.home / "start.json.tmp").mkdir()
+    # the connector sends no start command and ends the delivery job failed.
+    (connector.home / "start.json.tmp").mkdir()
     mark = front_server.running.mark()
     delivery = sent(page, slice_id)
     error = told(front_server, "error", since=mark, delivery=delivery["id"])
     assert (error["doing"], error["kind"], error["level"]) == \
         ("starting_print", "IsADirectoryError", "error"), error
-    assert error["where"].startswith("penguin_delivery_daemon"), error
-    assert "<home>" in error["message"] and str(daemon.home) not in error["message"], error
+    assert error["where"].startswith("penguin_delivery_connector"), error
+    assert "<home>" in error["message"] and str(connector.home) not in error["message"], error
     stream = page.delivery_stream(delivery["id"]).wait_closed()
     assert stream.final["state"] == "failed", stream.reports[-3:]
     ended = told(front_server, "job_ended", since=mark, delivery=delivery["id"], ok=False)
     assert ended["code"] == "delivery.start_not_recorded", ended
-    lines = gathered_after_stop(front_server, daemon)
-    [logged] = [line for line in daemons_lines(lines, daemon_id) if line["event"] == "error"]
+    lines = gathered_after_stop(front_server, connector)
+    [logged] = [line for line in connectors_lines(lines, connector_id) if line["event"] == "error"]
     assert logged["delivery"] == delivery["id"] and logged["trace"], logged
-    # Nothing was started at the printer, and no path of the daemon's computer is in a line.
+    # Nothing was started at the printer, and no path of the connector's computer is in a line.
     assert not any("command: project_file" in line.text
                    for line in simulated_printer.running.lines)
-    no_secret_in(lines, str(daemon.home), download_of(front_server, delivery["id"]),
-                 *secrets_of(front_server, daemon, simulated_printer, code))
+    no_secret_in(lines, str(connector.home), download_of(front_server, delivery["id"]),
+                 *secrets_of(front_server, connector, simulated_printer, code))
 
 
-#: Seconds between the simulated printer's status documents in the test of a daemon held up:
-#: the daemon is stopped from the print's second running document to its last, four steps,
-#: at least ten seconds, which is twice the five seconds a wait of the daemon's must overrun
+#: Seconds between the simulated printer's status documents in the test of a connector held up:
+#: the connector is stopped from the print's second running document to its last, four steps,
+#: at least ten seconds, which is twice the five seconds a wait of the connector's must overrun
 #: by (printer delivery's LATE_S) and long enough for its telemetry to be due again at once.
 HELD_UP_STEP_S = 2.5
 
 
 @pytest.mark.printer_step(HELD_UP_STEP_S)
-def test_a_daemon_held_up_past_its_wait_says_it_ran_late(
-        page, front_server, daemon, simulated_printer):
-    code = paired(page, front_server, daemon)
-    daemon_id = daemon_id_of(daemon)
+def test_a_connector_held_up_past_its_wait_says_it_ran_late(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
     slice_id, _data = sliced(page)
     sending = front_server.running.mark()
     delivery = sent(page, slice_id)
     stream = page.delivery_stream(delivery["id"])
-    # The daemon's part of the delivery job is over once it has acknowledged the start; the
-    # print runs on, the daemon syncing every 10 s and otherwise waiting a second between two
+    # The connector's part of the delivery job is over once it has acknowledged the start; the
+    # print runs on, the connector syncing every 10 s and otherwise waiting a second between two
     # passes of its loop.
-    front_server.running.wait_for_event("daemon_request", route="ack", since=sending)
+    front_server.running.wait_for_event("connector_request", route="ack", since=sending)
     playing = simulated_printer.running.mark()
     simulated_printer.wait_for(r"'stg_cur': 14", "the print's second running document",
                                since=playing)
-    # The daemon stopped where it stands, as a computer too busy to run it holds it up,
+    # The connector stopped where it stands, as a computer too busy to run it holds it up,
     # until the printer has sent the print's last document four steps later.
     mark = front_server.running.mark()
-    daemon.hold_up()
+    connector.hold_up()
     try:
         simulated_printer.wait_for(r"'gcode_state': 'FINISH'", "the print's last document",
                                    since=playing)
     finally:
-        daemon.let_go()
-    late = told(front_server, "daemon_late", since=mark)
+        connector.let_go()
+    late = told(front_server, "connector_late", since=mark)
     assert (late["level"], late["asked_s"], late["doing"]) == ("warning", 1.0, "syncing"), late
     assert late["took_s"] - late["asked_s"] > 5, late
     assert stream.wait_closed().final["state"] == "done", stream.reports[-3:]
-    # (A stop is not a sleep: the wall clock moves with the daemon's own, so the stop makes
+    # (A stop is not a sleep: the wall clock moves with the connector's own, so the stop makes
     # no `computer_slept`. That is not asserted, since a machine that really sleeps during
     # the run, a virtual machine paused under it, reports one truly.)
-    lines = gathered_after_stop(front_server, daemon)
-    events = [line["event"] for line in daemons_lines(lines, daemon_id)]
-    assert "daemon_late" in events, events
+    lines = gathered_after_stop(front_server, connector)
+    events = [line["event"] for line in connectors_lines(lines, connector_id)]
+    assert "connector_late" in events, events
     no_secret_in(lines, download_of(front_server, delivery["id"]),
-                 *secrets_of(front_server, daemon, simulated_printer, code))
-
-
-def test_a_daemon_of_the_previous_version_pairs_and_prints_against_the_real_front_server(
-        page, front_server, simulated_printer, tmp_path):
-    # The standing requirement "Deploys": a daemon made for the previous version keeps
-    # working. Until a second release there is no installed daemon; the daemon as it was at
-    # the commit that first built the contract's relay (1.0.0: no held sync, no telemetry,
-    # no daemon id at pairing) stands for one, from its own start commands.
-    from joined.printer import PreviousDaemon
-
-    previous = PreviousDaemon(tmp_path / "previous-daemon", front_server.url, simulated_printer)
-    try:
-        where, version = previous.version()
-        assert version == "1.0.0" and previous.source in where.parents, (where, version)
-        code = previous.pair()
-        mark = front_server.running.mark()
-        previous.start()
-        front_server.running.wait_for_event("daemon_request", route="pair", status=404,
-                                            since=mark)
-        status, body, _ = page.pair(code)
-        assert status == 201, body
-        # Its next offer, within its own thirty seconds, collects its token.
-        front_server.running.wait_for_event("token_collected", since=mark)
-        front_server.running.wait_for_event("daemon_request", route="sync", status=200,
-                                            since=mark)
-        previous.wait_for(r"paired with the relay", "the previous daemon's word that it is paired")
-        _status, body, _ = page.printer()
-        assert (body["printer"]["state"], body["printer"]["pairing"]) == ("free", "complete")
-        assert body["printer"]["daemon"]["version"] == "1.0.0", body["printer"]
-        # A deploy: the front server restarted under it; it comes back by itself with the
-        # token it holds, and is sent a print by the new one.
-        restarted(front_server)
-        front_server.running.wait_for_event("daemon_request", route="sync", status=200)
-        slice_id, data = sliced(page)
-        delivery = sent(page, slice_id)
-        download = download_of(front_server, delivery["id"])
-        stream = page.delivery_stream(delivery["id"]).wait_closed()
-        assert stream.final["state"] == "done", stream.reports[-3:]
-        [name] = simulated_printer.received()
-        assert simulated_printer.received()[name] == data
-        assert previous.stop() == 0
-        front_server.stop()
-        lines = front_server.gathered()
-        # The relay's lines name it by its version; it sends no telemetry of its own.
-        assert [line for line in lines if line.get("daemon_version") == "1.0.0"]
-        assert not [line for line in lines if line["component"] == "daemon"]
-        token = re.search(r'token = "([^"]*)"', previous.config_text()).group(1)
-        no_secret_in(lines, token, code, code.replace("-", ""), download,
-                     simulated_printer.access_code, front_server.relay_key,
-                     front_server.cookie_key)
-    finally:
-        previous.close()
+                 *secrets_of(front_server, connector, simulated_printer, code))
 
 
 def restarted(front):
@@ -682,23 +630,23 @@ def restarted(front):
     return front.restart()
 
 
-def test_a_restart_while_a_delivery_job_waits_for_its_daemon_loses_nothing(
-        page, front_server, daemon):
-    paired(page, front_server, daemon)
+def test_a_restart_while_a_delivery_job_waits_for_its_connector_loses_nothing(
+        page, front_server, connector):
+    paired(page, front_server, connector)
     slice_id, data = sliced(page)
-    assert daemon.stop() == 0                 # its computer switched off, for now
+    assert connector.stop() == 0                 # its computer switched off, for now
     delivery = sent(page, slice_id)
-    assert delivery["progress"]["stage"] == "waiting_for_daemon"
+    assert delivery["progress"]["stage"] == "waiting_for_connector"
     restarted(front_server)
-    daemon.start()
+    connector.start()
     stream = page.delivery_stream(delivery["id"]).wait_closed()
     assert stream.final["state"] == "done", stream.reports[-3:]
 
 
 @pytest.mark.printer_step(2.0)
 def test_a_restart_while_a_print_runs_lets_it_go_on_and_the_pages_stream_comes_back(
-        page, front_server, daemon, simulated_printer):
-    paired(page, front_server, daemon)
+        page, front_server, connector, simulated_printer):
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     stream = page.delivery_stream(delivery["id"])
@@ -714,8 +662,8 @@ def test_a_restart_while_a_print_runs_lets_it_go_on_and_the_pages_stream_comes_b
                 if "command: project_file" in line.text]) == 1
 
 
-def test_a_restart_after_a_print_ended_gives_its_final_report_again(page, front_server, daemon):
-    paired(page, front_server, daemon)
+def test_a_restart_after_a_print_ended_gives_its_final_report_again(page, front_server, connector):
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     first = page.delivery_stream(delivery["id"]).wait_closed().final
@@ -729,8 +677,8 @@ def test_a_restart_after_a_print_ended_gives_its_final_report_again(page, front_
 
 @pytest.mark.printer_step(2.0)
 def test_a_restart_of_the_slice_service_while_a_print_runs_changes_nothing(
-        page, front_server, daemon, slice_service):
-    paired(page, front_server, daemon)
+        page, front_server, connector, slice_service):
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     stream = page.delivery_stream(delivery["id"])
@@ -743,49 +691,49 @@ def test_a_restart_of_the_slice_service_while_a_print_runs_changes_nothing(
 
 
 def test_a_pairing_code_typed_just_before_a_restart_pairs_and_one_typed_just_after_is_refused(
-        page, front_server, daemon):
-    code = daemon.pair()
+        page, front_server, connector):
+    code = connector.pair()
     mark = front_server.running.mark()
-    daemon.start(offer_s=30)               # the daemon's own rhythm, which this test is about
-    front_server.running.wait_for_event("daemon_request", route="pair", status=404, since=mark)
-    # The daemon has offered; its next offer is thirty seconds away. Restart now and type
+    connector.start(offer_s=30)               # the connector's own rhythm, which this test is about
+    front_server.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
+    # The connector has offered; its next offer is thirty seconds away. Restart now and type
     # the code at once: the new relay has no offer in its memory.
     restarted(front_server)
     status, body, _ = page.pair(code)
     assert (status, body["code"]) == (404, "delivery.pairing_code_unknown"), body
     as_example(body, "printer-pairing-code-unknown.json")
     # Its next offer reaches the new relay; typed then, the code pairs. Then a restart just
-    # after the typing loses nothing: the record is in the state folder, and the daemon's
+    # after the typing loses nothing: the record is in the state folder, and the connector's
     # next offer collects its token from the next front server.
     mark = front_server.running.mark()
-    front_server.running.wait_for_event("daemon_request", route="pair", status=404, since=mark)
+    front_server.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
     status, body, _ = page.pair(code)
     assert status == 201, body
     restarted(front_server)
     front_server.running.wait_for_event("token_collected")
-    front_server.running.wait_for_event("daemon_request", route="sync", status=200)
+    front_server.running.wait_for_event("connector_request", route="sync", status=200)
     _status, body, _ = page.printer()
     assert (body["printer"]["state"], body["printer"]["pairing"]) == ("free", "complete")
 
 
-def test_the_relays_secret_key_replaced_keeps_the_daemon_with_the_previous_key_accepted(
-        page, front_server, daemon):
-    paired(page, front_server, daemon)
-    old_token = re.search(r'token = "([^"]+)"', daemon.config_text()).group(1)
+def test_the_relays_secret_key_replaced_keeps_the_connector_with_the_previous_key_accepted(
+        page, front_server, connector):
+    paired(page, front_server, connector)
+    old_token = re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
     front_server.stop()
     front_server.replace_relay_key()
     front_server.restart()
     front_server.running.wait_for_event("previous_key_used")
-    daemon.wait_for(r"saved the new token", "the daemon's word that it saved its new token")
-    new_token = re.search(r'token = "([^"]+)"', daemon.config_text()).group(1)
+    connector.wait_for(r"saved the new token", "the connector's word that it saved its new token")
+    new_token = re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
     assert new_token != old_token
     front_server.running.wait_for_event("token_key_moved")
     _status, body, _ = page.printer()
     assert body["printer"]["state"] == "free", body
 
 
-def test_a_cancel_once_the_print_has_started_is_too_late(page, front_server, daemon):
-    paired(page, front_server, daemon)
+def test_a_cancel_once_the_print_has_started_is_too_late(page, front_server, connector):
+    paired(page, front_server, connector)
     slice_id, _data = sliced(page)
     delivery = sent(page, slice_id)
     stream = page.delivery_stream(delivery["id"])

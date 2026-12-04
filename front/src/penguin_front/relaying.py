@@ -12,7 +12,7 @@ store over the state bucket (`RelayStore`), the sliced files, the front server's
 `log` function, the relay's secret keys and `RelaySettings(dev=...)`, `dev` being the
 development identity and no other field set. With the development identity on and no key
 given, the current key is made here, 32 random bytes kept in memory only: a restart then
-makes every daemon's token fail, which on one machine is accepted. The running server starts
+makes every connector's token fail, which on one machine is accepted. The running server starts
 the relay before it serves and stops it first when asked to stop (`server.py`).
 """
 
@@ -44,8 +44,8 @@ def secret_keys(relay_package, settings):
 
 
 #: The components the relay writes as (contracts/relay-caller.md, "The log"): its own lines,
-#: and the daemons' telemetry it accepts.
-RELAY_COMPONENTS = ("relay", "daemon")
+#: and the connectors' telemetry it accepts.
+RELAY_COMPONENTS = ("relay", "connector")
 #: The names of fields only a secret could fill, in any case: the contract says no line
 #: holds a pairing code, a token, a download address, a secret key or the printer's access
 #: code. A field of one of these names, at any depth, is written as `WITHHELD`.
@@ -65,7 +65,7 @@ def relay_log(log, keys=()):
     front server's log, which adds `time`, `component` and `event` first, prints it and
     keeps it for the minute's file, as for the front server's own lines.
 
-    - A component other than `relay` and `daemon` is written as `relay`, with the name it
+    - A component other than `relay` and `connector` is written as `relay`, with the name it
       gave in `component_named`, so that no line of the relay's passes for the front
       server's, the slice service's or the page's.
     - Fields of any form write one line: the line is first made what the log would write
@@ -185,7 +185,7 @@ class SlicedFiles:
       `stored` (`expired`, or one that never had a file), or the file gone. It never applies
       the two-hour rule, since the relay opens a sliced file only for a delivery job that
       has not ended, which the rule always keeps. Closing the reader writes the line
-      `sliced_file_served` (`to` `daemon`).
+      `sliced_file_served` (`to` `connector`).
     - `expiry(user_key, slice, *, print_live, last_print_ended_at)`: the delivery job's
       final report's `sliced_file_kept`, `{"slice", "expires_at", "expires_in_s"}`, reckoned
       now from the record and the two arguments alone; `null` times while `print_live`;
@@ -244,7 +244,7 @@ class SlicedFiles:
 
 
 class _Reader:
-    """A sliced file opened for the daemon's fetch: `size_bytes`, `chunks()`, `close()`."""
+    """A sliced file opened for the connector's fetch: `size_bytes`, `chunks()`, `close()`."""
 
     def __init__(self, stored, log, user_key, record):
         self._stored = stored
@@ -267,7 +267,7 @@ class _Reader:
         self._stored.close()
         self._log.write("sliced_file_served", user_key=self._user_key,
                         group=self._record.get("group"), slice=self._record.get("slice"),
-                        to="daemon", size_bytes=self.size_bytes, sent_bytes=self._sent,
+                        to="connector", size_bytes=self.size_bytes, sent_bytes=self._sent,
                         whole=self._sent == self.size_bytes)
 
     def __enter__(self):

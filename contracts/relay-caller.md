@@ -7,8 +7,8 @@ nothing here exists in phase 2.
 
 The **relay** is the half of printer delivery that runs on the server, inside the process of
 its **caller**; in PenguinSlicer the caller is the **front server**
-([its guide](../front/README.md#running-the-relay-from-phase-5)). The **daemon** is the other
-half, on the daemon's computer beside the printer, and only ever calls out to the relay.
+([its guide](../front/README.md#running-the-relay-from-phase-5)). The **connector** is the other
+half, on the connector's computer beside the printer, and only ever calls out to the relay.
 Because the relay runs in the front server's process, this seam is a set of Python calls and
 objects, not HTTP. The relay is the Python package `penguin_delivery_relay` in
 `delivery/relay/`; the front server depends on it as a path dependency of its own project and
@@ -19,9 +19,9 @@ The page's requests and the front server's answers are fixed by
 [the contract between the wizard and the front server](wizard-front-server.md#the-printer-from-phase-5).
 The relay hands the front server the bodies of those answers, complete, so the front server
 passes them on as they are: each call below names the answer it makes, and the example files
-of [examples/wizard-front/](examples/wizard-front/README.md) are those bodies. The daemon's
+of [examples/wizard-front/](examples/wizard-front/README.md) are those bodies. The connector's
 own requests to the relay are printer delivery's alone and in no contract; this file says only
-what the front server must know to route them ([The daemon's requests](#the-daemons-requests)).
+what the front server must know to route them ([The connector's requests](#the-connectors-requests)).
 
 ## Contents
 
@@ -31,7 +31,7 @@ what the front server must know to route them ([The daemon's requests](#the-daem
 - [The calls for a page's requests](#the-calls-for-a-pages-requests)
 - [Following a delivery job](#following-a-delivery-job)
 - [What the front server asks of the relay for itself](#what-the-front-server-asks-of-the-relay-for-itself)
-- [The daemon's requests](#the-daemons-requests)
+- [The connector's requests](#the-connectors-requests)
 - [Threads](#threads)
 - [The relay's records](#the-relays-records)
 - [The log](#the-log)
@@ -48,7 +48,7 @@ what the front server must know to route them ([The daemon's requests](#the-daem
 | **record** | One JSON document the relay keeps in the store: a paired-printer record, or a delivery job's record |
 | **listener** | A function the front server gives the relay to be told each new progress report of one delivery job |
 
-The other terms (delivery job, send, sync, held wait, paired-printer record, daemon id,
+The other terms (delivery job, send, sync, held wait, paired-printer record, connector id,
 pairing code) are the plan's and the architecture's
 ([the plan](../docs/plans/penguin-slicer-plan.md#terms),
 [the architecture](../docs/architecture.md#terms)).
@@ -77,9 +77,9 @@ relay.stop()                      # when the front server is asked to stop
 - `Relay(...)` reads nothing from the store and starts no thread. It may be made once in a
   process. It raises `ValueError` for a secret key shorter than 32 bytes.
 - `RelaySettings` is a frozen dataclass of the relay's figures (the limits on the rate of
-  requests, the held wait's 55 seconds, the version of the daemon printer delivery names as
+  requests, the held wait's 55 seconds, the version of the connector printer delivery names as
   current, and the rest). The front server passes `RelaySettings()` with its defaults, except
-  `dev`, which is `True` on one machine with the development identity on (the daemon's
+  `dev`, which is `True` on one machine with the development identity on (the connector's
   requests are then accepted over plain HTTP) and `False` otherwise. It sets no other field.
 - `SecretKeys(current: bytes, previous: bytes | None)` are the relay's secret keys, the
   current one that signs every new token and the previous one that is still accepted for a
@@ -88,7 +88,7 @@ relay.stop()                      # when the front server is asked to stop
   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` when set, each 64 hexadecimal digits, decoded to 32
   bytes) and never writes them anywhere. With the development identity on and no key given,
   the front server makes a current key at start, as it does its cookie key; a restart then
-  makes every daemon's token fail, which on one machine is accepted.
+  makes every connector's token fail, which on one machine is accepted.
 
 ## What the front server supplies
 
@@ -129,7 +129,7 @@ Neither method calls the relay.
 `open` never reckons the two-hour rule. The relay calls it only for the fetch of a delivery
 job that has not ended, and a sliced file that such a delivery job uses is never due by the
 rule, however long ago its slice ended: a plate sliced 1 h 55 min before its send and
-fetched at 2 h 05 min, after the daemon waited for the printer, is opened. `open` refuses
+fetched at 2 h 05 min, after the connector waited for the printer, is opened. `open` refuses
 only a sliced file already removed: its record missing or `expired`, or its file gone (the
 backstop at R2, or a removal the front server made before the send). A sliced file the
 sweep would find due is removed only by the sweep and by a refused request, each of which
@@ -147,8 +147,8 @@ every deadline, limit and held wait of the relay moves with it.
 ### The log
 
 A function `log(component: str, event: str, fields: dict) -> None`. The relay calls it for
-each of its own lines, `component` `"relay"`, and for each daemon telemetry report it accepts,
-`component` `"daemon"` ([The log](#the-log)). The front server adds `time` (UTC, RFC 3339, to
+each of its own lines, `component` `"relay"`, and for each connector telemetry report it accepts,
+`component` `"connector"` ([The log](#the-log)). The front server adds `time` (UTC, RFC 3339, to
 the millisecond, from its clock), `component` and `event` first, writes the line to its
 standard output and keeps it for the minute's file in the log bucket, as for its own lines. It
 never raises, never blocks for long and never calls the relay.
@@ -214,7 +214,7 @@ SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, d
 the slice job's id; the user key under which the front server keeps the sliced file (the
 asker's, since the front server has checked it is theirs); the sliced file's name; its size
 in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal digits,
-which the daemon checks its fetch against; and the one-line description of the plate, at
+which the connector checks its fetch against; and the one-line description of the plate, at
 most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
 has already found the sliced file the asker's and not expired, and has stored it afresh
@@ -228,7 +228,7 @@ moment is one request long:
 - The sweep may remove a sliced file that the check found not live and just under its two
   hours. Removed before the fresh store, the store finds it gone and the front server answers
   the send `410` `front.sliced_file_expired`, calling no `send`. Removed after the fresh store
-  and before `send` records the delivery job, the relay accepts the send, the daemon's fetch
+  and before `send` records the delivery job, the relay accepts the send, the connector's fetch
   meets `SlicedFileGone`, and the delivery job fails unstarted with
   `delivery.download_failed`; the user slices the plate again, as after a `410`.
 
@@ -237,20 +237,20 @@ listener, already carries `sliced_file_kept`, from `sliced_files.expiry`, which 
 calls with `print_live` and `last_print_ended_at` it reckons from its own records; the front
 server adds nothing to it.
 
-Two fields the relay makes from what the daemon reports, which the front server passes as it
+Two fields the relay makes from what the connector reports, which the front server passes as it
 is given them, are defined field by field by the page's contract:
 
 - **`current.sent_percent`** of the printer object (`printer`, `pair` and `unpair`), an integer
   or `null`: while the group's delivery job uploads, the share of the sliced file's bytes the
-  daemon has uploaded to the printer, rounded down, reckoned from the `bytes_sent` and
-  `bytes_total` the daemon's sync names for its stage `uploading`; `null` otherwise, and
+  connector has uploaded to the printer, rounded down, reckoned from the `bytes_sent` and
+  `bytes_total` the connector's sync names for its stage `uploading`; `null` otherwise, and
   always on a print started at the printer
   ([the printer object](wizard-front-server.md#the-printer-object),
-  [printer-sending.json](examples/wizard-front/printer-sending.json)). The daemon reports the
+  [printer-sending.json](examples/wizard-front/printer-sending.json)). The connector reports the
   bytes of the upload at least once a second while it uploads.
 - **`failure_details`** of a final `failed` progress report, a string of at most 300
   characters, present only when the printer itself reported the print failed
-  (`delivery.print_failed`): the printer's error code from the daemon's snapshot, as a person
+  (`delivery.print_failed`): the printer's error code from the connector's snapshot, as a person
   reads it, and where to look for more, in printer delivery's words. It is kept in the
   delivery job's record with the rest of `final_report`
   ([a delivery job's progress report](wizard-front-server.md#a-delivery-jobs-progress-report),
@@ -278,7 +278,7 @@ subscription.close()   # the page has gone, or the stream is closed by the front
 - `listener(None)` is called once when the relay stops ([Start, restart and stop](#start-restart-and-stop)),
   or when the delivery job's record has gone; the front server then closes the stream
   without a final report, and the page reopens it.
-- The listener is called on whichever thread made the change (a daemon's sync, a page's
+- The listener is called on whichever thread made the change (a connector's sync, a page's
   cancel, the relay's own thread), after the relay has released its own locks. It must not
   block and must not call the relay: the front server's listener puts the report on the
   stream's queue and wakes the stream's thread, as its slice streams do.
@@ -292,19 +292,19 @@ subscription.close()   # the page has gone, or the stream is closed by the front
 | Call | Gives | For |
 |---|---|---|
 | `slice_use(group, slice) -> SliceUse(live: bool, last_ended_at: float \| None)` | Whether a delivery job of that group that uses the slice job has not ended, and when the latest one that used it ended (seconds since the epoch), `None` when none has; raises `StoreUnavailable` | The front server's rule for how long a sliced file is kept: never while `live`, else two hours after the later of the slice's end and `last_ended_at` ([Two hours, the sweep and the backstop](../front/README-details.md#two-hours-the-sweep-and-the-backstop)) |
-| `previous_key_daemons() -> list[dict]` | Each paired daemon whose record's `token_key` is the previous secret key's, that is each daemon not yet known to use a token under the current key (one handed a new token that has not used it yet is still listed): `{"group", "daemon", "printer_name"}`; an empty list when no previous key is set; raises `StoreUnavailable` | The front server's command that lists the daemons still to be given a new token ([Running the relay](../front/README-details.md#running-the-relay-from-phase-5)) |
+| `previous_key_connectors() -> list[dict]` | Each paired connector whose record's `token_key` is the previous secret key's, that is each connector not yet known to use a token under the current key (one handed a new token that has not used it yet is still listed): `{"group", "connector", "printer_name"}`; an empty list when no previous key is set; raises `StoreUnavailable` | The front server's command that lists the connectors still to be given a new token ([Running the relay](../front/README-details.md#running-the-relay-from-phase-5)) |
 | `started_at` | The front server's start, as the relay noted it at `start()` | Nothing of the front server's own; it is the moment `silent_at_least` counts from |
 
 `slice_use` reads only the delivery jobs' records of that group, so the sweep calls it for
 each sliced file of a group without reading the whole store.
 
-## The daemon's requests
+## The connector's requests
 
-The daemon reaches the relay at the front server's public address, under paths that begin
-`/printer/`. The relay serves them itself, as a WSGI application, `relay.daemon_app`:
+The connector reaches the relay at the front server's public address, under paths that begin
+`/printer/`. The relay serves them itself, as a WSGI application, `relay.connector_app`:
 
 - **Routing.** The front server hands every request whose path begins `/printer/` to
-  `relay.daemon_app`, its method, path, query, headers and body unchanged, and sends back its
+  `relay.connector_app`, its method, path, query, headers and body unchanged, and sends back its
   answer unchanged but for the two headers it adds to every answer (`X-PenguinSlicer-Version`,
   `Cache-Control: no-store`). No other path reaches it. Which routes exist under `/printer/`,
   their bodies and their answers are printer delivery's alone
@@ -314,15 +314,15 @@ The daemon reaches the relay at the front server's public address, under paths t
   check, no limit of its own but one: the web server's bound on any request's body, which
   refuses a body of 7,864,321 bytes or more (one more than the limit on a part) before it is
   read (`400` `front.bad_request`), so
-  such a request never reaches the relay. The relay checks the daemon's token, applies the
-  daemon's limits and refuses a body over 65,536 bytes itself.
+  such a request never reaches the relay. The relay checks the connector's token, applies the
+  connector's limits and refuses a body over 65,536 bytes itself.
 - **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
   the client's address as the front server reckons it (hosted, the address Cloudflare
   reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
   reached the public address over HTTPS, else `http`. The relay trusts both and applies no
   proxy rule of its own.
-- **Its threads.** A daemon's idle sync is held for up to 55 seconds on the request's thread
-  (the held wait), so each idle daemon holds one of the front server's request threads
+- **Its threads.** A connector's idle sync is held for up to 55 seconds on the request's thread
+  (the held wait), so each idle connector holds one of the front server's request threads
   ([Threads](#threads)).
 - **A failure inside.** The relay answers every request under `/printer/` itself, with JSON;
   an exception that escapes its code is its own `500` answer, never the front server's error
@@ -330,14 +330,14 @@ The daemon reaches the relay at the front server's public address, under paths t
 
 ## Threads
 
-- Every call, `daemon_app` and `subscribe` may be used from any number of the front server's
+- Every call, `connector_app` and `subscribe` may be used from any number of the front server's
   threads at once. The relay guards its own state with its own locks; it never holds one of
   them while it calls the log or a listener.
 - The relay may call the store and the sliced files from inside any call, on the caller's
   thread, and holds none of its locks while it waits for them.
 - `start()` starts one thread of the relay's own, which every five seconds on the clock
   applies the relay's deadlines (a delivery job not collected or not started in time, a print
-  gone stale, a daemon gone offline, whose time it writes to the paired-printer record), and
+  gone stale, a connector gone offline, whose time it writes to the paired-printer record), and
   sweeps records past their day. `tick()` does one round of that work at once, for tests that
   start no thread.
 - The relay's records are written by one front server process. Two processes for a moment
@@ -364,15 +364,15 @@ the group unpairs. See
 |---|---|---|
 | `format` | integer | 1 |
 | `group` | string | The group's id |
-| `daemon` | string | The daemon id of the group's daemon: `d` and sixteen lowercase hexadecimal digits |
-| `printer_name` | string | The printer's name as the daemon sent it, at most 64 characters |
-| `printer_model` | string or null | The printer's model as the daemon sent it ("H2S"), at most 64 characters |
+| `connector` | string | The connector id of the group's connector: `d` and sixteen lowercase hexadecimal digits |
+| `printer_name` | string | The printer's name as the connector sent it, at most 64 characters |
+| `printer_model` | string or null | The printer's model as the connector sent it ("H2S"), at most 64 characters |
 | `paired_by` | object | `{"user_key", "name"}` of the user who typed the code |
 | `paired_at` | string | When the code was typed |
-| `code_hash` | string or null | The SHA-256 of the normalised pairing code, from the typing until the daemon collects its token; then `null` |
-| `token_collected_at` | string or null | When the daemon collected its token; `null` until then. A record whose token is not collected within fifteen minutes of `paired_at` is removed |
-| `token_key` | string or null | Which of the two secret keys signed the token the daemon is known to use: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected. It is the key of the token collected at pairing, and moves to the current key at the daemon's first request with a token under it, not when that token is issued, so that a daemon handed a new token and lost it still shows the previous key ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)) |
-| `silent_since` | string or null | The time of the daemon's last sync, written once when the daemon goes offline; cleared to `null` at the daemon's next sync, a failed clearing tried again at each following sync |
+| `code_hash` | string or null | The SHA-256 of the normalised pairing code, from the typing until the connector collects its token; then `null` |
+| `token_collected_at` | string or null | When the connector collected its token; `null` until then. A record whose token is not collected within fifteen minutes of `paired_at` is removed |
+| `token_key` | string or null | Which of the two secret keys signed the token the connector is known to use: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected. It is the key of the token collected at pairing, and moves to the current key at the connector's first request with a token under it, not when that token is issued, so that a connector handed a new token and lost it still shows the previous key ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)) |
+| `silent_since` | string or null | The time of the connector's last sync, written once when the connector goes offline; cleared to `null` at the connector's next sync, a failed clearing tried again at each following sync |
 
 ### A delivery job's record
 
@@ -390,25 +390,25 @@ print going on) and
 | `format` | integer | 1 |
 | `id` | string | The delivery job's id |
 | `group` | string | The group's id |
-| `daemon` | string | The daemon it was sent to |
+| `connector` | string | The connector it was sent to |
 | `slice` | string | The slice job whose sliced file it uses |
 | `file`, `size_bytes`, `sha256` | string, integer, string | The sliced file's name, size and SHA-256, as the send gave them |
 | `sender` | object | `{"user_key", "name"}` of the user who sent it |
 | `description` | string | The one-line description of the plate |
 | `sent_at` | string | When the send was accepted |
-| `collected_at` | string or null | When the daemon collected it; with `sent_at`, what the 3 and the 15 minutes count from across a restart |
+| `collected_at` | string or null | When the connector collected it; with `sent_at`, what the 3 and the 15 minutes count from across a restart |
 | `cancel_asked_at` | string or null | When a cancel was asked |
 | `start_allowed_at` | string or null | When the start gate said yes; once set, the gate never says yes again |
-| `start_allowed_to` | string or null | The daemon process the yes went to, as it named itself to the gate, at most 64 characters |
-| `start_sent_at` | string or null | When the daemon said the start command went, or the printer showed the print |
-| `download` | string | The unguessable part of the address the daemon fetches the sliced file from, 32 lowercase hexadecimal digits |
+| `start_allowed_to` | string or null | The connector process the yes went to, as it named itself to the gate, at most 64 characters |
+| `start_sent_at` | string or null | When the connector said the start command went, or the printer showed the print |
+| `download` | string | The unguessable part of the address the connector fetches the sliced file from, 32 lowercase hexadecimal digits |
 | `sequence` | integer | The `sequence` of the delivery job's last report when the record was written; after a restart the relay's reports go on from one more |
 | `ended_at` | string or null | When it ended |
 | `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract; `null` while it has not |
 | `final_report` | object or null | Its final progress report, without `sliced_file_kept`, which is added afresh whenever it is handed out; `null` while it has not ended |
 
-Nothing in either record is enough to start a print or to pose as a daemon: the paired-printer
-record holds a hash of the pairing code only until the daemon has its token, and no record
+Nothing in either record is enough to start a print or to pose as a connector: the paired-printer
+record holds a hash of the pairing code only until the connector has its token, and no record
 holds a token or a secret key. A record could be planted by whoever can write the state
 bucket, which is why only the front server's credential and the owner can.
 
@@ -416,28 +416,28 @@ bucket, which is why only the front server's credential and the owner can.
 
 The relay writes no log of its own: it calls `log` for every line. Every line it hands over
 carries, besides its own fields, whichever of these it concerns, under these names:
-`group`, `user_key`, `delivery` (a delivery job's id), `daemon` (a daemon id), `slice`. No
+`group`, `user_key`, `delivery` (a delivery job's id), `connector` (a connector id), `slice`. No
 line holds a pairing code, a token, a download address, a secret key or the printer's access
-code. A line names a printer by its daemon id and group.
+code. A line names a printer by its connector id and group.
 
-- **`component` `"relay"`:** one line for each page's call and each daemon request, with its
+- **`component` `"relay"`:** one line for each page's call and each connector request, with its
   status; one for each refusal, with its code; one for each change of a delivery job's state
   or stage; and the line that ends a delivery job, event `delivery_ended`, with
   `to_printer_s` (from the send to the start command), `printed_s` (from the start command to
   the end) and `ended`. See
   [examples/relay-caller/log-line-delivery-ended.json](examples/relay-caller/log-line-delivery-ended.json),
   the `fields` the relay hands over and, beside them, the line the front server writes.
-- **`component` `"daemon"`:** one line for each daemon telemetry report the relay accepts,
+- **`component` `"connector"`:** one line for each connector telemetry report the relay accepts,
   event the report's own, with the fields printer delivery's
-  [daemon telemetry](../delivery/README-details.md#daemon-telemetry) lists. See
+  [connector telemetry](../delivery/README-details.md#connector-telemetry) lists. See
   [examples/relay-caller/log-line-telemetry.json](examples/relay-caller/log-line-telemetry.json).
 
 ## Start, restart and stop
 
 | Moment | The front server | The relay |
 |---|---|---|
-| Start | Makes the relay with the four objects, calls `start()` before it serves its first request, and hands it `/printer/` requests from then on | Notes the start time (`started_at`); starts its thread; reads a group's records when a call or a daemon's request first needs them (a group's paired-printer record, a group's delivery jobs' records), and its first round after the start reads every group's records (every paired-printer record and every group's delivery jobs' records), so that a record past its day and a pairing whose token was not collected in time are removed in a group nobody has asked about since the start; a store that fails that round is written in the log and the next round tries again. It keeps what it read in memory, the store remaining the record of truth |
-| After a restart | Nothing more than at a start | Has nothing in memory: no codes on offer, no daemon's last sync, no printer's status, no live figures. A daemon's first sync brings the printer's status back; a live delivery job's reports go on from its record's `sequence` plus one; its 3 and 15 minutes count from `sent_at` and `collected_at`; its day without word starts again; a daemon not heard within two minutes of `started_at` whose record has no `silent_since` is offline "for at least" the time since the start |
+| Start | Makes the relay with the four objects, calls `start()` before it serves its first request, and hands it `/printer/` requests from then on | Notes the start time (`started_at`); starts its thread; reads a group's records when a call or a connector's request first needs them (a group's paired-printer record, a group's delivery jobs' records), and its first round after the start reads every group's records (every paired-printer record and every group's delivery jobs' records), so that a record past its day and a pairing whose token was not collected in time are removed in a group nobody has asked about since the start; a store that fails that round is written in the log and the next round tries again. It keeps what it read in memory, the store remaining the record of truth |
+| After a restart | Nothing more than at a start | Has nothing in memory: no codes on offer, no connector's last sync, no printer's status, no live figures. A connector's first sync brings the printer's status back; a live delivery job's reports go on from its record's `sequence` plus one; its 3 and 15 minutes count from `sent_at` and `collected_at`; its day without word starts again; a connector not heard within two minutes of `started_at` whose record has no `silent_since` is offline "for at least" the time since the start |
 | Asked to stop (a deploy) | Calls `stop()` when it is asked to stop, before it stops taking requests, then finishes as its own stop says | Answers every held sync at once with no delivery job, calls each listener with `None`, ends its thread; from then on answers each new sync at once and holds none. It returns once all of that is done, without waiting for the answers to be written |
 | A crash | Nothing | Nothing is lost that a restart does not lose: every moment that must outlast a restart was written before it was answered |
 
@@ -456,6 +456,6 @@ code. A line names a printer by its daemon id and group.
   `store_tests`; each `/api/printer` request reaches the right call with the asker the cookie
   and the checked group give, and a request naming a group the cookie does not list never
   reaches the relay; `UnknownDelivery` and `StoreUnavailable` become their two answers; every
-  `/printer/` path reaches `daemon_app` with no cookie, with `REMOTE_ADDR` and
+  `/printer/` path reaches `connector_app` with no cookie, with `REMOTE_ADDR` and
   `wsgi.url_scheme` set; `stop()` is called when asked to stop, before the last request is
   answered.

@@ -4,12 +4,12 @@ Every failure has a stable code in CODES, with the sentence a user reads, the re
 whether the same request may succeed if sent again, and where it happened. A failure is
 reported from where it happens, by its code:
 
-- the daemon acknowledges a failed delivery job with the code (`delivery.upload_failed`,
+- the connector acknowledges a failed delivery job with the code (`delivery.upload_failed`,
   say) and the underlying evidence in `detail`;
 - the relay builds its own refusals, expiries and print outcomes by code.
 
 The engine's refusals of a send are one line of text (`PrinterRelay._refusal`), and a
-daemon that sends no code (one older than this version) gives its reason as text:
+connector that sends no code (one older than this version) gives its reason as text:
 `error_report(text)` matches the texts in RULES to a code, falling through to
 `delivery.job_failed`.
 
@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 _DOWNLOAD_TOKEN_RE = re.compile(r'(/download/)[^\s\'"]+')
-# A bearer token or signed daemon credential that slipped into an exception's text.
+# A bearer token or signed connector credential that slipped into an exception's text.
 _BEARER_RE = re.compile(r'(Bearer\s+)[^\s\'"]+')
 
 #: The service's words (contracts/error-report.md, "The service's words"): the two sentences
@@ -49,14 +49,14 @@ CODES = {
     'delivery.not_paired': Code(
         'No printer is paired with this group yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
-    'delivery.daemon_never_reported': Code(
+    'delivery.connector_never_reported': Code(
         'The computer beside the printer has not checked in yet.',
         'Ask an administrator to check that the computer beside the printer is switched on '
         'and online.', True, 'send'),
     'delivery.no_printer_status': Code(
         'The printer has not reported its status yet.',
         'Wait a moment, then send the print again.', True, 'send'),
-    'delivery.daemon_silent': Code(
+    'delivery.connector_silent': Code(
         'The computer beside the printer was last heard from[ {minutes} minutes ago| a '
         'while ago].',
         'Check that the computer beside the printer is switched on and online, then send '
@@ -113,7 +113,7 @@ CODES = {
     'delivery.start_without_instance': Code(
         'The computer beside the printer asked to start a print without naming itself, so '
         'PenguinSlicer did not let it start.',
-        'Ask an administrator to update the daemon on the computer beside the printer to '
+        'Ask an administrator to update the connector on the computer beside the printer to '
         'the current version.', False, 'starting'),
     # -- the page's printer requests through the contract's Relay (service.py) ---------
     'delivery.pairing_code_unknown': Code(
@@ -132,7 +132,7 @@ CODES = {
     'delivery.job_not_picked_up': Code(
         'The computer beside the printer did not collect the print in time.',
         'Check that the computer beside the printer is switched on and online, then send '
-        'the print again.', True, 'waiting_for_daemon'),
+        'the print again.', True, 'waiting_for_connector'),
     'delivery.job_not_confirmed': Code(
         'The computer beside the printer collected the print and was then not heard from '
         '[for {minutes} minutes|for too long], so the print was given up before it started.',
@@ -165,7 +165,7 @@ CODES = {
         'The computer beside the printer could not save its note of the start on its own '
         'disk, so it did not start the print.',
         'Ask an administrator to check that the disk of the computer beside the printer has '
-        'space and the daemon\'s folder can be written, then send the print again.', True,
+        'space and the connector\'s folder can be written, then send the print again.', True,
         'starting'),
     'delivery.printer_error_at_start': Code(
         'The printer showed an error when the print was sent{meaning}.',
@@ -220,19 +220,19 @@ CODES = {
 }
 
 
-#: The texts the relay and older daemons produce, matched in order to a code. The named
+#: The texts the relay and older connectors produce, matched in order to a code. The named
 #: groups fill the code's message.
 RULES = (
     ('delivery.not_paired', r'No printer paired'),
-    ('delivery.daemon_never_reported',
-     r"The daemon's computer has not reported since the service started; "
+    ('delivery.connector_never_reported',
+     r"The connector's computer has not reported since the service started; "
      r'check the setup guide\.'),
     ('delivery.no_printer_status', r'No printer reporting yet; try again in a moment\.'),
-    ('delivery.daemon_silent', r'Printer offline, last seen (?P<minutes>\d+) min ago'),
+    ('delivery.connector_silent', r'Printer offline, last seen (?P<minutes>\d+) min ago'),
     ('delivery.printer_busy',
      r'Printer busy, printing (?P<name>.*?)(?: at (?P<percent>\d+) percent)?'),
     ('delivery.printer_paused', r'Paused, (?P<name>.*)'),
-    ('delivery.printer_unreachable', r"Printer unreachable from the daemon's computer"),
+    ('delivery.printer_unreachable', r"Printer unreachable from the connector's computer"),
     ('delivery.printer_state_unrecognised', r'Printer state not recognised: (?P<value>.*)'),
     ('delivery.job_in_flight', r'A job is already on its way to the printer'),
     ('delivery.job_not_picked_up', r'printer did not pick up the job'),
@@ -267,13 +267,13 @@ PRINTER_ERROR_MEANINGS = {
 PRINTER_STOP_CODES = frozenset({'PRINT_ERROR_0300400C'})
 
 
-#: The most characters of evidence an error report's `detail` carries, and of a daemon's
+#: The most characters of evidence an error report's `detail` carries, and of a connector's
 #: one line of reason. A report travels in every status answer and stream event, so
 #: nothing in it may grow with the size of a sliced file.
 MAX_DETAIL_CHARS = 2000
 MAX_REASON_CHARS = 300
 
-#: The figures a daemon may send beside a failure's code, to fill its sentence, and how
+#: The figures a connector may send beside a failure's code, to fill its sentence, and how
 #: long each may be.
 FIELD_NAMES = frozenset({'seconds', 'minutes', 'name', 'percent', 'error'})
 MAX_FIELD_CHARS = 120
@@ -294,7 +294,7 @@ def redact(text):
 
 
 def reason_text(value, limit=MAX_REASON_CHARS):
-    """A daemon's acknowledgement `error` as the relay stores it: None when there is no
+    """A connector's acknowledgement `error` as the relay stores it: None when there is no
     reason (any empty value), else one string with any download token cut out, at most
     `limit` characters. A number, a list or an object is kept as its JSON text."""
     if not value:
@@ -304,8 +304,8 @@ def reason_text(value, limit=MAX_REASON_CHARS):
     return capped(redact(value[:limit * 4]), limit)
 
 
-def daemon_fields(value):
-    """The figures a daemon sent beside a failure's code, kept only when they are known
+def connector_fields(value):
+    """The figures a connector sent beside a failure's code, kept only when they are known
     names with short plain values; anything else is dropped."""
     if not isinstance(value, dict):
         return {}
@@ -393,11 +393,11 @@ def fill(message, values):
 
 
 def report_for_code(code, *, detail='', **fields):
-    """The error report for `code`. An unknown code (from a newer daemon, say) is reported
+    """The error report for `code`. An unknown code (from a newer connector, say) is reported
     truthfully as `delivery.job_failed` with the code it came with kept in `detail`."""
     definition = CODES.get(code)
     if definition is None:
-        detail = f'code {code!r} from the daemon; {detail}' if code else detail
+        detail = f'code {code!r} from the connector; {detail}' if code else detail
         code, definition = FALLBACK, CODES[FALLBACK]
     values = {k: v for k, v in fields.items() if v is not None}
     values.setdefault('meaning', '')
@@ -430,15 +430,15 @@ def rule_for(text):
 def error_report(text, *, code=None, detail=None, fields=None):
     """The error report for one failure the relay reported as `text`.
 
-    With `code` (a daemon that names its failure) the code decides, filled from the
-    daemon's `fields` (see daemon_fields); the text is the detail unless a detail is
+    With `code` (a connector that names its failure) the code decides, filled from the
+    connector's `fields` (see connector_fields); the text is the detail unless a detail is
     given. Without it the text is matched against RULES."""
     if text is None:
         text = ''
     elif not isinstance(text, str):
         text = reason_text(text) or ''
     if code:
-        values = daemon_fields(fields)
+        values = connector_fields(fields)
         if 'error' in values:
             values['meaning'] = meaning_of(values['error'])
         return report_for_code(code, detail=detail if detail else text, **values)

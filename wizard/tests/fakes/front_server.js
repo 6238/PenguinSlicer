@@ -211,7 +211,7 @@ export class FakeFrontServer {
     return this;
   }
 
-  // A pairing code a daemon offers, besides the example files' B6MQDN77.
+  // A pairing code a connector offers, besides the example files' B6MQDN77.
   offerCode(code) { this.printer.offered.add(code); return this; }
 
   // A delivery job's new report, sent on each of its open streams; a final one closes them.

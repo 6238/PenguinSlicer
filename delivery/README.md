@@ -16,7 +16,7 @@ first used.
 Printer delivery is built, and so is everything the plan's phase 5 (the phase for the
 real printer) asks of it, but for the session at the real printer. The front server runs
 the relay inside its own process, and the whole chain (the wizard in a browser, the front
-server with the relay, the daemon and a simulated printer) has been run together on one
+server with the relay, the connector and a simulated printer) has been run together on one
 machine. It has never met a real printer, never run on Windows, and never been reached
 from another machine, since nothing of PenguinSlicer is hosted yet; what only the session
 at the real printer can settle is listed in
@@ -39,7 +39,7 @@ also answers, at any time, what the printer is doing, whoever started the print.
 It is a component of its own because it is the only one that knows printers. It owns:
 
 - the link between a group (the users who share one configuration and one printer) and
-  the daemon beside its printer;
+  the connector beside its printer;
 - the **delivery job**: one sliced file on its way to one printer, from the moment it is
   sent until the print ends;
 - the decision to start a print, and the guarantee that a print is never started twice;
@@ -67,7 +67,7 @@ flowchart TB
     wz["wizard"] --> fr["front server"]
     subgraph pd["printer delivery"]
         rl["relay"]
-        dm["daemon"]
+        dm["connector"]
     end
     fr -->|"send, cancel"| rl
     rl -->|"progress, status"| fr
@@ -76,12 +76,12 @@ flowchart TB
     dm --> pr["printer"]
 ```
 
-The relay and the daemon are the two halves of printer delivery, described next. The
+The relay and the connector are the two halves of printer delivery, described next. The
 **state bucket** is the object store in which the relay's records outlast a restart of
-the front server. The **sync** is the daemon's regular request to the relay,
-described under [How the relay tells a daemon to print](#how-the-relay-tells-a-daemon-to-print).
+the front server. The **sync** is the connector's regular request to the relay,
+described under [How the relay tells a connector to print](#how-the-relay-tells-a-connector-to-print).
 
-## Two halves, and why the daemon opens no port
+## Two halves, and why the connector opens no port
 
 The printer sits on a private network, usually a shop's or a school's, behind a router
 that nobody running PenguinSlicer controls. A server on the internet cannot call it. So
@@ -95,39 +95,39 @@ a **stand-in caller** of its own, which signs every request in as one user, for 
 tests and for trying printer delivery alone on one machine. The relay holds the delivery
 jobs and the printer's last status, and answers the caller's pages.
 
-**The daemon** runs on **the daemon's computer**: the computer next to the printer, on
+**The connector** runs on **the connector's computer**: the computer next to the printer, on
 the printer's network. It is a plain program for Windows, macOS or Linux. It has never
 yet been run on Windows, the likely system. It talks to the printer over the local
 network and to the relay over the internet.
 
-**The daemon opens no port.** It only ever calls out to the relay; nothing calls it. Two
-things follow. Nothing on the internet can reach the daemon's computer, so
-installing the daemon exposes that computer and its network to nothing new. And no one
+**The connector opens no port.** It only ever calls out to the relay; nothing calls it. Two
+things follow. Nothing on the internet can reach the connector's computer, so
+installing the connector exposes that computer and its network to nothing new. And no one
 has to configure a router or a firewall to let traffic in, which on a network someone
-else runs is often impossible. The cost is that the relay can never tell the daemon anything of its
-own accord: it can only answer when the daemon asks. Everything in
-[How the relay tells a daemon to print](#how-the-relay-tells-a-daemon-to-print) follows
+else runs is often impossible. The cost is that the relay can never tell the connector anything of its
+own accord: it can only answer when the connector asks. Everything in
+[How the relay tells a connector to print](#how-the-relay-tells-a-connector-to-print) follows
 from that.
 
 **How the code is divided.** The two halves are separate projects with separate
-dependencies. The daemon must install alone on a stranger's computer with Python and a
+dependencies. The connector must install alone on a stranger's computer with Python and a
 handful of libraries (three of its own choosing and two the printer library needs) and
-nothing of the server's; the relay needs a web framework and nothing of the daemon's.
-Tests keep the wall up: one fails if the daemon imports anything beyond itself, the
-standard library and the three libraries it chose. All of the daemon's dealings with the
+nothing of the server's; the relay needs a web framework and nothing of the connector's.
+Tests keep the wall up: one fails if the connector imports anything beyond itself, the
+standard library and the three libraries it chose. All of the connector's dealings with the
 printer go through one open-source library for Bambu printers, and every call into that
-library is in one module of the daemon, so that a new version of the library can only
+library is in one module of the connector, so that a new version of the library can only
 break one place; a separate suite, the upstream check, pins every behaviour of the
-library the daemon relies on and names the broken assumption when a new version breaks
+library the connector relies on and names the broken assumption when a new version breaks
 one. No patch to the library is kept. A third piece, **the simulated printer**, answers
-the daemon as a printer would and exists only for tests
+the connector as a printer would and exists only for tests
 ([The simulated printer](#the-simulated-printer)).
 
 ## What the administrator does, once
 
 An **administrator** is whoever sets a group's printer up and pairs it; any user of the
 group may be one. Setting up asks things of that person at the printer and at the
-daemon's computer, and each is a requirement a reader may object to. All of it is as
+connector's computer, and each is a requirement a reader may object to. All of it is as
 built, the last step, typing the pairing code into PenguinSlicer, included
 ([Pairing](#pairing)), and all of it has been tried on one machine against the simulated
 printer. None of it has been tried on Windows, and none of it has been confirmed at the
@@ -136,39 +136,39 @@ session of recording and measuring at the real printer
 ([What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)).
 
 **At the printer.** The printer must be in its LAN-only mode with its Developer Mode
-switched on, both set at the printer's own screen. The daemon as built says why when a
+switched on, both set at the printer's own screen. The connector as built says why when a
 printer does not answer it: the printer's firmware refuses a print started by software
 other than Bambu's in any other mode. The administrator also reads the printer's
 **access code** (the password the printer shows on its screen for programs on its
-network) and, where the daemon cannot find the printer by itself, its network address
+network) and, where the connector cannot find the printer by itself, its network address
 and serial number. What the printer gives up while in that mode (Bambu's own cloud
 services, for example) is not yet known
 ([The printer's required mode](#the-printers-required-mode)).
 
-**At the daemon's computer.** The administrator:
+**At the connector's computer.** The administrator:
 
 1. installs Python, version 3.11 or newer;
-2. installs the daemon from a terminal window, with one command that fetches it from
+2. installs the connector from a terminal window, with one command that fetches it from
    PenguinSlicer's repository on GitHub (tried on Linux, not yet on Windows), or from a
-   download of the repository or a packed copy of the daemon alone;
-3. runs the daemon's pair command, also in a terminal. The daemon listens on the local
+   download of the repository or a packed copy of the connector alone;
+3. runs the connector's pair command, also in a terminal. The connector listens on the local
    network for five seconds for printers announcing themselves and lists those it
    hears, to choose from by number. If it hears none, which is usual on a network that
    keeps its computers apart, it asks for the printer's address and serial number to be typed. It then
    asks for the access code, connects to the printer and waits up to twenty seconds
    for the printer's first status document. A printer that does not answer gets the
    advice above (check the mode and the access code) and nothing is saved. On success
-   the daemon shows the pairing code ([Pairing](#pairing));
-4. runs the daemon's run command and leaves that terminal window open. The daemon runs
+   the connector shows the pairing code ([Pairing](#pairing));
+4. runs the connector's run command and leaves that terminal window open. The connector runs
    only while that window and that computer do; nothing starts it again after a
-   restart ([A daemon that was switched off](#a-daemon-that-was-switched-off)).
+   restart ([A connector that was switched off](#a-connector-that-was-switched-off)).
 
-A third command, status, says what the daemon sees (its settings without its secrets,
+A third command, status, says what the connector sees (its settings without its secrets,
 whether the printer answers, whether the relay answers) and disturbs nothing, so it can
-be run beside a running daemon when the wizard says the printer is offline.
+be run beside a running connector when the wizard says the printer is offline.
 
-**What the daemon's screen shows while it runs.** Lines of plain words, one for each
-thing it does or waits for. Every sentence the daemon shows an administrator, on its
+**What the connector's screen shows while it runs.** Lines of plain words, one for each
+thing it does or waits for. Every sentence the connector shows an administrator, on its
 screen, in its help and in its failure reasons, calls the relay "PenguinSlicer", the name
 the administrator knows it by. When it starts: its version, the relay it talks to, the
 printer's address and the folder it keeps its files in. Until it is paired: the pairing
@@ -185,50 +185,50 @@ one line beginning "error", never a page of program trace. Stopping it with the
 keyboard prints "stopping".
 
 A program installed with a double click, with no Python and no terminal, is not built
-and not designed; the plan names a daemon that is a single file as possible later work.
+and not designed; the plan names a connector that is a single file as possible later work.
 
 ## Pairing
 
-Pairing links a group to the daemon beside its printer. A group has one printer.
+Pairing links a group to the connector beside its printer. A group has one printer.
 
-### How a group and a daemon are paired
+### How a group and a connector are paired
 
-Pairing needs someone at the daemon's computer and a signed-in user; they may be the same
+Pairing needs someone at the connector's computer and a signed-in user; they may be the same
 person or two people on the telephone.
 
-1. **The daemon makes the code.** Someone runs the daemon's pair command on the daemon's
+1. **The connector makes the code.** Someone runs the connector's pair command on the connector's
    computer, giving it PenguinSlicer's address, the one the group opens PenguinSlicer at.
-   The daemon has no address of its own: run without one the first time, the command says
+   The connector has no address of its own: run without one the first time, the command says
    in plain words that it needs it, with an example, and changes nothing; run again later,
-   it uses the address it was paired with. The daemon finds the printer, asks for its access code, and makes two
+   it uses the address it was paired with. The connector finds the printer, asks for its access code, and makes two
    things: a **pairing code**, eight letters and digits shown as two groups of four
-   (forty random bits, with the letters that are easily misread left out), and a **daemon
+   (forty random bits, with the letters that are easily misread left out), and a **connector
    id**, a random id it keeps for good. It also reads **the printer's name**: the name
    the printer itself reports, which its owner gave it at the printer. The printer
    reports its name and model only when it announces itself on the network; a printer
    whose address had to be typed has neither, and PenguinSlicer then names it "Bambu
    Lab printer". The pair command shows the code and keeps it in a small file of its own
-   beside the daemon's settings, never in the settings themselves, until the daemon has
-   its token. The daemon's run command shows the code too and, every thirty seconds,
-   offers the relay the code, its daemon id and the printer's name and model. The relay
-   remembers, in its memory only, which daemon is offering which code.
+   beside the connector's settings, never in the settings themselves, until the connector has
+   its token. The connector's run command shows the code too and, every thirty seconds,
+   offers the relay the code, its connector id and the printer's name and model. The relay
+   remembers, in its memory only, which connector is offering which code.
 2. **A user types the code into PenguinSlicer, once.** Any signed-in user of the group
    may do it, from any computer, in the pairing form, which is in the printer details
-   (the small box that opens from the printer-status icon) and nowhere else. If a daemon
+   (the small box that opens from the printer-status icon) and nowhere else. If a connector
    is offering that code, the relay writes the group's **paired-printer record** (one
-   small document for each group, kept in the state bucket) naming that daemon and
+   small document for each group, kept in the state bucket) naming that connector and
    holding the printer's name and a hash of the code. Nobody types the printer's name:
-   the name every page shows is the one the daemon sent. If no daemon is offering the
-   code, the user is told at once that no daemon is showing that code and to try again
+   the name every page shows is the one the connector sent. If no connector is offering the
+   code, the user is told at once that no connector is showing that code and to try again
    in a moment.
-3. **The daemon's next offer is answered with its token.** The relay checks the offered
-   code against the hash in the record, gives the daemon **the daemon's token**, removes
-   the hash, and the code is dead. The token names the daemon and its group, is signed
+3. **The connector's next offer is answered with its token.** The relay checks the offered
+   code against the hash in the record, gives the connector **the connector's token**, removes
+   the hash, and the code is dead. The token names the connector and its group, is signed
    with **the relay's secret key** (one of the front server's secrets, described under
-   [Security](#security)), and is what the daemon presents on every request from then
+   [Security](#security)), and is what the connector presents on every request from then
    on.
 
-A code is good for fifteen minutes and for one use. A daemon still unpaired after the
+A code is good for fifteen minutes and for one use. A connector still unpaired after the
 fifteen minutes makes a new one and shows it, so a code left on a screen overnight opens
 nothing; the relay counts the same fifteen minutes from the first offer it hears, so a
 code stays dead even if something offers it again. A wrong code gets the same answer whatever was wrong with it (never offered,
@@ -236,15 +236,15 @@ expired, already used), so that a guesser learns nothing, and wrong attempts are
 for each signed-in user ([Limits on the rate of requests](#limits-on-the-rate-of-requests)).
 
 The pairing code is no longer kept anywhere once used: not in the configuration, not in
-the daemon's settings, and in the state bucket only as a hash, from the moment the code
-is typed until the daemon collects its token, normally under half a minute.
+the connector's settings, and in the state bucket only as a hash, from the moment the code
+is typed until the connector collects its token, normally under half a minute.
 
 **What a user sees.** With no printer paired, the printer-status icon reads "No
 printer" and the printer details hold the pairing form. The Send step has no form of its
 own and offers no Send: it says that the sliced file cannot be sent directly to the
 printer, links to the instructions for pairing a printer, which say that the code is typed
 in the printer details, and offers the download of the sliced file. Once a right code is
-typed the form goes, and the icon shows a grey dot and "…" until the daemon's first
+typed the form goes, and the icon shows a grey dot and "…" until the connector's first
 sync, within about half a minute. The form, its words and what it shows for a wrong
 code are the wizard's ([its guide](../wizard/README.md#pairing-a-printer)).
 
@@ -256,186 +256,186 @@ relay itself refuses an unpairing then, naming the printer, so that a second pag
 old one cannot do what the wizard withholds. That refusal is the recommendation of an
 item still open to the owner
 ([Unpairing while a delivery job has not ended](#unpairing-while-a-delivery-job-has-not-ended)).
-After an unpairing the daemon's next request is refused: the relay gives an unpaired
-daemon an answer of its own, apart from the one for a token it cannot read. The daemon says plainly on its
+After an unpairing the connector's next request is refused: the relay gives an unpaired
+connector an answer of its own, apart from the one for a token it cannot read. The connector says plainly on its
 own screen that it has been unpaired, forgets its token and any answer it still had to
 give the relay, starts no print it had not yet started, and waits for its pair command
-to be run again; once that is run and the new code typed, the same daemon is paired
-again under its same daemon id. It sends nothing more until then but its reports about
-itself, which are kept marked as unproven ([Daemon telemetry](#daemon-telemetry)).
+to be run again; once that is run and the new code typed, the same connector is paired
+again under its same connector id. It sends nothing more until then but its reports about
+itself, which are kept marked as unproven ([Connector telemetry](#connector-telemetry)).
 
-**Pair run again on a paired daemon** says that it is already paired, names
+**Pair run again on a paired connector** says that it is already paired, names
 PenguinSlicer's address and the printer, asks nothing and changes nothing. To pair it
 again on purpose, someone unpairs it in PenguinSlicer and runs the pair command with its
-option to start afresh, which keeps the daemon id, keeps its former token as the proof
+option to start afresh, which keeps the connector id, keeps its former token as the proof
 that the id is its own (see [Security](#security)), and shows a new code. If nobody
 unpaired it first and the new code is typed into another group, the first group's
 pairing ends then; typed into the same group, the user is told the group already has a
 printer.
 
-**Pairing again** after unpairing is pairing: the pair command is run on the daemon's
+**Pairing again** after unpairing is pairing: the pair command is run on the connector's
 computer and a user types the new code. Three cases of pairing again are built on the
 recommendations of an item still open to the owner
 ([Pairing again: three cases](#pairing-again-three-cases)): a group that types a code
 while it has a paired-printer record is refused, and told to unpair its printer first; a
-paired daemon whose pair command is run again says so and changes nothing, as above; and
-a record whose daemon never collects its token is removed fifteen minutes after the code
+paired connector whose pair command is run again says so and changes nothing, as above; and
+a record whose connector never collects its token is removed fifteen minutes after the code
 was typed, so that the group reads "No printer" again.
 
 ### A settings file that holds a pairing code
 
-The daemon's settings never hold a pairing code. A settings file written by the daemon's
+The connector's settings never hold a pairing code. A settings file written by the connector's
 first version, 1.0.0, may hold one, since that version kept its code as a lasting secret
-there. The daemon drops such a code from its settings when it next starts. If that daemon
+there. The connector drops such a code from its settings when it next starts. If that connector
 was never paired, it offers the code once more until someone types it; if it was already
 paired, it never offers that code again, so an unpairing later leaves it waiting for a new
 code from the pair command.
 
-## A daemon that was switched off
+## A connector that was switched off
 
-The daemon's computer may be restarted, put to sleep, or switched off for a summer. Once
-the daemon is started again it reconnects and works, with no pairing again.
+The connector's computer may be restarted, put to sleep, or switched off for a summer. Once
+the connector is started again it reconnects and works, with no pairing again.
 
 - **Its token has no end date.** The relay accepts a token by its signature and, in phase
-  5, by the paired-printer record naming that daemon, however long the daemon was silent.
-  The one exception is a replacement of the relay's secret key while the daemon was off
+  5, by the paired-printer record naming that connector, however long the connector was silent.
+  The one exception is a replacement of the relay's secret key while the connector was off
   for more than a week ([Replacing the relay's secret key](#replacing-the-relays-secret-key)):
-  the daemon is then refused, shows a new pairing code at once and says to unpair the
-  printer in PenguinSlicer and type the new code. Built, and tested with a daemon off for
+  the connector is then refused, shows a new pairing code at once and says to unpair the
+  printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
   a week, with and without a restart of the front server meanwhile.
-- **While the daemon is silent** the printer-status icon shows Offline, the printer
+- **While the connector is silent** the printer-status icon shows Offline, the printer
   details say how long the printer has not been heard from
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
-  is disabled with a message that Send comes back when the printer answers. The daemon's
+  is disabled with a message that Send comes back when the printer answers. The connector's
   first sync (its regular request to the relay, described below) puts all three back.
-  Built: the relay already counts a daemon not heard for two minutes as silent and
+  Built: the relay already counts a connector not heard for two minutes as silent and
   refuses a send, saying for how many minutes.
 - **A print that was running when the computer went off goes on at the printer**, which
-  needs no daemon to print. The daemon keeps a **start note** on its own disk, a record
+  needs no connector to print. The connector keeps a **start note** on its own disk, a record
   of the print it is about to start or has started, so when it is started again it
   follows that print and does not start it a second time
   ([How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice)).
   Built.
-- **Starting the daemon is not PenguinSlicer's job.** At boot or after it stops, whoever
-  runs that computer starts it, by hand as built. A daemon that installs itself to start
+- **Starting the connector is not PenguinSlicer's job.** At boot or after it stops, whoever
+  runs that computer starts it, by hand as built. A connector that installs itself to start
   at boot is possible later work that nothing here depends on.
 
-### What the daemon keeps on its computer
+### What the connector keeps on its computer
 
-Everything the daemon keeps is in one folder of its own, in the home of the user who runs
+Everything the connector keeps is in one folder of its own, in the home of the user who runs
 it:
 
 | What | Why it is there | How long |
 |---|---|---|
-| A settings file: PenguinSlicer's address, the daemon id, the daemon's token, and the printer's address, serial number, access code, name and model; after starting afresh, the former token too, until the new one arrives. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
-| The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the daemon collects its token; each code lasts fifteen minutes |
-| The start note: which print the daemon was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
-| The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a daemon that stopped is removed when it next starts |
-| Recordings of the printer's status documents | Made only when someone runs the daemon's record command, to give the simulated printer real sequences | Until someone deletes them |
-| A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Daemon telemetry](#daemon-telemetry)) | Rewritten at each start and stop |
+| A settings file: PenguinSlicer's address, the connector id, the connector's token, and the printer's address, serial number, access code, name and model; after starting afresh, the former token too, until the new one arrives. Never a pairing code | Everything needed to reconnect after any time off | Until paired again |
+| The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the connector collects its token; each code lasts fifteen minutes |
+| The start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
+| The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
+| Recordings of the printer's status documents | Made only when someone runs the connector's record command, to give the simulated printer real sequences | Until someone deletes them |
+| A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
-The settings file is readable only by the daemon's own user. It is not protected further:
+The settings file is readable only by the connector's own user. It is not protected further:
 the token and the printer's access code are stored as plain text, with no use of the
-operating system's keychain. Anyone who can read that file can act as that daemon and can
+operating system's keychain. Anyone who can read that file can act as that connector and can
 talk to that printer; that is accepted, since such a person is already at a computer on
 the printer's network.
 
-## How the relay tells a daemon to print
+## How the relay tells a connector to print
 
-Because the daemon opens no port, everything passes through one request, the **sync**.
-The daemon posts it to the relay, carrying the printer's latest status and the progress
-of the delivery job it holds, if any. The relay's answer carries what the daemon should
+Because the connector opens no port, everything passes through one request, the **sync**.
+The connector posts it to the relay, carrying the printer's latest status and the progress
+of the delivery job it holds, if any. The relay's answer carries what the connector should
 be doing: a delivery job to fetch, a cancel, or nothing. So one request does two things.
 It brings the printer's information up, which the printer-status icon and the Send step
-show, and it is the only moment at which the relay can hand the daemon a delivery job.
+show, and it is the only moment at which the relay can hand the connector a delivery job.
 
 The design problem is that these pull in opposite directions. A send should reach the
-daemon at once, which argues for syncing constantly; an idle printer should cost the
+connector at once, which argues for syncing constantly; an idle printer should cost the
 server almost nothing, which argues for syncing rarely.
 
 ### The rhythms
 
 The answer is the **held wait**: while the printer is idle, the relay does not answer a
-sync straight away. It holds its answer until a delivery job arrives for that daemon, and
-answers that instant; otherwise it answers after 55 seconds with nothing, and the daemon
+sync straight away. It holds its answer until a delivery job arrives for that connector, and
+answers that instant; otherwise it answers after 55 seconds with nothing, and the connector
 syncs again at once. 55 seconds is inside the 125 seconds that Cloudflare, and the five
-minutes that Railway, allow a request to go without data. An idle daemon therefore costs
+minutes that Railway, allow a request to go without data. An idle connector therefore costs
 about one request a minute, and a send still reaches it immediately.
 
-How often the daemon syncs depends on what the printer is doing:
+How often the connector syncs depends on what the printer is doing:
 
-| The printer is | The daemon syncs | What that gives |
+| The printer is | The connector syncs | What that gives |
 |---|---|---|
-| Idle | Once for each held wait, and again at once when it is answered | A send reaches the daemon immediately. The idle printer's information is at most about a minute old. About one request a minute |
-| Taking a delivery job: fetching the file, uploading it to the printer, starting it | Each second | The Send step moves smoothly, and a cancel reaches the daemon within a second |
+| Idle | Once for each held wait, and again at once when it is answered | A send reaches the connector immediately. The idle printer's information is at most about a minute old. About one request a minute |
+| Taking a delivery job: fetching the file, uploading it to the printer, starting it | Each second | The Send step moves smoothly, and a cancel reaches the connector within a second |
 | Printing, whoever started the print | Every 10 seconds | The percentage and the time left are at most 10 seconds old. Six requests a minute |
 | Changing state: idle, printing, paused, failed, finished, offline | At once, whatever else is going on | The printer-status icon never waits to show a change |
 
-The daemon keeps the held sync on a thread of its own and goes on watching the printer.
-When the printer's state changes while a sync is held, the daemon posts a further sync
+The connector keeps the held sync on a thread of its own and goes on watching the printer.
+When the printer's state changes while a sync is held, the connector posts a further sync
 with the change, without waiting for the held one.
 
 Taking a delivery job comes before printing. A delivery job can wait for a free printer
 while someone else's print runs, and waits for proof that its print began after it is
-started; in both the printer reads as printing, and the daemon still syncs each second, so
+started; in both the printer reads as printing, and the connector still syncs each second, so
 a cancel still reaches it within a second.
 
 **Built,** on both halves, tested on fake clocks, and run inside the front server on one
 machine; never yet held through Cloudflare and Railway, since nothing is hosted yet (the
-plan's phase 3). Each sync says whether the daemon wants it held, and only an idle
-daemon's is: a daemon that never asks, as the first daemons built did (none is installed),
+plan's phase 3). Each sync says whether the connector wants it held, and only an idle
+connector's is: a connector that never asks, as the first connectors built did (none is installed),
 is answered at once and keeps its 5-second rhythm. Each answer says whether
-the relay holds idle syncs, and the daemon follows the rhythms above only with a relay
+the relay holds idle syncs, and the connector follows the rhythms above only with a relay
 that says so; otherwise it keeps the 5-second rhythm
 ([Without the held wait](#without-the-held-wait)). It reads this from every answer, so a
-daemon whose relay stops saying so goes back to that rhythm at its next sync. A held sync
+connector whose relay stops saying so goes back to that rhythm at its next sync. A held sync
 is answered at once when a
 print is sent to that printer, when its group unpairs it, and when the relay is asked to
-stop. The daemon gives a held sync 75 seconds to be answered, the relay's 55 and twenty
+stop. The connector gives a held sync 75 seconds to be answered, the relay's 55 and twenty
 more, before it counts it as failed.
 
 **Nothing is held during a print.** The relay refuses a send to a printer that is
 printing, whether PenguinSlicer sent the print or someone started it at the printer's own
-screen, so it has nothing to tell that daemon that cannot wait ten seconds.
+screen, so it has nothing to tell that connector that cannot wait ten seconds.
 
-**What the relay concludes from silence.** The relay can only notice that a daemon has
+**What the relay concludes from silence.** The relay can only notice that a connector has
 gone by not hearing from it, and the two limits are set by the rhythms above.
 
 | Rule | Its limit | What happens past it |
 |---|---|---|
-| A daemon is online | Its last sync was within 2 minutes | The daemon is offline: the printer-status icon shows Offline, Send is disabled, and the relay notes the time of the daemon's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
-| A running delivery job's progress report is fresh | The daemon's last sync was within 40 seconds | The progress report is marked **stale**: its figures are shown as old, with the time they are from, and never as current. The wizard's guide says of such a print that it has gone quiet |
+| A connector is online | Its last sync was within 2 minutes | The connector is offline: the printer-status icon shows Offline, Send is disabled, and the relay notes the time of the connector's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
+| A running delivery job's progress report is fresh | The connector's last sync was within 40 seconds | The progress report is marked **stale**: its figures are shown as old, with the time they are from, and never as current. The wizard's guide says of such a print that it has gone quiet |
 
-A healthy idle daemon is never silent for much more than a minute, so two minutes means
-it has missed two rounds. A printing daemon syncs every 10 seconds, so 40 seconds means
-it has missed four, and that is how long a daemon that died during a print goes
+A healthy idle connector is never silent for much more than a minute, so two minutes means
+it has missed two rounds. A printing connector syncs every 10 seconds, so 40 seconds means
+it has missed four, and that is how long a connector that died during a print goes
 unnoticed. Silence never ends a delivery job; what the sender can do about a stale one
 is in [Stop following](#stop-following).
 
-**A printer not yet heard from.** A paired daemon from which the relay has had no sync
+**A printer not yet heard from.** A paired connector from which the relay has had no sync
 at all is neither online nor offline: the relay knows nothing of its printer. That is so
 for up to half a minute after pairing, and for the seconds after a restart of the front
-server until each daemon syncs again. The printer-status icon then shows a grey dot and
+server until each connector syncs again. The printer-status icon then shows a grey dot and
 "…", and Send is off with one line saying that PenguinSlicer is waiting to hear from the
-printer. If two minutes pass with no sync, the daemon is offline.
+printer. If two minutes pass with no sync, the connector is offline.
 
 **After a restart of the front server** every held sync closes at the same moment: the
-relay asked to stop answers each one at once, saying that it is stopping. Each daemon then
+relay asked to stop answers each one at once, saying that it is stopping. Each connector then
 waits a random time of up to 10 seconds before it syncs again, so that they do not all
 arrive together. During that wait it sends no sync but one: a change of the printer's
 state is synced at once, as at any other time, and ends the wait, since a print that has
 just started or ended is worth one early request.
 
-**What it costs.** The front server spends one thread on every idle daemon, and never
-more than one: a daemon has one held sync at a time, and a new one ends the earlier at
-once, so a daemon that posts again after a proxy cut its connection still holds one
+**What it costs.** The front server spends one thread on every idle connector, and never
+more than one: a connector has one held sync at a time, and a new one ends the earlier at
+once, so a connector that posts again after a proxy cut its connection still holds one
 thread. Set to 100
-threads, it has room for about fifty idle daemons beside the pages that follow a slice
+threads, it has room for about fifty idle connectors beside the pages that follow a slice
 job or a print and users' short requests; the target for those pages is
 [the front server's guide](../front/README.md)'s to state.
 The held wait is plain HTTP and keeps nothing on the connection, so a small asynchronous
 server can take over that one request later and hold thousands; that is decided when the
-number of daemons calls for it.
+number of connectors calls for it.
 
 **How a page follows a print.** A page follows a delivery job on a **progress stream**:
 a connection the page opens and the relay keeps open, on which each progress report is
@@ -449,17 +449,17 @@ and prints together; the figure and what a page beyond it is told are in
 
 ### Without the held wait
 
-A daemon whose relay does not say that it holds idle syncs, and a daemon that never asks
-for it, as the first daemons built did, have no held wait. Such a daemon syncs every 5 seconds when
+A connector whose relay does not say that it holds idle syncs, and a connector that never asks
+for it, as the first connectors built did, have no held wait. Such a connector syncs every 5 seconds when
 nothing changes, at most once a second while a delivery job's progress is moving, and at
 once when the printer changes state; the relay answers every sync immediately. A send
-therefore reaches it within 5 seconds, and an idle daemon costs twelve requests a minute.
-A daemon counts as online within 2 minutes, and a running delivery job's progress report
-is stale after 40 seconds without the daemon, as with the held wait.
+therefore reaches it within 5 seconds, and an idle connector costs twelve requests a minute.
+A connector counts as online within 2 minutes, and a running delivery job's progress report
+is stale after 40 seconds without the connector, as with the held wait.
 
-Built, whatever the rhythm: when the relay does not answer, the daemon waits and tries
+Built, whatever the rhythm: when the relay does not answer, the connector waits and tries
 again, the wait doubling from 5 seconds to a cap of 60 and each wait shortened by a
-random amount of up to a quarter, so that daemons that lost the relay together do not
+random amount of up to a quarter, so that connectors that lost the relay together do not
 return in step.
 
 ## The life of a delivery job
@@ -471,7 +471,7 @@ built, except where a sentence says otherwise.
 sequenceDiagram
     participant U as User's page
     participant R as Relay
-    participant D as Daemon
+    participant D as Connector
     participant P as Printer
     U->>R: send
     R-->>U: accepted, or refused with the reason
@@ -501,8 +501,8 @@ whose sentence says what is in the way:
 |---|---|---|
 | The user's current group has no paired-printer record | That no printer is paired | No |
 | The sliced file is gone | That the sliced file has expired and the plate must be sliced again, with slicing again offered as the one action (the front server's refusal, before the relay is asked) | No |
-| No daemon has been heard yet, or none for more than two minutes | That the daemon has not been heard from, and for how many minutes when that is known | Yes, once it is back |
-| The daemon cannot reach the printer | That the printer is off or unreachable | Yes |
+| No connector has been heard yet, or none for more than two minutes | That the connector has not been heard from, and for how many minutes when that is known | Yes, once it is back |
+| The connector cannot reach the printer | That the printer is off or unreachable | Yes |
 | The printer is printing or has a paused print | Which file, and how far through when known | Yes, when it is free |
 | The printer reports a state this version does not know | That its state is not understood; the raw value goes to the log | Yes |
 | Another delivery job is already on its way | That a print is already being sent | Yes, when it has ended |
@@ -530,27 +530,27 @@ item still open to the owner
 ### The stages, what a user sees, and what can be cancelled
 
 A delivery job passes through nine stages, in three groups. In the first group it
-**waits**: for the daemon to collect it, for the printer to answer, or for an earlier
-start to settle. In the second the daemon **takes the file**: it fetches the sliced
+**waits**: for the connector to collect it, for the printer to answer, or for an earlier
+start to settle. In the second the connector **takes the file**: it fetches the sliced
 file, uploads it to the printer and starts it. In the third **the print** runs, or
 waits for a person at the printer. A delivery job can be cancelled in every stage up to
 the moment the relay allows the start, and in none after: before it sends the start
-command, the daemon asks the relay whether it may, and that question and its answer, the
+command, the connector asks the relay whether it may, and that question and its answer, the
 **start gate**, are described under
 [How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice). The waits have limits, after
-which the delivery job ends without having started: 3 minutes for the daemon to collect
+which the delivery job ends without having started: 3 minutes for the connector to collect
 it, and 10 minutes for the printer or for an earlier start. The fetch and the upload
 are each tried three times. These figures are set out with their origins in
 [How well it must do it](#how-well-it-must-do-it).
 
 | Stage | What is happening | Cancel |
 |---|---|---|
-| Waiting for the daemon | The delivery job is accepted and the daemon has not collected it yet: at once while its idle sync is held, within 5 seconds without the held wait | Cancelled at once |
-| Waiting for the printer | The daemon has the delivery job but no recent, complete status document from the printer, which is off, unreachable or quiet | Yes |
+| Waiting for the connector | The delivery job is accepted and the connector has not collected it yet: at once while its idle sync is held, within 5 seconds without the held wait | Cancelled at once |
+| Waiting for the printer | The connector has the delivery job but no recent, complete status document from the printer, which is off, unreachable or quiet | Yes |
 | Waiting for an earlier print | The printer answers, but a start command sent for an earlier delivery job has not yet shown what became of it (see [How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice)) | Yes |
-| Fetching the file | The daemon fetches the sliced file from the relay and checks its length and checksum | Yes: the fetch stops between blocks |
-| Uploading | The daemon uploads the file to the printer, then checks the size the printer lists for it | Yes: the upload stops between blocks and the partial file is removed from the printer |
-| Starting | The daemon asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
+| Fetching the file | The connector fetches the sliced file from the relay and checks its length and checksum | Yes: the fetch stops between blocks |
+| Uploading | The connector uploads the file to the printer, then checks the size the printer lists for it | Yes: the upload stops between blocks and the partial file is removed from the printer |
+| Starting | The connector asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
 | Start not shown yet | The start command went a minute ago and the printer has the file but has not shown the print | No |
 | Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped at the printer's screen |
 | Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report says what to do at the printer. It is never an end: when the print resumes, the stage is Printing again | No |
@@ -564,7 +564,7 @@ delivery job gives the stages before the print its first tenth and the print the
 which is a convention and not a measurement; it is left out whenever it cannot be known,
 and a figure the printer reports going backwards is passed on as reported, never
 smoothed. While the file is uploaded, every user of the group also sees the share of it
-that has reached the printer, as the daemon counts the bytes it has sent, so that the icon
+that has reached the printer, as the connector counts the bytes it has sent, so that the icon
 reads "Sending 40%"; before the upload begins and once it has ended there is no such figure,
 and nothing guesses how long the rest of the upload, or the print, will take before the
 printer itself says.
@@ -586,23 +586,23 @@ described under [Stop following](#stop-following).
 ### Cancelling
 
 A delivery job can be cancelled at any point before the printer is told to start it, and
-at no point after. Before the daemon has collected it, the cancel is immediate. Once the
-daemon holds it, the cancel is marked and the daemon learns of it at its next sync (within
+at no point after. Before the connector has collected it, the cancel is immediate. Once the
+connector holds it, the cancel is marked and the connector learns of it at its next sync (within
 a second), stops the fetch or the upload, removes a partly uploaded file from
 the printer, and confirms; only then is the delivery job reported as cancelled, because
 the progress report's contract says "cancelled" only after the work has stopped. The user
 sees that sending was cancelled, that nothing will print, and that the sliced plate is
 still there to send again.
 
-**A cancel always wins against a daemon that cannot be reached.** The daemon starts a
+**A cancel always wins against a connector that cannot be reached.** The connector starts a
 print only after asking the relay, and the relay says yes only to a delivery job that is
-not cancelled. So a daemon that has lost the relay cannot start the file, and learns of
-the cancel when it returns. A cancel the daemon never answers ends as cancelled 15
-minutes after the daemon collected the delivery job.
+not cancelled. So a connector that has lost the relay cannot start the file, and learns of
+the cancel when it returns. A cancel the connector never answers ends as cancelled 15
+minutes after the connector collected the delivery job.
 
 From the moment the relay says yes, a cancel is refused, and the refusal is exact about
-what is known. Until the daemon reports that the start command went, the user is told
-that the daemon may already have sent it: stop the print on the printer's screen if it
+what is known. Until the connector reports that the start command went, the user is told
+that the connector may already have sent it: stop the print on the printer's screen if it
 starts, otherwise wait for the delivery job to end before sending again. After that, the
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
@@ -613,9 +613,9 @@ where the person stopping it can see the printer.
 ### What the printer's status documents mean
 
 The printer reports its state in status documents, small messages it sends whenever
-something changes. The daemon reads four things in them: the printer's main state, a
+something changes. The connector reads four things in them: the printer's main state, a
 stage code, an error code, and the severity of each health message. One table in the
-daemon says what every known value means for a print, and sorts each into one of six
+connector says what every known value means for a print, and sorts each into one of six
 classes: going, waiting for a person, ended well, ended badly, no print, and
 unrecognised.
 
@@ -635,7 +635,7 @@ ever shows a figure that is missing.
 **Only evidence ends a delivery job; silence never does.** A delivery job reaches its end
 on the printer's own status document saying that the print ended (finished, failed,
 stopped, or idle with an error code), on two minutes of status documents showing the
-print no longer under way without a finish, on the daemon's word that it was never
+print no longer under way without a finish, on the connector's word that it was never
 started, or because the relay never gave permission to start before its deadline. A link
 or a printer that seems down and then recovers gives a stale progress report and a
 delivery job still in progress, which goes on from the first status document that comes
@@ -646,28 +646,28 @@ back. The single exception is in [Stop following](#stop-following).
 Starting a print is the one thing printer delivery does that cannot be undone, and the
 worst thing it could do is start one twice: a second start on top of a running print, or
 a print that begins hours later when nobody expects it. Everything that could cause that
-is ordinary: a daemon that restarts just after sending the start command, a relay that
+is ordinary: a connector that restarts just after sending the start command, a relay that
 restarts, a link that drops with the answer in flight, a printer that is slow to show the
 print, a user who presses Send again. The design is one set of rules for the moment of
 starting. All of it is built.
 
-**The start gate.** Before it sends the start command, the daemon asks the relay whether
+**The start gate.** Before it sends the start command, the connector asks the relay whether
 it may. The relay's answer, the start gate (below, the gate), is yes at most once
 for each delivery job, never for a cancelled one, and never after the deadline for
 reaching it (15 minutes from collection) has passed. The yes goes to one running copy of
-the daemon and to no other, so a second daemon with a copied settings file cannot also
+the connector and to no other, so a second connector with a copied settings file cannot also
 start the file. The yes is written to the delivery job's
 record in the state bucket before it is answered, so that it survives a restart of the
 front server; a store that does not take the write gives no yes.
 
 **A whole, fresh picture.** The printer may send only the fields that changed, so the
-daemon keeps a merged **picture** of the printer. A picture is whole once a status
-document carrying the main state has arrived since the daemon last connected to the
+connector keeps a merged **picture** of the printer. A picture is whole once a status
+document carrying the main state has arrived since the connector last connected to the
 printer, and fresh while the last status document is at most 15 seconds old. A picture
-that is not whole and fresh says nothing about whether a print is going on; the daemon
+that is not whole and fresh says nothing about whether a print is going on; the connector
 asks the printer for a complete status document every 10 seconds and waits.
 
-**Before the gate, the daemon waits; after it, it does not.** The daemon waits for a free
+**Before the gate, the connector waits; after it, it does not.** The connector waits for a free
 printer on a whole, fresh picture when the delivery job arrives and again after the
 upload. Both waits are before the gate, so a delivery job that is waiting can always be
 cancelled. Only then does it ask the gate. On a yes it looks once more, without waiting:
@@ -677,7 +677,7 @@ start command is never sent on an old or partial picture, on a picture that show
 going on, or twice: a start command that fails on its way is not sent again, and the
 printer's status documents decide what became of it.
 
-**After the start command, the printer is held.** The daemon sends that printer no other
+**After the start command, the printer is held.** The connector sends that printer no other
 start command until the evidence settles what became of the first:
 
 - the print is **seen going**: a whole, fresh picture names the file under a going or
@@ -688,21 +688,21 @@ start command until the evidence settles what became of the first:
   part may be printing;
 - or a proven end of that print (below).
 
-Only time during which the daemon actually watched the printer is counted. Time the
+Only time during which the connector actually watched the printer is counted. Time the
 printer was unreachable or quiet does not count, and neither does time nobody was
 looking. A printer slow to show the print gets, after one minute, the stage "start not
 shown yet". A delivery job that arrives while an earlier start still holds the printer
 waits for it, cancellable, for up to 10 minutes.
 
-**The start note makes the hold outlive the daemon.** Before it sends a start command the
-daemon writes the start note on its own disk (which printer, which delivery job, which
-file), and removes it when the evidence settles the hold; a daemon that starts and finds
+**The start note makes the hold outlive the connector.** Before it sends a start command the
+connector writes the start note on its own disk (which printer, which delivery job, which
+file), and removes it when the evidence settles the hold; a connector that starts and finds
 a note, even one it cannot read, holds the printer until the evidence settles it. A note
 that cannot be written means no start command, and the delivery job ends unstarted.
 
-**The relay makes the hold outlive the daemon's disk.** With every delivery job it hands
+**The relay makes the hold outlive the connector's disk.** With every delivery job it hands
 out, the relay names the last start it allowed for that printer and how long ago, and a
-daemon that has no note rebuilds the hold from that. A daemon that died between the
+connector that has no note rebuilds the hold from that. A connector that died between the
 gate's yes and the command cannot know whether the command went; it never claims that it
 did, and the user goes on being told that the command may have been sent.
 
@@ -711,7 +711,7 @@ a start command may, for a moment, still show the previous print's "finished" wi
 new file's name already on it. Taking that for the new print's end would report a print
 done that has not begun. So an end naming the file counts only when the print was seen
 going first; or when the command is at least two minutes old and the printer's main state
-was seen to change after it; or, for a daemon that could not watch continuously (it was
+was seen to change after it; or, for a connector that could not watch continuously (it was
 restarted, or lost the printer for two minutes), once the command is five minutes old.
 Otherwise it is treated as "not showing the print yet".
 
@@ -719,7 +719,7 @@ Otherwise it is treated as "not showing the print yet".
 printers, repeated sends and cancels that the tests can produce starts a file twice or
 starts one over a running print. The cost is that after anything uncertain the printer
 may be unavailable to PenguinSlicer for up to five minutes of watched time while the
-daemon waits for the evidence, and a user who sends during that time waits or is told why
+connector waits for the evidence, and a user who sends during that time waits or is told why
 not.
 
 ### Two limits that wait for the real printer
@@ -727,9 +727,9 @@ not.
 Both timed rules decide something the printer's status documents do not show, and each
 fails in one case that only the real H2S can rule in or out.
 
-1. **A daemon that could not watch may take a left-over end for this print's end.** If
+1. **A connector that could not watch may take a left-over end for this print's end.** If
    the printer keeps the previous print's "finished" under the new file's name for longer
-   than five minutes and only then starts the file, a daemon restarted just after the
+   than five minutes and only then starts the file, a connector restarted just after the
    start command reports the delivery job done for a print that has not begun, the
    printer counts as free, and a second send would send a second start command while the
    first is pending.
@@ -743,7 +743,7 @@ happen at these settings. Whether it does is to be learned at the session at the
 and what would replace the timed rules if it does not is under
 [The two timed limits on a start](#the-two-timed-limits-on-a-start).
 
-## When the daemon, the relay or the printer goes away
+## When the connector, the relay or the printer goes away
 
 The rule in every case: a print that has started goes on at the printer, which needs
 neither half; nothing is started that the user cannot see; and the user is told what is
@@ -754,25 +754,25 @@ job and the print go on, and any user of the group sees it on the printer-status
 A page that connects late, or comes back, gets the latest progress report at once and
 does not wait for the next change. Both are built.
 
-The table says what happens when the printer, the daemon or the link between them goes
+The table says what happens when the printer, the connector or the link between them goes
 away, before the start gate and after the start; the relay and the front server follow
 it.
 
 | What went away | Before the start gate | After the start |
 |---|---|---|
 | **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, the progress report is marked stale at once, its figures being from before, and two minutes of that end the delivery job saying the print is no longer under way |
-| **The daemon** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the daemon never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted daemon finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
-| **The link between them** | The same as the daemon going away: the daemon cannot start without the relay's yes | The same; whatever the daemon could not report it sends again until the relay has it |
+| **The connector** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the connector never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted connector finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
+| **The link between them** | The same as the connector going away: the connector cannot start without the relay's yes | The same; whatever the connector could not report it sends again until the relay has it |
 
-**The front server restarts.** Before the start gate, the daemon's next
+**The front server restarts.** Before the start gate, the connector's next
 sync is accepted and receives the delivery job from its record in the state bucket, and
-the daemon fetches the sliced file through the front server as before. After the start,
+the connector fetches the sliced file through the front server as before. After the start,
 the print goes on; the printer-status icon shows a grey dot and "…", and a print card
-that was showing keeps its last figures, until the daemon's next sync brings the status
-and the progress back, within 10 seconds plus the daemon's short random wait. If the
-restart fell between the gate's yes and the daemon's word that the command went, the
+that was showing keeps its last figures, until the connector's next sync brings the status
+and the progress back, within 10 seconds plus the connector's short random wait. If the
+restart fell between the gate's yes and the connector's word that the command went, the
 record still says the start was allowed, and it is never allowed again. A print whose
-start command the daemon had said was sent, and which the printer had not shown yet, is
+start command the connector had said was sent, and which the printer had not shown yet, is
 given the printer's five minutes to show it before the relay takes it as vanished, since
 the record cannot say whether the printer had shown it. Across such a restart the limits
 of 3 minutes to be collected and 15 minutes to the start gate run on, from the times in
@@ -785,42 +785,42 @@ That restart is the reason for the delivery job's record
 
 **A deploy** is a planned restart of the front server, and the project is deployed
 continuously, so it must interrupt no user. The relay, asked to stop, closes
-its progress streams and answers its held syncs with nothing, so that pages and daemons
-reconnect to the front server that replaces it. The daemon waits and tries again whenever
+its progress streams and answers its held syncs with nothing, so that pages and connectors
+reconnect to the front server that replaces it. The connector waits and tries again whenever
 the relay does not answer: its syncs for as long as it takes, the start gate and the fetch
-of the sliced file for up to ten minutes. An installed daemon may be much older than the
-relay, so a change to the relay may add to what it sends a daemon and may never remove or
-change what an installed daemon relies on. How an installed daemon is brought to a new
-version is still open to the owner; what is built is that each daemon's version is
-written in the log and shown in the printer details ([Daemon versions](#daemon-versions)).
+of the sliced file for up to ten minutes. An installed connector may be much older than the
+relay, so a change to the relay may add to what it sends a connector and may never remove or
+change what an installed connector relies on. How an installed connector is brought to a new
+version is still open to the owner; what is built is that each connector's version is
+written in the log and shown in the printer details ([Connector versions](#connector-versions)).
 
-Built, and tested in two ways. In printer delivery's own tests, with the daemon's real
+Built, and tested in two ways. In printer delivery's own tests, with the connector's real
 code, a restart of the front server is played by stopping the relay and making a new one
 on the same records, as a restart of the front server does: that is done before each of
-the forty-odd requests the daemon makes during one delivery job, from the moment it is
+the forty-odd requests the connector makes during one delivery job, from the moment it is
 sent, through the wait for the printer, the fetch, the upload and the start, to the end of
 the print; and again with the stopping relay answering one more request before its
 replacement takes over; and with a replacement that answers nothing for a minute and a
 half. Each time the print is started once and runs to its end, the delivery job ends as
 done with every moment in its record, and a page that was following it is told to
-reconnect and follows it again to its end. The same deploys are run again with a daemon
-that reads the relay's answers as the first daemons built did, ignoring every field
-added since, with the same result; that daemon also goes on working through a replacement
+reconnect and follows it again to its end. The same deploys are run again with a connector
+that reads the relay's answers as the first connectors built did, ignoring every field
+added since, with the same result; that connector also goes on working through a replacement
 of the relay's secret key for as long as the previous key is kept. In the joined suite, on
 one machine against the simulated printer, the real front server is stopped and started
-again while a print waits for its daemon, while it prints and after it has ended, and the
+again while a print waits for its connector, while it prints and after it has ended, and the
 print goes on each time. The faults on the link between
-the daemon and the relay (a timeout, a reset, a proxy's page, a duplicate, a broken
+the connector and the relay (a timeout, a reset, a proxy's page, a duplicate, a broken
 download and the rest) are run through the same relay, with deploys among them.
 
-**Stopping the daemon** on purpose ends its waits at once. A delivery job it was taking
+**Stopping the connector** on purpose ends its waits at once. A delivery job it was taking
 is left unstarted by that run, a partial upload is removed, and the next run takes the
 delivery job up from what the relay and the printer say.
 
 ### Stop following
 
 A delivery job past the start gate cannot be cancelled and cannot be ended by silence.
-If the daemon's computer dies during a ten-hour print, the delivery job would otherwise
+If the connector's computer dies during a ten-hour print, the delivery job would otherwise
 hold the printer in PenguinSlicer's eyes until someone revived that computer. **Stop
 following** is the way out: the sender of the print gives up a delivery job that nobody
 can hear.
@@ -834,12 +834,12 @@ can hear.
 - The delivery job ends as **stopped following**, never as failed, with one honest
   sentence: contact was lost after the print was handed over to be started; the print may
   be running, finished or never started; check the printer.
-- It frees the printer for the next send, once the daemon is back and the printer is
+- It frees the printer for the next send, once the connector is back and the printer is
   free.
 - It is refused while the printer still reports the print (only the printer can stop it),
-  while the printer answers but has not shown the print yet (the daemon is still watching
+  while the printer answers but has not shown the print yet (the connector is still watching
   for it), and before the gate (cancel instead).
-- It does not lift the daemon's hold on the printer. Within 30 seconds the daemon learns
+- It does not lift the connector's hold on the printer. Within 30 seconds the connector learns
   that the relay has let go and will take the next delivery job, but that delivery job
   still waits, cancellable, until the evidence settles the earlier start.
 - The relay does the same by itself after a day (24 hours) of unbroken staleness past
@@ -849,7 +849,7 @@ can hear.
   day again.
 
 So when the sender is away, a stale print holds the printer for the whole group until
-the daemon reports again or the relay gives the print up after its day without word.
+the connector reports again or the relay gives the print up after its day without word.
 That is the price of letting nobody but the sender declare a print lost.
 
 The relay reports these two endings apart from a failure at the printer, so that the
@@ -880,7 +880,7 @@ and can be tested with a store that is a plain folder or a fake.
 
 **The delivery job's record**, one for each delivery job, holds what must not be lost:
 
-- which group and which daemon it is for, and which sliced file it uses (which is how the
+- which group and which connector it is for, and which sliced file it uses (which is how the
   front server knows when a sliced file's last print ended);
 - who sent it (the user's Onshape display name) and a one-line description of the plate,
   such as "8 instances of Gusset Plate", since the file's generated name means nothing to
@@ -901,9 +901,9 @@ Each moment is written before the request that brought it is answered. The yes o
 start gate and a cancel are written before anything else happens, so that a store that
 cannot be written gives no yes and cancels nothing; a send whose record cannot be written
 sends nothing, and the page is told the server's store could not be reached. The moments
-a daemon's request brings (collected, the start command sent, the end of a print it
+a connector's request brings (collected, the start command sent, the end of a print it
 reports) and the end a Stop following makes are written before that request is answered:
-when the store refuses the write, the daemon is told the store is unavailable and asks
+when the store refuses the write, the connector is told the store is unavailable and asks
 again after its wait, and the page is told the store could not be reached and asks again
 quietly; the repeat writes the moment and is answered as the first would have been. A
 cancel's end follows its cancel mark, which is already written, so a restart ends the
@@ -923,10 +923,10 @@ once a cancel asked through the other one has been written.
 
 After a restart the relay reads a group's records the first time it needs them, and its
 own first round, within seconds of the start, reads every group's, so that a record past
-its day and a pairing whose daemon never collected its token are removed even in a group
+its day and a pairing whose connector never collected its token are removed even in a group
 nobody opens again; a round that cannot read the store tries again at the next. A
-delivery job that had not ended goes on: one still waiting is handed to the daemon at its
-next sync, one printing is followed again from the daemon's next report, and its progress
+delivery job that had not ended goes on: one still waiting is handed to the connector at its
+next sync, one printing is followed again from the connector's next report, and its progress
 reports go on counting from the last one written. A record written by a newer version, or
 one that cannot be read, is refused with a line in the log, and the request that needed
 it is answered as when the store cannot be reached, which the page tries again quietly.
@@ -967,20 +967,20 @@ printer-status icon can show how the last print ended to someone who comes back 
 later; the wizard shows the last print for 12 hours or until another plate is sent,
 which the day covers. The live figures of a print (percent, layer, minutes left) and the printer's
 status are not in the record: they stay in the relay's memory, change every few seconds,
-and are back within seconds of a restart from the daemon's next sync.
+and are back within seconds of a restart from the connector's next sync.
 
-**The paired-printer record**, one for each group, holds the id of the group's daemon,
-the printer's name as the daemon sent it, who paired it and when, which of the relay's
-secret keys signed the token the daemon is known to use (there are two, the current one
+**The paired-printer record**, one for each group, holds the id of the group's connector,
+the printer's name as the connector sent it, who paired it and when, which of the relay's
+secret keys signed the token the connector is known to use (there are two, the current one
 and the previous one: [Replacing the relay's secret key](#replacing-the-relays-secret-key);
-a daemon handed a new token is counted as using it only once it has sent a request with
+a connector handed a new token is counted as using it only once it has sent a request with
 it),
-the time of the daemon's last sync, written once when the daemon goes offline, and, from
-the moment a user types the pairing code until the daemon collects its token, a hash of
+the time of the connector's last sync, written once when the connector goes offline, and, from
+the moment a user types the pairing code until the connector collects its token, a hash of
 that code. It is kept until the group unpairs.
 
 **Pairing codes on offer** stay in the relay's memory only. A restart loses them, and
-each unpaired daemon offers again within half a minute; a user who types a code in that
+each unpaired connector offers again within half a minute; a user who types a code in that
 half minute is told, as for any wrong code, to try again in a moment.
 
 ### How long a printer has been silent
@@ -989,12 +989,12 @@ Built, and tested on fake clocks. The printer details say of an offline printer 
 must still be able to say so after a restart of the front server, when the relay's memory
 is empty. The rule has three parts.
 
-1. When a daemon goes offline (no sync for 2 minutes), the relay writes the time of that
-   daemon's last sync to the paired-printer record: one write at that moment, not one a
-   minute while the daemon is healthy, and no further write however long it stays off.
+1. When a connector goes offline (no sync for 2 minutes), the relay writes the time of that
+   connector's last sync to the paired-printer record: one write at that moment, not one a
+   minute while the connector is healthy, and no further write however long it stays off.
 2. A recorded time survives a restart of the front server and is used as it is: the
    wizard says how long the printer has not been heard from, counted from that time.
-3. After a restart of the front server, a paired daemon not heard from within 2 minutes
+3. After a restart of the front server, a paired connector not heard from within 2 minutes
    whose record holds no time (it was healthy, or silent for less than 2 minutes, when
    the front server restarted) is shown as silent "for at least" the time since the
    front server started, since nothing more exact is known.
@@ -1005,7 +1005,7 @@ still reads offline (the relay's memory knows the last sync), the failure goes t
 and the next round writes it again; after a restart before it was written, the printer
 is shown as silent "for at least" the time since the restart.
 
-The daemon's next sync clears the recorded time, so that the record never holds the time
+The connector's next sync clears the recorded time, so that the record never holds the time
 of an outage that is over, and a clearing the bucket refuses is tried again at each
 following sync. That is the recommendation of an item still open to the owner
 ([Clearing the recorded time of silence](#clearing-the-recorded-time-of-silence)).
@@ -1014,7 +1014,7 @@ following sync. That is the recommendation of an item still open to the owner
 
 The state bucket's copy of a sliced file is the only one. The front server
 stores it when the slice ends; on a send the relay records which sliced file the delivery
-job uses, and when the daemon fetches it the relay reads it from the store and passes it
+job uses, and when the connector fetches it the relay reads it from the store and passes it
 on. The relay keeps no copy of its own. A printer therefore only ever receives a file the
 slice service made.
 
@@ -1026,24 +1026,24 @@ record names the sliced file it used and says when the delivery job ended, which
 the front server knows when a sliced file's last print ended. A send whose sliced file
 has gone is answered that the sliced file has expired and that the plate must be sliced
 again. A sliced file is at most 50 MB: the slice service ends a slice whose file would
-be larger and the front server refuses to store one, so the relay and the daemon never
+be larger and the front server refuses to store one, so the relay and the connector never
 meet a larger file.
 
 **Built:** the relay reads the sliced file
-through the front server each time the daemon fetches it, keeps no copy and writes no
+through the front server each time the connector fetches it, keeps no copy and writes no
 file of its own, and never asks at the fetch how long the file is kept, so a plate sliced
-just under two hours before its send is still fetched after the daemon waited for the
+just under two hours before its send is still fetched after the connector waited for the
 printer. A fetch cut off part-way is fetched again from the start and the print goes on;
-a sliced file gone when the daemon fetches it ends the delivery job unstarted, saying the
-download failed. The daemon fetches the file from an unguessable address, which is its
+a sliced file gone when the connector fetches it ends the delivery job unstarted, saying the
+download failed. The connector fetches the file from an unguessable address, which is its
 whole authority for the fetch; that is the recommendation of an item still open to the
 owner
-([How the daemon's fetch of the sliced file is authorised](#how-the-daemons-fetch-of-the-sliced-file-is-authorised)).
+([How the connector's fetch of the sliced file is authorised](#how-the-connectors-fetch-of-the-sliced-file-is-authorised)).
 
-Built: the daemon checks the fetched file against the length and checksum sent
+Built: the connector checks the fetched file against the length and checksum sent
 with the delivery job, and fetches again from the start a file whose fetch was cut off or
 arrived damaged, up to three attempts. A fetch that gets no answer from the relay at all,
-as during a deploy of the front server, is not one of the three: the daemon waits and asks
+as during a deploy of the front server, is not one of the three: the connector waits and asks
 again for up to ten minutes, as it does for the start gate. A fetch the relay answers
 between two such outages shows it was back, so the next outage is given its own ten
 minutes; the three attempts still bound the whole. It uploads the file to the printer under its own
@@ -1051,7 +1051,7 @@ name with the delivery job's id added, which is how it recognises its print in t
 printer's status documents; the sliced file's contract guarantees that a sliced file's
 name can never be mistaken for one that already carries such an id.
 
-A file that was printed stays on the printer; nothing removes it. The daemon removes a
+A file that was printed stays on the printer; nothing removes it. The connector removes a
 file from the printer only when the upload failed or the print was not started. Whether
 it should also remove a printed file is still open to the owner, and waits for what the
 session at the H2S shows of the printer's storage
@@ -1067,15 +1067,15 @@ printer is a considered guess until the session at the H2S.
 
 | Figure | What it bounds | Where it comes from | How it is checked |
 |---|---|---|---|
-| Held wait, 55 seconds (built) | How long an idle daemon's sync goes unanswered; so about one request a minute for each idle daemon | Under Cloudflare's 125 seconds and Railway's five minutes for a request without data | A test on a fake clock: answered at 55 seconds with nothing, at once on a send |
-| Each second while taking a delivery job (built; without the held wait, at most once a second while progress moves) | How stale the Send step is, and how long a cancel takes to reach the daemon | The progress report's contract: at least every second while the fraction moves | A fake-clock test |
-| Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing daemon | The design | A fake-clock test |
-| Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle daemon | A fake-clock test |
-| Stale after more than 40 seconds (built) | How long a daemon that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
-| A pairing code offered every 30 seconds (built) | How long after a code is typed the daemon has its token, and how soon after a restart of the front server a code can be typed | A proposal | A fake-clock test |
-| About fifty idle daemons (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle daemons' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
+| Held wait, 55 seconds (built) | How long an idle connector's sync goes unanswered; so about one request a minute for each idle connector | Under Cloudflare's 125 seconds and Railway's five minutes for a request without data | A test on a fake clock: answered at 55 seconds with nothing, at once on a send |
+| Each second while taking a delivery job (built; without the held wait, at most once a second while progress moves) | How stale the Send step is, and how long a cancel takes to reach the connector | The progress report's contract: at least every second while the fraction moves | A fake-clock test |
+| Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing connector | The design | A fake-clock test |
+| Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
+| Stale after more than 40 seconds (built) | How long a connector that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
+| A pairing code offered every 30 seconds (built) | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | A proposal | A fake-clock test |
+| About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
-| Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard daemons press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
+| Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard connectors press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
 
 ### A delivery job
 
@@ -1084,7 +1084,7 @@ checked against the real printer.
 
 | Figure | What it bounds | Where it comes from |
 |---|---|---|
-| 3 minutes to be collected (built) | How long a send waits for a daemon before failing | A proposal |
+| 3 minutes to be collected (built) | How long a send waits for a connector before failing | A proposal |
 | 15 minutes from collection to the start gate (built) | How long a delivery job may hold the printer's one place without starting; also when an unanswered cancel takes effect | A proposal |
 | 10 minutes waiting for a free printer, and 10 for an unreachable start gate (built) | How long a delivery job waits, cancellable, before ending unstarted | A proposal |
 | A picture is fresh for 15 seconds, and the printer is asked for a complete status document every 10 (built) | How old the printer's last status document may be when a start is decided | A guess until the printer is timed |
@@ -1092,7 +1092,7 @@ checked against the real printer.
 | 5 minutes of watched time without the print (built) | When a start command is taken not to have worked, and when the printer is free for another | A guess until the printer is timed; must stay well above the printer's real time to show a print |
 | 2 minutes before an end can count for a print never seen going (built) | Protection against the previous print's end under the new name | A guess until the printer is timed |
 | 2 minutes of status documents with the print not under way (built) | When a print that disappeared ends the delivery job | A proposal |
-| 5 minutes of the same, for a print taken up from its record after a restart of the front server that the relay has not yet seen under way (built) | That a printer slow to show a print whose start command went just before the restart is not taken to have lost it | The daemon's 5 minutes for a printer to show a print |
+| 5 minutes of the same, for a print taken up from its record after a restart of the front server that the relay has not yet seen under way (built) | That a printer slow to show a print whose start command went just before the restart is not taken to have lost it | The connector's 5 minutes for a printer to show a print |
 | 60 seconds of a silent printer (built) | When a printing delivery job's progress report is marked stale for the printer's sake | A guess: whether a paused H2S keeps sending is not known |
 | A day (24 hours) of unbroken staleness (built) | The longest a delivery job nobody can hear is kept alive, and so the longest a stale print whose sender is away holds the printer | A proposal: longer than any print |
 | Three attempts each at the fetch and the upload (built) | How much a flaky link is tolerated before the delivery job fails | A proposal |
@@ -1108,11 +1108,11 @@ size is a measurement.
 | A delivery job's record, a day after it ends (built) | How long a returning user can learn how a print ended | The design; the wizard needs 12 hours |
 | A sliced file, two hours after its slice ended or after its last print ended, whichever is later (the front server's) | How long Send works for a sliced plate | The front server's rule |
 | A sliced file of at most 50 MB (the front server's) | The size of each fetch and upload | The front server's and the slice service's limit; under the 100 MB Cloudflare allows one request |
-| The time of a daemon's last sync, written once when the daemon goes offline and kept in the paired-printer record (built) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
+| The time of a connector's last sync, written once when the connector goes offline and kept in the paired-printer record (built) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
 | A pairing code, fifteen minutes, used once (built) | How long a code on a screen is worth anything | The design |
-| The previous secret key, one week (the procedure for replacing it) | How long a daemon may be off across a planned key replacement | The design |
+| The previous secret key, one week (the procedure for replacing it) | How long a connector may be off across a planned key replacement | The design |
 | 64 kilobytes (65,536 bytes) for any request the relay reads (built) | Memory a single request can take | A proposal |
-| Text from a daemon or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a daemon or a caller sends | A proposal |
+| Text from a connector or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a connector or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
 Not measured at all: how long a fetch through the hosted front server and an upload to
@@ -1125,8 +1125,8 @@ only through the caller's sign-in: every request of a user must carry the
 front server's sign-in cookie and a current group that the cookie lists. The front
 server answers a request that is not signed in itself, and the page then makes the
 sign-in without the user asking ([the front server's guide](../front/README.md)). A
-daemon's requests must carry the daemon's token, and outside development are refused
-unless they arrived over HTTPS. One request carries neither: an unpaired daemon's offer
+connector's requests must carry the connector's token, and outside development are refused
+unless they arrived over HTTPS. One request carries neither: an unpaired connector's offer
 of its pairing code.
 
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for
@@ -1143,83 +1143,83 @@ group's printer, so that a sliced file is never removed while a print of it is u
 The stand-in caller on one machine has one sliced file of one user, so it has nothing to
 refuse.
 
-**The daemon's token.** It is what makes a program the daemon of a group. It names the
-daemon id, the group and the pairing it was issued for (the moment the code was typed),
+**The connector's token.** It is what makes a program the connector of a group. It names the
+connector id, the group and the pairing it was issued for (the moment the code was typed),
 and is signed with the relay's secret key; the relay accepts it when the signature
-verifies and the group's paired-printer record names that daemon and that pairing. It has
-no end date and is revoked by unpairing: pairing the same daemon into the same group again
+verifies and the group's paired-printer record names that connector and that pairing. It has
+no end date and is revoked by unpairing: pairing the same connector into the same group again
 gives it a new token, and the old one never works again. A token issued before tokens
 named their pairing is accepted for the pairing the record holds and replaced at the
-daemon's next sync.
+connector's next sync.
 
-**A daemon belongs to one group at a time.** Everything the relay holds for a printer (the
-print it is about to hand out, the printer's status, the daemon's waiting request, its
-last sync, its limits) is kept for the group and the daemon together, so that nothing of
-one group's printer is ever reached from another group. A daemon id is chosen by the
-daemon and is not a secret: it is in the log, and the status command shows it. So an
-offer of a pairing code under the id of a daemon that a group has paired counts only when
-it comes from that daemon itself, proven by its token of that pairing; a stranger who
+**A connector belongs to one group at a time.** Everything the relay holds for a printer (the
+print it is about to hand out, the printer's status, the connector's waiting request, its
+last sync, its limits) is kept for the group and the connector together, so that nothing of
+one group's printer is ever reached from another group. A connector id is chosen by the
+connector and is not a secret: it is in the log, and the status command shows it. So an
+offer of a pairing code under the id of a connector that a group has paired counts only when
+it comes from that connector itself, proven by its token of that pairing; a stranger who
 offers a code of her own under that id and types it into her own group pairs nothing.
-That holds too for an offer she made before the group paired the daemon: a code ends
+That holds too for an offer she made before the group paired the connector: a code ends
 another group's pairing only when its offer was proven against that very pairing, so an
-offer left over from before it, or from an earlier pairing of the same daemon, is refused
-as a wrong code is. When a paired daemon is paired into a second group (its pair command run again with its
+offer left over from before it, or from an earlier pairing of the same connector, is refused
+as a wrong code is. When a paired connector is paired into a second group (its pair command run again with its
 option to start afresh, and the new code typed in the other group), the first group's
 pairing ends at that moment and its users see no printer paired, unless a print of the
 first group has not ended: then the code is refused as a wrong one would be, and the
-print goes on. Starting afresh keeps the daemon's former token beside its settings for
+print goes on. Starting afresh keeps the connector's former token beside its settings for
 this proof, until the new token arrives.
 
-**The relay's secret key** signs every daemon's token. It is one of the front server's
+**The relay's secret key** signs every connector's token. It is one of the front server's
 secrets, an environment setting that is in no file, bucket or log line. Whoever holds it
-can forge a daemon, and so can receive a group's sliced files and report anything about
+can forge a connector, and so can receive a group's sliced files and report anything about
 its printer; it cannot start a print by itself, because a print starts only from a send,
 which needs a sign-in.
 
-**Nothing read from the state bucket can start a print or pose as a daemon.** A
-paired-printer record holds only a hash of the pairing code, and only until the daemon
+**Nothing read from the state bucket can start a print or pose as a connector.** A
+paired-printer record holds only a hash of the pairing code, and only until the connector
 has its token. Writing to the state bucket is another matter: someone who could write to
 it could plant a delivery job's record, which is why only the front server's credential
 and the owner can.
 
-**What the relay treats as hostile.** Everything a daemon sends: the relay keeps only the
+**What the relay treats as hostile.** Everything a connector sends: the relay keeps only the
 fields it uses, cut to fixed lengths, with every control, format and direction character
 taken out of the texts a user reads (a line break or a right-to-left mark could rearrange
 the sentence around them), and accepts numbers only when plain and finite. An
-error code it does not know, from a newer daemon, is reported as a general failure with
+error code it does not know, from a newer connector, is reported as a general failure with
 the code kept for the log. Everything the printer sends reaches the user only through the
-daemon's table of known values.
+connector's table of known values.
 
 **No secret in a sentence or a log.** No error report, progress report or log line holds
 a pairing code, a token or the printer's access code. The log names a printer by its
-daemon's id, which opens nothing.
+connector's id, which opens nothing.
 
 ### Replacing the relay's secret key
 
 The relay accepts a token signed with either of two secret keys, the current
-one and the previous one, and answers a daemon whose token was signed with the previous
-key with a new token, which the daemon saves. The previous key is kept for one week, so
-a planned replacement interrupts nobody whose daemon syncs within that week, and a
-daemon switched off for the whole week must be paired again. In an emergency, when the
+one and the previous one, and answers a connector whose token was signed with the previous
+key with a new token, which the connector saves. The previous key is kept for one week, so
+a planned replacement interrupts nobody whose connector syncs within that week, and a
+connector switched off for the whole week must be paired again. In an emergency, when the
 key has leaked, it is replaced and not kept as the previous key, and every printer is
 paired again; that cost is accepted. The procedure is
 [the architecture](../docs/architecture.md#security)'s, under "Replacing a secret"; its
 steps for this key are written out in [the builder's document](README-details.md#replacing-the-relays-secret-key).
 
-Built, on both halves. The daemon is handed
+Built, on both halves. The connector is handed
 its new token in the answer to its next sync after the replacement, saves it to its
-settings file and uses it from then on; a daemon that cannot save it keeps the old one and
+settings file and uses it from then on; a connector that cannot save it keeps the old one and
 is handed the new one again at its next sync, so it never runs on a token it would not
-have after a restart. The printer's record moves to the new key only once the daemon uses
-its new token, so the relay's list of daemons still to be given one names exactly those
+have after a restart. The printer's record moves to the new key only once the connector uses
+its new token, so the relay's list of connectors still to be given one names exactly those
 that have not saved it, and the previous key could be removed as soon as that list is
 empty. Every use of the previous key writes a line in the log. After an emergency
-replacement each daemon says on its screen that it must be paired again: unpair the
-printer in PenguinSlicer, then type the new code the daemon shows.
+replacement each connector says on its screen that it must be paired again: unpair the
+printer in PenguinSlicer, then type the new code the connector shows.
 
 The relay gives the list to its caller, and a command of the front server prints it
 ([the front server's guide](../front/README.md#secrets)): run where the front server's settings
-are, it names each daemon still to be given a new token, with its group and printer, or
+are, it names each connector still to be given a new token, with its group and printer, or
 says that none is left and the previous key can be removed. It was built beside the front
 server's other work for this phase; whether the owner wants it otherwise is the owner's to
 say.
@@ -1249,17 +1249,17 @@ public and groups are read again daily
 
 Other risks accepted:
 
-- **The daemon does not check the printer's certificate.** The printer presents a
-  certificate of its own making, and the daemon accepts any. Someone already on the
+- **The connector does not check the printer's certificate.** The printer presents a
+  certificate of its own making, and the connector accepts any. Someone already on the
   printer's network could pose as the printer and collect a sliced file and the access
   code.
-- **A copy of the daemon's settings file is the daemon**, as far as the relay can tell.
+- **A copy of the connector's settings file is the connector**, as far as the relay can tell.
   The start gate still lets only one of the two start a given file.
-- **A daemon id known before its daemon is paired can be taken first.** A signed-in user
-  who knows the id of a daemon that no group has paired (a former user of its group, after
+- **A connector id known before its connector is paired can be taken first.** A signed-in user
+  who knows the id of a connector that no group has paired (a former user of its group, after
   an unpairing) can offer a code of her own under it, type it into her own group, and so
-  keep the real daemon from pairing until her group unpairs. She gains nothing of the
-  other group's: no print, no sliced file. The remedy is the daemon's to make a new id,
+  keep the real connector from pairing until her group unpairs. She gains nothing of the
+  other group's: no print, no sliced file. The remedy is the connector's to make a new id,
   which as built it does not do by itself.
 - **The stand-in caller signs everyone in.** The stand-in caller, with which printer
   delivery is tried alone on one machine, listens only on that machine, over plain HTTP,
@@ -1271,8 +1271,8 @@ Other risks accepted:
   address other than the machine's own, the front server still starts (a container whose
   ports only its owner's computer reaches is such a case), and says at once on its screen
   and in its log that anyone who can reach that address is signed in without a password and
-  can pair a printer and start a print, and that the daemons' requests then cross the
-  network unencrypted, a daemon's token and the sliced files with them. Anyone on a shared
+  can pair a printer and start a print, and that the connectors' requests then cross the
+  network unencrypted, a connector's token and the sliced files with them. Anyone on a shared
   network could then start a print. It is never to be done on a network other people use,
   and a hosted front server refuses the development identity outright
   ([the development identity](../front/README.md#the-development-identity)).
@@ -1280,11 +1280,11 @@ Other risks accepted:
 ### Limits on the rate of requests
 
 Requests are counted for whoever makes them: for the signed-in user on the
-pages' requests, and for the daemon on a daemon's requests, so that two users of a group,
-or two daemons, cannot use up each other's allowance. Wrong pairing codes are counted for
-each signed-in user. The offer of a pairing code, which has neither a user nor a daemon
+pages' requests, and for the connector on a connector's requests, so that two users of a group,
+or two connectors, cannot use up each other's allowance. Wrong pairing codes are counted for
+each signed-in user. The offer of a pairing code, which has neither a user nor a connector
 behind it, is limited to sixty a minute for the whole relay, which at one offer from
-each unpaired daemon every thirty seconds is room for thirty unpaired daemons offering
+each unpaired connector every thirty seconds is room for thirty unpaired connectors offering
 at once. Offers are also counted for the address they came from, so that one stranger
 cannot use up everyone's offers. As built, that address is the one the connection comes
 from; once the front server is hosted behind Cloudflare, it is to be the address
@@ -1295,31 +1295,31 @@ as the progress streams one user may hold, are in
 Built, with the recommended figures (below,
 [The rate limits](#the-rate-limits)), each a setting: for each user,
 120 requests a minute about the printer, 120 about their own print, 10 sends, cancels,
-stop-followings and unpairings, and 10 wrong pairing codes; for each daemon, 120 syncs and
+stop-followings and unpairings, and 10 wrong pairing codes; for each connector, 120 syncs and
 60 other requests a minute; for the offers of a pairing code, 10 a minute from one address
 and 60 for the whole relay. An offer is counted for its address first, and only one its
 address allows counts toward the sixty, so a stranger offering without pause from one
 address is stopped after ten and takes nothing from anyone else. Six addresses offering
-without pause, or thirty unpaired daemons offering at their own pace, do use up the sixty:
+without pause, or thirty unpaired connectors offering at their own pace, do use up the sixty:
 pairing then waits for the minute to pass, for everybody; that is accepted for now. A
 wrong code is counted before the answer, so that typings sent together cannot pass the
-user's ten. Of two daemons offering the same code, neither is paired. A user over a limit reads
+user's ten. Of two connectors offering the same code, neither is paired. A user over a limit reads
 what was limited and how long to wait ("Too many wrong codes. Wait a minute, then try
-again."); a daemon is told how long to wait. Each limit is tested to be reached for one
-user or daemon while another of the same group keeps its own, and to lift when its minute
+again."); a connector is told how long to wait. Each limit is tested to be reached for one
+user or connector while another of the same group keeps its own, and to lift when its minute
 has passed. Fetches of a sliced file are limited to 30 a minute for each address.
 
-## The log, and daemon telemetry
+## The log, and connector telemetry
 
-The owner runs this service alone and cannot look at a user's screen or at the daemon's
+The owner runs this service alone and cannot look at a user's screen or at the connector's
 computer, so a failed print must be diagnosable from the server.
 
-**Built.** The relay writes one line for every request from a page or a daemon, for every
+**Built.** The relay writes one line for every request from a page or a connector, for every
 refusal with its reason, for every change of a delivery job's state or stage, and for a
 print going quiet (the moment the page starts saying it has had no news from the printer)
 and for its word coming back, so that the change is readable from the log alone, even
-when the daemon's computer went to sleep and said nothing. The
-daemon writes its own log on its own
+when the connector's computer went to sleep and said nothing. The
+connector writes its own log on its own
 computer, in plain words and in PenguinSlicer's name: what it is doing, what it is
 waiting for, once when the printer stops answering and once when it answers again, and
 nothing that looks like an error unless something failed. The printer library's own alarming lines are
@@ -1327,7 +1327,7 @@ taken over and turned into one calm line each.
 
 The relay does not keep a log of its own. It hands its lines to the
 front server, which writes them with every other component's lines (its own, the slice
-service's, the daemons' telemetry and the reports from the browser) into one file each
+service's, the connectors' telemetry and the reports from the browser) into one file each
 minute in the **log bucket**, the object store that keeps log lines for ninety days.
 Every line carries the component that wrote it, so that printer delivery's lines can be
 picked out of the whole when reading. The rules for the whole service's log are
@@ -1341,43 +1341,43 @@ Built. The relay opens no file and prints
 nothing: every line goes to the front server, as names and values that the front server
 writes as one line each, with the time. Every error a user is shown is written with its
 code, the user key and the user's name, the group and the delivery job; every unexpected fault
-inside the relay with where in the code it happened; every daemon's request with the
-daemon, its group and the daemon's version; every line about a send with the user and the
-group. No line holds a pairing code, a token, the address a daemon fetches a file from
+inside the relay with where in the code it happened; every connector's request with the
+connector, its group and the connector's version; every line about a send with the user and the
+group. No line holds a pairing code, a token, the address a connector fetches a file from
 (not even the line of a request refused for its size or failed inside, which names the
 route with that address cut out), a
 secret key or a printer's access code: every test of the suite fails if a line the relay
-writes during it holds any of those that passed through the test. The daemon's lines on
+writes during it holds any of those that passed through the test. The connector's lines on
 its own screen are held to the same rule but for the pairing code, which the screen shows
 on purpose so that an administrator can type it. No line of either half, and no sentence
 a user or an administrator reads, says "student", "mentor" or "team"; a test reads every
-sentence of printer delivery's code, and every line a daemon prints in any test, for them.
+sentence of printer delivery's code, and every line a connector prints in any test, for them.
 
-**Daemon telemetry** is the other half, built on both halves. It is tested against
+**Connector telemetry** is the other half, built on both halves. It is tested against
 stand-ins for the printer library and the front server, and in the joined suite the real
-daemon, on one machine with the simulated printer, sends its reports through the real
-front server into the log folder; no daemon on another machine, and none beside a real
+connector, on one machine with the simulated printer, sends its reports through the real
+front server into the log folder; no connector on another machine, and none beside a real
 printer, has sent one yet.
 
-### Daemon telemetry
+### Connector telemetry
 
-**What it is for.** The daemon's own log is on a computer the owner cannot see, and the
-daemon runs on hardware nobody controls: a network set up wrongly, a computer that goes to
-sleep or is overloaded, a daemon timing out because its computer is slow. Daemon telemetry
-is the daemon telling the server, in short reports, what happened to it, so that an
+**What it is for.** The connector's own log is on a computer the owner cannot see, and the
+connector runs on hardware nobody controls: a network set up wrongly, a computer that goes to
+sleep or is overloaded, a connector timing out because its computer is slow. Connector telemetry
+is the connector telling the server, in short reports, what happened to it, so that an
 administrator's broken setup can be diagnosed from the server, without asking anyone to
 read a screen, for ninety days afterwards. It works the way the wizard's reports about
 itself work ([the wizard's guide](../wizard/README.md#what-the-wizard-reports-about-itself)):
-only named facts are kept, each report is small, and how many one daemon may send is
+only named facts are kept, each report is small, and how many one connector may send is
 limited.
 
-**What a daemon reports, and when.** From the moment it starts, the daemon notes a report
+**What a connector reports, and when.** From the moment it starts, the connector notes a report
 for each of these things as it happens, and sends what it has noted in a request of its
-own, beside the sync, so that a held wait never delays a report and a daemon not yet paired
+own, beside the sync, so that a held wait never delays a report and a connector not yet paired
 can send one too:
 
 - **Its start and its stop:** its version, the operating system and its version, the kind
-  of machine and the version of the language the daemon runs in; whether it is paired;
+  of machine and the version of the language the connector runs in; whether it is paired;
   whether its previous run ended cleanly or was cut off (a crash, a power cut, the window
   closed); and, when it stops, why.
 - **Connecting to the printer:** each attempt, with which attempt it is; a success, with how
@@ -1391,94 +1391,94 @@ can send one too:
   connection the upload went over (the plan names that version as one of the three things
   that can stop delivery at the printer outright); the answer of the start gate; the
   start command sent; the first status document after it, with how long it took to come and
-  whether it showed the print; and the delivery job's end as the daemon reported it. These are the timings the session at the H2S must measure, gathered from
+  whether it showed the print; and the delivery job's end as the connector reported it. These are the timings the session at the H2S must measure, gathered from
   every printer from then on.
 - **Its own health:** the relay out of reach, reported once it is back, with how long and
-  the last reason; the computer having slept, with for how long; the daemon running late,
+  the last reason; the computer having slept, with for how long; the connector running late,
   when a wait it asked for took far longer than asked, which is the sign of an overloaded or
   slow computer; and reports it had to drop.
-- **Errors and exceptions:** every error and every unexpected failure, with what the daemon
-  was doing at the time, the kind of failure, its message and where in the daemon's code it
+- **Errors and exceptions:** every error and every unexpected failure, with what the connector
+  was doing at the time, the kind of failure, its message and where in the connector's code it
   arose, and the delivery job it concerns.
 
-**What a report never holds.** The printer's access code, the daemon's token, a pairing
+**What a report never holds.** The printer's access code, the connector's token, a pairing
 code, the contents of any file (the sliced file, the settings file, the start note), the
-settings file's text, the daemon's environment, or a path on the daemon's computer, which
-could name the person who uses it. The daemon removes any of the three secrets from a
+settings file's text, the connector's environment, or a path on the connector's computer, which
+could name the person who uses it. The connector removes any of the three secrets from a
 message before it notes it, whatever the message is, and cuts every text to a fixed length.
 
-**What proves a report comes from a paired daemon.** The daemon's token, the same one its
-syncs carry. A report sent with a token that the relay accepts, and that names the daemon
-the group's paired-printer record names, is marked as the paired daemon's, with its group.
+**What proves a report comes from a paired connector.** The connector's token, the same one its
+syncs carry. A report sent with a token that the relay accepts, and that names the connector
+the group's paired-printer record names, is marked as the paired connector's, with its group.
 Without a token, which is the case before pairing and after an unpairing, when telemetry is
-most needed, the daemon still sends, and the relay keeps the reports marked as unproven:
-nothing shows which daemon sent them, so they are never put with a group, and they are
-counted against the address they came from, as an unpaired daemon's offers of a pairing
+most needed, the connector still sends, and the relay keeps the reports marked as unproven:
+nothing shows which connector sent them, so they are never put with a group, and they are
+counted against the address they came from, as an unpaired connector's offers of a pairing
 code are, and against a daily figure for the whole relay, so that a stranger can at worst
 add a limited number of marked lines to the log (the figures are below). A report without a
-token never changes what the relay takes from the paired daemon whose id it claims: the
+token never changes what the relay takes from the paired connector whose id it claims: the
 relay keeps the two apart.
 
-**Limits.** A daemon sends at most one request every ten seconds, of at most fifty reports
+**Limits.** A connector sends at most one request every ten seconds, of at most fifty reports
 and 32 kilobytes; a report is at most two kilobytes, a message in it at most 300 characters,
 the longer description of a failure at most 1,000 and an error's trace at most 2,000. When
-an error's report would be over two kilobytes, the daemon shortens its trace first, so that
-an error is never lost for its size. The relay lets a paired daemon make twelve requests a
-minute, twice what an honest one makes, so that a daemon keeping to its pace is never
-refused. A paired daemon may have 60 reports a minute kept and 5,000 a day; past the
-minute's figure the relay keeps the first sixty and the daemon sends the rest later, and
-past the day's the relay keeps nothing more from that daemon until the day is out, saying so
+an error's report would be over two kilobytes, the connector shortens its trace first, so that
+an error is never lost for its size. The relay lets a paired connector make twelve requests a
+minute, twice what an honest one makes, so that a connector keeping to its pace is never
+refused. A paired connector may have 60 reports a minute kept and 5,000 a day; past the
+minute's figure the relay keeps the first sixty and the connector sends the rest later, and
+past the day's the relay keeps nothing more from that connector until the day is out, saying so
 in one line. Requests without a token are taken at most 60 a minute from one address, twice
-what five unpaired daemons behind one school's address make, so that none of them is
+what five unpaired connectors behind one school's address make, so that none of them is
 refused while it keeps to its pace, and their reports kept at most
 30 a minute and 1,000 a day for each address, and, for the whole relay, 300 a minute and
 10,000 a day, past which the relay keeps no report without a token until the day is out.
 That last figure has a cost: a stranger sending from ten or more addresses can use up the
-whole relay's day, and then every honest daemon not yet paired has its reports dropped until
-the day ends (midnight in UTC). Paired daemons are not touched, and the relay's own lines
-about an unpaired daemon's offers of a pairing code are still written, so the trouble of a
-daemon that cannot pair is still visible, only with less detail. The cap is kept because it
-is what bounds what strangers can add to the log. An honest daemon is far inside these: a
+whole relay's day, and then every honest connector not yet paired has its reports dropped until
+the day ends (midnight in UTC). Paired connectors are not touched, and the relay's own lines
+about an unpaired connector's offers of a pairing code are still written, so the trouble of a
+connector that cannot pair is still visible, only with less detail. The cap is kept because it
+is what bounds what strangers can add to the log. An honest connector is far inside these: a
 delivery job makes about a dozen reports, and a printer that keeps refusing a connection
 makes at most one a few seconds.
 
 What the limits let into the log, at the most: the relay itself holds each report to two
-kilobytes as the log writes it, shortening its texts the way the daemon does, since a
-report without a token can come from anyone and the daemon's own care cannot be trusted. A
-line is then at most about two and three-quarter kilobytes, so a broken paired daemon can
+kilobytes as the log writes it, shortening its texts the way the connector does, since a
+report without a token can come from anyone and the connector's own care cannot be trusted. A
+line is then at most about two and three-quarter kilobytes, so a broken paired connector can
 add about 14 megabytes a day; one address without a token about 2.75 megabytes a day; and
 every report without a token together, from however many addresses, about 27.5 megabytes a
-day, which is the most a stranger can add, on top of every paired daemon's own share.
+day, which is the most a stranger can add, on top of every paired connector's own share.
 
-**While the relay cannot be reached,** the daemon keeps its reports in its memory, at most
+**While the relay cannot be reached,** the connector keeps its reports in its memory, at most
 500, and sends them once the relay answers, oldest first. Past 500 it drops the oldest and
 says how many it dropped, and when the first went, in a report that stands where the first
 dropped report stood, so that the next request begins with it and a reader of the log meets
-the gap before what follows it. They are not kept on the daemon's disk: a daemon that is stopped
+the gap before what follows it. They are not kept on the connector's disk: a connector that is stopped
 or crashes loses the reports it had not sent, and its next start reports that the previous
 run was cut off.
 
-**Where they end up, and how one daemon's story is read.** The relay hands each report it
+**Where they end up, and how one connector's story is read.** The relay hands each report it
 keeps to the front server, which writes it into the same file each minute as every other
-line of every component, marked as the daemon's, for the ninety days of the log bucket.
-Each line carries the daemon's id, and, when proven, its group; the relay's own lines about
-that daemon's syncs and delivery jobs carry the same id. So a person reading the log picks
-one daemon by its id, or one group, and reads, in order, what the daemon said happened on
-its computer beside what the relay saw of it: each line carries the daemon's own clock and
-the server's, and a number that rises with each report since the daemon last started and
+line of every component, marked as the connector's, for the ninety days of the log bucket.
+Each line carries the connector's id, and, when proven, its group; the relay's own lines about
+that connector's syncs and delivery jobs carry the same id. So a person reading the log picks
+one connector by its id, or one group, and reads, in order, what the connector said happened on
+its computer beside what the relay saw of it: each line carries the connector's own clock and
+the server's, and a number that rises with each report since the connector last started and
 gives the reports their order. The one exception is the report that says reports were
 dropped: it takes the number of the first report it counts, so that it stands where that
 report stood, and so it may carry a later time than the report after it.
 
-**Carrying it to another language.** The daemon is to be rewritten later as a single
+**Carrying it to another language.** The connector is to be rewritten later as a single
 program in Rust or Go. Telemetry is built so that the rewrite can keep it unchanged: it is
 one request of plain JSON over HTTPS, its reports are named facts of plain numbers, words
 and true-or-false, with nothing particular to Python, and the relay checks each report
 against its fixed list of events and fields, not against the program that sent it. What the
 rewrite must keep is the request and its answer, the list of events with their fields and
 their limits, the waiting when the relay says to wait, and the bounded memory of unsent
-reports. Printer delivery's tests include example requests that any daemon must be able to
-send, and the relay's answers to them, so that a daemon in another language is checked
+reports. Printer delivery's tests include example requests that any connector must be able to
+send, and the relay's answers to them, so that a connector in another language is checked
 against the same files.
 
 ## How it is tested
@@ -1491,8 +1491,8 @@ order.
 
 **What the fast suite proves.** It opens no network connection and uses no real time
 ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
-The relay and the daemon each take their clock, their waiting and their randomness from
-outside, so a test can make ten minutes pass in a line. The daemon's real code for
+The relay and the connector each take their clock, their waiting and their randomness from
+outside, so a test can make ten minutes pass in a line. The connector's real code for
 talking to the relay is run against the relay's real code inside one process, through a
 link that can be made to fail in every way a real one does: timeouts, late and duplicated
 answers, dropped connections, failed name lookups, errors from a hosting platform's own
@@ -1513,7 +1513,7 @@ every test and every fake wait has a hard limit.
 
 ### The simulated printer
 
-The simulated printer is a program that plays a Bambu H2S to the daemon over real network
+The simulated printer is a program that plays a Bambu H2S to the connector over real network
 connections on the same machine: the encrypted message channel on which the printer sends
 status documents and receives commands, and the encrypted file upload. It is scripted by
 scenario files, each a sequence of status documents: a whole print; uploads that are cut
@@ -1522,18 +1522,18 @@ instead; an error that ends a print; a pause, a resume and a stop at the printer
 error that appears and clears; filament running out; the cover opened; a printer that
 shows the print 90 seconds late; the previous print's end under the new file's name. It
 can also take an upload slowly, at a pace it is given, so that a person or a test on one
-machine sees the share of a plate sent rise as it would over a real network; and the daemon
+machine sees the share of a plate sent rise as it would over a real network; and the connector
 can be told to offer its pairing code more often than every thirty seconds, which the tests
 on one machine use so as not to wait half a minute at each pairing. Neither changes what a
-real printer or a daemon in use does.
+real printer or a connector in use does.
 
-**What it can prove.** That the real daemon, with the real printer library, works over
+**What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a
-deadlock in the daemon's handling of the library's log, or an upload that loses its end
+deadlock in the connector's handling of the library's log, or an upload that loses its end
 under the newer version of TLS; both are covered.
 
 **What it cannot prove.** Anything about the real printer. Every sequence it plays is
-invented. It shows that the daemon does the right thing if the H2S behaves as imagined,
+invented. It shows that the connector does the right thing if the H2S behaves as imagined,
 and nothing about whether it does.
 
 ### No test waits on the wall clock
@@ -1544,16 +1544,16 @@ fail on a loaded machine for no fault of the code.
 
 Code that runs on its own threads is tested on a fake clock made for threads. A thread
 that waits on it waits until the test moves the clock past its deadline, or until the
-event it waits on happens, so "the daemon is waiting for the printer, then it is told to
+event it waits on happens, so "the connector is waiting for the printer, then it is told to
 stop" is an order the test writes down, and the test checks that no time passed. The
 **together run** is printer delivery's own run of the whole of it in one program: the
 relay behind the stand-in caller, whose small web server listens on the machine's own
-address only (below, the loopback server), the daemon and a stand-in printer. It keeps
+address only (below, the loopback server), the connector and a stand-in printer. It keeps
 its real threads, and its clock moves only when every one of them is waiting on it,
 jumping to the next moment one of them is due; a thread busy talking over the network
 holds time still.
 
-Between the daemon and the simulated printer, every status document is sent when the test
+Between the connector and the simulated printer, every status document is sent when the test
 says, and the test waits for it to arrive. After the connection drops, the printer
 library reconnects only when the test lets it, so "the connection drops, five minutes
 pass, the library reconnects, the printer says nothing" is a sequence, not a race with
@@ -1569,7 +1569,7 @@ running that does so after the test has ended fails the next test, which names t
 that left it; after the last test, the end of the run fails instead. A test file that
 does so while the tests are being gathered, before any has run, fails the first test,
 which says so. One reading of the real clock is allowed, because it only labels
-something for a person to read and decides nothing: the time written on the daemon's note
+something for a person to read and decides nothing: the time written on the connector's note
 of a start command.
 
 Reading the time of day as a date and an hour cannot be caught as it happens, so the
@@ -1583,7 +1583,7 @@ limit on how long it may take, and what a thread does after the run's last check
 such limit in the suites is far above the time the event takes. The limits of the fakes
 and of the together run fail the test when they are reached, rather than letting it carry
 on as if the event had come: the fake printer library's held reconnect, the loopback
-server's and the daemon's stop at the end of the together run, and the simulated
+server's and the connector's stop at the end of the together run, and the simulated
 printer's stop each have a test that reaches the limit on purpose. A test's own limits
 are each followed by a check of what the event should have done, kept so by review. But a
 test that waited with one on an event that nothing ever sends would be waiting a number
@@ -1592,7 +1592,7 @@ check.
 
 The held wait, the rhythms, the records, the restarts of the front server and the key
 replacement are all built on these fakes, so that "a send arrives
-during a held wait" or "the front server restarts between the gate's yes and the daemon's
+during a held wait" or "the front server restarts between the gate's yes and the connector's
 report" is a sequence a test writes down, not a race it hopes to win.
 
 ### What only the session at the H2S can settle
@@ -1606,10 +1606,10 @@ and from Bambu's published tables: every sequence of status documents, the meani
 every error code, and every timing.
 
 The session at the H2S settles it, by recording what the printer really sends. Part of
-it, a print started by the daemon, needs a relay that the daemon's computer can reach:
-the hosted front server (the plan's phase 3), or a front server started by hand. No daemon
+it, a print started by the connector, needs a relay that the connector's computer can reach:
+the hosted front server (the plan's phase 3), or a front server started by hand. No connector
 has yet reached a relay on another computer. Until the hosted front server exists, the
-session runs the front server on the daemon's computer itself, reached by the daemon on that
+session runs the front server on the connector's computer itself, reached by the connector on that
 computer's own address, so that nobody else on the printer's network can reach it, or on
 another computer reached through a tunnel to its own address. A front server listening on
 the printer's network needs no tunnel, but on one machine it signs in whoever opens its
@@ -1637,20 +1637,20 @@ depends on it:
   its screen, and the sentence after a failed or stopped print must say so.
 - **What an idle H2S reports**, and any main state the table does not list, which as built
   refuses every send until the value is added.
-- **Whether the upload and the removal of a file behave as the daemon assumes**, since
+- **Whether the upload and the removal of a file behave as the connector assumes**, since
   an upload is judged by what the printer lists afterwards: the format of the printer's
   file listing, and the version of the secure connection the upload goes over, either of
-  which can stop delivery outright. The daemon reports that version for every upload, so
+  which can stop delivery outright. The connector reports that version for every upload, so
   the session's log holds it, and every printer's log after it.
-- **What the printer and the daemon do when the network is cut** between the upload and
+- **What the printer and the connector do when the network is cut** between the upload and
   the start, and when the printer is switched off during a print and on again: whether
   the rules of [How a start is decided](#how-a-start-is-decided-so-that-a-print-is-never-started-twice)
   hold against the real printer.
 - **The printer's required mode**: whether the H2S in fact refuses a start from the
-  daemon unless it is in LAN-only mode with Developer Mode on, as the daemon as built
+  connector unless it is in LAN-only mode with Developer Mode on, as the connector as built
   tells the administrator, and what the printer no longer does in that mode
   ([The printer's required mode](#the-printers-required-mode)).
-- **The daemon on Windows**, the likely system of the daemon's computer, where it has
+- **The connector on Windows**, the likely system of the connector's computer, where it has
   never run: installing, pairing, running, finding the printer through the firewall.
 
 The recordings then replace the invented scenarios, and the simulated printer starts to
@@ -1658,10 +1658,10 @@ prove something about the real one.
 
 ## What is built and what is not
 
-**Built and tested, on the main branch.** The relay and the daemon; delivery jobs with
+**Built and tested, on the main branch.** The relay and the connector; delivery jobs with
 progress reports through the delivery and the whole print; cancelling up to the start
 gate; the start gate, the hold, the start note and the rule that an end counts only if it
-is the end of this print; stop following; restarts of the daemon and of the front server;
+is the end of this print; stop following; restarts of the connector and of the front server;
 every error report; the simulated printer and its scenarios, with a whole delivery against
 it from the pairing to a finished print; the upstream check and the command that takes a
 new version of the printer library; every test on fake clocks and fakes that put the
@@ -1674,45 +1674,45 @@ runs in its own process, with its records in the store the front server gives it
 ([Records in a store the front server supplies](#records-in-a-store-the-front-server-supplies)),
 and an answer for each of the page's printer requests in the page's contract's shapes.
 With it, on both halves: pairing with a code typed once into the printer details, the
-daemon id kept for good, the printer's name and model sent with the code, a new code
+connector id kept for good, the printer's name and model sent with the code, a new code
 every fifteen minutes counted by both halves, the paired-printer record, a pairing whose
-daemon never collects its token undone after fifteen minutes, and the pair command that
-changes nothing on a paired daemon unless asked to start afresh; unpairing, refused while
-a print is followed, and the daemon refused after it, saying so on its screen and sending
-nothing more; a daemon off for any time reconnecting with its saved token; the held wait
+connector never collects its token undone after fifteen minutes, and the pair command that
+changes nothing on a paired connector unless asked to start afresh; unpairing, refused while
+a print is followed, and the connector refused after it, saying so on its screen and sending
+nothing more; a connector off for any time reconnecting with its saved token; the held wait
 and the three rhythms, with the random wait after a deploy
 ([The rhythms](#the-rhythms)); a print gone quiet after 40 seconds;
-and how long a printer has been silent, written once into its record when the daemon goes
+and how long a printer has been silent, written once into its record when the connector goes
 offline and cleared at its next sync
 ([How long a printer has been silent](#how-long-a-printer-has-been-silent)). And the
 relay's half of: the delivery job's record with the start gate's answer in it, read back
-after a restart; the sliced file read through the front server at the daemon's fetch,
+after a restart; the sliced file read through the front server at the connector's fetch,
 with no copy of the relay's own ([The sliced file](#the-sliced-file)); Stop following
 accepted from the sender only; the sender, the plate's description, the end time and the
 failed layer; a page finding its user's delivery job. And, on both halves: the
-replacement of the relay's secret key, a daemon on the previous key given a new token that
+replacement of the relay's secret key, a connector on the previous key given a new token that
 it saves, with a line in the log at each use of the previous key
 ([Replacing the relay's secret key](#replacing-the-relays-secret-key)); limits counted for
-each user and each daemon, and an offer for its address before the whole relay
+each user and each connector, and an offer for its address before the whole relay
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)); a deploy at any moment
-of a delivery job leaving the print whole, the daemon waiting for a relay that does not
-answer, its fetch included; each daemon's version in the log and the printer details, and
-the refusal of daemons below a stated version, set to refuse none
-([Daemon versions](#daemon-versions)); its lines handed to the front server's log,
+of a delivery job leaving the print whole, the connector waiting for a relay that does not
+answer, its fetch included; each connector's version in the log and the printer details, and
+the refusal of connectors below a stated version, set to refuse none
+([Connector versions](#connector-versions)); its lines handed to the front server's log,
 with no secret in any of them
-([The log, and daemon telemetry](#the-log-and-daemon-telemetry)); daemon telemetry, each
-daemon's short reports about itself proven by its token, kept within their limits and
-written in the log as the daemon's ([Daemon telemetry](#daemon-telemetry)); and every
+([The log, and connector telemetry](#the-log-and-connector-telemetry)); connector telemetry, each
+connector's short reports about itself proven by its token, kept within their limits and
+written in the log as the connector's ([Connector telemetry](#connector-telemetry)); and every
 sentence, name and line of printer delivery said without the old words for users, the
 computer next to the printer named "the computer beside the printer" in what a user reads.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
-real daemon and the simulated printer, each by its own command, and drives them over HTTP
-and with the real wizard in a browser: pairing from the code the daemon shows, a plate
+real connector and the simulated printer, each by its own command, and drives them over HTTP
+and with the real wizard in a browser: pairing from the code the connector shows, a plate
 sliced, sent and followed to a finished print, the refusals, cancels in time and too late,
-a print gone quiet and stopped following, unpairing, a daemon switched off and on again,
-the daemon's reports about itself in the log, restarts of the front server during a
+a print gone quiet and stopped following, unpairing, a connector switched off and on again,
+the connector's reports about itself in the log, restarts of the front server during a
 delivery job, and a replacement of the relay's secret key. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
@@ -1722,14 +1722,14 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 - The session at the H2S, and recordings in place of invented scenarios.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
-daemon on another computer, and so held through Cloudflare and Railway: nothing is hosted
+connector on another computer, and so held through Cloudflare and Railway: nothing is hosted
 yet, and the hosted front server's memory with fifty held syncs is unmeasured. A report of
-daemon telemetry sent from another computer, or about a real printer's connection: the
-joined suite's daemon sends its reports from the same machine, about the simulated
+connector telemetry sent from another computer, or about a real printer's connection: the
+joined suite's connector sends its reports from the same machine, about the simulated
 printer.
 
 **Not handled, by design.** Stopping or pausing a running print. More than one printer
-for a group. A queue of prints. Checking the printer's certificate. Starting the daemon
+for a group. A queue of prints. Checking the printer's certificate. Starting the connector
 at boot.
 
 ## What is undecided or unmeasured
@@ -1749,22 +1749,22 @@ and a ruling against it changes the contract with it.
 #### Clearing the recorded time of silence
 
 The rule for [how long a printer has been silent](#how-long-a-printer-has-been-silent)
-records the time of a daemon's last sync when the daemon goes offline. To be decided:
-whether the relay clears that time when the daemon syncs again. It matters because a
+records the time of a connector's last sync when the connector goes offline. To be decided:
+whether the relay clears that time when the connector syncs again. It matters because a
 time left in the record after the outage is over can be shown wrongly: if the front
-server restarts and that daemon then goes silent for good, the wizard would say "Not
-heard from for 3 weeks" of a daemon heard a minute before the restart.
+server restarts and that connector then goes silent for good, the wizard would say "Not
+heard from for 3 weeks" of a connector heard a minute before the restart.
 
-- **Clear it when the daemon returns.** A second write to the state bucket for each
-  outage; a daemon on a computer that sleeps every night costs two writes a day. A
+- **Clear it when the connector returns.** A second write to the state bucket for each
+  outage; a connector on a computer that sleeps every night costs two writes a day. A
   clearing write that fails leaves the old time behind, so it is tried again on the
-  daemon's following syncs until it succeeds.
+  connector's following syncs until it succeeds.
 - **Never clear it, and trust a recorded time only if the relay wrote it since it
   started.** No second write. After a restart every silent printer reads "for at least"
   the time since the restart, so the exact "Not heard from for 3 weeks" is lost at every
   deploy, which defeats the purpose of recording it.
 
-Recommendation: clear on the daemon's return, and try a failed clearing again on the
+Recommendation: clear on the connector's return, and try a failed clearing again on the
 following syncs. The writes are few and tiny, and the sentence a user reads is then
 right in every case but a restart inside the seconds of a failing write. What is built is
 that recommendation.
@@ -1778,12 +1778,12 @@ matters because a second page or an old page can ask for what the wizard withhol
 
 - **The relay refuses to unpair while a delivery job of that group has not ended.** A
   user who gets past the wizard is told that the printer is printing and to unpair when
-  the print has ended. The cost: a group whose daemon's computer died during a print
+  the print has ended. The cost: a group whose connector's computer died during a print
   cannot unpair until the sender of the print has used
   [Stop following](#stop-following), or until the relay gives the print up after a day.
 - **The relay allows it and ends the delivery job** as failed, saying that the printer
   was unpaired and the print may still be running. The print goes on at the printer
-  with nobody following it, and the daemon, refused at its next sync, cannot report its
+  with nobody following it, and the connector, refused at its next sync, cannot report its
   end.
 - **The relay allows it only before the start gate**, cancelling the delivery job, and
   refuses after.
@@ -1798,65 +1798,65 @@ Three cases of pairing again are to be decided. Each is described as a user woul
 it, and each matters because it can take a working printer away from its group without
 anyone meaning to.
 
-1. **A group that has a paired-printer record types a second code.** A daemon is
+1. **A group that has a paired-printer record types a second code.** A connector is
    offering the code, perhaps a new computer beside the same printer, perhaps a second
-   printer. Replacing the record silently unpairs the first daemon, which then says on
+   printer. Replacing the record silently unpairs the first connector, which then says on
    its screen that it has been unpaired; if a print was being followed, the case above
    arises. Refusing tells the user that the group already has a printer and to unpair it
-   first; it costs two steps for a group moving its daemon to a new computer, and makes
+   first; it costs two steps for a group moving its connector to a new computer, and makes
    the change deliberate. Recommendation: refuse, with that sentence.
-2. **The pair command is run again on a paired daemon.** The code is dead once used, so
-   running pair again must make a new code, and the daemon would give up a token that still works for
+2. **The pair command is run again on a paired connector.** The code is dead once used, so
+   running pair again must make a new code, and the connector would give up a token that still works for
    a pairing nobody may complete, taking a working printer offline. The options: pair
-   says that the daemon is already paired and changes nothing unless told to start
-   afresh; or pair always starts afresh, and the old record names a daemon that no
+   says that the connector is already paired and changes nothing unless told to start
+   afresh; or pair always starts afresh, and the old record names a connector that no
    longer answers until the new code is typed (which then meets case 1). Whether a fresh
-   start keeps the daemon id is part of the choice: keeping it lets the relay see the
+   start keeps the connector id is part of the choice: keeping it lets the relay see the
    same computer pairing again. Recommendation: pair says it is already paired and
-   stops; starting afresh is asked for in words, keeps the daemon id, and the user
+   stops; starting afresh is asked for in words, keeps the connector id, and the user
    unpairs in PenguinSlicer first.
-3. **A record whose daemon never collects its token.** A user types the code and the
-   daemon's computer is switched off, or loses its network, before its next offer. The
-   record names a daemon nobody hears: the group shows a printer that is offline, Send
+3. **A record whose connector never collects its token.** A user types the code and the
+   connector's computer is switched off, or loses its network, before its next offer. The
+   record names a connector nobody hears: the group shows a printer that is offline, Send
    is disabled, and the hash of the code stays in the record. The pairing code expires
-   on the daemon after fifteen minutes, so a daemon that returns later offers a new code
+   on the connector after fifteen minutes, so a connector that returns later offers a new code
    and can never collect the token. The options: leave the record until a user unpairs
    it (the user sees "Offline" with no reason and must know to unpair and pair again);
    or remove a record whose token was not collected within the code's fifteen minutes,
    so that the group reads "No printer" again and the pairing form returns to the
    printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that the daemon has not finished pairing, in the wizard's own
-   words for the daemon ("the PenguinSlicer program on the computer beside the
+   wizard say until then that the connector has not finished pairing, in the wizard's own
+   words for the connector ("the PenguinSlicer program on the computer beside the
    printer").
 
 What is built is the recommendation of each case: the relay refuses a second code with
-that sentence; pair says the daemon is already paired and changes nothing unless asked to
-start afresh, which keeps the daemon id; and a record whose token is not collected within
+that sentence; pair says the connector is already paired and changes nothing unless asked to
+start afresh, which keeps the connector id; and a record whose token is not collected within
 the fifteen minutes is removed.
 
-#### A daemon paired into a second group
+#### A connector paired into a second group
 
-To be decided: what becomes of a group's pairing when its daemon is paired into another
-group. Someone runs the pair command with its option to start afresh on a daemon one group
+To be decided: what becomes of a group's pairing when its connector is paired into another
+group. Someone runs the pair command with its option to start afresh on a connector one group
 has paired, without unpairing it first, and a user of another group types the new code.
-It matters because it can take a working printer away from its group. A daemon belongs
+It matters because it can take a working printer away from its group. A connector belongs
 to one group at a time ([Security](#security)), so one of the two pairings must go.
 
 - **The first pairing ends at that moment.** Its record is removed and its users see "No
-  printer"; the daemon then works for the second group. The cost: a group can lose its
-  printer to whoever stands at the daemon's computer, who could as well unplug it.
+  printer"; the connector then works for the second group. The cost: a group can lose its
+  printer to whoever stands at the connector's computer, who could as well unplug it.
 - **The typing is refused until the first group unpairs.** The cost: a group handing its
   printer to another group needs a user of the first group, and the user typing is told
   only that no computer is showing that code, since the relay may not say which group
   has the printer.
 
-Either way a print of the first group that has not ended keeps the daemon where it is.
+Either way a print of the first group that has not ended keeps the connector where it is.
 Recommendation, and what is built: the first pairing ends, except while a print of the
 first group has not ended, when the code is refused as a wrong one would be.
 
 #### Printed files left on the printer
 
-To be decided: whether the daemon removes a printed file from the printer. As built it
+To be decided: whether the connector removes a printed file from the printer. As built it
 removes a file only when its upload failed or its print was not started. A file that was
 printed is never removed, so sliced files, 0.08 to 14.1 MB each on the plates measured
 and up to 50 MB, gather on the printer's storage, against the plan's standing
@@ -1867,16 +1867,16 @@ removed while or just after it prints.
 - **Leave them.** Nothing to build. One day an upload fails, and the user is told the
   upload failed with no hint that the printer is full; someone clears files at the
   printer's screen.
-- **The daemon removes its own file when the print ends**, well or badly. It recognises
+- **The connector removes its own file when the print ends**, well or badly. It recognises
   its files by the delivery job's id in the name and touches no other. The cost is one
-  more exchange with the printer and its failure cases; a print whose end the daemon
+  more exchange with the printer and its failure cases; a print whose end the connector
   never saw leaves its file. A person can no longer print the same file again from the
   printer's screen.
-- **The daemon removes its older files before each upload**, keeping the last one or
+- **The connector removes its older files before each upload**, keeping the last one or
   few. Reprinting at the screen still works for the latest; the storage stays bounded.
 
 Recommendation: remove the file when the print ends, and before each upload remove any
-of the daemon's own files left by a print whose end was not seen; decide after the
+of the connector's own files left by a print whose end was not seen; decide after the
 session at the H2S has shown what a removal does there. Whatever is chosen, a failed
 upload to a full printer should say that the printer's storage may be full.
 
@@ -1884,57 +1884,57 @@ What is built is the first option, leave them, since the choice waits for the se
 the H2S: no printed file is removed, and a failed upload does not yet say that the
 printer's storage may be full.
 
-#### Daemon versions
+#### Connector versions
 
-An installed daemon may be much older than the relay, and the design's only rule is that
-the relay may add to what it sends a daemon and never remove or change what an installed
-daemon relies on. To be decided: how an installed daemon is brought to a new version,
-whether the relay can tell which version a daemon runs, and what the relay does about a
-daemon too old to be safe. It matters because a fault found in the daemon stays on
-every computer it was installed on. Known: the daemon sends its name and version with
+An installed connector may be much older than the relay, and the design's only rule is that
+the relay may add to what it sends a connector and never remove or change what an installed
+connector relies on. To be decided: how an installed connector is brought to a new version,
+whether the relay can tell which version a connector runs, and what the relay does about a
+connector too old to be safe. It matters because a fault found in the connector stays on
+every computer it was installed on. Known: the connector sends its name and version with
 every request; installing a new version is the
 administrator installing again from a terminal
-([What the administrator does, once](#what-the-administrator-does-once)); the daemon is
+([What the administrator does, once](#what-the-administrator-does-once)); the connector is
 to be rewritten later as a single executable, which changes how it is installed.
 
-- **Nothing more.** Every fix to the daemon reaches a printer only when its
+- **Nothing more.** Every fix to the connector reaches a printer only when its
   administrator happens to install again, and the owner cannot see who has not.
-- **The relay records each daemon's version** in its log and in the printer's status,
-  and the wizard's printer details tell the group when its daemon is older than the
-  current one, with how to install the new one. One field and one sentence; no daemon
+- **The relay records each connector's version** in its log and in the printer's status,
+  and the wizard's printer details tell the group when its connector is older than the
+  current one, with how to install the new one. One field and one sentence; no connector
   is refused.
-- **The relay also refuses a daemon below a stated version**, with a line on the
-  daemon's screen saying to install the new one. This is the only way to withdraw a
-  daemon with a dangerous fault, and it takes a group's printer offline until someone
+- **The relay also refuses a connector below a stated version**, with a line on the
+  connector's screen saying to install the new one. This is the only way to withdraw a
+  connector with a dangerous fault, and it takes a group's printer offline until someone
   acts.
-- **The daemon updates itself.** No person involved; it means a program on a stranger's
+- **The connector updates itself.** No person involved; it means a program on a stranger's
   computer that fetches and runs new code, which is a security design of its own.
 
 Recommendation: record and show the version, keep the refusal as a rule that is built
 but set to refuse nothing, and leave self-updating to the design of the single
 executable.
 
-What is built is that recommendation: the relay writes each daemon's version on the lines
+What is built is that recommendation: the relay writes each connector's version on the lines
 of its requests and gives it, with whether it is older than the current one (1.1.0), in
-the printer details. The refusal is a setting, empty, which refuses no daemon; set to a
-version, it refuses every request of a daemon below it but the fetch of a file already
-sent to it (that address is its own authority, and a daemon refused at its next request is
-sent nothing more), and a daemon of version 1.1.0 says on its screen to install the new
+the printer details. The refusal is a setting, empty, which refuses no connector; set to a
+version, it refuses every request of a connector below it but the fetch of a file already
+sent to it (that address is its own authority, and a connector refused at its next request is
+sent nothing more), and a connector of version 1.1.0 says on its screen to install the new
 version and keeps trying, so that it goes on the moment the setting is lowered or the new
-version is installed; a daemon of version 1.0.0 reads the refusal as a plain failure and
-keeps trying the same way. A daemon whose version cannot be read is never refused.
+version is installed; a connector of version 1.0.0 reads the refusal as a plain failure and
+keeps trying the same way. A connector whose version cannot be read is never refused.
 
 #### Which printers are supported
 
 To be decided: whether any Bambu Lab printer other than the H2S is supported. It matters
 because a group with another model will try to pair it. Everything known is one H2S.
-The printer library is written for Bambu's printers in general, the daemon's table of
+The printer library is written for Bambu's printers in general, the connector's table of
 status values is written from Bambu's published tables and one recorded status document
 of the H2S, and the plate's size and the profiles come from the configuration and not
 from printer delivery. So another Bambu model may work, and nothing shows that it does.
 The options: say that
 only the H2S is supported and have the pair command warn when it meets another model
-(the daemon learns the model from the printer when pairing); or pair with any Bambu
+(the connector learns the model from the printer when pairing); or pair with any Bambu
 printer and treat what goes wrong as findings. A user of an unsupported printer would
 see sends refused because its state is not understood, or prints reported wrongly.
 Recommendation: support the H2S only until the session at the H2S is done, and have the
@@ -1950,12 +1950,12 @@ always with the simulated printer.
 The design says for whom requests are counted
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)) and gives one
 figure, sixty offers of a pairing code a minute for the whole relay. To be decided: the
-figures for a user, for a daemon and for wrong pairing codes. They matter in two
-directions: too loose, and one broken page or daemon can load the front server or guess
+figures for a user, for a connector and for wrong pairing codes. They matter in two
+directions: too loose, and one broken page or connector can load the front server or guess
 at pairing codes; too tight, and a user doing nothing wrong is told to wait.
 
 Recommendation: 120 requests about the printer and 10 sends, cancels or stop-followings
-a minute for each user, and 120 syncs and 60 other requests a minute for each daemon. A daemon taking a delivery job syncs sixty times a minute, so 120
+a minute for each user, and 120 syncs and 60 other requests a minute for each connector. A connector taking a delivery job syncs sixty times a minute, so 120
 leaves a factor of two. For wrong pairing codes, ten a minute for each user: with forty
 random bits and a code that lasts fifteen minutes, that is 150 guesses at a code, which
 leaves guessing hopeless, and a stricter limit costs a user who mistypes. The sentence a
@@ -1992,16 +1992,16 @@ Recommendation: answer the repeat with the delivery job already under way.
 relies on it, since it requires that every request can safely be sent twice. What is
 built is that recommendation.
 
-#### How the daemon's fetch of the sliced file is authorised
+#### How the connector's fetch of the sliced file is authorised
 
-The daemon fetches the file from an unguessable address that is its whole authority,
+The connector fetches the file from an unguessable address that is its whole authority,
 with no token, and fetches are counted for each network address. To be decided: whether,
-now that the relay reads the file from the store, the fetch also requires the daemon's
+now that the relay reads the file from the store, the fetch also requires the connector's
 token. It matters because the fetch is the one request that
 hands out a group's sliced file.
 
 - **Require the token.** Stricter; it costs a change to an exchange that installed
-  daemons already use.
+  connectors already use.
 - **Keep the unguessable address.** Simpler; whoever learned such an address would get
   one group's sliced file and nothing else.
 
@@ -2069,14 +2069,14 @@ measurement shows the H2S slow or keeping an old end.
 
 #### The printer's required mode
 
-To be learned: whether the H2S in fact refuses a start from the daemon unless it is in
-LAN-only mode with Developer Mode on, as the daemon as built tells the administrator,
+To be learned: whether the H2S in fact refuses a start from the connector unless it is in
+LAN-only mode with Developer Mode on, as the connector as built tells the administrator,
 and what the printer no longer does in that mode. The first is tried at the session at
 the H2S; the second is read from Bambu's documentation for the H2S. Why it matters: a
 group may be giving up something it uses (Bambu's own services are the likely case) for
 PenguinSlicer, and should be told before pairing. The decision that depends on it:
 whether the requirement stays. If the cost to a group is high, the alternative is a
-daemon that prints through Bambu's own services, which is a different design.
+connector that prints through Bambu's own services, which is a different design.
 Recommendation: keep the requirement, state its cost in this guide and in the page on
 how to pair a printer once it is known, and treat the requirement as unconfirmed until
 the session at the H2S.
@@ -2107,21 +2107,21 @@ printer. The decision that depends on it is each figure: too short, and good pri
 reported as not started or as stale; too long, and the printer is unavailable for
 longer after anything uncertain.
 
-#### Whether Cloudflare challenges a daemon
+#### Whether Cloudflare challenges a connector
 
 To be learned, as soon as the front server is hosted (the plan's phase 3) and before
 the session at the H2S: whether Cloudflare's protection against automated clients ever
-answers a daemon with a challenge page meant for a browser. The daemon already
-recognises such a page and says so in its log. Why it matters: a challenged daemon
+answers a connector with a challenge page meant for a browser. The connector already
+recognises such a page and says so in its log. Why it matters: a challenged connector
 cannot sync, so its printer reads Offline for no fault of the group's. The decision
-that depends on it: whether the daemon's requests need an exception at Cloudflare.
+that depends on it: whether the connector's requests need an exception at Cloudflare.
 
 #### Windows
 
-To be learned at the session at the H2S: whether the daemon installs, pairs, runs and
+To be learned at the session at the H2S: whether the connector installs, pairs, runs and
 finds the printer on Windows, where nothing of it has run. Why it matters: Windows is
-the likely system of the daemon's computer. The known risks are the installation, the
-folder the daemon keeps its files in, file names that the printer or Windows will not
+the likely system of the connector's computer. The known risks are the installation, the
+folder the connector keeps its files in, file names that the printer or Windows will not
 accept, and finding the printer through the Windows firewall, for which a typed address
 is the fallback. The decision that depends on it: whether Windows can be named as
 supported when the first group pairs, and how much of the administrator's setup must
@@ -2130,7 +2130,7 @@ change for it.
 #### Capacity
 
 Two things were never measured. The first is the front server's memory with fifty held
-syncs, on which the figure of about fifty idle daemons depends; it is the front
+syncs, on which the figure of about fifty idle connectors depends; it is the front
 server's item ([The front server's memory](../front/README.md#the-front-servers-memory)),
 to be learned on the hosted front server before that figure is relied on. The
 second is how long the fetch and the upload of a sliced file take on a real link and a

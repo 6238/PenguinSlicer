@@ -1,13 +1,13 @@
 """Move the printer library's one pin and check the new version: `make upgrade-printer-library
 VERSION=x.y.z`.
 
-1. Writes `bambulabs_api==<VERSION>` in daemon/pyproject.toml, the one place it is stated.
+1. Writes `bambulabs_api==<VERSION>` in connector/pyproject.toml, the one place it is stated.
 2. Re-locks (`uv lock --upgrade-package bambulabs_api`) and installs (`uv sync`).
-3. Looks for patches kept for the library (daemon/patches/bambulabs_api/<version>/). There
+3. Looks for patches kept for the library (connector/patches/bambulabs_api/<version>/). There
    are none today, and none is needed (see "Upstream" in README-details.md). Any patch found stops the upgrade
    with a message, so a patch is never silently dropped or silently not applied.
 4. Runs the upstream check (`make test-upstream`): the installed library's behaviour that
-   the daemon relies on, and the daemon against the simulated printer.
+   the connector relies on, and the connector against the simulated printer.
 
 It prints what changed in uv.lock for the library and what it pulls in. When the check
 fails, the pin stays moved so the failure can be read; `make upgrade-printer-library
@@ -20,8 +20,8 @@ import subprocess
 import sys
 
 DELIVERY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PYPROJECT = os.path.join(DELIVERY, 'daemon', 'pyproject.toml')
-PATCHES = os.path.join(DELIVERY, 'daemon', 'patches', 'bambulabs_api')
+PYPROJECT = os.path.join(DELIVERY, 'connector', 'pyproject.toml')
+PATCHES = os.path.join(DELIVERY, 'connector', 'patches', 'bambulabs_api')
 PIN_RE = re.compile(r'"bambulabs_api==([0-9][0-9A-Za-z.]*)"')
 #: The library's own dependencies, pinned beside it to what the upstream check ran on.
 FOLLOWERS = ('paho-mqtt', 'pillow')
@@ -96,7 +96,7 @@ def main(argv):
     stale = [v for v in patched_versions if v != version]
     if stale:
         print(f'patches are kept for bambulabs_api {", ".join(stale)} but not for {version}: '
-              f'carry each one over to daemon/patches/bambulabs_api/{version}/ (or drop it, '
+              f'carry each one over to connector/patches/bambulabs_api/{version}/ (or drop it, '
               'saying why in its note) before upgrading')
         return 3
     before = locked_versions()
@@ -109,7 +109,7 @@ def main(argv):
               f'VERSION={old}')
         return 4
     after = locked_versions()
-    # Pin the library's own dependencies to what was resolved, so pip on the daemon's
+    # Pin the library's own dependencies to what was resolved, so pip on the connector's
     # computer installs exactly the set the upstream check runs on; re-lock to record the pins.
     with open(PYPROJECT, encoding='utf-8') as fh:
         moved = fh.read()

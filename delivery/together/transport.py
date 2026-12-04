@@ -1,6 +1,6 @@
 """A `requests`-shaped session that answers from a Flask app's test client.
 
-The daemon's RelayClient takes a `session` with `.post` and `.get`; this one hands those
+The connector's RelayClient takes a `session` with `.post` and `.get`; this one hands those
 calls to the relay app in the same process, so the real client talks to the real relay
 with no socket at all. The response offers what RelayClient reads: status_code, headers,
 text, json(), iter_content(), close() and the context-manager protocol.

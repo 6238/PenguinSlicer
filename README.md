@@ -24,7 +24,7 @@ holds everything someone changing the component needs.
 | Folder | Component | What it does |
 |---|---|---|
 | [slice/](slice/README.md) | Slice service | Takes a plate configuration, runs Orca Slicer, returns a sliced file, through its HTTP interface |
-| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the daemon beside the printer (built, and tested against a simulated printer only; unproven at the H2S) |
+| [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the connector beside the printer (built, and tested against a simulated printer only; unproven at the H2S) |
 | [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file; and for phase 5, the printer-status icon, pairing, sending to the printer and the print card, joined against a simulated printer and unproven at the H2S) |
 | [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket; and for phase 5, running the relay, joined against a simulated printer and unproven at the H2S) |
 | `onshape/` | Onshape integration | Makes PenguinSlicer work inside Onshape: the Onshape app and its panel, what is selected, and the export of the selected parts with the document's units to the wizard (not started) |
@@ -70,7 +70,7 @@ methods, and never copies its code.
   Node's own test runner, with no npm package
   ([its details file](wizard/README-details.md#the-project-and-its-tools)).
 - The components are run together in one place only: the joined suite in `together/`,
-  which starts the front server and the slice service, and for the printer the daemon and
+  which starts the front server and the slice service, and for the printer the connector and
   the simulated printer beside them, and drives the wizard through their interfaces alone
   ([the front server's details file](front/README-details.md#running-phase-2-on-one-machine),
   [the printer on one machine](front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).

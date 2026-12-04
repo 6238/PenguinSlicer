@@ -298,7 +298,7 @@ def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_repo
     assert card(w).locator(".pc-quiet").count() == 0
     assert card(w).locator(".pc-stage").count() == 0, "no word of the pause shown as news"
     assert text_of(w, "#btn-do") == "Printing…"
-    # the daemon's next sync: the new figures replace the kept ones
+    # the connector's next sync: the new figures replace the kept ones
     printer_server.feed_delivery(ID, report(51, percent=40, layer=80, remaining_min=30))
     w.until("return document.querySelector('#send-live .pc-pct').textContent === '40%';")
     assert cells_of(w)[0] == "80 of 200layer"

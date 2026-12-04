@@ -1,4 +1,4 @@
-# Printer delivery: the relay and the daemon. Run from anywhere with `make -C delivery <target>`.
+# Printer delivery: the relay and the connector. Run from anywhere with `make -C delivery <target>`.
 #
 #   make test            the fast suite: no socket, no wall clock, random order
 #   make test-parallel   the fast suite on two workers (the machine's cap for parallel tests)
@@ -6,17 +6,17 @@
 #   make slowest         the fast suite with its ten slowest tests listed
 #   make coverage        branch coverage per module under the fast suite
 #   make test-properties the random sequences (Hypothesis), before a commit and by reviewers
-#   make test-sim       the daemon against the simulated printer, over loopback sockets
+#   make test-sim       the connector against the simulated printer, over loopback sockets
 #   make test-upstream   the upstream check: the installed printer library, and test-sim
 #   make upgrade-printer-library VERSION=x.y.z   move the one pin, re-lock, run the check
 #   make test-together   the together run on real threads and a fake clock (in-process and
 #                        over loopback)
 #   make together        the together run, printing every state change
-#   make daemon-tarball  the daemon alone, as one archive, in dist/
-#   make hardware-smoke  starts a REAL print on a REAL printer; see daemon/tests/hardware_smoke.py
+#   make connector-tarball  the connector alone, as one archive, in dist/
+#   make hardware-smoke  starts a REAL print on a REAL printer; see connector/tests/hardware_smoke.py
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
-        test-upstream upgrade-printer-library test-together together daemon-tarball \
+        test-upstream upgrade-printer-library test-together together connector-tarball \
         hardware-smoke
 
 UV := uv run --project $(CURDIR)
@@ -69,19 +69,19 @@ test-together:
 together:
 	$(UV) python -m together $(ARGS)
 
-# The daemon alone, as one archive: unpack it, `pip install ./penguinslicer-daemon`
+# The connector alone, as one archive: unpack it, `pip install ./penguinslicer-connector`
 # into a venv (its pyproject.toml carries the pins), then run it with
-# `python -m penguin_delivery_daemon`. Staged through a directory rather than tar's
+# `python -m penguin_delivery_connector`. Staged through a directory rather than tar's
 # --transform, so it works with BSD tar as well as GNU tar.
-DAEMON_TARBALL ?= dist/penguinslicer-daemon.tar.gz
-daemon-tarball:
-	@rm -rf dist/penguinslicer-daemon
-	@mkdir -p dist/penguinslicer-daemon
-	@cp -R daemon/penguin_delivery_daemon daemon/pyproject.toml dist/penguinslicer-daemon/
-	@find dist/penguinslicer-daemon -name __pycache__ -type d -prune -exec rm -rf {} +
-	@tar -C dist -czf $(DAEMON_TARBALL) penguinslicer-daemon
-	@rm -rf dist/penguinslicer-daemon
-	@echo "wrote $(DAEMON_TARBALL)"
+CONNECTOR_TARBALL ?= dist/penguinslicer-connector.tar.gz
+connector-tarball:
+	@rm -rf dist/penguinslicer-connector
+	@mkdir -p dist/penguinslicer-connector
+	@cp -R connector/penguin_delivery_connector connector/pyproject.toml dist/penguinslicer-connector/
+	@find dist/penguinslicer-connector -name __pycache__ -type d -prune -exec rm -rf {} +
+	@tar -C dist -czf $(CONNECTOR_TARBALL) penguinslicer-connector
+	@rm -rf dist/penguinslicer-connector
+	@echo "wrote $(CONNECTOR_TARBALL)"
 
 hardware-smoke:
-	$(UV) python daemon/tests/hardware_smoke.py
+	$(UV) python connector/tests/hardware_smoke.py

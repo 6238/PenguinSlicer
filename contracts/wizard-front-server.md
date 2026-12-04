@@ -81,9 +81,9 @@ There is no request to cancel a slice job, and no request to read a user's group
 front server reads them again itself
 ([Groups and the current group](../front/README.md#groups-and-the-current-group)).
 
-The daemon's own requests to the relay, and the daemon's offer of a pairing code, are printer
+The connector's own requests to the relay, and the connector's offer of a pairing code, are printer
 delivery's and are not part of this contract
-([printer delivery's guide](../delivery/README.md#how-a-group-and-a-daemon-are-paired)).
+([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired)).
 
 ## Rules for every request
 
@@ -1011,25 +1011,25 @@ the answer.
 | Field | Type | Meaning |
 |---|---|---|
 | `state` | string | One of the twelve states below |
-| `name` | string or null | The printer's name as the printer itself reports it, sent by the daemon when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"). `null` only with `no_printer` |
-| `pairing` | string or null | `awaiting_daemon` from the moment the code is typed until the daemon has collected its token, then `complete`. `null` only with `no_printer` |
-| `silent_for_s` | integer or null | With `offline` only: the seconds since the daemon's last sync, or, with `silent_at_least` true, since the front server started. `null` in every other state |
-| `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the daemon's last sync (the daemon went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
+| `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"). `null` only with `no_printer` |
+| `pairing` | string or null | `awaiting_connector` from the moment the code is typed until the connector has collected its token, then `complete`. `null` only with `no_printer` |
+| `silent_for_s` | integer or null | With `offline` only: the seconds since the connector's last sync, or, with `silent_at_least` true, since the front server started. `null` in every other state |
+| `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the connector's last sync (the connector went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
 | `current` | object or null | The print going on now, below |
 | `last_print` | object or null | The group's last delivery job that has ended, below |
-| `daemon` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the daemon sent with its last request (`"unknown"` when it sent none), and whether it is older than the version printer delivery names as current (always `true` with `"unknown"`). `null` while the relay has heard nothing from the daemon since the front server started, and with `no_printer` |
+| `connector` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the connector sent with its last request (`"unknown"` when it sent none), and whether it is older than the version printer delivery names as current (always `true` with `"unknown"`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 
 **`state`.** The rules are tried in order; the first that holds decides.
 
 | Order | `state` | When | The printer-status icon ([its guide](../wizard/README.md#the-printer-status-icon)) |
 |---|---|---|---|
 | 1 | `no_printer` | The current group has no paired-printer record | No printer |
-| 2 | `not_heard_from` | A code was typed and the daemon has not yet collected its token (`pairing` `awaiting_daemon`); a record whose token is not collected within fifteen minutes of the typing is removed, and the state is then `no_printer` | The grey dot and "…" |
-| 3 | `offline` | The daemon's last sync is more than two minutes old; or the daemon has not synced since the later of two moments, the collection of its token and the start of the front server, and that moment is more than two minutes ago | Offline |
-| 4 | `not_heard_from` | The relay does not yet know the printer's status: the daemon has not synced since that moment, or has synced without a status of the printer | The grey dot and "…" |
+| 2 | `not_heard_from` | A code was typed and the connector has not yet collected its token (`pairing` `awaiting_connector`); a record whose token is not collected within fifteen minutes of the typing is removed, and the state is then `no_printer` | The grey dot and "…" |
+| 3 | `offline` | The connector's last sync is more than two minutes old; or the connector has not synced since the later of two moments, the collection of its token and the start of the front server, and that moment is more than two minutes ago | Offline |
+| 4 | `not_heard_from` | The relay does not yet know the printer's status: the connector has not synced since that moment, or has synced without a status of the printer | The grey dot and "…" |
 | 5 | `sending`, `starting`, `heating`, `printing` or `waiting_for_person` | A delivery job of the group has not ended: its stage decides, by the table below | Sending, Heating, Printing or Waiting |
-| 6 | `unreachable` | The daemon answers, but reports that it cannot reach the printer | Offline |
-| 7 | `not_understood` | The daemon reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
+| 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Offline |
+| 7 | `not_understood` | The connector reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
 | 8 | `printing`, `heating` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `heating` while its stage is heating the bed or the nozzle, `printing` otherwise | Heating, Printing or Waiting |
 | 9 | `failed` | The printer reports that its last print ended badly (failed or stopped at the printer) and nothing has started since | Failed |
 | 10 | `free` | The printer reports no print, or that its last print finished | Free |
@@ -1038,7 +1038,7 @@ A delivery job's stage gives the state of rule 5:
 
 | The delivery job's `stage` | `state` |
 |---|---|
-| `waiting_for_daemon`, `waiting_for_printer`, `waiting_for_earlier_print`, `downloading`, `uploading` | `sending` |
+| `waiting_for_connector`, `waiting_for_printer`, `waiting_for_earlier_print`, `downloading`, `uploading` | `sending` |
 | `starting`, `start_not_shown` | `starting` |
 | `printing`, with `printer_stage` `heating_bed` or `heating_nozzle` | `heating` |
 | `printing`, otherwise | `printing` |
@@ -1047,12 +1047,12 @@ A delivery job's stage gives the state of rule 5:
 A printer whose state is `failed` is free for a send: the printer cannot tell whether a person
 has cleared the plate, and the Send step's reminder asks the user to look. A delivery job that
 ends by Stop following, or that the relay gives up after a day without word, never makes the
-state `failed`: the state is then whatever the daemon next reports (rules 3, 4 and 6 to 10),
+state `failed`: the state is then whatever the connector next reports (rules 3, 4 and 6 to 10),
 and how the print ended is in `last_print.ended`.
 
 **`current`**, the print going on now, is not `null` in the states of rules 5 and 8, and in
 the states of rules 3, 4, 6 and 7 when a delivery job of the group has not ended (a followed
-print whose daemon or printer has gone quiet, or a print being followed when the front
+print whose connector or printer has gone quiet, or a print being followed when the front
 server restarted). It is `null` otherwise.
 
 | Field | Type | Meaning |
@@ -1062,8 +1062,8 @@ server restarted). It is `null` otherwise.
 | `description` | string or null | The one-line description of the plate, written by the front server ([The one-line description of a plate](#the-one-line-description-of-a-plate)). `null` when `from_penguinslicer` is false |
 | `delivery` | string or null | The delivery job's id, to its sender only; `null` for every other user and for a print started at the printer |
 | `sent_at` | string or null | When the send was accepted; `null` for a print started at the printer |
-| `percent` | number or null | The printer's own percent done, 0 to 100; `null` before the print reports it, during `sending`, and after a restart of the front server until the daemon's next sync |
-| `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the daemon has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the daemon fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the daemon has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
+| `percent` | number or null | The printer's own percent done, 0 to 100; `null` before the print reports it, during `sending`, and after a restart of the front server until the connector's next sync |
+| `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the connector has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the connector fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the connector has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
 | `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported |
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported |
 | `waiting_label` | string or null | With `waiting_for_person`: what the printer waits for, in words a user understands ("Paused: the filament ran out"); `null` otherwise |
@@ -1130,13 +1130,13 @@ and `GET /api/printer/mine` together in the minute
 ### `POST /api/printer/pairing` — pair
 
 **For:** the pairing form in the printer details: any signed-in user of the group types the
-code the daemon shows ([Pairing a printer](../wizard/README.md#pairing-a-printer)).
+code the connector shows ([Pairing a printer](../wizard/README.md#pairing-a-printer)).
 
 **Request.** `{"code": "b6mq dn77"}`, a string
 ([printer-pairing-request.json](examples/wizard-front/printer-pairing-request.json)). The
 front server and the relay read the code as printer delivery does: spaces and hyphens
 anywhere are dropped, small letters are read as capitals, `O` as `0`, and `I` and `L` as `1`.
-What is left must be eight of the symbols the daemon shows, or the code is wrong. A body that
+What is left must be eight of the symbols the connector shows, or the code is wrong. A body that
 is not a JSON object, or whose `code` is missing or not a string, is `400`
 `front.bad_request`
 ([printer-pairing-bad-request.json](examples/wizard-front/printer-pairing-bad-request.json)).
@@ -1144,31 +1144,31 @@ The code is never logged and never kept beyond its hash.
 
 **What the relay does,** in this order:
 
-1. If no daemon is offering the code now, or a paired-printer record of any group already
+1. If no connector is offering the code now, or a paired-printer record of any group already
    holds the hash of it, the code is wrong. Every wrong code gets the same answer, whatever was
    wrong with it (mistyped, never shown, run out after its fifteen minutes, already used, or
-   typed in the half minute after a restart of the front server, before the daemon offered it
+   typed in the half minute after a restart of the front server, before the connector offered it
    again): `404` `delivery.pairing_code_unknown`. One exception, below in 2.
 2. If the current group's own paired-printer record holds the hash of this code (the same code
-   typed again before the daemon collected its token, as a page does when the first answer was
+   typed again before the connector collected its token, as a page does when the first answer was
    lost), the answer is the `201` below, and nothing is written.
 3. If the current group already has a paired-printer record, the answer is `409`
    `delivery.already_paired`, which names the paired printer and says to unpair it first.
-4. Otherwise the relay writes the group's paired-printer record, naming the daemon that offers
-   the code, with the printer's name the daemon sent and the hash of the code, and answers
+4. Otherwise the relay writes the group's paired-printer record, naming the connector that offers
+   the code, with the printer's name the connector sent and the hash of the code, and answers
    `201`.
 
 **Answers.**
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `201` | The record is written (4), or was written by this same code (2) | `{"printer": <the printer object>}`, its `state` `not_heard_from` and `pairing` `awaiting_daemon` | [printer-paired.json](examples/wizard-front/printer-paired.json) |
+| `201` | The record is written (4), or was written by this same code (2) | `{"printer": <the printer object>}`, its `state` `not_heard_from` and `pairing` `awaiting_connector` | [printer-paired.json](examples/wizard-front/printer-paired.json) |
 | `404` | A wrong code (1) | `delivery.pairing_code_unknown`, `retryable` true | [printer-pairing-code-unknown.json](examples/wizard-front/printer-pairing-code-unknown.json) |
 | `409` | The group already has a printer (3) | `delivery.already_paired`, `retryable` false | [printer-already-paired.json](examples/wizard-front/printer-already-paired.json) |
 | `429` | The user's tenth wrong code this minute has been answered | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-pairing-rate-limited.json](examples/wizard-front/printer-pairing-rate-limited.json) |
 
 **Mark:** yes. **Repeat:** a pairing sent again because its answer was lost is recognised by
-rule 2 while the daemon has not yet collected its token, and answered as the first. Once the
+rule 2 while the connector has not yet collected its token, and answered as the first. Once the
 token is collected the code is no longer offered, so the repeat gets the wrong-code answer;
 the page, on a `404` `delivery.pairing_code_unknown` to a request it had sent before, asks
 `GET /api/printer` and shows the success if the group now has a printer paired.
@@ -1179,8 +1179,8 @@ the page, on a `404` `delivery.pairing_code_unknown` to a request it had sent be
 
 **What the relay does.** While a delivery job of the group has not ended, it refuses: `409`
 `delivery.unpair_while_printing`, which names the printer and says to unpair it when the
-print has ended. Otherwise it removes the group's paired-printer record. The daemon's next
-request is then refused, and the daemon says on its own screen that it has been unpaired.
+print has ended. Otherwise it removes the group's paired-printer record. The connector's next
+request is then refused, and the connector says on its own screen that it has been unpaired.
 
 **Answers.**
 
@@ -1230,9 +1230,9 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
    while it prints is `202`, never `delivery.printer_busy` or `delivery.job_in_flight`, and
    a page that resends without limit is stopped at 120 a minute.
 4. Otherwise the user's limit is counted (`429` past it), and the relay accepts the send when
-   the current group has a paired-printer record, the daemon has synced within two minutes,
+   the current group has a paired-printer record, the connector has synced within two minutes,
    its printer's status is known, the printer is free (rules 9 and 10 of `state`) and no
-   delivery job of the group has not ended; the delivery job goes to the daemon the record
+   delivery job of the group has not ended; the delivery job goes to the connector the record
    names. Otherwise it refuses, `409`, with the report of the first thing in the way, in the
    order of the table below. Nothing queues.
 
@@ -1246,10 +1246,10 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | `409` | The slice is not finished or its file not stored (1) | `front.sliced_file_not_ready` | [printer-send-not-ready.json](examples/wizard-front/printer-send-not-ready.json) |
 | `410` | The sliced file has expired or gone (1) | `front.sliced_file_expired` | [printer-send-expired.json](examples/wizard-front/printer-send-expired.json) |
 | `409` | No paired-printer record | `delivery.not_paired`, `retryable` false | [printer-send-not-paired.json](examples/wizard-front/printer-send-not-paired.json) |
-| `409` | Paired, and no sync since the token was collected or since the front server started | `delivery.daemon_never_reported`, `retryable` true | [printer-send-daemon-never-reported.json](examples/wizard-front/printer-send-daemon-never-reported.json) |
-| `409` | The last sync is more than two minutes old | `delivery.daemon_silent`, `retryable` true, its sentence naming the minutes | [printer-send-daemon-silent.json](examples/wizard-front/printer-send-daemon-silent.json) |
-| `409` | The daemon has synced, and the printer's status is not yet known | `delivery.no_printer_status`, `retryable` true | [printer-send-no-printer-status.json](examples/wizard-front/printer-send-no-printer-status.json) |
-| `409` | The daemon cannot reach the printer | `delivery.printer_unreachable`, `retryable` true | [printer-send-printer-unreachable.json](examples/wizard-front/printer-send-printer-unreachable.json) |
+| `409` | Paired, and no sync since the token was collected or since the front server started | `delivery.connector_never_reported`, `retryable` true | [printer-send-connector-never-reported.json](examples/wizard-front/printer-send-connector-never-reported.json) |
+| `409` | The last sync is more than two minutes old | `delivery.connector_silent`, `retryable` true, its sentence naming the minutes | [printer-send-connector-silent.json](examples/wizard-front/printer-send-connector-silent.json) |
+| `409` | The connector has synced, and the printer's status is not yet known | `delivery.no_printer_status`, `retryable` true | [printer-send-no-printer-status.json](examples/wizard-front/printer-send-no-printer-status.json) |
+| `409` | The connector cannot reach the printer | `delivery.printer_unreachable`, `retryable` true | [printer-send-printer-unreachable.json](examples/wizard-front/printer-send-printer-unreachable.json) |
 | `409` | The printer reports a state printer delivery does not know | `delivery.printer_state_unrecognised`, `retryable` true | [printer-send-state-unrecognised.json](examples/wizard-front/printer-send-state-unrecognised.json) |
 | `409` | The printer is printing (whoever started it) | `delivery.printer_busy`, `retryable` true, naming the file and its percent when known | [printer-send-refused-busy.json](examples/wizard-front/printer-send-refused-busy.json) |
 | `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true, naming the file when known | [printer-send-refused-paused.json](examples/wizard-front/printer-send-refused-paused.json) |
@@ -1262,10 +1262,10 @@ sends, `429`; then the relay's `409` refusals in the order the table lists them,
 `delivery.not_paired` to `delivery.job_in_flight` (step 4).
 
 "The printer is printing" and "has a paused print" are the printer's own report, as the
-daemon last brought it, not the printer object's `state`: while a delivery job of the group
-has not ended and the printer's report shows no print yet (from the send until the daemon's
+connector last brought it, not the printer object's `state`: while a delivery job of the group
+has not ended and the printer's report shows no print yet (from the send until the connector's
 sync brings the report of the print it started, including the moment its stage has turned
-`printing` because the daemon said the start command went), a send of another slice job is
+`printing` because the connector said the start command went), a send of another slice job is
 `delivery.job_in_flight`, although `GET /api/printer` may already read `starting` or
 `printing`; once the report shows the print, it is `delivery.printer_busy`.
 
@@ -1315,17 +1315,17 @@ contract's. A field the report does not carry is left out, never `null`.
 | Field | When | Meaning |
 |---|---|---|
 | `job` | always | The delivery job's id |
-| `state` | always | `queued` (the daemon has not collected it), `running`, or one of the final `done`, `failed`, `cancelled` |
+| `state` | always | `queued` (the connector has not collected it), `running`, or one of the final `done`, `failed`, `cancelled` |
 | `stage` | always | One of the nine stages below; a final report keeps the stage it ended in |
 | `stage_label` | always | The stage in words, printer delivery's own; the page shows it under the print card's track and never acts on it |
 | `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, when the printer reports no percent, and on `failed` and `cancelled` |
-| `elapsed_s` | always | Seconds, to one decimal place, since the daemon collected it; `0.0` while `queued` |
+| `elapsed_s` | always | Seconds, to one decimal place, since the connector collected it; `0.0` while `queued` |
 | `expected_s` | while `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place |
 | `sequence` | always | Rises by one with every report of the delivery job, within one front server process (see the stream's rule below) |
 | `file` | always | The sliced file's name |
 | `cancel_requested` | while a cancel is marked and has not taken effect | `true` |
 | `bytes_sent`, `bytes_total` | while `downloading` or `uploading` | The bytes moved so far and in all |
-| `waited_s` | while `start_not_shown` | Seconds since the start command, or since the start was allowed for a daemon restarted since |
+| `waited_s` | while `start_not_shown` | Seconds since the start command, or since the start was allowed for a connector restarted since |
 | `printer_stage`, `printer_stage_label` | while `printing` or `waiting_for_person`, and kept on the final report | What the printer reports it is doing, as a stable name (`heating_bed`, `heating_nozzle`, `leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest, `stage_<n>` for one printer delivery does not know) and in words |
 | `percent`, `layer`, `total_layers`, `remaining_min` | each when the printer reports it, kept on the final report | The printer's own figures, passed as reported, never smoothed |
 | `waiting_for`, `waiting_label`, `at_the_printer` | while `waiting_for_person` | What the printer waits for, as a stable name (`paused`, `paused_by_user`, `paused_filament_runout`, `paused_cover_open` and the rest of printer delivery's table) and in words, and what to do at the printer |
@@ -1341,11 +1341,11 @@ returns from `waiting_for_person` to `printing`:
 
 | `stage` | `stage_label` | `state` | What is happening | Cancel |
 |---|---|---|---|---|
-| `waiting_for_daemon` | Waiting for the computer beside the printer | `queued`, then `running` once collected | The daemon has not collected it, or has just collected it | Cancelled at once while `queued`; marked once collected |
-| `waiting_for_printer` | Waiting for the printer to answer | `running` | The daemon waits for a whole, fresh report from the printer showing it free | Yes |
+| `waiting_for_connector` | Waiting for the computer beside the printer | `queued`, then `running` once collected | The connector has not collected it, or has just collected it | Cancelled at once while `queued`; marked once collected |
+| `waiting_for_printer` | Waiting for the printer to answer | `running` | The connector waits for a whole, fresh report from the printer showing it free | Yes |
 | `waiting_for_earlier_print` | Waiting for the printer to show that no earlier print is about to start | `running` | An earlier start command has not yet shown what became of it | Yes |
-| `downloading` | Fetching the file | `running` | The daemon fetches the sliced file | Yes |
-| `uploading` | Sending the file to the printer | `running` | The daemon uploads it to the printer | Yes |
+| `downloading` | Fetching the file | `running` | The connector fetches the sliced file | Yes |
+| `uploading` | Sending the file to the printer | `running` | The connector uploads it to the printer | Yes |
 | `starting` | Starting the print | `running` | The start was allowed; the start command and the wait for the printer to show the print | No |
 | `start_not_shown` | The printer has the file and has not shown the print yet | `running` | The start command went a minute ago and the printer has not shown the print | No |
 | `printing` | Printing | `running`, then `done` or `failed` | The printer's own reports | No |
@@ -1423,10 +1423,10 @@ on which the page follows the delivery job by asking
 
 | Status | When | Body | Example |
 |---|---|---|---|
-| `200` | Cancelled at once (the daemon had not collected it), or already cancelled | `{"progress": <its final report, cancelled, with sliced_file_kept>}` | [printer-cancel-cancelled.json](examples/wizard-front/printer-cancel-cancelled.json) |
-| `202` | The daemon holds it: the cancel is marked; the report says `cancel_requested`, and a later report is `cancelled` once the work has stopped | `{"progress": <its latest report>}` | [printer-cancel-marked.json](examples/wizard-front/printer-cancel-marked.json) |
-| `409` | The relay has allowed the start, and the daemon has not said the start command went | `delivery.start_being_sent`, `retryable` false | [printer-cancel-start-being-sent.json](examples/wizard-front/printer-cancel-start-being-sent.json) |
-| `409` | The daemon said the start command went, or the printer showed the print | `delivery.cancel_too_late`, `retryable` false | [printer-cancel-too-late.json](examples/wizard-front/printer-cancel-too-late.json) |
+| `200` | Cancelled at once (the connector had not collected it), or already cancelled | `{"progress": <its final report, cancelled, with sliced_file_kept>}` | [printer-cancel-cancelled.json](examples/wizard-front/printer-cancel-cancelled.json) |
+| `202` | The connector holds it: the cancel is marked; the report says `cancel_requested`, and a later report is `cancelled` once the work has stopped | `{"progress": <its latest report>}` | [printer-cancel-marked.json](examples/wizard-front/printer-cancel-marked.json) |
+| `409` | The relay has allowed the start, and the connector has not said the start command went | `delivery.start_being_sent`, `retryable` false | [printer-cancel-start-being-sent.json](examples/wizard-front/printer-cancel-start-being-sent.json) |
+| `409` | The connector said the start command went, or the printer showed the print | `delivery.cancel_too_late`, `retryable` false | [printer-cancel-too-late.json](examples/wizard-front/printer-cancel-too-late.json) |
 | `409` | It ended `done` or `failed` | `delivery.already_finished`, `retryable` false | [printer-already-finished.json](examples/wizard-front/printer-already-finished.json) |
 | `404` | Not known, or not the user's | `front.delivery_unknown` | [printer-delivery-unknown.json](examples/wizard-front/printer-delivery-unknown.json) |
 | `429` | The user's limit of sends that are not repeats, cancels, stop-followings and unpairings | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) |
@@ -1507,7 +1507,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.pairing_code_unknown` | `404` | pair | true | The sentence in red under the field; to a request it had sent before, asks `GET /api/printer` first and shows the success if a printer is now paired |
 | `delivery.already_paired` | `409` | pair | false | The sentence in red under the field |
 | `delivery.unpair_while_printing` | `409` | unpair | true | The sentence under the link, which stays off; asks `GET /api/printer` |
-| `delivery.not_paired`, `delivery.daemon_never_reported`, `delivery.daemon_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused` | `409` | send | as listed above | The sentence in place of Send; never sent again by itself; asks `GET /api/printer` at once |
+| `delivery.not_paired`, `delivery.connector_never_reported`, `delivery.connector_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused` | `409` | send | as listed above | The sentence in place of Send; never sent again by itself; asks `GET /api/printer` at once |
 | `delivery.job_in_flight` | `409` | send | true | To a send it had sent before: asks `GET /api/printer/mine` and follows `live` when it uses the same slice job. Otherwise as the row above |
 | `delivery.start_being_sent`, `delivery.cancel_too_late` | `409` | cancel | false | The sentence on the print card; Cancel sending goes; goes on following |
 | `delivery.already_finished` | `409` | cancel, stop-following | false | Asks the delivery job's report and shows how it ended |
@@ -1523,14 +1523,14 @@ quietly, which the rules for repeating above make safe. Then:
 
 | Request | In the seconds after a restart |
 |---|---|
-| `GET /api/printer` | The paired-printer record and the delivery jobs' records are in the state bucket, so `state` is never `no_printer` for a paired group. Until a daemon's first sync, at most ten seconds plus up to ten of random wait after the front server answers again, its printer is `not_heard_from`, with `current` naming a delivery job that has not ended, its figures `null`; `last_print` is as before. A daemon whose offline time was recorded before the restart is `offline` with `silent_at_least` false; one that went silent just before the restart is `not_heard_from` for two minutes, then `offline` with `silent_at_least` true and `silent_for_s` counted from the restart |
-| `POST /api/printer/pairing` | Codes on offer are in the relay's memory and are lost: a code typed before the daemon offers it again, within half a minute, is `404` `delivery.pairing_code_unknown`. A code typed just before the restart is already in its record; the daemon collects its token at its next offer |
+| `GET /api/printer` | The paired-printer record and the delivery jobs' records are in the state bucket, so `state` is never `no_printer` for a paired group. Until a connector's first sync, at most ten seconds plus up to ten of random wait after the front server answers again, its printer is `not_heard_from`, with `current` naming a delivery job that has not ended, its figures `null`; `last_print` is as before. A connector whose offline time was recorded before the restart is `offline` with `silent_at_least` false; one that went silent just before the restart is `not_heard_from` for two minutes, then `offline` with `silent_at_least` true and `silent_for_s` counted from the restart |
+| `POST /api/printer/pairing` | Codes on offer are in the relay's memory and are lost: a code typed before the connector offers it again, within half a minute, is `404` `delivery.pairing_code_unknown`. A code typed just before the restart is already in its record; the connector collects its token at its next offer |
 | `DELETE /api/printer/pairing` | As before the restart |
-| `POST /api/printer/deliveries` | Refused `delivery.daemon_never_reported` until the group's daemon syncs, then as before |
-| `GET /api/printer/deliveries/<delivery>` | The report from the delivery job's record: its state and stage, with the figures of the print left out until the daemon's next sync; its `sequence` goes on from the record's |
+| `POST /api/printer/deliveries` | Refused `delivery.connector_never_reported` until the group's connector syncs, then as before |
+| `GET /api/printer/deliveries/<delivery>` | The report from the delivery job's record: its state and stage, with the figures of the print left out until the connector's next sync; its `sequence` goes on from the record's |
 | `…/events` | Every stream is closed; the page reopens it and takes its first report as current |
-| `…/cancel` | A cancel is written to the record before it is answered; a delivery job the daemon holds learns of it at the daemon's next sync |
-| `…/stop-following` | A delivery job past the start whose daemon has not synced since the restart is stale once more than 40 seconds have passed since the restart, and may be stopped following from then |
+| `…/cancel` | A cancel is written to the record before it is answered; a delivery job the connector holds learns of it at the connector's next sync |
+| `…/stop-following` | A delivery job past the start whose connector has not synced since the restart is stale once more than 40 seconds have passed since the restart, and may be stopped following from then |
 | `GET /api/printer/mine` | From the records, as before the restart |
 
 A delivery job's deadlines run on across a restart: the 3 minutes to be collected and the 15
@@ -1548,10 +1548,10 @@ after which the relay gives a print up starts again at a restart.
 | The printer's name as the printer reports it | `GET /api/printer`: `name` |
 | The sliced file each delivery job used | The delivery job object's `slice`; the final report's `sliced_file_kept.slice` |
 | The user's live delivery job and last print | `GET /api/printer/mine`: `live`, `last_print` |
-| The time of a daemon's last sync before it went offline | `GET /api/printer`: `silent_for_s`, `silent_at_least` |
+| The time of a connector's last sync before it went offline | `GET /api/printer`: `silent_for_s`, `silent_at_least` |
 | A print started at the printer's screen | `GET /api/printer`: `current.from_penguinslicer` false |
 | How a print that is no longer followed ended | `GET /api/printer`: `last_print.ended` `stopped_following` or `given_up` |
-| A daemon too old | `GET /api/printer`: `daemon.outdated` |
+| A connector too old | `GET /api/printer`: `connector.outdated` |
 | When the sliced file expires after a print | The final report's `sliced_file_kept` |
 | The share of a plate sent, while it is on its way | `GET /api/printer`: `current.sent_percent`; the sender's own print card also from its report's `bytes_sent` and `bytes_total` |
 | A failed print's details, under the print card's folded Details | The final `failed` report's `failure_details` |
@@ -1629,7 +1629,7 @@ either answer fits.
 - **The printer's undecided items** (phase 5), each owned by printer delivery's or the
   wizard's guide: who writes the one-line description of a plate, what follows a print that
   is no longer followed, a send repeated while its delivery job is live, unpairing while a
-  delivery job has not ended, pairing again, clearing the recorded time of silence, daemon
+  delivery job has not ended, pairing again, clearing the recorded time of silence, connector
   versions and the rate limits of phase 5. [The printer, from phase 5](#the-printer-from-phase-5)
   builds each guide's recommendation; a ruling against one changes that section
   ([printer delivery's undecided items](../delivery/README.md#what-is-undecided-or-unmeasured)).

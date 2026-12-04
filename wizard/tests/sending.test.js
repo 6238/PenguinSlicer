@@ -114,7 +114,7 @@ test('the page the Send step links to starts with what to do, names the Send ste
   const sections = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
   assert.equal(sections.at(-1), 'What has not been tried at a real printer');
   // the install is one command a user can type
-  assert.match(page, /python -m pip install "https:\/\/github\.com\/6238\/PenguinSlicer\/archive\/refs\/heads\/main\.zip#subdirectory=delivery\/daemon"/);
+  assert.match(page, /python -m pip install "https:\/\/github\.com\/6238\/PenguinSlicer\/archive\/refs\/heads\/main\.zip#subdirectory=delivery\/connector"/);
   assert.doesNotMatch(flat, /not yet written: until they are|builders/);
   // nothing of the inside of the service, nor of one kind of user
   assert.doesNotMatch(flat, /server|keys|school|Popcorn|6238 \(/);
@@ -160,7 +160,7 @@ test('offline with no print followed: the amber message with the minutes, "at le
   assert.equal(v.message.what, 'Shop H2S has not been heard from for 7 minutes, so Send waits.');
 });
 
-test('out of the daemon\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
+test('out of the connector\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
   const base = file('printer-free.json').printer;
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
@@ -357,8 +357,8 @@ test('a press between a send\'s 202 and the status that follows it sends nothing
 
 for (const [code, state] of [
   ['delivery.not_paired', 'no_printer'],
-  ['delivery.daemon_never_reported', 'not_heard_from'],
-  ['delivery.daemon_silent', 'offline'],
+  ['delivery.connector_never_reported', 'not_heard_from'],
+  ['delivery.connector_silent', 'offline'],
   ['delivery.no_printer_status', 'not_heard_from'],
   ['delivery.printer_unreachable', 'unreachable'],
   ['delivery.printer_state_unrecognised', 'not_understood'],
@@ -397,7 +397,7 @@ test('the refusal of printer_busy is the contract\'s example sentence, and stand
 
 test('a refusal goes once the printer, having been unable to take a plate, can take one again; Send stays on beside a refusal the status does not bear out', async () => {
   const { clock, server, sending, printerStatus } = await setUp();
-  server.refuse('send', 'delivery.daemon_silent');
+  server.refuse('send', 'delivery.connector_silent');
   await sending.send();
   await clock.advance(0);
   // the status still says free: the refusal stands, and the user may press Send again
