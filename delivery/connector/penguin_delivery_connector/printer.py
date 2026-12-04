@@ -28,6 +28,7 @@ import time
 
 import bambulabs_api
 
+from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector.telemetry import connect_reason
 
 #: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
@@ -428,18 +429,23 @@ def classify(report):
 NO_MAIN_STATE = 'no main state (gcode_state) reported yet'
 
 
-def map_status(report, *, printer=None):
+def map_status(report, *, printer=None, printer_report=None):
     """Turn one `mqtt_dump()['print']` document into the snapshot the relay stores.
 
-    An empty document means no report has arrived over MQTT, which from the wizard's point
-    of view is the printer being unreachable from the connector's computer."""
+    `printer_report` is the printer's `print` object as the connector merged it
+    (printer_report.Merged), passed on as reported within its bound; None passes `report`
+    itself. An empty document means no report has arrived over MQTT, which from the
+    wizard's point of view is the printer being unreachable from the connector's computer,
+    and there is no printer's report to pass on."""
     identity = printer or {'model': None, 'name': None, 'serial': None}
     if not isinstance(report, dict) or not report:
         return {'state': UNREACHABLE, 'file': '', 'job_name': '', 'percent': None,
                 'remaining_min': None, 'layer': 0, 'layers': 0, 'error': None,
                 'stage_code': None, 'stage': None, 'stage_label': None,
                 'waiting_for': None, 'waiting_label': None, 'at_the_printer': None,
-                'unrecognised': None, 'whole': False, 'printer': identity}
+                'unrecognised': None, 'whole': False, 'printer': identity,
+                'printer_report': None, 'printer_report_cut': False}
+    passed, cut = report_module.bounded(report if printer_report is None else printer_report)
 
     kind, waiting, unrecognised = classify(report)
     raw_stage = _as_int(report.get('stg_cur'))
@@ -483,6 +489,8 @@ def map_status(report, *, printer=None):
         # "since the current connection began" (see "How a start is decided").
         'whole': report.get('gcode_state') not in (None, ''),
         'printer': identity,
+        'printer_report': passed,
+        'printer_report_cut': cut,
     }
 
 
@@ -644,6 +652,14 @@ class PrinterLink:
         #: Called with each fact about the connection, `(kind, **facts)`, on the library's
         #: thread: 'attempting', 'connected', 'failed', 'lost' (telemetry.PrinterWatch).
         self.on_connection = None
+        #: The printer's report as the connector merges it from every message, fed by
+        #: `_hearing`; None until that hook is installed (a library with no paho client),
+        #: when the library's own report is passed on instead.
+        self._merged = None
+        #: Called with the size in bytes of the printer's report when a snapshot first has
+        #: to cut it (`printer_report_cut`), and again only after one has fitted.
+        self.on_report_cut = None
+        self._cut_said = False
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -661,6 +677,8 @@ class PrinterLink:
         is not whole. Its reason code (the fifth argument) says whether the printer took
         the connection or refused it, the access code among the reasons."""
         self._whole_since_connect = False
+        if self._merged is not None:
+            self._merged.reset()
         code = args[4] if len(args) > 4 else None
         if code is not None and getattr(code, 'is_failure', False):
             value = getattr(code, 'value', None)
@@ -762,14 +780,19 @@ class PrinterLink:
                 pass
             library_on_message = getattr(paho, 'on_message', None)
             if library_on_message is not None:
+                self._merged = report_module.Merged()
                 paho.on_message = self._hearing(library_on_message)
 
     def _hearing(self, library_on_message):
-        """paho's message callback: hand the payload as sent to `on_printer_message`, then
-        let the library read it with the callback this replaced. The library parses the
-        payload before its own hook, so its hook alone misses a payload that is not a JSON
-        object; this one misses none."""
+        """paho's message callback: merge the payload into the connector's own report, hand
+        it as sent to `on_printer_message`, then let the library read it with the callback
+        this replaced. The library parses the payload before its own hook, so its hook alone
+        misses a payload that is not a JSON object; this one misses none."""
         def on_message(client, userdata, message):
+            try:
+                self._merged.take(bytes(message.payload))
+            except Exception:
+                pass
             if self._on_printer_message is not None:
                 try:
                     self._on_printer_message(bytes(message.payload), self._wall_clock())
@@ -853,11 +876,27 @@ class PrinterLink:
         if self._last_change_at is None:
             self._last_change_at = now
         spoke_at = self._document_at if self._document_at is not None else self._last_change_at
-        snapshot = map_status(report, printer=self.identity)
+        merged = self._merged.print if self._merged is not None else None
+        snapshot = map_status(report, printer=self.identity, printer_report=merged)
         snapshot['report_age_s'] = max(0, int(now - spoke_at))
         if self._whole_since_connect is False:
             snapshot['whole'] = False
+        self._say_cut(snapshot['printer_report_cut'], report if merged is None else merged)
         return snapshot
+
+    def _say_cut(self, cut, whole):
+        """`on_report_cut` with the whole report's size when the report is first cut, and
+        again only after one has fitted. Never raises."""
+        if not cut:
+            self._cut_said = False
+            return
+        if self._cut_said or self.on_report_cut is None:
+            return
+        self._cut_said = True
+        try:
+            self.on_report_cut(report_module.size(whole))
+        except Exception:
+            pass
 
     def upload(self, local_path, remote_name, *, progress=None, cancelled=None):
         """Send the sliced file to the printer over FTPS under the job-suffixed name, and

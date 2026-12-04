@@ -411,20 +411,6 @@ Everything in this section is not code yet.
   [the progress report](../contracts/progress-report.md#to-be-built-printer-delivery-after-the-first-prints),
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
-  - PR-8, the fault tables taken from Orca, and their lookup;
-  - PR-9, the connector passing on the printer's report, the relay's `fault_codes` in its
-    abilities (it lands with the connector's, since `tests/test_abilities_together.py` holds
-    the two lists equal), the contracts' examples and the stand-ins, the wizard's card and the
-    scenarios; the relay's reading of the report is built
-    ([The relay's reading of the printer's report](#the-relays-reading-of-the-printers-report));
-  - PR-10, the card for every user of the group, and how a print ended, but for the relay's
-    part, which is built: a delivery job is its group's
-    ([What the wizard needs](#what-the-wizard-needs)) and the endings
-    ([How a print ended](#how-a-print-ended));
-  - PR-11, the print stop, but for the relay's part, which is built
-    ([The print stop](#the-print-stop)): `print_stop` joining the relay's `RELAYS` with the
-    connector's list, the connector's watches and its stop, the front server's request and
-    the wizard's Stop print;
   - PR-12, printed files removed from the printer;
   - PR-13, what the plate needs, the nozzle and the filament sources in the printer's
     status, and a send refused for the nozzle;
@@ -1509,9 +1495,37 @@ and `delivery.start_other_file` name no print (`relay/tests/test_relay_errors.py
 `test_the_printers_own_name_for_a_print_reaches_no_sentence`). The connector's `detail`,
 evidence for support, may still hold it.
 
+### The printer's report
+
+The connector passes on the printer's `print` object in every sync as `printer_report`,
+merged from the printer's messages by its own merge (`printer_report.Merged`, in
+`connector/penguin_delivery_connector/printer_report.py`): each message's `print` object
+merged in, objects key by key at every depth, lists replaced whole, anything that is not a
+JSON object with an object `print` passed over, NaN and the infinities kept as `null`, and
+the merge started again at each connection to the printer. The merge is the connector's
+because the relay sees only what a sync carries and the printer's messages can be turned
+off, and because the printer library merges one level deep, which loses the list of AMS
+units when a message carries part of `ams`. *Believed, not yet seen from the H2S:* that a
+message carries part of `ams` (only `tray_now`, say), the spec's table "What is not yet
+seen from the H2S"; the merge keeps whatever arrives, so either form needs no change here.
+
+The report is passed whole up to `printer_report.LIMIT`, 49,152 bytes as the relay client
+sends it, with `printer_report_cut: false`; past it, only the contract's keep list
+(`printer_report.KEEP`), with `printer_report_cut: true`, and a kept key that alone would
+take the report past the bound, or that cannot be written as JSON, is left out too, so the
+sync always goes. A cut is said once in the log file and in telemetry
+(`printer_report_cut`, with the whole report's size in `bytes`), and again only after a
+report has fitted. With no word from the printer (`state` `unreachable`) the report is
+`null`. A library with no message hook (a stand-in) passes on the library's own report.
+*Believed:* how large the H2S's merged report is; T9.0 of the plan writes it down from the
+log. The connector lists the ability `fault_codes`.
+
+The connector reads the printer's main state (`gcode_state`) alone, to know whether a print
+is going, finished or failed; what a fault weighs, the stage's name and whether a print
+waits for a person are read by the relay from this report.
+
 ### The relay's reading of the printer's report
 
-Built in PR-9 on the relay's side (T9.2 to T9.4); the connector's side (T9.1) is built apart.
 A sync that carries `printer_report` (a connector that lists `fault_codes` always sends it,
 `null` before the printer's first message) is read by `printer_reading.read` in
 `relay/penguin_delivery_relay/printer_reading.py`; a sync without the key is a connector of the
@@ -3541,6 +3555,7 @@ otherwise; a field of the wrong kind is dropped.
 | `connector_late` | warning | A wait of the loop took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
 | `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
 | `printer_messages_dropped` | warning | Printer messages were dropped by the connector, one report for each reason ([Printer messages](#printer-messages)) | `count`, `bytes` (as the printer sent them), `reason` (`memory`, `too_large`) | yes |
+| `printer_report_cut` | warning | The printer's report passed the bound of a sync and only the contract's keep list was sent; once, and again only after a report has fitted ([The printer's report](#the-printers-report)) | `bytes` (the whole report's size) | yes |
 | `connection_checked` | warning | One step of the connection check, sent by `pair` and `status` without the token even when the connector is paired, so that a `status` beside a running `run` does not replace the relay's telemetry key for that connector ([The connection check](#the-connection-check)); a refused login's `reason` is `access_code`, the others' are `printer_connect_failed`'s words | `step` (`ports`, `system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`, `not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`, `other`), `command` (`pair`, `status`) | yes |
 | `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
 | `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |

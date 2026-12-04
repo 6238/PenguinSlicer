@@ -149,6 +149,7 @@ EVENTS = {
                             since=TEXT),
     'printer_messages_dropped': _row('warning', True, count=INT, bytes=NUMBER,
                                      reason=frozenset({'memory', 'too_large'})),
+    'printer_report_cut': _row('warning', True, bytes=NUMBER),
     'connection_checked': _row('warning', True,
                                step=frozenset({'ports', 'system', 'tls', 'login',
                                                'first_message', 'file_port'}),

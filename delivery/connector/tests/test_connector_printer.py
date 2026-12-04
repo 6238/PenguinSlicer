@@ -57,7 +57,9 @@ class TestStateMapping(unittest.TestCase):
                                 'layers': 210, 'error': None, 'waiting_for': None,
                                 'waiting_label': None, 'at_the_printer': None,
                                 'unrecognised': None, 'whole': True,
-                                'printer': {'model': None, 'name': None, 'serial': None}})
+                                'printer': {'model': None, 'name': None, 'serial': None},
+                                'printer_report': H2S['running'],
+                                'printer_report_cut': False})
 
     def test_the_real_h2s_report_maps_to_running_with_its_progress(self):
         """What the H2S really sent on 2026-10-09: the state and the progress fields."""
@@ -98,9 +100,13 @@ class TestStateMapping(unittest.TestCase):
         for junk in ('not json', ['a'], 42):
             self.assertEqual(pr.map_status(junk)['state'], pr.UNREACHABLE)
 
-    def test_unknown_fields_are_ignored(self):
-        snap = pr.map_status(dict(H2S['running'], brand_new_field={'x': 1}, nozzle_temper=220))
-        self.assertEqual(snap, pr.map_status(H2S['running']))
+    def test_unknown_fields_are_ignored_by_the_connector_and_passed_on(self):
+        report = dict(H2S['running'], brand_new_field={'x': 1}, nozzle_temper=220)
+        snap = pr.map_status(report)
+        self.assertEqual(snap.pop('printer_report'), report)
+        expected = pr.map_status(H2S['running'])
+        del expected['printer_report']
+        self.assertEqual(snap, expected)
 
     def test_a_hms_field_that_is_not_a_list_is_ignored(self):
         snap = pr.map_status(dict(H2S['running'], hms='garbage'))
@@ -148,7 +154,7 @@ class TestStateMapping(unittest.TestCase):
     SNAPSHOT_KEYS = {'state', 'file', 'job_name', 'stage_code', 'stage', 'stage_label',
                      'percent', 'remaining_min', 'layer', 'layers', 'error', 'printer',
                      'waiting_for', 'waiting_label', 'at_the_printer', 'unrecognised',
-                     'whole'}
+                     'whole', 'printer_report', 'printer_report_cut'}
 
     def test_the_snapshot_has_exactly_the_keys_the_relay_expects(self):
         self.assertEqual(set(pr.map_status(H2S['running'])), self.SNAPSHOT_KEYS)
