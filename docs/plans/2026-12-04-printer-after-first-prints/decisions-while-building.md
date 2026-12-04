@@ -448,8 +448,13 @@ each named in the script: `check_no_old_name.py` itself, `check_user_words.py`,
 whole file is passed over rather than a marked line: the list stays short, and the files are
 the ones whose purpose is to look for the word. The other way, a marker comment on each
 allowed line, would be finer but spreads the rule over nine files. Python's thread flag is
-taken out of a line (`daemon=True` or `False`, and `.daemon`) before the line is searched, so
-a line holding both the flag and the word elsewhere is still refused; the self-test holds that.
+taken out of a line (`daemon=True` or `False`, and `.daemon` where it ends the name) before the
+line is searched, in a `.py` file only and never on an import line, so a line holding both the
+flag and the word elsewhere is still refused, and so are a field read in JavaScript
+(`status.daemon`), a module path (`penguin_delivery.daemon`, imported or called) and a
+hyphenated word after a dot; the self-test plants each. Every legitimate use in the tree is a
+thread in a `.py` file. The other way, the exemption on every file type, let those leftovers of
+the rename through.
 
 **T2.12 (PR-2): every fast suite runs the standing check, the wizard's included.** The slice
 service's, printer delivery's and the front server's suites run it beside
