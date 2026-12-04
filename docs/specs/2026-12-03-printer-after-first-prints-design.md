@@ -115,6 +115,25 @@ Each step's outcome is a telemetry report, from the pair command and from an unp
 daemon too, so that a setup that failed on a computer nobody can see is read from the
 server's log.
 
+### What the printer connector shows while it runs
+
+The screen is for the person who started it, and says only what that person needs: that it
+started and which PenguinSlicer and printer it serves, the pairing code while one is
+waiting, that it is paired, that a print arrived, started and how it ended, and when
+something is wrong, what and since when. Each line begins with the date and the time on
+that computer's clock. A condition that lasts is one line when it begins and one when it
+ends ("PenguinSlicer has not answered since 8:51 pm", then "PenguinSlicer is answering
+again, after 12 minutes"), never a line for each try. No line holds a route, a delivery
+job's id or a file's name, and while a print the printer connector sent is going, no line
+says that nothing was sent to print.
+
+Everything else it does (each try, each wait, each step of a delivery job) goes, with its
+date and time, to a log file in the printer connector's folder, which is kept to a stated
+size by dropping its oldest part. The same events go to the server as telemetry, within
+telemetry's limits, so that what the log file holds can be read from the server without
+asking anyone for the file. While the server cannot be reached the log file has them, and
+telemetry sends what it kept when the server answers again, as it does now.
+
 ### Pairing
 
 How fast pairing completes is [a choice that is the owner's](#how-pairing-is-made-fast).
@@ -495,7 +514,10 @@ begun; a file not removed while a print goes, while a start is unsettled, and wh
 relay did not name it; the page's asking every second after a pairing and its end; each
 figure withheld until it is this print's; each row of the two tables of endings and of
 print stops; the macOS step with the system's tool faked to succeed and to fail; a daemon
-and a relay with each ability present and absent; and the words test above. The
+and a relay with each ability present and absent; the screen's lines, each dated, with one
+line at the start and one at the end of a silence of the server however many tries it
+held, and none holding a route, an id or a file's name; the log file kept to its size; and
+the words test above. The
 contracts' change comes first, after the record command, and fixes every name and shape
 that passes between components.
 
@@ -548,6 +570,7 @@ part it concerns.
 | The printer's status and the send request | No nozzle, no filament sources, no source chosen, no verdict | As above |
 | The ways a delivery job ends | Done, failed, cancelled, no longer followed, given up | "Stopped" is added |
 | The daemon's start command | The AMS always off | The chosen filament source |
+| The daemon's screen while it runs | Every step, try and wait as a line with no date or time; a line for each failed try, holding the route; "nothing sent to print" while its own print goes; no log file | A few dated lines for the person, the rest in a log file and in telemetry |
 | The pair and status commands | One answer to every failure; a sentence about school networks; no telemetry from pair | The connection check |
 | The page after a pairing | Asks once, then every ten seconds | Every second until the daemon is heard |
 | How the daemon is installed and named | `python -m pip install` and `python -m penguin_delivery_daemon`; "the PenguinSlicer program", "PenguinSlicer's printer program", "daemon", "the computer beside the printer" | `connector.py`, the only way the page "How to pair a printer" gives; "the printer connector" |

@@ -357,6 +357,19 @@ a send or warns; whether the printer's filaments are offered in the Settings ste
 Orca offers them, or only checked at Send; and how a filament the printer cannot
 identify is treated.
 
+### 14. The printer connector's screen
+
+Seen by the owner on Thu 2026-12-03, with a picture of the daemon's screen after the two
+prints and after the front server was stopped: a line for every step of each delivery job
+with its id and the file's name, "nothing sent to print: waiting for a print from
+PenguinSlicer (the printer reports running)" while the print it had sent was going, and
+then a line for each failed try to reach the server, each holding the route, for as long
+as the server was down. No line had a date or a time. The owner: a line needs its date and
+time to be read at all; most of this is of no use to the person running it and belongs in
+a log file; and it is exactly what the server should be told, so that what happens on that
+computer is known. Designed in
+[the design](../../specs/2026-12-03-printer-after-first-prints-design.md#what-the-printer-connector-shows-while-it-runs).
+
 ## The words a user reads: to be changed
 
 The owner, Thu 2026-12-03: the sentences are too specific about where the program runs,
