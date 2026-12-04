@@ -80,11 +80,20 @@ def bodies(exchanges, route):
             and e['path'].endswith(route)]
 
 
+#: PR-9's change to the sync body, which the connector makes before the contract's example
+#: of it moves out of "To be built" (T9.5 moves `sync-body-report.json` over `sync-body.json`,
+#: and this and the two pops below go): the printer's report passed on as reported,
+#: `printer_report` and `printer_report_cut`, and the fields the connector no longer reads.
+REPORT_REMOVES = set()
+
+
 def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
-    expected = example('sync-body.json')
-    syncs = [e['body'] for e in bodies(exchanges, '/sync')]
+    expected = {k: v for k, v in example('sync-body.json').items() if k not in REPORT_REMOVES}
+    syncs = [dict(e['body']) for e in bodies(exchanges, '/sync')]
     assert syncs
     for body in syncs:
+        assert isinstance(body.pop('printer_report'), (dict, type(None)))
+        assert isinstance(body.pop('printer_report_cut'), bool)
         assert set(body) - SOMETIMES == set(expected) - SOMETIMES, sorted(body)
         assert set(body['printer']) == set(expected['printer'])
         if 'hold' in body:

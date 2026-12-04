@@ -35,7 +35,8 @@ from urllib.parse import urlparse
 from penguin_delivery_connector import CODE_OF, VERSION
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
-from penguin_delivery_connector import connection_check, pairing, paths, system_check
+from penguin_delivery_connector import connection_check, pairing, paths, printer_report
+from penguin_delivery_connector import system_check
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
@@ -613,6 +614,10 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
     printer.on_connection = telemetry_module.PrinterWatch(
         telling, clock, address=config.printer_ip,
         found_by='discovered' if config.printer_name else 'typed')
+    printer.on_report_cut = lambda size: telling.note(
+        'printer_report_cut', f"the printer's report is {size} bytes, past the "
+        f"{printer_report.LIMIT} passed whole; only the keys of the contract's keep list "
+        "go to the server", bytes=size)
     loop = RunLoop(config, relay, printer, clock=clock,
                    download_dir=download_dir,
                    start_record_path=args.start_record,

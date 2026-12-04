@@ -94,6 +94,7 @@ EVENTS = {
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
     'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
+    'printer_report_cut': ('warning', True, ('bytes',)),
     'connection_checked': ('warning', True,
                            ('step', 'outcome', 'reason', 'took_ms', 'system', 'command')),
     'job_received': ('info', False, ('delivery', 'size_bytes')),

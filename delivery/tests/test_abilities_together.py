@@ -9,6 +9,7 @@ A connector that lists none, which stands for a connector started before a deplo
 the printer object, and is asked for nothing new; its version decides nothing."""
 
 from penguin_delivery_connector import USER_AGENT, VERSION
+from penguin_delivery_connector import abilities as connector_abilities
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector.relay_client import RelayClient
 from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
@@ -72,7 +73,10 @@ def test_a_connector_of_this_version_and_the_relay_each_hear_the_others_abilitie
     shop = AbilitiesShop(tmp_path).paired()
     assert shop.session.sent, 'the connector made no request'
     for path, headers in shop.session.sent:
-        assert headers.get(abilities.HEADER) == abilities.write(abilities.RELAYS), path
+        # The connector's own list, which each side grows in the pull request that builds
+        # what a name names, and so is not always the relay's.
+        assert headers.get(abilities.HEADER) == connector_abilities.write(
+            connector_abilities.OURS), path
     for path, listed in shop.session.answered:
         assert listed == abilities.write(abilities.RELAYS), path
     assert shop.loop.relay.relay_can('printer_messages')
