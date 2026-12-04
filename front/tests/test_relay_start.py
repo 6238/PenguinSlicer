@@ -133,6 +133,14 @@ def test_the_relays_settings_are_its_defaults_but_dev_the_development_identity(
     _app, relay = made(tmp_path, clock, PENGUIN_DEV_IDENTITY=dev,
                        PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
     assert relay.made_with["settings"] == relay_fake.RelaySettings(dev=expected)
+    assert relay.made_with["settings"].printer_messages is True
+
+
+def test_the_setting_off_reaches_the_relay(tmp_path, clock):
+    _app, relay = made(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
+                       PENGUIN_PRINTER_MESSAGES="off")
+    assert relay.made_with["settings"] == relay_fake.RelaySettings(dev=True,
+                                                                   printer_messages=False)
 
 
 def test_with_the_development_identity_on_and_no_key_a_key_of_32_bytes_is_made_at_start(

@@ -451,7 +451,14 @@ current group.
   and never rewritten, because the store has no way to add to a file. The files sit in
   folders by year, then month, then day, so that no folder holds more than about 1,440
   files; their names use UTC. In phase 2 the same files are written into a folder that
-  stands in for the log bucket.
+  stands in for the log bucket; the front server itself keeps that folder to ninety days
+  and to a size, 5 GB, removing the oldest files first.
+- **The printer's own messages** are among the lines: a paired connector passes on every
+  message its printer sends, whole, and each is one line, kept in the files and not shown
+  in Railway's log view, since they are many and large. They are what a real printer's
+  behaviour is read from afterwards
+  ([printer delivery's guide](../delivery/README.md#connector-telemetry)). One connector
+  may have a gigabyte of them kept in a day.
 
 Each file is newline-separated JSON: one JSON object on each line, one line for each log
 line, so a file is read a line at a time with ordinary tools. Every line carries the
@@ -473,7 +480,8 @@ The owner's coding agents read the log bucket with the read-only credential. It
 cannot read the state bucket.
 
 No log line holds a secret, a token, a pairing code or a part's geometry. Log lines do
-hold users' names and part names, so the log bucket is private.
+hold users' names and part names, and a printer's messages hold its serial number and the
+names of the files it prints, so the log bucket is private.
 
 ## All the state, in one table
 
@@ -670,7 +678,9 @@ Tests of the same kind run
 the previous version's page and connector against the new front server. The joined test of
 a connector of the previous version against the real front server was retired with the
 connector's rename, since the names on the wire changed with no old form kept and no version
-had been released; old and new together are tested again when abilities are built
+had been released; old and new together are tested again with abilities, in printer
+delivery's suite and through the front server, and a joined test against the real front
+server is not built
 ([the design of Thu 2026-12-03](specs/2026-12-03-printer-after-first-prints-design.md),
 "Old and new together"). After each deploy, a
 short scripted check runs against the hosted service; when it fails it tells the owner,

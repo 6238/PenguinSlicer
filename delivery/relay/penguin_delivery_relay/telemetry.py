@@ -8,8 +8,12 @@ front server only routes the request and writes the lines.
 
 What the relay does with a request:
 
-1. A body over MAX_BODY_BYTES, or one not of the request's shape, is `400`; the connector drops
-   that request's reports.
+1. A body over MAX_BODY_BYTES (MAX_PROVEN_BODY_BYTES with a token that verifies), or one not
+   of the request's shape, is `400`; the connector drops that request's reports.
+
+Printer messages, the body's second list, are apart from all of the below: taken only from a
+verified connector, above a mark of `seq` kept for each key, toward no limit but the day's
+ceiling of bytes, and never cut or cleaned (`_take_printer_messages`).
 2. The token, when there is one, must verify with either secret key, name the body's
    `connector` and be named by its group's paired-printer record: else `401 repair` (a token
    that does not verify or names another connector) or `403 unpaired`, and nothing is written.
@@ -44,8 +48,15 @@ from datetime import datetime, timezone
 from .errors import redact
 from .limits import Limit
 
-#: The largest telemetry body the relay reads.
+#: The largest telemetry body the relay reads from a request with no token that verifies,
+#: and the largest `reports` part of any request (as its compact JSON in UTF-8).
 MAX_BODY_BYTES = 32_768
+#: The largest telemetry body the relay reads from a request whose token verifies.
+MAX_PROVEN_BODY_BYTES = 1_048_576
+#: The largest printer message, as its entry's compact JSON in UTF-8: the smallest of the
+#: ways a connector may serialise it, so that an entry within the connector's own measure
+#: is never refused here.
+MAX_PRINTER_MESSAGE_BYTES = 262_144
 #: The most reports in one request.
 MAX_REPORTS = 50
 #: The most characters of the connector's version, and of each platform field.
@@ -125,6 +136,8 @@ EVENTS = {
     'reports_dropped': _row('warning', True, count=INT,
                             why=frozenset({'memory_full', 'refused', 'too_large'}),
                             since=TEXT),
+    'printer_messages_dropped': _row('warning', True, count=INT, bytes=NUMBER,
+                                     reason=frozenset({'memory', 'too_large'})),
     'job_received': _row('info', False, delivery=DELIVERY, size_bytes=NUMBER),
     'fetch_done': _row('info', False, delivery=DELIVERY, took_ms=NUMBER, bytes=NUMBER,
                        attempts=INT),
@@ -266,9 +279,41 @@ class BadRequest(ValueError):
     """A body that is not the request's shape: answered `400` with this text."""
 
 
+def compact_size(value):
+    """The bytes of `value` as its compact JSON in UTF-8."""
+    return len(json.dumps(value, separators=(',', ':'), ensure_ascii=False).encode('utf-8'))
+
+
+def _printer_messages(entries):
+    """The list `printer_messages` checked for its shape: entries in rising `seq` from 1,
+    each with `at`, `bytes` and exactly one of `message` (an object) and `raw_base64`."""
+    if entries is None:
+        return None
+    if not isinstance(entries, list):
+        raise BadRequest('printer_messages is not a list')
+    last = 0
+    for entry in entries:
+        seq = entry.get('seq') if isinstance(entry, dict) else None
+        if isinstance(seq, bool) or not isinstance(seq, int) or not last < seq <= MAX_NUMBER:
+            raise BadRequest('the printer messages are not in rising seq from 1')
+        last = seq
+        has_message, has_raw = 'message' in entry, 'raw_base64' in entry
+        if has_message == has_raw or (has_message and not isinstance(entry['message'], dict)) \
+                or (has_raw and not isinstance(entry['raw_base64'], str)):
+            raise BadRequest(f'printer message {seq} is not an object with a message or '
+                             'raw_base64')
+        size = entry.get('bytes')
+        if _plain_number(size, True) is None or size < 0:
+            raise BadRequest(f'printer message {seq} has no bytes')
+        if compact_size(entry) > MAX_PRINTER_MESSAGE_BYTES:
+            raise BadRequest(f'printer message {seq} is over {MAX_PRINTER_MESSAGE_BYTES} bytes')
+    return entries
+
+
 def parse(body):
-    """The request's body checked for its shape: (connector, boot, version, platform, reports),
-    each report a dict with `n`, `at`, `event`, `fields`. Raises BadRequest."""
+    """The request's body checked for its shape: (connector, boot, head, reports,
+    printer_messages), each report a dict with `n`, `at`, `event`, `fields`, and
+    `printer_messages` None when the body has no such list. Raises BadRequest."""
     if not isinstance(body, dict):
         raise BadRequest('the body is not a JSON object')
     connector = body.get('connector')
@@ -280,9 +325,13 @@ def parse(body):
     platform = body.get('platform')
     if not isinstance(platform, dict):
         raise BadRequest('platform is not an object')
+    printer_messages = _printer_messages(body.get('printer_messages'))
     reports = body.get('reports')
-    if not isinstance(reports, list) or not 1 <= len(reports) <= MAX_REPORTS:
+    least = 0 if printer_messages else 1        # with printer messages, reports may be empty
+    if not isinstance(reports, list) or not least <= len(reports) <= MAX_REPORTS:
         raise BadRequest(f'reports is not a list of 1 to {MAX_REPORTS} reports')
+    if compact_size(reports) > MAX_BODY_BYTES:
+        raise BadRequest(f'reports are over {MAX_BODY_BYTES} bytes')
     last = 0
     for report in reports:
         if not isinstance(report, dict):
@@ -303,22 +352,27 @@ def parse(body):
             'os_version': ascii_text(platform.get('os_version'), MAX_PLATFORM_CHARS),
             'machine': ascii_text(platform.get('machine'), MAX_PLATFORM_CHARS),
             'runtime': ascii_text(platform.get('runtime'), MAX_PLATFORM_CHARS)}
-    return connector, boot, head, reports
+    return connector, boot, head, reports, printer_messages
 
 
 class _Key:
-    """What the relay took from one key: the `boot`, the highest `n` taken, and the counts
-    of unknown events and fields not yet written in a line."""
+    """What the relay took from one key: the `boot`, the highest `n` taken, the highest
+    printer message's `seq` taken, and the counts of unknown events and fields, and of
+    printer messages refused, not yet written in a line."""
 
-    __slots__ = ('boot', 'taken', 'used_at', 'unknown', 'unknown_line_at', 'connector')
+    __slots__ = ('boot', 'taken', 'printed', 'used_at', 'unknown', 'unknown_line_at',
+                 'refused', 'refused_line_at', 'connector')
 
     def __init__(self, connector, boot, now):
         self.connector = connector
         self.boot = boot
         self.taken = 0
+        self.printed = 0
         self.used_at = now
         self.unknown = {}
         self.unknown_line_at = None
+        self.refused = 0
+        self.refused_line_at = None
 
 
 class Intake:
@@ -350,8 +404,8 @@ class Intake:
             self._day, self._day_counts, self._day_dropped = today, {}, {}
         for key, count in sorted(dropped.items(), key=lambda item: repr(item[0])):
             self._relay.log_fields('telemetry_day_full', {
-                'connector': key[1] if key[0] == 'connector' else None, 'scope': key[0],
-                'count': count, 'day': ended})
+                'connector': key[1] if key[0] in ('connector', 'printer_messages') else None,
+                'scope': key[0], 'count': count, 'day': ended})
 
     def _day_full(self, keys, caps):
         """Counts one report toward each of `keys`' day; True when any is full (the report
@@ -419,6 +473,19 @@ class Intake:
             keys = list(self._verified.values()) + list(self._unverified.values())
         for key in keys:
             self._unknown_lines(key, now)
+            self._refused_line(key, now)
+
+    def _refused_line(self, key, now):
+        """The printer messages refused while the setting is off: one line a minute at most
+        for each connector."""
+        if not key.refused:
+            return
+        if key.refused_line_at is not None and now - key.refused_line_at < UNKNOWN_LINE_EVERY_S:
+            return
+        key.refused_line_at = now
+        count, key.refused = key.refused, 0
+        self._relay.log_fields('printer_messages_refused',
+                               {'connector': key.connector, 'count': count})
 
     # -- a request --------------------------------------------------------------------------
 
@@ -435,14 +502,64 @@ class Intake:
                                             60.0))
         return None if retry is None else max(1, math.ceil(retry))
 
-    def take(self, *, connector, boot, head, reports, group, address):
-        """The reports of one request whose token (or its absence) was settled: written
-        within the limits. Returns `accepted_through`."""
-        settings = self._settings
+    def take(self, *, connector, boot, head, reports, group, address, printer_messages=None):
+        """The reports and printer messages of one request whose token (or its absence) was
+        settled: written within the limits. Returns (`accepted_through`,
+        `printer_messages_through`), the second None when the request had no list."""
         now = self._clock.now()
         self.roll(now)
         verified = group is not None
         key = self._key(verified, connector, boot, address, now, group)
+        through = self._take_reports(key, reports, head, group, address, verified)
+        printed = None
+        if printer_messages is not None:
+            printed = self._take_printer_messages(key, printer_messages, group, verified)
+        self._unknown_lines(key, now)
+        self._refused_line(key, now)
+        return through, printed
+
+    def _take_printer_messages(self, key, entries, group, verified):
+        """Each entry above the key's mark: written, or dropped (no token, the setting off,
+        the day's ceiling), the mark moving either way. They count toward no limit on
+        telemetry reports."""
+        settings = self._settings
+        lines = []
+        for entry in entries:
+            seq = entry['seq']
+            if seq <= key.printed:
+                continue                    # taken already: a repeat
+            key.printed = seq
+            if not verified:
+                continue                    # only a paired connector's are taken
+            if not settings.printer_messages:
+                key.refused += 1
+                continue
+            day, size = ('printer_messages', key.connector), compact_size(entry)
+            with self._lock:
+                if self._day_counts.get(day, 0) + size > \
+                        settings.telemetry_printer_message_day_bytes:
+                    self._day_dropped[day] = self._day_dropped.get(day, 0) + 1
+                    continue
+                self._day_counts[day] = self._day_counts.get(day, 0) + size
+            fields = {'connector': key.connector, 'group': group, 'boot': key.boot, 'seq': seq,
+                      'connector_time': ascii_text(entry.get('at'), MAX_STAMP_CHARS),
+                      'bytes': entry['bytes']}
+            if 'message' in entry:
+                fields['message'] = entry['message']
+            else:
+                fields['raw_base64'] = entry['raw_base64']
+            if entry.get('access_code_found') is True:
+                fields['access_code_found'] = True
+            lines.append(fields)
+        for fields in lines:
+            self._relay.log_connector('printer_message', fields)
+        return key.printed
+
+    def _take_reports(self, key, reports, head, group, address, verified):
+        """The telemetry reports of one request, as built before printer messages. Returns
+        `accepted_through`."""
+        settings = self._settings
+        connector = key.connector
         through = key.taken
         lines = []
         for report in reports:
@@ -482,7 +599,6 @@ class Intake:
                 lines.append(line)
         for event, fields in lines:
             self._relay.log_connector(event, fields)
-        self._unknown_lines(key, now)
         return through
 
     def _line(self, key, report, head, group, verified):

@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from penguin_delivery_relay import (Asker, ConditionFailed, NotFound, Relay, RelaySettings,
                                     SecretKeys, SlicedFile, SlicedFileGone, StoreUnavailable)
+from penguin_delivery_relay.abilities import RELAYS
 from penguin_delivery_relay.store import check_name, marker_of
 
 EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..',
@@ -34,7 +35,10 @@ ALEX_ELSEWHERE = Asker(ALEX.user_key, ALEX.user_name, OTHER_GROUP)
 CODE = 'B6MQDN77'
 KEY = b'k' * 32
 OLD_KEY = b'o' * 32
-AGENT = {'User-Agent': 'penguincam-printer/1.1.0'}
+#: The bench's connector names a version and lists every ability the relay lists, as a connector
+#: of the current version does; a test of a connector lacking them sends its own headers.
+AGENT = {'User-Agent': 'penguincam-printer/1.1.0',
+         'X-PenguinSlicer-Abilities': ','.join(sorted(RELAYS))}
 #: 2026-11-28T18:12:30Z, the moment of the examples' send.
 START = datetime(2026, 11, 28, 18, 12, 30, tzinfo=timezone.utc).timestamp()
 

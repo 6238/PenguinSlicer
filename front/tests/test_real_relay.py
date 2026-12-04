@@ -175,6 +175,7 @@ def test_the_relay_made_is_the_real_one_with_what_the_front_server_supplies(app,
     assert isinstance(relay, real.Relay)
     assert isinstance(relay.store, RelayStore) and isinstance(relay.sliced_files, SlicedFiles)
     assert relay.settings == real.RelaySettings(dev=True)
+    assert relay.settings.printer_messages is True
     assert relay.clock is ctx["clock"]
 
 
@@ -221,6 +222,46 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     relay_lines = [line for line in log.lines if line.get("component") == "relay"]
     assert "delivery_ended" in [line["event"] for line in relay_lines]
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
+
+
+def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_relay(
+        client, connector, log):
+    """The contract's example request (contracts/connector-relay.md, printer messages in the
+    telemetry request), with one message grown so the request is near the 1,048,576 bytes a
+    paired connector may send: the real relay answers with its mark and hands each message
+    to the log as sent, and told at the sync to send them."""
+    paired(client, connector)
+    abilities = {"X-PenguinSlicer-Abilities": "printer_messages"}
+    synced = connector.http.post("/printer/connector/sync", json=IDLE,
+                                 headers={**connector.headers(), **abilities})
+    assert synced.get_json()["printer_messages"] is True
+    body = json.loads((EXAMPLES / "connector-relay" / "telemetry-printer-messages.json")
+                      .read_text(encoding="utf-8"))
+    body["connector"] = CONNECTOR
+    large = {"print": {"command": "push_status", "token": "a printer's own field",
+                       "note": "x" * 250_000}}
+    body["printer_messages"] += [{"seq": n, "at": "2026-11-28T18:12:43.000Z", "bytes": 250_100,
+                                  "message": large} for n in (4, 5, 6)]
+    assert 750_000 < len(json.dumps(body)) <= 1_048_576
+    answer = connector.http.post("/printer/connector/telemetry", json=body,
+                                 headers={**connector.headers(), **abilities})
+    assert answer.status_code == 200, answer.get_json()
+    assert answer.get_json()["printer_messages_through"] == 6
+    kept = log.events("printer_message")
+    assert [line["seq"] for line in kept] == [1, 2, 3, 4, 5, 6]
+    assert all((line["component"], line["connector"], line["group"], line["boot"])
+               == ("connector", CONNECTOR, GROUP, body["boot"]) for line in kept)
+    sent = body["printer_messages"]
+    assert kept[0]["message"] == sent[0]["message"] and kept[0]["bytes"] == sent[0]["bytes"]
+    assert kept[0]["connector_time"] == sent[0]["at"]
+    assert kept[1]["raw_base64"] == sent[1]["raw_base64"]
+    assert kept[2]["access_code_found"] is True
+    assert kept[3]["message"] == large              # not cut, and `token` kept as sent
+    # The same request again is taken once: nothing is kept twice.
+    again = connector.http.post("/printer/connector/telemetry", json=body,
+                                headers={**connector.headers(), **abilities})
+    assert again.get_json()["printer_messages_through"] == 6
+    assert len(log.events("printer_message")) == 6
 
 
 def test_a_cancel_of_a_job_the_real_relays_connector_holds_is_202_then_cancelled(

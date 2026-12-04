@@ -11,7 +11,7 @@ import pytest
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import Outdated, RelayError
+from penguin_delivery_connector.relay_client import RelayError
 
 from connector_fakes import FakeClock, FakePrinter, FakeRelay
 from test_connector_telemetry import CONNECTOR, Connector
@@ -112,15 +112,6 @@ def test_a_new_pairing_code_that_cannot_be_written_is_kept_in_memory_and_said(tm
     loop._make_new_code()
     assert any('could not write' in line and 'kept in memory only' in line for line in logged)
     assert loop.config.pairing_code == 'K9M2T4PQ'
-
-
-def test_an_offer_answered_outdated_says_to_install_the_new_version(tmp_path):
-    loop, relay, logged = make_loop(tmp_path, pairing_code='K9M2T4PQ')
-    relay.exchange_error = Outdated('1.0.0', '1.1.0')
-    loop.tick()
-    assert any(line.startswith('outdated: PenguinSlicer accepts the printer connector from version '
-                               '1.1.0 on') for line in logged), logged
-    assert relay.token is None
 
 
 class _NoDelete:

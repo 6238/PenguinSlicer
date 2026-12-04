@@ -31,7 +31,22 @@ is a contract like any other, and a change to it follows the rules of
 - **Who.** Every request carries `User-Agent: penguinslicer-connector/<version>`, the
   connector's version (`1.1.0` as built). The relay reads the version from it, and also from
   `penguincam-printer/<version>`, the name of the first attempt; any other value is the
-  version `unknown`.
+  version `unknown`. The version is kept for display and decides nothing: no version is
+  refused, and being out of date is a matter of abilities.
+- **Abilities.** Every request of the connector and every answer of the relay, a refusal and
+  the sliced file included, carries the header `X-PenguinSlicer-Abilities`: the sender's own
+  abilities, names joined by commas in alphabetical order. No header means none, a name the
+  reader does not know is ignored, and only the first 512 characters are read. Each side
+  uses a new thing only when the other side has listed its name, read afresh from each
+  request or answer, which replaces the last. The names are `printer_messages`,
+  `fault_codes`, `filament_sources`, `print_stop` and `remove_files`; as built, each side
+  lists `printer_messages` alone (the others are
+  [to be built](#to-be-built-printer-delivery-after-the-first-prints)). The relay keeps the
+  list a paired connector sent in its last request heard, in memory, and calls the
+  connector out of date in the printer object while the relay lists a name the connector
+  did not ([the wizard and the front server](wizard-front-server.md)); a connector not
+  heard from since the relay started is not called out of date. The front server passes
+  the header through unchanged in both directions.
 - **The token.** Pairing gives the connector a token (`POST /printer/connector/pair`), which
   it keeps in its settings and sends as `Authorization: Bearer <token>` on the sync, the
   start gate, the acknowledgement and the ping, and on telemetry when it has one it may use.
@@ -52,7 +67,6 @@ is a contract like any other, and a change to it follows the rules of
 |---|---|---|---|
 | `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement and the ping together, counted for its connector id and group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
 | `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode | A failure: backs off and tries again |
-| `403` | `{"error": "outdated", "version": <the connector's>, "oldest": <the oldest taken>}` | The connector's version is below the relay's `oldest_connector_version` (unset as built: none is refused); a version that cannot be read is not refused | Says so on its screen, backs off and tries again |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
 | `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 | `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
@@ -90,8 +104,7 @@ characters, trimmed and cut to 64 characters.
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
 
 The offer may also be refused, in this order, as a route with a token is: `429` (below),
-`403 {"error": "HTTPS required"}`, `403 {"error": "outdated", ...}` and
-`503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
+`403 {"error": "HTTPS required"}` and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
 answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
@@ -139,6 +152,7 @@ dropped.
 | `job` | The delivery job to act on, or `null` |
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
+| `printer_messages` | Whether the connector is to send the printer's messages in its telemetry: `true` or `false`; left out means `false`. Given only to a connector whose sync lists the ability `printer_messages` |
 | `token` | Only for a connector whose token was signed with the relay's previous secret key, or whose token names no pairing (one issued before tokens did): a new token, signed with the current key, which the connector saves and uses from then on |
 
 **The job:**
@@ -198,8 +212,7 @@ Connector telemetry: short reports the connector makes about itself, which the r
 to the log ([example](examples/connector-relay/telemetry-request.json)). The token is optional:
 a connector that cannot pair is when telemetry is most needed. With a token, the token must
 verify, name the body's `connector` and be the paired connector's; without one, the reports are
-written as unproven and only the events allowed before pairing are kept. Telemetry is not
-refused for an outdated connector.
+written as unproven and only the events allowed before pairing are kept.
 
 | Field | Meaning |
 |---|---|
@@ -207,12 +220,35 @@ refused for an outdated connector.
 | `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
 | `version` | The connector's version, at most 32 characters |
 | `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`), each at most 64 characters |
-| `reports` | 1 to 50 telemetry reports, in rising `n` |
+| `reports` | 1 to 50 telemetry reports, in rising `n`; it may be empty when `printer_messages` is not |
 | `reports[].n` | The report's number in this `boot`, from 1, at most 10¹² |
 | `reports[].at` | When the connector noted it, by its own wall clock, UTC, RFC 3339 to the millisecond |
 | `reports[].event` | The event's name |
 | `reports[].level` | `info`, `warning` or `error` |
 | `reports[].fields` | That event's fields |
+| `printer_messages` | Only from a connector that sends the printer's messages: the list below, in rising `seq` |
+
+**Printer messages.** The body's second list, `printer_messages`, beside `reports` and
+apart from it, holds every message the printer sent the connector
+([example](examples/connector-relay/telemetry-printer-messages.json)). The connector sends
+it only to a relay that lists the ability `printer_messages`, only with a token, and only
+after a sync answer whose `printer_messages` is `true`. Each entry:
+
+| Field | Meaning |
+|---|---|
+| `seq` | A count from 1 for this run of the connector (the request's `boot`), in the order heard, rising, at most 10¹² |
+| `at` | When the connector heard it, in the form of a telemetry report's `at` |
+| `bytes` | Its length as the printer sent it |
+| `message` | The message, when the printer's payload is a JSON object: that object |
+| `raw_base64` | In place of `message`, when the payload is not a JSON object, or is one no request body may hold or the log cannot write whole (holding `NaN`, an infinity or a number past a double's range, or nested deeper than 63 levels, the object counted): its bytes in base64 |
+| `access_code_found` | `true` when the connector replaced its access code inside the message by `[access code]`; left out otherwise |
+
+An entry is at most 262,144 bytes as serialised; the connector drops a larger one and counts
+it. The relay never cuts and never cleans an entry. It takes them only from a connector
+whose token verifies and is the paired connector's; from any other it writes none. The
+connector holds the entries it has not been told are taken, at most 8,388,608 bytes, the
+oldest dropped first and counted; what it dropped it says in the telemetry event
+`printer_messages_dropped` (`count`, `bytes`, `reason`: `memory` or `too_large`).
 
 The events and their fields are printer delivery's list
 ([its details](../delivery/README-details.md#connector-telemetry), and the fixture file
@@ -225,8 +261,8 @@ and the relay fits again.
 
 | Status | Body | When |
 |---|---|---|
-| `200` | `{"accepted_through": <n>}` | Every report of this `boot` up to that `n` is taken (kept, or dropped by the relay's rules); the connector forgets them and sends the rest later |
-| `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` from 32,769 to 65,536 bytes (above that, the `413` of every route) | A body not of this shape; the connector drops that request's reports and counts them |
+| `200` | `{"accepted_through": <n>}`, with `"printer_messages_through": <seq>` when the request held the list `printer_messages` ([example](examples/connector-relay/telemetry-answer-printer-messages.json)) | Every report of this `boot` up to that `n` is taken (kept, or dropped by the relay's rules); the connector forgets them and sends the rest later. `printer_messages_through` is the highest `seq` of this connector and `boot` that the relay has taken (written, or dropped at the day's ceiling, because the setting is off or because the connector is not the paired one); the connector forgets a printer message only at or below it |
+| `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` for a body over the request's size below | A body not of this shape; the connector drops that request's reports and counts them, and forgets no printer message |
 | `401` | `{"error": "repair"}` | A token that does not verify or names another connector |
 | `403` | `{"error": "unpaired"}` | A token whose connector no paired-printer record names |
 | `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode |
@@ -239,7 +275,22 @@ a day (the rest of the day's taken and dropped). Without a token, counted for th
 address: 60 requests a minute, 30 telemetry reports a minute and 1,000 a day; and for the
 whole relay, 300 unproven telemetry reports a minute and 10,000 a day. A day is the UTC day
 of the front server's clock. A repeat of a request is harmless: the relay skips a report whose
-`n` it took already for that connector and `boot`.
+`n` it took already for that connector and `boot`, and a printer message whose `seq` is at or
+below the mark it keeps beside it, in its memory, for the same connector and `boot`.
+
+**Sizes.** A telemetry request whose token verifies is at most 1,048,576 bytes, of which
+`reports` at most 32,768 bytes and 50 telemetry reports, and `printer_messages` as many as
+fit. Any other telemetry request is at most 32,768 bytes. The relay reads the token before
+the body: a body stated longer than its limit is refused unread, and one of no stated length
+is read to one byte past the limit at most; either is the `400` above. Every other route
+takes a body of at most 65,536 bytes (`413` above that).
+
+**Printer messages and the limits.** Printer messages count toward no limit on telemetry
+reports, and a telemetry report that waits for the minute's limit holds back no printer
+message. One paired connector's printer messages are kept up to 1,073,741,824 bytes in one
+UTC day, counted in the relay's memory (so the count starts again when the relay does); past
+that they are taken and dropped until the day is out. A request limited by `429` is taken in
+no part.
 
 ### `GET /printer/connector/ping`
 
@@ -271,8 +322,12 @@ administrator leaves the connector as it is. So:
 - A reader ignores a key it does not know: the relay a snapshot's, the connector an answer's
   or a job's.
 - The relay asks nothing of a connector that the connector has not said it can do, and the
-  connector does likewise (the relay's `holds` is the one example as built: a connector asks
-  for the held wait only of a relay that says it holds one).
+  connector does likewise: each new thing has its name among the
+  [abilities](#every-request), and is used only once the other side has listed it. (The
+  relay's `holds`, older than abilities, works the same way in the sync's answer: a
+  connector asks for the held wait only of a relay that says it holds one.) A connector that
+  lists no ability, as one started before the relay's deploy, keeps pairing and printing as
+  before and is called out of date.
 
 ## Tests on each side
 
@@ -282,7 +337,13 @@ client, paired with the relay and printing one delivery job through it in the sa
 send offers, syncs, a start gate's ask and an acknowledgement of the examples' shapes, and the
 relay answers with the examples' shapes; the connector's telemetry sends a request of the
 example's shape and the relay takes the example as it stands; and the routes headed in this
-file are the routes the relay serves, and no other.
+file are the routes the relay serves, and no other. The printer messages' examples are read
+by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
+`delivery/connector/tests/test_connector_printer_messages.py`), and the two halves are run
+together on them by `delivery/tests/test_telemetry_together.py`. Abilities are held across the two halves
+by `delivery/tests/test_abilities_together.py` (a connector of this version and one that
+lists none, against the relay), by the deploys and keys tests with a client that lists none,
+and through the front server by `front/tests/test_connector_routes.py`.
 
 ## To be built: printer delivery after the first prints
 
@@ -297,15 +358,10 @@ examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| Abilities | Header `X-PenguinSlicer-Abilities` on every request of the connector and every answer of the relay: the sender's own abilities, names joined by commas, in alphabetical order. No header means none. A name the reader does not know is ignored. Names: `printer_messages`, `fault_codes`, `filament_sources`, `print_stop`, `remove_files`. Each side uses a new thing only when the other side has listed its name | PR-3 (the header and `printer_messages`), then one name per pull request |
-| Whether to send printer messages | Sync answer `printer_messages`: `true` or `false`; left out means `false`. Given only to a connector that lists `printer_messages` ([example](examples/to-be-built/connector-relay/sync-answer-remove.json)) | PR-3 |
-| Printer messages, in the telemetry request | The request's body gains a list `printer_messages`, beside `reports` and apart from it, sent only to a relay that lists `printer_messages` and only by a connector whose token verifies ([example](examples/to-be-built/connector-relay/telemetry-printer-messages.json)). Each entry: `{"seq": <a count from 1 for this run of the connector (the request's boot), rising>, "at": <the time it was heard, in the form a telemetry report's at has today>, "bytes": <length as the printer sent it>, "message": <the JSON object>}`; when the payload is not a JSON object, `"raw_base64"` in place of `"message"`; `"access_code_found": true` when the connector replaced its access code inside it by `[access code]` (left out otherwise). Entries are in rising `seq`. With `printer_messages` not empty, `reports` may be empty. Never cut and never cleaned by the relay. At most 262,144 bytes an entry as serialised; larger is dropped by the connector and counted | PR-3 |
-| The acknowledgement of printer messages | The telemetry answer gains `printer_messages_through` ([example](examples/to-be-built/connector-relay/telemetry-answer-printer-messages.json)): the highest `seq` of this connector and `boot` that the relay has taken (written, or dropped at the day's ceiling or because the setting is off). The relay keeps that mark for each connector and `boot` beside `accepted_through`, and passes over an entry at or below it. The connector forgets an entry only at or below the mark. A telemetry report that waits for the minute's limit holds back no printer message | PR-3 |
-| Printer messages dropped | Telemetry event `printer_messages_dropped`: `count`, `bytes`, `reason` (`memory`, `too_large`) | PR-3 |
-| Telemetry's limits | A telemetry request from a connector whose token verifies: at most 1,048,576 bytes, of which `reports` at most 32,768 bytes and 50 telemetry reports, and `printer_messages` as many as fit. Any other telemetry request: 32,768 bytes, refused from its stated length before it is read. Every other route: 65,536 bytes. A paired connector: 12 requests a minute; 60 telemetry reports a minute and 5,000 a day, as today, printer messages counted in neither; 1,073,741,824 bytes of printer messages in one UTC day, counted in the relay's memory. Without a token: unchanged | PR-3 |
+| The other abilities | The names `fault_codes`, `filament_sources`, `print_stop` and `remove_files` of [abilities](#every-request), each added to both sides' lists by the pull request that builds what it names | `fault_codes` PR-9, `print_stop` PR-11, `remove_files` PR-12, `filament_sources` PR-14 |
 | The connection check's report | Telemetry event `connection_checked`, kept before pairing ([example](examples/to-be-built/connector-relay/telemetry-connection-checked.json)): `step` (`ports`, `system`, `tls`, `login`, `first_message`, `file_port`), `outcome` (`ok`, `failed`, `not_reached`), `reason` (a word), `took_ms`, `system` (`macos`, `windows`, `linux`, `other`), `command` (`pair`, `status`) | PR-5 |
 | The connection check's codes | `delivery.check_unreachable`, `delivery.check_system_in_the_way`, `delivery.check_secure_connection`, `delivery.check_access_code`, `delivery.check_no_message`, `delivery.check_file_port`: one for each step, each with the sentence of the design's table, shown on the connector's screen | PR-5 |
-| The printer's report | Sync body `printer_report`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut: true`; `printer_report_cut` is `false` when the report is whole ([example](examples/to-be-built/connector-relay/sync-body-report.json)). Sent by a connector that lists `fault_codes`. `state` is then from the printer's main state alone, every state of it: no fault moves it. Such a connector leaves out `waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label` and `error`, which the relay reads from the printer's report; a relay that does not list `fault_codes` reads each as `null`. This is the one exception to the rule of the Abilities row: a connector changes what it sends here without the relay having listed `fault_codes`, since the connector's code comes from the front server it talks to and so meets an older relay only when the front server is rolled back | PR-9 |
+| The printer's report | Sync body `printer_report`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut: true`; `printer_report_cut` is `false` when the report is whole ([example](examples/to-be-built/connector-relay/sync-body-report.json)). Sent by a connector that lists `fault_codes`. `state` is then from the printer's main state alone, every state of it: no fault moves it. Such a connector leaves out `waiting_for`, `waiting_label`, `at_the_printer`, `stage`, `stage_label` and `error`, which the relay reads from the printer's report; a relay that does not list `fault_codes` reads each as `null`. This is the one exception to the rule of [abilities](#every-request): a connector changes what it sends here without the relay having listed `fault_codes`, since the connector's code comes from the front server it talks to and so meets an older relay only when the front server is rolled back | PR-9 |
 | The print the connector is watching | Sync body `watching`: `{"id": "w" and 16 hexadecimal digits, "job": <the delivery job's id when the print's name carries it> or null}`, or null when no print is going or waiting or what the connector knows is not whole and fresh. A new id for each unbroken watch | PR-11 |
 | A print stop, to the connector | Sync answer `print_stop`: `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}` ([example](examples/to-be-built/connector-relay/sync-answer-print-stop.json)); given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped. Given only to a connector that lists `print_stop`. The connector lists the id of a print stop it sent in the sync body's `print_stops_sent` at every sync in which the relay still gives that print stop; the relay takes a repeated id as the same fact | PR-11 |
 | The name a file has on the printer | The acknowledgement that the upload is done gains `printer_file` ([example](examples/to-be-built/connector-relay/ack-printer-file.json)): the name the connector wrote on the printer (`<safe name>-j<8 hex>.gcode.3mf`, no folder). The relay keeps it in the delivery job's record and holds no copy of the rule that makes it | PR-12 |
@@ -341,8 +397,6 @@ exactly the keys its row lists, at its top and at each key path whose keys the r
 | `connector-relay/sync-answer-print-stop.json` | `job`, `holds`, `stopping`, `printer_messages`, `print_stop`, `print_stop.id`, `print_stop.watch`, `print_stop.job` |
 | `connector-relay/sync-answer-remove.json` | `job`, `holds`, `stopping`, `printer_messages`, `remove` |
 | `connector-relay/job-print-from.json` | `id`, `download_path`, `filename`, `created_at`, `size`, `sha256`, `cancel`, `start_granted`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot` |
-| `connector-relay/telemetry-printer-messages.json` | `connector`, `boot`, `version`, `platform`, `platform.os`, `platform.os_version`, `platform.machine`, `platform.runtime`, `reports`, `reports[].n`, `reports[].at`, `reports[].event`, `reports[].level`, `reports[].fields`, `printer_messages`, `printer_messages[].seq`, `printer_messages[].at`, `printer_messages[].bytes`, `printer_messages[].message`, `printer_messages[].raw_base64`, `printer_messages[].access_code_found` |
-| `connector-relay/telemetry-answer-printer-messages.json` | `accepted_through`, `printer_messages_through` |
 | `connector-relay/telemetry-connection-checked.json` | `n`, `at`, `event`, `level`, `fields`, `fields.step`, `fields.outcome`, `fields.reason`, `fields.took_ms`, `fields.system`, `fields.command` |
 | `connector-relay/connector-entry.json` | `address`, `script`, `home`, `fetched`, `fetch_error`, `argv` |
 | `connector-relay/ack-printer-file.json` | `ok`, `error`, `code`, `detail`, `printer_file` |

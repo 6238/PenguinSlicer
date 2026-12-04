@@ -31,6 +31,11 @@ EXAMPLES = relay_fake.EXAMPLES.parent / "relay-caller"
 #: half a millisecond on, so that the float's last digit cannot round the millisecond down.
 TELEMETRY_AT = 1_795_888_930.204 + 0.0005
 DELIVERY_ENDED_AT = 1_795_881_480.412 + 0.0005
+#: The moment of the printer message's example line (2026-11-28T18:12:50.318Z).
+PRINTER_MESSAGE_AT = 1_795_889_570.318 + 0.0005
+#: The largest telemetry request the relay takes from a connector whose token verifies
+#: (contracts/relay-caller.md, "The connector's requests").
+TELEMETRY_REQUEST_BYTES = 1_048_576
 
 
 def example(name):
@@ -425,45 +430,186 @@ def test_lines_from_many_threads_at_once_each_reach_the_file_whole(tmp_path, clo
     assert len(written(stdout)) == 800
 
 
+# A printer message (PR-3): kept for the file, not printed, and written as the connector sent
+# it but for a key named `access_code` (the plan's decision 16).
+
+def printer_message(**message):
+    return {"connector": "d3f8a61c09b27e450", "group": "61a9c0d2e4b7f80012345678",
+            "boot": "b71c0e2a", "seq": 1, "connector_time": "2026-11-28T18:12:41.204Z",
+            "bytes": 161, "message": message}
+
+
+def test_a_printer_message_line_is_the_contracts_example_field_for_field_in_its_order(
+        tmp_path, stdout):
+    given = example("log-line-printer-message.json")
+    log = a_log(tmp_path, FakeClock(PRINTER_MESSAGE_AT), stdout)
+    relay_log(log)(given["component"], given["event"], given["fields"])
+    [line] = [line for line in lines_of_flush(log, tmp_path) if line["event"] == "printer_message"]
+    assert line == given["line"] and list(line) == list(given["line"])
+
+
+def lines_of_flush(log, tmp_path):
+    log.flush()
+    return [line for path in files(tmp_path) for line in file_lines(path)]
+
+
+def test_a_printer_message_line_is_kept_in_the_minutes_file_and_not_printed(tmp_path, clock,
+                                                                           stdout):
+    log = a_log(tmp_path, clock, stdout)
+    write = relay_log(log)
+    write("connector", "printer_message", printer_message(print={"gcode_state": "IDLE"}))
+    write("connector", "print_started", {"seq": 2})
+    write("relay", "printer_message", {"seq": 3})  # the relay's own line of that name
+    assert [line["event"] for line in written(stdout)] == ["print_started", "printer_message"]
+    in_file = lines_of_flush(log, tmp_path)
+    assert [line["event"] for line in in_file] == [
+        "printer_messages_kept", "printer_message", "print_started", "printer_message"]
+    assert in_file[1]["message"] == {"print": {"gcode_state": "IDLE"}}
+
+
+def test_a_key_named_access_code_inside_a_printer_message_is_withheld(tmp_path, clock,
+                                                                      stdout):
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("connector", "printer_message", printer_message(
+        access_code="40917263", print={"ipcam": {"access_code": "87654321"},
+                                       "list": [{"ACCESS_CODE": "11223344"}]}))
+    [line] = lines_of_flush(log, tmp_path)[1:]
+    assert line["message"] == {"access_code": WITHHELD, "print": {
+        "ipcam": {"access_code": WITHHELD}, "list": [{"ACCESS_CODE": WITHHELD}]}}
+    assert line["withheld"] == ["message.access_code", "message.print.ipcam.access_code",
+                                "message.print.list.0.ACCESS_CODE"]
+    text = (tmp_path / "log").rglob("*.jsonl").__next__().read_text()
+    assert all(code not in text for code in ("40917263", "87654321", "11223344"))
+
+
+def test_a_key_named_download_inside_a_printer_message_is_kept_as_sent(tmp_path, clock,
+                                                                       stdout):
+    sent = {"download": "https://example.invalid/f.3mf", "token": "t-1", "password": "p-2",
+            "cookie": "c-3", "authorization": "a-4", "pairing_code": "123456",
+            "secret_key": "k-5", "Token": "t-6", "TOKEN": "t-7",
+            "print": {"download": {"url": "u"}, "list": [{"cookie": "c-8"}]}}
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log, keys=[bytes.fromhex(RELAY_KEY)])(
+        "connector", "printer_message", printer_message(**sent))
+    [line] = lines_of_flush(log, tmp_path)[1:]
+    assert line["message"] == sent and list(line["message"]) == list(sent)
+    assert "withheld" not in line
+
+
+def test_the_same_names_are_still_withheld_in_every_other_line(tmp_path, clock, stdout):
+    log = a_log(tmp_path, clock, stdout)
+    write = relay_log(log)
+    fields = printer_message(print={})
+    fields["download"] = "https://example.invalid/outside-the-message"
+    write("connector", "printer_message", fields)
+    write("connector", "print_started", {"message": {"download": "d-1", "token": "t-2"}})
+    write("relay", "printer_message", {"message": {"download": "d-3"}})
+    _kept, outside, other, relays = lines_of_flush(log, tmp_path)
+    assert outside["download"] == WITHHELD and outside["withheld"] == ["download"]
+    assert other["message"] == {"download": WITHHELD, "token": WITHHELD}
+    assert relays["message"] == {"download": WITHHELD}
+
+
 # The running front server: a connector's telemetry over HTTP, gathered with every other line.
+
+class Serving:
+    """The running front server over the stand-in relay: `relay`, `address`, `stop()`, which
+    gives what `serve` returned."""
+
+    def __init__(self, tmp_path, stdout, clock):
+        import penguin_front.server as server_module
+
+        built, listening, self.servers, self.result = [], threading.Event(), [], []
+        real_build = server_module.build
+
+        def keep(*args, **kwargs):
+            app, log = real_build(*args, **kwargs)
+            built.append(app)
+            return app, log
+
+        def ready(server):
+            self.servers.append(server)
+            listening.set()
+
+        server_module.build = keep
+        try:
+            self.thread = threading.Thread(target=lambda: self.result.append(serve(
+                parse_args(["serve", "--port", "0"]),
+                environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+                stderr=io.StringIO(), clock=clock, on_listening=ready,
+                relay_package=relay_fake)))
+            self.thread.start()
+            assert listening.wait(10)
+        finally:
+            server_module.build = real_build
+        self.relay = built[0].extensions["penguin_front"]["relay"]
+        self.address = f"http://127.0.0.1:{self.servers[0].effective_port}"
+
+    def stop(self):
+        stop_server(self.servers[0])
+        self.thread.join(10)
+        return self.result
+
+
+def test_a_printer_message_of_the_largest_size_passes_the_running_server_whole(tmp_path,
+                                                                              stdout):
+    clock = FakeClock(PRINTER_MESSAGE_AT)
+    given = example("log-line-printer-message.json")
+    fields = given["fields"]
+    # `bytes` starts at six digits, as each message's own count will be once padded.
+    entries = [{"seq": seq, "at": fields["connector_time"], "bytes": 100_000,
+                "message": {"print": {"pad": ""}}} for seq in range(1, 5)]
+    body = {"reports": [], "printer_messages": entries}
+    # Pad the four messages, each under 262,144 bytes, until the request is 1,048,576 bytes.
+    short = TELEMETRY_REQUEST_BYTES - len(json.dumps(body).encode())
+    for n, entry in enumerate(entries):
+        entry["message"]["print"]["pad"] = "x" * (short // 4 + (n < short % 4))
+        entry["bytes"] = len(json.dumps(entry["message"]).encode())
+        assert entry["bytes"] <= 262_144
+    sent = json.dumps(body).encode()
+    assert len(sent) == TELEMETRY_REQUEST_BYTES
+
+    serving = Serving(tmp_path, stdout, clock)
+    relay = serving.relay
+
+    def as_the_relay_does(request):  # one line for each printer message it takes
+        for entry in json.loads(request.body)["printer_messages"]:
+            relay.write("connector", "printer_message", {
+                "connector": fields["connector"], "group": fields["group"],
+                "boot": fields["boot"], "seq": entry["seq"], "connector_time": entry["at"],
+                "bytes": entry["bytes"], "message": entry["message"]})
+
+    relay.on_connector_request = as_the_relay_does
+    try:
+        with loopback_client(serving.address) as client:
+            answer = client.post("/printer/connector/telemetry", content=sent,
+                                 headers={"Authorization": "Bearer tok-for-this-test-3d9a",
+                                          "Content-Type": "application/json"})
+        assert answer.status_code == 200
+    finally:
+        result = serving.stop()
+    assert result == [0]
+    in_files = [line for path in files(tmp_path) for line in file_lines(path)]
+    messages = [line for line in in_files if line["event"] == "printer_message"]
+    assert [line["message"] for line in messages] == [entry["message"] for entry in entries]
+    assert all(line["connector_time"] == fields["connector_time"] for line in messages)
+    assert all(line["time"] == given["line"]["time"] for line in messages)
+    assert "printer_message" not in [line["event"] for line in written(stdout)]
+
 
 def test_a_connectors_telemetry_and_the_relays_own_lines_reach_the_log_folder_once(tmp_path,
                                                                                 stdout):
-    import penguin_front.server as server_module
-
     clock = FakeClock(TELEMETRY_AT)
     given = example("log-line-telemetry.json")
     token = "tok-only-this-test-uses-7c1e9a"
-    built, listening, servers, result = [], threading.Event(), [], []
-    real_build = server_module.build
-
-    def keep(*args, **kwargs):
-        app, log = real_build(*args, **kwargs)
-        built.append(app)
-        return app, log
-
-    def ready(server):
-        servers.append(server)
-        listening.set()
-
-    server_module.build = keep
-    try:
-        thread = threading.Thread(target=lambda: result.append(serve(
-            parse_args(["serve", "--port", "0"]),
-            environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
-            stderr=io.StringIO(), clock=clock, on_listening=ready,
-            relay_package=relay_fake)))
-        thread.start()
-        assert listening.wait(10)
-    finally:
-        server_module.build = real_build
-    relay = built[0].extensions["penguin_front"]["relay"]
+    serving = Serving(tmp_path, stdout, clock)
+    relay = serving.relay
     # As the real relay does for a report it accepts: one `connector` line, on the request's
     # thread; and a line of its own from a thread of its own.
     relay.on_connector_request = lambda request: relay.write(
         "connector", given["event"], given["fields"])
     try:
-        with loopback_client(f"http://127.0.0.1:{servers[0].effective_port}") as client:
+        with loopback_client(serving.address) as client:
             answer = client.post("/printer/connector/telemetry",
                                  headers={"Authorization": f"Bearer {token}"},
                                  json={"reports": [{"event": given["event"]}]})
@@ -473,8 +619,7 @@ def test_a_connectors_telemetry_and_the_relays_own_lines_reach_the_log_folder_on
         own.start()
         own.join()
     finally:
-        stop_server(servers[0])
-        thread.join(10)
+        result = serving.stop()
     assert result == [0]
     assert token in secret_watch.current.secrets  # a connector's token is watched
     printed = written(stdout)

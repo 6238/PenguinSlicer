@@ -20,6 +20,7 @@ A secret shorter than eight characters is not looked for: it would be found by c
 is a part of one: no part has a length that is both safe to show and sure not to be found
 by chance in an id, and no line is built from a cut secret."""
 
+import base64
 import importlib.util
 import json
 import os
@@ -50,6 +51,8 @@ MIN_SECRET_CHARS = 8
 CONNECTOR_SCREEN = 'connector screen'
 #: The component the guard files the connector's telemetry reports under.
 CONNECTOR_REPORT = 'connector report'
+#: The component the guard files the printer messages a connector offers to send under.
+CONNECTOR_PRINTER_MESSAGE = 'connector printer message'
 
 
 class SecretGuard:
@@ -96,6 +99,16 @@ class SecretGuard:
         with self._lock:
             self.lines.append((CONNECTOR_REPORT, report.get('event'), report))
 
+    def note_printer_message(self, entry):
+        """A printer message a connector offers to send: no secret, the access code above
+        all, in its object or in its raw bytes (decoded from base64 to be looked in)."""
+        seen = dict(entry)
+        raw = seen.pop('raw_base64', None)
+        if isinstance(raw, str):
+            seen['raw'] = base64.b64decode(raw).decode('latin-1')
+        with self._lock:
+            self.lines.append((CONNECTOR_PRINTER_MESSAGE, None, seen))
+
     def note_contents(self, data):
         """A file's contents, which no report may hold."""
         self.note_secret(bytes(data), into=self.private)
@@ -117,7 +130,7 @@ class SecretGuard:
             in_reports = sorted(self.secrets | self.codes | self.private)
         hits = []
         for component, event, fields in lines:
-            secrets = (everywhere if component == CONNECTOR_SCREEN
+            secrets = (everywhere if component in (CONNECTOR_SCREEN, CONNECTOR_PRINTER_MESSAGE)
                        else in_reports if component == CONNECTOR_REPORT else with_codes)
             try:
                 text = json.dumps([component, event, fields], default=repr)
@@ -240,6 +253,20 @@ def install(monkeypatch):
         return keep(self, report)
 
     monkeypatch.setattr(connector_telemetry.Telemetry, '_keep', keep_report)
+
+    # Every printer message a connector offers to send, its raw bytes decoded, for the
+    # access code and every other secret.
+    from penguin_delivery_connector import printer_messages as connector_printer_messages
+
+    waiting = connector_printer_messages.PrinterMessages.waiting
+
+    def offered(self, room_bytes):
+        entries = waiting(self, room_bytes)
+        for entry in entries:
+            GUARD.note_printer_message(entry)
+        return entries
+
+    monkeypatch.setattr(connector_printer_messages.PrinterMessages, 'waiting', offered)
 
     # Every sliced file a test's fake relay hands a connector, and a test's fake sliced files.
     import connector_fakes

@@ -491,3 +491,277 @@ sentences and which PR-3 marks superseded and PR-15 rewrites (T15.1); and
 [the guide to it](../../phase-2-feedback-review-guide.md), records of a review that quote what
 the page said then. The other way, rewording the walk here, would edit a document two later
 pull requests already own.
+
+**T3.1 (PR-3): a name "the relay does not know" is a name not in `abilities.RELAYS`, and the
+connector's list is kept where the relay already keeps what it heard.** `abilities.parse` keeps
+only the names the relay itself lists, so a connector that lists `fault_codes` before the relay
+builds it is read as not listing it, and `connector_can` can only say yes to a name both sides
+have. The list lives in `_Heard`, in memory for each (group, connector), and each request heard
+replaces it, so a connector put back to an older one is out of date at its next request. It is
+read on every route that names a connector: the gate's four, telemetry with a token that
+verifies, and the offer that collects the token; an offer that collects nothing and the fetch of
+a sliced file name no paired connector, so nothing is kept from them. `connector_can` takes a
+connector id alone, as the interface fixes it; should this process have heard one id under two
+groups (an unpairing and a pairing elsewhere), its latest request counts. The other way, every
+one of the contract's five names parsed from the start, would let a relay act on an ability it
+has no code for.
+
+**T3.1 (PR-3): two test files outside the task's list were changed so that the fast suite stays
+green.** `delivery/relay/tests/service_fakes.py`'s `AGENT`, which every bench request carries,
+now lists the relay's abilities, since the bench stands for a connector of the current version
+and the contract examples it is held to show `outdated: false`; a test of a connector lacking an
+ability sends its own headers. And `delivery/tests/test_versions_together.py`, in the fast suite,
+read `RelaySettings().current_connector_version` at import and tested the oldest-version
+refusal: its two refusal tests are removed here (T3.3 would remove them) and its remaining test
+sends the abilities header for the current connector until T3.2 makes the connector send it.
+T3.3 still renames the file and writes its tests. The other way, leaving them for T3.3, would
+commit a fast suite that cannot collect. Printer delivery's details that describe the refusal
+("Stopping" and its settings) are left for T3.15, which owns them; the contracts are corrected
+in T3.1 itself (the next entry).
+
+**T3.1 (PR-3) review: the contracts are corrected with the code, and `Relay.heard` takes the
+abilities with no default.** No later task names
+[the wizard and the front server](../../../contracts/wizard-front-server.md), and T3.15 only
+moves rows out of "To be built", so leaving the contracts to later tasks would have left this
+pull request describing a `403 outdated` answer and an `outdated` rule the code no longer has.
+T3.1 therefore removes the `403 outdated` row, the refusal order's mention of it and the
+sentence that telemetry is not refused for an outdated connector from
+[the connector and the relay](../../../contracts/connector-relay.md), and rewrites the printer
+object's `connector` row. `heard`'s `listed` lost its default because a caller that left it
+out (telemetry, as the review showed) would wipe a connector's abilities silently until its
+next sync; the other way, keeping the default and relying on the test alone, leaves the next
+caller the same trap.
+
+**T3.1 (PR-3) second review: printer delivery's details that describe the relay as built are
+corrected in T3.1, and the connector's `VERSION` comment is T3.2's.** The settings list under
+"The contract's Relay" loses the two version settings, the printer object's paragraph under
+"The front server's requests" gives `_Heard` its `abilities` and the abilities rule for
+`outdated`, and the files table under "Keys, limits, stopping and the log in phase 5" loses the
+`RelaySettings.oldest_connector_version` row and, in `connector_app.py`'s row, the version step
+of the gate and `outdated_refused`; T3.15 named none of these three places, so they would have
+outlived the pull request. "Stopping" and its sentence on telemetry stay T3.15's, as the T3.1
+entry above says; `Outdated` stays in the files table until T3.2. T3.1 does not touch the
+connector, so the comment on `VERSION` in `delivery/connector/penguin_delivery_connector/__init__.py`,
+which still names `RelaySettings.current_connector_version`, is for T3.2 to rewrite as "the
+connector's version, sent in its User-Agent and kept for display; it decides nothing (abilities
+do)"; T3.2's Files list in [the PR-3 tasks](03-printer-messages.md) now names that file. The other way, leaving all of it to
+T3.15, would rely on a task whose list does not name these places.
+
+**T3.2 (PR-3): the connector reads the relay's list from every answer, whatever its status, and
+keeps only names of its own.** `RelayClient._request`, the one place every request passes,
+writes the header and reads the answer's, so the seven routes cannot differ; a `404`, a `429`
+or a proxy's `502` with no header replaces the list with none until the next answer, which only
+holds back a new thing for one exchange. `abilities.parse` on the connector drops a name not in
+`abilities.OURS`, as the relay's drops a name not in `abilities.RELAYS`, so `relay_can` says yes
+only to a name both sides have code for. The other ways were to read only the relay's own JSON
+answers, which needs a rule for telling them from a proxy's that the header itself already
+gives, and to keep every name the relay lists, which lets a later name be asked about before
+the connector has code for it.
+
+**T3.2 (PR-3): three files outside the task's list were changed so that the fast suite
+collects.** `connector/tests/test_connector_closing_branches.py` imported `Outdated` and tested
+an offer answered `outdated`; that test is removed with the class. `delivery/tests/previous_connector.py`
+(T3.3's) caught `Outdated` in an override of `_check`; the override is gone and the client
+drops the abilities header, since the previous version sent none, so the deploy tests keep
+standing for a connector that lists no abilities. T3.3 still renames it `NoAbilitiesClient`.
+`delivery/README-details.md`'s "Running the connector" gains the connector's side of
+abilities and its files table loses `Outdated`; the "Stopping" text, which still describes the
+connector naming an `outdated` refusal and `PreviousVersionClient` reading it, stays T3.15's,
+as the T3.1 entries say.
+
+**T3.3 (PR-3): the client that lists no abilities is the client as built without the header,
+and its module is renamed with it.** `NoAbilitiesClient` (in `delivery/tests/no_abilities_connector.py`,
+renamed from `previous_connector.py` so the module and the class say one thing) sends every
+request without `X-PenguinSlicer-Abilities` and answers no to `relay_can`; it reads every field
+of every answer, `token` and `holds` included, and names this version in its `User-Agent`. It
+stands for the connector a deploy of PR-3 leaves running, which reads those fields and has
+this version's number; the 1.0.0 client that kept only `job` stood for a connector the rename
+already retired. So the keys test of that client now shows that a connector listing no
+abilities is given the new token like any other, rather than that it keeps its old one. The
+other way, keeping the 1.0.0 reading under the new name, would test a connector that cannot
+exist against this relay. With the files renamed, printer delivery's details under "Stopping"
+were rewritten here ("An installed connector keeps working", "Connector versions and
+abilities" and their tests), since they named the two files and described the removed
+refusal; T3.15's "Stopping (versions)" item is therefore done, and its guide's "Connector
+versions" is still T3.15's. The contract's Abilities row moved into "Every request", and
+"To be built" keeps one row for the four names still to come, each with its pull request.
+
+**T3.4 (PR-3): an entry's size is its compact JSON in UTF-8, and an entry over 262,144 bytes
+is a `400`.** The relay measures each printer message (and the `reports` part, and the
+bytes toward the day's ceiling) as `json.dumps(entry, separators=(',', ':'),
+ensure_ascii=False)` in UTF-8, the smallest of the usual ways to serialise it, so an entry
+the connector measured within the limit by any of them is never refused here and no
+request is refused for ever. The other way was to drop an oversize entry and move the
+mark, which would hide a broken connector.
+
+**T3.4 (PR-3): the day's ceiling says itself as the reports' does.** Printer messages past
+`telemetry_printer_message_day_bytes` are counted under the scope `printer_messages` and
+written in the one `telemetry_day_full` line (`connector`, `scope`, `count`, `day`) when the
+UTC day is out, like the reports' day; the other way was a line at the first drop, the same
+day, with a count not yet known. `printer_messages_through` is in the answer only when the
+request carried the list, so a connector without the ability is answered as today.
+`RelaySettings.printer_messages` (T3.5's) was added here, because T3.4's test of the setting
+off needs it; T3.5 adds the sync answer and the front server's setting. The fixture's new
+row `printer_messages_dropped` stands right after `reports_dropped` (level `warning`, sent
+before pairing too, since a connector not yet paired holds and may drop): T3.7's table must
+put it there.
+
+**T3.5 (PR-3): the sync answer reads this request's abilities, and the as-built sync
+examples gain `printer_messages`.** The relay writes `printer_messages` into the sync answer
+in `connector_app.py` (where the answer is built, not `service.py` as the plan says) when the
+sync's own `X-PenguinSlicer-Abilities` header lists it, rather than asking
+`Relay.connector_can`, which reads the same list a moment earlier and could, in one process
+that heard a connector id under two groups, answer from the other. The examples
+`sync-answer-idle.json` and `sync-answer-job.json` now carry `"printer_messages": true`, since
+the contract test's connector lists every ability the relay does; the other way, stripping
+the key in the test, would leave the example behind the answer. `PENGUIN_PRINTER_MESSAGES`
+empty is read as unset (on), as the front server's other settings read an empty value.
+
+**T3.6 (PR-3): `PrinterLink` takes a `wall_clock` beside `on_printer_message`.** The hook is
+called with the wall clock's time, and `PrinterLink` had only a monotonic `clock`; `cmd_run`
+passes it the same `wall` telemetry stamps reports with, and a test a fake. The other way,
+reading `time.time()` inside the wrapper, is the wall-clock read the suite's guard forbids.
+`FakeMqtt` (not `FakeBambuPrinter`, which has no MQTT client of its own) gains `delivers`,
+going through paho's `on_message` as the library sets it, with the library's parse-then-merge.
+
+**T3.7 (PR-3): the mark comes back on the relay client, not in `telemetry()`'s return.**
+`RelayClient.telemetry` still returns `('accepted', accepted_through)`, and keeps the answer's
+`printer_messages_through` in `RelayClient.printer_messages_through` (None for any other
+outcome or a mark that is not an integer), the way `relays_abilities` keeps the last answer's
+abilities; every existing caller and fake of the two-item return stays. The other way, a
+third item, changes every fake and test of telemetry's answer for one number. The store
+lives on `Telemetry.printer_messages` (the run loop reaches it there to hand it the sync's
+word), so `RunLoop` gains no argument. `PrinterMessages.dropped()` gives one reason per call
+and telemetry asks until it gives None, so `memory` and `too_large` are two reports, each
+noted as soon as `due()` is asked. **The fixture is T3.4's:** the connector's table gains
+`printer_messages_dropped` (`warning`, sent before pairing, `count`, `bytes`, `reason`; the
+level and the before-pairing flag are this track's, the contract fixing neither), and until
+the relay track's fixture is joined, `test_the_connectors_table_is_the_fixture_files_table`
+reads the file with that row after `reports_dropped`; at the join the file's row decides,
+and the two must agree on level, flag and place. `delivery/tests/test_telemetry_together.py`'s
+interleaved test is not written here: it runs the real relay, which takes printer messages
+only from T3.4, so it belongs to the join of the two tracks.
+
+**T3.8 (PR-3): the documents that named the removed code were corrected with it.** Besides
+the files the task names, `delivery/README-details.md` named `cmd_record`, the deleted
+`test_session_walk_commands.py`, the home's `recordings/` and "Recording a real print" as
+built; those four hunks were changed in this commit so the details file stays true of the
+code. The session's own text ("What the session needs beyond `record`", "To be built") and
+the guide are left to T3.15. The scenarios' README now says a real sequence comes from the
+printer messages in the front server's log folder. The other way, leaving every document
+to T3.15, keeps the details file false of the code between the two commits.
+
+**T3.9 (PR-3): the log file is in `logs/` in the connector's home, and a write that fails
+closes the handle.** `ConnectorHome.log_dir` is `<home>/logs`, beside the settings and the
+downloads, so the five files stay together and apart from the settings. A write that fails
+is counted and the handle closed, so the next line opens the file afresh rather than
+trusting a broken handle; the other way, keeping the handle, could fail every line after a
+disk that filled once. A line holding line breaks is written as one line. `_run` builds the
+`LogFile` and wraps its `log` so every line `RunLoop`, `PrinterLink` and `PrinterWatch` say
+goes to the screen as before and to the file; the file is closed when `run` ends. A test
+that runs `cmd_run` without a `wall` now reads the wall clock (the log stamps its first
+line), so `test_run_with_settings_that_hold_no_address_says_so_in_plain_words` is given
+its fake clock as `wall`. A short paragraph "The log file" is added to
+`delivery/README-details.md` beside the home's contents; the guide's text is T3.15's.
+
+**T3.12 (PR-3): the simulated printer's `whole` sends the whole merged status, and `publish` stays beside `publish_message`.** The plan says `whole` is "as today, every message is the whole status", but today a step went out as only that step's keys. I made `whole` send the whole merged status, as the plan names it, since the library merges either way and no test reads otherwise; the other way, keeping today's step keys as a third mode, would test nothing the two named modes do not. `publish(document)` stays as the scenario's path (it applies `reports`) and `publish(raw=...)` goes through `publish_message`; the answer to a `pushall` is always the whole status, whatever `reports` says. `published` keeps dicts as their JSON read back, and bytes as sent; `python -m simulator` prints a dict as `json.dumps` and bytes decoded. An unknown `reports` value raises `ValueError` at construction. The simulator's own docstring still named `record`, removed in T3.8; it now points at the printer messages in the front server's log folder.
+
+**T3.10 (PR-3): inside a printer message `access_code` is withheld in any case, the relay's
+keys are not searched for, and `printed` is a positional flag.** The guard's other names
+match in any case, so `ACCESS_CODE` is withheld too; a printer field of that name in
+another case can only be the same secret. The relay's key forms are not searched for inside
+`message`, since the contract says every other key and value is written as sent and a
+search could rename a key; the relay's key cannot reach a printer. `write_as(component,
+event, printed=True, /, **fields)` takes the flag before the fields, so a relay field named
+`printed` stays a field. `printer_messages_kept` (`count`, `bytes`, the kept lines' own
+bytes) is made by the log's minute file itself, as its first line, beside
+`log_lines_dropped`, and is not written in a minute that kept none. The other ways: an
+exact-case match (a printer's `Access_Code` would reach the file), a keyword `printed`
+(a field of that name would be taken as the flag and its line lost), or the count kept by
+`relay_log` with a timer of its own.
+
+**T3.11 (PR-3): the log folder's age is read from each file's name, the size counts only
+the log's own files, and the newest is never removed.** `trim` takes a file's moment from
+its name (the minute it was written, UTC), removing it at 90 days old or more, and accepts
+only a name of the log's exact form that names a real moment (lowercase hex; no month 13 or
+30 February). A file of another name is neither removed nor counted toward the 5 GB, so a
+large foreign file cannot make the log remove its own lines. The newest log file is kept
+even when it alone passes the size. A file whose removal failed still counts toward the
+size. The application turns the trim on when the log bucket is a `FolderBucket`. The other
+ways: the file's modification time (changed by any copy of the folder), counting every
+file toward the size (a stranger's file would empty the log), or a setting naming the
+bucket's form (one more thing to set wrong).
+
+**T3.13, the tool that reads the printer messages in a log folder.** An hour is marked idle when the printer's last known `print.gcode_state`, carried forward from earlier messages of the same connector, was `IDLE` or `FINISH` at every message in that hour; an hour whose state is not yet known is not idle. Most printer messages are changes that carry no `gcode_state`, so reading only the states an hour itself carries would mark almost no hour at all. The fields whose values are listed are a table in the script (`WATCHED`), to be corrected as the printer is seen. Times are the connector's `connector_time`, when the message was heard, not the line's `time`, when it was written. The secret search also looks in every key and value as parsed, so a code escaped in JSON is found. The other ways: only the states an hour carries (almost every hour unmarked), or the front server's `time` (hours shifted by any delay in the telemetry).
+
+**PR-3, the join of the three tracks: the two halves met without a change to either's
+code.** The connector's table test reads the fixture file as it stands (the row the two
+tracks each wrote agreed in level, flag and place). The interleaved test of
+`delivery/tests/test_telemetry_together.py`, left to the join, is written against the real
+relay with `telemetry_requests_per_minute` set to 2 so that a `429` falls in the middle
+(at the real 12 an honest connector never meets one), and its payload that is not an
+object is JSON text in quotes, since the fake of the printer library, like the library,
+raises on bytes that are not JSON and the test's link has to set paho's
+`suppress_exceptions` itself as `PrinterLink` does on the real client. The front server
+gained a test through the real relay of a request near 1,048,576 bytes
+(`test_real_relay.py`), the track's own having run against the stand-in. The other way,
+trusting each track's fake, would have left the seam tested only by the joined suite.
+
+**T3.14: the joined tests read the log folder after the stop, and compare with the last
+messages the simulated printer printed.** The front server prints no printer message, so
+no test can wait on one; each test waits on what is printed (the telemetry request's
+`printer_messages_through`, the print's last message on the simulated printer's screen),
+stops the connector, whose last request carries what waits, then the front server, and
+reads the folder. `pair` connects to the printer before `run` does and is sent messages of
+its own, which the simulated printer prints in rounds, so where `run`'s first message
+stands in the printed list cannot be told from the list alone: the comparison is of the
+kept messages, `seq` from 1 with no gap, with the last as many the simulated printer
+printed, and the first kept must hold the whole report. The other way, a mark in the
+printed list before `run` starts, races the round that prints `pair`'s last message. The
+restart test first waits until the first process has taken some, since at telemetry's ten
+seconds a print can reach "printing" before any were sent. A new scenario,
+`changes_only` (the whole print with `reports` `changes`), serves the test of the whole
+report; the front server's fixture takes `@pytest.mark.front_env`. In `test_printer.py`
+`connectors_lines` now gives the telemetry reports only and `printer_messages_of` the
+printer messages.
+
+**T3.15: what the documents say, and what is left.** The contract's rows of PR-3 are in
+the body of the two contracts and their three examples under `examples/`; the sync
+answer's `printer_messages` is shown by the as-built `sync-answer-idle.json`, and
+`sync-answer-remove.json` stays under `to-be-built/` for PR-12. The relay's two lines
+`printer_messages_refused` and the day's `telemetry_day_full` with scope
+`printer_messages` are written into the relay and its caller's contract, which named
+neither. The spec is not edited: its rows "The record command", "Telemetry's limits", "The
+log on one machine" and "What tells the relay what a connector can do" are made true in
+the guides. Left for later batches: the measured bytes of an idle and a printing hour
+beside the 5 GB (they need the owner's first log folder; the front server's details say
+where they go); `docs/guides/session-at-the-h2s.md`, marked superseded at its top and
+replaced by PR-15; `docs/printer-review-guide.md`, a dated guide that still names the
+record command, left as the record it is; the text of
+`delivery/README-details.md` under "Before trusting it at the H2S", reworded only where it
+named the removed command, its checklist to be read against the plan's list by PR-15; and
+the pull request's description, which tells the owner what to do after the deploy and
+names the one choice that is the owner's here (what the log withholds inside a printer
+message), written when the pull request is opened.
+
+**PR-3 review fixes: printer messages that cannot travel as objects go as bytes; drops said
+per request; the log file mode 600; the web server's bound left as it is.** A message the
+relay cannot read back or the log cannot write whole (a number past a double's range such as
+`1e999`, which `requests` refuses to serialise and would have stopped every later request;
+or nesting deeper than 63 levels, which the log cut to a note and which, deeper still, the
+access-code walk lost uncounted) now travels as `raw_base64`, whole, the contract's row
+widened to say so: the connector measures depth without recursion, so no depth loses a
+message. The other way, cutting at the front server and saying so in the contract, breaks
+"written as sent". The store's drops are said only when a request is about to go, `due`
+asking `has_dropped` without taking them, so a full store over a long silence makes one report
+per reason per request, not one a second that pushed the silence's own reports out; the other
+way, a rate limit on the report, adds a clock for no gain. The access code as a number is
+replaced as a float too (`12345678.0`, `1.2345678e7`). The connector's log file holds the
+pairing code's screen lines, so its files are made mode 600 and its folder 700, as the code's
+own file is, rather than keeping the code off the file, which would make the file disagree
+with the screen it records. Deferred: a bound of the relay's own paths at the web server
+(refusing a stated length over 1,048,576 under `/printer/` before the body is read). It
+needs a change to waitress's parser by path, the bound was so before this batch, and no
+connector meets it; the front server's details now say plainly that the web server takes in
+up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
+in `server.large_body_refusal` is corrected.

@@ -125,22 +125,19 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
-    #: The version of the connector printer delivery names as current; an older one reads
-    #: `outdated` in the printer object.
-    current_connector_version: str = '1.1.0'
-    #: The oldest connector version the relay accepts: a connector below it is refused on every
-    #: route with a token and on the offer of a pairing code, `403 {"error": "outdated"}`;
-    #: the fetch of a sliced file, whose address is its whole authority, is not refused.
-    #: None, the default, refuses no connector (the
-    #: guide's recommendation, "Connector versions"); a connector whose version cannot be read is
-    #: never refused.
-    oldest_connector_version: Optional[str] = None
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).
     telemetry_requests_per_minute: int = 12
     telemetry_reports_per_minute: int = 60
     telemetry_reports_per_day: int = 5000
+    #: The bytes of printer messages one paired connector may have written in one UTC day,
+    #: counted in the relay's memory (printer messages count toward no other limit); past
+    #: it they are dropped, with one `telemetry_day_full` line when the day is out.
+    telemetry_printer_message_day_bytes: int = 1_073_741_824
+    #: Whether the relay takes the printer messages a connector sends. Off, they are
+    #: dropped and counted in one `printer_messages_refused` line a minute.
+    printer_messages: bool = True
     #: Without a token, for the request's address: requests and reports a minute, reports
     #: a day.
     telemetry_unverified_requests_per_minute: int = 60

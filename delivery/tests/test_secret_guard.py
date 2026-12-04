@@ -140,6 +140,34 @@ def test_a_files_contents_in_a_connectors_report_is_found(no_secret_in_a_line):
     assert secret_guard.CONNECTOR_REPORT == 'connector report'
 
 
+@pytest.mark.parametrize('payload', [b'{"system": {"access_code": "40917253"}}',
+                                     b'\xff garbled 40917253'])
+def test_the_access_code_in_a_printer_message_offered_to_send_is_found(
+        no_secret_in_a_line, payload):
+    """A store that knows no access code to replace (planted: the connector's own store is
+    given it) offers the message whole; the guard finds the code in its object and in its
+    raw bytes."""
+    from penguin_delivery_connector.printer_messages import PrinterMessages
+    ConnectorConfig(backend_url='https://relay.test', access_code='40917253')
+    store = PrinterMessages(access_code='')
+    store.told(True)
+    store.arrived(payload, 1_765_000_000.0)
+    assert len(store.waiting(1 << 20)) == 1
+    hits = no_secret_in_a_line.found()
+    no_secret_in_a_line.reset()
+    assert [secret for secret, _line in hits] == ['40917253']
+
+
+def test_a_printer_message_with_its_access_code_replaced_is_not_found(no_secret_in_a_line):
+    from penguin_delivery_connector.printer_messages import PrinterMessages
+    ConnectorConfig(backend_url='https://relay.test', access_code='40917253')
+    store = PrinterMessages(access_code='40917253')
+    store.told(True)
+    store.arrived(b'\xff garbled 40917253', 1_765_000_000.0)
+    assert len(store.waiting(1 << 20)) == 1
+    assert no_secret_in_a_line.found() == []
+
+
 def test_a_report_without_a_secret_is_not_found(no_secret_in_a_line):
     assert report_kept(no_secret_in_a_line, 'disk full writing <home>/config.toml') == []
 

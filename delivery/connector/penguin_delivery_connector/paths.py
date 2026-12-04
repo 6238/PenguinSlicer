@@ -14,8 +14,8 @@ access code, name and model, the token), `pairing-code.json` (the pairing code b
 offered, only until the connector collects its token; pairing.py),
 `downloads/` (a sliced file on its way to the printer, removed once sent),
 `start.json` (the note of a start command whose outcome the printer has not yet shown;
-start_record.py), `running` (the marker that says whether the last run stopped on purpose,
-for connector telemetry) and `recordings/` (what `record` saves).
+start_record.py), `running` (the marker that says whether the last run stopped on
+purpose, for connector telemetry) and `logs/` (the log file `run` writes; log_file.py).
 
 The platform and the environment are arguments, so the tests choose each platform's answer
 on any machine.
@@ -56,8 +56,9 @@ class ConnectorHome:
         return os.path.join(self.root, 'pairing-code.json')
 
     @property
-    def recordings(self):
-        return os.path.join(self.root, 'recordings')
+    def log_dir(self):
+        """The folder of the connector's log file (log_file.py), written by `run` only."""
+        return os.path.join(self.root, 'logs')
 
     @property
     def running(self):

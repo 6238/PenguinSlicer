@@ -53,6 +53,14 @@ WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key"
                             "authorization", "cookie", "password"})
 #: What a withheld value is written as.
 WITHHELD = "<withheld by the front server>"
+#: The connector's line of one printer message (PR-3): kept for the file and not printed.
+PRINTER_MESSAGE = "printer_message"
+#: The only name withheld inside a printer message's `message` (the plan's decision 16): a
+#: printer's field named `download` or `token` is not the relay's secret, and a changed
+#: message would be false evidence of what the printer sent.
+PRINTER_MESSAGE_WITHHELD = frozenset({"access_code"})
+#: The place of a printer message's `message` while the rest of its line is withheld.
+_HELD = object()
 
 
 #: The fields the front server adds to a line of the relay's: a field of the relay's of
@@ -83,6 +91,10 @@ def relay_log(log, keys=()):
       `a.b.0.c`). A name that withholding makes another field's takes the suffix ` 2`
       (` 3`, ...). A secret of another form (a token under another name, or inside a
       sentence) is not recognised.
+    - A connector's `printer_message` line (PR-3) is kept for the minute's file and not
+      printed. Inside its `message` only the value of a key named `access_code` (in any
+      case, at any depth) is withheld; every other key and value is written as the
+      connector sent it, and no key is renamed. The rest of the line is withheld as above.
 
     It never raises, so no failure of the log reaches the relay, and it never calls the
     relay."""
@@ -99,11 +111,19 @@ def relay_log(log, keys=()):
             line.update((key, value) for key, value in _items(fields).items()
                         if key not in line and key not in FRONT_FIELDS)
             withheld = []
-            line = _withhold(jsonable(line), forms, "", withheld)
+            message = own and component == "connector" and line["event"] == PRINTER_MESSAGE
+            line = jsonable(line)
+            sent = line.get("message") if message else None
+            if sent is not None:
+                line["message"] = _HELD  # its place kept, and withheld by its own rule
+            line = _withhold(line, forms, "", withheld)
+            if sent is not None:
+                line["message"] = _withhold(sent, (), "message", withheld,
+                                            names=PRINTER_MESSAGE_WITHHELD)
             if withheld:
                 line["withheld"] = withheld
             event = line.pop("event")
-            log.write_as(component if own else "relay", event, **line)
+            log.write_as(component if own else "relay", event, not message, **line)
         except Exception:  # noqa: BLE001 - the log never fails the relay
             pass
 
@@ -140,9 +160,10 @@ def _cleaned(text, forms):
     return text
 
 
-def _withhold(value, forms, where, withheld):
+def _withhold(value, forms, where, withheld, names=WITHHELD_NAMES):
     """`value`, as `jsonable` made it (text, numbers, objects of text keys and lists, a tree
-    no deeper than `MAX_DEPTH`), with every secret in it withheld, noting where in
+    no deeper than `MAX_DEPTH`), with every secret in it withheld (each of `forms` in any
+    text, the value of a key whose name in lower case is one of `names`), noting where in
     `withheld`."""
     if isinstance(value, str):
         cleaned = _cleaned(value, forms)
@@ -150,7 +171,8 @@ def _withhold(value, forms, where, withheld):
             withheld.append(where)
         return cleaned
     if isinstance(value, list):
-        return [_withhold(item, forms, f"{where}.{n}", withheld) for n, item in enumerate(value)]
+        return [_withhold(item, forms, f"{where}.{n}", withheld, names)
+                for n, item in enumerate(value)]
     if not isinstance(value, dict):
         return value
     out = {}
@@ -167,11 +189,11 @@ def _withhold(value, forms, where, withheld):
         path = f"{where}.{name}" if where else name
         if name != key:
             withheld.append(path)
-        if name.lower() in WITHHELD_NAMES:
+        if name.lower() in names:
             out[name] = WITHHELD
             withheld.append(path)
         else:
-            out[name] = _withhold(item, forms, path, withheld)
+            out[name] = _withhold(item, forms, path, withheld, names)
     return out
 
 
@@ -286,7 +308,8 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         clock=clock,
         log=relay_log(log, keys=(keys.current, keys.previous)),
         secret_keys=keys,
-        settings=relay_package.RelaySettings(dev=settings.dev_identity),
+        settings=relay_package.RelaySettings(dev=settings.dev_identity,
+                                             printer_messages=settings.printer_messages),
     )
     return relay, made
 

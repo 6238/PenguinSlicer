@@ -335,8 +335,11 @@ def large_body_refusal(method, path, length):
     if (method, path) == ("PUT", "/api/configuration"):
         return 422, configuration.over_size(length)
     if path.startswith(connector_routes.PREFIX):
-        # The relay's own limit (65,536 bytes) is far below: this bound is met only by a
+        # The relay's own limits (1,048,576 bytes for a paired connector's telemetry, 32,768
+        # for other telemetry, 65,536 elsewhere) are far below: this bound is met only by a
         # body no connector sends, and it keeps the web server from spooling it to disk.
+        # Under it, the web server takes in the whole body before the relay's code runs,
+        # so the relay's "refused unread" holds only inside the relay.
         return 400, error_report("front.bad_request",
                                  f"a body of {length:,} bytes or more on the relay's path, "
                                  f"over the {MAX_BODY_BYTES:,} any request may hold; it was "

@@ -10,5 +10,6 @@
     "start_granted": false
   },
   "holds": true,
-  "stopping": false
+  "stopping": false,
+  "printer_messages": true
 }

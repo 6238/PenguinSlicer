@@ -383,6 +383,12 @@ NOT_ACROSS = {
                        "does not send; `too_large` needs a report still over 2,048 bytes once "
                        "its trace, detail and message are shortened, which only a fault in the "
                        "connector's own code would make",
+    "printer_messages_dropped": "has two causes and the four processes make neither: `memory` "
+                                "needs 8,388,608 bytes of printer messages unsent in the "
+                                "connector's memory, hours of a relay out of reach beside a "
+                                "printer that keeps reporting; `too_large` needs one message "
+                                "of the printer's over 262,144 bytes, which no scenario of "
+                                "the simulated printer sends",
 }
 STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_sent",
          "first_status_after_start", "job_ended")
@@ -439,11 +445,45 @@ def download_of(front, delivery_id):
 
 
 def connectors_lines(lines, connector_id):
-    """The connector's own lines of one connector, in the order it noted them (its `boot` and its
-    count `n`: a batch of reports arrives at one moment of the front server's)."""
+    """The connector's own telemetry reports of one connector, in the order it noted them (its
+    `boot` and its count `n`: a batch of reports arrives at one moment of the front server's).
+    The printer's messages it passed on are `printer_messages_of`."""
     told_lines = [line for line in lines if line["component"] == "connector"]
     assert told_lines and all(line.get("connector") == connector_id for line in told_lines)
-    return told_lines
+    return [line for line in told_lines if line["event"] != "printer_message"]
+
+
+def printer_messages_of(lines, connector_id):
+    """The printer messages of one connector in the log folder's lines, in the folder's
+    order, each naming the connector, its run (`boot`) and when the connector heard it."""
+    kept = [line for line in lines
+            if (line["component"], line["event"]) == ("connector", "printer_message")]
+    for line in kept:
+        assert line["connector"] == connector_id and line["group"], line
+        assert re.fullmatch(r"[0-9a-f]{8}", line["boot"]), line
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", line["connector_time"]), line
+    return kept
+
+
+def sent_by(printer):
+    """Every message the simulated printer says it sent, in order, as it printed each
+    (`message: <its JSON>`)."""
+    found = (re.search(r"message: (\{.*\})\s*$", line.text) for line in printer.running.lines)
+    return [json.loads(match.group(1)) for match in found if match]
+
+
+def printed_then_kept(front, connector, printer, connector_id):
+    """The print's last message awaited on the simulated printer's screen, then both
+    stopped: (every line of the log folder, the printer messages kept, the messages the
+    simulated printer sent to this run of the connector). `pair` connected to the printer
+    before `run` did and was sent messages of its own, so the messages of this run are the
+    last ones the simulated printer sent, as many as were kept: the comparison is of every
+    message from the first kept to the last sent."""
+    printer.wait_for(r'message: .*"gcode_state": "FINISH"', "the print's last message")
+    lines = gathered_after_stop(front, connector)
+    kept = printer_messages_of(lines, connector_id)
+    assert kept, "no printer message in the log folder"
+    return lines, kept, sent_by(printer)[-len(kept):]
 
 
 def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
@@ -600,14 +640,14 @@ def test_a_connector_held_up_past_its_wait_says_it_ran_late(
     # passes of its loop.
     front_server.running.wait_for_event("connector_request", route="ack", since=sending)
     playing = simulated_printer.running.mark()
-    simulated_printer.wait_for(r"'stg_cur': 14", "the print's second running document",
+    simulated_printer.wait_for(r'"stg_cur": 14', "the print's second running document",
                                since=playing)
     # The connector stopped where it stands, as a computer too busy to run it holds it up,
     # until the printer has sent the print's last document four steps later.
     mark = front_server.running.mark()
     connector.hold_up()
     try:
-        simulated_printer.wait_for(r"'gcode_state': 'FINISH'", "the print's last document",
+        simulated_printer.wait_for(r'"gcode_state": "FINISH"', "the print's last document",
                                    since=playing)
     finally:
         connector.let_go()
@@ -628,6 +668,151 @@ def test_a_connector_held_up_past_its_wait_says_it_ran_late(
 def restarted(front):
     front.stop()
     return front.restart()
+
+
+# The printer's messages across the real processes (delivery/README-details.md, "Printer
+# messages"): every message the simulated printer sends the running connector is a line of
+# the front server's log folder, as sent. The front server prints none of them, so they
+# are read from the folder after its stop.
+
+def test_a_paired_connectors_printer_messages_are_in_the_log_folder_as_the_simulated_printer_sent_them(
+        page, front_server, connector, simulated_printer):
+    code = paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
+    slice_id, _data = sliced(page)
+    delivery = sent(page, slice_id)
+    assert page.delivery_stream(delivery["id"]).wait_closed().final["state"] == "done"
+    download = download_of(front_server, delivery["id"])
+    secrets = secrets_of(front_server, connector, simulated_printer, code, download)
+    lines, kept, printed = printed_then_kept(front_server, connector, simulated_printer,
+                                             connector_id)
+    # One run of the connector, every message from its first, in order, none missing.
+    assert len({line["boot"] for line in kept}) == 1
+    assert [line["seq"] for line in kept] == list(range(1, len(kept) + 1))
+    assert [line["connector_time"] for line in kept] == sorted(
+        line["connector_time"] for line in kept)
+    # The report at the connection and the print's seven status documents at the least.
+    assert len(kept) >= 8, [line["seq"] for line in kept]
+    assert [line["message"] for line in kept] == printed
+    assert all(line["bytes"] > 0 and "raw_base64" not in line for line in kept)
+    states = [line["message"]["print"].get("gcode_state") for line in kept]
+    assert states[0] == "IDLE" and states[-1] == "FINISH", states
+    # The front server kept them for its files and printed none.
+    assert not [r for r in front_server.previous if r.events("printer_message")]
+    assert front_server.previous[-1].events("printer_messages_kept")
+    no_secret_in(lines, *secrets)
+
+
+@pytest.mark.scenario("changes_only")
+def test_the_first_printer_message_kept_holds_the_printers_whole_report(
+        page, front_server, connector, simulated_printer):
+    """A printer that reports only what changed: the whole report comes once, in answer to
+    the request made at the connection, and it is the first message kept."""
+    paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
+    slice_id, _data = sliced(page)
+    delivery = sent(page, slice_id)
+    assert page.delivery_stream(delivery["id"]).wait_closed().final["state"] == "done"
+    _lines, kept, printed = printed_then_kept(front_server, connector, simulated_printer,
+                                              connector_id)
+    assert [line["seq"] for line in kept] == list(range(1, len(kept) + 1))
+    assert [line["message"] for line in kept] == printed
+    first = kept[0]["message"]["print"]
+    assert first["gcode_state"] == "IDLE" and {"stg_cur", "mc_percent", "hms"} <= set(first)
+    # After it only changes: a message of the print that names no state at all.
+    assert [line for line in kept[1:] if "gcode_state" not in line["message"]["print"]]
+    assert all("hms" not in line["message"]["print"] for line in kept[2:])
+
+
+def telemetry_requests(running, since=0):
+    return [line.json for line in running.lines[since:]
+            if line.json is not None and line.json.get("event") == "connector_request"
+            and line.json.get("route") == "telemetry"]
+
+
+def some_taken(front, since=0):
+    """Waits for a telemetry request of which the relay took printer messages."""
+    return front.running.wait_for_line(
+        lambda line: line.json is not None and line.json.get("event") == "connector_request"
+        and line.json.get("route") == "telemetry"
+        and (line.json.get("printer_messages_through") or 0) >= 1,
+        "a telemetry request whose printer messages the relay took", since=since).json
+
+
+def test_none_reaches_the_log_before_the_pairing(page, front_server, connector,
+                                                 simulated_printer):
+    code = connector.pair()
+    mark = front_server.running.mark()
+    connector.start()
+    # Not yet paired, the connector reaches the printer, hears its report and says so in
+    # telemetry sent with no token.
+    told(front_server, "printer_connected", since=mark)
+    simulated_printer.wait_for(r"message: ", "the report at the connector's connection")
+    status, body, _ = page.pair(code)
+    assert status == 201, body
+    collected = front_server.running.wait_for_event("token_collected", since=mark)
+    some_taken(front_server, since=mark)
+    lines = gathered_after_stop(front_server, connector)
+    kept = printer_messages_of(lines, connector_id_of(connector))
+    # What was heard before the pairing is kept after it, from the first message on.
+    assert kept and kept[0]["seq"] == 1 and "gcode_state" in kept[0]["message"]["print"]
+    assert all(line["time"] >= collected["time"] for line in kept)
+    before = [line for running in front_server.previous
+              for line in telemetry_requests(running) if line["time"] < collected["time"]]
+    assert before, "no telemetry request before the pairing"
+    assert all(line["status"] == 200 and line["verified"] is False
+               and line.get("printer_messages") is None
+               and line.get("printer_messages_through") is None for line in before), before
+    no_secret_in(lines, *secrets_of(front_server, connector, simulated_printer, code))
+
+
+@pytest.mark.printer_step(2.0)
+def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept_twice(
+        page, front_server, connector, simulated_printer):
+    paired(page, front_server, connector)
+    connector_id = connector_id_of(connector)
+    slice_id, _data = sliced(page)
+    delivery = sent(page, slice_id)
+    stream = page.delivery_stream(delivery["id"])
+    stream.wait_for_stage("printing")
+    some_taken(front_server)                 # the first process has kept some, and
+    restarted(front_server)                  # the second keeps the rest
+    stream.wait_closed()
+    again = page.delivery_stream(delivery["id"]).wait_closed()
+    assert again.final["state"] == "done", again.reports[-3:]
+    _lines, kept, printed = printed_then_kept(front_server, connector, simulated_printer,
+                                              connector_id)
+    # One run of the connector across the two processes of the front server: every `seq`
+    # from 1 once, and the messages those the simulated printer sent, in its order.
+    assert len({line["boot"] for line in kept}) == 1
+    by_seq = sorted(kept, key=lambda line: line["seq"])
+    assert [line["seq"] for line in by_seq] == list(range(1, len(kept) + 1))
+    assert [line["message"] for line in by_seq] == printed
+    assert len(kept) >= 8, [line["seq"] for line in kept]
+    # Each process of the front server kept some of them.
+    first, second = front_server.previous
+    assert first.events("printer_messages_kept") and second.events("printer_messages_kept")
+
+
+@pytest.mark.front_env(PENGUIN_PRINTER_MESSAGES="off")
+def test_with_printer_messages_off_none_arrives(page, front_server, connector,
+                                                simulated_printer):
+    code = paired(page, front_server, connector)
+    mark = front_server.running.mark()
+    # Told no at each sync, the connector sends telemetry as before, with no list.
+    front_server.running.wait_for_event("connector_request", route="sync", status=200,
+                                        since=mark)
+    front_server.running.wait_for_event("connector_request", route="telemetry", status=200,
+                                        verified=True, since=mark)
+    lines = gathered_after_stop(front_server, connector)
+    assert [line for line in lines if line["event"] == "printer_message"] == []
+    assert [line for line in lines if line["event"] in ("printer_messages_kept",
+                                                        "printer_messages_refused")] == []
+    requests = [line for line in lines if line["event"] == "connector_request"
+                and line.get("route") == "telemetry"]
+    assert requests and all(line.get("printer_messages") is None for line in requests)
+    assert "connector_stopping" in [line["event"] for line in lines]
+    no_secret_in(lines, *secrets_of(front_server, connector, simulated_printer, code))
 
 
 def test_a_restart_while_a_delivery_job_waits_for_its_connector_loses_nothing(

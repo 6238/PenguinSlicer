@@ -11,6 +11,7 @@ them what happened and why. The reports the connector sent are compared, field b
 for the times, with the fixture file `scripted-run.json`, which a connector in another
 language is checked against."""
 
+import base64
 import json
 import os
 
@@ -18,7 +19,9 @@ from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import telemetry as tm
+from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import RelayClient
+from penguin_delivery_relay import RelaySettings
 from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 
 import connector_fakes
@@ -48,8 +51,11 @@ class BrokenFtp:
 
 
 class Story:
-    def __init__(self, tmp_path):
-        self.bench = Bench()
+    def __init__(self, tmp_path, *, settings=None, printer_messages=None):
+        """`printer_messages`: the connector's store of the printer's messages, wired as
+        `run` wires it (the link's hook, telemetry's second list); None for a connector
+        that hears none."""
+        self.bench = Bench(settings=settings)
         self.relay = self.bench.relay
         self.wall = self.bench.clock
         self.mono = connector_fakes.FakeClock()
@@ -81,9 +87,11 @@ class Story:
             rand=lambda: 0.0, boot='b71c0e2a',
             platform={'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
                       'runtime': 'CPython 3.12.7'},
-            homes=(self.home,), folders=(self.downloads,))
+            homes=(self.home,), folders=(self.downloads,), printer_messages=printer_messages)
+        hook = None if printer_messages is None else printer_messages.arrived
         self.link = pr.PrinterLink('192.168.1.40', '01P00A', '40917253',
-                                   printer_factory=factory, clock=self.mono)
+                                   printer_factory=factory, clock=self.mono,
+                                   on_printer_message=hook, wall_clock=self.wall.now)
         self.link.on_connection = tm.PrinterWatch(self.telemetry, self.mono,
                                                   address='192.168.1.40', found_by='typed')
         self.loop = RunLoop(self.config, self.client, self.link, clock=self.mono,
@@ -218,3 +226,57 @@ def test_a_full_memorys_drop_is_the_first_line_the_relay_writes_of_the_next_requ
     assert lines[0][0] == 'reports_dropped'
     assert (lines[0][1]['n'], lines[0][1]['count'], lines[0][1]['why']) == (1, 1, 'memory_full')
     assert [fields['n'] for _event, fields in lines[1:]] == list(range(3, 32))
+
+
+def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_429_loses_neither(
+        tmp_path):
+    """The real connector's store and telemetry against the real relay: telemetry reports and
+    printer messages made in one interleaved order each arrive whole and in their own order,
+    none twice, though the relay answers `429` in the middle (its requests a minute set low
+    for the test) and some messages were heard before the pairing."""
+    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'),
+                  settings=RelaySettings(dev=True, telemetry_requests_per_minute=2))
+    story.link.connect()
+    story.mqtt.attempt_connects()
+    story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
+    sent = []
+
+    def printer_says(i):
+        if i % 7 == 3:
+            payload = b'"not an object %d"' % i   # travels as raw_base64
+        else:
+            payload = json.dumps({'print': {'sequence_id': str(i), 'mc_percent': i},
+                                  'other': {'n': i}}).encode()
+        sent.append(payload)
+        story.mqtt.delivers(payload)
+
+    for i in range(5):                            # heard before the pairing: held, not sent
+        printer_says(i)
+    story.tick()
+    assert [e for c, e, _f in story.bench.log if e == 'printer_message'] == []
+    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
+    story.ticks(31)                               # the next offer collects the token
+    for i in range(5, 45):
+        printer_says(i)
+        story.telemetry.note('computer_slept', slept_s=i)
+        story.tick()
+    story.ticks(180)
+
+    limited = [f for c, e, f in story.bench.log if e == 'connector_request'
+               and f['route'] == 'telemetry' and f['status'] == 429]
+    assert limited, 'the test means a 429 in the middle'
+    kept = [f for c, e, f in story.bench.log if (c, e) == ('connector', 'printer_message')]
+    assert [f['seq'] for f in kept] == list(range(1, len(sent) + 1))
+    for fields, payload in zip(kept, sent):
+        assert fields['bytes'] == len(payload)
+        assert (fields['connector'], fields['group'], fields['boot']) == (CONNECTOR, GROUP,
+                                                                          'b71c0e2a')
+        if 'message' in fields:
+            assert fields['message'] == json.loads(payload)
+        else:
+            assert base64.b64decode(fields['raw_base64']) == payload
+    slept = [f['slept_s'] for c, e, f in story.bench.log
+             if (c, e) == ('connector', 'computer_slept')]
+    assert slept == list(range(5, 45))
+    assert story.telemetry.printer_messages.held_bytes() == 0
+    assert [e for c, e, _f in story.bench.log if e == 'printer_messages_dropped'] == []

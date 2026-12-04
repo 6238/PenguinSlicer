@@ -20,8 +20,6 @@ here has its row, and every row its file.
 | `connector-relay/sync-answer-print-stop.json` | A sync's answer giving the connector a print stop (`print_stop`) | PR-11 |
 | `connector-relay/sync-answer-remove.json` | A sync's answer naming printed files to remove (`remove`) | PR-12 |
 | `connector-relay/job-print-from.json` | A job given to the connector with its filament source (`print_from`) | PR-14 |
-| `connector-relay/telemetry-printer-messages.json` | A telemetry request holding both lists, `reports` and `printer_messages` | PR-3 |
-| `connector-relay/telemetry-answer-printer-messages.json` | The telemetry answer acknowledging printer messages (`printer_messages_through`) | PR-3 |
 | `connector-relay/telemetry-connection-checked.json` | A telemetry report of the connection check (`connection_checked`) | PR-5 |
 | `connector-relay/connector-entry.json` | The keyword arguments of the call that `connector.py` makes into the connector's code | PR-4 |
 | `connector-relay/ack-printer-file.json` | The acknowledgement that the upload is done, naming the file on the printer (`printer_file`) | PR-12 |
@@ -34,7 +32,6 @@ here has its row, and every row its file.
 | `relay-caller/delivery-record-stopped.json` | A delivery job's record of a print that was stopped (`ended: "cancelled"` with `stopped_by`) | PR-10 |
 | `relay-caller/delivery-record-printing.json` | A delivery job's record while printing, with the stages seen and the marks of this print's figures | PR-9 |
 | `relay-caller/paired-printer-print-stop.json` | A paired-printer record holding a print stop | PR-11 |
-| `relay-caller/log-line-printer-message.json` | The log line of a printer message | PR-3 |
 | `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate-nozzle-refused.json` | The same, the nozzle not the plate's, so Send is refused | PR-13, PR-14 |

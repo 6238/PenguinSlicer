@@ -14,8 +14,13 @@ last file is written as one new file of newline-separated JSON in the log bucket
 `<YYYY>/<MM>/<DD>/<HHMMSS>-<8 hex digits>.jsonl` in UTC. A file is created only if its name
 is free and is never written again. A failure to write the log never changes an answer: a
 file that cannot be written leaves its lines kept for the next minute (at most
-`MAX_PENDING_LINES`, the oldest dropped first and counted in a line of their own), and the
-failure is said on standard output only.
+`MAX_PENDING_LINES` and `MAX_PENDING_BYTES`, the oldest dropped first and counted in a line
+of their own), and the failure is said on standard output only.
+
+A line written with `printed=False` is kept for the file and not printed: from PR-3 the
+printer's messages, which are too many and too large for standard output. Each minute's file
+then begins with a line `printer_messages_kept` (`count`, `bytes`), which is printed, so that
+standard output shows they arrive.
 """
 
 import json
@@ -31,6 +36,11 @@ LOG_FLUSH_S = 60
 #: The most lines kept while the log bucket cannot be written: several hours of a busy
 #: front server's lines, far below what would strain its memory.
 MAX_PENDING_LINES = 100_000
+#: The most bytes of lines kept while the log bucket cannot be written: 64 MB, so that a
+#: few hours of printer messages (at most 256 kB each) cannot strain the server's memory
+#: before the line bound is reached. A line's text is ASCII (`json.dumps` escapes the rest),
+#: so its length is its bytes.
+MAX_PENDING_BYTES = 67_108_864
 #: Attempts at a free file name before a minute's file waits for the next minute.
 NAME_ATTEMPTS = 5
 
@@ -113,15 +123,20 @@ def utc_milliseconds(moment):
 
 class Log:
     def __init__(self, clock, stdout, bucket, *, flush_s=LOG_FLUSH_S,
-                 max_pending=MAX_PENDING_LINES, on_flush=None):
+                 max_pending=MAX_PENDING_LINES, max_pending_bytes=MAX_PENDING_BYTES,
+                 on_flush=None):
         self.clock = clock
         self.stdout = stdout
         self.bucket = bucket
         self.flush_s = flush_s
         self.max_pending = max_pending
+        self.max_pending_bytes = max_pending_bytes
         self.on_flush = on_flush
         self._pending = []
+        self._pending_bytes = 0
         self._dropped = 0
+        self._unprinted = 0
+        self._unprinted_bytes = 0
         self._lock = threading.Lock()
         self._flush_lock = threading.Lock()
         self._stop = threading.Event()
@@ -133,12 +148,20 @@ class Log:
         """One line of the front server's own; gives the line as written."""
         return self.write_as("front", event, **fields)
 
-    def write_as(self, component, event, /, **fields):
+    def write_as(self, component, event, printed=True, /, **fields):
+        """One line written for `component`; gives the line as written. With `printed`
+        false it is kept for the file only and counted in the minute's
+        `printer_messages_kept` (a field named `printed` is a field like any other)."""
         line = {"time": utc_milliseconds(self.clock.now()), "component": component,
                 "event": event}
         line.update((k, v) for k, v in fields.items() if k not in line)
         text = line_text(line)
-        self._print(text)
+        if printed:
+            self._print(text)
+        else:
+            with self._lock:
+                self._unprinted += 1
+                self._unprinted_bytes += len(text)
         self._keep([text])
         return json.loads(text)
 
@@ -154,16 +177,25 @@ class Log:
             except (OSError, ValueError):
                 pass  # a closed standard output never changes an answer
 
-    def _keep(self, texts):
+    def _keep(self, texts, *, first=False):
         with self._lock:
-            self._pending.extend(texts)
+            if first:
+                self._pending[:0] = texts
+            else:
+                self._pending.extend(texts)
+            self._pending_bytes += sum(len(text) for text in texts)
             self._trim()
 
     def _trim(self):
-        """Drop the oldest kept lines past the bound, counting them (the lock held)."""
-        over = len(self._pending) - self.max_pending
+        """Drop the oldest kept lines past either bound, counting them (the lock held)."""
+        over = max(0, len(self._pending) - self.max_pending)
+        size = self._pending_bytes - sum(len(text) for text in self._pending[:over])
+        while size > self.max_pending_bytes:
+            size -= len(self._pending[over])
+            over += 1
         if over > 0:
             del self._pending[:over]
+            self._pending_bytes = size
             self._dropped += over
 
     # Writing files.
@@ -173,7 +205,17 @@ class Log:
         None when there was nothing to write or the file could not be written."""
         with self._flush_lock:
             with self._lock:
+                count, self._unprinted = self._unprinted, 0
+                size, self._unprinted_bytes = self._unprinted_bytes, 0
+            if count:
+                kept = line_text({"time": utc_milliseconds(self.clock.now()),
+                                  "component": "front", "event": "printer_messages_kept",
+                                  "count": count, "bytes": size})
+                self._print(kept)
+                self._keep([kept], first=True)
+            with self._lock:
                 texts, self._pending = self._pending, []
+                self._pending_bytes = 0
                 dropped, self._dropped = self._dropped, 0
             if not texts and not dropped:
                 return None
@@ -183,9 +225,8 @@ class Log:
             name = self._write_file(note + texts, kept=len(texts))
             if name is None:
                 with self._lock:
-                    self._pending[:0] = texts
                     self._dropped += dropped
-                    self._trim()
+                self._keep(texts, first=True)
             return name
 
     def _write_file(self, texts, *, kept):

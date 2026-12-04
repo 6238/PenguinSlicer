@@ -42,9 +42,15 @@ from penguin_delivery_connector.relay_client import ChallengeDetected, RelayErro
 QUEUE_REPORTS = 500
 #: The shortest time between two requests.
 EVERY_S = 10.0
-#: The most reports in one request, and the most bytes of its body.
+#: The most reports in one request, and the most bytes of its body; MAX_BODY_BYTES also
+#: bounds the reports of a request that carries printer messages.
 MAX_REPORTS = 50
 MAX_BODY_BYTES = 32_768
+#: The most bytes of a request that carries printer messages (printer_messages.py): sent
+#: only with a token, to a relay that lists `printer_messages`.
+MAX_PROVEN_BODY_BYTES = 1_048_576
+#: The ability a relay lists when it takes printer messages.
+PRINTER_MESSAGES = 'printer_messages'
 #: The most bytes of one report as JSON (UTF-8).
 MAX_REPORT_BYTES = 2048
 #: The lengths of a report's texts.
@@ -86,6 +92,7 @@ EVENTS = {
     'computer_slept': ('info', True, ('slept_s',)),
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
+    'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
     'job_received': ('info', False, ('delivery', 'size_bytes')),
     'fetch_done': ('info', False, ('delivery', 'took_ms', 'bytes', 'attempts')),
     'fetch_failed': ('warning', False, ('delivery', 'attempt', 'reason', 'detail')),
@@ -324,8 +331,12 @@ class Telemetry:
     `at` is read from; `folders` the connector's folders besides the homes (its downloads)."""
 
     def __init__(self, relay, config, *, version, clock=time.monotonic, wall=time.time,
-                 rand=random.random, boot=None, platform=None, homes=(), folders=()):
+                 rand=random.random, boot=None, platform=None, homes=(), folders=(),
+                 printer_messages=None):
         self.relay = relay
+        #: The store of the printer's messages (printer_messages.PrinterMessages), sent
+        #: beside the reports; None sends none.
+        self.printer_messages = printer_messages
         self.config = config
         self.version = str(version)[:32]
         self.clock = clock
@@ -441,9 +452,36 @@ class Telemetry:
     # -- sending ----------------------------------------------------------------------------
 
     def due(self):
+        # The store's drops are only asked about here, and said (taken into a report) by
+        # _send alone: said at each poll, a full store would make a report a second and
+        # push the oldest reports out of the memory.
         with self._lock:
             has = bool(self._queue) or bool(self._dropped)
+        if not has and self.printer_messages is not None:
+            has = self.printer_messages.has_dropped()
+        if not has and self._printer_messages_go(self._token()):
+            has = bool(self.printer_messages.waiting(MAX_PROVEN_BODY_BYTES))
         return has and (self._next_at is None or self.clock() >= self._next_at)
+
+    def _printer_messages_go(self, token):
+        """Printer messages go in this request: there is a store, the connector has a token
+        to send them with, and the relay's last answer listed `printer_messages`. (The store
+        itself offers none until the relay's sync answer said to send them.)"""
+        if self.printer_messages is None or not token:
+            return False
+        can = getattr(self.relay, 'relay_can', None)
+        return bool(can is not None and can(PRINTER_MESSAGES))
+
+    def _say_printer_messages_dropped(self):
+        """Each reason the store dropped printer messages for since it was last asked, as a
+        `printer_messages_dropped` report."""
+        if self.printer_messages is None:
+            return
+        while True:
+            fields = self.printer_messages.dropped()
+            if fields is None:
+                return
+            self.note('printer_messages_dropped', **fields)
 
     def send_due(self):
         """Send one request when one is due. True when a request was made."""
@@ -476,9 +514,11 @@ class Telemetry:
             self.note('reports_dropped', count=count, why=why, since=since,
                       _n=slot if slot > taken else None)
 
-    def _body(self):
+    def _body(self, token=None):
         """The next request's body, measured as the relay client sends it: its head and as
-        many of the oldest reports as keep it within MAX_BODY_BYTES."""
+        many of the oldest reports as keep it within MAX_BODY_BYTES; then, when printer
+        messages go (`_printer_messages_go`), the list `printer_messages` with as many of
+        the oldest waiting as keep the whole within MAX_PROVEN_BODY_BYTES."""
         body = {'connector': getattr(self.config, 'connector_id', None), 'boot': self.boot,
                 'version': self.version, 'platform': dict(self.platform), 'reports': []}
         with self._lock:
@@ -491,6 +531,14 @@ class Telemetry:
                     break
                 reports.append(report)
                 size = grown
+        if self._printer_messages_go(token):
+            body['printer_messages'] = []
+            room = MAX_PROVEN_BODY_BYTES - _sent_size(body)
+            entries = self.printer_messages.waiting(room)
+            if entries:
+                body['printer_messages'] = entries
+            else:
+                del body['printer_messages']
         return body
 
     def _token(self):
@@ -498,18 +546,21 @@ class Telemetry:
         return token if token and token != self._refused_token else None
 
     def _send(self):
+        self._say_printer_messages_dropped()
         self._say_dropped()
-        body = self._body()
-        if not body['reports']:             # pragma: no cover
-            # Only a guard: due() needs a report or a drop, a drop is said in a report, and
-            # one report is at most 2,048 bytes, so a body never comes out empty.
-            return
         token = self._token()
+        body = self._body(token)
+        if not body['reports'] and not body.get('printer_messages'):    # pragma: no cover
+            # Only a guard: due() needs a report, a drop or a waiting printer message, a
+            # drop is said in a report, and one report is at most 2,048 bytes, so a body
+            # never comes out empty.
+            return
         self.requests += 1
         now = self.clock()
         with self._lock:
             before = self._in_flight_through
-            self._in_flight_through = max(before, body['reports'][-1]['n'])
+            if body['reports']:
+                self._in_flight_through = max(before, body['reports'][-1]['n'])
         try:
             outcome, value = self.relay.telemetry(body, token=token)
         except Exception as error:          # noqa: BLE001  (any failure: keep and wait)
@@ -533,6 +584,11 @@ class Telemetry:
                 self._in_flight_through = max(before, taken)
         if outcome == 'accepted':
             self._forget_through(value)
+            if body.get('printer_messages'):
+                # Printer messages are forgotten only at or below the relay's mark, and only
+                # from an accepted request: every other outcome sends them again.
+                self.printer_messages.acknowledged(
+                    getattr(self.relay, 'printer_messages_through', None))
             self._backoff = BACKOFF_START
             self._next_at = now + EVERY_S
         elif outcome in ('repair', 'unpaired'):
@@ -541,11 +597,13 @@ class Telemetry:
             self._next_at = now
         elif outcome == 'refused':
             sent = body['reports']
-            self._forget_through(sent[-1]['n'])
+            if sent:
+                self._forget_through(sent[-1]['n'])
             with self._lock:
                 # A refused request was taken in no part: its numbers are free again.
                 self._in_flight_through = before
-                self._count_dropped('refused', len(sent), sent[0]['n'])
+                if sent:
+                    self._count_dropped('refused', len(sent), sent[0]['n'])
             self._next_at = now + EVERY_S
         elif outcome == 'rate_limited':
             self._next_at = now + max(EVERY_S, min(float(value or 60.0), MAX_RETRY_AFTER))

@@ -84,7 +84,10 @@ relay.stop()                      # when the front server is asked to stop
   requests, the held wait's 55 seconds, the version of the connector printer delivery names as
   current, and the rest). The front server passes `RelaySettings()` with its defaults, except
   `dev`, which is `True` on one machine with the development identity on (the connector's
-  requests are then accepted over plain HTTP) and `False` otherwise. It sets no other field.
+  requests are then accepted over plain HTTP) and `False` otherwise, and
+  `printer_messages` (`True` by default): whether the relay tells a connector to send
+  printer messages and takes those it sends, which the front server sets from its setting
+  `PENGUIN_PRINTER_MESSAGES` (`on` or `off`, unset meaning `on`). It sets no other field.
 - `SecretKeys(current: bytes, previous: bytes | None)` are the relay's secret keys, the
   current one that signs every new token and the previous one that is still accepted for a
   week after a replacement ([the architecture](../docs/architecture.md#security)). The front
@@ -319,7 +322,11 @@ The connector reaches the relay at the front server's public address, under path
   refuses a body of 7,864,321 bytes or more (one more than the limit on a part) before it is
   read (`400` `front.bad_request`), so
   such a request never reaches the relay. The relay checks the connector's token, applies the
-  connector's limits and refuses a body over 65,536 bytes itself.
+  connector's limits and refuses a body over its own sizes itself: on the telemetry route
+  1,048,576 bytes from a connector whose token verifies and 32,768 from any other, and
+  65,536 on every other route
+  ([the connector and the relay](connector-relay.md#post-printerconnectortelemetry)), each
+  under the front server's bound.
 - **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
   the client's address as the front server reckons it (hosted, the address Cloudflare
   reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
@@ -435,6 +442,19 @@ code. A line names a printer by its connector id and group.
   event the report's own, with the fields printer delivery's
   [connector telemetry](../delivery/README-details.md#connector-telemetry) lists. See
   [examples/relay-caller/log-line-telemetry.json](examples/relay-caller/log-line-telemetry.json).
+- **A printer message:** `log("connector", "printer_message", fields)`, one line for each
+  printer message the relay takes from a paired connector, with `connector`, `group`,
+  `boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, `message` (an object) or
+  `raw_base64`, and `access_code_found` when the entry sets it
+  ([example](examples/relay-caller/log-line-printer-message.json)). A printer message is
+  known by its group, connector, `boot` and `seq`. The relay neither cuts nor cleans it.
+  Inside `message` the caller's log withholds only a key named `access_code`, at any depth;
+  every other key and value is written as the connector sent it, and no key is renamed.
+  Two lines of the relay's own say what it did not write: `printer_messages_refused`
+  (`connector`, `count`), once a minute at most for each connector, while the setting is
+  off; and `telemetry_day_full` with `scope` `"printer_messages"` (`connector`, `count`,
+  `day`), once when a UTC day ends in which a connector's printer messages passed the
+  day's ceiling.
 
 ## Start, restart and stop
 
@@ -477,9 +497,7 @@ and no component's test reads these examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| `RelaySettings` | `dev` is removed: the relay takes the connector's requests over plain HTTP as well as HTTPS, always. A new field `printer_messages: bool = True`, whether the relay tells a connector to send printer messages and takes those it sends; it is the only field the front server sets (from its setting `PENGUIN_PRINTER_MESSAGES`, `on` or `off`, unset meaning `on`) | PR-3 (`printer_messages`), PR-4 (`dev`) |
-| A connector's body the relay takes | On the telemetry route, 1,048,576 bytes from a connector whose token verifies and 32,768 from any other; 65,536 on every other route ([the connector and the relay](connector-relay.md#to-be-built-printer-delivery-after-the-first-prints)). Each is under the front server's own bound of 7,864,320 bytes, which is unchanged | PR-3 |
-| The log line of a printer message | `log("connector", "printer_message", fields)`, one line for each printer message the relay takes, with `connector`, `group`, `boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, `message` (an object) or `raw_base64`, and `access_code_found` when the entry sets it ([example](examples/to-be-built/relay-caller/log-line-printer-message.json)). A printer message is known by its group, connector, `boot` and `seq`. Inside `message` the caller's log withholds only a key named `access_code`, at any depth; every other key and value is written as the connector sent it, and no key is renamed | PR-3 |
+| `RelaySettings` | `dev` is removed: the relay takes the connector's requests over plain HTTP as well as HTTPS, always; `printer_messages` is then the only field the front server sets | PR-4 |
 | The connector's files | `pack_connector(folder: Path) -> ConnectorFiles`, which packs the connector's code from its folder (`delivery/connector/`): `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str)`, the text of `connector.py` before the front server writes its address in, the wheel's file name, the wheel's bytes and the twelve hexadecimal digits the wheel's `code_of` holds. Two packings of one folder give the same bytes. Raises `ConnectorUnusable`, whose message names what is wrong, when the folder cannot be packed; the front server then does not start, as with a page folder it cannot use | PR-4 |
 | `UnknownDelivery` | Raised by `delivery`, `cancel`, `stop_following`, `subscribe` and `stop_print` only for a delivery job of another group than `asker.group` or one not known. A delivery job of another user of the same group is answered as the asker's own: every user of a group may follow, cancel and stop any of its delivery jobs. `mine` stays the asker's own | PR-10 |
 | `stop_print(asker, print_id: str) -> Answer` | For `POST /api/printer/print-stop`. `print_id` is the printer object's `current.print`: a delivery job's id, or the id of the watch of a print not sent from PenguinSlicer. `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`: `print_id` names a delivery job of the group whose start the relay has not yet allowed), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited`, counted in the user's limit of sends that are not repeats, cancels, stop-followings and unpairings. A `print_id` that is a watch id (`w` and sixteen hexadecimal digits) other than the watch the relay holds for the asker's printer is answered `409` `delivery.nothing_printing`, never `UnknownDelivery`. The print stop is written to the paired-printer record before the call answers; a store that fails raises `StoreUnavailable` and changes nothing | PR-11 |
@@ -532,4 +550,3 @@ here.
 | `relay-caller/delivery-record-stopped.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `stopped_by`, `stopped_by.kind`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |
 | `relay-caller/delivery-record-print-from.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot`, `needs`, `needs.material`, `needs.nozzle_diameter_mm`, `needs.nozzle_flow`, `printer_file`, `file_removed_at`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |
 | `relay-caller/paired-printer-print-stop.json` | `format`, `group`, `connector`, `printer_name`, `printer_model`, `paired_by`, `paired_at`, `code_hash`, `token_collected_at`, `token_key`, `silent_since`, `print_stop`, `print_stop.id`, `print_stop.print`, `print_stop.watch`, `print_stop.job`, `print_stop.asked_by`, `print_stop.asked_by.user_key`, `print_stop.asked_by.name`, `print_stop.asked_at`, `print_stop.given_at`, `print_stop.sent_at`, `print_stop.state` |
-| `relay-caller/log-line-printer-message.json` | `component`, `event`, `fields`, `fields.connector`, `fields.group`, `fields.boot`, `fields.seq`, `fields.connector_time`, `fields.bytes`, `fields.message`, `line`, `line.time`, `line.component`, `line.event`, `line.connector`, `line.group`, `line.boot`, `line.seq`, `line.connector_time`, `line.bytes`, `line.message` |

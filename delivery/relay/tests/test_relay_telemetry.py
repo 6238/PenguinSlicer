@@ -8,7 +8,7 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import telemetry as tm
-from service_fakes import AGENT, CONNECTOR, GROUP, OTHER_GROUP, Bench
+from service_fakes import AGENT, ALEX, CONNECTOR, GROUP, OTHER_GROUP, Bench
 
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'telemetry')
 PLATFORM = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
@@ -323,9 +323,16 @@ def test_plain_http_is_refused_outside_development(bench):
 
 
 def test_an_outdated_connector_is_not_refused_its_telemetry():
-    bench = Bench(settings=RelaySettings(dev=True, oldest_connector_version='9.0.0'))
-    answer = post(bench, body([report(1)]))
+    """A connector that names an old version and lists no ability, with its token or without."""
+    bench = Bench().paired()
+    old = {'User-Agent': 'penguinslicer-connector/0.0.1'}
+    answer = bench.client.post('/printer/connector/telemetry', json=body([report(1)]),
+                               headers=dict(old, Authorization=f'Bearer {bench.token}'))
     assert answer.status_code == 200 and len(lines(bench)) == 1
+    assert bench.relay.printer(ALEX).body['printer']['connector']['outdated'] is True
+    answer = bench.client.post('/printer/connector/telemetry', json=body([report(2)]),
+                               headers=old)
+    assert answer.status_code == 200 and len(lines(bench)) == 2
 
 
 def test_a_token_naming_another_connector_is_refused_401(bench):
@@ -334,14 +341,16 @@ def test_a_token_naming_another_connector_is_refused_401(bench):
 
 
 def test_a_body_over_32768_bytes_is_400_and_one_of_51_reports_is_400(bench):
+    """Without a token: a token that verifies reads up to 1,048,576 bytes (below)."""
     big = body([report(1, 'computer_slept', {'slept_s': 1})])
     text = json.dumps(big)
     padded = text[:-1] + ', "pad": "' + 'x' * (tm.MAX_BODY_BYTES - len(text) - 11) + '"}'
     assert len(padded.encode()) == tm.MAX_BODY_BYTES
     assert post(bench, None, token=bench.token, raw=padded).status_code == 200
+    assert post(bench, None, raw=padded).status_code == 200
     over = padded[:-2] + 'x"}'
     assert len(over.encode()) == tm.MAX_BODY_BYTES + 1
-    answer = post(bench, None, token=bench.token, raw=over)
+    answer = post(bench, None, raw=over)
     assert answer.status_code == 400 and answer.get_json() == {'error': 'request too large'}
     answer = post(bench, body([report(n) for n in range(2, 53)]), token=bench.token)
     assert answer.status_code == 400
@@ -611,3 +620,273 @@ def test_every_answer_writes_its_request_line_with_the_connector_and_its_version
     assert [(r['status'], r.get('connector'), r.get('group'), r['connector_version'],
              r['accepted_through']) for r in requests] == [
         (200, CONNECTOR, GROUP, '1.1.0', 1), (200, CONNECTOR, None, '1.1.0', 1)]
+
+
+# -- printer messages (contracts/connector-relay.md, the telemetry route) ---------------------
+
+STATUS = {'print': {'command': 'push_status', 'gcode_state': 'RUNNING', 'mc_percent': 3}}
+
+
+def entry_size(entry):
+    """An entry's bytes as the relay measures it: its compact JSON in UTF-8."""
+    return len(json.dumps(entry, separators=(',', ':'), ensure_ascii=False).encode())
+
+
+def pm(seq, message=None, *, raw=None, at='2026-11-28T18:12:41.204Z'):
+    entry = {'seq': seq, 'at': at, 'bytes': 0}
+    if raw is not None:
+        entry['raw_base64'] = raw
+    else:
+        entry['message'] = STATUS if message is None else message
+    return entry
+
+
+def with_messages(reports, messages, **head):
+    sent = body(reports, **head)
+    sent['printer_messages'] = messages
+    return sent
+
+
+def printer_lines(bench):
+    return [fields for event, fields in lines(bench) if event == 'printer_message']
+
+
+def test_a_printer_message_is_written_as_the_contracts_example_line(bench):
+    example = json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', '..',
+                                          'contracts', 'examples',
+                                          'relay-caller', 'log-line-printer-message.json'),
+                             encoding='utf-8'))
+    sent = example['fields']
+    entry = {'seq': sent['seq'], 'at': sent['connector_time'], 'bytes': sent['bytes'],
+             'message': sent['message']}
+    answer = post(bench, with_messages([], [entry], boot=sent['boot']), token=bench.token)
+    assert answer.status_code == 200
+    assert answer.get_json() == {'accepted_through': 0, 'printer_messages_through': 1}
+    [line] = printer_lines(bench)
+    expected = dict(sent, connector=CONNECTOR, group=GROUP)
+    assert list(line.items()) == list(expected.items())
+    raw = post(bench, with_messages([], [pm(2, raw='ABP/cHVzaF9zdGF0dXM/') | {
+        'access_code_found': True}], boot=sent['boot']), token=bench.token)
+    assert raw.get_json()['printer_messages_through'] == 2
+    line = printer_lines(bench)[-1]
+    assert line['raw_base64'] == 'ABP/cHVzaF9zdGF0dXM/' and 'message' not in line
+    assert line['access_code_found'] is True
+
+
+def test_a_printer_message_of_262144_bytes_is_taken_whole_and_one_byte_more_is_refused(bench):
+    entry = pm(1, {'d': ''})
+    entry['message']['d'] = 'x' * (tm.MAX_PRINTER_MESSAGE_BYTES - entry_size(entry))
+    assert entry_size(entry) == tm.MAX_PRINTER_MESSAGE_BYTES == 262_144
+    answer = post(bench, with_messages([], [entry]), token=bench.token)
+    assert answer.status_code == 200
+    assert printer_lines(bench)[0]['message'] == entry['message']
+    over = pm(2, {'d': entry['message']['d'] + 'x'})
+    answer = post(bench, with_messages([], [over]), token=bench.token)
+    assert answer.status_code == 400
+    assert answer.get_json() == {'error': 'printer message 2 is over 262144 bytes'}
+    assert len(printer_lines(bench)) == 1
+
+
+def test_a_printer_message_is_not_cleaned(bench):
+    message = {'print': {'print_error': '0500-8061', 'note': 'y' * 400}}
+    assert tm.PAIRING_CODE_RE.search(message['print']['print_error'])
+    post(bench, with_messages([], [pm(1, message)]), token=bench.token)
+    [line] = printer_lines(bench)
+    assert line['message'] == message
+
+
+def test_printer_messages_count_toward_no_limit_in_a_minute(bench):
+    seq = 0
+    for _ in range(12):
+        batch = [pm(seq + k) for k in range(1, 51)]
+        seq += 50
+        answer = post(bench, with_messages([], batch), token=bench.token)
+        assert answer.get_json()['printer_messages_through'] == seq
+    assert len(printer_lines(bench)) == 600
+
+
+def test_a_rate_limited_telemetry_report_holds_back_no_printer_message_and_is_taken_later(bench):
+    post(bench, body([report(n) for n in range(1, 51)]), token=bench.token)
+    post(bench, body([report(n) for n in range(51, 61)]), token=bench.token)
+    answer = post(bench, with_messages([report(61)], [pm(1), pm(2), pm(3)]), token=bench.token)
+    assert answer.get_json() == {'accepted_through': 60, 'printer_messages_through': 3}
+    assert len(printer_lines(bench)) == 3
+    bench.clock.advance(60)
+    answer = post(bench, with_messages([report(61)], []), token=bench.token)
+    assert answer.get_json() == {'accepted_through': 61, 'printer_messages_through': 3}
+    assert [f['n'] for e, f in lines(bench) if e == 'computer_slept'].count(61) == 1
+
+
+def test_a_request_sent_again_after_a_lost_answer_writes_each_printer_message_once(bench):
+    sent = with_messages([report(1)], [pm(1), pm(2)])
+    first = post(bench, sent, token=bench.token).get_json()
+    assert post(bench, sent, token=bench.token).get_json() == first
+    assert first == {'accepted_through': 1, 'printer_messages_through': 2}
+    assert [f['seq'] for f in printer_lines(bench)] == [1, 2]
+
+
+def test_seq_is_kept_apart_for_each_boot(bench):
+    post(bench, with_messages([], [pm(1), pm(2)]), token=bench.token)
+    answer = post(bench, with_messages([], [pm(1)], boot='00000002'), token=bench.token)
+    assert answer.get_json()['printer_messages_through'] == 1
+    assert [(f['boot'], f['seq']) for f in printer_lines(bench)] == [
+        ('b71c0e2a', 1), ('b71c0e2a', 2), ('00000002', 1)]
+
+
+@pytest.mark.parametrize('seqs', [[2, 1], [1, 1], [0], [True], ['1'], [10 ** 13]])
+def test_printer_messages_not_in_rising_seq_are_a_400(bench, seqs):
+    answer = post(bench, with_messages([], [pm(seq) for seq in seqs]), token=bench.token)
+    assert answer.status_code == 400
+    assert answer.get_json() == {'error': 'the printer messages are not in rising seq from 1'}
+    assert lines(bench) == []
+
+
+def test_a_request_with_only_printer_messages_is_taken(bench):
+    answer = post(bench, with_messages([], [pm(1)]), token=bench.token)
+    assert answer.status_code == 200 and len(printer_lines(bench)) == 1
+    empty = post(bench, with_messages([], []), token=bench.token)
+    assert empty.status_code == 400
+    assert empty.get_json() == {'error': 'reports is not a list of 1 to 50 reports'}
+
+
+def test_the_days_ceiling_drops_printer_messages_past_it_and_writes_one_line():
+    size = entry_size(pm(1))
+    settings = RelaySettings(dev=True, telemetry_printer_message_day_bytes=2 * size)
+    bench = Bench(settings=settings).paired()
+    answer = post(bench, with_messages([], [pm(1), pm(2), pm(3), pm(4)]), token=bench.token)
+    assert answer.get_json()['printer_messages_through'] == 4
+    answer = post(bench, with_messages([], [pm(5)]), token=bench.token)
+    assert answer.get_json()['printer_messages_through'] == 5
+    assert [f['seq'] for f in printer_lines(bench)] == [1, 2]
+    assert bench.log.events('telemetry_day_full') == []
+    bench.clock.advance(24 * 3600)
+    bench.relay.tick()
+    [day] = bench.log.events('telemetry_day_full')
+    assert (day['connector'], day['scope'], day['count']) == (
+        CONNECTOR, 'printer_messages', 3)
+    post(bench, with_messages([], [pm(6)]), token=bench.token)
+    assert [f['seq'] for f in printer_lines(bench)] == [1, 2, 6]
+    bench.clock.advance(24 * 3600)
+    bench.relay.tick()
+    assert len(bench.log.events('telemetry_day_full')) == 1
+
+
+def test_other_reports_are_kept_after_printer_messages_reach_the_days_ceiling():
+    settings = RelaySettings(dev=True, telemetry_printer_message_day_bytes=1)
+    bench = Bench(settings=settings).paired()
+    answer = post(bench, with_messages([report(1, 'error')], [pm(1)]), token=bench.token)
+    assert answer.get_json() == {'accepted_through': 1, 'printer_messages_through': 1}
+    assert [event for event, _ in lines(bench)] == ['error']
+
+
+def test_a_printer_message_without_a_token_is_dropped(bench):
+    answer = post(bench, with_messages([report(1)], [pm(1), pm(2)]))
+    assert answer.get_json() == {'accepted_through': 1, 'printer_messages_through': 2}
+    assert printer_lines(bench) == [] and len(lines(bench)) == 1
+
+
+def _padded(sent, size):
+    text = json.dumps(sent)
+    padded = text[:-1] + ', "pad": "' + 'x' * (size - len(text) - 11) + '"}'
+    assert len(padded.encode()) == size
+    return padded
+
+
+def test_a_body_of_1048576_bytes_with_a_token_that_verifies_is_read_and_one_more_is_refused(
+        bench):
+    padded = _padded(with_messages([report(1)], [pm(1)]), tm.MAX_PROVEN_BODY_BYTES)
+    assert tm.MAX_PROVEN_BODY_BYTES == 1_048_576
+    answer = post(bench, None, token=bench.token, raw=padded)
+    assert answer.status_code == 200 and len(printer_lines(bench)) == 1
+    over = padded[:-2] + 'x"}'
+    answer = post(bench, None, token=bench.token, raw=over)
+    assert answer.status_code == 400 and answer.get_json() == {'error': 'request too large'}
+
+
+def test_the_reports_part_over_32768_bytes_is_a_400(bench):
+    fields = {'doing': 'uploading', 'kind': 'k', 'message': 'm' * 280, 'where': 'w',
+              'trace': 't', 'delivery': 'j8f3a2c10'}
+    reports = [report(n, 'error', dict(fields)) for n in range(1, 51)]
+    reports[0]['fields']['pad'] = 'p' * 20_000
+    answer = post(bench, with_messages(reports, [pm(1)]), token=bench.token)
+    assert answer.status_code == 400
+    assert answer.get_json() == {'error': 'reports are over 32768 bytes'}
+
+
+class Guarded:
+    """A request's stream that fails the test when read past `limit` bytes."""
+
+    def __init__(self, data, limit):
+        self._data, self._limit, self.read_bytes = data, limit, 0
+
+    def read(self, size=-1):
+        size = len(self._data) - self.read_bytes if size is None or size < 0 else size
+        assert self.read_bytes + size <= self._limit, 'read past the limit'
+        piece = self._data[self.read_bytes:self.read_bytes + size]
+        self.read_bytes += len(piece)
+        return piece
+
+    def readinto(self, buffer):
+        piece = self.read(len(buffer))
+        buffer[:len(piece)] = piece
+        return len(piece)
+
+    def readline(self, size=-1):
+        return self.read(size)
+
+
+@pytest.mark.parametrize('authorization', [None, 'Bearer forged'])
+def test_a_body_over_32768_bytes_without_a_token_that_verifies_is_refused_unread(
+        bench, authorization):
+    data = _padded(with_messages([report(1)], [pm(1)]), tm.MAX_BODY_BYTES + 1).encode()
+    headers = dict(AGENT, **({'Authorization': authorization} if authorization else {}))
+    stated = Guarded(data, 0)
+    answer = bench.client.post('/printer/connector/telemetry', headers=headers,
+                               content_type='application/json',
+                               environ_overrides={'wsgi.input': stated,
+                                                  'CONTENT_LENGTH': str(len(data))})
+    assert answer.status_code == 400 and answer.get_json() == {'error': 'request too large'}
+    assert stated.read_bytes == 0
+    unstated = Guarded(data + b' ' * 100_000, tm.MAX_BODY_BYTES + 1)
+    environ = {'wsgi.input': unstated, 'wsgi.input_terminated': True}
+    answer = bench.client.post('/printer/connector/telemetry', headers=headers,
+                               content_type='application/json', environ_overrides=environ)
+    assert answer.status_code == 400 and answer.get_json() == {'error': 'request too large'}
+    assert lines(bench) == []
+
+
+@pytest.mark.parametrize('entry, error', [
+    (pm(1, [1, 2]), 'printer message 1 is not an object with a message or raw_base64'),
+    (pm(1, 'text'), 'printer message 1 is not an object with a message or raw_base64'),
+    ({'seq': 1, 'at': 'x', 'bytes': 1}, 'printer message 1 is not an object with a message '
+                                        'or raw_base64'),
+    (dict(pm(1), raw_base64='AA=='), 'printer message 1 is not an object with a message '
+                                     'or raw_base64'),
+    (pm(1, raw=7), 'printer message 1 is not an object with a message or raw_base64'),
+    (dict(pm(1), bytes=-1), 'printer message 1 has no bytes'),
+    (dict(pm(1), bytes='9'), 'printer message 1 has no bytes'),
+])
+def test_a_message_that_is_not_an_object_is_a_400(bench, entry, error):
+    answer = post(bench, with_messages([], [entry]), token=bench.token)
+    assert answer.status_code == 400 and answer.get_json() == {'error': error}
+    answer = post(bench, with_messages([report(1)], 'not a list'), token=bench.token)
+    assert answer.get_json() == {'error': 'printer_messages is not a list'}
+
+
+def test_with_the_setting_off_a_printer_message_sent_anyway_is_dropped():
+    bench = Bench(settings=RelaySettings(dev=True, printer_messages=False)).paired()
+    answer = post(bench, with_messages([], [pm(1), pm(2), pm(3)]), token=bench.token)
+    assert answer.get_json()['printer_messages_through'] == 3
+    assert printer_lines(bench) == []
+    [refused] = bench.log.events('printer_messages_refused')
+    assert refused == {'connector': CONNECTOR, 'count': 3}
+    post(bench, with_messages([], [pm(4), pm(5)]), token=bench.token)
+    assert len(bench.log.events('printer_messages_refused')) == 1
+    bench.clock.advance(60)
+    bench.relay.tick()
+    assert [r['count'] for r in bench.log.events('printer_messages_refused')] == [3, 2]
+
+
+def test_a_request_without_printer_messages_is_answered_as_today(bench):
+    assert post(bench, body([report(1)]), token=bench.token).get_json() == \
+        {'accepted_through': 1}

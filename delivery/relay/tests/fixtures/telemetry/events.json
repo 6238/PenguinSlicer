@@ -27,6 +27,8 @@
      "fields": {"asked_s": 1, "took_s": 9, "doing": "syncing"}},
     {"event": "reports_dropped", "level": "warning", "before_pairing": true,
      "fields": {"count": 12, "why": "memory_full", "since": "2026-11-28T17:40:02.114Z"}},
+    {"event": "printer_messages_dropped", "level": "warning", "before_pairing": true,
+     "fields": {"count": 40, "bytes": 81920, "reason": "memory"}},
     {"event": "job_received", "level": "info", "before_pairing": false,
      "fields": {"delivery": "j8f3a2c10", "size_bytes": 14680064}},
     {"event": "fetch_done", "level": "info", "before_pairing": false,

@@ -67,6 +67,35 @@ def test_each_status_document_reaches_the_message_hook_and_outlives_a_disconnect
     assert printer.mqtt_dump()['print']['mc_percent'] == 7
 
 
+def test_pahos_on_message_is_the_librarys_bound_method_until_the_connector_wraps_it():
+    """PROTECTS: the connector hears every printer message (T3.6). PrinterLink replaces the
+    paho client's `on_message` with a function that hands the payload on and then calls
+    what it replaced; that must be the library's own `_on_message`, which parses the
+    payload before its hook (so the hook misses a payload that is not a JSON object)."""
+    printer = make_printer()
+    client = printer.mqtt_client
+    paho = client._client
+    assert paho.on_message == client._on_message
+    assert getattr(paho.on_message, '__self__', None) is client
+    heard = []
+    link = pr.PrinterLink('192.0.2.1', 'SERIAL0001', 'not-a-code',
+                          printer_factory=lambda *a: printer,
+                          clock=lambda: 0.0, wall_clock=lambda: 0.0,
+                          on_printer_message=lambda payload, at: heard.append(payload))
+    link._listen(printer)
+    assert paho.on_message != client._on_message
+    garbled = type('Message', (), {'payload': b'not json'})
+    with pytest.raises(ValueError):           # the library raises; paho suppresses it
+        paho.on_message(paho, None, garbled)
+    assert heard == [b'not json']
+    hooked = []
+    client.on_message_handler = lambda *args: hooked.append(args[-1].payload)
+    whole = type('Message', (), {'payload': b'{"print": {"mc_percent": 9}}'})
+    paho.on_message(paho, None, whole)
+    assert heard[-1] == whole.payload and hooked == [whole.payload]
+    assert printer.mqtt_dump()['print']['mc_percent'] == 9
+
+
 def test_the_message_hook_gets_the_message_and_the_connect_hook_fires_on_each_connect():
     """PROTECTS: a whole picture (review 4, defect 1). PrinterLink reads the MQTT message,
     the hook's last argument, to see whether the document named `gcode_state`, and resets

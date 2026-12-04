@@ -14,7 +14,7 @@ import os
 
 import requests
 
-from penguin_delivery_connector import USER_AGENT
+from penguin_delivery_connector import USER_AGENT, abilities
 
 
 class RelayError(Exception):
@@ -49,20 +49,6 @@ class Unpaired(RelayError):
     """The relay answered 403 with {"error": "unpaired"}: the token verifies, but the group
     has unpaired this connector. Final: the connector blanks its token, says so on its screen and
     sends nothing more until `pair` is run again."""
-
-
-class Outdated(RelayError):
-    """The relay answered 403 with {"error": "outdated"}: it accepts no connector older than a
-    stated version. Not final: the connector says so, backs off and tries again, so that it
-    goes on the moment the relay accepts it again; installing the new version is what
-    ends it."""
-
-    def __init__(self, version, oldest):
-        super().__init__(f"PenguinSlicer accepts the printer connector from version {oldest} "
-                         f"on, and this one is {version}: install the new version of the "
-                         "printer connector on this computer")
-        self.version = version
-        self.oldest = oldest
 
 
 class RateLimited(RelayError):
@@ -112,6 +98,16 @@ class RelayClient:
         self.token = token or None
         self.timeout = timeout
         self._session = session if session is not None else requests.Session()
+        #: The abilities the relay listed on its last answer (`abilities.HEADER`), each answer
+        #: replacing the last; none until an answer has been read.
+        self.relays_abilities: frozenset[str] = frozenset()
+        #: The `printer_messages_through` of the last telemetry answer (`telemetry`).
+        self.printer_messages_through: int | None = None
+
+    def relay_can(self, ability):
+        """Did the relay's last answer list this ability? The connector uses a new thing only
+        when it did."""
+        return ability in self.relays_abilities
 
     # -- plumbing ----------------------------------------------------------------------
 
@@ -119,7 +115,7 @@ class RelayClient:
         return f"{self.backend_url}{path}"
 
     def _headers(self, *, authorized=True):
-        headers = {'User-Agent': USER_AGENT}
+        headers = {'User-Agent': USER_AGENT, abilities.HEADER: abilities.write(abilities.OURS)}
         if authorized and self.token:
             headers['Authorization'] = f'Bearer {self.token}'
         return headers
@@ -174,10 +170,7 @@ class RelayClient:
             raise RelayUnreachable(f"{what} answered {status} (PenguinSlicer or a proxy in "
                                    "front of it failed)")
         if parse_body:
-            payload = self._payload(response)   # names a challenge page before the rest
-            if status == 403 and payload.get('error') == 'outdated':
-                raise Outdated(str(payload.get('version'))[:32],
-                               str(payload.get('oldest'))[:32])
+            self._payload(response)             # names a challenge page before the rest
         raise RelayError(f"{what} answered {status}")
 
     def _relays_404(self, response, what, error):
@@ -201,10 +194,13 @@ class RelayClient:
             headers['Authorization'] = f'Bearer {token}'
         try:
             fn = self._session.post if method == 'POST' else self._session.get
-            return fn(self._url(path), headers=headers,
-                      timeout=self.timeout if timeout is None else timeout, **kwargs)
+            response = fn(self._url(path), headers=headers,
+                          timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
             raise RelayUnreachable(f"{method} {shown} failed: {_reason(e)}") from e
+        # Every answer, whatever its status, says what the relay can do now; no header is none.
+        self.relays_abilities = abilities.parse(response.headers.get(abilities.HEADER))
+        return response
 
     # -- protocol ----------------------------------------------------------------------
 
@@ -255,7 +251,8 @@ class RelayClient:
     HELD_SYNC_TIMEOUT = 75.0
 
     def sync_answer(self, snapshot, job_progress=None, *, hold=False):
-        """The sync's whole answer: {"job", "holds", "stopping", "token"}. With `hold`, the
+        """The sync's whole answer: {"job", "holds", "stopping", "printer_messages",
+        "token"}. With `hold`, the
         sync asks to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its
         answer. `token` is a new token when the relay hands one, else None.
         `holds` is true when the relay says it holds an idle sync (the older relay says
@@ -280,8 +277,10 @@ class RelayClient:
         # previous secret key. The client does not switch to it: the run loop does, once it
         # has saved it.
         token = payload.get('token')
+        # `printer_messages`: whether to send the printer's messages; left out is no.
         return {'job': job, 'holds': payload.get('holds') is True,
                 'stopping': payload.get('stopping') is True,
+                'printer_messages': payload.get('printer_messages') is True,
                 'token': token if isinstance(token, str) and token else None}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None):
@@ -321,7 +320,12 @@ class RelayClient:
         may use. Returns (outcome, value): ('accepted', accepted_through), ('repair', None)
         for a 401, ('unpaired', None) for the 403 of an unpaired connector, ('refused', None)
         for a 400, ('rate_limited', Retry-After seconds) for a 429. Raises RelayUnreachable
-        for no answer or a 5xx, and RelayError for anything else."""
+        for no answer or a 5xx, and RelayError for anything else.
+
+        `printer_messages_through` is then the highest printer message `seq` an accepted
+        answer says the relay took, or None (any other outcome, or an answer without it),
+        the way `relays_abilities` is the last answer's abilities."""
+        self.printer_messages_through = None
         response = self._request('POST', '/printer/connector/telemetry', authorized=False,
                                  token=token, json=body,
                                  timeout=min(self.timeout, self.TELEMETRY_TIMEOUT))
@@ -340,6 +344,9 @@ class RelayClient:
             return 'unpaired', None
         through = payload.get('accepted_through')
         if status == 200 and isinstance(through, int) and not isinstance(through, bool):
+            marked = payload.get('printer_messages_through')
+            if isinstance(marked, int) and not isinstance(marked, bool):
+                self.printer_messages_through = marked
             return 'accepted', through
         raise RelayError(f"telemetry answered {status}")
 

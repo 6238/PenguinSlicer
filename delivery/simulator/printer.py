@@ -4,7 +4,9 @@ It speaks as much of the printer's two protocols as the pinned printer library u
 
 - **MQTT 3.1.1 over TLS** (the printer's port 8883): CONNECT with user `bblp` and the
   access code (a wrong code is refused with return code 5), SUBSCRIBE to
-  `device/<serial>/report`, PUBLISH of status documents there, PUBLISH of commands to
+  `device/<serial>/report`, PUBLISH of whole messages there (`publish_message`, any
+  top-level keys; a scenario's `reports` says whether a status document goes out as the
+  whole status or as only the keys that changed), PUBLISH of commands to
   `device/<serial>/request` (`pushall` answers with the whole status; `project_file`
   starts the uploaded file), PINGREQ, DISCONNECT. QoS 0 only, as the library uses it.
 - **Implicit FTPS** (the printer's port 990): TLS from the first byte; USER, PASS (the
@@ -21,8 +23,8 @@ Nothing advances on its own, so a test decides every moment; the waits are event
 
 The sequences are INVENTED from the one real status document the first hardware test
 recorded (connector/tests/fixtures/h2s_status.json, `running_as_reported_by_h2s`) and from
-what the hardware test notes say the H2S reports. `python -m penguin_delivery_connector
-record` captures real ones; a recording replaces a scenario's `print` steps as it is.
+what the hardware test notes say the H2S reports. Real ones are the printer messages in the
+front server's log folder; scenarios/README.md says how they replace a scenario's steps.
 """
 
 import json
@@ -41,23 +43,13 @@ SCENARIOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scenarios'
 
 
 def load_scenario(name):
-    """A scenario by name. One that names a `recording` (a file `record` wrote, beside the
-    scenarios) takes its print steps from the recording, document by document."""
+    """A scenario by name."""
     with open(os.path.join(SCENARIOS, f'{name}.json'), encoding='utf-8') as fh:
         scenario = json.load(fh)
     if scenario.get('base'):
         # A failure scenario says only what differs from the scenario it is based on.
         scenario = {**load_scenario(scenario['base']), **scenario}
-    if scenario.get('recording'):
-        scenario['print'] = read_recording(os.path.join(SCENARIOS, scenario['recording']))
     return scenario
-
-
-def read_recording(path):
-    """The status documents of a recording, in order: what `record` saves, one JSON line
-    each, `{"t": seconds, "print": {...}}`."""
-    with open(path, encoding='utf-8') as fh:
-        return [json.loads(line)['print'] for line in fh if line.strip()]
 
 
 def scenario_names():
@@ -147,7 +139,7 @@ class SimulatedPrinter:
         self.files = {}                    # name -> bytes, what the FTPS server holds
         self.commands = []                 # every command document received
         self.started = []                  # the files the printer started
-        self.published = []                # every status document sent
+        self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
         self.status = dict(self.scenario['idle'])
         self.steps = []
@@ -156,6 +148,12 @@ class SimulatedPrinter:
         self._io_locks = {}                # id(MQTT connection) -> its I/O lock
         # False: a pushall is heard and not answered, as a printer whose stream is quiet.
         self.answer_pushall = self.scenario.get('pushall', 'answer') == 'answer'
+        # `whole`: every status document goes out as the whole status. `changes`: the whole
+        # status only in answer to a pushall, and after that only the keys that changed.
+        self.reports = self.scenario.get('reports', 'whole')
+        if self.reports not in ('whole', 'changes'):
+            raise ValueError(f"a scenario's 'reports' is 'whole' or 'changes', not "
+                             f"{self.reports!r}")
         self._lock = threading.Lock()
         self.changed = threading.Condition()   # notified on every login, file and command
         self._subscribers = []
@@ -276,15 +274,34 @@ class SimulatedPrinter:
     # -- the scenario --------------------------------------------------------------------
 
     def publish(self, document=None, *, raw=None):
-        """Send a status document (merged into the current status) to every subscriber;
-        `raw` sends bytes as they are (a document that is not JSON)."""
+        """Send a status document, merged into the current status, as the scenario's
+        `reports` says: the whole status (`whole`) or only the keys that changed
+        (`changes`). `raw` sends bytes as they are (a message that is not JSON)."""
+        if document is None:
+            self.publish_message(raw)
+            return
         with self._lock:
-            if document is not None:
-                self.status.update(document)
-                payload = json.dumps({'print': document}).encode()
-                self.published.append(dict(document))
+            if self.reports == 'changes':
+                part = {key: value for key, value in document.items()
+                        if key not in self.status or self.status[key] != value}
             else:
-                payload = raw
+                part = {**self.status, **document}
+        self.publish_message({'print': part})
+
+    def publish_message(self, message):
+        """Send a whole message to every subscriber as given: a dict with any top-level
+        keys, sent as its JSON, or bytes sent as they are. A dict's `print` part is merged
+        into the status the answer to a request for the whole status gives."""
+        with self._lock:
+            if isinstance(message, (bytes, bytearray)):
+                payload = bytes(message)
+                self.published.append(payload)
+            else:
+                part = message.get('print')
+                if isinstance(part, dict):
+                    self.status.update(part)
+                payload = json.dumps(message).encode()
+                self.published.append(json.loads(payload))
             subscribers = list(self._subscribers)
         if self.silent:
             return
@@ -418,7 +435,7 @@ class SimulatedPrinter:
                 status = dict(self.status)
             self._note()
             if self.answer_pushall:
-                self.publish(status)
+                self.publish_message({'print': status})       # whole, whatever `reports`
         command = document.get('print') or {}
         if command.get('command') == 'project_file':
             self._start_print(command)

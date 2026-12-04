@@ -42,7 +42,11 @@ server's store, the stop answering held syncs before it closes, and the joined s
 the real connector and the simulated printer
 ([The printer on one machine](#the-printer-on-one-machine-phase-5-against-the-simulated-printer));
 and item 11, the command that lists the connectors still to be given a new token after the
-relay's secret key is replaced ([Running the relay](#running-the-relay-from-phase-5)).
+relay's secret key is replaced ([Running the relay](#running-the-relay-from-phase-5));
+and item 12, of printer delivery after the first prints: the connector's abilities passed
+through, a printer message kept in the log and not printed, the setting that turns printer
+messages off, and
+[the log folder's ninety days and size](#the-log-folders-ninety-days-and-size).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -1634,6 +1638,9 @@ clock):
   the sweep goes on. So a part of a sliced file cut short is gone within twenty minutes of
   the next start. The stop also lets a storing under way finish first, for a bounded time
   ([Stopping](#stopping)).
+- **The log folder's ninety days and size.** On one machine each sweep then holds the log
+  folder to ninety days and 5 GB
+  ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
 - A slice job the front server follows is left alone, since its storing may be under way;
   so is a record this front server cannot read (a newer format, no format, not a JSON
   object), with its `record_unreadable` line at every sweep, and any name it does not
@@ -2055,6 +2062,24 @@ which Railway's log view shows and keeps seven days; the log bucket keeps the fi
 days (an R2 lifecycle rule, set in phase 3). In phase 2 the files go into the folder that
 stands for the log bucket.
 
+### The log folder's ninety days and size
+
+On one machine, where a folder stands for the log bucket, the sweep holds that folder to the
+same ninety days and to a size (`log_retention.py`, built in PR-3, T3.11): at start and at
+every sweep, after the abandoned writes, `log_retention.trim` removes the files whose name's
+minute is `LOG_KEEP_DAYS` (90) days old or more, then the oldest by name while the rest hold
+more than `LOG_KEEP_BYTES` (5,368,709,120 bytes, *proposed*), never the newest. Only names of
+the log's own form, `<YYYY>/<MM>/<DD>/<HHMMSS>-<8 lowercase hex digits>.jsonl` naming a real
+UTC moment, are removed or counted toward the size: a file the log did not write is left
+alone whatever its age or size. Each reason that removed any writes `log_files_removed`
+(`why` `age` or `size`, `count`, `bytes`, `oldest`, `newest`); a listing or a removal that
+fails writes `log_files_failed` (`name`, none for a listing, and `why`) and the sweep goes
+on. The sweep does this only with `keep_log_within`, which the application sets when the log
+bucket is a `FolderBucket`; hosted, the bucket's own rule removes old files. One connector
+sending its whole day's ceiling of printer messages (1 GB) fills 5 GB in five days, after
+which the size, not the ninety days, decides how long every component's lines are kept.
+`tests/test_log_retention.py` holds it.
+
 **What a deploy and a crash lose from the log bucket.** Every line lost from the log bucket
 stays in Railway's log view, seven days, since every component writes each line to its
 standard output at once.
@@ -2070,9 +2095,26 @@ standard output at once.
 **A failure to write the log never changes an answer.** A file that cannot be written leaves
 its lines kept for the next minute, and the failure is said on standard output only
 (`log_bucket_unwritable`, with the lines kept and the store's words). At most
-`MAX_PENDING_LINES` (100,000) lines are kept; past that the oldest are dropped, and the next
-file written starts with a line `log_lines_dropped` giving how many. A standard output that
-fails is ignored.
+`MAX_PENDING_LINES` (100,000) lines and `MAX_PENDING_BYTES` (67,108,864 bytes, 64 MB, for
+printer messages of up to 256 kB each) are kept; past either the oldest are dropped, and
+the next file written starts with a line `log_lines_dropped` giving how many. A standard
+output that fails is ignored.
+
+**Printer messages are kept, not printed** (PR-3). A line written with `printed` false
+(`write_as(component, event, False, **fields)`; the flag is positional, so a field named
+`printed` stays a field) goes to the minute's file only. The only such line is the
+connector's `printer_message`, written so by `relaying.relay_log`. Each minute that kept
+any, the file begins with a line `printer_messages_kept` (`count`, `bytes`: the lines' own
+bytes), which is printed, so that standard output shows they arrive.
+
+**Who can read the log folder on one machine.** With printer messages the folder holds
+what a printer says about itself, its serial number and the names of the files it prints
+among it, beside the lines it held before. The front server writes the folder where
+`PENGUIN_LOG_DIR` says and sets no permissions of its own on it: whoever can read that
+path on that computer can read all of it, and where the folder is put, and who may read
+there, is the owner's choice. How many bytes of printer messages an idle and a printing
+H2S send in an hour is not measured; `make -C delivery printer-messages` gives the figures
+from the owner's first log folder, to be set here beside the 5 GB.
 
 **The writer as built** (`penguin_front.log.Log`): `write(event, **fields)` writes a line of
 the front server's own (component `front`); `write_as(component, event, **fields)` a line it
@@ -2555,9 +2597,25 @@ The front server:
   `relay.connector_app`, unchanged, with `REMOTE_ADDR` set to the client's address as the front
   server reckons it and `wsgi.url_scheme` to the scheme the client used; no sign-in, group,
   mark or origin check, and no limit of its own but the web server's bound on any request's
-  body ([the limits](#limits), refused from 7,864,321 bytes, far above the relay's own 65,536), which a
-  connector never meets. These are the only requests besides `/`,
+  body ([the limits](#limits), refused from 7,864,321 bytes, far above the relay's own:
+  1,048,576 for a paired connector's telemetry, 32,768 for any other telemetry and 65,536
+  on every other route), which a connector never meets. Under that bound the web server
+  takes in the whole body of any request, from anyone, token or not, before the relay's code
+  runs, so a body the relay refuses "unread" has still been received and held (spooled) by
+  the web server, up to 7,864,320 bytes a request; a bound of the relay's paths' own at the
+  web server is not built. These are the only requests besides `/`,
   `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
+- **Says whether printer messages are taken** (PR-3, built): the setting
+  `PENGUIN_PRINTER_MESSAGES`, `on` or `off`, unset or empty meaning `on`
+  (`Settings.printer_messages`), is passed to the relay as `RelaySettings.printer_messages`
+  (`relaying.make_relay`). On, the relay tells each connector that can to send the
+  printer's messages and writes those a paired connector sends; off, it tells them not to
+  and drops any that arrive. Any other value (`1`, `0`, `ON`) stops the start with
+  `SettingError`, since this setting's unset means on where a flag's means off
+  (`tests/test_settings.py`, `tests/test_relay_start.py`; through the real relay,
+  `tests/test_real_relay.py::test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_relay`,
+  a request near the paired connector's 1,048,576 bytes, each message a line as sent and a
+  repeat written once).
 - **Holds the relay's secret keys**, `PENGUIN_RELAY_SECRET_KEY` and, during a replacement,
   `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, each 64 hexadecimal digits
   ([Secrets and settings](#secrets-and-settings)); without the first the front server does
@@ -2636,6 +2694,14 @@ and then printer delivery's real one):
   is no wider than that: a secret of any other form, such as a connector's token in a field of
   another name (`connector_token`) or inside a sentence (`"Authorization: Bearer …"`), is
   written as given, and keeping it out is the relay's own duty (the contract's "The log").
+  A connector's `printer_message` line (PR-3) is kept for the file and not printed, and
+  inside its `message` only the value of a key named `access_code` (`PRINTER_MESSAGE_WITHHELD`,
+  in any case, at any depth) is withheld: every other key and value there, a printer's
+  `download` or `token` included, is written as the connector sent it, the relay's keys
+  are not searched for and no key is renamed (the plan's decision 16; tests in
+  `tests/test_relay_log.py`, among them
+  `test_a_key_named_download_inside_a_printer_message_is_kept_as_sent`). The rest of that
+  line, and every other line, is withheld as above.
   It never raises, takes the log's lock only to print and to keep the line, and never calls
   the relay. The relay's lines (one for each call and connector request, each
   refusal, each change of a delivery job, `delivery_ended`) and which telemetry reports it
@@ -2916,8 +2982,9 @@ Onshape's two, and the folder form for the bucket credential.
 
 The other settings: `PENGUIN_DEV_IDENTITY`, `PENGUIN_SLICE_URL`, `PENGUIN_STATE_DIR`,
 `PENGUIN_LOG_DIR`, `PENGUIN_WIZARD_DIST`, `PENGUIN_VERSION`, `PENGUIN_GROUPS_REREAD`,
-`PENGUIN_FRONT_THREADS`, `PENGUIN_FRONT_STOP_S`, and the public address (`PENGUIN_BASE_URL`,
-used for the callback's address and the origin check). Each one's default is in
+`PENGUIN_FRONT_THREADS`, `PENGUIN_FRONT_STOP_S`, `PENGUIN_PRINTER_MESSAGES` (`on`, the
+default, or `off`: [Running the relay](#running-the-relay-from-phase-5)), and the public
+address (`PENGUIN_BASE_URL`, used for the callback's address and the origin check). Each one's default is in
 [Running phase 2 on one machine](#running-phase-2-on-one-machine).
 
 **As built** (`penguin_front.settings.Settings.from_environ`), each is read once at start
@@ -3223,9 +3290,12 @@ relay's key replaced, the previous key accepted and the connector given a new to
 joined test of a connector of the previous version against the real front server
 (the connector of version 1.0.0 at 69616ec) was retired
 with the connector's rename, since the names on the wire changed with no old form kept and
-no version had been released; old and new together are tested again when abilities are
-built ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-"Old and new together"). What the
+no version had been released. Old and new together are tested again with abilities
+([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+"Old and new together"): a connector that lists no abilities stands for an older one, in
+printer delivery's suite (`delivery/tests/test_abilities_together.py` and its deploys and
+keys tests), and the header's passage through the front server is held by
+`tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 The connector offers its pairing code every 6 s in the suite (`run --pairing-offer-seconds`,
 `joined.printer.OFFER_S`; 30 s by default), but for the test of a code typed across a restart,
@@ -3283,7 +3353,10 @@ of time is checked by a test with a fake clock.
 | A `submitted` record kept | Four hours after its submission | Its slice job being known | The builder's | `SUBMITTED_RECORD_KEPT_S` |
 | A `failed` record kept | A day and two hours after its slice ended | Asking about it answering the failure | The builder's | `FAILED_RECORD_KEPT_S` |
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | An R2 lifecycle rule |
-| Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule |
+| Log files in the log bucket | Ninety days | A problem reported weeks later | The design's choice | An R2 lifecycle rule; on one machine the sweep, `LOG_KEEP_DAYS` |
+| The log folder on one machine | 5,368,709,120 bytes of the log's own files, the oldest removed first at each sweep, never the newest | A disk not filled by a connector's printer messages (1 GB a day at most) | *Proposed*, the builder's | `LOG_KEEP_BYTES` |
+| One connector's printer messages kept in a UTC day | 1,073,741,824 bytes; it counts printer messages only, in the relay's memory, so it starts again at every restart of the front server, a deploy included, and the folder's size above is what bounds a disk | A printer or a connector gone wrong filling the log | The design of printer delivery after the first prints | The relay's, `RelaySettings.telemetry_printer_message_day_bytes` |
+| Lines kept while the log cannot be written | 100,000 lines and 67,108,864 bytes, the oldest dropped past either | The front server's memory while the log bucket is unwritable | The builder's | `MAX_PENDING_LINES`, `MAX_PENDING_BYTES` |
 | Gathering the slice service's lines | Every 5 seconds, and at once again for a stopping slice service's receipt | Lines lost in a crash of the slice container (at most 5 s), and the wait of a stopping one (at most 10 s) | The owner's ruling, item 19 | `LOG_GATHER_S` |
 | Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | `LOG_FLUSH_S` |
 | The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
@@ -3837,12 +3910,26 @@ the items below are fixed under "To be built" in
 [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
 with their examples under
 [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
-read only the contract's as-built rows until each is built. Not built, each in the pull request
-named:
+read only the contract's as-built rows until each is built. Item 12 is built (PR-3); the
+items after it are not built, each in the pull request named:
 
-12. **The connector's abilities through the front server, and a printer message in the log**:
-    the relay's telemetry lines that carry a printer message written to the log folder, and the
-    log folder kept to ninety days and a size (PR-3, T3.3, T3.10, T3.11). Not built.
+12. **Built: the connector's abilities through the front server, and a printer message in
+    the log**: the relay's telemetry lines that carry a printer message written to the log
+    folder, the log folder kept to ninety days and a size, and the setting that turns
+    printer messages off (PR-3, T3.3, T3.5, T3.10, T3.11). T3.3:
+    the abilities header `X-PenguinSlicer-Abilities` passes through `connector_routes.routing`
+    unchanged in both directions, which `tests/test_connector_routes.py` holds against the
+    stand-in and against the real relay; `_to_relay` needed no change. T3.5: the setting
+    `PENGUIN_PRINTER_MESSAGES` passed to the relay
+    ([Running the relay](#running-the-relay-from-phase-5)). T3.10:
+    the log's byte bound, the `printer_message` line kept and not printed with
+    `printer_messages_kept` each minute, and only `access_code` withheld inside a message
+    ([The log](#the-log), [Running the relay](#running-the-relay-from-phase-5)), a telemetry
+    request of 1,048,576 bytes passing the running server against the stand-in, and one near
+    it through the real relay (`tests/test_real_relay.py`). T3.11: the log folder held to
+    ninety days and 5 GB by the sweep
+    ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
+    Joined across the real processes in `together/tests/test_printer.py` (T3.14).
 13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
     sign-in (PR-4, T4.5). Not built.
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,

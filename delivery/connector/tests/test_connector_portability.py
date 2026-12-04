@@ -1,13 +1,11 @@
 """The connector runs wherever Python does: every platform-dependent choice with the platform
 injected, the whole connector imported with the Unix-only modules made unimportable, and the
-source checked for the calls Windows lacks. Also the `record` command.
+source checked for the calls Windows lacks.
 
 No Windows machine is needed: the choices are functions of the platform name, and the
 import test hides `pwd`, `grp`, `fcntl`, `termios` and `resource` the way Windows lacks
 them."""
 import ast
-import io
-import json
 import os
 import shutil
 import subprocess
@@ -20,8 +18,6 @@ import penguin_delivery_connector
 from penguin_delivery_connector import __main__ as main_mod
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import paths
-
-from connector_fakes import H2S, FakeClock
 
 PACKAGE = os.path.dirname(os.path.abspath(penguin_delivery_connector.__file__))
 UNIX_ONLY = ('pwd', 'grp', 'fcntl', 'termios', 'resource', 'syslog')
@@ -46,8 +42,8 @@ class TestTheHomeDirectory(unittest.TestCase):
 
     def test_everything_lives_in_the_one_home(self):
         home = paths.home_for('/data/pd')
-        self.assertEqual((home.config, home.downloads, home.recordings),
-                         ('/data/pd/config.toml', '/data/pd/downloads', '/data/pd/recordings'))
+        self.assertEqual((home.config, home.downloads),
+                         ('/data/pd/config.toml', '/data/pd/downloads'))
         self.assertEqual(paths.home_for(None, '/x/y/c.toml').root, '/x/y')
         self.assertEqual(paths.home_for(None, None, platform='linux', environ={},
                                         expanduser=lambda p: '/h').root, '/h/.penguin-delivery')
@@ -67,7 +63,7 @@ class TestTheHomeDirectory(unittest.TestCase):
                          os.path.join(paths.default_home(), 'config.toml'))
 
     def test_every_command_takes_home(self):
-        for command in ('pair', 'run', 'status', 'record'):
+        for command in ('pair', 'run', 'status'):
             args = main_mod.build_parser().parse_args([command, '--home', 'h'])
             self.assertEqual(args.home, 'h')
 
@@ -133,84 +129,3 @@ class TestNothingUnixOnly(unittest.TestCase):
         cfg.save_config(cfg.ConnectorConfig(token='second'), path=path)
         self.assertEqual(cfg.load_config(path).token, 'second')
         self.assertEqual(os.listdir(folder), ['config.toml'])
-
-
-class FakeLink:
-    def __init__(self, reports):
-        self.reports = list(reports)
-        self.connected = False
-
-    def connect(self):
-        self.connected = True
-
-    def disconnect(self):
-        self.connected = False
-
-    def raw_report(self):
-        return self.reports.pop(0) if self.reports else {}
-
-
-class TestRecord(unittest.TestCase):
-    def setUp(self):
-        self.home = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
-        cfg.save_config(cfg.ConnectorConfig(printer_ip='10.0.0.42', printer_serial='S',
-                                         access_code='87654321', pairing_code='7K3MQ9XW'),
-                        path=os.path.join(self.home, 'config.toml'))
-
-    def record(self, reports, seconds=3.0):
-        clock = FakeClock()
-        out = io.StringIO()
-        args = main_mod.build_parser().parse_args(
-            ['record', '--home', self.home, '--seconds', str(seconds)])
-        link = FakeLink(reports)
-        code = main_mod.cmd_record(args, out=out, clock=clock, sleep=clock.sleep, link=link)
-        return code, out.getvalue(), link
-
-    def test_each_changed_status_document_is_one_json_line(self):
-        code, said, link = self.record([H2S['idle'], H2S['idle'], H2S['running'], {},
-                                        H2S['finished']])
-        self.assertEqual(code, 0)
-        self.assertFalse(link.connected)
-        folder = os.path.join(self.home, 'recordings')
-        [name] = os.listdir(folder)
-        with open(os.path.join(folder, name), encoding='utf-8') as fh:
-            lines = [json.loads(line) for line in fh]
-        self.assertEqual([line['print']['gcode_state'] for line in lines],
-                         ['IDLE', 'RUNNING', 'FINISH'])
-        self.assertEqual([line['t'] for line in lines], [0.0, 1.0, 2.0])
-        self.assertIn('saved 3 status documents', said)
-        self.assertNotIn('87654321', said)
-
-    def test_without_a_config_it_says_to_pair_first(self):
-        args = main_mod.build_parser().parse_args(['record', '--home',
-                                                   os.path.join(self.home, 'none')])
-        out = io.StringIO()
-        self.assertEqual(main_mod.cmd_record(args, out=out), 1)
-        self.assertIn("run `python -m penguin_delivery_connector pair --backend <PenguinSlicer's "
-                      "address>` first", out.getvalue())
-
-    def test_a_link_that_fails_is_a_message(self):
-        class Broken(FakeLink):
-            def connect(self):
-                raise OSError('no route to host')
-
-        clock = FakeClock()
-        out = io.StringIO()
-        args = main_mod.build_parser().parse_args(['record', '--home', self.home])
-        self.assertEqual(main_mod.cmd_record(args, out=out, clock=clock, sleep=clock.sleep,
-                                             link=Broken([])), 1)
-        self.assertIn('could not record: no route to host', out.getvalue())
-
-    def test_ctrl_c_stops_it_cleanly(self):
-        clock = FakeClock()
-
-        def sleep(seconds):
-            raise KeyboardInterrupt
-
-        out = io.StringIO()
-        args = main_mod.build_parser().parse_args(['record', '--home', self.home,
-                                                   '--out', os.path.join(self.home, 'r.jsonl')])
-        self.assertEqual(main_mod.cmd_record(args, out=out, clock=clock, sleep=sleep,
-                                             link=FakeLink([H2S['idle']])), 0)
-        self.assertIn('saved 1 status documents', out.getvalue())

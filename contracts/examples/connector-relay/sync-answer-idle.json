@@ -1,5 +1,6 @@
 {
   "job": null,
   "holds": true,
-  "stopping": false
+  "stopping": false,
+  "printer_messages": true
 }

@@ -12,6 +12,7 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [delivery-record-ended.json](delivery-record-ended.json) | A delivery job's record after its print finished, with its final report |
 | [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
 | [log-line-telemetry.json](log-line-telemetry.json) | The same for one connector telemetry report, a failed attempt to connect to the printer |
+| [log-line-printer-message.json](log-line-printer-message.json) | The same for one printer message, which the front server keeps in its log files and does not print |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer

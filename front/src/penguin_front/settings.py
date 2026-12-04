@@ -58,6 +58,9 @@ class Settings:
     relay_key: bytes | None = field(default=None, repr=False)
     #: The relay's previous secret key, during a replacement only.
     relay_key_previous: bytes | None = field(default=None, repr=False)
+    #: Whether the relay tells a connector to send the printer's messages and takes those it
+    #: sends (PENGUIN_PRINTER_MESSAGES, `on` or `off`, unset meaning on).
+    printer_messages: bool = True
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -96,6 +99,7 @@ class Settings:
             stop_s=_whole(env, "PENGUIN_FRONT_STOP_S", None, 1, None),
             relay_key=relay_key,
             relay_key_previous=relay_key_previous,
+            printer_messages=_on_or_off(env, "PENGUIN_PRINTER_MESSAGES"),
         )
 
 
@@ -106,6 +110,17 @@ def _flag(env, name):
     if value == "1":
         return True
     raise SettingError(name, f"{value!r} is neither 1 (on) nor unset (off)")
+
+
+def _on_or_off(env, name):
+    """`on` or `off`, unset (or empty) meaning on. Unlike `_flag`, whose unset means off, so
+    `1` and `0` are refused here rather than read as a flag would read them."""
+    value = env.get(name, "")
+    if value in ("", "on"):
+        return True
+    if value == "off":
+        return False
+    raise SettingError(name, f"{value!r} is neither on nor off (unset is on)")
 
 
 #: A relay secret key's form: 64 hexadecimal digits, which decode to 32 bytes.

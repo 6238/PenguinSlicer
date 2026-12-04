@@ -15,7 +15,7 @@ import threading
 import pytest
 
 import relay_fake
-from front_helpers import VERSION, Lines, environ, sign_in
+from front_helpers import VERSION, Lines, environ, shut, sign_in
 from penguin_front.app import create_app
 from penguin_front.server import stop_server
 from penguin_front.settings import Settings
@@ -145,6 +145,60 @@ def test_a_relays_header_of_the_front_servers_names_in_any_case_is_replaced(clie
     answer = client.post("/printer/connector/sync")
     assert answer.headers.getlist("Cache-Control") == ["no-store"]
     assert answer.headers.getlist("X-PenguinSlicer-Version") == [VERSION]
+
+
+def test_the_abilities_header_passes_through_unchanged_in_both_directions(client, relay):
+    # Whatever either half lists, names the other does not know included, passes as sent: each
+    # half reads the other's list itself (contracts/connector-relay.md, "Every request").
+    relay.connector_answer = ("200 OK", [("Content-Type", "application/json"),
+                                         ("X-PenguinSlicer-Abilities", "printer_messages,zz")],
+                              b"{}")
+    answer = client.post("/printer/connector/sync",
+                         headers={"X-PenguinSlicer-Abilities": "fault_codes,printer_messages,zz"})
+    [seen] = relay.connector_requests
+    # The stand-in names each header as WSGI's environment spells it, case aside.
+    heard = {name.lower(): value for name, value in seen.headers.items()}
+    assert heard["x-penguinslicer-abilities"] == "fault_codes,printer_messages,zz"
+    assert answer.headers.getlist("X-PenguinSlicer-Abilities") == ["printer_messages,zz"]
+
+
+def test_the_abilities_header_reaches_the_relay_and_the_connector_through_the_front_server(
+        tmp_path, clock, standin):
+    # Printer delivery's real relay behind the front server: the connector's list reaches the
+    # relay, which then holds the connector able, and the relay's list reaches the connector on
+    # every answer, a refusal included.
+    import penguin_delivery_relay as real
+    from test_real_relay import CONNECTOR, Connector, paired
+
+    app = create_app(Settings.from_environ(environ(tmp_path, PENGUIN_SLICE_URL=standin.url)),
+                     clock=clock, log=Lines(), version=VERSION, relay_package=real)
+    relay = app.extensions["penguin_front"]["relay"]
+    relay.start()
+    try:
+        page = app.test_client()
+        sign_in(page)
+        connector = Connector(app.test_client())
+        listed = real.abilities.write(real.abilities.RELAYS)
+        connector.headers = lambda: {"User-Agent": "penguinslicer-connector/1.1.0",
+                                     "Authorization": f"Bearer {connector.token}",
+                                     real.abilities.HEADER: listed}
+        paired(page, connector)
+        answer = connector.sync()
+        assert answer.status_code == 200
+        assert answer.headers.getlist(real.abilities.HEADER) == [listed]
+        assert relay.connector_can(CONNECTOR, "printer_messages")
+        refused = connector.http.post("/printer/connector/sync", json={},
+                                      headers={"Authorization": "Bearer not-a-token"})
+        assert refused.status_code == 401
+        assert refused.headers.getlist(real.abilities.HEADER) == [listed]
+        # The same connector, now listing none, is held to none.
+        connector.headers = lambda: {"User-Agent": "penguinslicer-connector/1.1.0",
+                                     "Authorization": f"Bearer {connector.token}"}
+        assert connector.sync().status_code == 200
+        assert not relay.connector_can(CONNECTOR, "printer_messages")
+    finally:
+        relay.stop()
+        shut(app, standin)
 
 
 def test_a_request_that_reached_the_front_server_over_https_reaches_the_relay_as_https(
