@@ -172,20 +172,39 @@ icon went to **Free**. The daemon synced every ten seconds throughout.
 
 **A second tab during the print** had its Send switched off, as designed.
 
-Not yet seen: a failure, a cancel, a pause, a file larger than 0.2 MB, a start from any
+**A second send of the same plate,** at 20:47:01 PT, with the first print's parts left on
+the plate on purpose to see what the H2S does: uploaded in 618 ms and shown by the printer
+within about 2 s, again after a first status document that still showed the previous end.
+The page offered Send as soon as the first print finished, with its warning to check that
+the plate is clear.
+
+Not yet seen: a cancel, a pause, a file larger than 0.2 MB, a start from any
 state but finished, the daemon or the front server restarted during a print, and what
 removing the file does.
 
-### 8. No time left and no finish shown before the printer gives them
+### 8. Nothing of the previous print shown at the start of the next
 
-Seen by the owner on the first print: just after Send, the print card showed a time left
-of zero and an expected finish equal to the present time, until the printer's next report
-replaced them. The printer reports zero minutes left before it has worked the time out.
-A time left and an expected finish are shown only once the printer has given a time for
-this print; until then the card says that each is not known yet. Which of the printer's
-fields tells a real zero from "not worked out" is to be read from a recording of a
-print's first status documents. The standing requirement on progress already says how
-far through is "never invented".
+Seen by the owner twice, and pictured the second time (the second send of the same
+plate, Thu 2026-12-03 20:47 PT). For some seconds after the start command the print card
+read: Printing, 0%, "59 of 59" layers, "0 min" time left, an expected finish equal to the
+present time, the Heating stage ticked as passed, and under the stages the line
+"Printing: Busy (stage -1)".
+
+What happened: the H2S's status documents just after a start command say that a print is
+running while their layer, layer count and minutes left are still those of the print that
+ended before, and their stage is -1, which the daemon's table does not list. The card
+showed each as given. Three faults:
+
+- **The previous print's figures are shown as the new print's.** The layer, the layer
+  count, the time left and the expected finish are shown only once the printer has given
+  them for this print; until then the card says each is not known yet. How to tell them
+  apart is to be read from a recording of a print's first status documents; the percent
+  (0) was already right. The standing requirement on progress says how far through is
+  "never invented".
+- **"Busy (stage -1)" reaches the user.** A stage the daemon's table does not list is
+  shown under a made-up name with its number. A user reads the stage in plain words or
+  nothing; the number goes to the log and to telemetry.
+- **Heating was ticked as passed** before the printer had heated for this print.
 
 ### 9. Checking the plate's settings against what is on the printer
 
