@@ -137,7 +137,42 @@ terminal window outside the old session, was paired with the front server.
 - **The name was "Bambu Lab printer",** since the address was typed; the printer's own
   name is "PopcornPenguins".
 
-Not yet done: a print sent from PenguinSlicer.
+## The first print sent from PenguinSlicer to the real H2S
+
+On Thu 2026-12-03 at 20:21:17 PT the owner pressed Send on a small plate, a sliced file
+of 185,527 bytes, and the H2S began to print it. From the front server's log and the
+daemon's telemetry:
+
+| Step | Figure |
+|---|---|
+| The daemon's fetch of the sliced file | 10 ms, first attempt |
+| The upload to the printer | 866 ms, first attempt, over TLS 1.2 |
+| The start gate's answer | 5 ms, "start" |
+| The start command sent | 2 ms after the gate's answer |
+| The printer showing the print | within about 1.5 s of the start command |
+| From Send to the printer printing | about 3 s |
+
+- **The first status document after the start command still showed the previous print's
+  end** ("finished", not showing the new print), at 0 ms: it was the document the daemon
+  already held. The next showed the new print. This is the case the timed rule after a
+  start command was written for, seen once, from the printer's finished state.
+- **The H2S took a start command in LAN-only mode with Developer Mode on,** from its
+  finished state, with nothing cleared at its screen.
+- **The upload's secure connection is TLS 1.2,** which the printer library accepted.
+
+Not yet seen: the print's end, a failure, a cancel, a larger file, a start from any other
+state, and what removing the file does.
+
+### 8. No time left and no finish shown before the printer gives them
+
+Seen by the owner on the first print: just after Send, the print card showed a time left
+of zero and an expected finish equal to the present time, until the printer's next report
+replaced them. The printer reports zero minutes left before it has worked the time out.
+A time left and an expected finish are shown only once the printer has given a time for
+this print; until then the card says that each is not known yet. Which of the printer's
+fields tells a real zero from "not worked out" is to be read from a recording of a
+print's first status documents. The standing requirement on progress already says how
+far through is "never invented".
 
 ## The words a user reads: to be changed
 
