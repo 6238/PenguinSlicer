@@ -161,7 +161,8 @@ nozzle's `volume_type` for this slice is written to the build record.
   table `UNIT_KINDS` does not list is kept with `unit_kind: None`. The external spool from
   `vir_slot` when present, else `vt_tray`. Loaded from `tray_now` (`255` nothing, `254` the
   external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) or the
-  extruder's `snow`. A slot is empty when it has no `tray_type`, or its presence bit is
+  extruder's `snow`. A slot is empty (an AMS slot; the external spool is never empty, and a
+  missing `tray_type` there is only a material not reported) when it has no `tray_type`, or its presence bit is
   reported and unset. Where that bit is depends on the unit's kind, and `UNIT_KINDS` says
   it for each kind in one place (believed, from Orca's source: for a unit of a type
   below 4, bit `unit * 4 + slot` of `tray_exist_bits`; for an AMS HT unit, ids 128 to
@@ -181,7 +182,8 @@ each match a plate that needs 0.6, and `"0.6mm"` is not reported; each flow lett
 neither form; an AMS HT unit whose bit of `ams_exist_bits` is set holds a spool, though
 its bit of `tray_exist_bits` is unset; a report without `ams.ams` lists no slot as
 empty; each `tray_now` value (`255`, `254`, `0` to `15`, `128` to `135`, missing, not a
-number); `vir_slot` beside `vt_tray`; a tray with no `tray_type`; a material of 500
+number); `vir_slot` beside `vt_tray`; a tray with no `tray_type`; an external spool with
+no `tray_type` is not empty; a material of 500
 characters and one holding a tag; a colour that is not hexadecimal; a unit of an unknown
 kind; a printer's report with a third form reads as `None` with a
 `printer_report_unread` line.
@@ -201,13 +203,18 @@ another, or reports a flow and the plate needs another; whatever either side lac
 checked. The sentence names both: "This plate was sliced for a 0.6 mm high-flow nozzle; the
 printer reports a 0.6 mm standard nozzle." `for_plate.send_allowed` and `.refusal` are the
 same function's answer. At this pull request `for_plate.print_from` is null and `warnings`
-empty.
+empty, and since no connector can start from a chosen source yet, every source but the
+external spool has `choosable` false with the reason "The printer connector cannot start a
+print from this unit." (the contract's `choosable` row). T13.7 moves a copy of each of the
+three printer-object examples holding those values and leaves the examples under
+`to-be-built/` for PR-14 (the contract's paragraph after `connector.outdated`).
 
 **Tests first:** refused for the diameter; for the flow; not refused when the printer
 reports no flow, no nozzle, or the plate has no needs (a sliced file of before the deploy);
 the sentence's exact words; the status's verdict equals the send's; a connector that sends
 no printer's report (it does not list `fault_codes`) gets `nozzle` and `filament_sources`
-null. The two diameters are compared after each is rounded to 0.01 mm.
+null; with an AMS reported, every AMS slot is not choosable with the connector's reason and
+the external spool is. The two diameters are compared after each is rounded to 0.01 mm.
 
 - [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
 
@@ -262,7 +269,9 @@ findings replace it. `delivery/tests/link_faults.py` (`h2s_document`),
 was selected, and that the value is written by the profile flattening script),
 `delivery/README.md` (what the printer's status holds; until profiles are made for a
 printer, a printer with a standard nozzle is refused every send), `-details`, `front/`,
-`wizard/` guides and details, the contracts, the spec's rows "The sliced file's contract"
+`wizard/` guides and details, the contracts (a copy of each of the three printer-object
+examples moved over the as-built ones with PR-13's values, the examples under
+`to-be-built/` left for PR-14), the spec's rows "The sliced file's contract"
 and "The printer's status and the send request" (the nozzle).
 
 ---
@@ -297,7 +306,7 @@ job and the record carry `print_from`), `connector_app.py:45-57` (`wire_job`), `
 `test_relay_service.py`.
 
 **Rules**
-- Preselected: the loaded source if its material is the plate's; else the first AMS slot
+- Preselected, among the choosable sources only: the loaded source if its material is the plate's; else the first AMS slot
   whose material is the plate's; else the external spool if its material is the plate's;
   else none.
 - Two materials are the same when their names are equal after trimming and upper-casing;
@@ -310,7 +319,12 @@ job and the record carry `print_from`), `connector_app.py:45-57` (`wire_job`), `
   printer has not identified this spool; the plate was sliced for PETG.").
 - A send: `print_from` not listed is `filament_source_gone`; empty is `_empty`; not
   nameable is `_unnamable`; a warning never refuses. To a connector without the ability,
-  `print_from` is not passed and the print is from the external spool.
+  `print_from` is not passed and the print is from the external spool; so with such a
+  connector every source but the external spool is not choosable, with the reason "The
+  printer connector cannot start a print from this unit.", the preselection is the external
+  spool or none, and a send naming another source is `_unnamable` (the contract's
+  `choosable` row). This holds for a connector left running across this deploy, which
+  passes on the printer's report but cannot start from a chosen source.
 - With no sources reported: `filament_sources` null, `for_plate.print_from` null, a send
   with no `print_from` as today.
 - After a start that named a source, the relay compares the source the printer's report
@@ -322,7 +336,10 @@ job and the record carry `print_from`), `connector_app.py:45-57` (`wire_job`), `
   96).
 
 **Tests first:** each of the four preselection cases; `PETG` against `PETG-CF` and against
-` petg `; each warning's words; each refusal with its code; no sources; the ability absent;
+` petg `; each warning's words; each refusal with its code; no sources; the ability absent
+(a connector listing `fault_codes` but not `filament_sources`, with an AMS reported: its
+slots not choosable with the reason, an AMS slot of the plate's material loaded yet not
+preselected, and a send naming it refused `delivery.filament_source_unnamable`);
 `UNIT_KINDS`' nameable kinds and numbers equal `filament-source-places.json`; a start
 whose loaded source differs from the one named writes `filament_source_not_used` once;
 the record keeps `print_from` across a restart of the relay.
@@ -431,7 +448,8 @@ the print goes on); `test_browser_printer.py`: the walk chooses a source.
 ### T14.7 Documents
 
 `delivery/README.md`, `-details` (the start command; the abilities, now five; the codes),
-`front/`, `wizard/` guides and details ("The Send step"), the contracts (nothing left under
+`front/`, `wizard/` guides and details ("The Send step"), the contracts (the three
+printer-object examples moved over PR-13's copies as they stand; nothing left under
 "To be built"; `contracts/examples/to-be-built/` and `check_to_be_built.py` are removed with
 their rule in `contracts/README.md`), the spec's rows "The connector's start command" and
 "The printer's status and the send request" (complete).

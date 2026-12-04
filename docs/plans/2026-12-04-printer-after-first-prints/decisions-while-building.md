@@ -336,3 +336,36 @@ decides nothing. The "To be built" text says so and names the case of a connecto
 no ability, which is outdated whatever its version. The other way, keeping `"unknown"` as
 outdated, would mark a connector that lists every ability but sends no User-Agent outdated,
 against T3.1's test that it is not.
+
+**T2.9 (PR-2): with a connector that cannot start from a chosen source, only the external
+spool is choosable.** A connector that passes on the printer's report (`fault_codes`) but
+lacks `filament_sources`, such as one left running across PR-14's deploy, has its sources
+reported, yet is never given `print_from` and prints from the external spool. So the relay
+marks every source but the external spool not choosable, with the reason "The printer
+connector cannot start a print from this unit." (an empty slot included, one rule for all),
+preselects among choosable sources only, and refuses a send naming another source
+`delivery.filament_source_unnamable`. The Send step then never names one source while the
+printer draws from another, as the spec's row on a printer that ignores the slot asks. The
+contract's `choosable` row says so, and T14.1's rules and tests carry the case. The other
+way, accepting the choice and dropping it, prints from a spool the page did not name and
+says nothing.
+
+**T2.9 (PR-2): the three printer-object examples are moved twice, by PR-13 and PR-14.**
+They show the printer object as PR-14 gives it (a slot preselected, warnings, AMS slots
+choosable). PR-13 builds the fields but neither the preselection, the warnings nor the
+ability, so it moves copies holding its own values (`print_from` null, `warnings` `[]`, every
+source but the external spool not choosable by the rule above) and leaves the examples
+under `to-be-built/`; PR-14 moves them as they stand and deletes them, as PR-9 and PR-10 do
+with `printer-printing-anothers.json`. The to-be-built README's rows say "PR-13, PR-14" and
+its opening says what a row of two pull requests means; the contract's paragraph after
+`connector.outdated`, T13.3 and T13.7 and T14.7 say the same. The other way, giving the
+examples to PR-14 alone, leaves PR-13's nozzle verdict and its sources with no example to
+hold the front server's and the wizard's stand-ins to.
+
+**T2.9 (PR-2): the external spool is never `empty`.** No sensor reports whether the
+external holder has a spool, so a missing `tray_type` there means only that the material is
+not reported (`material` null); an AMS slot is empty when it has no `tray_type` or its
+presence bit is reported unset, as T13.2 says, and T13.2 now says the external spool is
+never empty and tests it. The other way, empty when untyped, would make the external spool
+not choosable and refuse every send from an external spool nobody typed in at the printer's
+screen.

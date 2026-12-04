@@ -1611,8 +1611,8 @@ external spool, or one slot of a unit of the AMS.
 | `name` | string or null | The spool's name as the printer reports it (`"Bambu PLA Basic"`), at most 40 characters; `null` when not reported |
 | `identified` | boolean | Whether the printer identified the spool (read its tag), rather than taking what a person typed at its screen |
 | `loaded` | boolean | Whether this source is the one loaded in the nozzle now |
-| `empty` | boolean | Whether the slot holds no spool; always `false` for the external spool |
-| `choosable` | boolean | Whether a send may print from it: not empty, and in a kind of unit the start command can name |
+| `empty` | boolean | Whether the slot holds no spool; always `false` for the external spool, which no sensor reports (a missing material there means only that it is not reported) |
+| `choosable` | boolean | Whether a send may print from it: not empty, and in a kind of unit the start command can name. With a connector that lacks the ability to start from a chosen source, every source but the external spool has `choosable` false with the reason "The printer connector cannot start a print from this unit.", so `print_from` preselects only the external spool and a send naming another is `delivery.filament_source_unnamable` |
 | `reason` | string or null | With `choosable` false, the relay's sentence saying why ("This slot is empty.", "The printer connector cannot start a print from this unit."); `null` otherwise |
 
 The material, colour and name are the printer's own text, cut and cleaned by the relay; a
@@ -1623,7 +1623,7 @@ page shows each as its characters and never as markup, and a colour not of the f
 
 | Field | Type | Meaning |
 |---|---|---|
-| `print_from` | object or null | The place of the source the relay preselects: the source loaded in the nozzle if its material is the plate's; failing that, the first slot of the AMS whose material is the plate's; failing that, the external spool if its material is the plate's; failing that, `null`, and the page's Send waits for a choice. Two materials match when equal after trimming and upper-casing (`"PETG"` and `"PETG-CF"` do not). `null` also when `filament_sources` is `null` |
+| `print_from` | object or null | The place of the source the relay preselects, among the choosable sources only: the source loaded in the nozzle if its material is the plate's; failing that, the first slot of the AMS whose material is the plate's; failing that, the external spool if its material is the plate's; failing that, `null`, and the page's Send waits for a choice. Two materials match when equal after trimming and upper-casing (`"PETG"` and `"PETG-CF"` do not). `null` also when `filament_sources` is `null` |
 | `send_allowed` | boolean | Whether the relay would accept a send of this plate as far as the nozzle goes; `false` exactly when `refusal` is not `null` |
 | `refusal` | object or null | The [error report](error-report.md) a send of this plate would be refused with, `delivery.nozzle_mismatch`, the same report the send answers; `null` when the nozzle allows it. Whatever of the nozzle the printer does not report, or the plate does not need, is not checked |
 | `warnings` | list | `[{"place": <a place>, "message": <the relay's sentence>}]`, one for each choosable source whose material differs from the plate's ("This spool is PLA; the plate was sliced for PETG.") or that the printer has not identified ("The printer has not identified this spool; the plate was sliced for PETG."), the first sentence when both hold; empty when there is none. The page shows the warning of the source chosen. A warning never refuses a send |
@@ -1641,6 +1641,12 @@ Examples: [printer-free-with-sources.json](examples/to-be-built/wizard-front/pri
 (the same, asked with a sliced plate: a slot preselected and a warning on another), and
 [printer-free-for-plate-nozzle-refused.json](examples/to-be-built/wizard-front/printer-free-for-plate-nozzle-refused.json)
 (the printer reports a standard nozzle and the plate was sliced for a high-flow one).
+Each shows the printer object as PR-14 gives it, with a connector able to start from a
+chosen source. PR-13 moves a copy of each over the as-built examples and leaves these in
+place: in its copies `for_plate.print_from` is `null`, `warnings` is `[]`, and, since no
+connector can start from a chosen source before PR-14, every source but the external spool
+has `choosable` false with the reason "The printer connector cannot start a print from this
+unit.". PR-14 moves these over its copies as shown here and deletes them.
 
 #### `GET /api/printer?slice=<id>` — the printer's status, for a plate
 
@@ -1668,7 +1674,9 @@ integer that is not a boolean; any other key, type or value of `kind`, and `null
 `front.bad_request` and never reaches the relay (PR-14), so the relay stores only a place of
 one of those two forms. A connector that
 lacks the ability to start from a chosen source is not given `print_from`, and prints from
-the external spool.
+the external spool; a send to it naming any other source is refused
+`delivery.filament_source_unnamable` (the `choosable` row above), so the Send step never
+says one source while the printer draws from another.
 
 Four new `409` refusals, checked after the present ones, in this order, after
 `delivery.job_in_flight`:
@@ -1678,7 +1686,7 @@ Four new `409` refusals, checked after the present ones, in this order, after
 | `409` | The printer reports a nozzle whose diameter or flow differs from the one the plate was sliced for, the sentence naming both | `delivery.nozzle_mismatch`, `retryable` false | [`printer-send-nozzle-mismatch.json`](examples/to-be-built/wizard-front/printer-send-nozzle-mismatch.json) | PR-13 |
 | `409` | The printer no longer reports the source `print_from` names | `delivery.filament_source_gone`, `retryable` false | [`printer-send-filament-source-gone.json`](examples/to-be-built/wizard-front/printer-send-filament-source-gone.json) | PR-14 |
 | `409` | The source `print_from` names holds no spool | `delivery.filament_source_empty`, `retryable` true | [`printer-send-filament-source-empty.json`](examples/to-be-built/wizard-front/printer-send-filament-source-empty.json) | PR-14 |
-| `409` | The source `print_from` names is in a kind of unit the start command cannot name | `delivery.filament_source_unnamable`, `retryable` false | [`printer-send-filament-source-unnamable.json`](examples/to-be-built/wizard-front/printer-send-filament-source-unnamable.json) | PR-14 |
+| `409` | The source `print_from` names is in a kind of unit the start command cannot name, or is not the external spool and the connector lacks the ability to start from a chosen source | `delivery.filament_source_unnamable`, `retryable` false | [`printer-send-filament-source-unnamable.json`](examples/to-be-built/wizard-front/printer-send-filament-source-unnamable.json) | PR-14 |
 
 A send whose source carries a warning is accepted: a warning never refuses. On each of the
 four the page does as on the send's other refusals: the sentence in place of Send, never sent

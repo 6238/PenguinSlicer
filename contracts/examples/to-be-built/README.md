@@ -4,7 +4,10 @@ The examples of the shapes that the contracts fix under a heading "To be built: 
 delivery after the first prints" and that no component builds yet
 ([Shapes not yet built](../../README.md#shapes-not-yet-built)). No component's test reads
 them as built. The pull request that builds a shape moves its example over the as-built one
-of the same path under [examples/](../), deletes it here and deletes its row below. The
+of the same path under [examples/](../), deletes it here and deletes its row below. A row
+naming two pull requests is a shape the first builds in part: the first moves a copy holding
+only what it builds, as the contract that names the example says, and leaves the example
+here; the second moves it as it stands and deletes it. The
 pull requests are those of
 [the plan for printer delivery after the first prints](../../../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests).
 
@@ -32,9 +35,9 @@ here has its row, and every row its file.
 | `relay-caller/delivery-record-printing.json` | A delivery job's record while printing, with the stages seen and the marks of this print's figures | PR-9 |
 | `relay-caller/paired-printer-print-stop.json` | A paired-printer record holding a print stop | PR-11 |
 | `relay-caller/log-line-printer-message.json` | The log line of a printer message | PR-3 |
-| `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13 |
-| `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13 |
-| `wizard-front/printer-free-for-plate-nozzle-refused.json` | The same, the nozzle not the plate's, so Send is refused | PR-13 |
+| `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13, PR-14 |
+| `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13, PR-14 |
+| `wizard-front/printer-free-for-plate-nozzle-refused.json` | The same, the nozzle not the plate's, so Send is refused | PR-13, PR-14 |
 | `wizard-front/printer-send-nozzle-mismatch.json` | A send refused: the printer's nozzle is not the plate's | PR-13 |
 | `wizard-front/printer-send-filament-source-empty.json` | A send refused: the chosen filament source is empty | PR-14 |
 | `wizard-front/printer-send-filament-source-gone.json` | A send refused: the chosen filament source is no longer there | PR-14 |
