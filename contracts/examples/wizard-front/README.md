@@ -61,7 +61,8 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-sending.json](printer-sending.json) | The `200` answer to `GET /api/printer`: another user's plate on its way, 40 percent of it uploaded (`current.sent_percent`) | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
-| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: another user's print paused for filament | 5 |
+| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
+| [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
 | [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51 | 5 |
@@ -92,7 +93,8 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
 | [printer-send-refused-paused.json](printer-send-refused-paused.json) | The `409` answer to `POST /api/printer/deliveries`: the printer has a paused print | 5 |
 | [printer-send-job-in-flight.json](printer-send-job-in-flight.json) | The `409` answer to `POST /api/printer/deliveries`: another delivery job of the group has not ended | 5 |
-| [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing | 5 |
+| [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing, its figures this print's and the printer's stages seen | 5 |
+| [printer-delivery-waiting.json](printer-delivery-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print waiting for a person, with the printer's fault, its figures not yet this print's | 5 |
 | [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file_kept` | 5 |
 | [printer-delivery-failed.json](printer-delivery-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at layer 51 on a fault the printer reported, with `failure_details` and `sliced_file_kept` | 5 |
 | [printer-delivery-rate-limited.json](printer-delivery-rate-limited.json) | The `429` answer to `GET /api/printer/deliveries/<delivery>` past its 120 a minute, sent with `Retry-After: 45` | 5 |

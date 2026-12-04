@@ -16,7 +16,8 @@
       "layer": 122,
       "total_layers": 200,
       "remaining_min": 21,
-      "waiting_label": null,
+      "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+      "printer_fault": null,
       "at_the_printer": null,
       "stale": true,
       "stale_age_s": 154

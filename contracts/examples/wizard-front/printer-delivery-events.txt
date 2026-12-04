@@ -19,15 +19,15 @@ data: {"job": "j5b20e7c4", "state": "running", "stage": "starting", "stage_label
 
 event: progress
 id: 11
-data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "fraction": 0.1, "elapsed_s": 21.9, "expected_s": 3621.9, "sequence": 11, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "heating_bed", "printer_stage_label": "Heating the bed", "percent": 0, "layer": 0, "total_layers": 200, "remaining_min": 60}
+data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "elapsed_s": 21.9, "sequence": 11, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "heating_bed", "printer_stage_label": "Heating the bed", "printer_stages_seen": ["heating_bed"]}
 
 : keep-alive
 
 event: progress
 id: 57
-data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "fraction": 0.442, "elapsed_s": 1649.0, "expected_s": 3629.0, "sequence": 57, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "percent": 38, "layer": 76, "total_layers": 200, "remaining_min": 33}
+data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "fraction": 0.442, "elapsed_s": 1649.0, "expected_s": 3629.0, "sequence": 57, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "percent": 38, "layer": 76, "total_layers": 200, "remaining_min": 33}
 
 event: progress
 id: 141
-data: {"job": "j5b20e7c4", "state": "done", "stage": "printing", "stage_label": "Printing", "fraction": 1.0, "elapsed_s": 3569.5, "sequence": 141, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "percent": 100, "layer": 200, "total_layers": 200, "remaining_min": 0, "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T21:12:01Z", "expires_in_s": 7200}}
+data: {"job": "j5b20e7c4", "state": "done", "stage": "printing", "stage_label": "Printing", "fraction": 1.0, "elapsed_s": 3569.5, "sequence": 141, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "percent": 100, "layer": 200, "total_layers": 200, "remaining_min": 0, "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T21:12:01Z", "expires_in_s": 7200}}
 

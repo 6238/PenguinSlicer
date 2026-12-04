@@ -10,6 +10,7 @@
     "file": "Spacer-20261128-1449.gcode.3mf",
     "printer_stage": "printing",
     "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
     "percent": 100,
     "layer": 48,
     "total_layers": 48,

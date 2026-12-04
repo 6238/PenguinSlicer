@@ -16,7 +16,8 @@
       "layer": null,
       "total_layers": null,
       "remaining_min": null,
-      "waiting_label": null,
+      "printer_stages_seen": [],
+      "printer_fault": null,
       "at_the_printer": null,
       "stale": false,
       "stale_age_s": null

@@ -9,6 +9,7 @@
     "file": "Motor_Mount-20261128-1259.gcode.3mf",
     "printer_stage": "printing",
     "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
     "percent": 38,
     "layer": 51,
     "total_layers": 134,
