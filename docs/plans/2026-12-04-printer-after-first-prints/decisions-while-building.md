@@ -254,3 +254,13 @@ one builds. The final report inside a record is not listed: its keys are the pag
 listed three fields); `stop_print`'s `429` "counted with the changes" is the user's limit of
 sends that are not repeats, cancels, stop-followings and unpairings, as the page's contract
 names it; and the `printer_message` line carries exactly T3's fields, with no `group`.
+
+**T2.8 (PR-2): a stop asked with a watch id that is not the current watch is "nothing is
+printing".** `stop_print` takes a delivery job's id or a watch id, and `UnknownDelivery`
+covers delivery jobs only. A watch id other than the watch the relay holds for the
+asker's printer (a page showing a print that has ended, or a watch the connector broke
+and began again under a new id) is answered `409` `delivery.nothing_printing`, never
+`UnknownDelivery`. A watch is not a record a user owns, so there is nothing "not known"
+to say about it; what the user needs to hear is that no print of that id is going. The
+other way, `UnknownDelivery` for any id not current, shows a user whose print just ended
+"not known" in place of "nothing is printing".
