@@ -3,6 +3,7 @@
   "event": "printer_message",
   "fields": {
     "connector": "d3f8a61c09b27e450",
+    "group": "61a9c0d2e4b7f80012345678",
     "boot": "b71c0e2a",
     "seq": 1,
     "connector_time": "2026-11-28T18:12:41.204Z",
@@ -16,6 +17,7 @@
     "component": "connector",
     "event": "printer_message",
     "connector": "d3f8a61c09b27e450",
+    "group": "61a9c0d2e4b7f80012345678",
     "boot": "b71c0e2a",
     "seq": 1,
     "connector_time": "2026-11-28T18:12:41.204Z",

@@ -253,7 +253,9 @@ one builds. The final report inside a record is not listed: its keys are the pag
 (T2.10). Also: `ConnectorFiles` carries `code_of` as T4.1's interface gives it (the PR-2 task
 listed three fields); `stop_print`'s `429` "counted with the changes" is the user's limit of
 sends that are not repeats, cancels, stop-followings and unpairings, as the page's contract
-names it; and the `printer_message` line carries exactly T3's fields, with no `group`.
+names it; and the `printer_message` line carries T3's fields and `group` as well, since the contract's log names a printer by
+its connector id and group, the relay keys everything of a printer by both, and it takes
+printer messages only from a paired connector, whose group is always known.
 
 **T2.8 (PR-2): a stop asked with a watch id that is not the current watch is "nothing is
 printing".** `stop_print` takes a delivery job's id or a watch id, and `UnknownDelivery`
