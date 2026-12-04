@@ -70,10 +70,9 @@ importing their code.
   given its cookie key, so a restart keeps the connector's token. A second user of the
   development group is a cookie the front server's own code seals with the suite's cookie
   key (`joined/seal_cookie.py`, run with the front server's Python). Three timers of the
-  connector's are real and are waited for as events: its offer of the pairing code, every 30 s
-  by default and every 6 s here by the connector's own setting (`run --pairing-offer-seconds`,
-  `joined/printer.py`'s `OFFER_S`), but for the test of a code typed across a restart, which
-  needs the thirty; its sync every 10 s while a print runs; and its telemetry every 10 s and at
+  connector's are real and are waited for as events: its offer of the pairing code, every 6 s
+  with no option (`joined/printer.py`'s `OFFER_S`), the test of a code typed across a restart
+  holding the connector up across it; its sync every 10 s while a print runs; and its telemetry every 10 s and at
   its stop. A test marked `upload_rate` has the simulated printer read an upload at that many
   bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes

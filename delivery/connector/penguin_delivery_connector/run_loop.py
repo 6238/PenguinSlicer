@@ -59,7 +59,10 @@ from penguin_delivery_connector.relay_client import (
     RelayUnreachable, TokenRejected, Unpaired,
 )
 
-EXCHANGE_INTERVAL = 30.0
+#: How often an unpaired connector offers its pairing code: the fastest the relay's ten offers
+#: a minute for one address allows (the design of Thu 2026-12-03, "Pairing"). No option
+#: changes it; a 429 is waited out for its Retry-After.
+EXCHANGE_INTERVAL = 6.0
 #: The rhythm as built, kept for a relay that does not say it holds (the older relay), and
 #: for an idle connector with no runner for a held sync: a sync every this-many seconds when
 #: nothing changes, and at most once a second while a delivery job's progress moves.
@@ -314,8 +317,8 @@ class RunLoop:
         self.config = config
         #: The commands as this computer takes them, for the lines that name one.
         self.commands = commands
-        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, unless
-        #: `run --pairing-offer-seconds` gives another (a setting for the joined suite).
+        #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL (a test of the
+        #: loop alone may give another).
         self.exchange_interval = float(exchange_interval)
         #: Connector telemetry (telemetry.py): the reports this loop notes and sends between
         #: its syncs. None notes nothing, which only a test may choose.
@@ -643,7 +646,7 @@ class RunLoop:
                  "shows into PenguinSlicer, in the printer details")
 
     def _exchange(self, code):
-        """Offer the pairing code for a token, every thirty seconds (`exchange_interval`)
+        """Offer the pairing code for a token, every six seconds (`exchange_interval`)
         until a user has typed it; then never again unless the relay refuses the token."""
         if self.next_exchange_at is not None and self.clock() < self.next_exchange_at:
             return
@@ -664,7 +667,7 @@ class RunLoop:
             return
         self.next_exchange_at = None
         if not token:
-            # Once a minute, not every thirty seconds: this is the normal state between
+            # Once a minute, not at every offer: this is the normal state between
             # running `pair` and the pairing code reaching the caller.
             if self._due(self.last_exchange_log_at, LOG_EVERY):
                 self.last_exchange_log_at = self.clock()

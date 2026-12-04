@@ -40,7 +40,7 @@ from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
-from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
+from penguin_delivery_connector.run_loop import (IDLE_LOG_EVERY, HeldThread,
                                               RunLoop)
 
 #: The one model printer delivery supports so far (README.md, "Which printers are
@@ -497,7 +497,7 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
                    start_record_path=args.start_record,
                    pairing_code_path=args.pairing_code,
                    held_executor=HeldThread(), telemetry=telemetry,
-                   exchange_interval=args.pairing_offer_seconds, commands=commands)
+                   commands=commands)
     log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
         f"{config.backend_url}; printer at {config.printer_ip}; files in "
         f"{os.path.dirname(args.config)}")
@@ -623,17 +623,6 @@ def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep):
     return 0
 
 
-def _offer_seconds(text):
-    """`run --pairing-offer-seconds`: a number of seconds, at least one."""
-    try:
-        seconds = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f'not a number of seconds: {text!r}') from None
-    if not seconds >= 1:
-        raise argparse.ArgumentTypeError('the pairing code is offered at most once a second')
-    return seconds
-
-
 def _common(parser):
     # Options of `python -m` for the suites: connector.py gives the settings folder itself.
     parser.add_argument('--home', default=None, help=argparse.SUPPRESS)
@@ -662,10 +651,6 @@ def build_parser(prog=None):
 
     run = sub.add_parser('run', help='run the printer connector until stopped')
     _common(run)
-    run.add_argument('--pairing-offer-seconds', type=_offer_seconds,
-                     default=EXCHANGE_INTERVAL, metavar='SECONDS',
-                     help='how often to offer the pairing code until it is typed (default '
-                          f'{EXCHANGE_INTERVAL:.0f}; shorter only for tests on one machine)')
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)

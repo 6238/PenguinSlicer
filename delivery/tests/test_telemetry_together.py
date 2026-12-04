@@ -126,6 +126,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
     story.advance(2)
     story.mqtt.attempt_connects()
+    story.ticks(12)                               # telemetry's next request, before pairing
     assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
     story.ticks(30)                               # the next offer collects the token
     story.ticks(12)

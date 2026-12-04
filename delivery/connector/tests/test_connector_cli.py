@@ -455,21 +455,20 @@ class TestRun(RunTestCase):
         self.assertIn(f'The printer connector, version {main_mod.VERSION}, is running for PenguinSlicer '
                       'at https://example.test; printer at 10.0.0.42', self.out.getvalue())
 
-    def test_run_offers_its_pairing_code_every_thirty_seconds_unless_told(self):
+    def test_run_offers_its_pairing_code_every_six_seconds(self):
         self.write_config()
         self.run_run()
-        self.assertEqual(self.loops[-1].exchange_interval, 30.0)
+        self.assertEqual(self.loops[-1].exchange_interval, 6.0)
 
-    def test_run_takes_the_offer_rhythm_a_test_gives_it(self):
-        self.write_config()
-        self.run_run(extra=['--pairing-offer-seconds', '5'])
-        self.assertEqual(self.loops[-1].exchange_interval, 5.0)
-
-    def test_an_offer_rhythm_under_one_second_is_refused(self):
-        for bad in ('0', '0.5', '-3', 'soon'):
+    def test_run_takes_no_option_for_the_offers_rhythm(self):
+        """Only the connector sets its rhythm, and it is always six seconds: no option, for a
+        test or anyone else."""
+        for value in ('5', '30'):
             with self.assertRaises(SystemExit), mock.patch('sys.stderr', io.StringIO()):
                 main_mod.build_parser().parse_args(
-                    ['run', '--config', self.path, '--pairing-offer-seconds', bad])
+                    ['run', '--config', self.path, '--pairing-offer-seconds', value])
+        run = main_mod.build_parser().parse_args(['run', '--config', self.path])
+        self.assertFalse(hasattr(run, 'pairing_offer_seconds'))
 
     def test_ctrl_c_shuts_the_executor_down_and_exits_zero(self):
         self.write_config()
