@@ -670,8 +670,9 @@ again, and shows a slice as waiting while the slicer restarts. For the front ser
 the front server is stopped at that moment and started again on the same folders and
 stand-ins. Then one joined suite, outside the fast suites, runs the real front server and
 the real slice service together with the slice service's stand-in for Orca, drives the
-wizard in a browser, and restarts the slice service at the moment of each row of the slice
-container's table; it lives at the repository's root as a project of its own,
+wizard in a browser, and kills, stops and restarts the real processes where only real
+processes show the result: a short smoke run that waits on no real time, every other row
+being held by the fast suites; it lives at the repository's root as a project of its own,
 [together/](../together/README.md), and is built
 ([the front server's details](../front/README-details.md#running-phase-2-on-one-machine)).
 Tests of the same kind run

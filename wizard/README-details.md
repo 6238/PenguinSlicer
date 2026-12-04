@@ -213,7 +213,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `POLL_S` | 2 | Asking for the latest progress report in place of a stream ("every second or two") | The guide |
 | `PART_MISSING_TRIES` | 2 | The times one submission's missing parts are uploaded again; a third `slice.part_missing` is shown as a failure | This file |
 | `RECONNECTED_LINE_S` | 5 | The slicing card's line "Reconnected at …" stays this long | The mockup's |
-| `PRINTER_POLL_S` | 10 | Asking for the printer's status (phase 5), within the user's 120 status requests a minute | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
+| `PRINTER_POLL_S` | 10 | Asking for the printer's status (phase 5), within the user's 120 status requests a minute; a page whose `<meta name="penguinslicer-printer-poll-s">` holds seconds above zero, which the front server writes only when its `PENGUIN_PRINTER_POLL_S` is given (a joined run that waits on no real time), asks that often instead (`printer.js`, `pollSecondsOf`) | [The contract](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status) |
 | `RELOAD_IDLE_S` | 120 | Time since the user last interacted before a reload for a new version | The guide; the contract |
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
@@ -946,7 +946,7 @@ tests of `tests/api.test.js`, and
 `tests_browser/test_coming_back.py`, against the fake front server's sign-in
 (`new_cookie_key()`, the second of which signs out a page the first signed in; a request it
 refuses takes no scripted answer); the joined suite's `together/tests/test_browser_sign_in.py`
-against the real front server, on the Layout step and while following a slice job.
+against the real front server, while following a slice job.
 
 **From phase 3, outside Onshape:**
 
@@ -1508,7 +1508,11 @@ a value off a list, Supports, the profile's value, every refusal of `readInput` 
 change details' lines, the changes and `advanced` kept through a reload, a stored change dropped,
 one written again as Orca writes it and one kept while the table has not arrived, a long figure
 written with every digit, Remove all parts keeping the changes, every quick change's tooltip
-naming advanced settings and no sentence saying "Advanced mode") and
+naming advanced settings and no sentence saying "Advanced mode", and settings changed in advanced
+settings reaching the plate configuration in Orca's form), `tests/settings-at-bounds.test.js`
+(every setting of the real table at its bounds and just past them, `readInput` taking exactly
+the value the shared `contracts/examples/settings-at-bounds.json` gives, the values the slice
+service's suite holds its check of the overrides to) and
 `tests_browser/test_settings_step.py` in Chromium (every test above, the real table less the four
 text settings, 334 settings in six sections, drawn with no row for the four, the step's menus one
 column at most 480 px wide held at the left at six widths, every menu's own chevron, every control
@@ -2677,9 +2681,7 @@ is offered again, since its inputs are again the user's.
 - **Every input,** with each way it changes, and every use are tried in
   `tests/invalidation.test.js`; `tests_browser/test_invalidation.py` shows the cases that need a
   real page (a slice that ends after a move on the Layout step, the configuration read again on
-  the Send step, a part still arriving), and the joined suite's
-  `test_a_slice_that_ends_after_the_plate_changed_is_never_offered_and_send_is_held_until_it_is_sliced_again`
-  the first over the real servers. The cases, and what each showed, are in
+  the Send step, a part still arriving). The cases, and what each showed, are in
   [the review's record](../docs/orchestration/phase-2-feedback/records/invalidation-review.md).
 
 ### The result
@@ -4849,10 +4851,11 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
    printer paired (the icon says No printer), pairing in the printer details with the code the
    connector offers, parts added, laid out and sliced, Send, the print card and the icon following
    the delivery job through every stage (the share sent on both while the file uploads) to the
-   last-print note; a send refused because another user's plate got there first, with the busy
-   card after it; Cancel sending in time and too late; a refresh, a restart of the front server
-   and the connector switched off during a print (the print gone quiet, Stop following); a print
-   the printer reports failed, with its Details folded on the card; and unpairing. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
+   last-print note; and a restart of the front server during a print. The page asks the
+   printer's status every second there (the front server's `PENGUIN_PRINTER_POLL_S`, read from
+   `<meta name="penguinslicer-printer-poll-s">`). Every other case of the printer's page (a busy
+   printer, Cancel sending, a refresh, a print gone quiet, a failed print, unpairing) is held by
+   this component's own suites against the fake front server. `together/tests_orca/test_real_orca_printer.py` makes the walk with the real Orca.
    What the joining found is [the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md).
 10. **The paired printer's name on the Layout step**: the figures line starts with the paired
     printer's `name` from `GET /api/printer` when a printer is paired, and with the

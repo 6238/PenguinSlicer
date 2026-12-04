@@ -1,4 +1,4 @@
-.PHONY: install wizard-build check-tests test test-orca
+.PHONY: install wizard-build check-tests test test-guard test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -6,16 +6,11 @@ UV ?= uv
 ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
 # Every run of pytest is bounded on pytest's own process, never on a wrapper such as `uv run`,
 # which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
-# and a limit on its address space. The two servers each test starts are processes of their
-# own, outside this limit; each test stops them, and pytest's own end stops any left.
-# The whole suite took 960 s on one machine with the printer's HTTP tests (Sat 2026-11-28), and
-# 785 s with the printer's browser tests too once the connector offered its pairing code every 6 s
-# (Sun 2026-11-29, batch printer-join-2-wizard-browser), and 1,102 s with the connector's story
-# across the processes and the previous version's connector (Sun 2026-11-29, batch
-# printer-fixes-front-together), and 1,069 s and 1,055 s for 71 tests (Sun 2026-11-29, batch
-# printer-closing-leftovers). The test of the previous version's connector counted in these was
-# retired with the connector's rename.
-RUN_LIMIT_S ?= 1800
+# and a limit on its address space. The servers the tests start are processes of their own,
+# outside this limit; each test stops its own, and pytest's own end stops any left.
+# The run is ten tests that wait on no real interval (README.md, "No real waits"); each is
+# bounded in tests/conftest.py (TEST_BOUND_S), and the run prints its ten slowest.
+RUN_LIMIT_S ?= 600
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
 TIMED = env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(RUN_LIMIT_S)
@@ -49,23 +44,28 @@ wizard-build:
 	$(MAKE) -C $(CURDIR)/../wizard build
 
 # The joined suite: the real slice service with the slice service's stand-in Orca and the
-# real front server with the development identity, on ports the system chooses, with fresh
-# folders for each test; the browser tests drive the wizard's build in Chromium over the same
-# two servers. One test at a time, in random order (pytest-randomly prints the seed; rerun one
-# order with `--randomly-seed=<seed>`). TESTS names part of it, relative to together/
+# real front server with the development identity, on ports the system chooses, shared by the
+# tests that stop or restart neither and fresh for each test that does; the browser tests drive
+# the wizard's build in Chromium over the same servers. One test at a time, in random order
+# (pytest-randomly prints the seed; rerun one order with `--randomly-seed=<seed>`), the ten
+# slowest printed at the end. TESTS names part of it, relative to together/
 # (`make -C together test TESTS=tests/test_browser_printer.py`), under the same limits and
 # with the same Chromium. Each word of TESTS must be `tests` or start with `tests/`, and none may
 # hold `..`: an empty TESTS, or one that climbs out of tests/ (`tests/../tests_orca`), would let
 # pytest collect tests_orca/ and run the real Orca without its lock, and an absolute path would
-# be joined to together/ and name nothing; each is refused before the build
-# (tests/test_makefile_tests_guard.py).
+# be joined to together/ and name nothing; each is refused before the build.
 TESTS ?= tests
 TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)) $(foreach w,$(TESTS),$(if $(findstring ..,$(w)),$(w))),(empty)))
 check-tests:
 	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
 	@:
-test: check-tests wizard-build
-	$(PYTEST) $(addprefix $(CURDIR)/,$(TESTS))
+test: check-tests test-guard wizard-build
+	$(PYTEST) --durations=10 $(addprefix $(CURDIR)/,$(TESTS))
+
+# The fast tests of this Makefile's TESTS guard (tests_guard/): dry runs of `make -n test`,
+# with no server and no build, ten cases in under a second; `test` runs them first.
+test-guard:
+	$(TIMED) $(PYTHON) $(PYTEST_ARGS) -q $(CURDIR)/tests_guard
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.

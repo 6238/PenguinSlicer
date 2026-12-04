@@ -5,6 +5,8 @@ does any work."""
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .deliveries import STALE_AFTER_SECONDS
+
 
 # -- the exceptions -------------------------------------------------------------------------
 
@@ -92,8 +94,10 @@ class SliceUse:
 
 @dataclass(frozen=True)
 class RelaySettings:
-    """Every figure of the relay's, with its default. The front server sets `dev` and no
-    other field (`dev`: the connector's requests are accepted over plain HTTP)."""
+    """Every figure of the relay's, with its default. The front server sets `dev` (the
+    connector's requests are accepted over plain HTTP) and `printer_messages`, and
+    `held_wait_s` and `stale_after_s` only when its settings give them
+    (contracts/relay-caller.md)."""
 
     dev: bool = False
     #: The held wait: the longest the relay holds an idle connector's sync that asks to be held
@@ -125,6 +129,10 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
+    #: No word from the connector for longer than this while a print runs, and its report is
+    #: marked stale (deliveries.STALE_AFTER_SECONDS). Shorter only for a joined run whose
+    #: connector syncs a running print more often than its ten seconds.
+    stale_after_s: float = STALE_AFTER_SECONDS
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

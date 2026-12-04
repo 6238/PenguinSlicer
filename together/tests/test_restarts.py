@@ -1,7 +1,9 @@
-"""Each row of the architecture's table "The slice container restarts" that needs no page
-(docs/architecture.md, "What a restart does"), the slice service restarted at that row's
-moment, and the page doing what the wizard's guide says it does; and the two rows of "The
-front server restarts" that turn on the slice service's list of its slice jobs."""
+"""The restarts only real processes show (docs/architecture.md, "What a restart does"): a
+slice service killed mid-slice and its slice submitted again by the page; a slice service
+stopped as a deploy stops it, draining before it exits; and a slice that ended while the front
+server was down, collected by the next one from the slice service's list. Every other row of
+the restart tables is held by the front server's and the slice service's own suites on their
+stand-ins."""
 
 import json
 
@@ -99,36 +101,6 @@ def test_a_stop_ends_the_waiting_slice_refuses_new_ones_and_finishes_the_running
     assert page.stream(accepted["id"]).wait_closed().final["state"] == "done"
 
 
-def test_a_finished_slice_is_still_there_after_the_slice_service_restarts(page, slice_service):
-    """Row: a slice had finished. Nothing changes for the user: the sliced file is in the
-    state bucket."""
-    accepted = page.submit(clamp_plate(page))
-    done = page.stream(accepted["id"]).wait_closed().final
-    body, _headers = page.download(accepted["id"])
-
-    slice_service.crash()
-    slice_service.restart()
-    assert page.ask(accepted["id"])["state"] == "done"
-    assert page.summary(accepted["id"])["summary"] == done["sliced_file"]["summary"]
-    assert page.download(accepted["id"])[0] == body
-
-
-def test_a_slice_running_while_the_front_server_restarts_is_stored_by_the_new_one(
-        page, slice_service, front_server):
-    """The front server's row "a slice was running": the new front server finds the slice job
-    in the slice service's list, follows it and stores its sliced file."""
-    slice_service.orca_mode("gate")
-    accepted = page.submit(clamp_plate(page))
-    page.stream(accepted["id"]).wait_for_stage("slicing_mesh")
-    front_server.stop()
-    front_server.restart()
-    front_server.running.wait_for_event("slices_collected", followed=1)
-    slice_service.release_orca()
-    # The page's stream reopens on the new front server and ends with the stored slice.
-    done = page.stream(accepted["id"]).wait_closed().final
-    assert done["state"] == "done" and done["sliced_file"]["slice"] == accepted["id"]
-
-
 def test_a_slice_that_ended_while_the_front_server_was_down_is_collected_at_start(
         page, slice_service, front_server):
     """The slice ends with nobody to store it; the next front server collects the sliced file
@@ -152,6 +124,11 @@ def test_a_slice_that_ended_while_the_front_server_was_down_is_collected_at_star
     assert done["state"] == "done"
     assert done["sliced_file"]["slice_ended_at"] == listed["ended_at"]
     assert _listed(slice_service, accepted["id"])["file_on_disk"] is False
+    # A stop just after start-up, as a deploy that follows another at once makes: the start line
+    # written, the stop asked for straight away, and the stop as clean as any (FrontServer.stop).
+    front_server.stop()
+    front_server.restart()
+    front_server.stop()
 
 
 def _listed(slice_service, job):

@@ -143,6 +143,13 @@ def test_the_setting_off_reaches_the_relay(tmp_path, clock):
                                                                    printer_messages=False)
 
 
+def test_the_relays_intervals_given_reach_the_relay(tmp_path, clock):
+    _app, relay = made(tmp_path, clock, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
+                       PENGUIN_RELAY_HELD_WAIT_S="1.5", PENGUIN_RELAY_STALE_AFTER_S="4")
+    assert relay.made_with["settings"] == relay_fake.RelaySettings(
+        dev=True, held_wait_s=1.5, stale_after_s=4.0)
+
+
 def test_with_the_development_identity_on_and_no_key_a_key_of_32_bytes_is_made_at_start(
         tmp_path, clock):
     app, relay = made(tmp_path, clock)

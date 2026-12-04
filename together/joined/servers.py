@@ -247,6 +247,20 @@ def page_files(folder):
     return folder
 
 
+#: The front server's intervals, shortened for the run so that no test waits on real time
+#: (front/README-details.md, "Secrets and settings"): the gathering of the slice service's lines
+#: (5 s by default), which a stopping slice service waits for; the relay's hold of an idle
+#: connector's sync (55 s); and the page's asks of the printer's status (10 s). The relay counts
+#: an idle connector's syncs (120 a minute) and a user's asks of the status (120 a minute) in a
+#: window of a minute that it opens at the first and does no pacing within, so a fifth of a
+#: second makes about five a second and stays inside each count for the 24 s a test with its own
+#: front server would need to reach it, longer than any test of the run lasts. The relay's 40 s
+#: before a running print is stale is left as it is: it is a threshold, not a wait, which no test
+#: of the run reaches, and shorter it would only make a running print look quiet.
+FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.2",
+                   "PENGUIN_PRINTER_POLL_S": "0.2"}
+
+
 class FrontServer:
     def __init__(self, folder, slice_url, *, wizard_dist=None, env=None):
         self.folder = Path(folder)
@@ -259,7 +273,6 @@ class FrontServer:
         # The relay's secret key, given like the cookie key, so that a restart keeps every
         # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)
-        self.relay_key_previous = None
         self.env = dict(env or {})
         self.port = 0
         self.running = None
@@ -280,10 +293,7 @@ class FrontServer:
             "PENGUIN_DEV_IDENTITY": "1", "PENGUIN_SLICE_URL": self.slice_url,
             "PENGUIN_STATE_DIR": self.state, "PENGUIN_LOG_DIR": self.log_dir,
             "PENGUIN_WIZARD_DIST": self.wizard_dist, "PENGUIN_COOKIE_KEY": self.cookie_key,
-            "PENGUIN_RELAY_SECRET_KEY": self.relay_key,
-            **({"PENGUIN_RELAY_SECRET_KEY_PREVIOUS": self.relay_key_previous}
-               if self.relay_key_previous else {}),
-            **self.env})
+            "PENGUIN_RELAY_SECRET_KEY": self.relay_key, **FRONT_INTERVALS, **self.env})
         self.running = Running(f"front-{self.starts}", argv, cwd=ROOT, env=env,
                                log_path=self.folder / "front.log")
         started = self.running.wait_for_event("start")
@@ -308,24 +318,6 @@ class FrontServer:
 
     def restart(self):
         return self.start()
-
-    def replace_relay_key(self):
-        """For the next start: a new current relay key, the old one kept as the previous,
-        as a replacement of the relay's secret key does (the architecture's "Security")."""
-        self.relay_key_previous, self.relay_key = self.relay_key, secrets.token_hex(32)
-
-    def second_user_cookie(self, user_id="second-user", user_name="Second User"):
-        """A cookie for a second user of the development group, sealed with the cookie key
-        the suite gave this front server, by the front server's own code in its own
-        environment (`joined/seal_cookie.py`): the development identity is one user, and
-        stopping following from the sender only needs another."""
-        import subprocess
-
-        done = subprocess.run([FRONT_PYTHON, "-I", str(Path(__file__).with_name("seal_cookie.py")),
-                               user_id, user_name], input=self.cookie_key, capture_output=True,
-                              text=True, timeout=BACKSTOP_S, env=_clean_environ({}))
-        assert done.returncode == 0, done.stderr
-        return done.stdout.strip()
 
     def gathered(self):
         """Every line in the log folder's files, in the order of their `time`: two files of

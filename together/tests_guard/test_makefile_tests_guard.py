@@ -1,7 +1,8 @@
 """The joined suite's `TESTS` guard (together/Makefile, check-tests): `make -C together test`
 runs only `tests` or paths under `tests/`, so no word of `TESTS` can make pytest collect
 `tests_orca/` and run the real Orca without its lock. Each case is a dry run (`make -n`), which
-prints the commands without running pytest or the wizard's build.
+prints the commands without running pytest or the wizard's build; it starts no server, so it is
+a fast test of the Makefile that `make -C together test-guard` runs before the joined run.
 """
 
 import subprocess
@@ -41,6 +42,9 @@ def test_a_word_outside_tests_is_refused(tests):
 def test_a_path_under_tests_runs(tests):
     run = dry_run(tests)
     assert run.returncode == 0, run.stderr
-    pytest_line = next(line for line in run.stdout.splitlines() if "-m pytest" in line)
+    # The joined run's own line, the one that prints its slowest tests; the guard's line
+    # before it runs this file.
+    pytest_line = next(line for line in run.stdout.splitlines()
+                       if "-m pytest" in line and "--durations" in line)
     for word in tests.split():
         assert pytest_line.split().count(f"{TOGETHER}/{word}") == 1

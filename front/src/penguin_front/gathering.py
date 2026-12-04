@@ -56,7 +56,8 @@ class _NotTheLog(Exception):
 
 
 class Gatherer:
-    def __init__(self, *, clock, slice_client, bucket, follower, log):
+    def __init__(self, *, clock, slice_client, bucket, follower, log, every_s=LOG_GATHER_S):
+        """`every_s`: the seconds between two gatherings (the setting PENGUIN_LOG_GATHER_S)."""
         self._slice = slice_client
         self._bucket = bucket
         self._follower = follower
@@ -70,7 +71,7 @@ class Gatherer:
         self._resumed = False   # the line `slice_log_resumed` written, once for each start
         self._gathered = 0
         self._groups = OrderedDict()
-        self.loop = Every(clock, LOG_GATHER_S, self.gather_once, log, "gather")
+        self.loop = Every(clock, every_s, self.gather_once, log, "gather")
 
     def start(self):
         self.loop.start()

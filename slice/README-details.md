@@ -1250,6 +1250,16 @@ still fail there: with the pinned Orca, `layer_height` `"50"` ends as `slice.orc
 with Orca's own reason in the `detail`. Repeating Orca's checks of one setting against
 another is not part of the table.
 
+The wizard checks what a user types against the same entries, so the two checks are held to
+one set of values: `contracts/examples/settings-at-bounds.json`, written from this
+service's `settings/table.json` by `contracts/scripts/make_settings_bounds.py`, every
+setting at its bounds and just past them with the contract's verdict on each
+([Settings in phase 2](../contracts/plate-configuration.md#settings-in-phase-2)). Tests:
+`tests/test_settings_at_bounds.py` (the file is what the script writes from the table the
+service loads, and `validate_overrides` accepts exactly the values the file says are taken);
+the wizard's suite holds its side to the same file. After `make settings-table`, run the
+script again.
+
 Only the process profile's values are replaced
 (`print_config.write_process_with_overrides`): each value is written as it was sent, and a
 `per_variant` setting's one value once for each variant of the profile's

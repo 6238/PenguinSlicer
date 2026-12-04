@@ -23,7 +23,7 @@ import { endOpening, openWizard } from './opening.js';
 import { createPanel } from './panel/panel.js';
 import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
-import { createPrinterStatus } from './printer.js';
+import { createPrinterStatus, pollSecondsOf } from './printer.js';
 import { createPairing } from './pairing.js';
 import { createPrintCard } from './panel/print-card.js';
 import { createPrinting } from './printing.js';
@@ -129,7 +129,10 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 // Pairing and unpairing in the printer details, and Send with the printer on the Send step.
 // After Send: the user's own delivery job followed on the print card, Cancel sending and Stop
 // following, the last-print note, and the returning page's delivery job.
-const printerStatus = createPrinterStatus({ api, clock: realClock, store });
+const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
+const printerStatus = createPrinterStatus({
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null),
+});
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);

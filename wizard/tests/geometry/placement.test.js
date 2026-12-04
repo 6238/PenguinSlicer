@@ -122,6 +122,29 @@ test('a problem carries what the Layout step\'s messages need: the edges crossed
   assert.deepEqual(off.size.map((v) => +v.toFixed(6)), [40, 20]);
 });
 
+test('three corners nested by hand pass 5.5 mm apart, and the third moved to 4 mm from the second names that pair', () => {
+  // The Layout step's drag of three L-shaped corners, each one's outer corner in the last
+  // one's hollow (the owner's phase 2 review, item 14): their convex outlines overlap, their
+  // shadows are 5.5 mm apart. The slice service's suite answers the same places alike
+  // (slice/tests/test_placement_plates.py, test_three_corners_nested_by_hand_...), beside the
+  // shared plates nested-pass and nested-fail of two corners.
+  const corner = geometryOf(readContractPart('corner.stl'));
+  const at = (points) => ({
+    parts: { p1: { name: 'corner' } },
+    instances: points.map(([x, y]) => ({ ref: 'p1', orientation: '+z', angle: 0, x, y })),
+  });
+  const plate = plateOf(H2S, false);
+  const nested = at([[100, 100], [115.5, 115.5], [131, 131]]);
+  assert.deepEqual(checkPlate(nested, { p1: corner }, plate), []);
+
+  const third = at([[100, 100], [115.5, 115.5], [129.5, 129.5]]);
+  const problems = checkPlate(third, { p1: corner }, plate);
+  assert.deepEqual(problems.map((p) => [p.rule, p.instances]), [['too_close', [1, 2]]]);
+  assert.ok(Math.abs(problems[0].distance - 4) < 1e-6, problems[0].distance);
+  assert.deepEqual(expectedAnswer(problems, instanceLabels(third)),
+    { code: 'slice.placement_too_close', instance: 'corner #2', other_instance: 'corner #3' });
+});
+
 test('each of the four edges of the margin is reached on purpose: on the line passes, a hundredth over fails, naming that edge', () => {
   // A 40 x 20 block on the H2S (340 x 320, a margin of 3): its centre may go from x 23 to 317
   // and from y 13 to 307.

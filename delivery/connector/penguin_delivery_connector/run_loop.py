@@ -309,11 +309,19 @@ class RunLoop:
                  save_token=config_module.save_token, rand=random.random, instance=None,
                  start_record_path=None, stopping=None, pairing_code_path=None,
                  new_code=pairing.generate_pairing_code, held_executor=None, telemetry=None,
-                 exchange_interval=EXCHANGE_INTERVAL):
+                 exchange_interval=EXCHANGE_INTERVAL,
+                 sync_printing_seconds=SYNC_PRINTING_SECONDS,
+                 restart_jitter_seconds=RESTART_JITTER_SECONDS):
         self.config = config
         #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, unless
         #: `run --pairing-offer-seconds` gives another (a setting for the joined suite).
         self.exchange_interval = float(exchange_interval)
+        #: The sync's rhythm while the printer prints (SYNC_PRINTING_SECONDS), and the longest
+        #: wait after a relay that says it is stopping (RESTART_JITTER_SECONDS), unless
+        #: `run --sync-printing-seconds` and `run --restart-jitter-seconds` give others
+        #: (settings for the joined suite, which waits on no real time).
+        self.sync_printing_seconds = float(sync_printing_seconds)
+        self.restart_jitter_seconds = float(restart_jitter_seconds)
         #: Connector telemetry (telemetry.py): the reports this loop notes and sends between
         #: its syncs. None notes nothing, which only a test may choose.
         self.telemetry = telemetry
@@ -706,7 +714,7 @@ class RunLoop:
             # cancel must still reach the connector within a second.
             return state_changed or self._due(self.last_sync_at, SYNC_TAKING_SECONDS)
         if state in _GOING:
-            return state_changed or self._due(self.last_sync_at, SYNC_PRINTING_SECONDS)
+            return state_changed or self._due(self.last_sync_at, self.sync_printing_seconds)
         if self.held_executor is None:
             return state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
         if self.held_in_flight:
@@ -810,7 +818,7 @@ class RunLoop:
             # no); the connector keeps no rule of its own about it.
             store.told(answer.get('printer_messages') is True)
         if answer.get('stopping') is True:
-            wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
+            wait = self.restart_jitter_seconds * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait
             self.log(f"PenguinSlicer is stopping (a new version of it is starting); "
                      f"syncing again in {wait:.0f}s")
