@@ -585,3 +585,28 @@ abilities" and their tests), since they named the two files and described the re
 refusal; T3.15's "Stopping (versions)" item is therefore done, and its guide's "Connector
 versions" is still T3.15's. The contract's Abilities row moved into "Every request", and
 "To be built" keeps one row for the four names still to come, each with its pull request.
+
+**T3.6 (PR-3): `PrinterLink` takes a `wall_clock` beside `on_printer_message`.** The hook is
+called with the wall clock's time, and `PrinterLink` had only a monotonic `clock`; `cmd_run`
+passes it the same `wall` telemetry stamps reports with, and a test a fake. The other way,
+reading `time.time()` inside the wrapper, is the wall-clock read the suite's guard forbids.
+`FakeMqtt` (not `FakeBambuPrinter`, which has no MQTT client of its own) gains `delivers`,
+going through paho's `on_message` as the library sets it, with the library's parse-then-merge.
+
+**T3.7 (PR-3): the mark comes back on the relay client, not in `telemetry()`'s return.**
+`RelayClient.telemetry` still returns `('accepted', accepted_through)`, and keeps the answer's
+`printer_messages_through` in `RelayClient.printer_messages_through` (None for any other
+outcome or a mark that is not an integer), the way `relays_abilities` keeps the last answer's
+abilities; every existing caller and fake of the two-item return stays. The other way, a
+third item, changes every fake and test of telemetry's answer for one number. The store
+lives on `Telemetry.printer_messages` (the run loop reaches it there to hand it the sync's
+word), so `RunLoop` gains no argument. `PrinterMessages.dropped()` gives one reason per call
+and telemetry asks until it gives None, so `memory` and `too_large` are two reports, each
+noted as soon as `due()` is asked. **The fixture is T3.4's:** the connector's table gains
+`printer_messages_dropped` (`warning`, sent before pairing, `count`, `bytes`, `reason`; the
+level and the before-pairing flag are this track's, the contract fixing neither), and until
+the relay track's fixture is joined, `test_the_connectors_table_is_the_fixture_files_table`
+reads the file with that row after `reports_dropped`; at the join the file's row decides,
+and the two must agree on level, flag and place. `delivery/tests/test_telemetry_together.py`'s
+interleaved test is not written here: it runs the real relay, which takes printer messages
+only from T3.4, so it belongs to the join of the two tracks.

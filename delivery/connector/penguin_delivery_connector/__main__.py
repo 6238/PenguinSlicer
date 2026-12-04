@@ -32,6 +32,7 @@ from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as b
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
 from penguin_delivery_connector.printer import PrinterLink, discover
+from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
 from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
@@ -422,12 +423,16 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
         return 2
     _settle_connector_id(config, args.pairing_code, log)
 
+    # Every message the printer sends, held until the relay takes it (printer_messages.py).
+    printer_messages = PrinterMessages(access_code=config.access_code or '')
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          log=log, ports=config.printer_ports(), clock=clock)
+                          log=log, ports=config.printer_ports(), clock=clock,
+                          on_printer_message=printer_messages.arrived, wall_clock=wall)
     relay = RelayClient(config.backend_url, token=config.token or None)
     download_dir = _ensure_download_dir(download_dir)
     telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
                                 download_dir=download_dir)
+    telemetry.printer_messages = printer_messages
     printer.on_connection = telemetry_module.PrinterWatch(
         telemetry, clock, address=config.printer_ip,
         found_by='discovered' if config.printer_name else 'typed', say=log)
