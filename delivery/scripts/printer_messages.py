@@ -2,6 +2,8 @@
 
     python printer_messages.py summary <log folder> [--connector ID] [--from TIME] [--to TIME]
     python printer_messages.py secret <log folder> [--settings <the connector's settings folder>]
+    python printer_messages.py scenario <log folder> --connector ID --from TIME --to TIME
+        --out FILE [--serial SERIAL] [--settings <the connector's settings folder>]
 
 A printer message is a log line with `component` "connector" and `event` "printer_message"
 ([the relay and its caller](../../contracts/relay-caller.md), "The log line of a printer
@@ -21,6 +23,23 @@ in the line's text (a key, a value, a number) or in the decoded bytes of its `ra
 It also lists the printer messages marked `access_code_found` with the key paths whose value
 holds REPLACEMENT.
 
+`scenario` cuts one connector's printer messages from FROM (included) to TO (left out),
+by `connector_time`, into a scenario of the simulated printer
+(`../simulator/scenarios/README.md`): in order, each `boot` and `seq` once, split at the
+connector's `start_sent` report when the stretch holds one (two stop it) into
+`messages_before_start` and `messages_after_start`, each `{"after_s", "message"}` with
+`after_s` the seconds since the message before it (the first after the start: since the
+start). A message that is not JSON is left out and said so. It replaces the printer's
+serial number (`--serial`, or else `printer_serial` in the settings folder's
+`config.toml`) by `{serial}`, each unit's serial and each spool's tag by a made-up one,
+the uploaded file's name (the first print name after the start) by `{subtask}` and
+`{file}`, any other print's name by `{other}`, and every IPv4 address by ADDRESS, as the
+tables UNIT_SERIAL_KEYS, SPOOL_KEYS, PRINT_NAME_KEYS and ADDRESS_NUMBER_KEYS say; it doubles
+literal braces. The access code is read as `secret` reads it; when it is anywhere in the
+stretch, nothing is written and it exits 1 naming the file, line and key path. It prints
+first the messages marked `access_code_found`, and last every key path it replaced and
+every text value it left as it was, for the owner to read before the file is committed.
+
 Exit codes: 0 done, 1 the access code found, 2 the tool could not run (the message says why).
 """
 import argparse
@@ -28,6 +47,7 @@ import base64
 import binascii
 import json
 import os
+import re
 import sys
 import tomllib
 from datetime import datetime, timezone
@@ -71,6 +91,13 @@ def log_files(folder):
 
 def printer_messages(folder):
     """(path, line number, line text, line object) of each printer message, in file order."""
+    for path, number, text, line in all_lines(folder):
+        if line.get('component') == 'connector' and line.get('event') == 'printer_message':
+            yield path, number, text, line
+
+
+def all_lines(folder):
+    """(path, line number, line text, line object) of each line that is a JSON object."""
     for path in log_files(folder):
         with open(path, encoding='utf-8', errors='replace') as fh:
             for number, text in enumerate(fh, start=1):
@@ -78,8 +105,7 @@ def printer_messages(folder):
                     line = json.loads(text)
                 except ValueError:
                     continue
-                if (isinstance(line, dict) and line.get('component') == 'connector'
-                        and line.get('event') == 'printer_message'):
+                if isinstance(line, dict):
                     yield path, number, text, line
 
 
@@ -271,6 +297,233 @@ def secret(folder, code, out):
     return 1 if found else 0
 
 
+# -- scenario: a stretch of one connector's printer messages, as a scenario -----------------
+
+# What is replaced, by key. Tables, so that they are corrected when the printer is seen to
+# say otherwise (the design's "What is not yet seen from the H2S").
+UNIT_SERIAL_KEYS = ('sn',)                  # each unit's serial number
+SPOOL_KEYS = ('tag_uid', 'tray_uuid')       # each spool's tag; all zeros means no tag, kept
+PRINT_NAME_KEYS = ('subtask_name',)         # where a print's name stands as the whole value
+ADDRESS_NUMBER_KEYS = ('ip',)               # an IPv4 address given as a number
+UPLOADED_SUFFIX = '.gcode.3mf'
+ADDRESS = '192.0.2.1'
+# 192.0.2.1 as a number, low byte first, as the H2S is believed to write its own address.
+ADDRESS_NUMBER = int.from_bytes(bytes([192, 0, 2, 1]), 'little')
+IPV4 = re.compile(r'(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}'
+                  r'(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.])')
+SERIAL_FIELD = 'printer_serial'
+
+
+def walk(value, prefix=''):
+    """(key path, key, leaf) of every leaf, and (key path, key, None) of every key; a list
+    adds `[]` to its key."""
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            path = f'{prefix}.{key}' if prefix else str(key)
+            yield path, str(key), None
+            yield from walk(inner, path)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from walk(inner, prefix + '[]')
+    else:
+        yield prefix, None, value
+
+
+def code_paths(line, code):
+    """The key path of every key or value of a log line that holds the code, `raw_base64`
+    decoded first."""
+    found = []
+    for path, key, leaf in walk(line):
+        if (key is not None and code in key) or (key is None and code in str(leaf)):
+            found.append(path)
+    raw = line.get('raw_base64')
+    if isinstance(raw, str) and 'raw_base64' not in found:
+        try:
+            if code.encode('utf-8') in base64.b64decode(raw, validate=False):
+                found.append('raw_base64')
+        except (binascii.Error, ValueError):
+            pass
+    return found
+
+
+def settings_value(settings, name):
+    """A text value of the connector's settings file, or ''."""
+    if settings is None:
+        return ''
+    try:
+        with open(os.path.join(settings, SETTINGS_FILE), 'rb') as fh:
+            value = tomllib.load(fh).get(name, '')
+    except (OSError, tomllib.TOMLDecodeError):
+        return ''
+    return value if isinstance(value, str) else ''
+
+
+class Cleaner:
+    """Replaces what names the printer, its units and spools, its prints and its network
+    in one message, and notes each key path replaced and each text value left."""
+
+    def __init__(self, serial, uploaded, others):
+        self.serial = serial
+        self.made_up = {}                   # (kind, real value) -> its number
+        self.replaced, self.left = set(), {}
+        needles = {serial: '{serial}'}
+        for name in others:
+            needles[name + UPLOADED_SUFFIX] = '{other}' + UPLOADED_SUFFIX
+            needles[name] = '{other}'
+        if uploaded:
+            needles[uploaded + UPLOADED_SUFFIX] = '{file}'
+            needles[uploaded] = '{subtask}'
+        self.needles = {braced(real): placeholder for real, placeholder in needles.items()}
+        self.pattern = re.compile('|'.join(
+            re.escape(real) for real in sorted(self.needles, key=len, reverse=True)))
+
+    def made(self, kind, value):
+        number = self.made_up.setdefault((kind, value), sum(
+            1 for each in self.made_up if each[0] == kind) + 1)
+        if kind == 'sn':
+            return f'SIMUNIT{number:08d}'
+        return f'{number:0{max(len(value), 4)}X}'     # a tag of the same length, not zeros
+
+    def clean(self, value, path='', key=None):
+        if isinstance(value, dict):
+            return {name: self.clean(inner, f'{path}.{name}' if path else str(name), name)
+                    for name, inner in value.items()}
+        if isinstance(value, list):
+            return [self.clean(inner, path + '[]', key) for inner in value]
+        if key in ADDRESS_NUMBER_KEYS and isinstance(value, int) \
+                and not isinstance(value, bool):
+            self.replaced.add(path)
+            return ADDRESS_NUMBER
+        if not isinstance(value, str):
+            return value
+        escaped = braced(value)
+        if value and key in UNIT_SERIAL_KEYS and value != self.serial:
+            cleaned = self.made('sn', value)
+        elif value.strip('0') and key in SPOOL_KEYS:
+            cleaned = self.made(key, value)
+        else:
+            cleaned = self.pattern.sub(lambda found: self.needles[found.group(0)], escaped)
+            cleaned = IPV4.sub(ADDRESS, cleaned)
+        if cleaned == escaped:
+            self.left.setdefault(path, [])
+            if value not in self.left[path]:
+                self.left[path].append(value)
+        else:
+            self.replaced.add(path)
+        return cleaned
+
+
+def braced(text):
+    return text.replace('{', '{{').replace('}', '}}')
+
+
+def connector_lines(folder, connector, start, end):
+    """This connector's printer messages in the stretch, in order and each once, and its
+    `start_sent` reports there."""
+    messages, starts, seen = [], [], set()
+    for path, number, _, line in all_lines(folder):
+        if line.get('component') != 'connector' or line.get('connector') != connector:
+            continue
+        when = parse_time(line.get('connector_time'))
+        if when is None or when < start or when >= end:
+            continue
+        if line.get('event') == 'start_sent':
+            starts.append(when)
+        elif line.get('event') == 'printer_message':
+            mark = (line.get('boot'), line.get('seq'))
+            if mark in seen:
+                continue                    # written twice across a restart
+            seen.add(mark)
+            seq = line.get('seq')
+            messages.append((when, seq if isinstance(seq, int) else 0, path, number, line))
+    messages.sort(key=lambda each: each[:2])
+    return messages, starts
+
+
+def timed(entries, since):
+    """`{"after_s", "message"}` of each, `after_s` the seconds since the one before (the
+    first: since `since`, or 0)."""
+    listed, last = [], since
+    for when, message in entries:
+        after = 0 if last is None else max(0.0, (when - last).total_seconds())
+        listed.append({'after_s': round(after, 3) if after % 1 else int(after),
+                       'message': message})
+        last = when
+    return listed
+
+
+def scenario(folder, connector, start, end, out_path, code, serial, out):
+    messages, starts = connector_lines(folder, connector, start, end)
+    marked = [(f'{path}:{number}',
+               [where for where, value in key_paths(line.get('message'))
+                if isinstance(value, str) and REPLACEMENT in value])
+              for _, _, path, number, line in messages if line.get('access_code_found') is True]
+    out.write(f'{plural(len(marked), "printer message")} '
+              f'{"carries" if len(marked) == 1 else "carry"} access_code_found\n')
+    for where, paths in marked:
+        out.write(f'  {where}: {", ".join(paths) or "no key path holds " + REPLACEMENT}\n')
+    found = [(f'{path}:{number}', code_paths(line, code))
+             for _, _, path, number, line in messages]
+    found = [(where, paths) for where, paths in found if paths]
+    for where, paths in found:
+        out.write(f'{where}: the access code is in {", ".join(paths)}; nothing written\n')
+    if found:
+        return 1
+    if not messages:
+        raise Stop(f'no printer messages of connector {connector} from {stamp(start)} '
+                   f'to {stamp(end)}')
+    if len(starts) > 1:
+        raise Stop(f'the stretch holds {len(starts)} start_sent reports of connector '
+                   f'{connector}; cut a stretch with one start')
+    split = starts[0] if starts else None
+    kept, left_out = [], []
+    for when, seq, _, _, line in messages:
+        if isinstance(line.get('message'), dict):
+            kept.append((when, line['message']))
+        else:
+            left_out.append(f'boot {line.get("boot")} seq {seq}')
+    before = [(when, message) for when, message in kept if split is None or when < split]
+    after = [(when, message) for when, message in kept if split is not None and when >= split]
+    uploaded = next((value for _, message in after for path, _, value in walk(message)
+                     if path.rsplit('.', 1)[-1] in PRINT_NAME_KEYS
+                     and isinstance(value, str) and value), None)
+    others = {value for _, message in kept for path, _, value in walk(message)
+              if path.rsplit('.', 1)[-1] in PRINT_NAME_KEYS and isinstance(value, str)
+              and value and value != uploaded}
+    cleaner = Cleaner(serial, uploaded, others)
+    written = {
+        'description': f'Cut from the log: connector {connector}, {stamp(start)} to '
+                       f'{stamp(end)}, by `make scenario-from-log`.',
+        'source': 'from the log',
+        'idle': {},
+        'messages_before_start': timed(
+            [(when, cleaner.clean(message)) for when, message in before], None),
+        'messages_after_start': timed(
+            [(when, cleaner.clean(message)) for when, message in after], split),
+    }
+    text = json.dumps(written, indent=1, ensure_ascii=False) + '\n'
+    if serial in text:
+        raise Stop('the printer\'s serial number is still in the scenario (as a key); '
+                   'nothing written')
+    try:
+        with open(out_path, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+    except OSError as error:
+        raise Stop(f'{out_path} cannot be written ({type(error).__name__})') from None
+    out.write(f'wrote {out_path}: {plural(len(before), "message")} before the start, '
+              f'{len(after)} after\n')
+    for each in left_out:
+        out.write(f'left out, not JSON: {each}\n')
+    out.write('replaced:\n')
+    for path in sorted(cleaner.replaced):
+        out.write(f'  {path}\n')
+    out.write('left as it was:\n')
+    for path in sorted(cleaner.left):
+        for value in cleaner.left[path]:
+            out.write(f'  {path}: {json.dumps(value, ensure_ascii=False)}\n')
+    return 0
+
+
 def main(argv=None, *, environ=None, out=None, err=None):
     environ = os.environ if environ is None else environ
     out = sys.stdout if out is None else out
@@ -285,8 +538,29 @@ def main(argv=None, *, environ=None, out=None, err=None):
     second = commands.add_parser('secret')
     second.add_argument('folder')
     second.add_argument('--settings')
+    third = commands.add_parser('scenario')
+    third.add_argument('folder')
+    third.add_argument('--connector', required=True)
+    third.add_argument('--from', dest='start', required=True)
+    third.add_argument('--to', dest='end', required=True)
+    third.add_argument('--out', required=True)
+    third.add_argument('--serial')
+    third.add_argument('--settings')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'scenario':
+            start, end = parse_time(args.start), parse_time(args.end)
+            for text, when in ((args.start, start), (args.end, end)):
+                if when is None:
+                    raise Stop(f'{text!r} is not a time (write it as 2026-11-28T18:00:00Z)')
+            code = access_code(environ, args.settings)
+            serial = args.serial or settings_value(args.settings, SERIAL_FIELD)
+            if not serial:
+                raise Stop('the printer\'s serial number is not known: give it (SERIAL=), or '
+                           f'the connector\'s settings folder (SETTINGS=), whose '
+                           f'{SETTINGS_FILE} holds it as {SERIAL_FIELD}')
+            return scenario(args.folder, args.connector, start, end, args.out, code, serial,
+                            out)
         if args.command == 'summary':
             start, end = (None if text is None else parse_time(text)
                           for text in (args.start, args.end))

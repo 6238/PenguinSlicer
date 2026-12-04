@@ -19,10 +19,15 @@
 #   make printer-messages-secret LOG=<folder> [SETTINGS=<the connector's settings folder>]
 #                        exits 1 if the access code (PENGUIN_PRINTER_ACCESS_CODE, or else the
 #                        settings' config.toml) is in any printer message; never prints it
+#   make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file>
+#                        [SETTINGS=<the connector's settings folder>] [SERIAL=<the printer's serial>]
+#                        a stretch of one connector's printer messages as a scenario of the
+#                        simulated printer, serials, names and addresses replaced; read what
+#                        it prints before the file is committed
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together connector-tarball \
-        hardware-smoke printer-messages printer-messages-secret
+        hardware-smoke printer-messages printer-messages-secret scenario-from-log
 
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties"
@@ -100,3 +105,7 @@ printer-messages:
 printer-messages-secret:
 	@test -n "$(LOG)" || { echo "usage: make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]"; exit 2; }
 	$(UV) python scripts/printer_messages.py secret "$(LOG)" $(if $(SETTINGS),--settings "$(SETTINGS)")
+
+scenario-from-log:
+	@test -n "$(LOG)" -a -n "$(CONNECTOR)" -a -n "$(FROM)" -a -n "$(TO)" -a -n "$(OUT)" || { echo "usage: make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SETTINGS=<folder>] [SERIAL=<serial>]"; exit 2; }
+	$(UV) python scripts/printer_messages.py scenario "$(LOG)" --connector "$(CONNECTOR)" --from "$(FROM)" --to "$(TO)" --out "$(OUT)" $(if $(SETTINGS),--settings "$(SETTINGS)") $(if $(SERIAL),--serial "$(SERIAL)")

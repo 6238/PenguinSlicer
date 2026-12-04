@@ -784,3 +784,21 @@ instead of an uncaught `ValueError`, and a refusal of `/connector.py` writes
 quotes, which breaks a template whose placeholder is already quoted; reading the placeholder
 from the relay package, a name the contract does not fix; or routing the two paths outside
 the web framework, as the relay's are, which would keep them out of the contract's table.
+
+**T7.2 (PR-7): where the cut takes what the log does not hold.** The printer's serial
+number is in no log line, so `scenario-from-log` takes it from `SERIAL=` or else from
+`printer_serial` in the connector's settings file, and stops naming both when neither is
+given. `after_s` is the seconds since the message before it in the same list (the first
+after the start: since `start_sent`), which is what a player that waits before each
+message needs. The uploaded file is the first `subtask_name` after the start; every other
+print's name, and every name in a stretch with no start, is `{other}`. Two `start_sent`
+reports in the stretch stop it. A message that is not JSON cannot be a scenario's message,
+so it is left out and said so (its bytes are still searched for the access code). The H2S
+is believed to give its address as a number under `ip`, low byte first, so that key is
+replaced by 192.0.2.1 written the same way; dotted text with a leading zero, such as a
+firmware version, is not an address. Each of these is a table at the top of the script.
+The written scenario carries `"idle": {}`, since today's simulator requires the key. The
+test that it loads and plays builds the simulated printer without starting it and plays
+each message through its own `_fill` and `publish_message`, as T7.1's form says, since
+T7.1's player is built in another tree. The other ways: an invented variable for the
+serial; `after_s` counted from the list's start; failing on a message that is not JSON.

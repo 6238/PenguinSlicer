@@ -760,7 +760,7 @@ read first, every key path whose value it replaced and every text value it left 
 at `start_sent`; a stretch with no start is all `messages_before_start`; the access code
 anywhere fails it; an address is replaced; the output loads and plays in the simulator.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T7.3 Documents
 
