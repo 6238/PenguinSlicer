@@ -403,8 +403,12 @@ Everything in this section is not code yet.
   [the progress report](../contracts/progress-report.md#to-be-built-printer-delivery-after-the-first-prints),
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
-  - PR-4, `connector.py` and the connector's code served by the front server, any address,
-    an offer every six seconds and the page asking every second;
+  - PR-4, `connector.py` and the connector's code served by the front server, and the page
+    asking every second. Of it, printer delivery's parts built so far are in the body, under
+    [Running the connector](#running-the-connector): any address with no redirect followed,
+    the entry `connector.py` calls with the commands in each system's form, the connector's
+    code packed as one wheel, and an offer every six seconds with no option; the template
+    `connector.py` itself is not built, so the front server cannot yet pack the real folder;
   - PR-5, the connection check;
   - PR-6, the connector's screen while it runs;
   - PR-7, from the log to a test;
@@ -458,12 +462,13 @@ On the connector's computer (Windows, macOS or Linux, on the printer's network):
    `python -m pip install "https://github.com/6238/PenguinSlicer/archive/refs/heads/main.zip#subdirectory=delivery/connector"`
    (tried on Linux into a fresh Python 3.12 environment on Wed 2026-12-02; untried on
    Windows); adding `--force-reinstall` brings an installed connector up to date. Otherwise
-   download the repository, or `make -C delivery connector-tarball` and copy
-   `dist/penguinslicer-connector.tar.gz` across and unpack it, then
-   `python -m pip install ./penguinslicer-connector` (or `./delivery/connector`). Each also
-   installs the command `penguinslicer-connector`.
-3. Pair, then run, with the same commands everywhere. `pair` needs PenguinSlicer's
-   address the first time, the one the group opens PenguinSlicer at; there is no default:
+   download the repository and `python -m pip install ./delivery/connector`. The package
+   installs no command of its own: `connector.py` is how a person will start it (PR-4,
+   [To be built](#to-be-built)).
+3. Pair, then run, with the same commands everywhere. Started this way, by `python -m`,
+   `pair` needs PenguinSlicer's address the first time (`--backend`, an option no sentence
+   of the connector names, since `connector.py` gives the address itself), the one the
+   group opens PenguinSlicer at; there is no default:
 
    ```
    python -m penguin_delivery_connector pair --backend https://penguinslicer.popcornpenguins.com
@@ -473,12 +478,77 @@ On the connector's computer (Windows, macOS or Linux, on the printer's network):
    python -m penguin_delivery_connector pair --fresh   # pair the printer connector again
    ```
 
+**Any address.** An address of PenguinSlicer is `http` or `https`, a host of letters,
+digits, dots and hyphens or a bracketed IPv6 literal, an optional port, and nothing else: no
+path, since PenguinSlicer is served at the root of its address (`config.check_backend_url`,
+which takes no option; a trailing `/` is dropped). `http://` is taken as readily as `https://`,
+with no option and no warning. The settings no longer hold `dev`: a file that still does is
+read without error, and the next write drops the key. Every request is made with
+`allow_redirects=False`: an answer of `300` to `399` is `RelayRedirected`, a `RelayError` of its
+own whose line names the method and the route (a download's as `/printer/download/<token>`)
+and never the place it pointed to, so the token and a download's secret are never asked of
+another host (`test_connector_relay_client.py`, `TestRedirects`).
+
+**Started from `connector.py`.** `connector.py` calls `entry.run(address=, script=, home=,
+fetched=, fetch_error=, argv=)`, the call frozen by the contract
+([the connector and the relay](../contracts/connector-relay.md#to-be-built-printer-delivery-after-the-first-prints)).
+Before anything else it imports every module of the package and `bambulabs_api`
+(`entry.MODULES`, held equal to the package's files by a test), so that a `pair` or a `status`
+that reinstalls the package beside a running `run` changes no code `run` goes on to use; no
+module of the package imports inside a function (`test_connector_entry.py` scans their syntax
+trees and finds a planted one). It sets the screen's streams to `errors="backslashreplace"`,
+so a printer's name outside the console's code page is written escaped and never stops a line,
+and calls `__main__.main(argv, address=, home=, commands=, fetch=)`. `pair` writes the address
+the entry gives and asks for none; `run` with settings paired to another address (compared
+but for a trailing `/` and case, `config.same_address`) says so, names `pair --fresh` and
+exits `2` before anything is opened; `pair --fresh` offers the former token only to the
+address it was given by. A settings folder that cannot be made or written is a sentence
+("the settings folder … cannot be made or written to …. Put connector.py in a folder you can
+write to, and start it from there."), never a traceback, from `pair` and from `run`.
+`connector_started` carries `fetched`, `fetch_error` and `code_of`
+([Connector telemetry](#connector-telemetry)).
+
+**The commands in each system's form** (`commands.Commands(script, platform, executable)`,
+`.pair`, `.run`, `.status`, `.say(*words)`), from the file's own name as saved: on Windows
+`uv run connector.py pair`, and `uv run "connector (1).py" pair` for a name of anything but
+letters, digits, dots, hyphens and underscores (double quotes, which `cmd.exe` and PowerShell
+both take); elsewhere `./connector.py pair` and `./'connector (1).py' pair` when the file has
+its execute bit, and `uv run connector.py pair` and `uv run 'connector (1).py' pair` when it
+has not, as a browser saves it. A name holding `"`, `'`, `$`, a backquote, `%` or a character
+that is not printable is not printed: the command names `connector.py`, followed by "(rename
+this file to connector.py first)". Every sentence that names a command takes it from here;
+started by `python -m`, it is the form every system takes, `uv run connector.py pair`
+(`commands.DEFAULT`). No sentence names `python -m` or `--backend`, and `--help` shows neither
+`--backend`, `--home` nor `--config`, which stay for the suites. The package installs no
+command of its own.
+
+**The connector's code as one wheel** (the relay's `connector_files.py`, which the front
+server calls at its start): `pack_connector(folder)` gives `ConnectorFiles(script_template,
+wheel_name, wheel, code_of)` from `delivery/connector/`, or raises `ConnectorUnusable` naming
+the folder and what is wrong (no package, no `__init__.py`, no `pyproject.toml` or one that
+cannot be read or names another version than 1.1.0, no `connector.py`, one that is not UTF-8
+or holds no `ADDRESS_PLACEHOLDER`, `__PENGUINSLICER_ADDRESS__`). The wheel,
+`WHEEL_NAME` = `penguin_delivery_connector-1.1.0-py3-none-any.whl`, is written with
+`zipfile`: every `.py` of the package in sorted order, `penguin_delivery_connector/_code_of.py`
+(`CODE_OF = "<code_of>"`, written by the packing and in no folder; one left in the folder is
+replaced), then `penguin_delivery_connector-1.1.0.dist-info/` with `METADATA`
+(`Metadata-Version: 2.1`, the name, the version, `Requires-Python` and one `Requires-Dist`
+for each pin of `pyproject.toml`, in its order), `WHEEL` (`py3-none-any`, purelib) and
+`RECORD` (the SHA-256 and size of each file, last). Every entry carries the time
+1980-01-01 00:00, so two packings of one folder are the same bytes. No tests, no caches and
+not `connector.py`. `code_of` is the first twelve hexadecimal digits of the SHA-256 over the
+package's files in sorted order, each name and its bytes with their lengths: the template and
+the tests change it not. The package's version is 1.1.0 for good
+(`test_connector_package.py`, `test_the_versions_agree`); run from the checkout, which holds
+no `_code_of.py`, `CODE_OF` is `None` and `connector_started` carries no `code_of`
+(`relay/tests/test_relay_connector_files.py`).
+
 The connector calls itself "the printer connector" on its screen and in its `--help`
 ("The printer connector, version X" at the head of `status`, "The printer connector,
 version X, is running for PenguinSlicer at ..." when `run` starts), and is named after
 PenguinSlicer in its `User-Agent`
 (`penguinslicer-connector/<version>`; the relay still reads a connector of the first attempt's
-`penguincam-printer/<version>`) and in its archive. Its version decides nothing (abilities
+`penguincam-printer/<version>`). Its version decides nothing (abilities
 do). Every request it sends, the fetch of a sliced file and telemetry included, lists its
 abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `printer_messages`, written by
 `abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
@@ -572,7 +642,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    uv run python -m penguin_delivery_connector run --home /tmp/pd-home
    ```
 
-   It shows the pairing code and offers it to the relay every 30 s
+   It shows the pairing code and offers it to the relay every 6 s
    (`EXCHANGE_INTERVAL`); the relay's lines show each offer answered `404` until the code
    is typed. **Type the code**, in the fourth terminal, as the printer details would:
 
@@ -580,7 +650,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    curl -s -X POST -H 'Content-Type: application/json' -d '{"code": "B6MQ-DN77"}' http://127.0.0.1:8787/api/printer/pairing
    ```
 
-   The answer is `201` with the printer object (`"pairing": "complete"`). Within 30 s the
+   The answer is `201` with the printer object (`"pairing": "complete"`). Within 6 s the
    connector's next offer collects its token: it says `paired with PenguinSlicer`, then that it
    is idle, and from then on keeps one held sync out, answered by the relay after 55 s
    (`held_wait_s`) when nothing happens. `curl -s http://127.0.0.1:8787/api/printer`
@@ -645,7 +715,7 @@ Ctrl-C stops each program. `make together` runs the same chain in one process, w
 stand-in printer instead of the simulated one, and checks it end to end, on a clock twenty
 times faster than real time (`--speed`): the page types the connector's code (again every 7 s,
 `RETYPE_SECONDS`, until the connector's first offer is in, within the ten wrong codes a
-minute), the connector collects its token at its next offer 30 s on, the page sends the
+minute), the connector collects its token at its next offer 6 s on, the page sends the
 sample, follows the delivery job once a second (`POLL_SECONDS`) to `printing`, ends the
 stand-in's print and follows it to `done`. It prints `PASS` when the stand-in printer
 received the very bytes, started them once and the delivery job ended `done`. Each line it
@@ -1128,7 +1198,7 @@ asks for the measurements that set them. Every other time limit of printer deliv
 | `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping |
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 30 s | How often the connector asks to trade its pairing code for a token; `run --pairing-offer-seconds SECONDS` (at least 1) replaces it for one run, a setting for tests on one machine (the joined suite gives 6 s), the default unchanged |
+| `EXCHANGE_INTERVAL` | `run_loop.py` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; no option changes it, and a `429` is waited out for its `Retry-After` |
 | `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale |
@@ -1813,7 +1883,10 @@ once. Pairing needs the code on the connector's screen.
    at each round, so that a code `pair` writes while `run` is running is taken up at once,
    and shows the code on its screen. It offers `POST /printer/connector/pair`
    `{"code", "connector", "printer_name", "printer_model"}` (each of the last two left out
-   when unknown, at most 64 characters) every thirty seconds (`EXCHANGE_INTERVAL`). Fifteen
+   when unknown, at most 64 characters) every six seconds (`EXCHANGE_INTERVAL`), so one
+   unpaired connector uses the whole of its address's ten offers a minute and a second one
+   behind the same address waits its `Retry-After`; once it has its token it syncs at its next
+   pass, within a second (`TICK_SECONDS`). Fifteen
    minutes after its first offer of a code (`PAIRING_CODE_SECONDS`, on the monotonic
    clock), a connector still unpaired makes a new code, writes it to the file, and shows it
    with the words that the old one ran out. A connector with neither a token nor a code
@@ -1898,7 +1971,7 @@ was not a wrong code, so that typings in flight together cannot pass the limit. 
 of a pairing code is the one request with neither a user nor a connector: it is limited to
 sixty a minute for the whole relay and ten a minute for the address it came from ([The connector's requests to the contract's Relay](#the-connectors-requests-to-the-contracts-relay)).
 Every refused offer is `404 {"error": "not paired"}`. Six addresses offering without
-pause, or thirty unpaired connectors at their own thirty seconds, use up the whole relay's
+pause, or six unpaired connectors at their own six seconds, use up the whole relay's
 sixty: pairing then waits until the minute has passed, for everybody. That is accepted in
 phase 5 ([The rate limits](README.md#the-rate-limits)).
 
@@ -3052,7 +3125,7 @@ otherwise; a field of the wrong kind is dropped.
 
 | Event | Level | When | Fields | Before pairing |
 |---|---|---|---|---|
-| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model` | yes |
+| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model`, `fetched` (bool: whether this start's fetch of the code succeeded), `fetch_error` (the last lines of `uv`'s error when it did not, at most 400 characters, `MAX_FETCH_ERROR_CHARS`, cleaned as every text is), `code_of` (the twelve hexadecimal digits of the wheel's `CODE_OF`); the last three only when started from `connector.py` (`entry.run`), and `code_of` only from the wheel | yes |
 | `connector_stopping` | info | The process stops on purpose | `why` (`keyboard`, `signal`, `unpaired`, `error`), `ran_s` | yes |
 | `connector_unpaired` | warning | A request is answered that the connector is unpaired (once) | | yes |
 | `pairing_offered` | info | The first offer of a new pairing code (never the code) | `code_valid_s` | yes |

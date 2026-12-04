@@ -765,3 +765,47 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T4.1 (PR-4): a redirect is a `RelayError` of its own, backed off from like any other
+failure; the address's scheme is read in any case.** `RelayRedirected` is a plain failure:
+the loop waits and asks again, since a redirect may be a proxy's passing state as readily as
+a wrong address, and its line says to check PenguinSlicer's address. The other way, a final
+refusal that stops the connector, would end a connector for good on one misconfigured
+answer. `HTTPS://` is the same scheme as `https://` (URL schemes have no case), so the strict
+form takes either; the other way refuses an address a person may paste.
+
+**T4.3 (PR-4): any name of other characters than letters, digits, dots, hyphens and
+underscores is quoted, not only one with a space or a parenthesis.** Quoting is harmless where
+it is not needed and covers `&`, `;` or a letter outside ASCII, which a shell would otherwise
+read; the five characters no quoting carries, and anything not printable, still give
+`connector.py` and "(rename this file to connector.py first)". The other way, quoting only
+the two the plan names, leaves `connector&1.py` broken in `cmd.exe`. The entry passes the
+address, the home, the commands and the fetch to `__main__.main` as keyword arguments, and
+the tests pass the clock, the sleep and the screen the same way (`**given`), since the
+fast suite may read no real clock. `pair --fresh` offers its former token only when the
+settings' address is the one it is given, so that a token is never pointed at another
+server, which the plan's rule 41 asks of `run` but `--fresh` would have broken.
+`connector_started`'s three new fields are added on the relay's side of telemetry's table
+too (`relay/penguin_delivery_relay/telemetry.py`, and the shared fixture `events.json`), since
+a field the relay's table lacks is counted unknown and dropped, and the fields are there to
+reach the log; the other way leaves them to a later pull request with nothing kept meanwhile.
+Under `python -m` none of the three is sent (no fetch happened; no wheel was packed). Moving
+`printer.py`'s `import bambulabs_api` to the top, as the plan asks, replaced the test that held
+it inside a function (it now holds it at the top); every machine that runs the connector has
+the library, since it is a pin.
+
+**T4.4 (PR-4): `code_of` hashes each name and its bytes with their lengths, and the wheel's
+`dist-info` comes last.** Lengths keep two different sets of files from hashing alike by a
+name running into the bytes. The `dist-info` after the package, `RECORD` last, is the order
+the wheel format recommends, and plain sorting would put it first (`-` sorts before `/`).
+A `pyproject.toml` naming another version than 1.1.0 is `ConnectorUnusable` rather than a
+wheel whose file name would lie; the other way hands out a wheel `uv` refuses.
+
+**T4.7 (PR-4): `RunLoop` keeps its `exchange_interval` argument for the loop's own tests;
+only `run`'s option went.** The joined test of a code typed across a restart holds the
+connector up (`hold_up`, `let_go`) instead of relying on thirty seconds between offers. The
+story of one connector in telemetry (`tests/test_telemetry_together.py`) lets telemetry's
+second request go before the code is typed, since at six seconds the token now comes before
+it and the story's point, two refused connections reported before pairing, would otherwise
+no longer be what it shows; the other way, asserting them verified, changes what the test is
+about.
