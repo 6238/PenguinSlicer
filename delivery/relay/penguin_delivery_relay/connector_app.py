@@ -25,6 +25,7 @@ connector tries again after its wait. Every answer lists the relay's abilities i
 connector's own; no connector is refused for its version or its abilities.
 """
 
+import json
 import math
 
 from flask import Flask, Response, g, jsonify, request
@@ -39,8 +40,9 @@ from .limits import Limit
 from .relay import bounded_snapshot
 from .service import trace_text, version_from_agent
 
-#: The largest request body the relay reads (as built).
-MAX_REQUEST_BYTES = 64 * 1024
+#: The largest request body the relay reads on every route but telemetry, which reads its
+#: own limits (telemetry.py).
+MAX_REQUEST_BYTES = 65_536
 #: The most characters of a failure code a connector's acknowledgement may carry.
 MAX_CODE_CHARS = 80
 
@@ -149,7 +151,10 @@ def make_connector_app(relay):
 
     @app.before_request
     def refuse_a_large_body():
-        """A body over the limit is refused before anything else is looked at."""
+        """A body over the limit is refused before anything else is looked at. Telemetry
+        decides its own limit from its token before it reads its body."""
+        if request.endpoint == 'telemetry':
+            return None
         if (request.content_length or 0) > MAX_REQUEST_BYTES:
             return too_large(None)
         return None
@@ -333,22 +338,31 @@ def make_connector_app(relay):
     @app.route('/printer/connector/telemetry', methods=['POST'])
     def telemetry():
         """Connector telemetry (telemetry.py): a token is optional, and when there is one it
-        must verify, name the body's connector and be the paired connector's."""
-        data = request.get_data(cache=True)
-        if len(data) > tm.MAX_BODY_BYTES:
+        must verify, name the body's connector and be the paired connector's. The token is
+        read first: it decides how much of the body is read (telemetry.py's two limits); a
+        body stated over the limit is refused unread, and one of no stated length is read to
+        one byte past it at most."""
+        token = bearer()
+        identity = relay.read_token_and_key(token) if token else None
+        limit = tm.MAX_PROVEN_BODY_BYTES if identity is not None else tm.MAX_BODY_BYTES
+        stated = request.content_length
+        if stated is not None and stated > limit:
+            line('telemetry', 400, code='too_large', bytes=stated)
+            return jsonify({'error': 'request too large'}), 400
+        request.max_content_length = limit + 1
+        data = request.stream.read(limit + 1)
+        if len(data) > limit:
             line('telemetry', 400, code='too_large', bytes=len(data))
             return jsonify({'error': 'request too large'}), 400
         try:
-            parsed = request.get_json(silent=True)
-        except RecursionError:
-            parsed = None                   # JSON nested deeper than the parser goes
+            parsed = json.loads(data) if request.is_json else None
+        except (ValueError, RecursionError):
+            parsed = None                   # not JSON, or nested deeper than the parser goes
         try:
-            connector, boot, head, reports = tm.parse(parsed)
+            connector, boot, head, reports, printer_messages = tm.parse(parsed)
         except tm.BadRequest as error:
             line('telemetry', 400, code='bad_request', error=str(error))
             return jsonify({'error': str(error)}), 400
-        token = bearer()
-        identity = relay.read_token_and_key(token) if token else None
         named = identity is not None and identity[0] == connector
         group = identity[1] if named else None
         retry = relay.telemetry.limited(named, connector, address(), group=group)
@@ -375,11 +389,17 @@ def make_connector_app(relay):
                 line('telemetry', 403, connector=connector, group=group, code='unpaired')
                 return jsonify({'error': 'unpaired'}), 403
             relay.heard((group, connector), request.headers.get('User-Agent'), theirs())
-        through = relay.telemetry.take(connector=connector, boot=boot, head=head, reports=reports,
-                                       group=group, address=address())
+        through, printed = relay.telemetry.take(
+            connector=connector, boot=boot, head=head, reports=reports, group=group,
+            address=address(), printer_messages=printer_messages)
         line('telemetry', 200, connector=connector, group=group, verified=named,
-             reports=len(reports), accepted_through=through)
-        return jsonify({'accepted_through': through})
+             reports=len(reports), accepted_through=through,
+             printer_messages=None if printer_messages is None else len(printer_messages),
+             printer_messages_through=printed)
+        answer = {'accepted_through': through}
+        if printed is not None:
+            answer['printer_messages_through'] = printed
+        return jsonify(answer)
 
     @app.route('/printer/connector/ping')
     def ping():

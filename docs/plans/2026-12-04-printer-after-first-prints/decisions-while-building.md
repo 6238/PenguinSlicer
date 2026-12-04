@@ -585,3 +585,23 @@ abilities" and their tests), since they named the two files and described the re
 refusal; T3.15's "Stopping (versions)" item is therefore done, and its guide's "Connector
 versions" is still T3.15's. The contract's Abilities row moved into "Every request", and
 "To be built" keeps one row for the four names still to come, each with its pull request.
+
+**T3.4 (PR-3): an entry's size is its compact JSON in UTF-8, and an entry over 262,144 bytes
+is a `400`.** The relay measures each printer message (and the `reports` part, and the
+bytes toward the day's ceiling) as `json.dumps(entry, separators=(',', ':'),
+ensure_ascii=False)` in UTF-8, the smallest of the usual ways to serialise it, so an entry
+the connector measured within the limit by any of them is never refused here and no
+request is refused for ever. The other way was to drop an oversize entry and move the
+mark, which would hide a broken connector.
+
+**T3.4 (PR-3): the day's ceiling says itself as the reports' does.** Printer messages past
+`telemetry_printer_message_day_bytes` are counted under the scope `printer_messages` and
+written in the one `telemetry_day_full` line (`connector`, `scope`, `count`, `day`) when the
+UTC day is out, like the reports' day; the other way was a line at the first drop, the same
+day, with a count not yet known. `printer_messages_through` is in the answer only when the
+request carried the list, so a connector without the ability is answered as today.
+`RelaySettings.printer_messages` (T3.5's) was added here, because T3.4's test of the setting
+off needs it; T3.5 adds the sync answer and the front server's setting. The fixture's new
+row `printer_messages_dropped` stands right after `reports_dropped` (level `warning`, sent
+before pairing too, since a connector not yet paired holds and may drop): T3.7's table must
+put it there.

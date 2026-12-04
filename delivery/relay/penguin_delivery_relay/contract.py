@@ -131,6 +131,13 @@ class RelaySettings:
     telemetry_requests_per_minute: int = 12
     telemetry_reports_per_minute: int = 60
     telemetry_reports_per_day: int = 5000
+    #: The bytes of printer messages one paired connector may have written in one UTC day,
+    #: counted in the relay's memory (printer messages count toward no other limit); past
+    #: it they are dropped, with one `telemetry_day_full` line when the day is out.
+    telemetry_printer_message_day_bytes: int = 1_073_741_824
+    #: Whether the relay takes the printer messages a connector sends. Off, they are
+    #: dropped and counted in one `printer_messages_refused` line a minute.
+    printer_messages: bool = True
     #: Without a token, for the request's address: requests and reports a minute, reports
     #: a day.
     telemetry_unverified_requests_per_minute: int = 60

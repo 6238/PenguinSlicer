@@ -163,30 +163,37 @@ def test_the_telemetry_request_has_the_examples_shape(tmp_path):
 
 
 def test_a_large_telemetry_body_is_refused_as_the_contract_says():
-    """Telemetry's own limit gives 400 up to every route's limit; above that, the 413 of
-    every route, which runs before the route."""
+    """Telemetry decides its own limit from its token, before every route's limit: without a
+    token that verifies, 400 over 32,768 bytes, whatever the size; with one, 400 over
+    1,048,576. Every other route: the 413 over 65,536, which runs before the route."""
     from penguin_delivery_relay import telemetry as relay_tm
     from penguin_delivery_relay.connector_app import MAX_REQUEST_BYTES
-    bench = Bench()
+    bench = Bench().paired()
 
-    def post(size):
+    def post(size, path='/printer/connector/telemetry', token=None):
         body = '{"connector": "' + 'x' * (size - len('{"connector": ""}')) + '"}'
         assert len(body) == size
-        return bench.client.post('/printer/connector/telemetry', data=body,
-                                 content_type='application/json')
+        headers = {'Authorization': f'Bearer {token}'} if token else {}
+        return bench.client.post(path, data=body, content_type='application/json',
+                                 headers=headers)
 
-    over_telemetry = post(relay_tm.MAX_BODY_BYTES + 1)
-    assert over_telemetry.status_code == 400
-    assert over_telemetry.get_json() == {'error': 'request too large'}
-    at_every_limit = post(MAX_REQUEST_BYTES)
-    assert at_every_limit.status_code == 400
-    over_every = post(MAX_REQUEST_BYTES + 1)
+    for size in (relay_tm.MAX_BODY_BYTES + 1, MAX_REQUEST_BYTES + 1):
+        over_telemetry = post(size)
+        assert over_telemetry.status_code == 400
+        assert over_telemetry.get_json() == {'error': 'request too large'}
+    proven = post(relay_tm.MAX_PROVEN_BODY_BYTES, token=bench.token)
+    assert proven.status_code == 400
+    assert proven.get_json() == {'error': 'connector is not a connector id'}
+    over_proven = post(relay_tm.MAX_PROVEN_BODY_BYTES + 1, token=bench.token)
+    assert over_proven.get_json() == {'error': 'request too large'}
+    over_every = post(MAX_REQUEST_BYTES + 1, path='/printer/connector/sync', token=bench.token)
     assert over_every.status_code == 413
     answer = over_every.get_json()
     assert answer['error'] == 'request too large'
     assert answer['error_report']['code'] == 'delivery.request_too_large'
     text = contract_text()
     assert f"{relay_tm.MAX_BODY_BYTES:,}" in text and f'{MAX_REQUEST_BYTES:,}' in text
+    assert f"{relay_tm.MAX_PROVEN_BODY_BYTES:,}" in text
 
 
 def test_the_offer_has_the_examples_shape(exchanges):

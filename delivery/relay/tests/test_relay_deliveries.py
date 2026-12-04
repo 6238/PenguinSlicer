@@ -1192,6 +1192,19 @@ class TestSizeLimits:
         snapshot, _at = shop.engine.printer_status(PRINTER)
         assert snapshot['state'] == 'idle'                       # the old one
 
+    @pytest.mark.parametrize('path', ['/printer/connector/pair', '/printer/connector/sync',
+                                      '/printer/connector/jobs/j00000001/ack',
+                                      '/printer/connector/jobs/j00000001/start',
+                                      '/printer/nowhere'])
+    def test_every_other_route_still_refuses_a_body_over_65536_bytes(self, shop, path):
+        """Telemetry alone reads more (test_relay_telemetry.py)."""
+        assert MAX_REQUEST_BYTES == 65_536
+        for size, refused in ((MAX_REQUEST_BYTES, False), (MAX_REQUEST_BYTES + 1, True)):
+            resp = shop.bench.client.post(path, data=b'x' * size,
+                                          content_type='application/json',
+                                          headers=shop.bench.headers())
+            assert (resp.status_code == 413) is refused, (path, size, resp.status_code)
+
     def test_the_snapshot_is_cut_where_it_is_stored_served_and_logged(self, shop):
         """The reviewer's probe I: one sync with oversized strings, numbers and unknown
         fields. What the relay keeps, the printer object and every log line stay small."""
