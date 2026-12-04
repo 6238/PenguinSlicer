@@ -16,6 +16,7 @@ access code and no serial number is written here.
 | The daemon's commands are short and keep their files in the folder they are run from | Thu 2026-12-03 | [What the administrator does, once](../../../delivery/README.md#what-the-administrator-does-once) |
 | A user reads "the printer connector", never "daemon", and no sentence says the computer is beside the printer | Thu 2026-12-03 | [The words a user reads](#the-words-a-user-reads-to-be-changed) |
 | A print that has started can be stopped from PenguinSlicer | Thu 2026-12-03 | Item 11 below; it changes [Cancelling](../../../delivery/README.md#cancelling), and is a feature of its own, with a design spec |
+| The print card says the printer's own fault, as specifically as the printer's screen, without a table written for each printer | Thu 2026-12-03 | Item 13 below |
 | Before a send, the plate's filament and nozzle are checked against the printer's | Thu 2026-12-03 | Item 9 below; a feature of its own, with a design spec |
 | A time left and a finish are shown only once the printer has given them | Thu 2026-12-03 | Item 8 below |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
@@ -287,6 +288,56 @@ paused to printing to paused within nine seconds.
   a print has ended, well or badly, the step shows one line of how it ended, with the
   rest folded under Details, and one plain way on: send the plate again.
 - **Heating was ticked as passed** on a print that stopped while homing (item 8).
+
+### 13. The printer's own words for its fault, from Orca's table
+
+Asked for by the owner on Thu 2026-12-03, with a picture of the H2S's screen at the pause
+of item 10. The screen read: "Warning. No print plate detected. Please make sure it is
+placed correctly. [0500-8061 045803]", with two buttons, "Ignore this and Resume" and
+"Problem Solved and Resume". The print card is to say the same fault as specifically.
+
+**Orca has the table, and it has this code.** Checked on Thu 2026-12-03 in Orca's public
+repository, on its main branch: the folder `resources/hms` holds, for each Bambu Lab
+model, a file of fault messages in each language and a file of the actions offered with
+each fault. The files are named by the first three characters of the printer's serial
+number, and this H2S's are "093". The English file for 093 holds 4,592 messages for the
+printer's health reports and 630 for the errors of a print, and among the second:
+
+> 05008061: No print plate detected. Please make sure it is placed correctly.
+
+word for word what the screen showed, under the first eight digits of the screen's code.
+The actions file gives the same code a picture and two actions, which fit the screen's
+two buttons. Orca's own code fetches these files from Bambu's service and keeps the copy
+in its repository as the fallback.
+
+**What follows.**
+
+- **No table of faults is written by hand,** for the H2S or for any other Bambu Lab model:
+  the daemon's own table of assumed codes (a stop on the screen, filament run out, an open
+  door), each a guess, gives way to the lookup. A new Bambu Lab model costs taking its
+  file.
+- **The table is taken from Orca's source when an Orca version is integrated,** as the
+  table of settings is ([Upstream code](../../plans/penguin-slicer-plan.md#standing-requirements)),
+  or fetched from Bambu's service as Orca fetches it. Which, and under what licence the
+  messages may be shown and kept in an MIT repository (they are Bambu's words, kept in a
+  repository under the AGPL), is the owner's to decide before it is built.
+- **The printer's code must reach the server** (item 10): the daemon reads the code from
+  the status document and sends it, the relay looks the message up for the printer's
+  model, and the log holds both.
+- **The standing requirement on errors holds:** the printer's sentence is quoted and
+  marked as the printer's, as Orca's own sentence is in a failed slice.
+
+**Other brands.** The files in that folder are Bambu Lab's models only (seven sets of
+three characters were seen). For printers of other makers Orca is believed to hand the
+file to the printer's own web interface and to decode nothing; that is from memory and was
+not checked. So the table saves the work for Bambu Lab's printers, and says nothing yet
+about the others.
+
+**The same question for items 9 and 11.** Orca reads a Bambu Lab printer's filaments and
+nozzle and stops its prints. An implementer may read how, and never copies the code
+([Upstream code](../../plans/penguin-slicer-plan.md#standing-requirements)); each design
+spec begins by reading what Orca does, so that nothing Orca already knows is worked out
+again.
 
 ### 9. Checking the plate's settings against what is on the printer
 
