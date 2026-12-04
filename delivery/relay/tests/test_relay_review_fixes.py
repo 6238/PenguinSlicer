@@ -16,6 +16,7 @@ import json
 import pytest
 
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
+from penguin_delivery_relay import errors
 
 from service_fakes import ALEX, CODE, CONNECTOR, GROUP, Bench, running, sliced_file
 
@@ -145,16 +146,17 @@ def test_a_sync_whose_progress_has_a_number_that_is_not_finite_is_answered(bench
 TRICK = '<b>x</b>‮\nline\x07​' + 'a' * 500
 
 
-def test_the_snapshots_texts_reach_a_user_without_control_or_direction_characters(bench):
+def test_no_text_of_the_connectors_snapshot_reaches_a_user(bench):
+    """The wait's words are the relay's own (PR-9): a connector's labels reach no user."""
     bench.paired()
     snapshot = dict(running('their.gcode.3mf'), state='paused', waiting_label=TRICK,
-                    at_the_printer=TRICK, stage_label=TRICK)
+                    at_the_printer=TRICK, stage_label=TRICK, error=TRICK)
     assert bench.sync(snapshot).status_code == 200
-    current = bench.relay.printer(ALEX).body['printer']['current']
-    for key in ('waiting_label', 'at_the_printer'):
-        text = current[key]
-        assert not any(ch in text for ch in '‮\n\x07​'), (key, text)
-        assert text.startswith('<b>x</b>line') and len(text) <= 200
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert 'waiting_label' not in printer['current']
+    assert printer['current']['at_the_printer'] == errors.AT_THE_PRINTER
+    assert printer['current']['printer_fault'] is None
+    assert '<b>x</b>' not in repr(printer)
 
 
 def test_the_printers_file_name_in_a_refusal_has_no_control_characters(bench):

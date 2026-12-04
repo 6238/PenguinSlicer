@@ -412,8 +412,11 @@ Everything in this section is not code yet.
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
   - PR-8, the fault tables taken from Orca, and their lookup;
-  - PR-9, the connector passing on the printer's report, and the relay reading stages,
-    faults and figures from it;
+  - PR-9, the connector passing on the printer's report, the relay's `fault_codes` in its
+    abilities (it lands with the connector's, since `tests/test_abilities_together.py` holds
+    the two lists equal), the contracts' examples and the stand-ins, the wizard's card and the
+    scenarios; the relay's reading of the report is built
+    ([The relay's reading of the printer's report](#the-relays-reading-of-the-printers-report));
   - PR-10, the card for every user of the group, and how a print ended;
   - PR-11, the print stop;
   - PR-12, printed files removed from the printer;
@@ -918,13 +921,15 @@ print. Its progress reports follow
 | `uploading` | running | the connector sending it to the printer | `bytes_sent`, `bytes_total`; `fraction` from bytes sent |
 | `starting` | running | the connector asking the start gate, then, past it, the start command and the wait for the printer to show the print | |
 | `start_not_shown` | running | the connector: the start command went 60 s (`START_SLOW_SECONDS`) ago and the printer has the file but has not shown the print yet; for a connector restarted since, that cannot know whether the command went, the time counts from the start gate | `waited_s`, the seconds since the command (or the gate) |
-| `printing` | running, then done or failed | the printer's own reports | `printer_stage`, `printer_stage_label`, `percent`, `layer`, `total_layers`, `remaining_min`, `expected_s`; `unrecognised` when the printer reported a value the connector does not know |
-| `waiting_for_person` | running | the printer's own reports: the print is under way but the printer waits for someone (a pause, an error code set while paused or running, a door open, filament run out, a serious fault). Never an end: back to `printing` when it resumes | as `printing`, plus `waiting_for` (a stable name), `waiting_label`, `at_the_printer` (what to do there), `printer_error` (the printer's code) and `printer_error_meaning` (where known) |
+| `printing` | running, then done or failed | the printer's own reports | `printer_stage`, `printer_stage_label`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min`, `expected_s`; `unrecognised` when the printer reported a value the connector does not know; on a final `failed` report, `printer_fault` |
+| `waiting_for_person` | running | the printer's own reports: the print is under way but the printer waits for someone (its main state a pause, or a waiting stage). Never an end: back to `printing` when it resumes | as `printing` without `expected_s`, plus `printer_fault` (the printer's fault, below) and `at_the_printer` (`errors.AT_THE_PRINTER`, the relay's one sentence) |
 
-`printer_stage` is the printer's `stg_cur` mapped to a name (`heating_bed`,
-`leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest of
-`PRINTER_STAGES` in `connector/penguin_delivery_connector/printer.py`); an unknown code is
-`stage_<n>`, "Busy (stage n)". `fraction` is for the whole delivery job: the stages
+`printer_stage` is the printer's `stg_cur` read by the relay's table (`STAGES` in
+`relay/penguin_delivery_relay/printer_reading.py`, [The relay's reading of the printer's
+report](#the-relays-reading-of-the-printers-report)); a stage the table lacks gives no
+`printer_stage` and a `printer_report_unread` line. A connector that passes on no printer's
+report (one of the previous version) is shown as it reports: its figures, no stage, and its
+`error` text as a code alone. `fraction` is for the whole delivery job: the stages
 before the print take the first tenth (download 0 to 0.02, upload 0.02 to 0.08, starting
 0.08 to 0.10, a convention rather than a measurement), and the print's `percent` the
 rest. It is left out when it cannot be known. A figure the printer reports going
@@ -938,16 +943,11 @@ upload has ended and the connector waits for the printer or the start gate), on 
 either figure is missing or `bytes_total` is 0, and for a print started at the printer; the same
 for every user of the group. The connector reports the upload's bytes at its progress syncs, once a
 second (`PROGRESS_SYNC_SECONDS`); nothing estimates the time the rest of it will take.
-**`failure_details`** of a final `failed` report (`errors.failure_details`, set in
-`Delivery.print_report`) is present only on `delivery.print_failed`: "The printer reported error
-0300 4002." (the code as a person reads it, `printer_code_shown`: `PRINT_ERROR_03004002` as
-`0300 4002`, `HMS_0300_0100_0001_0007` as `0300-0100-0001-0007`, any other as given, cut to 120
-characters; PROVISIONAL until the session at the H2S shows how its screen writes them), or "The
-printer reported the fault without an error code.", then "The printer's screen shows the fault
-and its own help for it." It names no cause or check: the printer's own help is the only source
-of what to check. It is kept on the record's `final_report` (`relay/tests/test_relay_service.py`:
-`test_a_print_failed_at_the_printer_carries_its_details_for_the_user`,
-`test_a_failure_the_printer_did_not_report_carries_no_details`).
+**`printer_fault`** of a final `failed` report (`delivery.print_failed`, set in
+`Delivery.print_report`) is the printer's fault at the end, `{"code", "message", "kind"}` as in
+a wait, when the printer reported one; it is kept on the record's `final_report`
+(`relay/tests/test_relay_service.py`:
+`test_a_print_failed_at_the_printer_carries_the_printers_fault`).
 
 ```mermaid
 stateDiagram-v2
@@ -1494,6 +1494,57 @@ No sentence built from the printer's figures ever shows a figure that is missing
 of a message that names one (a percent, a name, minutes, seconds) is left out when it is
 not known (`fill` in `errors.py`; a test renders every message with no figures).
 
+The name a printer gives a print it was not sent from PenguinSlicer reaches no sentence: a
+refused send names the print only when the printer's file name carries the id of a delivery
+job of this printer (`PrinterRelay._own_print_name`), and `delivery.printer_busy_at_start`
+and `delivery.start_other_file` name no print (`relay/tests/test_relay_errors.py`:
+`test_the_printers_own_name_for_a_print_reaches_no_sentence`). The connector's `detail`,
+evidence for support, may still hold it.
+
+### The relay's reading of the printer's report
+
+Built in PR-9 on the relay's side (T9.2 to T9.4); the connector's side (T9.1) is built apart.
+A sync that carries `printer_report` (a connector that lists `fault_codes` always sends it,
+`null` before the printer's first message) is read by `printer_reading.read` in
+`relay/penguin_delivery_relay/printer_reading.py`; a sync without the key is a connector of the
+previous version, shown as it reports. The relay keeps the report up to 49,152 bytes as compact
+JSON (`MAX_PRINTER_REPORT_BYTES`), never shows it and never logs it.
+
+**Every reading is a table in that one module, and every row is believed** (the spec's table
+"What is not yet seen from the H2S"; the log of the H2S held no printer message when this was
+built), so a calibration from the log corrects data, not code:
+
+| Table | Reads | Believed from |
+|---|---|---|
+| `STAGES`, `WAITING_STAGES`, `NOT_A_STEP`, `HEATING_STAGES` | `stg_cur`: a stable name and words, whether the printer waits for a person in it, whether it is a step of the print | the printer library's stage table, the connector's table before PR-9 word for word (a guard test holds them equal) |
+| `MAIN_STATES`, `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | Orca's source |
+| `FAULT_FIELDS` | the fields looked up as an error of the print: `print_error` | Orca's source |
+| `SERIOUS_LEVELS` | the levels of a health report (`hms`, `{attr, code}`) that count: 1 and 2 | the connector's levels before PR-9 |
+| `FIGURES` | `mc_percent`, `layer_num`, `total_layer_num`, `mc_remaining_time`, each an integer in its range; a layer count of 0 is not known | Orca's source |
+
+A value or a form the tables do not know reads as not known and writes one
+`printer_report_unread` line, with `group`, `connector`, `path` (`print.stg_cur`, `print.hms`,
+`print.hms[]`, …) and `value` cut to 60 characters, at most once an hour for each printer and
+path (`Unread`).
+
+**The fault** (`printer_fault`, `{"code", "message", "kind"}`) is the error of the print when
+set, else the most serious health report; its words come from the fault tables (`faults.py`)
+by the serial number's first three characters, `null` when no table holds them. A print waits for a person when its main state is a pause or its stage a waiting
+stage; then it carries the fault and `errors.AT_THE_PRINTER`, and no `expected_s`. An idle
+printer shows `failed` only when its reading is serious (an error of the print, or a health
+report of level 1 or 2); a send is never refused for it.
+
+**Only this print's figures.** The relay keeps the first percent and layer it reads after the
+start was allowed (`figures_first`, at the first reading that holds either), and gives the
+figures once the percent is above zero and differs from it, or the layer is at least 1, below
+the layer count and differs from it (`this_prints`, one function); from then on for the rest of
+the print (`figures_given`). A stage is marked in `printer_stages_seen` once the printer shows
+this print in it, waiting stages and idle aside. The three marks are written to the delivery
+job's record, so a restart loses none; for a print not sent from PenguinSlicer they are in the
+relay's memory, begun again at a new print (another file, or going after not going) and after a
+restart. Every `delivery_stage` line of a wait, a stop or a failure, and every `delivery_ended`
+line but a print that finished, carries `printer_codes`, the printer's codes at its last report.
+
 ## Restarts and cleanup
 
 **A restarted connector** has nothing in memory. The relay re-offers the job it holds, with
@@ -1650,8 +1701,9 @@ the connector's own and never reach a page; their sentences are in
 purpose (`connector/tests/test_connector_connection_check.py`, and against the simulated
 printer `simulator/tests/test_simulated_connection_check.py`).
 
-The printer error meanings (`PRINTER_ERROR_MEANINGS` in `errors.py`) and the stop code
-(`PRINT_ERROR_0300400C`) are PROVISIONAL, from Bambu's published tables, not from the H2S.
+No error report carries a meaning of the printer's code: the printer's own words for it are
+`printer_fault.message`, from the fault tables. The codes of a stop at the printer
+(`faults.STOP_KEYS`, `0300400C` and `0500400E`) are believed, from Orca's table.
 
 ## The contract's Relay
 
@@ -2737,7 +2789,8 @@ from:
   print started at the printer's own screen, from the snapshot, which has no sender, no
   description and no delivery job; `you` true when the record's sender's user key is the
   asker's; `delivery` and `sent_at` from the record, `delivery` to the sender only;
-  `waiting_label` and `at_the_printer` from the report's own fields; `stale` and
+  `printer_stages_seen`, `printer_fault` and `at_the_printer` from the report (for a print
+  started at the printer, from the relay's reading and its marks in memory); `stale` and
   `stale_age_s` from the report: past 40 seconds of silence, and at once for a printer
   unreachable or a print the printer's reports stop showing, aged from the last report that
   showed it.

@@ -15,7 +15,7 @@
     "remaining_min": 71,
     "error": {
       "code": "delivery.print_failed",
-      "message": "The print failed partway through: the nozzle may be clogged.",
+      "message": "The print failed partway through.",
       "remedy": "Look at the printer and clear its screen, then send the print again.",
       "retryable": true,
       "detail": "printer error PRINT_ERROR_03004002; stage 0; 38 percent",

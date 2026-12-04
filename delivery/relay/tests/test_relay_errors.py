@@ -8,7 +8,7 @@ complete sentences, and no download token in any field."""
 
 import pytest
 
-from penguin_delivery_relay import errors
+from penguin_delivery_relay import errors, printer_reading
 from penguin_delivery_relay.relay import PrinterRelay
 
 from relay_fakes import FakeClock
@@ -112,9 +112,42 @@ def test_printer_busy():
     bench = online(running('other-jdeadbeef.gcode.3mf', 42))
     report = refused_send(bench)
     assert report['code'] == 'delivery.printer_busy'
-    assert report['message'] == ('The printer is busy printing other.gcode.3mf, 42 percent '
-                                 'done.')
-    assert report['detail'] == 'Printer busy, printing other.gcode.3mf at 42 percent'
+    assert report['message'] == 'The printer is busy printing a file, 42 percent done.'
+    assert report['detail'] == 'Printer busy at 42 percent'
+    assert_contract_shape(report)
+
+
+def test_printer_busy_with_a_print_sent_from_here_names_it():
+    bench = online()
+    job = bench.printing()
+    report = refused_send(bench)
+    assert report['code'] == 'delivery.printer_busy'
+    assert report['message'] == ('The printer is busy printing '
+                                 'Gusset_Plate-20261128-1205.gcode.3mf, 38 percent done.')
+    assert job not in str(report)
+
+
+NAME = 'Secret_Plans_of_Someone'
+
+
+@pytest.mark.parametrize('snapshot, code, fields', [
+    (dict(running(f'{NAME}.gcode.3mf', 42)), None, None),
+    (dict(running(f'{NAME}-jdeadbeef.gcode.3mf', 42), state='paused'), None, None),
+    (IDLE, 'delivery.printer_busy_at_start', {'name': NAME, 'percent': 42}),
+    (IDLE, 'delivery.start_other_file', {'name': NAME}),
+])
+def test_the_printers_own_name_for_a_print_reaches_no_sentence(snapshot, code, fields):
+    """The name a printer gives a print it was not sent from PenguinSlicer is never in a
+    sentence a user reads: neither in a refused send nor in a delivery job ended for it."""
+    bench = online(snapshot)
+    if code is None:
+        report = refused_send(bench)
+    else:
+        job = bench.collected()
+        assert bench.ack(job, ok=False, error=f'busy with {NAME}', code=code,
+                         fields=fields).status_code == 200
+        report = ended_report(bench, job)
+    assert NAME not in report['message'] and NAME not in report['remedy'], report
     assert_contract_shape(report)
 
 
@@ -136,7 +169,7 @@ def test_busy_without_a_percent_never_says_none():
     bench = online(dict(running('other-jdeadbeef.gcode.3mf'), percent=None))
     report = refused_send(bench)
     assert report['code'] == 'delivery.printer_busy'
-    assert report['message'] == 'The printer is busy printing other.gcode.3mf.'
+    assert report['message'] == 'The printer is busy printing a file.'
     assert_contract_shape(report)
 
 
@@ -241,29 +274,12 @@ def test_job_failed_for_any_other_reason(reason):
     assert_contract_shape(report)
 
 
-@pytest.mark.parametrize('code', ['X' * 1000, 'HMS_' + '0' * 5000, 'PRINT_ERROR_' + 'F' * 400])
-def test_a_failed_prints_details_stay_within_300_characters_whatever_the_printer_sent(code):
-    # The contract's limit on `failure_details` holds by the adapter's own cut, not only by the
-    # relay's cut of a snapshot's text.
-    details = errors.failure_details(code)
-    assert len(details) <= 300, len(details)
-    assert details.endswith(errors.LOOK_AT_THE_SCREEN)
-
-
-def test_a_failed_prints_details_name_the_printers_code_as_a_person_reads_it():
-    assert errors.failure_details('PRINT_ERROR_07008011') == (
-        "The printer reported error 0700 8011. " + errors.LOOK_AT_THE_SCREEN)
-    assert errors.failure_details('') == (
-        "The printer reported the fault without an error code. " + errors.LOOK_AT_THE_SCREEN)
-
-
-@pytest.mark.parametrize('code', ['GET /printer/download/s3cr3t-t0ken', 'Bearer s3cr3t-t0ken'])
-def test_a_failed_prints_details_never_carry_a_token_in_the_printers_code(code):
-    # The printer's code is passed as given when it is not one of the two known forms, so a
-    # download token or bearer credential in it is cut out before a user reads it.
-    details = errors.failure_details(code)
-    assert 's3cr3t' not in details, details
-    assert '<token>' in details, details
+@pytest.mark.parametrize('code', ['X' * 1000, 'HMS_' + '0' * 5000, 'PRINT_ERROR_' + 'F' * 400,
+                                  'GET /printer/download/s3cr3t-t0ken', 'Bearer s3cr3t-t0ken'])
+def test_a_previous_connectors_error_text_reaches_a_user_only_as_a_code(code):
+    """No text of the connector's is a user's to read: an error text in neither known form
+    gives no fault at all, so nothing of it (a token included) reaches a page."""
+    assert printer_reading.fault_from_text(code) is None
 
 
 # --- the adapter itself -------------------------------------------------------------------
@@ -363,13 +379,13 @@ CONNECTOR_SENTENCES = [
     ('delivery.printer_unreachable_at_start', {'minutes': 10},
      'The computer the printer connector runs on could not reach the printer for 10 '
      'minutes.'),
+    # The name the printer gives a print it was not sent from here is not shown (T9.4).
     ('delivery.printer_busy_at_start', {'name': 'bracket.gcode.3mf', 'percent': 42},
-     'The printer was busy with another print, bracket.gcode.3mf, 42 percent done, when '
-     'this one arrived.'),
+     'The printer was busy with another print, 42 percent done, when this one arrived.'),
     ('delivery.start_other_file', {'name': 'someone_elses_part'},
-     'The printer started a different file, someone_elses_part, instead of this print.'),
+     'The printer started a different file instead of this print.'),
     ('delivery.printer_error_at_start', {'error': 'PRINT_ERROR_07008011'},
-     'The printer showed an error when the print was sent: the filament ran out.'),
+     'The printer showed an error when the print was sent.'),
 ]
 
 

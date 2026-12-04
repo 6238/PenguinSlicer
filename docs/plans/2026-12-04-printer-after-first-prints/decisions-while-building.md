@@ -1195,3 +1195,51 @@ characters are taken in capitals and must be letters or digits before any file i
 The other way, reading an `hms` entry also as a pair `[attr, code]`, was left out: no message
 seen or believed has that form, and the table-driven reader of PR-9 is where a second form
 would be added.
+
+**T9.2 (PR-9): every reading of the printer's report is believed, since the log held none.**
+The running copy's log folder (`/var/tmp/penguin-copy-2026-12-04/log`) held no
+`printer_message` line, so T9.0's cases could not be read and the reader is built from the
+spec's table "What is not yet seen from the H2S": `printer_reading.py` holds the stages, the
+waiting stages, the main states, `FAULT_FIELDS`, `SERIOUS_LEVELS` and the figures' fields as
+tables, reads one form of each (no second form is believed for any of them: figures and
+`stg_cur` as integers, `hms` as a list of `{attr, code}`), and logs every value or form it
+does not know as `printer_report_unread`, once an hour for each printer and path. The
+other way, also reading numbers written as text, would guess at a form nothing shows.
+
+**T9.3 (PR-9): the relay reads a sync's report when the sync carries the key
+`printer_report`, not when the connector lists `fault_codes`.** The contract has a connector
+that lists `fault_codes` always send the key (`null` before the printer's first message), and
+has the connector change what it sends without the relay listing the ability, so the key is
+the evidence of what the body is; a body without it is a connector of the previous version,
+shown as it reports. Because of this the relay's own `fault_codes` in `abilities.RELAYS` is not
+added in this step: `delivery/tests/test_abilities_together.py` holds the relay's list equal
+to the connector's, so the name lands with the connector's T9.1a, in the same change. The
+other way, keying the reading on the ability, would read the bench's and every older test
+connector's plain snapshots as a report of nothing.
+
+**T9.3 (PR-9): the first figures are those of the first reading after the start was allowed
+that holds a percent or a layer.** The connector's merge starts again at each connection, so a
+first message after a reconnection may carry no figure; taking its `null`s as the first figures
+would make the previous print's left-over percent "changed" at the next message and show it.
+The other way, the plan's words alone (the first reading, whatever it holds), was left for that
+reason. A stage is marked seen only once the printer shows this print (the relay follows it),
+and waiting stages and idle are never marked, so the ticks are steps of the print.
+
+**T9.3 (PR-9): `failure_details` goes now, and a failed print's final report carries
+`printer_fault` when the printer set one.** The plan removes `failure_details` and the
+meanings in T9.3; the contract dates the end of `failure_details` and the final report's
+`printer_fault` to PR-10, which this same batch builds. Carrying the fault on the failed
+report now keeps the printer's code before a user between the two. The relay's shape tests
+read the as-built examples through `service_fakes.as_of_pr9`, which applies the contract's
+"To be built" changes, until T9.5 moves the examples; the two as-built examples whose
+message named a meaning (`printer-delivery-failed.json`, `printer-failed.json`) now say "The
+print failed partway through." The other way, keeping `failure_details` until PR-10, would
+keep the meanings table the plan removes.
+
+**T9.4 (PR-9): a print is named in a sentence only when the printer's file name carries the
+id of a delivery job of this printer.** A refused send names our own print (its name with the
+id taken out) and names no other; `delivery.printer_busy_at_start` and
+`delivery.start_other_file` name no print at all, since the connector's `name` field cannot be
+told apart. The connector's `detail` is evidence for support and may still hold the printer's
+name; the sentences a user reads never do. The other way, naming no print in any refusal, would
+lose the name of a print a user of the group sent.

@@ -164,17 +164,18 @@ class TestSendRefusals(RelayTestCase):
         self.clock.advance(7 * 60)
         self.assertEqual(self.claim()[1], 'Printer offline, last seen 7 min ago')
 
-    def test_refused_while_the_printer_is_running(self):
+    def test_refused_while_the_printer_is_running_without_the_printers_name_for_it(self):
+        """The name the printer gives a print it was not sent from here is never shown."""
         self.online(running('other-jdeadbeef.gcode.3mf'))
-        self.assertEqual(self.claim()[1], 'Printer busy, printing other.gcode.3mf at 42 percent')
+        self.assertEqual(self.claim()[1], 'Printer busy at 42 percent')
 
-    def test_running_with_no_file_name_says_a_file(self):
+    def test_running_with_no_file_name_names_nothing(self):
         self.online(running(''))
-        self.assertEqual(self.claim()[1], 'Printer busy, printing a file at 42 percent')
+        self.assertEqual(self.claim()[1], 'Printer busy at 42 percent')
 
     def test_refused_while_paused_unreachable_or_unrecognised(self):
         for state, unrecognised, expected in (
-                ('paused', None, 'Paused, a file'),
+                ('paused', None, 'Paused'),
                 ('unreachable', None, "Printer unreachable from the connector's computer"),
                 ('unrecognised', "gcode_state 'SLICING'",
                  "Printer state not recognised: gcode_state 'SLICING'"),
@@ -198,7 +199,7 @@ class TestSendRefusals(RelayTestCase):
 
     def test_busy_without_a_percent_never_says_none(self):
         self.online(dict(IDLE, state='running', file='other.gcode.3mf', percent=None))
-        self.assertEqual(self.claim()[1], 'Printer busy, printing other.gcode.3mf')
+        self.assertEqual(self.claim()[1], 'Printer busy')
 
     def test_refused_when_a_job_is_already_in_flight(self):
         self.hand_out_a_job()
@@ -217,9 +218,17 @@ class TestSendRefusals(RelayTestCase):
         self.assertEqual(job['download_path'], '/download/tok')
         self.assertEqual(self.held(), 'j8f3a2c1')
 
-    def test_the_paused_refusal_shows_the_name_without_the_job_id(self):
+    def test_a_refusal_names_a_print_sent_from_here_without_the_job_id(self):
+        self.hand_out_a_job()
         self.online(dict(running('sample_part-j8f3a2c1.gcode.3mf'), state='paused'))
         self.assertEqual(self.claim(job_id='jaaaaaaaa')[1], 'Paused, sample_part.gcode.3mf')
+        self.online(running('sample_part-j8f3a2c1.gcode.3mf'))
+        self.assertEqual(self.claim(job_id='jaaaaaaaa')[1],
+                         'Printer busy, printing sample_part.gcode.3mf at 42 percent')
+
+    def test_a_name_with_the_id_of_no_delivery_job_here_is_not_shown(self):
+        self.online(dict(running('sample_part-j8f3a2c1.gcode.3mf'), state='paused'))
+        self.assertEqual(self.claim(job_id='jaaaaaaaa')[1], 'Paused')
 
 
 class TestJobLifecycle(RelayTestCase):

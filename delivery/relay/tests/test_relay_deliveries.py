@@ -14,11 +14,12 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 from penguin_delivery_relay import deliveries as dl
+from penguin_delivery_relay import errors
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay.connector_app import MAX_REQUEST_BYTES
 
 from relay_fakes import IDLE, running
-from service_fakes import ALEX, ALEX_ELSEWHERE, CONNECTOR, GROUP, Bench, sliced_file
+from service_fakes import ALEX, ALEX_ELSEWHERE, CONNECTOR, GROUP, Bench, example, sliced_file
 
 #: The engine's key of the shop's printer: its group and its connector.
 PRINTER = (GROUP, CONNECTOR)
@@ -26,6 +27,12 @@ PRINTER = (GROUP, CONNECTOR)
 #: How long README-details.md says a final delivery job's report is kept (round 3, defect 5).
 A_DAY = 24 * 60 * 60
 JOB_FILE = 'sample_part.gcode.3mf'
+#: The printer's main state as a connector that passes on the printer's report classes it.
+MAIN_STATES = {'running': 'RUNNING', 'paused': 'PAUSE', 'finished': 'FINISH',
+               'error': 'FAILED', 'idle': 'IDLE'}
+#: A serial number whose first three characters name the H2S's fault table; the rest is
+#: invented.
+H2S_SERIAL = '0930000A0000001'
 DATA = b'3mf-bytes'
 #: Development mode, and every limit out of the way: these tests make many requests in
 #: the same second of the fake clock. The limits have tests of their own
@@ -57,6 +64,9 @@ class Shop:
 
     def __init__(self, settings=SETTINGS):
         self.bench = Bench(settings=settings).paired()
+        # Each test says which connector it plays: `printing` and the plain snapshots are a
+        # connector of the previous version, `reported` one of this version.
+        self.bench.reports = False
         self.clock = self.bench.clock
         self.relay = self.bench.relay
         self.engine = self.relay.engine
@@ -112,6 +122,36 @@ class Shop:
         snapshot.update(fields)
         return snapshot
 
+    def reported(self, job_id=None, *, state='running', file=None, **report):
+        """The snapshot of a connector that passes on the printer's report (one that lists
+        `fault_codes`): its state from the printer's main state alone, its figures as
+        numbers, and the printer's `print` object as merged, with `report`'s keys over an
+        ordinary print of our job (or of `file`, a print not sent from here)."""
+        name = f'sample_part-{job_id}' if job_id else file
+        printer_report = {'gcode_state': MAIN_STATES[state], 'subtask_name': name,
+                          'stg_cur': 0, 'print_error': 0, 'hms': []}
+        printer_report.update(report)
+        return dict(IDLE, state=state, file=name or '', job_name=name or '',
+                    percent=printer_report.get('mc_percent'),
+                    layer=printer_report.get('layer_num'),
+                    layers=printer_report.get('total_layer_num'),
+                    remaining_min=printer_report.get('mc_remaining_time'),
+                    printer=dict(IDLE['printer'], serial=H2S_SERIAL),
+                    printer_report=printer_report, printer_report_cut=False)
+
+    def to_the_start(self, before):
+        """A delivery job sent, collected, uploaded and its start allowed, the printer's
+        report showing `before` (the previous print's, left over) at the start; acknowledged
+        started. Returns its id."""
+        job_id = self.send()
+        self.sync(IDLE)
+        self.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 50,
+                         'bytes_total': 100})
+        assert self.start(job_id).get_json() == {'start': True, 'outcome': 'start'}
+        self.sync(before, {'id': job_id, 'stage': 'starting', 'start_sent': True})
+        assert self.ack(job_id, True).status_code == 200
+        return job_id
+
     def through_to_printing(self):
         job_id = self.send()
         self.sync(IDLE)
@@ -150,13 +190,13 @@ class TestProgress:
         shop.start(job_id)
         seen.append(shop.report(job_id))
         shop.ack(job_id, True)
-        shop.sync(shop.printing(job_id, percent=0, stage='heating_bed',
-                                stage_label='Heating the bed', layer=0, layers=50,
-                                remaining_min=17))
+        shop.sync(shop.reported(job_id, mc_percent=0, stg_cur=2, layer_num=0,
+                                total_layer_num=50, mc_remaining_time=17))
         seen.append(shop.report(job_id))
-        shop.sync(shop.printing(job_id, percent=60, layer=30, layers=50, remaining_min=7))
+        shop.sync(shop.reported(job_id, mc_percent=60, layer_num=30, total_layer_num=50,
+                                mc_remaining_time=7))
         seen.append(shop.report(job_id))
-        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        shop.sync(shop.reported(job_id, state='finished', mc_percent=100))
         seen.append(shop.report(job_id))
         assert [(r['state'], r['stage']) for r in seen] == [
             ('queued', 'waiting_for_connector'), ('running', 'downloading'),
@@ -455,25 +495,35 @@ class TestStaleness:
 
 
 class TestPrintOutcomes:
-    def test_an_error_code_that_ends_the_print_fails_it_with_the_meaning(self, shop):
+    def test_an_error_code_that_ends_the_print_fails_it_with_the_printers_fault(self, shop):
         job_id = shop.through_to_printing()
-        shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_07008011',
-                                percent=40))
+        shop.sync(shop.reported(job_id, state='error', print_error=0x07008011,
+                                mc_percent=40))
         report = shop.report(job_id)
         assert report['state'] == 'failed'
         assert report['error']['code'] == 'delivery.print_failed'
-        assert report['error']['message'] == (
-            'The print failed partway through: the filament ran out.')
-        assert 'PRINT_ERROR_07008011' in report['error']['detail']
+        assert report['error']['message'] == 'The print failed partway through.'
+        assert '0700-8011' in report['error']['detail']
+        assert report['printer_fault']['code'] == '0700-8011'
+        assert report['printer_fault']['kind'] == 'print_error'
 
     def test_an_unknown_error_code_is_still_a_truthful_report_with_the_code_kept(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, state='error', error='HMS_9999_0000_0001_0001'))
-        error = shop.report(job_id)['error']
-        assert error['message'] == 'The print failed partway through.'
-        assert 'HMS_9999_0000_0001_0001' in error['detail']
+        report = shop.report(job_id)
+        assert report['error']['message'] == 'The print failed partway through.'
+        assert '9999-0000-0001-0001' in report['error']['detail']
+        assert report['printer_fault'] == {'code': '9999-0000-0001-0001', 'message': None,
+                                           'kind': 'health'}
 
-    def test_a_stop_at_the_printer_is_reported_as_stopped(self, shop):
+    @pytest.mark.parametrize('stop', [0x0300400C, 0x0500400E])
+    def test_a_stop_at_the_printer_is_reported_as_stopped(self, shop, stop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, state='error', print_error=stop))
+        error = shop.report(job_id)['error']
+        assert error['code'] == 'delivery.print_stopped'
+
+    def test_a_previous_connectors_stop_code_is_reported_as_stopped(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id, state='error', error='PRINT_ERROR_0300400C'))
         error = shop.report(job_id)['error']
@@ -488,11 +538,11 @@ class TestPrintOutcomes:
 
     def test_a_pause_and_resume_at_the_printer_keeps_the_job_running(self, shop):
         job_id = shop.through_to_printing()
-        shop.sync(shop.printing(job_id, state='paused', stage='paused_by_user',
-                                stage_label='Paused at the printer'))
+        shop.sync(shop.reported(job_id, state='paused', stg_cur=16))
         paused = shop.report(job_id)
-        assert (paused['state'], paused['printer_stage']) == ('running', 'paused_by_user')
-        shop.sync(shop.printing(job_id))
+        assert (paused['state'], paused['stage'], paused['printer_stage']) == (
+            'running', 'waiting_for_person', 'paused_by_user')
+        shop.sync(shop.reported(job_id))
         assert shop.report(job_id)['printer_stage'] == 'printing'
 
     def test_percent_going_backwards_is_reported_as_the_printer_said(self, shop):
@@ -992,14 +1042,9 @@ class TestLogLines:
 
 def waiting(shop, job_id, **fields):
     """The connector's snapshot of our print while the printer waits for a person."""
-    snapshot = shop.printing(job_id, state='paused', stage='paused_filament_runout',
-                             stage_label='Paused: the filament ran out', stage_code=6,
-                             error='PRINT_ERROR_07008011', waiting_for='paused_filament_runout',
-                             waiting_label='Paused: the filament ran out',
-                             at_the_printer="Load new filament, then resume the print on "
-                                            "the printer's screen.")
-    snapshot.update(fields)
-    return snapshot
+    report = dict(stg_cur=6, print_error=0x07008011)
+    report.update(fields)
+    return shop.reported(job_id, state='paused', **report)
 
 
 class TestWaitingForAPerson:
@@ -1007,44 +1052,38 @@ class TestWaitingForAPerson:
         """The reviewer's probe H: filament out, the printer waits, someone loads filament,
         the print resumes and finishes. The job is done, not failed."""
         job_id = shop.through_to_printing()
-        shop.sync(shop.printing(job_id, percent=30))
-        shop.sync(waiting(shop, job_id, percent=30))
+        shop.sync(shop.reported(job_id, mc_percent=29))
+        shop.sync(shop.reported(job_id, mc_percent=30))
+        shop.sync(waiting(shop, job_id, mc_percent=30))
         report = shop.report(job_id)
         assert (report['state'], report['stage']) == ('running', 'waiting_for_person')
         assert report['stage_label'] == 'The printer is waiting for someone'
-        assert report['waiting_for'] == 'paused_filament_runout'
-        assert report['printer_error'] == 'PRINT_ERROR_07008011'
-        assert report['printer_error_meaning'] == 'the filament ran out'
-        assert report['at_the_printer'].startswith('Load new filament')
+        assert report['printer_fault']['code'] == '0700-8011'
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER
         assert report['percent'] == 30 and 'error' not in report
         shop.clock.advance(40 * 60)                 # nobody comes for forty minutes
-        shop.sync(waiting(shop, job_id, percent=30))
+        shop.sync(waiting(shop, job_id, mc_percent=30))
         assert shop.report(job_id)['stage'] == 'waiting_for_person'
-        shop.sync(shop.printing(job_id, percent=31))
+        shop.sync(shop.reported(job_id, mc_percent=31))
         back = shop.report(job_id)
         assert (back['stage'], back['percent']) == ('printing', 31)
-        for gone in ('waiting_for', 'printer_error', 'at_the_printer', 'printer_error_meaning'):
+        for gone in ('printer_fault', 'at_the_printer'):
             assert gone not in back
-        shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
+        shop.sync(shop.reported(job_id, state='finished', mc_percent=100))
         assert shop.report(job_id)['state'] == 'done'
 
-    def test_a_wait_with_no_remedy_from_the_connector_still_says_what_to_do(self, shop):
+    def test_a_wait_with_no_fault_still_says_what_to_do(self, shop):
         job_id = shop.through_to_printing()
-        shop.sync(shop.printing(job_id, state='paused', stage='paused_by_user',
-                                stage_label='Paused at the printer'))
+        shop.sync(shop.reported(job_id, state='paused', stg_cur=16))
         report = shop.report(job_id)
         assert report['stage'] == 'waiting_for_person'
-        assert report['waiting_for'] == 'paused'
-        assert report['waiting_label'] == 'Paused at the printer'
-        assert report['at_the_printer'] == dl.AT_THE_PRINTER
-        assert 'printer_error' not in report
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER
+        assert 'printer_fault' not in report and 'waiting_label' not in report
 
-    def test_an_unknown_error_code_while_waiting_is_shown_without_a_meaning(self, shop):
+    def test_a_waiting_stage_under_a_running_main_state_is_a_wait(self, shop):
         job_id = shop.through_to_printing()
-        shop.sync(waiting(shop, job_id, error='PRINT_ERROR_0BADC0DE'))
-        report = shop.report(job_id)
-        assert report['printer_error'] == 'PRINT_ERROR_0BADC0DE'
-        assert 'printer_error_meaning' not in report
+        shop.sync(shop.reported(job_id, state='running', stg_cur=17))
+        assert shop.report(job_id)['stage'] == 'waiting_for_person'
 
     def test_an_unrecognised_value_is_shown_and_the_print_goes_on(self, shop):
         job_id = shop.through_to_printing()
@@ -1059,6 +1098,231 @@ class TestWaitingForAPerson:
         answer = shop.stop(job_id)
         assert answer.status == 409
         assert answer.body['code'] == 'delivery.still_reporting'
+
+
+# --- only this print's figures, the stages seen, and the wait (PR-9) ------------------------
+
+FIGURES = ('percent', 'layer', 'total_layers', 'remaining_min')
+#: A health report of the heated bed's heater, at level 1 and at level 4.
+BED_ATTR = 0x03000100
+LEVEL_1, LEVEL_4 = 0x00010001, 0x00040001
+PLATE = 0x05008061
+PLATE_WORDS = 'No print plate detected. Please make sure it is placed correctly.'
+
+
+def figures_of(report):
+    return {key: report.get(key) for key in FIGURES}
+
+
+NONE = dict.fromkeys(FIGURES)
+
+
+class TestOnlyThisPrintsFigures:
+    def finished_before(self, shop, layers=59, layer=59, percent=100):
+        """The printer's report of the previous print, finished, left over at the start."""
+        return shop.reported(file='old_print', state='finished', mc_percent=percent,
+                             layer_num=layer, total_layer_num=layers, mc_remaining_time=0)
+
+    def test_the_previous_prints_59_of_59_and_0_minutes_are_not_given_at_the_start_of_the_next(
+            self, shop):
+        job_id = shop.to_the_start(self.finished_before(shop))
+        shop.sync(shop.reported(job_id, mc_percent=100, layer_num=59, total_layer_num=59,
+                                mc_remaining_time=0, stg_cur=2))
+        report = shop.report(job_id)
+        assert figures_of(report) == NONE
+        assert 'fraction' not in report and 'expected_s' not in report
+        current = shop.printer()['current']
+        assert figures_of(current) == NONE
+
+    def test_layer_0_under_the_previous_prints_count_of_59_gives_nothing(self, shop):
+        job_id = shop.to_the_start(self.finished_before(shop, layer=0))
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=0, total_layer_num=59,
+                                mc_remaining_time=41))
+        assert figures_of(shop.report(job_id)) == NONE
+
+    def test_after_a_stopped_print_its_left_over_layer_and_percent_are_not_taken_as_the_next_prints(
+            self, shop):
+        before = shop.reported(file='old_print', state='error', mc_percent=34, layer_num=20,
+                               total_layer_num=59, mc_remaining_time=30)
+        job_id = shop.to_the_start(before)
+        shop.sync(shop.reported(job_id, mc_percent=34, layer_num=20, total_layer_num=59,
+                                mc_remaining_time=30))
+        assert figures_of(shop.report(job_id)) == NONE
+        shop.sync(shop.reported(job_id, mc_percent=34, layer_num=0, total_layer_num=48,
+                                mc_remaining_time=50))
+        assert figures_of(shop.report(job_id)) == NONE
+
+    def test_they_are_given_once_the_percent_is_above_zero_and_has_changed(self, shop):
+        job_id = shop.to_the_start(self.finished_before(shop))
+        shop.sync(shop.reported(job_id, mc_percent=1, layer_num=59, total_layer_num=59,
+                                mc_remaining_time=40))
+        assert figures_of(shop.report(job_id)) == {
+            'percent': 1, 'layer': 59, 'total_layers': 59, 'remaining_min': 40}
+        shop.sync(shop.reported(job_id, mc_percent=1, layer_num=0, total_layer_num=48,
+                                mc_remaining_time=40))
+        assert figures_of(shop.report(job_id)) == {
+            'percent': 1, 'layer': 0, 'total_layers': 48, 'remaining_min': 40}
+
+    def test_they_are_given_once_the_layer_is_at_least_1_below_the_count_and_has_changed(
+            self, shop):
+        job_id = shop.to_the_start(self.finished_before(shop, percent=0, layer=0))
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=0, total_layer_num=48))
+        assert figures_of(shop.report(job_id)) == NONE
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=48, total_layer_num=48))
+        assert figures_of(shop.report(job_id)) == NONE
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=1, total_layer_num=48,
+                                mc_remaining_time=40))
+        assert figures_of(shop.report(job_id))['layer'] == 1
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=0, total_layer_num=48))
+        assert figures_of(shop.report(job_id))['layer'] == 0          # given from then on
+
+    def test_a_stage_is_in_the_list_only_once_it_has_been_seen(self, shop):
+        """A pause while homing lists no heating stage; a stage the previous print left
+        before this print was shown is not this print's."""
+        job_id = shop.to_the_start(shop.reported(file='old_print', state='finished',
+                                                 stg_cur=7))
+        for stage in (13, 13):
+            shop.sync(shop.reported(job_id, stg_cur=stage))
+        shop.sync(shop.reported(job_id, state='paused', stg_cur=16))
+        report = shop.report(job_id)
+        assert report['printer_stages_seen'] == ['homing']
+        assert shop.printer()['current']['printer_stages_seen'] == ['homing']
+        shop.sync(shop.reported(job_id, stg_cur=2))
+        assert shop.report(job_id)['printer_stages_seen'] == ['homing', 'heating_bed']
+
+    def test_stage_minus_one_gives_no_words_and_its_number_is_in_the_log(self, shop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, stg_cur=-1))
+        report = shop.report(job_id)
+        assert 'printer_stage' not in report and 'printer_stage_label' not in report
+        assert report['printer_stages_seen'] == []
+        lines = shop.bench.log.events('printer_report_unread')
+        assert [(line['path'], line['value']) for line in lines] == [('print.stg_cur', '-1')]
+        assert lines[0]['connector'] == CONNECTOR and lines[0]['group'] == GROUP
+
+    def test_a_waiting_print_carries_the_printers_message_and_code_and_no_expected_finish(
+            self, shop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, mc_percent=3, mc_remaining_time=30))
+        shop.sync(shop.reported(job_id, mc_percent=4, mc_remaining_time=30))
+        shop.sync(shop.reported(job_id, state='paused', stg_cur=2, print_error=PLATE,
+                                mc_percent=4, mc_remaining_time=30,
+                                hms=[{'attr': BED_ATTR, 'code': LEVEL_1}]))
+        report = shop.report(job_id)
+        fault = {'code': '0500-8061', 'message': PLATE_WORDS, 'kind': 'print_error'}
+        assert report['stage'] == 'waiting_for_person'
+        assert report['printer_fault'] == fault
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER
+        assert 'expected_s' not in report and report['remaining_min'] == 30
+        current = shop.printer()['current']
+        assert (current['printer_fault'], current['at_the_printer']) == (
+            fault, errors.AT_THE_PRINTER)
+        assert 'waiting_label' not in current
+        assert shop.printer()['state'] == 'waiting_for_person'
+
+    def test_a_code_the_table_lacks_is_the_code_alone(self, shop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, state='paused', print_error=0x0500FFFF))
+        assert shop.report(job_id)['printer_fault'] == {
+            'code': '0500-FFFF', 'message': None, 'kind': 'print_error'}
+
+    @pytest.mark.parametrize('end, code', [(0x07008011, 'delivery.print_failed'),
+                                           (0x0300400C, 'delivery.print_stopped')])
+    def test_the_waiting_stopping_and_failing_lines_hold_the_printers_codes(self, shop, end,
+                                                                           code):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, state='paused', print_error=PLATE,
+                                hms=[{'attr': BED_ATTR, 'code': LEVEL_4}]))
+        shop.sync(shop.reported(job_id, state='error', print_error=end))
+        assert shop.report(job_id)['error']['code'] == code
+        lines = shop.bench.log.events('delivery_stage')
+        waiting = [line for line in lines if line['stage'] == 'waiting_for_person']
+        assert waiting[0]['printer_codes'] == ['0500-8061', '0300-0100-0004-0001']
+        ended = [line for line in lines if line['state'] == 'failed']
+        shown = f'{end:08X}'[:4] + '-' + f'{end:08X}'[4:]
+        assert ended[0]['printer_codes'] == [shown]
+        assert shop.bench.log.events('delivery_ended')[0]['printer_codes'] == [shown]
+
+    def test_the_same_for_a_print_not_sent_from_penguinslicer(self, shop):
+        shop.sync(self.finished_before(shop))
+        printing = dict(file='Their_Part', mc_percent=100, layer_num=59, total_layer_num=59,
+                        mc_remaining_time=0, stg_cur=2)
+        shop.sync(shop.reported(**printing))
+        printer = shop.printer()
+        assert printer['state'] == 'heating'
+        assert figures_of(printer['current']) == NONE
+        assert printer['current']['printer_stages_seen'] == ['heating_bed']
+        shop.sync(shop.reported(**dict(printing, mc_percent=1, layer_num=1, total_layer_num=48,
+                                       mc_remaining_time=50, stg_cur=0)))
+        printer = shop.printer()
+        assert printer['state'] == 'printing'
+        assert figures_of(printer['current']) == {
+            'percent': 1, 'layer': 1, 'total_layers': 48, 'remaining_min': 50}
+        assert printer['current']['printer_stages_seen'] == ['heating_bed', 'printing']
+        shop.sync(shop.reported(**dict(printing, state='paused', mc_percent=2, layer_num=2,
+                                       total_layer_num=48, stg_cur=0, print_error=PLATE)))
+        printer = shop.printer()
+        assert printer['state'] == 'waiting_for_person'
+        assert printer['current']['printer_fault'] == {
+            'code': '0500-8061', 'message': PLATE_WORDS, 'kind': 'print_error'}
+        assert printer['current']['at_the_printer'] == errors.AT_THE_PRINTER
+        assert 'Their_Part' not in json.dumps(printer)
+        # Another print begins the marks again.
+        shop.sync(shop.reported(file='Next_Part', mc_percent=2, layer_num=2,
+                                total_layer_num=48))
+        printer = shop.printer()
+        assert figures_of(printer['current']) == NONE
+        assert printer['current']['printer_stages_seen'] == ['printing']
+
+    def test_an_idle_printer_with_only_a_level_4_health_report_is_free_and_a_send_is_allowed(
+            self, shop):
+        shop.sync(shop.reported(file='', state='idle', stg_cur=255,
+                                hms=[{'attr': BED_ATTR, 'code': LEVEL_4}]))
+        assert shop.printer()['state'] == 'free'
+        assert shop.send_answer().status == 202
+
+    def test_an_idle_printer_with_a_level_1_health_report_shows_as_it_does_today(self, shop):
+        """As the connector's levels 1 and 2 did before PR-9: failed, and a send allowed."""
+        shop.sync(shop.reported(file='', state='idle', stg_cur=255,
+                                hms=[{'attr': BED_ATTR, 'code': LEVEL_1}]))
+        assert shop.printer()['state'] == 'failed'
+        shop.sync(shop.reported(file='', state='idle', print_error=PLATE))
+        assert shop.printer()['state'] == 'failed'
+        assert shop.send_answer().status == 202
+
+    def test_a_connector_without_the_ability_is_shown_as_it_reports(self, shop):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.printing(job_id, percent=100, layer=59, layers=59, stage='heating_bed',
+                                stage_label='Heating the bed'))
+        report = shop.report(job_id)
+        assert figures_of(report) == {'percent': 100, 'layer': 59, 'total_layers': 59,
+                                      'remaining_min': 31}
+        assert 'printer_stage' not in report and report['printer_stages_seen'] == []
+        assert shop.printer()['state'] == 'printing'
+        shop.sync(shop.printing(job_id, state='paused', error='PRINT_ERROR_05008061',
+                                waiting_label='Paused: words of its own'))
+        report = shop.report(job_id)
+        assert report['printer_fault'] == {'code': '0500-8061', 'message': None,
+                                           'kind': 'print_error'}
+        assert 'words of its own' not in json.dumps(shop.printer())
+
+    def test_after_a_restart_of_the_relay_a_figure_already_given_is_still_given_and_no_stage_seen_is_lost(
+            self, shop):
+        job_id = shop.to_the_start(self.finished_before(shop, layers=48, layer=48))
+        for stage, percent in ((2, 100), (1, 100), (7, 100), (0, 1), (0, 2)):
+            shop.sync(shop.reported(job_id, stg_cur=stage, mc_percent=percent, layer_num=1,
+                                    total_layer_num=200))
+        record = shop.bench.record(job_id)
+        expected = example('to-be-built/relay-caller/delivery-record-printing.json')
+        marks = ('printer_stages_seen', 'figures_first', 'figures_given')
+        assert {key: record[key] for key in marks} == {key: expected[key] for key in marks}
+        TestAfterARestart().taken_up(shop, job_id)
+        shop.sync(shop.reported(job_id, stg_cur=0, mc_percent=2, layer_num=2,
+                                total_layer_num=200, mc_remaining_time=60))
+        report = shop.report(job_id)
+        assert figures_of(report) == {'percent': 2, 'layer': 2, 'total_layers': 200,
+                                      'remaining_min': 60}
+        assert report['printer_stages_seen'] == expected['printer_stages_seen']
 
 
 # --- stop following (defect 3, round 2) -------------------------------------------------------

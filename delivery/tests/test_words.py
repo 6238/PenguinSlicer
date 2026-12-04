@@ -24,7 +24,7 @@ import shutil
 import pytest
 
 from penguin_delivery_connector import printer as pr
-from penguin_delivery_relay import deliveries, errors
+from penguin_delivery_relay import deliveries, errors, printer_reading
 from secret_guard import NOT_THE_CONNECTORS_WORDS, _check_user_words
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
@@ -185,7 +185,8 @@ def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():
     texts += [code.remedy for code in errors.CODES.values()]
     texts += list(deliveries.STAGE_LABELS.values())
     texts += [words for _name, words in pr.PRINTER_STAGES.values()]
-    texts += list(errors.PRINTER_ERROR_MEANINGS.values())
+    texts += [words for _name, words in printer_reading.STAGES.values()]
+    texts.append(errors.AT_THE_PRINTER)
     assert texts and [t for t in texts if OLD_WORDS.search(t)] == []
 
 

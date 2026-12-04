@@ -212,7 +212,8 @@ def make_connector_app(relay):
         hold = body.pop('hold', None) is True
         printer = (group, connector)
         relay.engine.note_connector(printer)
-        job = relay.engine.store_status(printer, body, progress)
+        job = relay.engine.store_status(printer, body, progress,
+                                        reading=relay.read_report(printer, body))
         relay.clear_silence(connector, group)
         held_s = None
         if hold and relay.may_hold(printer, body, progress, job):

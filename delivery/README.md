@@ -614,7 +614,7 @@ are each tried three times. These figures are set out with their origins in
 | Starting | The connector asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
 | Start not shown yet | The start command went a minute ago and the printer has the file but has not shown the print | No |
 | Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped at the printer's screen |
-| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report says what to do at the printer. It is never an end: when the print resumes, the stage is Printing again | No |
+| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there. It shows no expected finish. It is never an end: when the print resumes, the stage is Printing again | No |
 
 The Send step shows these on the print card's track (Sending, Starting, Heating, Printing, Done), with
 percent, layer of total, time left and the expected finish; the printer-status icon shows
@@ -630,14 +630,27 @@ reads "Sending 40%"; before the upload begins and once it has ended there is no 
 and nothing guesses how long the rest of the upload, or the print, will take before the
 printer itself says.
 
+**Only this print's figures.** At the start of a print the printer still reports what the
+previous print left: its layer, layer count, percent and minutes. So the relay notes the
+first figures it reads once the start is allowed, and shows the figures only once the
+percent has risen above zero and changed, or the layer is at least 1, below the layer count
+and changed; until then each reads "not known yet". A stage is ticked only once the printer
+has shown this print in it, and a stage the relay's table does not know shows no words and
+goes to the log. What the printer's report means (its stages, which of its fields carries the
+fault, which levels of a health message are serious, which figures are this print's) is read
+from Orca's source and is believed until the printer's own messages in the log have shown it,
+so each reading is a table in the relay that a reading of the log corrects, never code in
+the connector. These marks are kept with the delivery job, so a restart of the server loses
+none.
+
 A delivery job that runs its course ends in one of three ways. **Done**: the printer reported the print
 finished. **Failed**: it ended without a finished print, with an error report that says
 which of many things happened (never collected, never started, the printer refused the
-start, the print ended badly with the printer's code and its meaning where known, the
-print was stopped at the printer, or the outcome is unknown). When the printer itself
-reported the print failed, the report also carries a few words for the user to read
-under the print card's folded Details: the printer's own error code, written as a person
-reads it, and that the printer's screen shows the fault with its own help for it. Printer
+start, the print ended badly, the print was stopped at the printer, or the outcome is
+unknown). When the printer itself reported the print failed with a fault, the report also
+carries that fault: its code, written as the printer's screen writes it, and the printer's
+own words for it where the relay's tables hold them. No sentence names a print by the name
+the printer gives it unless PenguinSlicer sent it. Printer
 delivery says nothing there that it does not know: it has no list of what to check for
 each fault, so it never guesses one. **Cancelled**: the user cancelled it and it was never
 started. A delivery job nobody can hear any more past the start gate has two endings of
@@ -684,8 +697,8 @@ The rule that orders them: **the main state decides whether a print is going on;
 stage code only describes what a going print is doing.** An idle printer is idle whatever
 stage code it still shows from its last print. Under a going state, a stage that waits
 for a person, an error code or a serious health message makes the print "waiting for a
-person", with what to do at the printer ("Load new filament, then resume the print on the
-printer's screen"); it does not end the delivery job.
+person", with what to do at the printer ("Fix the error showing on the printer's screen,
+then resume the print from the printer's screen."); it does not end the delivery job.
 
 A value the table does not know is never guessed at. An unknown main state refuses every
 send and never ends a print that is being followed: the progress report keeps its last

@@ -36,11 +36,12 @@ from itsdangerous import URLSafeSerializer
 from . import abilities
 from . import deliveries as dl
 from . import errors
+from . import printer_reading as pr
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, RelaySettings,
                        SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
-from .relay import PrinterRelay, new_job_id, normalize_code
+from .relay import PrinterRelay, bounded_report, new_job_id, normalize_code
 
 #: A connector id: `d` and sixteen lowercase hexadecimal digits.
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
@@ -73,7 +74,8 @@ STAGE_STATES = {
     'uploading': 'sending', 'starting': 'starting', 'start_not_shown': 'starting',
     'printing': 'printing', 'waiting_for_person': 'waiting_for_person',
 }
-HEATING_STAGES = frozenset({'heating_bed', 'heating_nozzle'})
+#: A delivery job record's marks of what has been seen of its print (printer_reading.Seen).
+MARKS = ('printer_stages_seen', 'figures_first', 'figures_given')
 #: The printer's own states that say no print is going on and the last one did not fail.
 FREE_STATES = frozenset({'idle', 'finished'})
 #: The ways a delivery job ended, as `last_print.ended` and a record's `ended` say.
@@ -325,6 +327,9 @@ class Relay:
         self.engine = PrinterRelay(clock=clock.now, key=printer_key,
                                    stale_after_s=self.settings.stale_after_s)
         self.limiter = RateLimiter(clock.now)
+        #: The `printer_report_unread` lines, at most once an hour for each printer and path.
+        self._unread = pr.Unread(lambda **fields: self.log('printer_report_unread', **fields),
+                                 clock.now)
         self._lock = threading.RLock()
         self._groups = {}               # group -> _Group, once its records are read
         self._deliveries = {}           # delivery id -> _Delivery
@@ -734,7 +739,7 @@ class Relay:
             start_allowed_to=record.get('start_allowed_to'),
             start_allowed_at=rec.seconds_of(record.get('start_allowed_at')),
             start_sent=record.get('start_sent_at') is not None,
-            sequence=int(record.get('sequence') or 0))
+            sequence=int(record.get('sequence') or 0), marks=record)
         self.log('delivery_restored', group=delivery.group, delivery=delivery.id,
                  connector=delivery.connector, slice=record['slice'],
                  user_key=delivery.sender_key)
@@ -885,7 +890,8 @@ class Relay:
             self.log('delivery_stage', delivery=step.job_id, connector=step.code[1],
                      group=delivery.group if delivery else None,
                      user_key=delivery.sender_key if delivery else None,
-                     state=step.state, stage=step.stage, code=step.error_code)
+                     state=step.state, stage=step.stage, code=step.error_code,
+                     **self._codes_of_a_fault(step.state, step.stage, step.printer_codes))
         for delivery_id in sorted(touched):
             with self._lock:
                 delivery = self._deliveries.get(delivery_id)
@@ -907,6 +913,15 @@ class Relay:
         if strict and unwritten:
             raise StoreUnavailable(f'the moments of delivery jobs {", ".join(unwritten)} '
                                    'were not written')
+
+    @staticmethod
+    def _codes_of_a_fault(state, stage, codes):
+        """`printer_codes` for a line that records a print waiting, stopping or failing (the
+        printer's codes at its last report, empty when it set none); nothing for any other
+        line."""
+        if stage == 'waiting_for_person' or state in (dl.FAILED, dl.CANCELLED):
+            return {'printer_codes': list(codes)}
+        return {}
 
     def _note_quiet(self, delivery, facts):
         """A print gone quiet (its report marked stale: no word from the connector, or the
@@ -951,6 +966,12 @@ class Relay:
             if facts['start_sent'] and record.get('start_sent_at') is None:
                 record['start_sent_at'] = rec.stamp(now)
                 changed = True
+            # The marks of what has been seen of the print, each left out when unset, so
+            # that a restart loses none.
+            for key in MARKS:
+                if key in facts['marks'] and record.get(key) != facts['marks'][key]:
+                    record[key] = facts['marks'][key]
+                    changed = True
             if facts['final'] and record.get('ended') is None:
                 record['ended'] = self._ending(delivery, facts)
                 record['ended_at'] = rec.stamp(facts['finished_at'] or now)
@@ -981,6 +1002,8 @@ class Relay:
                      delivery=delivery.id, connector=delivery.connector, slice=record['slice'],
                      ended=record.get('ended') or self._ending(delivery, facts),
                      code=((facts['report'] or {}).get('error') or {}).get('code'),
+                     **self._codes_of_a_fault(facts['state'], facts['stage'],
+                                              facts['printer_codes']),
                      to_printer_s=None if start is None else int(round(start - sent)),
                      printed_s=None if start is None else int(round(end - start)),
                      size_bytes=record.get('size_bytes'))
@@ -1200,21 +1223,27 @@ class Relay:
         if live is not None:
             stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
             state = STAGE_STATES.get(stage, 'sending')
-            if state == 'printing' and report.get('printer_stage') in HEATING_STAGES:
+            if state == 'printing' and report.get('printer_stage') in pr.HEATING_STAGES:
                 state = 'heating'
             printer['state'] = state
             return printer
         main = snapshot.get('state')
+        reading, seen = self.engine.printer_reading((asker.group, connector))
         if main == 'unreachable':
             printer['state'] = 'unreachable'
-        elif main == 'running':
-            printer['state'] = ('heating' if snapshot.get('stage') in HEATING_STAGES
-                                else 'printing')
-            printer['current'] = self._current_at_the_printer(snapshot)
-        elif main == 'paused':
-            printer['state'] = 'waiting_for_person'
-            printer['current'] = self._current_at_the_printer(snapshot)
-        elif main == 'error':
+        elif main in ('running', 'paused'):
+            current = self._current_at_the_printer(snapshot, reading, seen)
+            if current['at_the_printer'] is not None:           # waiting for a person
+                printer['state'] = 'waiting_for_person'
+            elif reading is not None and reading.stage \
+                    and reading.stage[0] in pr.HEATING_STAGES:
+                printer['state'] = 'heating'
+            else:
+                printer['state'] = 'printing'
+            printer['current'] = current
+        elif main == 'error' or (main == 'idle' and reading is not None and reading.serious):
+            # A connector that passes on the printer's report says idle whatever stands on
+            # the printer's screen; the relay says failed when a fault of it is serious.
             printer['state'] = 'failed'
         elif main in FREE_STATES:
             printer['state'] = 'free'
@@ -1239,6 +1268,7 @@ class Relay:
         you = delivery.sender_key == asker.user_key
         waiting = report.get('stage') == 'waiting_for_person'
         stale = bool(report.get('stale'))
+        stages = report.get('printer_stages_seen')
         return {
             'from_penguinslicer': True,
             'sender': {'name': record['sender'].get('name'), 'you': you},
@@ -1250,7 +1280,8 @@ class Relay:
             'layer': self._figure(report.get('layer')),
             'total_layers': self._figure(report.get('total_layers')),
             'remaining_min': self._figure(report.get('remaining_min')),
-            'waiting_label': report.get('waiting_label') if waiting else None,
+            'printer_stages_seen': list(stages) if isinstance(stages, list) else [],
+            'printer_fault': report.get('printer_fault') if waiting else None,
             'at_the_printer': report.get('at_the_printer') if waiting else None,
             'stale': stale,
             'stale_age_s': int(report['stale_age_s']) if stale and 'stale_age_s' in report
@@ -1270,20 +1301,43 @@ class Relay:
             return None
         return int(max(0, min(100, sent * 100 // total)))
 
-    def _current_at_the_printer(self, snapshot):
-        paused = snapshot.get('state') == 'paused'
+    def _current_at_the_printer(self, snapshot, reading, seen):
+        """`current` for a print not sent from PenguinSlicer: from the relay's reading of the
+        printer's report and its marks of the print (`seen`); for a connector that passes on
+        no report, its figures as it reports them, no stages, and its error as a code
+        alone. The name the printer gives the print is never in it."""
+        if reading is not None:
+            given = seen is not None and seen.figures_given
+            waiting = snapshot.get('state') == 'paused' or reading.waiting
+            fault = reading.fault
+            figures = {
+                'percent': reading.percent if given else None,
+                'layer': reading.layer if given else None,
+                'total_layers': reading.total_layers if given else None,
+                'remaining_min': reading.remaining_min if given else None,
+            }
+            stages = list(seen.stages) if seen is not None else []
+        else:
+            waiting = snapshot.get('state') == 'paused'
+            fault = pr.fault_from_text(snapshot.get('error'))
+            figures = {
+                'percent': self._figure(snapshot.get('percent')),
+                'layer': self._figure(snapshot.get('layer')),
+                'total_layers': self._figure(snapshot.get('layers')) or None,
+                'remaining_min': self._figure(snapshot.get('remaining_min')),
+            }
+            stages = []
         return {
             'from_penguinslicer': False, 'sender': None, 'description': None,
             'delivery': None, 'sent_at': None,
-            'percent': self._figure(snapshot.get('percent')),
+            'percent': figures['percent'],
             'sent_percent': None,
-            'layer': self._figure(snapshot.get('layer')),
-            'total_layers': self._figure(snapshot.get('layers')) or None,
-            'remaining_min': self._figure(snapshot.get('remaining_min')),
-            'waiting_label': (snapshot.get('waiting_label') or snapshot.get('stage_label')
-                              or 'Paused') if paused else None,
-            'at_the_printer': (snapshot.get('at_the_printer') or dl.AT_THE_PRINTER)
-            if paused else None,
+            'layer': figures['layer'],
+            'total_layers': figures['total_layers'],
+            'remaining_min': figures['remaining_min'],
+            'printer_stages_seen': stages,
+            'printer_fault': fault.as_object() if waiting and fault else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'stale': False, 'stale_age_s': None,
         }
 
@@ -1945,6 +1999,18 @@ class Relay:
             heard.abilities = frozenset(listed)
             if sync:
                 heard.last_sync = now
+
+    def read_report(self, printer, body):
+        """The relay's reading of the printer's report a sync's body carries
+        (printer_reading.read), or None when the body carries none: a connector of the
+        previous version, shown as it reports. A connector that lists `fault_codes` always
+        sends `printer_report`, `null` before the printer's first message."""
+        if not isinstance(body, dict) or 'printer_report' not in body:
+            return None
+        printer_object = body.get('printer')
+        serial = printer_object.get('serial') if isinstance(printer_object, dict) else None
+        return pr.read(bounded_report(body.get('printer_report')), serial,
+                       self._unread.for_printer(group=printer[0], connector=printer[1]))
 
     def connector_can(self, connector_id: str, ability: str) -> bool:
         """Did this connector list `ability` in the last request the relay heard from it? False

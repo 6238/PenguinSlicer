@@ -15,6 +15,7 @@ from penguin_delivery_relay import relay as relay_module
 
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries as dl
+from penguin_delivery_relay import errors
 
 from link_faults import BASE, CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied, Shop
 from link_faults import PROPERTY_SETTINGS, check_start_path
@@ -634,7 +635,8 @@ def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fa
     shop.drive(30)
     during = shop.report(job_id)
     assert (during['state'], during['stage']) == ('running', 'waiting_for_person'), during
-    assert during['at_the_printer'] and during['waiting_label']
+    assert during['at_the_printer'] == errors.AT_THE_PRINTER
+    assert 'waiting_label' not in during
     printer_says(shop, mc_percent=31)
     shop.drive(30)
     assert shop.report(job_id)['stage'] == 'printing'
@@ -644,16 +646,14 @@ def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fa
     assert_truthful(shop, job_id)
 
 
-def test_the_filament_wait_names_the_code_and_its_meaning(tmp_path):
+def test_the_filament_wait_names_the_printers_code(tmp_path):
     shop = Shop(tmp_path)
     job_id = to_printing(shop)
     printer_says(shop, gcode_state='PAUSE', stg_cur=6, print_error=0x07008011)
     shop.drive(30)
     report = shop.report(job_id)
-    assert (report['waiting_for'], report['printer_error'], report['printer_error_meaning']) \
-        == ('paused_filament_runout', 'PRINT_ERROR_07008011', 'the filament ran out')
-    assert report['at_the_printer'] == ("Load new filament, then resume the print on the "
-                                        "printer's screen.")
+    assert report['printer_fault']['code'] == '0700-8011'
+    assert report['at_the_printer'] == errors.AT_THE_PRINTER
 
 
 def test_an_error_that_ends_the_print_fails_it_with_the_printers_code(tmp_path):
@@ -661,9 +661,10 @@ def test_an_error_that_ends_the_print_fails_it_with_the_printers_code(tmp_path):
     job_id = to_printing(shop)
     printer_says(shop, gcode_state='FAILED', stg_cur=255, print_error=0x07008011)
     assert shop.drive(60, lambda: shop.final(job_id))
-    error = shop.report(job_id)['error']
-    assert error['code'] == 'delivery.print_failed'
-    assert error['message'] == 'The print failed partway through: the filament ran out.'
+    report = shop.report(job_id)
+    assert report['error']['code'] == 'delivery.print_failed'
+    assert report['error']['message'] == 'The print failed partway through.'
+    assert report['printer_fault']['code'] == '0700-8011'
 
 
 # --- round 2: a 404 that is not the relay's own answer (defect 2) -------------------------

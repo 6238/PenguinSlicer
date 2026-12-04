@@ -17,14 +17,20 @@ three final. Stages, in order:
 | `uploading` | running | the connector sending it to the printer, `fraction` from bytes sent |
 | `starting` | running | the start gate passed; the start command and the wait for the printer to report it |
 | `start_not_shown` | running | the connector: the printer has the file and has not shown the print yet; `waited_s` beside it |
-| `printing` | running | the printer's reports; `printer_stage`, `percent`, `layer`, `total_layers`, `remaining_min` beside it |
-| `waiting_for_person` | running | the printer's reports: the print is under way, but the printer waits for someone (a pause, an error code, a door open, filament run out); `waiting_for`, `waiting_label`, `at_the_printer`, `printer_error`, `printer_error_meaning` beside it. Back to `printing` when it resumes |
+| `printing` | running | the printer's reports; `printer_stage`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min` beside it |
+| `waiting_for_person` | running | the printer's reports: the print is under way, but the printer waits for someone (a pause, a waiting stage); `printer_fault` and `at_the_printer` beside it. Back to `printing` when it resumes |
+
+The printer's report is read by the relay's tables (printer_reading.py); a connector that
+passes on no report (one of the previous version) is shown as it reports: its figures as it
+gives them, no stage, and its error text as a code alone.
 
 Nothing here waits or reads a clock of its own: every method takes `now` from the relay's
 injected clock, and the relay's lock guards every call.
 """
 
 from . import errors
+from . import faults
+from . import printer_reading as pr
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'queued', 'running', 'done', 'failed', 'cancelled'
 FINAL = frozenset({DONE, FAILED, CANCELLED})
@@ -54,8 +60,6 @@ FOLLOWING = frozenset({'printing', 'waiting_for_person'})
 #: `failed` with `delivery.outcome_unknown`, which says the outcome is not known. The one
 #: place where time ends a delivery job.
 OUTCOME_UNKNOWN_AFTER_SECONDS = 24 * 60 * 60
-#: What to do at the printer when the connector's snapshot names no remedy.
-AT_THE_PRINTER = "Look at the printer's screen, deal with what it shows, then resume the print there."
 
 #: How far through the whole delivery job each stage begins and ends, for `fraction`.
 #: The print itself is most of it; the split before it is a convention, not a measurement.
@@ -96,10 +100,9 @@ UNRECOGNISED_STATE = 'unrecognised'
 #: it (the 24-hour rule included): a caller that polls slowly still learns how it ended.
 FINAL_TTL_SECONDS = 24 * 60 * 60
 
-_EXTRAS = ('printer_stage', 'printer_stage_label', 'percent', 'layer', 'total_layers',
-           'remaining_min', 'bytes_sent', 'bytes_total', 'cancel_requested', 'waiting_for',
-           'waiting_label', 'at_the_printer', 'printer_error', 'printer_error_meaning',
-           'unrecognised', 'waited_s', 'failure_details')
+_EXTRAS = ('printer_stage', 'printer_stage_label', 'printer_stages_seen', 'percent', 'layer',
+           'total_layers', 'remaining_min', 'bytes_sent', 'bytes_total', 'cancel_requested',
+           'printer_fault', 'at_the_printer', 'unrecognised', 'waited_s')
 #: The printer states in which the printer's own report shows a print under way.
 _GOING = frozenset({'running', 'paused'})
 
@@ -162,6 +165,11 @@ class Delivery:
         #: print). Between the gate and this, nobody may be told the print started, nor that
         #: the command went: a connector that died in between cannot know whether it did.
         self.start_sent = False
+        #: The marks of what has been seen of this print (printer_reading.Seen), kept in
+        #: the delivery job's record so that a restart loses none.
+        self.seen = pr.Seen()
+        #: The printer's codes at its last report while this job printed, for the log.
+        self.printer_codes = ()
         #: When the job last had fresh word (not stale), for OUTCOME_UNKNOWN_AFTER_SECONDS.
         self.fresh_at = now
         self.report = None
@@ -336,8 +344,18 @@ class Delivery:
         self.printer_unreachable = snapshot.get('state') == 'unreachable'
         self.printer_unrecognised = snapshot.get('state') == UNRECOGNISED_STATE
 
-    def print_report(self, snapshot, now):
-        """The printer's snapshot while this job prints."""
+    def figures_read(self, reading):
+        """The relay's reading of the printer's report at a sync, from the start's being
+        allowed on: the first figures, and whether they are this print's yet. A stage is
+        marked only once the printer shows this print (print_report)."""
+        if self.final or not self.gate_passed or reading is None:
+            return
+        self.seen.take(reading, steps=False)
+
+    def print_report(self, snapshot, now, reading=None):
+        """The printer's snapshot while this job prints, with the relay's reading of the
+        printer's report when the connector passed one on (None for a connector of the
+        previous version)."""
         if self.final or self.stage not in FOLLOWING:
             return
         state = snapshot.get('state')
@@ -365,14 +383,39 @@ class Delivery:
         self.not_seen_since = None
         self.last_shown_at = now
         self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
-        extras = {
-            'printer_stage': snapshot.get('stage'),
-            'printer_stage_label': snapshot.get('stage_label'),
-            'percent': _number(snapshot.get('percent')),
-            'layer': _number(snapshot.get('layer')),
-            'total_layers': _number(snapshot.get('layers')) or None,
-            'remaining_min': _number(snapshot.get('remaining_min')),
-        }
+        if reading is not None:
+            self.seen.take(reading)
+            given = self.seen.figures_given
+            stage = reading.stage
+            extras = {
+                'printer_stage': stage[0] if stage else None,
+                'printer_stage_label': stage[1] if stage else None,
+                'printer_stages_seen': list(self.seen.stages),
+                'percent': reading.percent if given else None,
+                'layer': reading.layer if given else None,
+                'total_layers': reading.total_layers if given else None,
+                'remaining_min': reading.remaining_min if given else None,
+            }
+            fault = reading.fault
+            self.printer_codes = reading.all_codes
+            waiting = state == 'paused' or reading.waiting
+        else:
+            # A connector of the previous version: its figures as it reports them, no
+            # stage, and its error text as a code alone.
+            extras = {
+                'printer_stage': None, 'printer_stage_label': None, 'printer_stages_seen': [],
+                'percent': _number(snapshot.get('percent')),
+                'layer': _number(snapshot.get('layer')),
+                'total_layers': _number(snapshot.get('layers')) or None,
+                'remaining_min': _number(snapshot.get('remaining_min')),
+            }
+            fault = pr.fault_from_text(snapshot.get('error'))
+            self.printer_codes = (fault.code_shown,) if fault else ()
+            waiting = state == 'paused'
+        if state in ('finished', 'error'):
+            # An end is no wait: what the wait showed goes.
+            self.extras.pop('printer_fault', None)
+            self.extras.pop('at_the_printer', None)
         if state == 'finished':
             self.extras.update(extras)
             self._change(now, state=DONE, stage_fraction=1.0)
@@ -382,30 +425,23 @@ class Delivery:
             # which it stopped is what a user is told.
             self.extras.update({key: value for key, value in extras.items()
                                 if value is not None})
-            code = snapshot.get('error') or ''
-            detail = (f"printer error {code or 'with no code'}; stage "
+            codes = ', '.join(self.printer_codes) or 'with no code'
+            detail = (f"printer error {codes}; stage "
                       f"{snapshot.get('stage_code')!r}; {snapshot.get('percent')!r} percent")
-            if code in errors.PRINTER_STOP_CODES:
+            if fault is not None and fault.kind == 'print_error' \
+                    and fault.key in faults.STOP_KEYS:
                 self.fail(now, errors.report_for_code('delivery.print_stopped', detail=detail))
             else:
-                self.extras['failure_details'] = errors.failure_details(code)
-                self.fail(now, errors.report_for_code(
-                    'delivery.print_failed', detail=detail, meaning=errors.meaning_of(code)))
+                if fault is not None:
+                    self.extras['printer_fault'] = fault.as_object()
+                self.fail(now, errors.report_for_code('delivery.print_failed', detail=detail))
             return
-        # Running, or paused: the printer waits for a person (a pause, an error code set
-        # while the print is under way, a door open, filament run out). Never an end: the
-        # stage says so, with what to do at the printer, and returns to printing when the
-        # print resumes.
-        waiting = state == 'paused'
-        code = (snapshot.get('error') or None) if waiting else None
+        # Running, or waiting for a person (a pause, or a stage the printer waits in).
+        # Never an end: the stage says so, with the printer's fault and what to do at the
+        # printer, and returns to printing when the print resumes.
         extras.update({
-            'waiting_for': snapshot.get('waiting_for') or 'paused' if waiting else None,
-            'waiting_label': (snapshot.get('waiting_label') or snapshot.get('stage_label')
-                              or 'Paused') if waiting else None,
-            'at_the_printer': (snapshot.get('at_the_printer') or AT_THE_PRINTER)
-            if waiting else None,
-            'printer_error': code,
-            'printer_error_meaning': errors.PRINTER_ERROR_MEANINGS.get(code) if code else None,
+            'printer_fault': fault.as_object() if waiting and fault else None,
+            'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'unrecognised': snapshot.get('unrecognised') or None,
         })
         percent = extras['percent']
