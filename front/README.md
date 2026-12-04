@@ -941,7 +941,11 @@ its pairing code with neither.
 
 The front server also holds the relay's secret key, tells the relay to answer its held
 syncs when stopping, and writes the relay's log lines and what the connectors report about
-themselves with its own. The relay's own mechanisms are in
+themselves with its own. It holds one more setting for the relay, with two values: whether
+the printers' own messages are taken, on unless it is set to off. On, the relay tells each
+connector that can to pass the printer's messages on and they are kept in the log; off, the
+relay tells connectors not to send them and keeps none. Any other value stops the front
+server at its start, naming the setting. The relay's own mechanisms are in
 [printer delivery's guide](../delivery/README.md): the held wait, every limit on how fast
 one user or one connector may ask it anything, which the relay counts itself, and the note it
 makes in the paired-printer record when a connector goes offline (no sync from it for two
@@ -1139,7 +1143,17 @@ hold more than 5 GB, the oldest ones first, never the newest. It removes only fi
 names are the log's own, so a file somebody put in the folder is never touched, and it
 writes a line saying how many files it removed, why and which. A connector sending its
 whole day's allowance of printer messages, 1 GB, fills 5 GB in five days; after that the
-size, not the ninety days, decides how long the lines are kept. The 5 GB is proposed.
+size, not the ninety days, decides how long the lines are kept. The 5 GB is proposed. That
+day's allowance is the relay's, counts printer messages only, and is counted in memory, so
+it starts again whenever the front server restarts, at every deploy among them: it is the
+folder's size, not the allowance, that bounds a disk. How much an idle and a printing H2S
+really send in an hour has not been measured; the owner's first log folder gives it.
+
+With these messages the log folder holds more about a printer than it did: what the
+printer says of itself, its serial number and the names of the files it prints among it.
+On one machine anyone who can read the folder on that computer can read all of that; the
+front server sets no protection of its own on it, and where the folder is put is the
+owner's choice.
 
 ### What the wizard's guide asks of the front server
 
@@ -1256,6 +1270,8 @@ the page keeps retrying is in
 | Pages following a slice job or a print at once | Forty | A user's request finding a free thread | This guide's proposal, within the 100 threads | The same test and log line |
 | Progress streams one user may hold | Four | One user not taking every thread | This guide's proposal | A test with a fifth stream |
 | One part | At most 7.5 MB, which holds a binary STL of the most triangles a part may have, 157,284 | The slice service's checks and memory | The plate configuration's contract | A test at the limit and one byte over it; one real upload |
+| The log folder on one machine | Ninety days, and 5 GB, the oldest files removed first | A disk not filled by the printers' own messages | The ninety days are the design's choice; the 5 GB is proposed | A test that fills a folder past each |
+| One connector's printer messages in a day | 1 GB, counted in memory and so started again at each restart | A printer or a connector gone wrong filling the log | The design of printer delivery after the first prints; the relay's limit | Printer delivery's tests |
 | A sliced file | At most 50 MB; 0.08 to 14.1 MB so far | Every fetch staying inside the 100 MB Cloudflare allows one request | The design's choice; the range is measured on the plates sliced so far | A test with a larger file; the log line that records each stored file's size |
 | A progress stream with nothing to report | A line at least every 15 seconds | The stream staying open, and the page's 45 seconds | Cloudflare's and Railway's limits | |
 | Any one request | Closed by Railway after 15 minutes | Nothing of ours | Railway's limit | Tried on the hosted service |
@@ -1822,12 +1838,13 @@ met the H2S. Joined:
   working through a deploy while it is called out of date; the front server is shown to pass
   each half's list of abilities to the other unchanged.
 
-**Not built of phase 5: printer delivery after the first prints at the H2S**
+**Printer delivery after the first prints at the H2S**
 ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Its
-shapes are written in the contracts, marked as not yet built, and none of its code is. The
-front server's part: the printer's own messages kept in the log folder, which keeps ninety
-days and stays within a size; the printer connector's code served to anyone who asks, so that
+[its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)).
+Built of the front server's part, and joined against the simulated printer: the printer's
+own messages kept in the log folder and not printed, the setting that turns them off, and
+the log folder kept to ninety days and within a size ([The log](#the-log)). Not built, its
+shapes written in the contracts and marked as not yet built: the printer connector's code served to anyone who asks, so that
 setting it up is a download and two short commands; the printer's status carrying the stages
 the printer was seen in, this print's figures, the printer's fault in its own words and a
 print of the group sent by another user; stopping a print from the page; what the plate needs

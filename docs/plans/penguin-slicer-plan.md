@@ -111,7 +111,7 @@ code.
 | **start command** | The message the connector sends the printer to begin printing an uploaded file. |
 | **status document** | One message of the printer's own report of its state. |
 | **simulated printer** | A program that answers the connector as an H2S would, over real network connections, from scripted status documents. |
-| **recording** | A file of status documents saved from the real printer by the connector. |
+| **printer message** | One message the printer sent the connector, passed on whole by a paired connector in its telemetry and kept as one line of the log. |
 | **connector telemetry** | Messages the connector sends about its own state to the relay, to be kept in the log. |
 | **wizard** | The component that is the step-by-step user interface, the code in the browser: the Parts, Settings, Layout, Preview and Send steps. |
 | **front server** | The component, and the one process, that the internet reaches: everything behind the wizard's address, standing between the browser and the slice service, the stores, Onshape and the relay. |
@@ -346,9 +346,18 @@ As of Fri 2026-12-04:
   the printer connector. The second fixes the contracts: every name and shape that passes
   between the components, written under "To be built" in each contract with its examples
   under `contracts/examples/to-be-built/`, the words a user reads and a stage's label,
-  and a standing check that the connector's old name stays out of the tree. The
-  thirteen after it build the rest, each listed by name in the "To be built" section of
-  [printer delivery's details](../../delivery/README-details.md#to-be-built).
+  and a standing check that the connector's old name stays out of the tree. The third is
+  built: each side names to the other what it can do, in place of a refusal by version;
+  a paired connector passes on every message the printer sends, whole, in its telemetry,
+  when the relay says to, and the front server keeps each as a line of its log folder,
+  which on one machine is held to ninety days and 5 GB; the connector writes log files on
+  its own computer; and the command that saved the printer's status there is gone, so the
+  walk written for the session at the H2S is superseded by a list of cases to make at the
+  printer with a connector running
+  ([its implementation plan](2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s)).
+  It is joined against the simulated printer; no real printer's messages have been kept
+  yet. The twelve after it build the rest, each listed by name in the "To be built"
+  section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
@@ -692,8 +701,8 @@ read after [the phase 2 guide](../phase-2-review-guide.md).
   every line of the hardware checklist in printer delivery's details is answered, and
   connector telemetry does what its own design says.
 - **Components:** printer delivery (the relay in the front server and the connector on the
-  connector's computer, built; the simulated printer's invented sequences replaced by
-  recordings, not yet), the wizard (sending to the printer, the print card, the
+  connector's computer, built; the simulated printer's invented sequences replaced from
+  the real printer's messages in the log, not yet), the wizard (sending to the printer, the print card, the
   printer-status icon and pairing in the printer details, built beside phase 2's
   Download; the paired printer's name on the Layout step, not built), and the front server (the relay's caller, and the store for the relay's
   records, built).

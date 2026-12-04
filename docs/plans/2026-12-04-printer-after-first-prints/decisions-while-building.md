@@ -693,3 +693,53 @@ file toward the size (a stranger's file would empty the log), or a setting namin
 bucket's form (one more thing to set wrong).
 
 **T3.13, the tool that reads the printer messages in a log folder.** An hour is marked idle when the printer's last known `print.gcode_state`, carried forward from earlier messages of the same connector, was `IDLE` or `FINISH` at every message in that hour; an hour whose state is not yet known is not idle. Most printer messages are changes that carry no `gcode_state`, so reading only the states an hour itself carries would mark almost no hour at all. The fields whose values are listed are a table in the script (`WATCHED`), to be corrected as the printer is seen. Times are the connector's `connector_time`, when the message was heard, not the line's `time`, when it was written. The secret search also looks in every key and value as parsed, so a code escaped in JSON is found. The other ways: only the states an hour carries (almost every hour unmarked), or the front server's `time` (hours shifted by any delay in the telemetry).
+
+**PR-3, the join of the three tracks: the two halves met without a change to either's
+code.** The connector's table test reads the fixture file as it stands (the row the two
+tracks each wrote agreed in level, flag and place). The interleaved test of
+`delivery/tests/test_telemetry_together.py`, left to the join, is written against the real
+relay with `telemetry_requests_per_minute` set to 2 so that a `429` falls in the middle
+(at the real 12 an honest connector never meets one), and its payload that is not an
+object is JSON text in quotes, since the fake of the printer library, like the library,
+raises on bytes that are not JSON and the test's link has to set paho's
+`suppress_exceptions` itself as `PrinterLink` does on the real client. The front server
+gained a test through the real relay of a request near 1,048,576 bytes
+(`test_real_relay.py`), the track's own having run against the stand-in. The other way,
+trusting each track's fake, would have left the seam tested only by the joined suite.
+
+**T3.14: the joined tests read the log folder after the stop, and compare with the last
+messages the simulated printer printed.** The front server prints no printer message, so
+no test can wait on one; each test waits on what is printed (the telemetry request's
+`printer_messages_through`, the print's last message on the simulated printer's screen),
+stops the connector, whose last request carries what waits, then the front server, and
+reads the folder. `pair` connects to the printer before `run` does and is sent messages of
+its own, which the simulated printer prints in rounds, so where `run`'s first message
+stands in the printed list cannot be told from the list alone: the comparison is of the
+kept messages, `seq` from 1 with no gap, with the last as many the simulated printer
+printed, and the first kept must hold the whole report. The other way, a mark in the
+printed list before `run` starts, races the round that prints `pair`'s last message. The
+restart test first waits until the first process has taken some, since at telemetry's ten
+seconds a print can reach "printing" before any were sent. A new scenario,
+`changes_only` (the whole print with `reports` `changes`), serves the test of the whole
+report; the front server's fixture takes `@pytest.mark.front_env`. In `test_printer.py`
+`connectors_lines` now gives the telemetry reports only and `printer_messages_of` the
+printer messages.
+
+**T3.15: what the documents say, and what is left.** The contract's rows of PR-3 are in
+the body of the two contracts and their three examples under `examples/`; the sync
+answer's `printer_messages` is shown by the as-built `sync-answer-idle.json`, and
+`sync-answer-remove.json` stays under `to-be-built/` for PR-12. The relay's two lines
+`printer_messages_refused` and the day's `telemetry_day_full` with scope
+`printer_messages` are written into the relay and its caller's contract, which named
+neither. The spec is not edited: its rows "The record command", "Telemetry's limits", "The
+log on one machine" and "What tells the relay what a connector can do" are made true in
+the guides. Left for later batches: the measured bytes of an idle and a printing hour
+beside the 5 GB (they need the owner's first log folder; the front server's details say
+where they go); `docs/guides/session-at-the-h2s.md`, marked superseded at its top and
+replaced by PR-15; `docs/printer-review-guide.md`, a dated guide that still names the
+record command, left as the record it is; the text of
+`delivery/README-details.md` under "Before trusting it at the H2S", reworded only where it
+named the removed command, its checklist to be read against the plan's list by PR-15; and
+the pull request's description, which tells the owner what to do after the deploy and
+names the one choice that is the owner's here (what the log withholds inside a printer
+message), written when the pull request is opened.

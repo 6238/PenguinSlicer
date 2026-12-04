@@ -132,7 +132,7 @@ built, the last step, typing the pairing code into PenguinSlicer, included
 ([Pairing](#pairing)), and all of it has been tried on one machine against the simulated
 printer. None of it has been tried on Windows, and none of it has been confirmed at the
 real printer with this code; that waits for **the session at the H2S**, one planned
-session of recording and measuring at the real printer
+session of trying and measuring at the real printer
 ([What only the session at the H2S can settle](#what-only-the-session-at-the-h2s-can-settle)).
 
 **At the printer.** The printer must be in its LAN-only mode with its Developer Mode
@@ -331,7 +331,7 @@ it:
 | The pairing code being offered | So that the run command offers the code the pair command showed, and shows a new one when it runs out | From the pair command until the connector collects its token; each code lasts fifteen minutes |
 | The start note: which print the connector was about to start, or has started, and has not yet seen settle | So that a restart can never lead to a second start | The minutes between a start command and the printer showing what became of it |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
-| Recordings of the printer's status documents | Made only when someone runs the connector's record command, to give the simulated printer real sequences | Until someone deletes them |
+| Log files: every line the running connector shows on its screen, each with its date and time. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
 | A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the connector's own user. It is not protected further:
@@ -790,9 +790,11 @@ reconnect to the front server that replaces it. The connector waits and tries ag
 the relay does not answer: its syncs for as long as it takes, the start gate and the fetch
 of the sliced file for up to ten minutes. An installed connector may be much older than the
 relay, so a change to the relay may add to what it sends a connector and may never remove or
-change what an installed connector relies on. How an installed connector is brought to a new
-version is still open to the owner; what is built is that each connector's version is
-written in the log and shown in the printer details ([Connector versions](#connector-versions)).
+change what an installed connector relies on. What is built is that each side tells the
+other, with every request and every answer, which of the newer things it can do, and uses
+one only when the other has named it; no connector is refused for its version, and a
+connector that names fewer than the relay is called out of date in the printer details
+([Connector versions](#connector-versions)).
 
 Built, and tested in two ways. In printer delivery's own tests, with the connector's real
 code, a restart of the front server is played by stopping the relay and making a new one
@@ -1112,7 +1114,8 @@ size is a measurement.
 | The time of a connector's last sync, written once when the connector goes offline and kept in the paired-printer record (built) | That the wizard can say how long a printer has been silent, also after a restart of the front server | The design |
 | A pairing code, fifteen minutes, used once (built) | How long a code on a screen is worth anything | The design |
 | The previous secret key, one week (the procedure for replacing it) | How long a connector may be off across a planned key replacement | The design |
-| 64 kilobytes (65,536 bytes) for any request the relay reads (built) | Memory a single request can take | A proposal |
+| 64 kilobytes (65,536 bytes) for any request the relay reads but telemetry; for a telemetry request, one megabyte (1,048,576 bytes) from a paired connector and 32 kilobytes (32,768 bytes) from anyone else, decided before the request is read (built) | Memory a single request can take | A proposal; the megabyte is the design of printer delivery after the first prints |
+| A printer message of at most 256 kilobytes (262,144 bytes); eight megabytes (8,388,608 bytes) of them waiting in a connector's memory; one gigabyte (1,073,741,824 bytes) of them kept from one connector in one day (built) | What one printer can add to a request, to a connector's memory and to the log | The design of printer delivery after the first prints; no real printer's messages have been measured yet |
 | Text from a connector or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a connector or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
@@ -1321,9 +1324,12 @@ print going quiet (the moment the page starts saying it has had no news from the
 and for its word coming back, so that the change is readable from the log alone, even
 when the connector's computer went to sleep and said nothing. The
 connector writes its own log on its own
-computer, in plain words and in PenguinSlicer's name: what it is doing, what it is
+computer, on its screen and, while it runs, into log files in its own folder
+([What the connector keeps on its computer](#what-the-connector-keeps-on-its-computer)),
+in plain words and in PenguinSlicer's name: what it is doing, what it is
 waiting for, once when the printer stops answering and once when it answers again, and
-nothing that looks like an error unless something failed. The printer library's own alarming lines are
+nothing that looks like an error unless something failed. A log file that cannot be
+written never stops the connector. The printer library's own alarming lines are
 taken over and turned into one calm line each.
 
 The relay does not keep a log of its own. It hands its lines to the
@@ -1421,7 +1427,7 @@ token never changes what the relay takes from the paired connector whose id it c
 relay keeps the two apart.
 
 **Limits.** A connector sends at most one request every ten seconds, of at most fifty reports
-and 32 kilobytes; a report is at most two kilobytes, a message in it at most 300 characters,
+and 32 kilobytes, the printer's own messages apart (below); a report is at most two kilobytes, a message in it at most 300 characters,
 the longer description of a failure at most 1,000 and an error's trace at most 2,000. When
 an error's report would be over two kilobytes, the connector shortens its trace first, so that
 an error is never lost for its size. The relay lets a paired connector make twelve requests a
@@ -1470,6 +1476,40 @@ the server's, and a number that rises with each report since the connector last 
 gives the reports their order. The one exception is the report that says reports were
 dropped: it takes the number of the first report it counts, so that it stands where that
 report stood, and so it may carry a later time than the report after it.
+
+**The printer's own messages.** Built, and joined against the simulated printer; no real
+printer's messages have been kept yet. Beside its reports about itself, a paired connector
+passes on every message the printer sends it, whole and unread: the status documents, and
+anything else the printer says. They travel in the same request as the reports, in a list
+of their own, and the front server writes each as one line of the log, marked with the
+connector, its group, the run of the connector and a count that rises with each message of
+that run, so that a reader can tell that none is missing and which came first. The purpose
+is that what a real printer says is known from the server: the invented sequences of the
+simulated printer are replaced from these lines, and a print that went wrong is read
+message by message afterwards, with nothing saved by hand on the connector's computer.
+
+What decides whether they are sent is the relay, not the connector: at every sync the relay
+says yes or no, from one setting of the front server's, on unless it is turned off, and a
+connector told no keeps none and sends none. The connector decides nothing from a message
+and changes nothing in it but one thing, which only it can do because only it knows the
+secret: wherever the printer's access code stands in a message, it is replaced by a mark,
+and the message says that it was. The relay neither shortens nor cleans a message.
+
+A connector holds the messages it has not been told were taken, so that nothing is lost
+while the server cannot be reached or restarts: up to eight megabytes, past which the
+oldest go first, and it reports how many it dropped. Messages heard before the pairing are
+held the same way and sent once the connector is paired; none is written into the log from
+a connector that is not the group's paired one. A request with them is at most one megabyte
+every ten seconds, of which the reports keep their 32 kilobytes; one message is at most 256
+kilobytes, and a larger one is dropped and counted. They count toward none of the limits on
+reports, and a busy minute of reports holds no message back. The one bound of their own is
+a day's ceiling: one gigabyte from one connector in a day, past which the relay drops that
+connector's messages until the day is out and says so in one line. That count is kept in
+the relay's memory, so it starts again at each restart of the front server, which a deploy
+is; what bounds the log on a disk is the front server's own limit on the size of its log
+folder ([the front server's guide](../front/README.md)). A message the relay took may be
+written twice when the front server restarted before its answer reached the connector; the
+two lines carry the same run and the same count.
 
 **Carrying it to another language.** The connector is to be rewritten later as a single
 program in Rust or Go. Telemetry is built so that the rewrite can keep it unchanged: it is
@@ -1521,7 +1561,11 @@ scenario files, each a sequence of status documents: a whole print; uploads that
 off, come up short or are refused; a start command that is ignored; another file started
 instead; an error that ends a print; a pause, a resume and a stop at the printer; an
 error that appears and clears; filament running out; the cover opened; a printer that
-shows the print 90 seconds late; the previous print's end under the new file's name. It
+shows the print 90 seconds late; the previous print's end under the new file's name. A
+scenario also says whether each status document goes out whole or, as the H2S is believed
+to do, whole only once at each connection and as the changed values after that; and a test
+can have it send any message at all, one that is not a status document or not readable
+among them, so that what the connector passes on is tested with more than it understands. It
 can also take an upload slowly, at a pace it is given, so that a person or a test on one
 machine sees the share of a plate sent rise as it would over a real network; and the connector
 can be told to offer its pairing code more often than every thirty seconds, which the tests
@@ -1575,9 +1619,10 @@ of a start command.
 
 Reading the time of day as a date and an hour cannot be caught as it happens, so the
 fast suite reads printer delivery's code and tests instead and fails on any place that
-does it. Three are allowed, again because they only label something for a person: the
-time printed on each line of the simulated printer and of the relay run by hand, and the
-name of a file of recordings made at the printer.
+does it. Two are allowed, again because they only label something for a person: the
+time printed on each line of the simulated printer and of the relay run by hand. (The
+date and time on each line of the connector's log file come from the clock the connector
+is given, which a test replaces.)
 
 What the check cannot see is a wait for an event, or for a network connection, with a
 limit on how long it may take, and what a thread does after the run's last check. Each
@@ -1606,8 +1651,11 @@ judged by the size the printer lists afterwards. Everything else is invented fro
 and from Bambu's published tables: every sequence of status documents, the meaning of
 every error code, and every timing.
 
-The session at the H2S settles it, by recording what the printer really sends. Part of
-it, a print started by the connector, needs a relay that the connector's computer can reach:
+The session at the H2S settles it, by keeping what the printer really sends: a paired
+connector passes every message of the printer's on to the server, where each is a line of
+the log ([Connector telemetry](#connector-telemetry), "The printer's own messages"), so
+nothing is saved by hand at the printer. All of it needs a relay that the connector's
+computer can reach:
 the hosted front server (the plan's phase 3), or a front server started by hand. No connector
 has yet reached a relay on another computer. Until the hosted front server exists, the
 session runs the front server on the connector's computer itself, reached by the connector on that
@@ -1615,11 +1663,12 @@ computer's own address, so that nobody else on the printer's network can reach i
 another computer reached through a tunnel to its own address. A front server listening on
 the printer's network needs no tunnel, but on one machine it signs in whoever opens its
 address, so anyone on that network could pair, send and unpair while it runs: that choice is
-the owner's alone, for a network with nobody else on it, and is not recommended. How the
-session runs, step by step, is
-[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), tried against
-the simulated printer and never yet at the H2S. Each thing to be learned is listed with what
-depends on it:
+the owner's alone, for a network with nobody else on it, and is not recommended. The cases
+to make at the printer are listed in
+[the plan for printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s);
+[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), written
+earlier around saving the printer's status on the connector's computer, is superseded. Each
+thing to be learned is listed with what depends on it:
 
 - **The first status documents after a start command**, one by one: how long the H2S
   takes to show a print, for a small file and a large one, and whether the previous
@@ -1654,8 +1703,8 @@ depends on it:
 - **The connector on Windows**, the likely system of the connector's computer, where it has
   never run: installing, pairing, running, finding the printer through the firewall.
 
-The recordings then replace the invented scenarios, and the simulated printer starts to
-prove something about the real one.
+The printer's messages in the log then replace the invented scenarios, and the simulated
+printer starts to prove something about the real one.
 
 ## What is built and what is not
 
@@ -1698,12 +1747,16 @@ each user and each connector, and an offer for its address before the whole rela
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)); a deploy at any moment
 of a delivery job leaving the print whole, the connector waiting for a relay that does not
 answer, its fetch included; each connector's version in the log and the printer details, and
-the refusal of connectors below a stated version, set to refuse none
-([Connector versions](#connector-versions)); its lines handed to the front server's log,
+what each side can do named to the other with every request and answer, no connector
+refused for its version ([Connector versions](#connector-versions)); its lines handed to the front server's log,
 with no secret in any of them
 ([The log, and connector telemetry](#the-log-and-connector-telemetry)); connector telemetry, each
 connector's short reports about itself proven by its token, kept within their limits and
-written in the log as the connector's ([Connector telemetry](#connector-telemetry)); and every
+written in the log as the connector's ([Connector telemetry](#connector-telemetry)); the
+printer's own messages passed on whole by a paired connector when the relay says to, held
+while the server is away, the access code replaced in them, and kept within a size for
+each message, for each request and for a day; the log files the running connector writes
+on its own computer; no command that saves the printer's status there; and every
 sentence, name and line of printer delivery said without the old words for users, the
 connector named "the printer connector" and its computer "the computer the printer
 connector runs on" in what a user reads, which never says that computer is beside the
@@ -1717,17 +1770,19 @@ real connector and the simulated printer, each by its own command, and drives th
 and with the real wizard in a browser: pairing from the code the connector shows, a plate
 sliced, sent and followed to a finished print, the refusals, cancels in time and too late,
 a print gone quiet and stopped following, unpairing, a connector switched off and on again,
-the connector's reports about itself in the log, restarts of the front server during a
-delivery job, and a replacement of the relay's secret key. On the wizard's side, the
+the connector's reports about itself in the log, the simulated printer's messages in the
+log folder as it sent them (none before the pairing, none lost or written twice across a
+restart of the front server, none with the setting off), restarts of the front server
+during a delivery job, and a replacement of the relay's secret key. On the wizard's side, the
 printer-status icon, pairing in the printer details, Send, the print card and the
 last-print note are built and walked over that chain ([the wizard's guide](../wizard/README.md)).
 
 **Not built.**
 
-- The session at the H2S, and recordings in place of invented scenarios.
-- The work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  whose contracts are written and whose code is not: the printer's own messages kept in
-  the log; the connector set up with a download and two short commands, from a file the
+- The session at the H2S, and the printer's real messages in place of invented scenarios.
+- The rest of the work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
+  whose contracts are written and whose code is not (its first part, the printer's own
+  messages kept in the log, is built): the connector set up with a download and two short commands, from a file the
   front server serves; the connection check; the connector's screen while it runs; a
   printer message from the log turned into a test; the printer's own words for its faults,
   read from tables taken from Orca; the relay reading stages, faults and this print's
@@ -1928,15 +1983,17 @@ Recommendation: record and show the version, keep the refusal as a rule that is 
 but set to refuse nothing, and leave self-updating to the design of the single
 executable.
 
-What is built is that recommendation: the relay writes each connector's version on the lines
-of its requests and gives it, with whether it is older than the current one (1.1.0), in
-the printer details. The refusal is a setting, empty, which refuses no connector; set to a
-version, it refuses every request of a connector below it but the fetch of a file already
-sent to it (that address is its own authority, and a connector refused at its next request is
-sent nothing more), and a connector of version 1.1.0 says on its screen to install the new
-version and keeps trying, so that it goes on the moment the setting is lowered or the new
-version is installed; a connector of version 1.0.0 reads the refusal as a plain failure and
-keeps trying the same way. A connector whose version cannot be read is never refused.
+What is built departs from that recommendation in one thing, by
+[the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md):
+there is no refusal. The relay writes each connector's version on the lines of its requests
+and shows it in the printer details, and the version decides nothing. What decides is what
+each side says it can do: with every request the connector names the newer things it can
+do, with every answer the relay names its own, and each uses a new thing only when the
+other has named it. One such thing exists so far, passing on the printer's messages. A
+connector that names fewer than the relay keeps pairing and printing exactly as before and
+is called out of date in the printer details, with how to bring it up to date; a connector
+the relay has not heard from since it started is not called out of date. How a connector is
+brought up to date without installing again is the design's next part and is not built.
 
 #### Which printers are supported
 

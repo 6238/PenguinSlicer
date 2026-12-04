@@ -48,7 +48,7 @@ sequences of faults on both links, and against the simulated printer over real s
 Since phase 5's first item, no test of any suite sleeps or waits a number of seconds, and
 a check fails any test that sleeps or reads one of `time`'s wall clocks (by its full name
 or by a name a test file imported from `time`), and any read of the
-time of day in the source outside three stamps for people; timed waits on an event or a
+time of day in the source outside two stamps for people; timed waits on an event or a
 socket are outside the check
 ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
 Since phase 5's items 2 and 3, the relay is also the contract's `Relay`, with its records
@@ -113,7 +113,7 @@ real printer) needs the session at the H2S and a relay the connector can reach f
 connector's computer: the front server hosted (phase 3), or started by hand with `--host` on
 another computer of the printer's network, which has not been tried (the stand-in caller
 binds 127.0.0.1 only, see
-[What the session needs beyond `record`](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)).
+[What a print started by the connector needs](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)).
 What the wizard's Send step and
 printer-status icon need (who sent the print going on, the end time of the last print, and
 a way for a page that has lost its state to find its user's delivery job, listed in the
@@ -277,12 +277,16 @@ printer-join-2-wizard-browser), against the simulated printer only.
 16. **Built:** the words of printer delivery's sentences, the connector's screen and its names,
     without "student", "mentor" or "team"; its text is in the body, under
     [The words](#the-words).
-17. **Not built:** the session at the H2S, and recordings in place of invented scenarios;
-    it is in [To be built](#to-be-built). Everything before it is built and tested against
-    the simulated printer only. Its preparation is built: the written walk the owner follows
-    at the printer, [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md),
-    tried against the simulated printer; its test of the connector commands it names went
-    with the record command, which the printer messages replace.
+17. **Not done:** the session at the H2S, and real sequences in place of invented
+    scenarios; it is in [To be built](#to-be-built). Everything before it is built and
+    tested against the simulated printer only. What the printer really sends now reaches
+    the front server's log folder whole, from any running connector
+    ([Printer messages](#printer-messages)), so the session is a list of cases to make at
+    the printer,
+    "After PR-3 is deployed" under
+    [Only the owner, at the H2S](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s),
+    and the written walk of before,
+    [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md), is superseded.
 
 ### The relay inside the front server
 
@@ -356,10 +360,6 @@ the guide's present figures and rules, each figure a setting, and the measuremen
   and the times of the fetch and the upload of a 14 MB and a 50 MB sliced file on a real link
   and a real H2S are measured; telemetry's `fetch_done` and `upload_done` carry those times.
 
-Not an item of the guide, and a matter for the session's preparation only: whether
-`record` and `run` can be connected to the printer at the same time is not known (see
-[What the session needs beyond `record`](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)).
-
 The session at the H2S, or the hosted front server, settles them
 ([What only the session at the H2S can settle](README.md#what-only-the-session-at-the-h2s-can-settle)).
 
@@ -367,13 +367,15 @@ The session at the H2S, or the hosted front server, settles them
 
 Everything in this section is not code yet.
 
-- **Item 17, the session at the H2S**, and recordings in place of invented scenarios
+- **Item 17, the session at the H2S**, and real sequences in place of invented scenarios
   ([the guide](README.md#what-only-the-session-at-the-h2s-can-settle)); its checklist is
   [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
   Not buildable by an agent: it needs the owner, the H2S and the connector's computer
-  together, and a relay the connector reaches from the connector's computer. The owner follows
-  [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), built and
-  tried against the simulated printer.
+  together, and a relay the connector reaches from the connector's computer. The owner makes
+  the cases of the list "After PR-3 is deployed"
+  ([Only the owner, at the H2S](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s))
+  with a connector running, and an agent reads them from the log folder
+  ([Supportable from the server](#supportable-from-the-server)).
 - **What waits for the hosted front server** (phase 3): a connector reaching the relay from
   another machine; the held wait and progress streams through Cloudflare and Railway;
   [Whether Cloudflare challenges a connector](README.md#whether-cloudflare-challenges-a-connector);
@@ -384,8 +386,14 @@ Everything in this section is not code yet.
 - **Printer delivery after the first prints at the H2S**:
   [the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md) and
   [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md).
-  PR-1 (the rename to the printer connector) and PR-2 (the contracts, the words a user
-  reads and a stage's label) are built. Every name and shape the pull requests after them
+  PR-1 (the rename to the printer connector), PR-2 (the contracts, the words a user
+  reads and a stage's label) and PR-3 (printer messages in telemetry, with the raised
+  limits and the day's ceiling, the relay saying at each sync whether to send them, the
+  connector's abilities, the connector's log file, the tool that reads the printer
+  messages in a log folder, and no `record` command; its text is in the body, under
+  [Printer messages](#printer-messages), [Running the connector](#running-the-connector),
+  [Supportable from the server](#supportable-from-the-server) and
+  [Stopping](#stopping)) are built. Every name and shape the pull requests after them
   pass between components is fixed under "To be built" in
   [the connector and the relay](../contracts/connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
   [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
@@ -395,9 +403,6 @@ Everything in this section is not code yet.
   [the progress report](../contracts/progress-report.md#to-be-built-printer-delivery-after-the-first-prints),
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
-  - PR-3, printer messages in telemetry: the raised limits and the day's ceiling, the relay
-    saying at each sync whether to send them, the connector's abilities, the log folder's
-    ninety days and size, the connector's log file, and no `record` command;
   - PR-4, `connector.py` and the connector's code served by the front server, any address,
     an offer every six seconds and the page asking every second;
   - PR-5, the connection check;
@@ -417,8 +422,8 @@ Everything in this section is not code yet.
 
   The joined test of a connector of the previous version, with its `PreviousConnector`,
   was retired with the rename, since the names on the wire changed with no old form kept.
-  From PR-3 on, a connector that lists no abilities stands for an older connector, across
-  the two halves.
+  A connector that lists no abilities stands for an older connector, across the two
+  halves.
 
 ## Layout
 
@@ -429,7 +434,7 @@ Everything in this section is not code yet.
 | `simulator/` | The simulated printer: an H2S played over loopback sockets, its scenarios and its suite |
 | `together/` | The together run: the contract's `Relay` behind the stand-in caller, the connector and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `caller.py`, the stand-in caller (the front server's part for one machine); `relay_server.py`, the relay on its own behind it for [Try it on one machine](#try-it-on-one-machine) |
 | `tests/` | Tests that need both halves at once, the fault-injecting link among them |
-| `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library` |
+| `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library`; `printer_messages.py`, behind `make printer-messages` and `make printer-messages-secret` ([Supportable from the server](#supportable-from-the-server)) |
 | `conftest.py` | Bounds every sleep a test injects into the connector, and fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
 | `pyproject.toml` | The uv workspace that holds both projects and the dev tools |
 
@@ -496,7 +501,7 @@ command, else `%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delive
 elsewhere (`connector/penguin_delivery_connector/paths.py` decides). It holds `config.toml`
 (the relay's address, the connector id, the printer's address, access code, name and model,
 the token), `pairing-code.json` (the pairing code being offered, until the token is
-collected; [Pairing](#pairing)), `downloads/`, `running` (whether the last
+collected; [Pairing](#pairing)), `downloads/`, `logs/` (the log file, below), `running` (whether the last
 run stopped on purpose, for [connector telemetry](#connector-telemetry)) and, while a start
 command's outcome is not yet known, `start.json` (see [How a start is decided](#how-a-start-is-decided)).
 
@@ -2940,7 +2945,9 @@ lines.
 
 **The request.** `RelayClient.telemetry` sends it, with the token when the connector has one it
 may use, and waits ten seconds for its answer at most. The body's 32,768 bytes
-(`MAX_BODY_BYTES`, both halves) are measured by the connector as the relay client sends it
+(`MAX_BODY_BYTES`, both halves: the whole body of a request that carries no printer
+messages, and the telemetry reports of one that does, [Printer messages](#printer-messages))
+are measured by the connector as the relay client sends it
 (JSON with its default spaces and every character outside ASCII escaped, so a message in
 another language counts six bytes or twelve for each of its characters): the connector puts
 in a request as many of its oldest reports as keep the whole body within that, and the rest
@@ -2963,15 +2970,16 @@ many bytes as characters in the line; a missing one is written `unknown`.
 | `401` | `{"error": "repair"}`, a token that does not verify, or one that names another connector than the body's `connector` | Sends its reports from then on without that token, as unproven, at once; its sync's own rules apply to the token |
 | `403` | `{"error": "unpaired"}`, a token whose connector no paired-printer record names | The same |
 | `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the backoff, as for any answer below |
-| `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong: among them an `n` that does not rise or is past 10¹², and JSON nested deeper than the parser reads, which is "the body is not a JSON object"), or `{"error": "request too large"}` for one over 32,768 bytes | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest |
+| `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong: among them an `n` that does not rise or is past 10¹², and JSON nested deeper than the parser reads, which is "the body is not a JSON object"), or `{"error": "request too large"}` for one over 32,768 bytes (1,048,576 with a token that verifies) | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest; forgets no printer message |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
 | anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
 
-A telemetry request is not refused for a connector below `oldest_connector_version`: telemetry is
-what shows why an old connector fails. It is refused over plain HTTP outside `dev`, as every
-connector route is. Each answer writes one relay line `connector_request` with `route`
-`telemetry`, its `status`, the connector and its group when proven, and on a `200` `verified`,
-`reports` and `accepted_through`. The `200` of an unproven request carries the connector id the
+A telemetry request is refused for no version of the connector. It is refused over plain
+HTTP outside `dev`, as every connector route is. Each answer writes one relay line
+`connector_request` with `route` `telemetry`, its `status`, the connector and its group when
+proven, and on a `200` `verified`, `reports`, `accepted_through`, `printer_messages` (how
+many entries the request's list held; `null` for a request with no list) and
+`printer_messages_through`. The `200` of an unproven request carries the connector id the
 body claims beside `verified` false and `group` `null`, as its report lines do, so that an
 unpaired connector's story is read by its id like any other; every other answer to an unproven
 request writes no connector id.
@@ -3055,6 +3063,7 @@ otherwise; a field of the wrong kind is dropped.
 | `computer_slept` | info | The wall clock moved more than 30 s further than the connector's own clock over one wait of the loop | `slept_s` | yes |
 | `connector_late` | warning | A wait of the loop took more than 5 s longer than asked; at most one in ten minutes | `asked_s`, `took_s`, `doing` | yes |
 | `reports_dropped` | warning | Reports were dropped (the memory full, a refused request, a report too large) | `count`, `why` (`memory_full`, `refused`, `too_large`), `since` | yes |
+| `printer_messages_dropped` | warning | Printer messages were dropped by the connector, one report for each reason ([Printer messages](#printer-messages)) | `count`, `bytes` (as the printer sent them), `reason` (`memory`, `too_large`) | yes |
 | `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
 | `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |
 | `fetch_failed` | warning | One attempt at the fetch fails, answered or not | `delivery`, `attempt`, `reason`, `detail` | no |
@@ -3194,8 +3203,8 @@ token writes `verified` false with `group` `null` and drops the events not marke
 pairing"; a bad token is `401`, a token naming another connector `401`, an unpaired connector's
 token `403`, and nothing is written; a store that fails while a token is proven is `503`
 and the connector's reports are taken at its next request; plain HTTP outside `dev` is `403`;
-a connector below the oldest version is not refused its telemetry; a body of exactly 32,768 bytes is taken and one of
-32,769 is `400`, as is one of 51 reports and one that is not JSON, and each other body not
+a body of exactly 32,768 bytes is taken and one of
+32,769 without a token is `400`, as is one of 51 reports and one that is not JSON, and each other body not
 of the shape is `400` naming what is wrong (with or without a token), JSON nested 15,000
 deep and an `n` past 10¹² among them; a number past 10¹² is dropped; a missing version or
 platform field is written `unknown`; a verified connector sending
@@ -3254,6 +3263,116 @@ compared with `scripted-run.json`; and a full memory's `reports_dropped` the fir
 relay writes of the next request. And the guard of every test of the suite
 (`tests/secret_guard.py`) searches every report any connector's telemetry keeps for the secrets,
 pairing codes, folders and file contents that passed through the test.
+
+### Printer messages
+
+PR-3 of [the plan for printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md).
+The guide's text is under [Connector telemetry](README.md#connector-telemetry), "The
+printer's own messages". Every message the printer sends the connector travels to the
+relay in the telemetry request's second list and becomes one line of the front server's
+log, so that what a real printer says is read from the server, with nothing saved on the
+connector's computer. The shapes are fixed by
+[the connector and the relay](../contracts/connector-relay.md#post-printerconnectortelemetry)
+and [the relay and its caller](../contracts/relay-caller.md#the-log-1), with
+[the request](../contracts/examples/connector-relay/telemetry-printer-messages.json),
+[its answer](../contracts/examples/connector-relay/telemetry-answer-printer-messages.json)
+and [the line](../contracts/examples/relay-caller/log-line-printer-message.json).
+
+**Hearing them.** `PrinterLink._listen` wraps paho's `on_message` on the library's client:
+the wrapper calls `on_printer_message(payload, at)` inside a guard, with the payload as the
+printer sent it and the time on `wall_clock`, and then the library's own callback. So a
+payload the library cannot read (not JSON, or JSON that is not an object) is still heard,
+and a fault of the hook never reaches paho's thread or the library. The upstream check pins
+that paho's `on_message` is the library's bound method until the connector wraps it.
+
+**Holding them** (`penguin_delivery_connector/printer_messages.py`, `PrinterMessages`).
+`arrived` gives each message the next `seq`, from 1 for this run, and makes its entry:
+`message` when the payload is a JSON object (not one holding `NaN` or `Infinity`, which
+the relay could not read back), else `raw_base64`. Before that the access code is replaced
+by `[access code]` and `access_code_found` set: in an object, wherever its characters are
+in a text or a key, or a number equals it; in any other payload, wherever its UTF-8 bytes
+are. An entry over 262,144 bytes as the relay client sends it (`MAX_ENTRY_BYTES`) is
+dropped (`too_large`); held entries over 8,388,608 bytes (`MAX_HELD_BYTES`) drop the oldest
+(`memory`). Each reason dropped for is said in one `printer_messages_dropped` telemetry
+report, with the count and the bytes as the printer sent them. The store has three states,
+set by each sync answer's `printer_messages` (`told`, called by the run loop): not yet told
+(the state at start: messages are held), told yes (held and offered for sending), told no
+(what is held is discarded, and each message as it arrives, uncounted). An unpaired
+connector holds as one not yet told does. **Why this is the connector's and not the
+relay's:** the store is where the messages are while the server cannot be reached, and the
+access code is known only on the connector's computer. The connector reads nothing in a
+message and decides nothing by one; whether to send is the relay's word.
+
+**Sending them.** Telemetry's request carries the list only when the relay's last answer
+listed the ability `printer_messages`, the connector has a token it may use, and the store
+was told yes. `_body` fills `reports` as before, within 32,768 bytes and 50, then adds as
+many of the oldest waiting entries as keep the whole body within 1,048,576 bytes
+(`MAX_PROVEN_BODY_BYTES`). Waiting entries alone make a request due, at telemetry's one
+request in ten seconds. Only an accepted answer's `printer_messages_through`
+(`RelayClient.printer_messages_through`) makes the store forget, and only at or below it
+(`acknowledged`); a `400`, a `429`, a failure or a lost answer forgets none, and the same
+entries go again under the same `seq`. A relay that lists no abilities is sent a request of
+the earlier shape and size, with no list. At a stop the last request (`flush`) carries what
+waits and fits; the rest is lost with the process.
+
+**The relay taking them** (`penguin_delivery_relay/telemetry.py`). The telemetry route
+reads the token before the body: with a token that verifies it reads up to 1,048,576 bytes
+(`MAX_PROVEN_BODY_BYTES`), else 32,768 (`MAX_BODY_BYTES`); a body stated longer is refused
+unread, and one with no stated length is read to one byte past its limit at most. Every
+other route refuses a body over 65,536 bytes (`MAX_REQUEST_BYTES`, `413`). `parse` checks
+the list: `seq` whole numbers rising from above 0, each entry with a `bytes` and exactly
+one of `message` (an object) and `raw_base64` (a text), and at most 262,144 bytes as its
+compact JSON in UTF-8 (`MAX_PRINTER_MESSAGE_BYTES`; the smallest of the usual ways to
+serialise it, so that an entry within the connector's measure is never refused); a fault is
+a `400` naming it. The `reports` part is held to 32,768 bytes by the same measure, and may
+be empty when the list is not. `Intake.take` keeps, beside each key's highest `n`, its
+highest `seq` (`_Key.printed`): an entry at or below it is passed over, and every other
+moves the mark, whether it is then written or dropped. An entry is written only for a
+verified connector; it is dropped while `RelaySettings.printer_messages` is off, counted in
+one relay line `printer_messages_refused` (`connector`, `count`) a minute at most, and past
+`telemetry_printer_message_day_bytes` (1,073,741,824 bytes of compact JSON in one UTC day
+for one connector, counted in the relay's memory, so the count starts again with the
+relay), counted in the day's `telemetry_day_full` line with `scope` `printer_messages`.
+Printer messages count toward no limit on telemetry reports, and reports held back by the
+minute's limit hold back none. The answer carries `printer_messages_through` only when the
+request held the list. The mark is in memory: after a restart of the front server it is 0,
+the connector sends what it was not told was taken, and an entry whose answer was lost in
+the restart is written twice; a reader tells the two by `boot` and `seq`.
+
+**The line.** `log("connector", "printer_message", fields)` with `connector`, `group`,
+`boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, then `message` or
+`raw_base64`, and `access_code_found` when set: neither cut nor cleaned by the relay. What
+the front server's log does with it (kept for its files, not printed, and what it
+withholds inside `message`) is
+[the front server's](../front/README-details.md#the-log).
+
+**Whether to send.** The sync answer carries `printer_messages`
+(`RelaySettings.printer_messages`, true unless the front server's setting turns it off)
+only to a connector whose sync lists the ability, read from that request's own header in
+`connector_app.py`.
+
+*Tests:* the relay's, in `relay/tests/test_relay_telemetry.py` (the sizes with and without
+a token, each fault of the list's shape, the mark and a repeat, an unverified request's
+entries written nowhere, the setting off with its one line a minute, the day's ceiling and
+its line, reports held back holding back no message, the contract's example line) and
+`test_relay_abilities.py` (the sync answer's word to a connector that lists the ability,
+to one that does not, and with the setting off); the per-route 65,536 bytes in
+`test_relay_deliveries.py`. The connector's, in
+`connector/tests/test_connector_printer_messages.py` (the entry's shape from the contract's
+example, the three states, the pairing, each outcome of a request forgetting none or only
+through the mark, twenty messages a second for a minute with none dropped, the largest
+entry and one byte more, a long silence dropping the oldest and saying so, the access code
+in a text, a key, a number and raw bytes, the two sizes of a request) and
+`test_connector_printer.py` (the hook hears what the library cannot read, and a hook that
+raises harms nothing). Both halves together, in `tests/test_telemetry_together.py`:
+telemetry reports and printer messages made in one interleaved order arrive whole, each in
+its own order, none twice, some heard before the pairing and with a `429` in the middle.
+The suite's guard (`tests/secret_guard.py`) reads every printer message offered for
+sending, raw bytes decoded, for the access code. Joined across the real processes, in
+`together/tests/test_printer.py`: every message of a print in the log folder as the
+simulated printer sent it; the first kept the whole report of a printer that sends only
+changes after (scenario `changes_only`); none kept before the pairing; none lost or kept
+twice across a restart of the front server; none with the setting off.
 
 ### The words
 
@@ -3663,11 +3782,12 @@ collected (`make hardware-smoke`).
 ## Before trusting it at the H2S: what the session at the H2S must confirm
 
 Every printer sequence here is invented from one recorded document. A session at the real
-H2S, with `record` running, settles these:
+H2S, with a paired connector running so that every message the printer sends reaches the
+front server's log folder ([Printer messages](#printer-messages)), settles these:
 
-- [ ] `record` through one whole print, one print stopped on the screen, and one paused
-      by hand; put the files in `simulator/scenarios/` as its README says and run
-      `make test-sim`.
+- [ ] One whole print, one print stopped on the screen, and one paused by hand, each read
+      from the log folder (`make printer-messages`); make scenarios of them in
+      `simulator/scenarios/` as its README says and run `make test-sim`.
 - [ ] **Whether the H2S sets `print_error` while a print is paused** (filament run out,
       door open, paused by hand), and whether it sets it for a moment while it keeps
       printing. The connector reads either as waiting for a person, never as an end; if the
@@ -3727,11 +3847,12 @@ H2S, with `record` running, settles these:
 - [ ] A print shows its stages in order and `remaining_min` is minutes.
 - [ ] A cancel during the upload removes the partial file from the printer's list.
 
-**What the session needs beyond `record`.** `record` captures prints started some other
-way (from the printer's screen, or from Bambu's own slicer), which is what the simulated
-printer needs. The lines above about what the H2S reports after a start command need a
-print started by the connector, and that needs a relay the connector can reach, the connector's
-`run` command and a sliced file to send. `pair` needs the address with `--backend`; the
+**What a print started by the connector needs.** A running connector passes on the
+messages of every print, also one started some other way (from the printer's screen, or
+from Bambu's own slicer), which is what the simulated printer needs. The lines above about
+what the H2S reports after a start command need a print started by the connector, and
+every line needs a relay the connector can reach, the connector's `run` command and, for
+that print, a sliced file to send. `pair` needs the address with `--backend`; the
 connector has none of its own. Two relays can be
 started by hand. The local one of [Try it on one machine](#try-it-on-one-machine)
 (`uv run python -m together.relay_server`), the contract's `Relay` behind the stand-in
@@ -3744,23 +3865,20 @@ machine, its development identity, which signs in a made-up user)
 the joined suite runs it with the connector on the same machine. A connector reaching it from
 another computer, with the front server started with `--host` on the printer's network
 and the connector paired with `--backend` and `--dev`, has not been tried; hosted, it is
-phase 3's. For the session,
-[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md) runs the front
-server on the connector's computer, listening on 127.0.0.1 (its Setup A), or on a Mac the
-connector's Windows computer reaches through an SSH tunnel to that Mac's 127.0.0.1 (Setup B).
-The front server started with `--host` on the printer's network (Setup C) needs no tunnel,
-but with the development identity it signs in whoever opens its address, so anyone on that
-network could pair, send and unpair while it runs: the walk leaves it to the owner, for a
-network with nobody else on it, and does not recommend it. Whether `record` and `run` can be
-connected to the printer at the same time is not known (the simulated printer takes both).
-So the session has two parts: recording prints started at the printer, and a print started
-by the connector with recording, written as the walk and tried against the simulated printer
-(batch printer-h2s-session-walk,
-[its record](../docs/orchestration/printer/records/printer-h2s-session-walk.md)). Two
-things the walk found: the record command saves the printer's status as the printer library
-merges it, sampled twice a second and only when it changed, so it cannot show whether the
-H2S sends whole documents or changed fields, nor how often it repeats an unchanged one; and a
-recording becomes a working scenario only once its print's name is replaced by `{subtask}`
+phase 3's. For the session the front server runs on the connector's computer, listening on
+127.0.0.1, or on a Mac the connector's Windows computer reaches through an SSH tunnel to
+that Mac's 127.0.0.1. The front server started with `--host` on the printer's network
+needs no tunnel, but with the development identity it signs in whoever opens its address,
+so anyone on that network could pair, send and unpair while it runs: that is left to the
+owner, for a network with nobody else on it, and is not recommended. The three ways were
+written as [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md)
+and tried against the simulated printer (batch printer-h2s-session-walk,
+[its record](../docs/orchestration/printer/records/printer-h2s-session-walk.md)); the
+walk's steps are superseded, since it was written around a command that saved the printer's
+status on the connector's computer, which is gone. The printer messages show what that
+command could not: whether the H2S sends whole documents or changed fields, and how often
+it repeats an unchanged one. A sequence of them becomes a working scenario only once its
+print's name is replaced by `{subtask}`
 ([the scenarios' README](simulator/scenarios/README.md)).
 
 **On the connector's computer.** Nothing here has run on Windows, the likely connector's
@@ -3772,7 +3890,7 @@ This list comes from the builder of the hardening and was not checked by a revie
       `%LOCALAPPDATA%\PenguinDelivery\config.toml` and prints the run command.
 - [ ] `py -m penguin_delivery_connector run` connects, logs "paired with PenguinSlicer" and the
       idle line, and Ctrl-C stops it cleanly.
-- [ ] `status` and `record --seconds 10` run.
+- [ ] `status` runs, and `run` writes `%LOCALAPPDATA%\PenguinDelivery\logs\connector.log`.
 - [ ] Discovery of the printer (UDP port 2021) under the Windows firewall: allowed, or the
       typed address used instead.
 - [ ] A delivery job whose file name holds `:` or `?` uploads under a safe name.

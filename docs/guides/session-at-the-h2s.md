@@ -1,5 +1,12 @@
 # The session at the H2S: a walk
 
+**This walk is superseded.** There is no record command any more: a paired, running
+connector passes on every message the printer sends, and each is kept in the front
+server's log folder. What to do at the printer is the list "After PR-3 is deployed" in
+[the plan for printer delivery after the first prints](../plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s).
+The steps below name commands and files that no longer exist; the page is kept until that
+plan's last pull request (PR-15) replaces it.
+
 **This walk has never been taken at a real printer.** It was written from the documents and
 the code on `main` on Sun 2026-11-29 and then tried, step by step, against the simulated
 printer on one machine ([the transcript of that trial](../orchestration/printer/records/printer-h2s-session-walk-trial.md)).
