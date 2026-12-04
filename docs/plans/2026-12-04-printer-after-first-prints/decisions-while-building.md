@@ -1031,3 +1031,55 @@ answer that holds no printer the page can show (a refusal, or a body it cannot r
 the grey dot as before and does not end it, since the connector has not been seen to report.
 The other way was to end it at any answer that is not `not_heard_from`, which would let one
 failed ask send the tab back to every ten seconds while the connector is about to report.
+
+**The join of PR-4 to PR-7: the bridge goes, the example follows the code.** The front
+track's fixture that lent the stand-in's packing to the real relay package is removed, and a
+front test packs the checkout's real `delivery/connector/` with the real relay and serves it
+(`test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree`); the stand-in
+folder of `make_connector` already met the real packing. The two tracks wrote the shared
+fixture's `connection_checked` row with different `reason`s; the connector's (`access_code`,
+what a refused login sends) is kept, and the contract's example, moved to the as-built
+examples, is changed from `refused` to match, since an as-built example is taken from what
+the code sends; a new contract test holds it to both halves. The other way was the
+example's word, which no refused login produces.
+
+**T4.10, T5.6, T6.5: the joined suite waits on the connector's log file by inotify, and
+`test-connector-file` stands outside `test`.** A line of the log file is an event another
+process writes; `joined/file_changes.py` wakes the waiter at each change of the file (or of
+its folder being made) through Linux's inotify, read with `select` behind the backstop, so no
+test polls or sleeps. The joined suite is Linux-only already (`/proc`, `prlimit`); the other
+way, a short poll of the file, is a wait on a duration. The three tests that run
+`connector.py` with the real `uv` are marked `connector_file` and run by `make -C together
+test-connector-file` only, since they need the package index (or `uv`'s cache); `make -C
+together test` deselects the marker, and the one test that needs neither, the refusal by a
+front server not told its address, stays in `test`. A fetched connector is stopped by
+`SIGINT` to its process group, so `uv` and the connector both hear it, as at a terminal. The
+changed-code test changes the `--help` description in a scratch copy of the connector's
+folder, the cheapest screen line that every start shows; the other way, a line of `run`,
+needs a pairing for each start. First run Fri 2026-12-04, `uv` 0.8.14, the index reached
+and the cache warm: 3 passed in 17 s. T5.6's simulated check runs the real six steps through
+`status` against the simulated printer, each failed on purpose, with the wait for the first
+message given as one second (the simulated printer answers at once or never); a printer that
+takes the login and sends nothing is the whole print's scenario with `pushall` `ignore`.
+
+**The join: small fixes found by the hand run, and what the documents keep.** By hand, with
+`uv` 0.8.14 on an aarch64 Linux machine and a front server on a port the system picked,
+`connector.py` downloaded with `curl`, ran its `--help` and its `pair` to the simulated
+printer's pairing code. Its screen said "Connected to the printer  (0930SIM00000001)." with
+two spaces when the printer named nothing; that is fixed with a test. The simulated printer's
+hint still named `python -m … --backend`; it now names `uv run connector.py pair
+--printer-ports …`. The backquoted run command at the end of `pair` is the connector track's
+tested choice and is kept. The guide page uses "directory" where it means a folder, since the
+wizard's words test (which reads the page) refuses "folder"; the other way, loosening that
+test for the page, weakens a words test. The spec's "What this changes" rows of PR-4 to PR-7
+are carried out in the living documents and the spec is not edited, as PR-3 did.
+`docs/guides/session-at-the-h2s.md` (superseded) and `docs/printer-review-guide.md` (a dated
+review guide) still show `pair --backend … --dev` and `pip install`; they are records and
+are left as they are. Left for a later batch: the relay track's rewrite of
+`test_the_hosted_relay_hands_the_new_token_only_over_https` into
+`test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose` (the design
+gives up the refusal over plain HTTP; the owner is asked to confirm it in the pull request);
+the one failure of `make -C delivery test-upstream` in four runs seen by the connector track
+(`test_paired_sent_through_every_stage_to_a_finished_print`, cause not found); and the one
+failure of `front/tests/test_server.py::test_a_body_larger_than_any_request_may_hold_is_refused_before_it_is_read`
+seen by the front track, not reproduced in 120 runs.

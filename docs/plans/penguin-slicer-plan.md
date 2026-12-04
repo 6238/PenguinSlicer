@@ -357,8 +357,19 @@ As of Fri 2026-12-04:
   printer with a connector running
   ([its implementation plan](2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s)).
   It is joined against the simulated printer; no real printer's messages have been kept
-  yet. The twelve after it build the rest, each listed by name in the "To be built"
-  section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
+  yet. The fourth to the seventh are built, as one pull request: the printer connector is
+  one file, `connector.py`, downloaded from the front server with no sign-in and run with
+  `uv`, which fetches the connector's code from that front server at each start and runs
+  its copy when it cannot; any address is taken, plain or secure, and no redirect is
+  followed; a pairing is collected within six seconds and the page that paired asks every
+  second; the connection check finds the first thing between the connector and the printer
+  and says that one thing, its steps reported to the server; the connector's screen holds a
+  few dated lines for the person and everything else goes to its log file and the server's
+  log; and a stretch of the printer's messages in the log folder is cut into a scenario of
+  the simulated printer, which plays whole messages. All of it is joined against the
+  simulated printer, the file run with the real `uv` on one machine; none of it has met
+  Windows or the H2S. The eight after it build the rest, each listed by name in the "To be
+  built" section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where

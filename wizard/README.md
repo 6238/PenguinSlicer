@@ -1702,7 +1702,7 @@ estimate".
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
 | Out of the connector's reach | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
 | A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
-| Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and up to half a minute after pairing |
+| Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and a few seconds after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
 
 These are states and not failures, so their sentences are the wizard's, made from the
@@ -1774,7 +1774,7 @@ header and not on the Send step alone.
 | Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
 | A grey dot and "?" | The printer reports a state PenguinSlicer does not understand yet, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
-| A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for up to half a minute after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
+| A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
 
 A printer not yet heard from shows the grey dot and "…", with "Waiting to hear from Shop
 H2S." on the Send step, so that a user sees a state and not a hole; a print card that
@@ -1855,8 +1855,8 @@ What happens when a code is typed into the form:
 
 | What happens | What the user sees |
 |---|---|
-| The code is one a connector is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the connector first reports, within about half a minute, and then the printer's state. Meanwhile the page that paired asks for the printer's state every second, for half a minute at most, so the state shows within a second of the connector's report; other pages ask every ten seconds as always |
-| No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No printer connector is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the half minute after the front server restarts, which is why it says "in a moment" |
+| The code is one a connector is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the connector first reports, within a few seconds (it offers its code every six), and then the printer's state. Meanwhile the page that paired asks for the printer's state every second, for half a minute at most, so the state shows within a second of the connector's report; other pages ask every ten seconds as always |
+| No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No printer connector is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the few seconds after the front server restarts, before the connector offers again, which is why it says "in a moment" |
 | Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, built at ten wrong codes a minute for each user |
 | The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 

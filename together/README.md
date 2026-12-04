@@ -11,6 +11,7 @@ make -C together install     # once: this suite's environment, the two servers',
 make -C together test        # the joined suite, with the slice service's stand-in Orca (builds the wizard first)
 make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
+make -C together test-connector-file   # connector.py from the real front server, run with this machine's uv (needs the package index)
 ```
 
 From phase 5 it also runs printer delivery's two processes beside them: the front server
@@ -77,6 +78,25 @@ importing their code.
   bytes a second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, so that the
   share of a plate sent is seen rising. One timer of the relay's is waited through: a print goes
   quiet 40 s after the connector's last word.
+- **The connector's screen and its log file** (`tests/test_printer.py`). The connector's
+  screen holds only what a person needs; a test waits on a screen line with
+  `Connector.wait_for`, and on any other line in its log file (`logs/connector.log` in its
+  home) with `Connector.wait_for_logged`, woken by each change of the file (inotify, in
+  `joined/file_changes.py`), never polled. Covered: every line of a real run's screen dated,
+  naming no route, delivery job or file; one line for the front server's silence and one for
+  its end across a restart; and a `pair` refused at the login (a wrong access code), read
+  back from the log folder as the connection check's six `connection_checked` reports.
+- **The printer connector's file** (`tests/test_connector_file.py`). A front server not told
+  its address refuses `/connector.py` with its sentence (in `test`). The rest, marked
+  `connector_file` and run only by `make -C together test-connector-file`: a front server
+  told its address (`FrontServer(with_its_address=True)`: started on a port the system picks,
+  stopped, started again on that port with `PENGUIN_BASE_URL`) and handing out a scratch copy
+  of `delivery/connector/`; `connector.py` downloaded with no cookie and run with this
+  machine's `uv` (`joined/printer.py`'s `FetchedConnector`), which pairs and prints, picks up
+  the changed code after the front server restarts, and runs its copy with a dated line when
+  the front server is stopped. It needs `uv` 0.8.14 or later and the public package index, or
+  `uv`'s cache, for the connector's five pins. First run, Fri 2026-12-04, `uv` 0.8.14 on an
+  aarch64 Linux machine with the index reached and the cache warm: 3 passed in 17 s.
 - **The connector's story in the log** (`tests/test_printer.py`): every event of connector
   telemetry's first set that the four processes can produce arrives in the front server's log
   folder, named in the test with the test that makes it (`ACROSS`): starting, pairing and
@@ -86,8 +106,9 @@ importing their code.
   scenario `upload_refused`); an exception raised in the connector on purpose (a folder where its
   note of a start command is written, so the write raises and no start is sent); the connector
   running late (stopped with `SIGSTOP` in the wait between two passes of its loop while the
-  simulated printer sends four status documents 2.5 s apart, `Connector.hold_up`); and the
-  connector unpaired. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
+  simulated printer sends four status documents 2.5 s apart, `Connector.hold_up`); the
+  connector unpaired; the connection check's reports; and the connector's `note` reports of
+  each smaller step of a delivery job. The two it cannot (`computer_slept`, `reports_dropped`) are named with the
   reason (`NOT_ACROSS`), and a test holds the two lists to printer
   delivery's own list of the first set (`delivery/relay/tests/fixtures/telemetry/events.json`,
   read as data). No secret, and no folder of the connector's computer, is in any line.

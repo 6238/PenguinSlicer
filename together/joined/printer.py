@@ -12,10 +12,15 @@ ports the system chooses, with fresh folders.
   --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
   answers it (the printer's address, serial and access code), gives the pairing code it
   shows; then `run --home <folder>` is the connector itself, stopped by Ctrl-C (`SIGINT`) as a
-  person stops it, and started again from the same folder.
+  person stops it, and started again from the same folder. Its screen is the process's
+  output (`wait_for`, `screen`); every other line is in its log file (`wait_for_logged`).
+- `FetchedConnector`: the same, as a person gets it: `connector.py` downloaded from the
+  running front server and run with this machine's `uv` (`make -C together
+  test-connector-file`).
 
-Both run from printer delivery's environment (`make -C delivery install`). Nothing here
-imports printer delivery's code.
+Both run from printer delivery's environment (`make -C delivery install`), the fetched
+connector from the environment `uv` makes for it. Nothing here imports printer delivery's
+code.
 """
 
 import os

@@ -46,7 +46,10 @@ relay's secret key is replaced ([Running the relay](#running-the-relay-from-phas
 and item 12, of printer delivery after the first prints: the connector's abilities passed
 through, a printer message kept in the log and not printed, the setting that turns printer
 messages off, and
-[the log folder's ninety days and size](#the-log-folders-ninety-days-and-size).
+[the log folder's ninety days and size](#the-log-folders-ninety-days-and-size); and item 13,
+[the printer connector's file and its code](#the-printer-connectors-file-and-its-code),
+handed out with no sign-in, packed from the checkout at start, and run joined with this
+machine's `uv`.
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -432,9 +435,11 @@ again by hand.
 
 Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout` and
 `/signed-out`, which each say what they do without one, and, from phase 5, the connector's own
-requests to the relay, which carry the relay's token instead, and the offer of a pairing
+requests to the relay, which carry the relay's token instead, the offer of a pairing
 code by a connector not yet paired, which carries neither
-([printer delivery's details](../delivery/README-details.md#pairing)).
+([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
+connector's file and its code, `/connector.py` and `/connector/<wheel>`, which anyone may
+download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 ### Tests
 
@@ -2886,8 +2891,9 @@ fix it):
 
 ### The printer connector's file and its code
 
-Built (PR-4 of [printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md),
-against the stand-in relay's packing until printer delivery's joins). With a relay, the
+Built (PR-4 of [printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)),
+with printer delivery's real packing
+([the relay and its caller](../contracts/relay-caller.md#making-the-relay)). With a relay, the
 front server serves `GET /connector.py` and `GET /connector/<wheel>`
 ([the contract](../contracts/wizard-front-server.md#the-printer-connectors-file-and-its-code)),
 without a sign-in and without a limit (`penguin_front.connector_files`). At start,
@@ -2911,8 +2917,23 @@ and the setting unset writes `connector_address_not_set` with the same sentence.
 answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 Tests: `tests/test_connector_files.py`. The fast suite gives every application a stand-in
-connector folder (`front_helpers.make_connector`), and, while printer delivery's package has
-no `pack_connector` of its own, the stand-in's packing (`tests/conftest.py`).
+connector folder (`front_helpers.make_connector`), which the stand-in relay's packing and the
+real one both pack; one test packs the checkout's real `delivery/connector/` with the real
+relay and holds the served file and wheel to it
+(`test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree`). Joined, the real
+front server hands out the file that this machine's `uv` runs, in
+`make -C together test-connector-file`
+([the joined suite](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
+
+**Over a plain address.** Over an address that begins `http://`, the printer connector's code
+is fetched unencrypted, so whoever can see the connection can change the code the printer
+connector runs at its next start. A plain address is for a network trusted end to end, such
+as a tailnet. The connector follows no redirect, so a plain address that a proxy would turn
+into a secure one is refused rather than followed; the address in `PENGUIN_BASE_URL` is the
+one the connector will use.
+
+**Hosted.** The front server's image holds `delivery/connector/` beside the front server's
+code, so a deploy serves the connector's code of the same commit; phase 3 builds the image.
 
 ### Tests
 
@@ -3342,9 +3363,13 @@ printer delivery's suite (`delivery/tests/test_abilities_together.py` and its de
 keys tests), and the header's passage through the front server is held by
 `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
-The connector offers its pairing code every 6 s in the suite (`run --pairing-offer-seconds`,
-`joined.printer.OFFER_S`; 30 s by default), but for the test of a code typed across a restart,
-which needs the thirty.
+The connector offers its pairing code every 6 s, with no option (`joined.printer.OFFER_S`);
+the test of a code typed across a restart holds the connector up across it
+(`Connector.hold_up`, `let_go`). The connector's screen holds only what a person needs, so a
+test waits for its other lines in its log file (`Connector.wait_for_logged`); the pair that
+fails at the login, the screen across a restart and a real run's screen are tested there too,
+and `connector.py` downloaded and run with `uv` in `tests/test_connector_file.py`
+([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 **The printer in the browser** (`together/tests/test_browser_printer.py`,
 `joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
@@ -3955,8 +3980,8 @@ the items below are fixed under "To be built" in
 [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
 with their examples under
 [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
-read only the contract's as-built rows until each is built. Item 12 is built (PR-3); the
-items after it are not built, each in the pull request named:
+read only the contract's as-built rows until each is built. Items 12 (PR-3) and 13 (PR-4)
+are built; the items after them are not built, each in the pull request named:
 
 12. **Built: the connector's abilities through the front server, and a printer message in
     the log**: the relay's telemetry lines that carry a printer message written to the log
@@ -3975,8 +4000,10 @@ items after it are not built, each in the pull request named:
     ninety days and 5 GB by the sweep
     ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
     Joined across the real processes in `together/tests/test_printer.py` (T3.14).
-13. **`GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served with no
-    sign-in (PR-4, T4.5). Not built.
+13. **Built: `GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served
+    with no sign-in, packed by printer delivery's real `pack_connector` at start
+    (PR-4, T4.5; [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
+    joined in `together/tests/test_connector_file.py` (T4.10).
 14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
     this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
     PR-10, T10.3). Not built.
