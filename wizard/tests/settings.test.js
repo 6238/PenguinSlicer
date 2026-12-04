@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   QUICK, createSettings, formatValue, profileValues, quickMenu, readInput, sameValue, sectionsOf,
 } from '../src/settings.js';
+import { plateConfiguration } from '../src/plate-configuration.js';
 import * as sentences from '../src/sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
@@ -547,4 +548,26 @@ test('every listener hears each change of the settings', async () => {
   page.settings.set('wall_loops', '5');
   page.settings.reset('wall_loops');
   assert.equal(heard, 2);
+});
+
+// ---- from advanced settings to the plate configuration
+
+test('settings changed in advanced settings reach the plate configuration in Orca\'s form', async () => {
+  // contracts/plate-configuration.md: an override is a string as Orca writes it, a percentage
+  // with its sign. The slice service's own suite holds that it takes these forms
+  // (slice/tests/test_plate_configuration.py); this holds that the page sends them.
+  const page = await openPage();
+  page.settings.chooseFilament('PLA');                // the stored plate names its profile
+  await page.storage.written();
+  const before = plateConfiguration({ plate: page.storage.plate(), configuration: DEFAULT, plateId: 'p', submissionId: 's', now: 0 }).configuration.overrides;
+  const pla = DEFAULT.filaments.find((f) => f.name === 'PLA').profiles[0];
+  const profile = profileValues(TABLE, pla).sparse_infill_pattern;
+  const chosen = entry('sparse_infill_pattern').choices.map((c) => c.value).find((v) => v !== profile);
+  // A number typed as a user types it, a percentage without its sign, and a choice picked.
+  assert.equal(page.settings.set('layer_height', '0.20').ok, true);
+  assert.equal(page.settings.set('sparse_infill_density', '35').ok, true);
+  assert.equal(page.settings.set('sparse_infill_pattern', chosen).ok, true);
+  await page.storage.written();
+  const { configuration } = plateConfiguration({ plate: page.storage.plate(), configuration: DEFAULT, plateId: 'p', submissionId: 's', now: 0 });
+  assert.deepEqual(configuration.overrides, { ...before, layer_height: '0.2', sparse_infill_density: '35%', sparse_infill_pattern: chosen });
 });

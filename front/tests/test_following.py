@@ -700,8 +700,9 @@ def test_the_state_bucket_not_read_before_storing_is_read_again(standin, followe
 # Over the limit.
 
 def test_the_limit_is_the_contracts_50_megabytes_of_1_048_576_bytes():
-    # contracts/sliced-file.md, "At most 50 MB", gives the bytes; the slice service holds the
-    # same figure.
+    # contracts/sliced-file.md, "At most 50 MB", gives the bytes, and this test holds the
+    # contract's text to 52,428,800 as well as the front server's figure; the slice service's
+    # own suite holds its figure to the same 52,428,800 (slice/tests/test_service.py).
     import re
     from pathlib import Path
 
