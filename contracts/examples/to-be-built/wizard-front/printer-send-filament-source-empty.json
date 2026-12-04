@@ -1,0 +1,7 @@
+{
+  "code": "delivery.filament_source_empty",
+  "message": "The slot chosen to print from holds no spool.",
+  "remedy": "Load a spool into that slot or choose another filament source, then send the print again.",
+  "retryable": true,
+  "detail": "print_from ams unit 0 slot 3 is empty in the printer's last report"
+}

@@ -1,0 +1,7 @@
+{
+  "code": "delivery.nozzle_mismatch",
+  "message": "This plate was sliced for a 0.4 mm high-flow nozzle; the printer reports a 0.4 mm standard nozzle.",
+  "remedy": "Fit a 0.4 mm high-flow nozzle to the printer, then send the print again.",
+  "retryable": false,
+  "detail": "the plate needs a nozzle of 0.4 mm, high_flow; the printer reports 0.4 mm, standard"
+}

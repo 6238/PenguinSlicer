@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "failed",
+    "stage": "starting",
+    "stage_label": "Starting the print",
+    "elapsed_s": 13.2,
+    "sequence": 9,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "error": {
+      "code": "delivery.filament_source_empty_at_start",
+      "message": "The slot chosen to print from held no spool when the print was about to start, so the print was not started.",
+      "remedy": "Load a spool into that slot or choose another filament source, then send the print again.",
+      "retryable": true,
+      "detail": "connector d3f8a61c09b27e450: ams unit 0 slot 2 reports no tray_type at the start; no start command sent; the file was removed from the printer",
+      "where": {"stage": "starting"}
+    },
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:12:44Z", "expires_in_s": 7194}
+  }
+}

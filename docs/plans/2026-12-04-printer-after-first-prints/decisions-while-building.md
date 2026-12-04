@@ -283,3 +283,37 @@ requests and T2.10's print stop, leave the counts of `test_rules.py` (27) and
 `test_printer_requests.py` (`len(phase_5) == 9`) unchanged; the PR that builds a request
 moves its row into the table and updates the count. The other way, cutting only in the one
 test that asked for it, left the other two to fail on the first row PR-2 adds.
+
+**T2.9 (PR-2): the page's contract names its to-be-built examples in code spans, and holds
+the printer object's examples to their keys.** `check_to_be_built.py` finds the example a
+"To be built" row names only in a code span, and the page's contract names examples as
+links; so each row of a code in the new sections writes its example as a link around a code
+span (`` [`printer-send-nozzle-mismatch.json`](…) ``), and the check then fails when the file
+is missing (seen failing before the examples were written). The three examples that carry
+the printer object have a `| Example | Keys |` table, as T2.8 did for the records, so a
+field misspelt or left out of `nozzle`, `filament_sources[]` or `for_plate` fails the check;
+the error-report examples are held by the script's error-report rule and need none. The
+other way was to widen the script's pattern to bare links, which is T2.1's file and would
+have changed what it reads in every contract.
+
+**T2.9 (PR-2): what the plan left open in the page's new shapes.** `for_plate` is present in
+every printer object, `null` but with `GET /api/printer?slice=<id>`, because the contract's
+rule is that every field of the printer object is always present. The relay gives a warning
+for every choosable source and the page shows the one of the source chosen; a source whose
+material differs and that is not identified gets the material sentence. `retryable`:
+`nozzle_mismatch`, `filament_source_gone` and `filament_source_unnamable` false (the same
+request cannot succeed without a change of nozzle or of choice), `filament_source_empty`,
+`filament_source_empty_at_start` and `upload_failed` true (a spool loaded or room made, the
+same request succeeds). The sentences are the plan's where it gives them (the nozzle's,
+the reasons, the warnings) and otherwise new: the nozzle's remedy says to fit the nozzle the
+plate was sliced for, since the spec offers no other profile yet. `GET /connector/<name>`
+for any name but the one wheel, and either route without a relay, is `404`
+`front.no_such_request`, as any path not offered; `HEAD` is answered for both, as T4.5
+tests. The other way for each was to leave it to the pull request that builds it, which
+would let the wizard's and the front server's builders choose apart.
+
+**T2.9 (PR-2): `GET /connector.py`'s refusal is a plain sentence, not an error report.** The
+plan (decision 37, T4.5) fixes a `409` with a plain-text sentence that names the setting,
+read by a person in a browser's download or in the file `uv` was told to run, where a JSON
+error report would be unreadable. The contract says so and why. The other way, an error report as every other refusal, would put JSON into a file
+named `connector.py`.
