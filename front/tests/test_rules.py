@@ -32,9 +32,11 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
 
-def contract_requests():
-    """The contract's table "The requests at a glance", as {(method, path): phase}."""
-    text = CONTRACT.read_text().split("## The requests at a glance", 1)[1].split("\n## ", 1)[0]
+def contract_requests(contract=None):
+    """The table "The requests at a glance" of `contract` (the contract's own text when none
+    is given), as {(method, path): phase}."""
+    contract = CONTRACT.read_text() if contract is None else contract
+    text = contract.split("## The requests at a glance", 1)[1].split("\n## ", 1)[0]
     rows = re.findall(r"^\| `([A-Z]+)` \| `([^`]+)` \| [^|]+ \| ([^|]+) \|$", text, re.M)
     return {(method, path): phase.strip() for method, path, phase in rows}
 
