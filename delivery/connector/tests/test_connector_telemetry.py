@@ -1016,7 +1016,8 @@ class Session:
         self.response = response
         self.calls = []
 
-    def post(self, url, headers=None, timeout=None, json=None):
+    def post(self, url, headers=None, timeout=None, json=None, allow_redirects=True):
+        assert allow_redirects is False, 'the connector follows no redirect'
         self.calls.append((url, headers, timeout, json))
         return self.response
 

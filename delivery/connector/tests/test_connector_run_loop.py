@@ -725,18 +725,16 @@ class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
 
 
 class TestPreflightAndRunForever(RunLoopTestCase):
-    def test_a_plain_http_backend_url_is_refused(self):
-        self.config.backend_url = 'http://example.test'
+    def test_an_address_with_a_path_is_refused(self):
+        self.config.backend_url = 'https://example.test/slicer'
         with self.assertRaises(ValueError):
             self.make().preflight()
 
-    def test_a_dev_backend_url_is_warned_about_by_name(self):
+    def test_a_plain_http_backend_url_is_taken_with_no_warning(self):
         self.config.backend_url = 'http://10.0.0.5:6238'
-        self.config.dev = True
         self.make().preflight()
-        self.assertEqual(self.lines('WARNING'), [
-            'WARNING: development mode, talking to http://10.0.0.5:6238 over an unverified '
-            'connection'])
+        self.assertEqual(self.lines('WARNING'), [])
+        self.assertEqual(self.lines('development'), [])
 
     def test_an_https_backend_url_warns_about_nothing(self):
         self.make().preflight()

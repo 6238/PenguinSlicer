@@ -163,19 +163,10 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
     # There is no address of the program's own.
     backend = args.backend or (existing.backend_url if existing is not None else '')
     try:
-        cfg.check_backend_url(backend, dev=bool(args.dev) or (
-            not args.backend and existing is not None and existing.dev))
+        cfg.check_backend_url(backend)
     except ValueError as e:
         say(f"error: {e}")
         return 2
-
-    # dev is the permission to talk to THIS backend over plain HTTP, so it is only recorded
-    # when the URL actually is plain HTTP. Writing it for an https backend would leave a
-    # config that silently accepts an http one after a later hand edit.
-    dev = (bool(args.dev) or (not args.backend and existing is not None and existing.dev)) \
-        and urlparse(backend.strip()).scheme == 'http'
-    if args.dev and not dev:
-        say(f"note: --dev was not needed for {backend}; not recording development mode.")
 
     fresh = bool(getattr(args, 'fresh', False))
     if existing is not None and existing.token and not fresh:
@@ -244,7 +235,7 @@ def cmd_pair(args, *, ask=input, out=sys.stdout, clock=time.monotonic, sleep=tim
         former = existing.token or existing.former_token
     config = cfg.ConnectorConfig(backend_url=backend, printer_ip=ip, printer_serial=serial,
                               access_code=access_code, token='', former_token=former,
-                              dev=dev, path=args.config,
+                              path=args.config,
                               printer_mqtt_port=mqtt_port, printer_ftps_port=ftps_port,
                               connector_id=connector_id, printer_name=name, printer_model=model)
     cfg.save_config(config, path=args.config)
@@ -421,16 +412,15 @@ def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
         # Ctrl-C while waiting, from an administrator running this by hand: not a crash.
         log("stopping")
         return 0
-    # Refuse a backend URL the connector must not talk to before anything is opened. This is
-    # the same check preflight() makes; only preflight logs the development warning, so
-    # asking here costs no duplicate line.
+    # Refuse an address the connector must not talk to before anything is opened; preflight()
+    # makes the same check again.
     if not config.backend_url:
         log(f"error: the settings in {config.path or args.config} hold no address for "
             f"PenguinSlicer. Run `{cfg.FIRST_PAIR_COMMAND}` again, then start the printer "
             "connector again")
         return 2
     try:
-        cfg.check_backend_url(config.backend_url, dev=config.dev)
+        cfg.check_backend_url(config.backend_url)
     except ValueError as e:
         log(f"error: {e}")
         return 2
@@ -526,7 +516,6 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     say(f"pairing code: {format_pairing_code(waiting) if waiting else '(none)'}")
     # The token itself is a secret and is never printed, here or anywhere else.
     say(f"token: {'set' if config.token else 'not set'}")
-    say(f"dev mode: {'yes' if config.dev else 'no'}")
 
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                           ports=config.printer_ports())
@@ -611,8 +600,6 @@ def build_parser():
                       help="PenguinSlicer's address, the one your group opens it at "
                            '(required the first time; afterwards the one paired with '
                            'before)')
-    pair.add_argument('--dev', action='store_true',
-                      help="allow a plain-HTTP address for PenguinSlicer (development only)")
     pair.add_argument('--printer-ports', default=None, metavar='MQTT,FTPS',
                       help="the printer's MQTT and FTPS ports, for the simulated printer "
                            "only (a real printer uses its own)")

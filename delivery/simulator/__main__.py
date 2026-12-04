@@ -53,7 +53,7 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         f"FTPS {printer.ftps_port}")
     say(f"serial {printer.serial}, access code {printer.access_code} (a test value)")
     say("pair the connector with: python -m penguin_delivery_connector pair --backend "
-        f"<PenguinSlicer's address> --dev --printer-ports {printer.mqtt_port},{printer.ftps_port}"
+        f"<PenguinSlicer's address> --printer-ports {printer.mqtt_port},{printer.ftps_port}"
         " (IP 127.0.0.1)")
     if ready is not None:
         ready(printer)

@@ -300,7 +300,7 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
 
     if printer is None:
         printer = StandInPrinter(on_change=lambda text: say('printer', text))
-    config = ConnectorConfig(backend_url=base_url, pairing_code=PAIRING_CODE, dev=True,
+    config = ConnectorConfig(backend_url=base_url, pairing_code=PAIRING_CODE,
                           connector_id=CONNECTOR_ID, printer_name='Stand-in printer',
                           printer_model='Stand-in', path=os.path.join(scratch, 'config.toml'))
     # The loop's own sleep, a wait on its `stopping` event of the run's clock: `loop.stop()`

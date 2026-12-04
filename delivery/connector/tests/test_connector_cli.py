@@ -242,19 +242,19 @@ class TestPair(PairTestCase):
         self.run_pair(['10.0.0.42', '01P00A', '12345678'])
         self.assertIn(BACKEND, self.out.getvalue())
 
-    def test_an_http_backend_is_refused_without_dev(self):
+    def test_an_http_address_is_taken_as_an_https_one_with_no_option_and_no_warning(self):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'],
                            argv=['--backend', 'http://192.168.1.5:6238'])
-        self.assertNotEqual(rc, 0)
-        self.assertFalse(os.path.exists(self.path))
-
-    def test_an_http_backend_is_accepted_with_dev_and_recorded(self):
-        rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'],
-                           argv=['--backend', 'http://192.168.1.5:6238', '--dev'])
         self.assertEqual(rc, 0)
         written = cfg.load_config(self.path)
-        self.assertTrue(written.dev)
         self.assertEqual(written.backend_url, 'http://192.168.1.5:6238')
+        text = self.out.getvalue()
+        for word in ('WARNING', 'warning', 'development', 'unverified', '--dev'):
+            self.assertNotIn(word, text)
+
+    def test_pair_takes_no_dev_option(self):
+        with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
+            main_mod.build_parser().parse_args(['pair', '--dev'])
 
     def test_a_printer_that_never_answers_refuses_to_continue(self):
         rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], link=SilentPrinterLink)
@@ -354,12 +354,6 @@ class TestPairPrompting(PairTestCase):
         self.assertIn('invalid address', self.out.getvalue())
         self.assertFalse(os.path.exists(self.path))
 
-    def test_dev_is_recorded_only_for_a_plain_http_backend(self):
-        rc = self.run_pair(['10.0.0.42', '01P00A', '12345678'], argv=['--dev'])
-        self.assertEqual(rc, 0)
-        self.assertFalse(cfg.load_config(self.path).dev)
-        self.assertIn('--dev was not needed', self.out.getvalue())
-
     def test_discovery_that_cannot_listen_falls_back_to_a_typed_address(self):
         def refuse(**kwargs):
             raise OSError('address already in use')
@@ -386,7 +380,7 @@ class TestPairPrompting(PairTestCase):
     def test_a_backend_that_is_not_a_url_is_refused_before_any_question(self):
         rc = self.run_pair([], argv=['--backend', 'penguins'])
         self.assertEqual(rc, 2)
-        self.assertIn('is not a backend URL', self.out.getvalue())
+        self.assertIn('http:// or https://', self.out.getvalue())
 
 
 class RecordingExecutor(rl.InlineExecutor):
@@ -612,11 +606,11 @@ class TestRun(RunTestCase):
         self.assertIn('error: not a backend URL', self.out.getvalue())
         self.assertEqual(self.executor.shutdowns, 1)
 
-    def test_a_plain_http_backend_is_refused(self):
-        self.write_config(backend_url='http://192.168.1.5:6238')
+    def test_an_address_that_is_not_one_is_refused_before_anything_is_opened(self):
+        self.write_config(backend_url='https://192.168.1.5:6238/slicer')
         rc = self.run_run()
         self.assertNotEqual(rc, 0)
-        self.assertIn('http://192.168.1.5:6238', self.out.getvalue())
+        self.assertIn('https://192.168.1.5:6238/slicer', self.out.getvalue())
         # Refused before anything is opened: no loop, no printer connection.
         self.assertEqual(self.loops, [])
         self.assertEqual(FakePrinterLink.instances, [])
@@ -632,12 +626,13 @@ class TestRun(RunTestCase):
         self.assertIn('No module named bambulabs_api', self.out.getvalue())
         self.assertEqual(self.executor.shutdowns, 1)
 
-    def test_dev_mode_accepts_it_with_a_warning(self):
-        self.write_config(backend_url='http://192.168.1.5:6238', dev=True)
+    def test_a_plain_http_address_runs_with_no_warning(self):
+        self.write_config(backend_url='http://192.168.1.5:6238')
         self.assertEqual(self.run_run(), 0)
         text = self.out.getvalue()
-        self.assertIn('WARNING', text)
-        self.assertIn('http://192.168.1.5:6238', text)
+        self.assertIn('running for PenguinSlicer at http://192.168.1.5:6238', text)
+        for word in ('WARNING', 'development', 'unverified'):
+            self.assertNotIn(word, text)
 
     def test_the_download_directory_is_created_and_private(self):
         """In the connector's home, readable only by the user who runs it."""
@@ -815,7 +810,7 @@ class TestStatus(unittest.TestCase):
         self.assertIn('printer: answering, state idle', text)
         self.assertIn('PenguinSlicer: answering; it hears the printer connector and shows the '
                       'printer as online', text)
-        self.assertIn('dev mode: no', text)
+        self.assertNotIn('dev mode', text)
         self.assertNotIn('12345678', text)      # the printer's LAN access code
         self.assertNotIn('signed', text)        # the connector token
 
@@ -910,11 +905,10 @@ class TestParser(unittest.TestCase):
         with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
             parser.parse_args(['record'])
 
-    def test_pair_takes_fresh_backend_and_dev(self):
+    def test_pair_takes_fresh_and_backend(self):
         args = main_mod.build_parser().parse_args(
-            ['pair', '--fresh', '--backend', 'http://x.test', '--dev'])
+            ['pair', '--fresh', '--backend', 'http://x.test'])
         self.assertTrue(args.fresh)
-        self.assertTrue(args.dev)
         self.assertEqual(args.backend, 'http://x.test')
 
     def test_every_command_takes_its_own_config_path(self):

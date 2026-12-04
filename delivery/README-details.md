@@ -553,7 +553,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    `12345678`:
 
    ```
-   uv run python -m penguin_delivery_connector pair --home /tmp/pd-home --backend http://127.0.0.1:8787 --dev --printer-ports 18883,18990
+   uv run python -m penguin_delivery_connector pair --home /tmp/pd-home --backend http://127.0.0.1:8787 --printer-ports 18883,18990
    ```
 
    It connects to the simulated printer and prints a pairing code such as `B6MQ-DN77`.
@@ -3874,7 +3874,7 @@ machine, its development identity, which signs in a made-up user)
 ([the front server's details](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)):
 the joined suite runs it with the connector on the same machine. A connector reaching it from
 another computer, with the front server started with `--host` on the printer's network
-and the connector paired with `--backend` and `--dev`, has not been tried; hosted, it is
+and the connector paired with `--backend`, has not been tried; hosted, it is
 phase 3's. For the session the front server runs on the connector's computer, listening on
 127.0.0.1, or on a Mac the connector's Windows computer reaches through an SSH tunnel to
 that Mac's 127.0.0.1. The front server started with `--host` on the printer's network

@@ -881,15 +881,12 @@ class RunLoop:
         self._sync()
 
     def preflight(self):
-        """Refuse a relay URL the connector must not talk to, and name a development one.
+        """Refuse an address the connector must not talk to.
 
         load_config and save_config deliberately do not enforce this -- a config file the
         connector cannot use must still be readable by `status` -- so the check belongs here,
         once, before the first request."""
-        config_module.check_backend_url(self.config.backend_url, dev=self.config.dev)
-        if self.config.dev:
-            self.log(f"WARNING: development mode, talking to {self.config.backend_url} "
-                     "over an unverified connection")
+        config_module.check_backend_url(self.config.backend_url)
 
     def stop(self):
         """Stop the loop and the job thread's waits. A job in flight ends at its next wait,

@@ -9,7 +9,7 @@ ports the system chooses, with fresh folders.
   it with the sliced file. A restart starts a new simulated printer on the same two ports,
   with the scenario the test names.
 - `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front server>
-  --dev --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
+  --printer-ports <mqtt>,<ftps>`, answered on its standard input as an administrator
   answers it (the printer's address, serial and access code), gives the pairing code it
   shows; then `run --home <folder>` is the connector itself, stopped by Ctrl-C (`SIGINT`) as a
   person stops it, and started again from the same folder.
@@ -140,7 +140,7 @@ class Connector:
         (`B6MQ-DN77`). It connects to the simulated printer and waits for its first report,
         within its own 20 s (CONNECT_WAIT_SECONDS)."""
         argv = self._command("pair", *(["--fresh"] if fresh else []), "--backend",
-                             self.front_url, "--dev", "--printer-ports",
+                             self.front_url, "--printer-ports",
                              f"{self.printer.mqtt_port},{self.printer.ftps_port}")
         answers = f"{LOOPBACK}\n{self.printer.serial}\n{self.printer.access_code}\n"
         done = subprocess.run(argv, input=answers, capture_output=True, text=True, cwd=DELIVERY,

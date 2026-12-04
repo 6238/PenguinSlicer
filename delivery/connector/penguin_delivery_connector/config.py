@@ -8,10 +8,10 @@ writing needs tomli_w.
 """
 
 import os
+import re
 import time
 import tomllib
 from dataclasses import dataclass, fields
-from urllib.parse import urlparse
 
 import tomli_w
 
@@ -33,7 +33,7 @@ NO_ADDRESS = ("pairing needs PenguinSlicer's address: the address your group ope
 # Fields written to the file, in this order. `path` is where the file lives, not part of
 # it, and `pairing_code` is never written (see ConnectorConfig).
 _FILE_FIELDS = ('backend_url', 'connector_id', 'printer_ip', 'printer_serial', 'access_code',
-                'printer_name', 'printer_model', 'token', 'dev')
+                'printer_name', 'printer_model', 'token')
 
 
 @dataclass
@@ -60,7 +60,6 @@ class ConnectorConfig:
     pairing_code: str = ""
     token: str = ""
     former_token: str = ""
-    dev: bool = False
     path: str = DEFAULT_CONFIG_PATH
     connector_id: str = ""
     printer_name: str = ""
@@ -102,22 +101,25 @@ def _normalize_url(url):
     return (url or "").strip().rstrip('/')
 
 
-def check_backend_url(url, *, dev):
-    """Raise ValueError unless this is a URL the connector may talk to.
+#: An address of PenguinSlicer: `http` or `https`, a host of letters, digits, dots and
+#: hyphens or a bracketed IPv6 literal, an optional port, and nothing else. No path:
+#: PenguinSlicer is served at the root of its address. The same form the front server holds
+#: the address it writes into `connector.py` to.
+_ADDRESS = re.compile(
+    r'https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::(?P<port>[0-9]{1,5}))?')
 
-    A plain-HTTP backend is refused unless `pair` was given --dev, which writes dev = true.
-    The flag exists because a development server is reached from the connector's computer
-    by the development machine's LAN address, not by localhost, so a hostname rule
-    would not do."""
-    if not _normalize_url(url):
+
+def check_backend_url(url):
+    """Raise ValueError unless this is an address the connector may talk to. `http://` is
+    taken as readily as `https://`, with no option and no warning: a person who sets up a
+    plain connection is taken to know it is not private."""
+    address = _normalize_url(url)
+    if not address:
         raise ValueError(NO_ADDRESS)
-    parsed = urlparse(_normalize_url(url))
-    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
-        raise ValueError(f"{url!r} is not a backend URL; it must start with https://")
-    if parsed.scheme == 'http' and not dev:
-        raise ValueError(
-            f"Refusing a plain-HTTP backend URL ({url}). Re-run pair with --dev if this is "
-            "a development server you trust on your own network.")
+    form = _ADDRESS.fullmatch(address)
+    if form is None or (form['port'] is not None and not 0 < int(form['port']) < 65536):
+        raise ValueError(f"{url!r} is not an address of PenguinSlicer: it must be http:// or "
+                         "https:// with a host, an optional port and no path")
 
 
 def load_config(path=DEFAULT_CONFIG_PATH):
@@ -136,9 +138,6 @@ def load_config(path=DEFAULT_CONFIG_PATH):
         if name in values and not isinstance(values[name], str):
             del values[name]
     values['backend_url'] = _normalize_url(values.get('backend_url'))
-    # Fail closed: only a real TOML boolean turns dev on. A hand-edited dev = "false" is a
-    # string, and a truthy one, so anything that is not a boolean has to mean "not dev".
-    values['dev'] = values.get('dev') is True
     for name in _PORT_FIELDS:
         values[name] = _port(values.get(name))
     return ConnectorConfig(path=path, **values)
