@@ -32,9 +32,9 @@ state).
 
 A user who has sliced a plate presses Send on the wizard's Send step. From that moment
 printer delivery owns the sliced file's way to the printer: it hands the file to the
-printer connector, on the computer it runs on, which uploads it, starts the print, follows the print to its end,
-and reports each stage so that the Send step and the printer-status icon can show it. It
-also answers, at any time, what the printer is doing, whoever started the print.
+printer connector, which uploads it to the printer, starts the print and follows it to its
+end, and it reports each stage so that the Send step and the printer-status icon can show
+it. It also answers, at any time, what the printer is doing, whoever started the print.
 
 It is a component of its own because it is the only one that knows printers. It owns:
 
