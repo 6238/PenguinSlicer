@@ -1341,7 +1341,7 @@ returns from `waiting_for_person` to `printing`:
 
 | `stage` | `stage_label` | `state` | What is happening | Cancel |
 |---|---|---|---|---|
-| `waiting_for_connector` | Waiting for the computer beside the printer | `queued`, then `running` once collected | The connector has not collected it, or has just collected it | Cancelled at once while `queued`; marked once collected |
+| `waiting_for_connector` | Waiting for the printer connector | `queued`, then `running` once collected | The connector has not collected it, or has just collected it | Cancelled at once while `queued`; marked once collected |
 | `waiting_for_printer` | Waiting for the printer to answer | `running` | The connector waits for a whole, fresh report from the printer showing it free | Yes |
 | `waiting_for_earlier_print` | Waiting for the printer to show that no earlier print is about to start | `running` | An earlier start command has not yet shown what became of it | Yes |
 | `downloading` | Fetching the file | `running` | The connector fetches the sliced file | Yes |
@@ -1352,7 +1352,7 @@ returns from `waiting_for_person` to `printing`:
 | `waiting_for_person` | The printer is waiting for someone | `running` | The print is under way and waits for someone at the printer; never an end | No |
 
 The labels are printer delivery's words from phase 5; a stage is never renamed once released,
-and a new one is added to this table in the commit that makes printer delivery send it. A
+from the first release, and a new one is added to this table in the commit that makes printer delivery send it. A
 stage a page does not know is shown by its `stage_label` alone, under Sending.
 
 Examples: [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)

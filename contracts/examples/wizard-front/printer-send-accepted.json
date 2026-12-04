@@ -8,7 +8,7 @@
       "job": "j5b20e7c4",
       "state": "queued",
       "stage": "waiting_for_connector",
-      "stage_label": "Waiting for the computer beside the printer",
+      "stage_label": "Waiting for the printer connector",
       "elapsed_s": 0.0,
       "sequence": 1,
       "file": "Gusset_Plate-20261128-1205.gcode.3mf"

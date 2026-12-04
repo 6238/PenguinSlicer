@@ -20,8 +20,30 @@ A secret shorter than eight characters is not looked for: it would be found by c
 is a part of one: no part has a length that is both safe to show and sure not to be found
 by chance in an id, and no line is built from a cut secret."""
 
+import importlib.util
 import json
+import os
+import re
 import threading
+
+
+def _check_user_words():
+    """contracts/scripts/check_user_words.py, for its list of the words of before the
+    connector's rename, so that the list lives once."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'contracts',
+                        'scripts', 'check_user_words.py')
+    spec = importlib.util.spec_from_file_location('check_user_words', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+#: The words of before the connector's rename (contracts' NOT_THE_CONNECTORS_WORDS), as
+#: patterns matched as whole words, case ignored.
+NOT_THE_CONNECTORS_WORDS = tuple(_check_user_words().NOT_THE_CONNECTORS_WORDS)
+#: The words no line of the connector's screen says (README-details.md, "The words").
+SCREEN_OLD_WORDS = re.compile(r'student|mentor|team|\b(?:'
+                              + '|'.join(NOT_THE_CONNECTORS_WORDS) + r')\b', re.IGNORECASE)
 
 MIN_SECRET_CHARS = 8
 #: The component the guard files the connector's screen lines under.
@@ -109,12 +131,11 @@ class SecretGuard:
 
     def old_words(self):
         """Every line the connector wrote to its screen that says "student", "mentor" or
-        "team", in any case (README-details.md, "The words")."""
-        import re
-        words = re.compile(r'student|mentor|team', re.IGNORECASE)
+        "team", or a word of before the rename, in any case (README-details.md, "The
+        words")."""
         with self._lock:
             return [text for component, _event, text in self.lines
-                    if component == CONNECTOR_SCREEN and words.search(text)]
+                    if component == CONNECTOR_SCREEN and SCREEN_OLD_WORDS.search(text)]
 
     def reset(self):
         with self._lock:

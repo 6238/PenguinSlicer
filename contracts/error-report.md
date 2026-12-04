@@ -165,7 +165,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 ### Printer delivery's
 
 Every `delivery.*` code is one the user can act on, since each is about the printer, the
-computer beside it or the user's print, except `delivery.request_too_large`, a failure of
+computer the printer connector runs on or the user's print, except `delivery.request_too_large`, a failure of
 the service. Their sentences are in
 [printer delivery's details](../delivery/README-details.md#error-reports).
 

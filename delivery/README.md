@@ -1704,7 +1704,9 @@ with no secret in any of them
 connector's short reports about itself proven by its token, kept within their limits and
 written in the log as the connector's ([Connector telemetry](#connector-telemetry)); and every
 sentence, name and line of printer delivery said without the old words for users, the
-computer next to the printer named "the computer beside the printer" in what a user reads.
+connector named "the printer connector" and its computer "the computer the printer
+connector runs on" in what a user reads, which never says that computer is beside the
+printer.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the

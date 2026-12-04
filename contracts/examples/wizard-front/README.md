@@ -115,9 +115,9 @@ The printer's files break no rule of the contract. They are moments of one group
 (Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a
 moment of its own, so two files may show prints that could not both be going at once. Their
 error reports carry the sentences printer delivery writes from phase 5 for those codes, in
-the wizard's guide's words ("the computer beside the printer", and "PenguinSlicer" where a
-sentence names the service), which printer delivery's code reaches with its item 16 "the
-words"; and the front server's own sentences as it writes them, `front.sliced_file_expired`
+the words of the design of Thu 2026-12-03 ("the printer connector", "the computer the
+printer connector runs on", and "PenguinSlicer" where a sentence names the service), which
+printer delivery's code carries; and the front server's own sentences as it writes them, `front.sliced_file_expired`
 with its phase 5 rule. A file that answers several requests (a limit counted for them
 together, a refusal alike for each) names each in its row.
 

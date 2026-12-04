@@ -15,7 +15,7 @@ checks, with nothing but the standard library, and prints each fault naming the 
    `delivery.nozzle_mismatch`, and which holds a `message` or a `remedy`) has every field
    that contracts/error-report.md's table "Fields" marks required, and its `message` and
    `remedy` hold none of the words of check_user_words.py's list nor the words of before
-   the rename (NOT_THE_CONNECTORS_WORDS below);
+   the rename (check_user_words.py's NOT_THE_CONNECTORS_WORDS);
 4. every code in a table under a contract's "To be built" heading, whose row names an
    example file, has that file among the examples;
 5. no file under to-be-built/ has the same bytes as the as-built example of the same path
@@ -36,21 +36,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-# The words a user read before the rename and never reads again (the design of Thu
-# 2026-12-03, "The words a user reads"). Matched as whole words, case ignored.
-NOT_THE_CONNECTORS_WORDS = [
-    r"daemons?", r"the PenguinSlicer program", r"PenguinSlicer's printer program",
-    r"computer beside", r"beside the printer", r"beside it",
-]
-NOT_THE_CONNECTORS_WORDS_RE = re.compile(
-    r"\b(?:" + "|".join(NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
-
 
 def _user_words():
     spec = importlib.util.spec_from_file_location("check_user_words", HERE / "check_user_words.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+# The words a user read before the rename and never reads again, check_user_words.py's list
+# (the design of Thu 2026-12-03, "The words a user reads"), so that the list lives once.
+NOT_THE_CONNECTORS_WORDS_RE = _user_words().NOT_THE_CONNECTORS_WORDS_RE
 
 
 COMPONENT_CODE_RE = re.compile(r"^(?:slice|front|delivery|wizard)\.[a-z_]+$")

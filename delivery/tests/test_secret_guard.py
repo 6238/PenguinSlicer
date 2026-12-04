@@ -91,7 +91,8 @@ def test_a_token_access_code_or_key_on_the_connectors_screen_is_found(
     assert connector_said(no_secret_in_a_line, f'refused {text}')
 
 
-@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS'])
+@pytest.mark.parametrize('text', ['ask your team', 'a Mentor', 'STUDENTS', 'Start the daemon.',
+                                  'the computer beside the printer'])
 def test_an_old_word_on_the_connectors_screen_is_found(no_secret_in_a_line, text):
     shown = []
     loop = RunLoop(ConnectorConfig(backend_url='https://relay.test'), FakeRelay(), FakePrinter(),

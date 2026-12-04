@@ -1828,7 +1828,7 @@ print by the start gate.
 *Error report:* a typed code that no connector is offering, or any other wrong code (never
 offered, run out, already used, typed in the half minute after a restart), gets the same
 answer: `404` `delivery.pairing_code_unknown`, `retryable` true, telling the user that no
-computer beside a printer is showing that code and to try again in a moment, identical
+printer connector is showing that code and to try again in a moment, identical
 whatever was wrong ([its example](../contracts/examples/wizard-front/printer-pairing-code-unknown.json)).
 Wrong attempts past the user's ten a minute are `429` `delivery.rate_limited`, whose sentence
 names the wait. A code typed for a group that already has a paired-printer record is `409`
@@ -3206,8 +3206,14 @@ pairing codes, folders and file contents that passed through the test.
 No sentence of printer delivery that a user or an administrator reads says "student",
 "mentor" or "team": every `message` and `remedy` of `CODES` in `errors.py`, every
 `stage_label`, every printer stage's words, the text the connector prints (its screen and its
-`pair` command), the log lines and the names in the code. The connector's computer is "the computer beside the
-printer" in a sentence a user reads, and the service is "PenguinSlicer". The relay, in a
+`pair` command), the log lines and the names in the code. Nor does one say the words of
+before the connector's rename, the list `NOT_THE_CONNECTORS_WORDS` of
+`contracts/scripts/check_user_words.py` (the connector's old name, "the PenguinSlicer
+program", "PenguinSlicer's printer program", "computer beside", "beside the printer",
+"beside it"),
+nor name a kind of network ("shop network"): the connector is "the printer connector" and
+its computer "the computer the printer connector runs on" in a sentence a user reads, a
+printer is "on its network", and the service is "PenguinSlicer". The relay, in a
 sentence of the connector an administrator reads (its screen, its `--help`, its failure reasons
 and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
 relay": `tests/test_words.py`'s `test_no_sentence_of_the_connector_names_the_relay` reads every
@@ -3223,10 +3229,15 @@ setup guide.") reach no page: a page reads the code's own sentence.
 *Tests* (`tests/test_words.py`, and the guard): no string written in printer delivery's code
 (the two halves, the together run, the simulated printer and the scripts), docstrings
 apart but for a module's docstring that its `--help` prints (a file naming `__doc__`), says
-any of the three words in any case, and the scan finds one planted on purpose, in a string
-and in such a docstring;
+any of the three words or the words of before the rename in any case, and the scan finds one
+planted on purpose, in a string and in such a docstring, and leaves Python's thread flag,
+which is code and no string, alone (until the connector's own sentences are
+reworded, `CONNECTOR_STRINGS_NOT_YET_REWORDED` names the one string of its screen that still
+says "PenguinSlicer's printer program", and the test fails if that string goes or stops
+saying it, so the set only shrinks);
 no code's sentence or remedy, stage label, printer stage's words or printer error's meaning
-says them; each code's sentence and remedy that an example file carries matches the code's
+says them, and no code's sentence or remedy names a kind of network
+(`test_no_code_sentence_or_remedy_names_a_kind_of_network`); each code's sentence and remedy that an example file carries matches the code's
 own, its figures and optional parts aside (a rate limit's, which the contract's `Relay`
 builds for each request, is compared whole in `test_relay_service.py`); and every line a
 connector's run loop writes to its screen in any test of the suite is searched for them at the

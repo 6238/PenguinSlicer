@@ -55,3 +55,40 @@ under `to-be-built/` alone, which would fail a "To be built" row that also names
 comparison, an as-built example it does not change. A path that itself begins
 `to-be-built/` (alone or after `contracts/examples/`) is looked for there alone, since such
 a row names no as-built example.
+
+**T2.2 (PR-2): the connector's one string with the old words waits in a named set until
+T2.4.** Printer delivery's words test reads every string of the connector's code, and the
+connector's screen still says "PenguinSlicer's printer program" (`__main__.py`, the `run`
+and `status` lines), which T2.4 rewords and T2.2 may not touch. So `tests/test_words.py`
+holds `CONNECTOR_STRINGS_NOT_YET_REWORDED`, one (file, string) pair: that string is passed
+over, and the test fails if it is no longer found saying an old word, so the set can only
+shrink; T2.4 empties it, and that is its test seen to fail. The other way was to leave the
+connector's folder out of the new words until T2.4, which would let a new string with the
+old words slip in anywhere in the connector meanwhile.
+
+**T2.2 (PR-2): the words list lives once, in `check_user_words.py`.**
+`check_to_be_built.py` now takes `NOT_THE_CONNECTORS_WORDS_RE` from it, and printer
+delivery's tests load it from there too (`tests/secret_guard.py`, whose screen guard and
+`tests/test_words.py` both use it). The relay's own `test_relay_service.py` keeps plain
+lowercase phrases, as it already did for the three words. The other way was a copy of the
+list in each place, which drifts.
+
+**T2.2 (PR-2): "shop network" is held out by its own test in printer delivery only.** "Any
+other kind of network goes" is a rule for printer delivery's sentences, which now say "on
+its network". `test_no_code_sentence_or_remedy_names_a_kind_of_network` refuses any word
+before "network" but "its", "the" and "a" in a code's sentence or remedy. It is not added to
+the contracts' list, which is the spec's list of the old names and which the wizard and the
+front server also apply. The other way was to add "shop network" to that list, which would
+make the list mean two things.
+
+**T2.2 (PR-2): two sentences read better than the word-for-word swap.**
+`delivery.start_without_instance`'s remedy says "update the printer connector to the current
+version" (not "the connector on the computer the printer connector runs on"), and
+`delivery.start_not_recorded`'s remedy names "the printer connector's folder", since a user
+reads "the printer connector", never "the connector". Every other sentence replaces "the
+computer beside the printer" by "the computer the printer connector runs on" word for word.
+
+**T2.2 (PR-2): the wizard's fast suite is red between T2.2 and T2.3.** Four of the wizard's
+tests quote the old pairing sentence and the old stage label through its fakes, which T2.3
+changes (`printer-cases.json`, `pairing.test.js`); the plan orders T2.3 straight after T2.2
+for this. The other way was to change the wizard's fakes here, which is T2.3's.

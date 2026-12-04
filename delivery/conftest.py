@@ -117,7 +117,8 @@ def no_secret_in_a_line(monkeypatch):
     said = guard.old_words()
     if said:
         pytest.fail(f'{len(said)} line(s) the connector wrote to its screen say "student", '
-                    f'"mentor" or "team"; the first: {said[0]!r:.300}', pytrace=False)
+                    f'"mentor", "team" or a word of before the rename; the first: '
+                    f'{said[0]!r:.300}', pytrace=False)
 
 
 @pytest.fixture(autouse=True)

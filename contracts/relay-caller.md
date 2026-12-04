@@ -8,7 +8,8 @@ nothing here exists in phase 2.
 The **relay** is the half of printer delivery that runs on the server, inside the process of
 its **caller**; in PenguinSlicer the caller is the **front server**
 ([its guide](../front/README.md#running-the-relay-from-phase-5)). The **connector** is the other
-half, on the connector's computer beside the printer, and only ever calls out to the relay.
+half, on the connector's computer, any computer that reaches the printer over the network,
+and only ever calls out to the relay.
 Because the relay runs in the front server's process, this seam is a set of Python calls and
 objects, not HTTP. The relay is the Python package `penguin_delivery_relay` in
 `delivery/relay/`; the front server depends on it as a path dependency of its own project and

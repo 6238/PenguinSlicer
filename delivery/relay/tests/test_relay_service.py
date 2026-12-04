@@ -2029,12 +2029,18 @@ def test_no_sentence_a_page_can_meet_uses_the_old_words():
         shown = text.replace('the PenguinSlicer team', '')
         for word in ('student', 'mentor', 'team'):
             assert word not in shown.lower(), text
+        # Nor the words of before the connector's rename (the design of Thu 2026-12-03,
+        # "The words a user reads"), nor a kind of network.
+        for words in ('daemon', 'the penguinslicer program', "penguinslicer's printer program",
+                      'computer beside', 'beside the printer', 'beside a printer',
+                      'shop network'):
+            assert words not in text.lower(), text
 
 
 def test_the_stage_labels_are_the_contracts():
     from penguin_delivery_relay import deliveries
     assert deliveries.STAGE_LABELS['waiting_for_connector'] == (
-        'Waiting for the computer beside the printer')
+        'Waiting for the printer connector')
     assert deliveries.STAGE_LABELS['downloading'] == 'Fetching the file'
 
 

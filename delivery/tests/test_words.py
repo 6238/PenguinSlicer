@@ -1,6 +1,10 @@
 """The words (README-details.md, "The words"): no sentence of printer delivery that a user or
 an administrator reads says "student", "mentor" or "team", in any case. The terms of the
 plan name them the user and the administrator, and the users who share a printer a group.
+Nor does one say the words of before the connector's rename (the contracts' list
+NOT_THE_CONNECTORS_WORDS: "daemon", "the PenguinSlicer program", "PenguinSlicer's printer
+program", or that the computer is beside the printer); it says "the printer connector" and
+"the computer the printer connector runs on".
 
 Held three ways: every error code's sentence and remedy and every stage's label; every
 string written in printer delivery's code (each line the connector prints, its screen and its
@@ -19,12 +23,21 @@ import pytest
 
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries, errors
+from secret_guard import NOT_THE_CONNECTORS_WORDS
 
 DELIVERY = os.path.normpath(os.path.join(os.path.dirname(__file__), '..'))
 EXAMPLES = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts', 'examples'))
 #: "team" is allowed only in the phrase "the PenguinSlicer team" of the service's words
 #: (contracts/error-report.md), which names who runs PenguinSlicer, never a user.
-OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team', re.IGNORECASE)
+OLD_WORDS = re.compile(r'student|mentor|(?<!the PenguinSlicer )team|\b(?:'
+                       + '|'.join(NOT_THE_CONNECTORS_WORDS) + r')\b', re.IGNORECASE)
+#: The strings of the connector's own screen that still say the words of before the rename,
+#: (file, string): its sentences change in a task of their own, which empties this set. A
+#: string not in it is held to OLD_WORDS like any other, and one in it that no longer says
+#: an old word fails the test below, so the set only shrinks.
+CONNECTOR_STRINGS_NOT_YET_REWORDED = {
+    ('connector/penguin_delivery_connector/__main__.py', "PenguinSlicer's printer program "),
+}
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
 CODE_FOLDERS = ('relay/penguin_delivery_relay', 'connector/penguin_delivery_connector',
@@ -67,10 +80,39 @@ def code_files():
 
 
 def test_no_string_in_printer_deliverys_code_says_the_old_words():
-    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
-             for path in code_files() for line, text in strings_in(path)
-             if OLD_WORDS.search(text)]
+    found, waiting = [], set()
+    for path in code_files():
+        where = os.path.relpath(path, DELIVERY).replace(os.sep, '/')
+        for line, text in strings_in(path):
+            if not OLD_WORDS.search(text):
+                continue
+            if (where, text) in CONNECTOR_STRINGS_NOT_YET_REWORDED:
+                waiting.add((where, text))
+            else:
+                found.append(f'{where}:{line}: {text!r:.80}')
     assert found == []
+    # Each string waiting for its new words is still there and still says an old word.
+    assert waiting == CONNECTOR_STRINGS_NOT_YET_REWORDED
+
+
+def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tmp_path):
+    for text in ('Start the daemon.', 'the computer beside the printer',
+                 'No computer beside a printer is showing that code right now.',
+                 'The PenguinSlicer program has not finished pairing.',
+                 "PenguinSlicer's printer program 1.0", 'Keep the router beside it.',
+                 'Two daemons'):
+        assert OLD_WORDS.search(text), text
+    for text in ('Shop H2S does not answer the computer the printer connector runs on.',
+                 'The printer connector has not finished pairing.',
+                 'Put the part beside its twin.', 'beside the plate'):
+        assert not OLD_WORDS.search(text), text
+    # Python's thread flag is code, not a string: the scan never reads it.
+    planted = tmp_path / 'planted.py'
+    planted.write_text('import threading\n'
+                       'threading.Thread(target=print, daemon=True)\n'
+                       'say("Start the daemon.")\n', encoding='utf-8')
+    assert [text for _line, text in strings_in(str(planted))
+            if OLD_WORDS.search(text)] == ['Start the daemon.']
 
 
 #: The relay, in a sentence an administrator reads: the connector's screen, its `--help` and its
@@ -136,6 +178,21 @@ def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():
     texts += [words for _name, words in pr.PRINTER_STAGES.values()]
     texts += list(errors.PRINTER_ERROR_MEANINGS.values())
     assert texts and [t for t in texts if OLD_WORDS.search(t)] == []
+
+
+#: "shop network" and any other kind of network go: a sentence says "its network" (or "the
+#: network of ...").
+KIND_OF_NETWORK = re.compile(r'\b(?!(?:its|the|a)\b)\w+ network\b', re.IGNORECASE)
+
+
+def test_no_code_sentence_or_remedy_names_a_kind_of_network():
+    texts = [code.message for code in errors.CODES.values()]
+    texts += [code.remedy for code in errors.CODES.values()]
+    assert [t for t in texts if KIND_OF_NETWORK.search(t)] == []
+    assert KIND_OF_NETWORK.search('on the shop network')
+    assert KIND_OF_NETWORK.search('the school network')
+    assert not KIND_OF_NETWORK.search('switched on and on its network')
+    assert not KIND_OF_NETWORK.search('check the network of the computer')
 
 
 CONTRACTS = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts'))

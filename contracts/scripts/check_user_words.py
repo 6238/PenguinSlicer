@@ -14,7 +14,9 @@ This script checks, with nothing but the standard library:
 2. every error report among the contract's examples (any JSON object holding `code`,
    `message` and `remedy`, at any depth, in contracts/examples/) whose code is of the
    service's kind carries exactly the service's words, and every other one holds none of
-   the words below, which are the unambiguous words of "What a user never reads".
+   the words below, which are the unambiguous words of "What a user never reads";
+3. no such error report's message or remedy holds a word of before the connector's rename
+   (NOT_THE_CONNECTORS_WORDS below).
 
     python3 contracts/scripts/check_user_words.py            # this checkout
     python3 contracts/scripts/check_user_words.py <root>     # another copy of the repository
@@ -35,6 +37,16 @@ NEVER_READ = [
     r"profiles? (?:could not|cannot) be read",
 ]
 NEVER_READ_RE = re.compile(r"\b(?:" + "|".join(NEVER_READ) + r")\b", re.IGNORECASE)
+
+# The words a user read before the connector's rename and never reads again (the design of
+# Thu 2026-12-03, "The words a user reads"): a sentence says "the printer connector" and
+# "the computer the printer connector runs on". Matched as whole words, case ignored.
+NOT_THE_CONNECTORS_WORDS = [
+    r"daemons?", r"the PenguinSlicer program", r"PenguinSlicer's printer program",
+    r"computer beside", r"beside the printer", r"beside it",
+]
+NOT_THE_CONNECTORS_WORDS_RE = re.compile(
+    r"\b(?:" + "|".join(NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
 CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard)\.[a-z_]+)`")
 
@@ -125,6 +137,11 @@ def check(root):
                     hit = NEVER_READ_RE.search(report[field])
                     if hit:
                         faults.append(f"{where}: {field} holds {hit.group(0)!r}: {report[field]!r}")
+            for field in ("message", "remedy"):
+                hit = NOT_THE_CONNECTORS_WORDS_RE.search(report[field])
+                if hit:
+                    faults.append(f"{where}: {field} holds the old words {hit.group(0)!r}: "
+                                  f"{report[field]!r}")
     return faults
 
 
