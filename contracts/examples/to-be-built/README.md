@@ -23,9 +23,9 @@ here has its row, and every row its file.
 | `connector-relay/connector-entry.json` | The keyword arguments of the call that `connector.py` makes into the connector's code | PR-4 |
 | `connector-relay/ack-printer-file.json` | The acknowledgement that the upload is done, naming the file on the printer (`printer_file`) | PR-12 |
 | `connector-relay/filament-source-places.json` | The places a start can name, and the number each becomes, read by a test on each side | PR-14 |
-| `sliced-file.json` | The sliced file's details with what the plate needs (`material`, `nozzle_diameter_mm`, `nozzle_flow`) | PR-13 |
+| `sliced-file.json` | The sliced file's summary with what the plate needs (`material`, `nozzle_diameter_mm`, `nozzle_flow`) | PR-13 |
 | `wizard-front/slice-done.json` | The page's answer for a sliced plate, its summary carrying what the plate needs | PR-13 |
-| `wizard-front/slice-summary.json` | The sliced plate's summary carrying what the plate needs | PR-13 |
+| `wizard-front/slice-summary.json` | The page's answer with the sliced file's details, its summary carrying what the plate needs | PR-13 |
 | `wizard-front/slice-events.txt` | A slice job's progress stream, its last report's summary carrying what the plate needs | PR-13 |
 | `relay-caller/delivery-record-print-from.json` | A delivery job's record with its filament source and what the plate needs | PR-14 |
 | `relay-caller/delivery-record-stopped.json` | A delivery job's record of a print that was stopped (`ended: "cancelled"` with `stopped_by`) | PR-10 |
