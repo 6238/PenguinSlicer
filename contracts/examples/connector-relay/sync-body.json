@@ -1,0 +1,21 @@
+{
+  "state": "running",
+  "waiting_for": null,
+  "waiting_label": null,
+  "at_the_printer": null,
+  "unrecognised": null,
+  "file": "Gusset_Plate-20261128-1205-j5b20e7c4",
+  "job_name": "Gusset_Plate-20261128-1205-j5b20e7c4",
+  "stage_code": 0,
+  "stage": "printing",
+  "stage_label": "Printing",
+  "percent": 0,
+  "remaining_min": 41,
+  "layer": 0,
+  "layers": 48,
+  "error": null,
+  "whole": true,
+  "printer": {"model": "H2S", "name": "Shop H2S", "serial": "01P00A"},
+  "report_age_s": 0,
+  "job_progress": {"id": "j5b20e7c4", "stage": "starting", "start_sent": true}
+}

@@ -1,0 +1,11 @@
+{
+  "connector": "d3f8a61c09b27e450",
+  "boot": "b71c0e2a",
+  "version": "1.1.0",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "reports": [
+    {"n": 17, "at": "2026-11-28T18:02:09.880Z", "event": "printer_connect_failed", "level": "warning",
+     "fields": {"attempt": 3, "reason": "timeout", "took_ms": 10002, "next_try_s": 20,
+                "detail": "no answer from the printer's status channel within 10 s"}}
+  ]
+}

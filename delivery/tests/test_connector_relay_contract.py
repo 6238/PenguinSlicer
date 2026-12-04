@@ -1,0 +1,203 @@
+"""Printer delivery against contracts/connector-relay.md: what the connector sends the relay
+and what the relay answers have the shapes of the contract's examples, and the contract lists
+every route the relay serves and no other.
+
+The two halves deploy at different moments (a connector left running across a deploy of the
+front server), so the wire between them is a contract. Each example of
+contracts/examples/connector-relay/ is held here to what the code does: the connector's real
+RunLoop and RelayClient talk to the contract's Relay (`relay.connector_app`) in the same
+process, and the test records each request's body and each answer as they cross. If an
+example and the code disagree, the example is wrong, not the code."""
+
+import json
+import os
+import re
+
+import pytest
+
+from penguin_delivery_connector import telemetry as tm
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import RelayClient
+
+import connector_fakes
+from link_faults import Shop
+from service_fakes import Bench, same_shape
+from together.transport import InProcessSession
+
+CONTRACTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
+                                          '..', 'contracts'))
+EXAMPLES = os.path.join(CONTRACTS, 'examples', 'connector-relay')
+#: The keys of a sync body that only some syncs carry: `hold` on an idle connector's held
+#: sync, `job_progress` while the connector holds a delivery job.
+SOMETIMES = {'hold', 'job_progress'}
+
+
+def example(name):
+    with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def contract_text():
+    with open(os.path.join(CONTRACTS, 'connector-relay.md'), encoding='utf-8') as handle:
+        return handle.read()
+
+
+def recorded(link):
+    """Every exchange across the shop's link from now on: method, path, the body sent, the
+    status and the JSON answer (None for the sliced file)."""
+    seen = []
+    deliver = link._deliver
+
+    def recording(method, path, headers, body, base):
+        response = deliver(method, path, headers, body, base)
+        seen.append({'method': method, 'path': path, 'body': body,
+                     'status': response.status_code,
+                     'answer': response.get_json(silent=True)})
+        return response
+
+    link._deliver = recording
+    return seen
+
+
+@pytest.fixture(scope='module')
+def exchanges(tmp_path_factory):
+    """One connector paired and one delivery job printed to its end, every exchange recorded.
+    The connector hears the printer through the real PrinterLink, so its snapshot is the one a
+    connector at a real printer sends."""
+    shop = Shop(tmp_path_factory.mktemp('shop'), linked=True)
+    shop.config.printer_name = 'Shop H2S'
+    shop.config.printer_model = 'H2S'
+    seen = recorded(shop.link)
+    shop.online()
+    job = shop.send()
+    assert shop.drive(900, lambda: shop.final(job))
+    assert shop.report(job)['state'] == 'done', shop.report(job)
+    return seen
+
+
+def bodies(exchanges, route):
+    return [e for e in exchanges if e['path'].startswith('/printer/connector/')
+            and e['path'].endswith(route)]
+
+
+def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
+    expected = example('sync-body.json')
+    syncs = [e['body'] for e in bodies(exchanges, '/sync')]
+    assert syncs
+    for body in syncs:
+        assert set(body) - SOMETIMES == set(expected) - SOMETIMES, sorted(body)
+        assert set(body['printer']) == set(expected['printer'])
+        if 'hold' in body:
+            assert body['hold'] is True
+    progress = [body['job_progress'] for body in syncs if 'job_progress' in body]
+    shown = expected['job_progress']
+    assert any(set(p) == set(shown) and p['stage'] == shown['stage'] for p in progress), \
+        progress
+    for body in syncs:
+        same_shape({k: v for k, v in body.items() if k not in SOMETIMES},
+                   {k: v for k, v in expected.items() if k not in SOMETIMES}, 'sync body')
+
+
+def test_the_sync_answer_the_relay_gives_has_the_examples_keys():
+    bench = Bench().paired()
+    idle = bench.sync().get_json()
+    assert idle == example('sync-answer-idle.json')
+    job = bench.send()
+    answer = bench.sync().get_json()
+    assert answer['job']['id'] == job
+    same_shape(answer, example('sync-answer-job.json'), 'sync answer')
+
+
+#: The keys of a handed job that the relay adds only when it knows them: the age of the start
+#: gate's yes for this job, and the printer's last start given to an earlier job.
+WHEN_KNOWN = {'start_granted_age_s', 'previous_start'}
+
+
+def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchanges):
+    expected = example('sync-answer-job.json')
+    handed = [e['answer'] for e in bodies(exchanges, '/sync') if e['answer']['job']]
+    assert handed
+    assert any('start_granted_age_s' in answer['job'] for answer in handed)
+    for answer in handed:
+        job = {k: v for k, v in answer['job'].items() if k not in WHEN_KNOWN}
+        same_shape(dict(answer, job=job), expected, 'sync answer')
+        if 'start_granted_age_s' in answer['job']:
+            assert answer['job']['start_granted'] is True
+            assert isinstance(answer['job']['start_granted_age_s'], int)
+    idle = [e['answer'] for e in bodies(exchanges, '/sync') if e['answer']['job'] is None]
+    assert idle and all(answer == example('sync-answer-idle.json') for answer in idle)
+
+
+def test_the_telemetry_request_has_the_examples_shape(tmp_path):
+    expected = example('telemetry-request.json')
+    bench = Bench()
+    session = InProcessSession(bench.relay.connector_app)
+    sent = []
+    post = session.post
+
+    def recording(url, **kwargs):
+        sent.append(kwargs['json'])
+        return post(url, **kwargs)
+
+    session.post = recording
+    client = RelayClient('https://relay.test', session=session)
+    config = ConnectorConfig(backend_url='https://relay.test', connector_id=expected['connector'],
+                             path=str(tmp_path / 'config.toml'))
+    clock = connector_fakes.FakeClock()
+    telemetry = tm.Telemetry(client, config, version='1.1.0', clock=clock,
+                             wall=bench.clock.now, rand=lambda: 0.0)
+    for report in expected['reports']:
+        telemetry.note(report['event'], **report['fields'])
+    telemetry.flush()
+    assert len(sent) == 1
+    same_shape(sent[0], expected, 'telemetry request')
+    for report, shown in zip(sent[0]['reports'], expected['reports']):
+        assert set(report['fields']) == set(shown['fields'])
+    assert telemetry.last_answer is not None
+    # The relay takes the example as it stands: a connector with no token, its reports
+    # accepted through the last `n`.
+    answer = bench.client.post('/printer/connector/telemetry', json=expected,
+                               headers={'User-Agent': 'penguinslicer-connector/1.1.0'})
+    assert answer.status_code == 200
+    assert answer.get_json() == {'accepted_through': expected['reports'][-1]['n']}
+
+
+def test_the_offer_has_the_examples_shape(exchanges):
+    offers = [e for e in exchanges if e['path'] == '/printer/connector/pair']
+    assert offers
+    for offer in offers:
+        same_shape(offer['body'], example('offer.json'), 'offer')
+    assert offers[-1]['status'] == 200 and set(offers[-1]['answer']) == {'token'}
+    assert all(o['answer'] == {'error': 'not paired'} for o in offers[:-1])
+
+
+def test_the_ack_has_the_examples_shape(exchanges):
+    acks = [e for e in bodies(exchanges, '/ack')]
+    assert [a['answer'] for a in acks] == [{'ok': True}]
+    same_shape(acks[0]['body'], example('ack.json'), 'ack')
+    assert acks[0]['body']['ok'] is True
+
+
+def test_the_start_gate_answer_has_the_examples_shape(exchanges):
+    gates = bodies(exchanges, '/start')
+    assert len(gates) == 1
+    assert set(gates[0]['body']) == {'instance'}
+    assert gates[0]['answer'] == example('start-gate-answer.json')
+
+
+ROUTE_HEADING = re.compile(r'^### `(GET|POST) (/printer/\S+)`$', re.MULTILINE)
+
+
+def generic(path):
+    """A path with each of its variable parts written alike, so that the contract's `<id>`
+    and the code's `<job_id>` are the same route."""
+    return re.sub(r'<[^>]+>', '<>', path)
+
+
+def test_every_route_the_contract_lists_is_served_and_no_other():
+    listed = {(method, generic(path)) for method, path in ROUTE_HEADING.findall(contract_text())}
+    app = Bench().relay.connector_app
+    served = {(method, generic(rule.rule)) for rule in app.url_map.iter_rules()
+              if rule.endpoint != 'static'
+              for method in rule.methods - {'HEAD', 'OPTIONS'}}
+    assert listed == served

@@ -154,3 +154,43 @@ cases ("Start the" and the old name) are the front server's words test refusing 
 purpose, so T2.12's standing check must pass over this file, as over printer delivery's
 `tests/test_words.py`. The front server's `NOT_THE_USERS` takes the patterns from
 `check_user_words.py`'s `NOT_THE_CONNECTORS_WORDS`, not a copy, so the list lives once.
+
+**T2.5 (PR-2): the examples are held to what crosses the wire, not to the fakes.**
+`delivery/tests/test_connector_relay_contract.py` runs a `link_faults.Shop` with `linked=True`:
+the connector's real `RunLoop`, `RelayClient` and `PrinterLink` pair with the contract's
+`Relay` and print one delivery job, and the test records each body and answer as it crosses
+the link. So the sync body's keys are those of the snapshot a connector at a real printer
+sends, not those of `connector_fakes.FakePrinter`. The other way was a `RunLoop` on
+`FakeRelay`, as the task's wording suggests, which would have held the example to a fake's
+snapshot.
+
+**T2.5 (PR-2): `sync-body.json` carries the `starting` stage.** The only `job_progress` a
+shop's connector syncs is `{"id", "stage": "starting", "start_sent": true}`: the in-process
+download and upload end between two syncs. The test requires the example's `job_progress` to
+have been seen in a real sync, so the example carries that one, and the contract lists every
+stage with its fields in prose. The other way was to slow the stand-in printer's upload so that
+an `uploading` stage is synced, which adds machinery for no rule.
+
+**T2.5 (PR-2): the fetch of the sliced file is a route of the contract.**
+`GET /printer/download/<delivery>/<download>` is not under `/printer/connector/`, but the
+relay serves it to the connector, so the contract heads it like the others and the route test
+compares every route of `connector_app`'s url map (but Flask's `static`), with each variable
+part written alike. The other way was to compare only `/printer/connector/` and leave the
+fetch out of the test.
+
+**T2.5 (PR-2): telemetry's events stay printer delivery's list.** The contract fixes the
+request, its fields, its answers and its limits, and names the relay's rule that an event or
+a field it does not know is dropped and counted; the events table and its fixture file
+`events.json` stay in printer delivery's details, which the contract links. A new event is
+then a change of one half that the other already tolerates. The other way was to move the
+events table into the contract, which makes every new event a contract change.
+
+**T2.5 (PR-2): the contract follows the code where the details did not.** The details' route
+table said the sliced file is served "while the delivery job has not ended and its start
+command has not gone"; the code checks only that the job has not ended, so the contract says
+that, and the table is replaced by a link to the contract.
+
+**T2.5 (PR-2): `contracts/relay-caller.md` touched before T2.8.** Its opening paragraph said
+the connector's requests are "in no contract", and its routing bullet linked to printer
+delivery's details for the routes; both now point to `connector-relay.md`. T2.8 owns the file
+later; these two sentences would otherwise be false from this commit on.

@@ -141,9 +141,10 @@ field names and format numbers, the components `relay` and `connector` of the lo
 that every path under `/printer/` is the relay's). A name marked *proposed* (a setting, a
 constant, an error code no contract names, a test) is this file's suggestion, which the
 builder settles while building. The connector's own requests to the relay under `/printer/`,
-the offer of a pairing code and connector telemetry's request among them, are printer
-delivery's alone and in no contract; this file fixes them for both halves of printer
-delivery.
+the offer of a pairing code and connector telemetry's request among them, and the relay's
+answers, are fixed by [the connector and the relay](../contracts/connector-relay.md), since
+the two halves deploy at different moments; this file holds the rules each half follows
+around them.
 
 **The open items.** Every item of the guide's
 [What is undecided or unmeasured](README.md#what-is-undecided-or-unmeasured) that bears on
@@ -293,10 +294,11 @@ idle connectors beside users' requests and progress streams
 ([the front server](../front/README.md)). The held wait is plain HTTP and keeps nothing on
 the connection, so a small asynchronous server can later take over that one request; that
 is decided when the number of connectors calls for it. The connector's routes and the bodies of
-its requests are printer delivery's own: the connector routes of the code as built, under
-`/printer/connector/` and `/printer/download/`, are kept, with fields added and none removed,
-so that an installed connector keeps working; connector telemetry added one,
-`POST /printer/connector/telemetry` ([Connector telemetry](#connector-telemetry)). The front server
+its requests are fixed by [the connector and the relay](../contracts/connector-relay.md): the
+connector routes of the code as built, under `/printer/connector/` and `/printer/download/`,
+are kept, with fields added and none removed, so that an installed connector keeps working;
+connector telemetry added one, `POST /printer/connector/telemetry`
+([Connector telemetry](#connector-telemetry)). The front server
 hands every path under `/printer/` to `connector_app` unchanged
 ([the contract](../contracts/relay-caller.md#the-connectors-requests)), so a new connector route
 needs nothing of the front server.
@@ -1600,10 +1602,10 @@ and changed nothing.
 ### The connector's requests to the contract's Relay
 
 `relay.connector_app` is a Flask application; the front server hands it every path under
-`/printer/`. Its routes are listed under
-[The interface the relay offers its caller](#the-interface-the-relay-offers-its-caller); the
-token names the connector id and the group (`{"connector", "group"}`, salt
-`penguinslicer-connector-token`):
+`/printer/`. Its routes, each request's body and each answer's are fixed by
+[the connector and the relay](../contracts/connector-relay.md), with examples; this section
+holds how the relay checks and counts them. The token names the connector id and the group
+(`{"connector", "group"}`, salt `penguinslicer-connector-token`):
 
 - A token that verifies under neither key is `401 {"error": "repair"}`; one that verifies
   but whose group's paired-printer record does not name this connector with its token
@@ -2861,46 +2863,27 @@ events and fields, keeps only those, and hands each to the caller's `log` as one
 component `connector`. Modelled on the wizard's reports about itself
 ([the page's reports](../contracts/wizard-front-server.md#the-pages-reports-about-itself)):
 only named fields, cut to their lengths; a size limit; a limit on how many a minute; a report
-that is refused is not sent again in a loop. Everything here is printer delivery's alone,
-both halves, and in no contract; the front server only routes the request
+that is refused is not sent again in a loop. The request, its fields, the answers and the
+limits are fixed by
+[the connector and the relay](../contracts/connector-relay.md#post-printerconnectortelemetry),
+with [an example](../contracts/examples/connector-relay/telemetry-request.json); the events and
+their fields, below, are printer delivery's own list, which the relay reads by its rule that an
+unknown event or field is dropped. The front server only routes the request
 ([the connector's requests](../contracts/relay-caller.md#the-connectors-requests)) and writes the
 lines.
 
-**The request.** `POST /printer/connector/telemetry`, JSON, with `User-Agent:
-penguinslicer-connector/<version>` as every connector request, and `Authorization: Bearer <token>`
-when the connector has a token it may use (`RelayClient.telemetry`, ten seconds to answer at
-most). The body, at most 32,768 bytes (`MAX_BODY_BYTES`, both halves), measured by the
-connector as the relay client sends it (JSON with its default spaces and every character
-outside ASCII escaped, so a message in another language counts six bytes or twelve for
-each of its characters): the connector puts in a request as many of its oldest reports as keep
-the whole body within that, and the rest wait for the next request:
-
-```json
-{
-  "connector": "d3f8a61c09b27e450",
-  "boot": "b71c0e2a",
-  "version": "1.1.0",
-  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
-  "reports": [
-    {"n": 17, "at": "2026-11-28T18:02:09.880Z", "event": "printer_connect_failed", "level": "warning",
-     "fields": {"attempt": 3, "reason": "timeout", "took_ms": 10002, "next_try_s": 20,
-                "detail": "no answer from the printer's status channel within 10 s"}}
-  ]
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `connector` | The connector id, `d` and sixteen lowercase hexadecimal digits, made at the first `pair` and kept (a connector with none yet makes it at its first start) |
-| `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
-| `version` | The connector's version, a string of at most 32 characters |
-| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` (the processor's kind as the system names it) and `runtime` (the language and its version, `CPython 3.12.7`); each a string of at most 64 characters (`platform_facts`) |
-| `reports` | 1 to 50 reports, in rising `n` |
-| `reports[].n` | The report's number in this `boot`, from 1: each report the connector notes takes the next, but for a `reports_dropped`, which takes the number of the first report it counts when the relay cannot have taken it (below, under the memory of unsent reports). So the numbers rise through a request, but a `reports_dropped` may carry a lower `n` than reports noted before it, and an `at` later than that of the report after it |
-| `reports[].at` | When the connector noted it, by the connector's own wall clock, UTC, RFC 3339 to the millisecond |
-| `reports[].event` | One of the events below |
-| `reports[].level` | `info`, `warning` or `error`, as the event's row gives it |
-| `reports[].fields` | That event's fields, and only those |
+**The request.** `RelayClient.telemetry` sends it, with the token when the connector has one it
+may use, and waits ten seconds for its answer at most. The body's 32,768 bytes
+(`MAX_BODY_BYTES`, both halves) are measured by the connector as the relay client sends it
+(JSON with its default spaces and every character outside ASCII escaped, so a message in
+another language counts six bytes or twelve for each of its characters): the connector puts
+in a request as many of its oldest reports as keep the whole body within that, and the rest
+wait for the next request. The connector id is made at the first `pair` and kept (a connector
+with none yet makes it at its first start); `platform` is `platform_facts`. Each report the
+connector notes takes the next `n`, but for a `reports_dropped`, which takes the number of the
+first report it counts when the relay cannot have taken it (below, under the memory of unsent
+reports). So the numbers rise through a request, but a `reports_dropped` may carry a lower `n`
+than reports noted before it, and an `at` later than that of the report after it.
 
 The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
 these five any character outside printable ASCII by `?`, so that each of them is at most as
@@ -3255,18 +3238,16 @@ test's end.
 The relay offers its caller the contract's `Relay`, its calls and what the caller supplies
 ([The contract's Relay](#the-contracts-relay)); and, under `/printer/`, the connector's routes,
 which `relay.connector_app` (`connector_app.py`) serves and the caller hands every such path to
-unchanged ([The connector's requests to the contract's Relay](#the-connectors-requests-to-the-contracts-relay)
-says how each is checked and counted):
-
-| Connector route | Answers |
-|---|---|
-| `POST /printer/connector/pair` `{code, connector, printer_name, printer_model}`, with the former token as `Authorization: Bearer` after `pair --fresh` | `{token}` once a user has typed the code, else `404` (an offer under a connector id a group's record names, without that connector's token, is never on offer) |
-| `POST /printer/connector/sync` | The snapshot, with the job's progress as `job_progress` and `hold`; answers `{job, holds, stopping}` (and `token` for a connector on the previous key); the job: `id`, `download_path`, `filename`, `created_at`, `size`, `sha256`, `cancel`, `start_granted`, with `start_granted_age_s` and `previous_start` when known |
-| `POST /printer/connector/jobs/<id>/start` `{instance}` | The start gate: `{start, outcome}` with `start`, `cancelled` or `refused`; `404` unknown; `400 delivery.start_without_instance` |
-| `POST /printer/connector/jobs/<id>/ack` `{ok, error, code, detail, fields}` | `{ok: true}`, or `404` (final for the connector) |
-| `POST /printer/connector/telemetry` | [Connector telemetry](#connector-telemetry) |
-| `GET /printer/connector/ping` | `{ok, waiting, online}`. Stores nothing |
-| `GET /printer/download/<delivery>/<download>` | The sliced file while the delivery job has not ended and its start command has not gone |
+unchanged. The routes, their bodies and their answers are
+[the connector and the relay](../contracts/connector-relay.md#the-routes):
+`POST /printer/connector/pair`, `POST /printer/connector/sync`,
+`POST /printer/connector/jobs/<id>/start`, `POST /printer/connector/jobs/<id>/ack`,
+`POST /printer/connector/telemetry`, `GET /printer/connector/ping` and
+`GET /printer/download/<delivery>/<download>`, and no other
+(`tests/test_connector_relay_contract.py` holds the relay's routes and both halves' bodies to
+it). [The connector's requests to the contract's Relay](#the-connectors-requests-to-the-contracts-relay)
+says how each is checked and counted. An offer under a connector id a group's record names,
+without that connector's token, is never on offer.
 
 A relay without the telemetry route (one of an earlier version) answers `404` to the
 connector's telemetry requests: the connector keeps its reports (at most 500) and tries again
@@ -3380,6 +3361,14 @@ restart the relay goes on from the record's, which the contract allows to be low
 the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
 and of both at each point between the gate and the settling, then random sequences; it
 scales the settings of that section down so each sequence runs in milliseconds.
+`tests/test_connector_relay_contract.py` holds both halves to
+[the connector and the relay](../contracts/connector-relay.md) on the same path: a shop's
+connector, hearing the printer through the real `PrinterLink`, pairs and prints one delivery
+job while every exchange is recorded, and its offers, syncs, start gate's ask and
+acknowledgement, and the relay's answers, have the keys of the contract's examples; the
+connector's `Telemetry` sends a request of the example's shape through the real relay client,
+and the relay takes the example as it stands; and the routes headed in the contract are the
+relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker

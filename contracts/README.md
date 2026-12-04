@@ -13,6 +13,7 @@ outside its own folder.
 | Sliced file | Slice service | Front server, then printer delivery | [sliced-file.md](sliced-file.md) |
 | The slice service's HTTP interface: the front server's requests and the slice service's answers | Front server | Slice service, and back | [slice-http-interface.md](slice-http-interface.md) |
 | The relay and its caller: the calls the relay offers inside the front server's process, what the front server supplies, and the relay's records (phase 5) | Front server | Printer delivery's relay, and back | [relay-caller.md](relay-caller.md) |
+| The connector and the relay: the connector's requests to the relay under `/printer/` and the relay's answers, the two halves of printer delivery, which deploy at different moments (phase 5) | Printer delivery's connector | Printer delivery's relay, and back | [connector-relay.md](connector-relay.md) |
 | Error report | Every component | Its caller | [error-report.md](error-report.md) |
 | Progress report | Every component | Its caller | [progress-report.md](progress-report.md) |
 

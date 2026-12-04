@@ -21,8 +21,9 @@ The page's requests and the front server's answers are fixed by
 The relay hands the front server the bodies of those answers, complete, so the front server
 passes them on as they are: each call below names the answer it makes, and the example files
 of [examples/wizard-front/](examples/wizard-front/README.md) are those bodies. The connector's
-own requests to the relay are printer delivery's alone and in no contract; this file says only
-what the front server must know to route them ([The connector's requests](#the-connectors-requests)).
+own requests to the relay are fixed by [the connector and the relay](connector-relay.md); this
+file says only what the front server must know to route them
+([The connector's requests](#the-connectors-requests)).
 
 ## Contents
 
@@ -308,8 +309,8 @@ The connector reaches the relay at the front server's public address, under path
   `relay.connector_app`, its method, path, query, headers and body unchanged, and sends back its
   answer unchanged but for the two headers it adds to every answer (`X-PenguinSlicer-Version`,
   `Cache-Control: no-store`). No other path reaches it. Which routes exist under `/printer/`,
-  their bodies and their answers are printer delivery's alone
-  ([its details](../delivery/README-details.md#the-interface-the-relay-offers-its-caller)).
+  their bodies and their answers are [the connector and the relay](connector-relay.md#the-routes);
+  the front server needs to know none of them.
 - **No sign-in.** These requests carry no cookie. The front server applies to them none of its
   rules for a page's requests: no sign-in, no current group, no wizard's mark, no origin
   check, no limit of its own but one: the web server's bound on any request's body, which

@@ -56,6 +56,7 @@ says.
   [the sliced file](contracts/sliced-file.md),
   [the slice service's HTTP interface](contracts/slice-http-interface.md),
   [the relay and its caller](contracts/relay-caller.md) (phase 5),
+  [the connector and the relay](contracts/connector-relay.md) (phase 5),
   [the error report](contracts/error-report.md) and
   [the progress report](contracts/progress-report.md). Each describes the code as built
   unless it says otherwise. Two scripts beside them, standard library only, hold the

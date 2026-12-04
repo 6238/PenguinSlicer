@@ -38,6 +38,8 @@ The shapes that pass between the components are the [contracts](contracts/README
 [the sliced file](contracts/sliced-file.md),
 [the slice service's HTTP interface](contracts/slice-http-interface.md),
 [the relay and its caller](contracts/relay-caller.md),
+[the connector and the relay](contracts/connector-relay.md) (the two halves of printer
+delivery),
 [the error report](contracts/error-report.md) and
 [the progress report](contracts/progress-report.md).
 
