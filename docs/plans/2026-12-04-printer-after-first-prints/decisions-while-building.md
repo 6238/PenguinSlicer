@@ -546,3 +546,25 @@ which still names `RelaySettings.current_connector_version`, is for T3.2 to rewr
 connector's version, sent in its User-Agent and kept for display; it decides nothing (abilities
 do)"; T3.2's Files list in [the PR-3 tasks](03-printer-messages.md) now names that file. The other way, leaving all of it to
 T3.15, would rely on a task whose list does not name these places.
+
+**T3.2 (PR-3): the connector reads the relay's list from every answer, whatever its status, and
+keeps only names of its own.** `RelayClient._request`, the one place every request passes,
+writes the header and reads the answer's, so the seven routes cannot differ; a `404`, a `429`
+or a proxy's `502` with no header replaces the list with none until the next answer, which only
+holds back a new thing for one exchange. `abilities.parse` on the connector drops a name not in
+`abilities.OURS`, as the relay's drops a name not in `abilities.RELAYS`, so `relay_can` says yes
+only to a name both sides have code for. The other ways were to read only the relay's own JSON
+answers, which needs a rule for telling them from a proxy's that the header itself already
+gives, and to keep every name the relay lists, which lets a later name be asked about before
+the connector has code for it.
+
+**T3.2 (PR-3): three files outside the task's list were changed so that the fast suite
+collects.** `connector/tests/test_connector_closing_branches.py` imported `Outdated` and tested
+an offer answered `outdated`; that test is removed with the class. `delivery/tests/previous_connector.py`
+(T3.3's) caught `Outdated` in an override of `_check`; the override is gone and the client
+drops the abilities header, since the previous version sent none, so the deploy tests keep
+standing for a connector that lists no abilities. T3.3 still renames it `NoAbilitiesClient`.
+`delivery/README-details.md`'s "Running the connector" gains the connector's side of
+abilities and its files table loses `Outdated`; the "Stopping" text, which still describes the
+connector naming an `outdated` refusal and `PreviousVersionClient` reading it, stays T3.15's,
+as the T3.1 entries say.

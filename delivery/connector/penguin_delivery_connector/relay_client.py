@@ -14,7 +14,7 @@ import os
 
 import requests
 
-from penguin_delivery_connector import USER_AGENT
+from penguin_delivery_connector import USER_AGENT, abilities
 
 
 class RelayError(Exception):
@@ -49,20 +49,6 @@ class Unpaired(RelayError):
     """The relay answered 403 with {"error": "unpaired"}: the token verifies, but the group
     has unpaired this connector. Final: the connector blanks its token, says so on its screen and
     sends nothing more until `pair` is run again."""
-
-
-class Outdated(RelayError):
-    """The relay answered 403 with {"error": "outdated"}: it accepts no connector older than a
-    stated version. Not final: the connector says so, backs off and tries again, so that it
-    goes on the moment the relay accepts it again; installing the new version is what
-    ends it."""
-
-    def __init__(self, version, oldest):
-        super().__init__(f"PenguinSlicer accepts the printer connector from version {oldest} "
-                         f"on, and this one is {version}: install the new version of the "
-                         "printer connector on this computer")
-        self.version = version
-        self.oldest = oldest
 
 
 class RateLimited(RelayError):
@@ -112,6 +98,14 @@ class RelayClient:
         self.token = token or None
         self.timeout = timeout
         self._session = session if session is not None else requests.Session()
+        #: The abilities the relay listed on its last answer (`abilities.HEADER`), each answer
+        #: replacing the last; none until an answer has been read.
+        self.relays_abilities: frozenset[str] = frozenset()
+
+    def relay_can(self, ability):
+        """Did the relay's last answer list this ability? The connector uses a new thing only
+        when it did."""
+        return ability in self.relays_abilities
 
     # -- plumbing ----------------------------------------------------------------------
 
@@ -119,7 +113,7 @@ class RelayClient:
         return f"{self.backend_url}{path}"
 
     def _headers(self, *, authorized=True):
-        headers = {'User-Agent': USER_AGENT}
+        headers = {'User-Agent': USER_AGENT, abilities.HEADER: abilities.write(abilities.OURS)}
         if authorized and self.token:
             headers['Authorization'] = f'Bearer {self.token}'
         return headers
@@ -174,10 +168,7 @@ class RelayClient:
             raise RelayUnreachable(f"{what} answered {status} (PenguinSlicer or a proxy in "
                                    "front of it failed)")
         if parse_body:
-            payload = self._payload(response)   # names a challenge page before the rest
-            if status == 403 and payload.get('error') == 'outdated':
-                raise Outdated(str(payload.get('version'))[:32],
-                               str(payload.get('oldest'))[:32])
+            self._payload(response)             # names a challenge page before the rest
         raise RelayError(f"{what} answered {status}")
 
     def _relays_404(self, response, what, error):
@@ -201,10 +192,13 @@ class RelayClient:
             headers['Authorization'] = f'Bearer {token}'
         try:
             fn = self._session.post if method == 'POST' else self._session.get
-            return fn(self._url(path), headers=headers,
-                      timeout=self.timeout if timeout is None else timeout, **kwargs)
+            response = fn(self._url(path), headers=headers,
+                          timeout=self.timeout if timeout is None else timeout, **kwargs)
         except requests.RequestException as e:
             raise RelayUnreachable(f"{method} {shown} failed: {_reason(e)}") from e
+        # Every answer, whatever its status, says what the relay can do now; no header is none.
+        self.relays_abilities = abilities.parse(response.headers.get(abilities.HEADER))
+        return response
 
     # -- protocol ----------------------------------------------------------------------
 

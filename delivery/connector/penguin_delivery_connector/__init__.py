@@ -11,7 +11,7 @@ User-Agent `penguinslicer-connector/<version>`. The relay still reads the versio
 installed under the first attempt's name (relay service.py, `version_from_agent`).
 """
 
-#: The version the relay names as current (`RelaySettings.current_connector_version`); the
-#: connector made before phase 5 is 1.0.0.
+#: The connector's version, sent in its User-Agent and kept for display; it decides nothing
+#: (abilities do).
 VERSION = "1.1.0"
 USER_AGENT = f"penguinslicer-connector/{VERSION}"

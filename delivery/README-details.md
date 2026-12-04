@@ -473,7 +473,16 @@ The connector calls itself "the printer connector" on its screen and in its `--h
 version X, is running for PenguinSlicer at ..." when `run` starts), and is named after
 PenguinSlicer in its `User-Agent`
 (`penguinslicer-connector/<version>`; the relay still reads a connector of the first attempt's
-`penguincam-printer/<version>`) and in its archive. When `pair` hears no printer it says
+`penguincam-printer/<version>`) and in its archive. Its version decides nothing (abilities
+do). Every request it sends, the fetch of a sliced file and telemetry included, lists its
+abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `printer_messages`, written by
+`abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
+list from every answer, whatever its status (`abilities.parse`: a name not in `abilities.OURS`
+dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
+each answer replacing the last; `relay_can(name)` is false until an answer has been read. The
+connector uses a new thing only when the relay listed it, and knows no refusal for its
+version: a `403` other than `unpaired` is a plain failure, backed off from and tried again
+(`connector/tests/test_connector_abilities.py`, `test_connector_versions.py`). When `pair` hears no printer it says
 "Many networks do not pass on the announcement a printer makes, so typing the address is
 common." Its screen says once when the printer
 stops answering, or does not answer at the start, and once when it answers again
@@ -2544,7 +2553,7 @@ this section is the whole of the four, on both halves, with the tests that hold 
 |---|---|
 | `relay/penguin_delivery_relay/service.py` | `Relay.read_token_and_key`, `key_used` (the new token, `previous_key_used`, `token_key_moved`), `previous_key_connectors`; `_refused` and `_limited` (the lines of every refusal); `trace_text` |
 | `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, token, record), the offer's two limits in their order, the sync answer's `token`, the `connector_version` of every line |
-| `connector/penguin_delivery_connector/relay_client.py` | `Outdated`, `RelayUnreachable`, the `token` of `sync_answer` |
+| `connector/penguin_delivery_connector/relay_client.py` | `RelayUnreachable`, the `token` of `sync_answer` |
 | `connector/penguin_delivery_connector/run_loop.py` | `RunLoop._take_new_token`; `_download`'s wait for a relay that does not answer |
 | `tests/secret_guard.py`, `conftest.py` | The guard that finds a secret in any line of any test (`no_secret_in_a_line`) |
 

@@ -54,7 +54,7 @@ from penguin_delivery_connector import printer as printer_module
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.relay_client import (
-    Cancelled, ChallengeDetected, DownloadCorrupt, Outdated, RateLimited, RelayError,
+    Cancelled, ChallengeDetected, DownloadCorrupt, RateLimited, RelayError,
     RelayUnreachable, TokenRejected, Unpaired,
 )
 
@@ -656,9 +656,6 @@ class RunLoop:
         except ChallengeDetected as e:
             self._fail('challenge', str(e), error=e)
             return
-        except Outdated as e:
-            self._fail('outdated', str(e))
-            return
         except RelayError as e:
             self._fail('network', str(e), error=e)
             return
@@ -797,9 +794,6 @@ class RunLoop:
             return
         except ChallengeDetected as e:
             self._fail('challenge', str(e), error=e)
-            return
-        except Outdated as e:
-            self._fail('outdated', str(e))
             return
         except RelayError as e:
             self._fail('network', str(e), error=e)
