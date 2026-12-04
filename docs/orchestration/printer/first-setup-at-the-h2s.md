@@ -1,0 +1,107 @@
+# The first setup at the H2S: what it found, and what is to be built from it
+
+Begun Thu 2026-12-03, Pacific time. The owner set the daemon up on a Mac beside the real
+H2S for the first time, with the front server running elsewhere and reached at a loopback
+address. This file is the list of what that setup found. Each item is to be built in
+printer delivery after the first print sent from PenguinSlicer has finished, so that the
+daemon does not change during the setup. The file is added to as the setup goes on; no
+access code and no serial number is written here.
+
+## The owner's decisions
+
+| Decision | Said | Where the guide holds it |
+|---|---|---|
+| The daemon removes its own file from the printer when the print ends | Thu 2026-12-03 | [Printed files left on the printer](../../../delivery/README.md#printed-files-left-on-the-printer), which recommends the same and is built as "leave them" |
+| Pairing is nearly instantaneous, not up to forty seconds | Thu 2026-12-03 | [How a group and a daemon are paired](../../../delivery/README.md#how-a-group-and-a-daemon-are-paired) |
+| The daemon's commands are short and keep their files in the folder they are run from | Thu 2026-12-03 | [What the administrator does, once](../../../delivery/README.md#what-the-administrator-does-once) |
+| No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
+| The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
+
+## To be built
+
+### 1. The connection check
+
+**The connection check** is a fixed series of steps by which the daemon finds the first
+thing that stops it from talking to the printer, and names it. The pair command runs it
+when the printer does not answer, and the status command runs it always. As built, the
+pair command gives one answer to every failure ("The printer did not answer. Check that it
+is in LAN-only mode with Developer Mode ON, and that the access code matches"), which was
+wrong in each of the two failures the setup met.
+
+The steps, in order, each with what the daemon says when it is the first to fail:
+
+| Step | What it tries | What a failure means |
+|---|---|---|
+| Reach the address | Open the printer's status port and its file port | This computer cannot reach the printer: it is on another network, or the address is wrong |
+| The operating system's permission | Tell "no route" to an address on this computer's own network, on macOS, from every other failure to reach it | macOS is keeping this program from the local network; the terminal app must be allowed under Privacy & Security, Local Network, and reopened |
+| The secure connection | Complete the handshake on the status port, noting its version | The secure connection failed, with the reason |
+| The login | Log in with the access code | The printer refused the access code |
+| The first status document | Subscribe under the serial number and ask for a whole report | The printer accepted the login and sent nothing under this serial number: the serial number is wrong, or the printer is not in LAN-only mode with Developer Mode on |
+| The file port | The secure connection and the login on the file port | A send would fail at the upload |
+
+Each step's result is also a telemetry report, sent by an unpaired daemon too, so that a
+failed setup on a computer nobody can see is read from the server.
+
+**What the setup met.**
+
+- **Another network.** The Mac was on a different network from the printer. The pair
+  command blamed the printer's mode and the access code.
+- **macOS's Local Network permission.** On the printer's network, `ping` and the system's
+  own `nc` reached both of the printer's ports, while the daemon, and a short Python
+  program written to try the same steps, were refused with "No route to host" (error 65).
+  macOS exempts its own tools; a program started from a terminal app has that app's
+  permission, and the app had none. The same permission keeps the daemon from hearing the
+  printer announce itself, so "No printers heard" has this cause too on a Mac. Whether
+  allowing the terminal app cures it is not yet confirmed here.
+- **Windows** is expected to have a like case in its firewall's prompt. Not tried.
+
+**To test it,** the simulated printer gets a scenario for each step, and the daemon's
+tests reach each sentence on purpose. The short Python program of the setup, which makes
+the handshake, the login and the request for a whole report and prints the printer's
+answer to each, is the model for the steps after the first two.
+
+### 2. Remove a printed file when its print ends
+
+As the guide recommends: the daemon removes its own file when the print ends, and before
+each upload removes any of its own files left by a print whose end it did not see. A
+failed upload says that the printer's storage may be full. Not known until the first
+print: whether the H2S lets a file be removed just after it prints.
+
+### 3. Pairing in seconds
+
+As built, pairing takes up to about forty seconds: an unpaired daemon offers its pairing
+code every thirty seconds and collects its token only at the offer after the code is
+typed, and the page asks the printer's status every ten seconds. The held wait serves a
+paired daemon's sync only. To be built: the relay holds an unpaired daemon's offer until
+its code is typed, with a limit on held offers for each address, since an offer carries no
+token; and the page asks the printer's status at once when a code is accepted. Until then
+the daemon's run command takes an option that offers every six seconds, the fastest the
+relay's limit of ten offers a minute for an address allows.
+
+### 4. Short commands
+
+A file `daemon.py` in the repository that a person downloads into any folder and runs as
+`./daemon.py pair --backend ADDRESS` and `./daemon.py run`. It fetches the daemon itself
+and keeps the daemon's files in a folder beside it. A file of eleven lines that does this
+with `uv` was used in the setup and worked on Linux and on the Mac. Whether an address
+that begins `http://` on the computer itself still needs the option for trying
+PenguinSlicer out is to be settled with it.
+
+### 5. The daemon's words
+
+"School networks usually block the broadcast the printer uses to announce itself" becomes
+a sentence that names no kind of network, such as "Many networks do not pass on the
+announcement a printer makes, so typing the address is common." The setup was at a home.
+
+## Other things the setup found
+
+- **The printer's address changed** between two looks at its screen, when the network
+  changed. The daemon keeps the address typed at pairing; what it does when the printer's
+  address changes later is to be checked.
+- **Where the values are on the H2S's screen.** The address, the access code, the switch
+  for LAN-only mode and the switch for Developer Mode are on one page, "LAN Only", in the
+  settings. The serial number and the printer's name are on the page "Device and Serial
+  Number". The page of the LAN-only mode says that the mode ends the connection with
+  Bambu's cloud and its telephone app. These answer three lines of
+  [How to pair a printer](../../guides/how-to-pair-a-printer.md#what-has-not-been-tried-at-a-real-printer),
+  which is to be updated with them.
