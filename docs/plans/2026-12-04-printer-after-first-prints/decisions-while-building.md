@@ -1211,3 +1211,27 @@ leaving its progress report naming the example's job; since the page takes a rep
 `job` is the delivery job's id, coming back found no live print of the plate and opened on the
 Preview step. The script now gives the report the same id, and the status the same delivery job.
 `look-preview-step` and `look-final-fixes` were not looked at here.
+
+**T11.6 (PR-11): Stop print stands off between the report and the status.** On the sender's
+card, the start allowed is seen first in the delivery job's report, while `stop_offered` comes only
+with the next `GET /api/printer`, asked every ten seconds; the card would offer neither button in
+between. So the page asks the status at once when the report leaves the stages before the start,
+and until that answer shows the print past `sending` it draws Stop print off when the status's
+`connector.outdated` is false (the connector lists every ability the relay lists, the print stop
+among them); with a connector that is out of date it draws nothing. The other way, Cancel sending
+kept until the status catches up, would offer a cancel the relay can only answer "too late".
+
+**T11.6: the card's new fields are `printStop` and `stopNote`, not `stop`.** The plan names the
+card's new field `stop`, which already holds Stop following; renaming that one would have touched
+the printer details and every test of Stop following for no gain. Stop print's sentences (a
+lapsed or not-stopped print stop, and its own refusals) are `stopNote`, apart from `refusal`,
+which stays Cancel sending's and Stop following's, so that one press never hides the other's
+sentence. The question's words beyond the contract's own ("Stop your print of …", "Stop this
+print?" for a sender the status does not name, and Keep printing) are *proposed*.
+
+**T11.6: the fakes answer the print stop without its example files.** Its examples sit under
+`contracts/examples/to-be-built/` until T11.5 moves them, so both fake front servers answer
+`POST /api/printer/print-stop` from a small model (the contract's order of answers; a print stop
+asked becomes `current.print_stop` and rides on the delivery job's next report) with their own
+error reports, and `printer-cases.json` holds the shapes inline. When T11.5 lands, the
+`print_stop` kind can be added to the example rows of `printer-codes.json`.

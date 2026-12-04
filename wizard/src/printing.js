@@ -23,6 +23,7 @@ import { STILL_HERE_NOTICE } from './slicing.js';
 
 const MINE = '/api/printer/mine';
 const DELIVERIES = '/api/printer/deliveries';
+const PRINT_STOP = '/api/printer/print-stop';
 const FINAL = new Set(['done', 'failed', 'cancelled']);
 // The stages before the relay allows the start: Cancel sending is offered while one of them holds.
 const BEFORE_START = new Set(['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
@@ -174,8 +175,61 @@ function shareOf(r, kind, uploaded = false) {
   return null;
 }
 
-// printCard(job, {name, now, offsetMin}): what the print card shows, as plain data.
-export function printCard(job, { name, offsetMin } = {}) {
+// ---- Stop print (the contract's "Stopping a print")
+// A print stop's states: on its way (the button "Stopping…" and off), and ended without stopping
+// the print (the relay's sentences in amber, the button back).
+const LIVE_STOP = new Set(['asked', 'given', 'sent']);
+const STOP_ENDS = new Set(['lapsed', 'not_stopped']);
+const isPrintStop = (s) => isObject(s) && typeof s.state === 'string';
+// The later asked of two print stops of one print, and of one print stop the further on (a print
+// stop's state only moves forward), `a` on a tie: a delivery job's report and the status may each
+// be the one that has not yet heard of the newer.
+const STOP_STEP = { asked: 0, given: 1, sent: 2, lapsed: 3, not_stopped: 3 };
+function laterStop(a, b) {
+  if (!isPrintStop(a)) return isPrintStop(b) ? b : null;
+  if (!isPrintStop(b)) return a;
+  const ta = timeOf(a.asked_at) ?? -Infinity;
+  const tb = timeOf(b.asked_at) ?? -Infinity;
+  if (tb !== ta) return tb > ta ? b : a;
+  return (STOP_STEP[b.state] ?? -1) > (STOP_STEP[a.state] ?? -1) ? b : a;
+}
+// stopParts({offered, waiting, printStop, halt, print, question}): the card's Stop print and the
+// sentence beside it. `offered`, the status's `stop_offered` for this print; `waiting`, the start
+// allowed by the report while the status has not yet said so, for a connector that can stop (the
+// button stands, off, so that the card never offers neither); `halt`, the page's own state of its
+// press for `print` ({busy, asked, refusal, limited, gone}), or null.
+function stopParts({ offered, waiting = false, printStop, halt, print, question }) {
+  const going = Boolean(halt && (halt.busy || halt.asked)) || (isPrintStop(printStop) && LIVE_STOP.has(printStop.state));
+  let note = null;
+  if (halt && halt.refusal) note = { ...halt.refusal };
+  else if (!going && isPrintStop(printStop) && STOP_ENDS.has(printStop.state) && isErrorReport(printStop.error)) {
+    note = { kind: 'warn', what: printStop.error.message, todo: typeof printStop.error.remedy === 'string' ? printStop.error.remedy : null };
+  }
+  return {
+    printStop: {
+      offered: !(halt && halt.gone) && (offered || waiting || going),
+      disabled: going || !offered || Boolean(halt && halt.limited),
+      label: going ? T.STOPPING : T.STOP_PRINT,
+      question,
+      print,
+    },
+    stopNote: note,
+  };
+}
+const words = (v) => (typeof v === 'string' && v ? v : null);
+// The question of a print the page does not follow, from the status's `current`.
+function questionOf(c) {
+  if (!c.from_penguinslicer) return T.STOP_PRINT_QUESTION.atPrinter;
+  const description = words(c.description);
+  if (isObject(c.sender) && c.sender.you === true) return T.STOP_PRINT_QUESTION.yours(description);
+  if (isObject(c.sender) && words(c.sender.name)) return T.STOP_PRINT_QUESTION.theirs(c.sender.name, description);
+  return T.STOP_PRINT_QUESTION.unnamed;
+}
+
+// printCard(job, {name, offsetMin, printer, halt}): what the print card shows, as plain data.
+// `printer` the printer object of the latest status, whose `current` naming this delivery job says
+// whether Stop print is offered; `halt` the page's state of its Stop print (stopParts).
+export function printCard(job, { name, offsetMin, printer: p = null, halt = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
   const printerAt = job.printerAt ?? null;
@@ -213,6 +267,21 @@ export function printCard(job, { name, offsetMin } = {}) {
   const busy = job.busy !== null || job.limited;
   // the printer's own words of the fault it waits on, then what to do at the printer
   const waiting = kind === 'waiting' ? waitingMessage(r.printer_fault, r.at_the_printer, r.stage_label) : null;
+  // Cancel sending until the relay allows the start, Stop print after: never both
+  const cancelOffered = live && beforeStart && !job.cancelGone;
+  const cur = p && isObject(p.current) && p.current.delivery === job.id ? p.current : null;
+  const pastStart = live && !cancelOffered;
+  const caughtUp = Boolean(cur) && p.state !== 'sending';
+  const print = cur && words(cur.print) ? cur.print : job.id;
+  const { printStop, stopNote } = stopParts({
+    offered: pastStart && caughtUp && cur.stop_offered === true,
+    waiting: pastStart && !caughtUp && Boolean(p && isObject(p.connector) && p.connector.outdated === false),
+    printStop: live ? laterStop(r.print_stop, cur ? cur.print_stop : null) : null,
+    halt: halt && halt.print === print ? halt : null,
+    print,
+    question: T.STOP_PRINT_QUESTION.yours(cur ? words(cur.description) : null),
+  });
+  if (!pastStart) printStop.offered = false;
   return {
     id: job.id,
     kind,
@@ -224,10 +293,12 @@ export function printCard(job, { name, offsetMin } = {}) {
     stage,
     cells,
     cancel: {
-      offered: live && beforeStart && !job.cancelGone,
+      offered: cancelOffered,
       disabled: busy || cancelling,
       label: cancelling ? T.CANCELLING : T.CANCEL_SENDING,
     },
+    printStop,
+    stopNote,
     stop: { offered: live && !beforeStart && r.stale === true, disabled: busy },
     // "these figures are from then": the moment the figures shown are as of, kept ones' included
     stale: live && r.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
@@ -242,7 +313,7 @@ export function printCard(job, { name, offsetMin } = {}) {
 // page's state of its buttons for that delivery job: {busy, asked, cancelGone, refusal, limited}.
 const CURRENT_KIND = { sending: 'sending', starting: 'starting', heating: 'heating', printing: 'printing', waiting_for_person: 'waiting' };
 const CURRENT_AT = { sending: 0, starting: 1, heating: 2, printing: 3, waiting: 3 };
-export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = false } = {}) {
+export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = false, halt = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const c = p.current;
   const kind = CURRENT_KIND[p.state] ?? 'printing';
@@ -264,6 +335,16 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
   }
   const o = other && other.id === id ? other : null;
   const off = Boolean(o && (o.busy || o.limited));
+  const cancelOffered = p.state === 'sending' && id !== null && !(o && o.cancelGone);
+  const print = words(c.print);
+  const { printStop, stopNote } = stopParts({
+    offered: p.state !== 'sending' && print !== null && c.stop_offered === true,
+    printStop: c.print_stop,
+    halt: halt && print !== null && halt.print === print ? halt : null,
+    print,
+    question: questionOf(c),
+  });
+  if (cancelOffered || print === null) printStop.offered = false;
   return {
     id,
     kind,
@@ -275,10 +356,12 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
     stage: null,
     cells: figureCells(c, kind, { asOf, time, sentAt: timeOf(c.sent_at) }),
     cancel: {
-      offered: p.state === 'sending' && id !== null && !(o && o.cancelGone),
+      offered: cancelOffered,
       disabled: off || Boolean(o && o.asked),
       label: o && o.asked ? T.CANCELLING : T.CANCEL_SENDING,
     },
+    printStop,
+    stopNote,
     stop: { offered: id !== null && p.state !== 'sending' && c.stale === true, disabled: stopOff },
     stale: c.stale === true ? T.NO_NEWS_FROM(printer, time(asOf)) : null,
     waiting: kind === 'waiting' ? waitingMessage(c.printer_fault, c.at_the_printer, null) : null,
@@ -363,7 +446,7 @@ function endedLine(e, time) {
 //             goes, the sliced file's expiry held; the delivery job followed (or, without one the
 //             page can read, found through GET /api/printer/mine)
 //   live()    {label} while the followed delivery job has not ended, else null
-//   cancel(), stopFollowing(id?), sliceAgain()
+//   cancel(), stopPrint(), stopFollowing(id?), sliceAgain()
 //   stopState(id)  {off, what, todo} for the printer details' Stop following of delivery job `id`
 //             (its rate limit's wait and refusal), or null
 //   find(slice), resume(found, {quiet}): coming back, through GET /api/printer/mine
@@ -392,6 +475,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
                            // until GET /api/printer/mine answers it
   let other = null;        // the buttons of the card of a print this page does not follow:
                            // {id, busy, asked, cancelGone, refusal, limited, timer}
+  let halt = null;         // the page's Stop print of the print `print` (stopParts): {print, busy,
+                           // asked (a 202 whose print stop no news has shown yet), refusal,
+                           // limited, gone, timer}
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const printer = () => {
@@ -519,6 +605,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // A report taken as the delivery job's current one: from its stream, or asked.
   function take(j, r) {
     if (j !== job || !isReportOf(r, j.id)) return;
+    // the start allowed: the status is asked at once, for whether Stop print is offered
+    const wasBefore = j.report.state === 'queued' || (j.report.state === 'running' && BEFORE_START.has(j.report.stage));
+    if (wasBefore && r.state === 'running' && !BEFORE_START.has(r.stage)) printerStatus.refresh();
+    if (halt) halt.asked = false;
     j.report = r;
     j.printerAt = printerPlace(r, j.printerAt);
     j.figures = keptFigures(r, clock.now(), j.figures);
@@ -616,7 +706,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (other && other.id !== id) clearOther();
     const s = id ? stopState(id) : null;
     const status = store.get().printerStatus;
-    return currentCard(p, { answeredAt: status && isNumber(status.answeredAt) ? status.answeredAt : clock.now(), offsetMin, other, stopOff: Boolean(s && s.off) });
+    return currentCard(p, { answeredAt: status && isNumber(status.answeredAt) ? status.answeredAt : clock.now(), offsetMin, other, stopOff: Boolean(s && s.off), halt });
+  }
+  // The card shown: the followed delivery job's, else one drawn from the status's `current`.
+  function shownCard() {
+    return cardShown() ? printCard(job, { name: printerName(), offsetMin, printer: printer(), halt }) : otherCard();
   }
   function clearOther() {
     if (other && other.timer !== null) clock.cancel(other.timer);
@@ -688,6 +782,65 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     else if (report.code === 'front.delivery_unknown') recover(j);
     else if (report.code === 'delivery.rate_limited') limit(j, answer);
     else j.refusal = { kind: 'error', what: report.message, todo: report.remedy ?? null };
+    tell();
+    return { ok: false };
+  }
+
+  // Stop print on the card shown, after its question (panel/print-card.js): POST
+  // /api/printer/print-stop naming the card's print; the 202's printer shown at once. Its refusals,
+  // as the contract's table of codes says: the sentence beside Stop print; a print that ended, or
+  // one not known, asked about as for Cancel sending; a print not started, asked about so that
+  // the card offers Cancel sending; a connector that cannot stop, Stop print gone for that print;
+  // the rate limit, Stop print off for its wait.
+  function clearHalt() {
+    if (halt && halt.timer !== null) clock.cancel(halt.timer);
+    halt = null;
+  }
+  async function stopPrint() {
+    const c = shownCard();
+    if (!c || !c.printStop.offered || c.printStop.disabled || !c.printStop.print) return { ok: false };
+    const { print } = c.printStop;
+    if (!halt || halt.print !== print) { clearHalt(); halt = { print, busy: false, asked: false, refusal: null, limited: false, gone: false, timer: null }; }
+    const h = halt;
+    const j = cardShown() && c.id === job.id ? job : null;
+    h.busy = true;
+    h.refusal = null;
+    tell();
+    const answer = await api.post(PRINT_STOP, { json: { print } });
+    h.busy = false;
+    if (answer.ok) {
+      if (answer.body && isPrinter(answer.body.printer)) printerStatus.show(answer.body.printer);
+      else { h.asked = true; printerStatus.refresh(); }
+      tell();
+      return { ok: true };
+    }
+    if (answer.stopped || halt !== h) { tell(); return { ok: false }; }
+    const { report } = answer;
+    const sentence = (kind) => ({ kind, what: report.message, todo: report.remedy ?? null });
+    const following = j && j === job;
+    if (report.code === 'delivery.already_finished') { if (following) askReport(j); else printerStatus.refresh(); }
+    else if (report.code === 'front.delivery_unknown') { if (following) recover(j); else printerStatus.refresh(); }
+    else if (report.code === 'delivery.not_started') {
+      h.refusal = sentence('warn');
+      if (following) askReport(j);
+      printerStatus.refresh();
+    } else if (report.code === 'delivery.nothing_printing') {
+      h.refusal = sentence('warn');
+      printerStatus.refresh();
+    } else if (report.code === 'delivery.print_stop_unavailable') {
+      h.refusal = sentence('warn');
+      h.gone = true;
+    } else if (report.code === 'delivery.rate_limited') {
+      const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
+      h.refusal = sentence('error');
+      h.limited = true;
+      h.timer = clock.after(s * 1000, () => {
+        h.timer = null;
+        h.limited = false;
+        h.refusal = null;
+        tell();
+      });
+    } else h.refusal = sentence('error');
     tell();
     return { ok: false };
   }
@@ -900,6 +1053,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       awaiting = null;
       clearAside();
       clearOther();
+      clearHalt();
       latest = null;
       noteEnd();
       openingLive = false;
@@ -914,6 +1068,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (before && state.step !== before.step && noteOn !== null) { noteOn = null; tell(); }
     if (before && state.printerStatus !== before.printerStatus) {
       openingLive = false;
+      // a 202's print stop is the status's from now on
+      if (halt) halt.asked = false;
       const p = printer();
       // unpaired: the last print goes with the pairing
       if (p && p.state === 'no_printer' && latest) { latest = null; noteEnd(); }
@@ -933,7 +1089,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       const step = store.get().step;
       const live = job && !FINAL.has(job.report.state);
       return {
-        card: shown ? printCard(job, { name: printerName(), offsetMin }) : otherCard(),
+        card: shown ? printCard(job, { name: printerName(), offsetMin, printer: printer(), halt }) : otherCard(),
         // the one line for how the user's latest print ended, and all of it
         note: ending ? ending.line : null,
         ended: ending,
@@ -957,6 +1113,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       return job && !FINAL.has(job.report.state) ? { label: buttonLabel(job.report, job.printerAt), slice: job.slice } : null;
     },
     cancel,
+    stopPrint,
     stopFollowing,
     stopState,
     async sliceAgain() {

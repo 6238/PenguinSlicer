@@ -34,10 +34,10 @@ each as its "As built" paragraph says; and the printer's row of
 as "As built, phase 5" there says; and item 9, the joined walk over the real front server and the
 real relay with the connector and the simulated printer, built against the simulated printer and
 unproven at the H2S. Item 10, the paired printer's name on the Layout step's figures line, is not
-built. Of printer delivery after the first prints, items 11 to 13 are built against the fake front
+built. Of printer delivery after the first prints, items 11 to 14 are built against the fake front
 servers (the print card's ticks, "not known yet" and the wait in the printer's words; the card
-for a user who did not send the print; one line for how a print ended), in the sections named
-there. What waits for the real printer is in "What waits for the real printer" under
+for a user who did not send the print; one line for how a print ended; Stop print), in the
+sections named there. What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
@@ -3237,7 +3237,7 @@ printer delivery's nine stages stands under which word of the track
 | State | What the user sees | Mockup |
 |---|---|---|
 | On its way, until printer delivery allows the print to start | **Cancel sending**, which sends `POST /api/printer/deliveries/<delivery>/cancel`. Cancelled (`200`, or `202` and then the stream's `cancelled`): a notification, "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here.", which goes when the plate is sent again. From the moment the relay has allowed the start, Cancel sending is no longer offered; a cancel that arrives just after is answered `409` `delivery.start_being_sent` or `delivery.cancel_too_late`, whose sentence the card shows while it goes on following the plate | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step), M22 |
-| Printing | The figures. No pause or stop: that is done at the printer's screen | [decision 38](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| From the moment the relay allows the start until the print ends | The figures, and **Stop print** in Cancel sending's place when the status offers it (`current.stop_offered`, PR-11): the card offers exactly one of the two at any moment. Stop print asks first ("Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing), then sends `POST /api/printer/print-stop` naming `current.print`; while the print stop is on its way it reads "Stopping…" and is off. No pause or resume: that is done at the printer's screen | [decision 38](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-11) |
 | Waiting for a person | The head "Waiting for a person" and an amber message: the printer's own sentence for its fault, quoted with its code (`The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)`, or `The printer reports 0500-8061.` when the relay's table holds no sentence), then the relay's `at_the_printer`; no expected finish. A stage, never an end | [decision 39](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-9) |
 | Ended, however it ended | No card and no red box: one line where the last-print note stands ([The user's last print](#the-users-last-print)), "The print failed at 8:50 pm." with the printer's sentence quoted, "Stopped at the printer at 8:50 pm.", and the rest; the layer reached, the stages and the code under folded Details; Send back under the plate-clear line | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-10) |
 | Finished | No card; the last-print note at the top of the step: "Your print finished at 11:25 am." | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
@@ -3323,6 +3323,33 @@ printed. Settled while building (each *proposed*):
   `GET /api/printer/mine` asked (below). `429` `delivery.rate_limited`: its sentence on the card in
   red, Cancel sending and Stop following off for the `Retry-After` (or
   `PAIRING_RATE_LIMIT_FALLBACK_S`). Any other refusal: its sentence on the card in red.
+- **Stop print** (PR-11, T11.6; the contract's "Stopping a print", built against the fake front
+  servers fed its shapes to be built). The card's `printStop` (`stopParts` in `printing.js`):
+  offered once the start is allowed (the report past the stages before the start, or Cancel
+  sending refused as too late) when the status's `current` naming this delivery job has
+  `stop_offered` true and its `state` is past `sending`; never while Cancel sending is offered.
+  Between the report that shows the start allowed and the status that says so, the page asks
+  `GET /api/printer` at once and Stop print stands off, when the status's `connector.outdated`
+  is false, so that a connector that can stop never leaves the card with neither button
+  (*proposed*). On another user's card, and on one started at the printer, it is offered when
+  `current.state` is past `sending`, `current.print` is not null and `stop_offered` is true. The
+  question (`T.STOP_PRINT_QUESTION`, *proposed* words but for the contract's own): "Stop your print
+  of …? This cannot be undone.", "Stop Alex Chen's print of …? This cannot be undone.", "Stop the
+  print that was started at the printer? This cannot be undone.", the description `current`'s,
+  left out when the status has none; Stop print and Keep printing, which changes nothing and
+  gives the focus back. Going ahead sends `POST /api/printer/print-stop` with `{"print":
+  <current.print>}` (the delivery job's id on the user's own card until the status names it). The
+  print stop shown is the later asked of the report's `print_stop` and the status's
+  `current.print_stop`: `asked`, `given` or `sent` reads "Stopping…" (`T.STOPPING`), off, also
+  after a restart of the front server, the print stop being in the relay's record; `lapsed` and
+  `not_stopped` show its error report's two sentences in amber above the buttons and Stop print
+  back. A `202`'s printer is shown at once. Refusals: `delivery.nothing_printing` its sentence in
+  amber, the status asked; `delivery.print_stop_unavailable` its sentence in amber and Stop print
+  gone for that print; `delivery.not_started` its sentence in amber, the report and the status
+  asked, so that the card offers Cancel sending again; `delivery.already_finished` and
+  `front.delivery_unknown` as for Cancel sending (on another user's card, the status asked);
+  `429` `delivery.rate_limited` its sentence in red, Stop print off for the `Retry-After`; any
+  other its sentence in red.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
   sentence quoted with its code, `T.PRINTER_SAYS`, or the code alone, `T.PRINTER_REPORTS`), then
   `at_the_printer`; without a fault the page can read, `at_the_printer` alone, and without either,
@@ -3351,14 +3378,20 @@ and each answer, the stream refused as unknown each way, a `202` without a deliv
 group, a restart with the last figures kept (from Printing, from Heating, from a pause, and none
 before the printer's first word), the wait after the upload and before it, the card of a print the
 page does not follow (another user's, the user's own other plate, one started at the printer) with
-its Cancel sending and Stop following, and this page's own print after its end) and
+its Cancel sending and Stop following, and this page's own print after its end; Stop print:
+never both buttons and never neither at each stage with a connector that can stop, none without
+`stop_offered`, the three questions, "Stopping…" while asked, given or sent, a lapsed and a
+not-stopped print stop, "Stopping…" across a restart of the front server, another user's and one
+started at the printer, each refusal and the rate limit) and
 `tests_browser/test_print_card.py` in Chromium (the card at 320, 480, 520 and
 680 px with no sideways scroll, its figures changed in place under the pointer, Cancel sending by
 keyboard with the notification and Send back, a cancel too late, waiting in the printer's words and
 a failure's line with its Details and Send back under the plate-clear line, a fault message holding
 a tag shown as its characters, a stop at the printer's screen never "Sending cancelled", a restart
-keeping the figures, the wait after the upload, the user's other plate's card, and Unpair dropping
-the last print). `make -C wizard look-print-card` writes the step after Send beside the
+keeping the figures, the wait after the upload, the user's other plate's card, Unpair dropping
+the last print, Stop print asked first with Keep printing changing nothing, a lapsed print stop
+in amber, and another user's Stop print), and `tests_browser/test_keyboard.py` (Stop print by
+keyboard, its question's Keep printing and Stop print). `make -C wizard look-print-card` writes the step after Send beside the
 mockup's, and the screens it never drew, at the four widths, into
 `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/`.
 
@@ -3370,9 +3403,9 @@ news and the press, is shown with printer delivery's sentence in the same place.
 
 | The printer (`state`, `current`) | What the step shows | Mockup |
 |---|---|---|
-| Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | Where the busy card stood (PR-10), the **print card** of that print, drawn from `current` at each status answer (`currentCard` in `printing.js`, drawn by `panel/print-card.js` into `#send-live`): its head and track as the sender's, "8 instances of Gusset Plate, sent by Alex Chen", the same figures ("not known yet" for one withheld), the wait in the printer's own words, the quiet line and Stop following once it has gone quiet, and **Cancel sending** while `current.state` is `sending` (`POST /api/printer/deliveries/<current.delivery>/cancel`, then the status asked; its refusals as on the sender's card); under it the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready. When `current` becomes null the card goes and Send is offered; this user sees no line of how it ended | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
+| Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | Where the busy card stood (PR-10), the **print card** of that print, drawn from `current` at each status answer (`currentCard` in `printing.js`, drawn by `panel/print-card.js` into `#send-live`): its head and track as the sender's, "8 instances of Gusset Plate, sent by Alex Chen", the same figures ("not known yet" for one withheld), the wait in the printer's own words, the quiet line and Stop following once it has gone quiet, **Cancel sending** while `current.state` is `sending` (`POST /api/printer/deliveries/<current.delivery>/cancel`, then the status asked; its refusals as on the sender's card), and **Stop print** after, when `current.stop_offered` (PR-11, its question "Stop Alex Chen's print of …? This cannot be undone."); under it the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready. When `current` becomes null the card goes and Send is offered; this user sees no line of how it ended | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 | Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The same print card, "…, sent by you"; the line; Send off | None: designed here (batch printer-fixes-wizard) |
-| Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of the plate's words, no sender, no Cancel sending; the same line | None: designed in the guide |
+| Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of the plate's words, no sender, no Cancel sending, and Stop print once the connector names its watch (`current.print`), asking "Stop the print that was started at the printer? This cannot be undone."; the same line | None: designed in the guide |
 | `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
@@ -3395,8 +3428,9 @@ with its greyed figures, not the Offline message.
 Once a print that had started has gone quiet, **Stop following** appears for every user of the
 group its `delivery` id is given to (PR-10: every user; before it, its sender only), on the print
 card and in the printer details. It asks in a confirmation: "Stop following this print? PenguinSlicer will no
-longer show its progress and cannot say how it ended. The print itself is not stopped; that is done
-at the printer's screen." with **Stop following** and Keep following. Going ahead sends
+longer show its progress and cannot say how it ended. The print itself goes on." (PR-11: no longer
+saying that a print is stopped only at the printer's screen) with **Stop following** and Keep
+following. Going ahead sends
 `POST /api/printer/deliveries/<delivery>/stop-following`:
 
 | Answer | What the user sees |
@@ -4565,7 +4599,7 @@ rewritten nor refused, and the content security policy is what stops it loading.
 | `look-result-send` | After `build`: the mockup's result and Send step beside the built ones, the whole panel, at 320, 480, 520 and 680 px: the result with the layer preview at rest, the colour key open, the "?" open, the Send step (beside the mockup's with a printer paired and with none), after Download, and in states the mockup never drew (the expired message on both steps, warnings, a file the preview cannot read), the built page drawing the committed `pair-supports` sliced file of the same two real parts, into `docs/orchestration/phase-2/look/wizard-8/` with an `index.html` of the pairs (`wizard/tests_browser/look_result_send.py`) |
 | `look-printer` | After `build`: the printer-status icon and the printer details beside the mockup's, the header alone and with the details open, at 320, 480, 520 and 680 px, in the mockup's eight printer states (its Printer menu) and in ten it never drew, the built page given the same states through the fake front server's printer requests with the mockup's names and figures, with the header's height of each in `header.json`, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/` with an `index.html` of the pairs (`wizard/tests_browser/look_printer.py`) |
 | `look-pairing-send` | After `build`: the Send step with a printer and pairing and unpairing beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p2-pairing-send/` with an `index.html` of the pairs (`wizard/tests_browser/look_pairing_send.py`) |
-| `look-print-card` | After `build`: the Send step after Send beside the mockup's (the print card sending, starting, heating, printing, waiting for a person, failed, and the last-print note after a finished print, the mockup's own print run on its fake clock with its armed errors), and the screens it never drew (the file halfway uploaded, a print gone quiet with Stop following and its confirmation, a cancel too late, Stop following in the printer details, a returning page's print, another user's print's card and a print stopped at the printer's screen), the built page's delivery job fed report by report through the Python fake, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/` with an `index.html` of the pairs (`wizard/tests_browser/look_print_card.py`) |
+| `look-print-card` | After `build`: the Send step after Send beside the mockup's (the print card sending, starting, heating, printing, waiting for a person, failed, and the last-print note after a finished print, the mockup's own print run on its fake clock with its armed errors), and the screens it never drew (the file halfway uploaded, a print gone quiet with Stop following and its confirmation, Stop print's question, "Stopping…" and a print stop that lapsed, a cancel too late, Stop following in the printer details, a returning page's print, another user's print's card and a print stopped at the printer's screen), the built page's delivery job fed report by report through the Python fake, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/` with an `index.html` of the pairs (`wizard/tests_browser/look_print_card.py`) |
 | `look-final-fixes` | After `build`: the screens the final review's fixes changed beside the mockup's nearest (the wait after the upload, the card just after a restart of the front server, the Send step while the user's other plate prints, after Unpair, and a new pairing with a long printer name, with its details), at 320 and 680 px, into `docs/orchestration/printer/look/final-fixes/` with an `index.html` of the pairs (`wizard/tests_browser/look_final_fixes.py`) |
 | `look-settings-step` | After `build`: the mockup's Settings step and advanced settings beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows, the built page given a configuration and table of settings made from the mockup's own sample, into `docs/orchestration/phase-2/look/wizard-5a/` with an `index.html` of the pairs (`wizard/tests_browser/look_settings_step.py`) |
 | `offered-faces` | Writes the pose of every face offered on the real parts into `contracts/examples/placement/offered-faces/real-parts.json` ([The faces offered, against the real Orca](#the-faces-offered-against-the-real-orca)) |
@@ -4926,8 +4960,9 @@ in the pull request named:
     ([When Send is not offered](#when-send-is-not-offered), [The user's last print](#the-users-last-print),
     "As built, the last-print note"), against the fake front servers fed the contract's shapes to
     be built.
-14. **Stop print** on the print card, with its confirmation and its refusals (PR-11, T11.6). Not
-    built.
+14. **Stop print** on the print card, with its confirmation and its refusals (PR-11, T11.6).
+    Built ([After Send](#after-send), "As built": Stop print), against the fake front servers fed
+    the contract's shapes to be built.
 15. **The nozzle turns Send off**: a plate sliced for another nozzle than the printer's, said on
     the Send step (PR-13, T13.5). Not built.
 16. **"Print from"** on the Send step: the filament sources the printer reports, the one

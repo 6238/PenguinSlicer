@@ -1590,3 +1590,257 @@ test('the details leave out every line of a print that ended before the page saw
   const after = { ...free.last_print, ended_at: '2026-11-28T19:30:00Z' };
   assert.ok(notes({ ...free, last_print: after }, unpairedAt).some((n) => n.startsWith('Last print finished')));
 });
+
+// ---- Stop print (wizard/README-details.md, "After Send", "Stop print"; the contract's "Stopping a
+// print", to be built in PR-11: the shapes built inline from its examples, not read)
+
+const STOP = '/api/printer/print-stop';
+const WATCH_ID = 'w2b7e40c9d1a85f36';
+// The status of the user's own followed print in `state`, with the fields of a print stop.
+const ownStatus = (state, current = {}, printer = {}) => yours({
+  state, ...printer,
+  current: { sender: { name: 'Alex Chen', you: true }, print: ID, stop_offered: state !== 'sending', print_stop: null, ...current },
+});
+const printStopOf = (state, fields = {}) => ({ state, by: { name: 'Sam Rivera', you: false }, asked_at: '2026-11-28T18:40:02Z', error: null, ...fields });
+const LAPSED = errorReport('delivery.print_stop_lapsed', {
+  message: 'The print could not be stopped from here.', remedy: 'Stop it at the printer\'s screen.', retryable: true,
+});
+const NOT_STOPPED = errorReport('delivery.printer_did_not_stop', {
+  message: 'The printer did not stop.', remedy: 'Stop the print at the printer\'s screen.', retryable: true,
+});
+const buttons = (c) => [c.cancel.offered && 'cancel', c.printStop.offered && 'stop print'].filter(Boolean);
+async function printingWithStop(t, current = {}) {
+  await sent(t);
+  await feed(t, report(57));
+  t.server.setPrinter(ownStatus('printing', current));
+  await t.printerStatus.refresh();
+}
+
+test('from Send to the print\'s end the card offers exactly one of Cancel sending and Stop print, with a connector that can stop', async () => {
+  const t = await setUp();
+  await sent(t);
+  t.server.setPrinter(ownStatus('sending'));
+  await t.printerStatus.refresh();
+  assert.deepEqual(buttons(card(t)), ['cancel'], 'sent');
+  await feed(t, stage(6, 'uploading', { bytes_sent: 1, bytes_total: 4 }));
+  assert.deepEqual(buttons(card(t)), ['cancel'], 'uploading');
+  // the start allowed: the report says so before the status does; Stop print stands, off, and
+  // the status is asked at once
+  const asked = t.server.made('GET', '/api/printer').length;
+  await feed(t, stage(9, 'starting'));
+  assert.deepEqual(buttons(card(t)), ['stop print'], 'starting, the status not yet');
+  assert.equal(card(t).printStop.disabled, true);
+  assert.ok(t.server.made('GET', '/api/printer').length > asked, 'the status asked when the start is allowed');
+  for (const [state, r] of [
+    ['starting', stage(10, 'starting')],
+    ['heating', report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 })],
+    ['printing', report(57)],
+    ['waiting_for_person', waitingReport(60)],
+  ]) {
+    await feed(t, r);
+    t.server.setPrinter(ownStatus(state));
+    await t.printerStatus.refresh();
+    assert.deepEqual(buttons(card(t)), ['stop print'], state);
+    assert.deepEqual(card(t).printStop, { ...card(t).printStop, offered: true, disabled: false, label: 'Stop print', print: ID });
+  }
+  await feed(t, doneReport(141));
+  assert.equal(card(t), null);
+});
+
+test('no Stop print without stop_offered: a connector that cannot stop leaves only Cancel sending before the start, and nothing after', async () => {
+  const outdated = { connector: { version: '1.0.0', outdated: true } };
+  const t = await setUp();
+  await sent(t);
+  t.server.setPrinter(ownStatus('sending', { stop_offered: false }, outdated));
+  await t.printerStatus.refresh();
+  await feed(t, stage(9, 'starting'));
+  assert.deepEqual(buttons(card(t)), [], 'never pending for a connector that is out of date');
+  t.server.setPrinter(ownStatus('printing', { stop_offered: false }, outdated));
+  await t.printerStatus.refresh();
+  await feed(t, report(57));
+  assert.deepEqual(buttons(card(t)), []);
+  assert.equal((await t.printing.stopPrint()).ok, false);
+  assert.equal(t.server.made('POST', STOP).length, 0);
+  // another user's print, and one started at the printer whose watch the connector has not named
+  const o = await setUp();
+  o.server.setPrinter(anothers('printing', { print: ID, stop_offered: false, print_stop: null }));
+  await o.printerStatus.refresh();
+  assert.equal(card(o).printStop.offered, false);
+  o.server.setPrinter(anothers('printing', { from_penguinslicer: false, sender: null, description: null, delivery: null, print: null, stop_offered: false, print_stop: null }));
+  await o.printerStatus.refresh();
+  assert.equal(card(o).printStop.offered, false);
+});
+
+test('Stop print asks first, in the words of whose print it is: your print, another user\'s, one started at the printer', async () => {
+  const t = await setUp();
+  await printingWithStop(t);
+  assert.equal(card(t).printStop.question, 'Stop your print of 8 instances of Gusset Plate? This cannot be undone.');
+  const o = await setUp();
+  o.server.setPrinter(anothers('printing', { print: ID, stop_offered: true, print_stop: null }));
+  await o.printerStatus.refresh();
+  assert.equal(card(o).printStop.question, 'Stop Sam Rivera\'s print of 8 instances of Gusset Plate? This cannot be undone.');
+  o.server.setPrinter(anothers('printing', { from_penguinslicer: false, sender: null, description: null, delivery: null, print: WATCH_ID, stop_offered: true, print_stop: null }));
+  await o.printerStatus.refresh();
+  assert.equal(card(o).printStop.question, 'Stop the print that was started at the printer? This cannot be undone.');
+  assert.equal(card(o).printStop.print, WATCH_ID);
+  assert.equal(o.server.made('POST', STOP).length, 0, 'nothing is sent by asking');
+  // Stop following's question no longer says a print is stopped only at the printer's screen
+  assert.ok(!/printer's screen/.test(T.STOP_QUESTION));
+});
+
+test('Stop print pressed: the print stop asked with the card\'s print, "Stopping…" and off while it is asked, given or sent, then the print ends stopped by you', async () => {
+  const t = await setUp({ offsetMin: ZONE });
+  await printingWithStop(t);
+  const outcome = await t.printing.stopPrint();
+  assert.equal(outcome.ok, true);
+  const made = t.server.made('POST', STOP);
+  assert.equal(made.length, 1);
+  assert.deepEqual(JSON.parse(made[0].body), { print: ID });
+  assert.equal(made[0].headers['x-penguinslicer-wizard'], '1');
+  await t.clock.advance(0);
+  assert.deepEqual([card(t).printStop.offered, card(t).printStop.disabled, card(t).printStop.label], [true, true, 'Stopping…']);
+  assert.deepEqual(buttons(card(t)), ['stop print']);
+  assert.equal((await t.printing.stopPrint()).ok, false, 'no second press');
+  assert.equal(t.server.made('POST', STOP).length, 1);
+  for (const state of ['given', 'sent']) {
+    t.server.setPrinter(ownStatus('printing', { print_stop: printStopOf(state, { by: { name: 'Alex Chen', you: true } }) }));
+    await t.printerStatus.refresh();
+    assert.equal(card(t).printStop.label, 'Stopping…', state);
+    assert.equal(card(t).printStop.disabled, true, state);
+  }
+  t.server.setPrinter(file('printer-free.json'));
+  await feed(t, stoppedReport(70, { kind: 'user', name: 'Alex Chen', you: true }));
+  assert.equal(card(t), null);
+  assert.equal(ended(t).line, 'Stopped by you at 1:00 pm.');
+});
+
+test('a print stop that lapsed or that the printer did not obey: the relay\'s sentences in amber, and Stop print back to press again', async () => {
+  for (const [state, error] of [['lapsed', LAPSED], ['not_stopped', NOT_STOPPED]]) {
+    const t = await setUp();
+    await printingWithStop(t, { print_stop: printStopOf(state, { error }) });
+    const c = card(t);
+    assert.deepEqual(c.stopNote, { kind: 'warn', what: error.message, todo: error.remedy }, state);
+    assert.deepEqual([c.printStop.offered, c.printStop.disabled, c.printStop.label], [true, false, 'Stop print'], state);
+    assert.equal((await t.printing.stopPrint()).ok, true, state);
+    await t.clock.advance(0);
+    assert.equal(card(t).printStop.label, 'Stopping…', state);
+    assert.equal(card(t).stopNote, null, state);
+  }
+  // the same from the delivery job's report, when the status has not said it yet
+  const t = await setUp();
+  await printingWithStop(t);
+  await feed(t, report(58, { print_stop: printStopOf('lapsed', { error: LAPSED }) }));
+  assert.equal(card(t).stopNote.what, LAPSED.message);
+  // one print stop, the report still saying asked and the status lapsed: the further on is shown
+  const u = await setUp();
+  await printingWithStop(u);
+  await feed(u, report(58, { print_stop: printStopOf('asked') }));
+  assert.equal(card(u).printStop.label, 'Stopping…');
+  u.server.setPrinter(ownStatus('printing', { print_stop: printStopOf('lapsed', { error: LAPSED }) }));
+  await u.printerStatus.refresh();
+  assert.equal(card(u).printStop.label, 'Stop print');
+  assert.equal(card(u).stopNote.what, LAPSED.message);
+});
+
+test('a print stop asked before a restart of the front server still reads Stopping… after it', async () => {
+  const t = await setUp();
+  await printingWithStop(t, { print_stop: printStopOf('asked') });
+  t.server.restart({ sequence: 40 });
+  await t.clock.advance(0);
+  await t.printerStatus.refresh();
+  assert.equal(t.server.made('GET', EVENTS).length, 2);
+  assert.equal(card(t).printStop.label, 'Stopping…');
+  assert.equal(card(t).printStop.disabled, true);
+});
+
+test('another user stops a print: Stop print on their card names its print, then Stopping…', async () => {
+  for (const [current, print] of [[{ print: ID }, ID], [{ from_penguinslicer: false, sender: null, description: null, delivery: null, print: WATCH_ID }, WATCH_ID]]) {
+    const t = await setUp();
+    if (current.delivery !== null) t.server.setDelivery(ID, report(57), { slice: 'otherslice' });
+    t.server.setPrinter(anothers('printing', { stop_offered: true, print_stop: null, ...current }));
+    await t.printerStatus.refresh();
+    assert.deepEqual(buttons(card(t)), ['stop print']);
+    assert.equal((await t.printing.stopPrint()).ok, true, print);
+    assert.deepEqual(JSON.parse(t.server.made('POST', STOP)[0].body), { print });
+    await t.clock.advance(0);
+    assert.equal(card(t).printStop.label, 'Stopping…', print);
+  }
+  // before the start: Cancel sending, never Stop print, on another user's card
+  const t = await setUp();
+  t.server.setDelivery(ID, stage(6, 'uploading', { bytes_sent: 1, bytes_total: 4 }), { slice: 'otherslice' });
+  t.server.setPrinter(anothers('sending', { percent: null, layer: null, total_layers: null, remaining_min: null, print: ID, stop_offered: false, print_stop: null }));
+  await t.printerStatus.refresh();
+  assert.deepEqual(buttons(card(t)), ['cancel']);
+});
+
+test('Stop print refused: nothing printing, and a connector that cannot stop, each its sentence on the card; the latter takes Stop print away', async () => {
+  let t = await setUp();
+  await printingWithStop(t);
+  const asked = t.server.made('GET', '/api/printer').length;
+  t.server.refuse('print_stop', 'delivery.nothing_printing');
+  assert.equal((await t.printing.stopPrint()).ok, false);
+  await t.clock.advance(0);
+  assert.equal(card(t).stopNote.kind, 'warn');
+  assert.equal(typeof card(t).stopNote.what, 'string');
+  assert.ok(t.server.made('GET', '/api/printer').length > asked, 'the status asked');
+  assert.equal(card(t).printStop.offered, true);
+  t = await setUp();
+  await printingWithStop(t);
+  t.server.refuse('print_stop', 'delivery.print_stop_unavailable');
+  await t.printing.stopPrint();
+  await t.clock.advance(0);
+  assert.equal(card(t).printStop.offered, false, 'Stop print goes');
+  assert.equal(card(t).stopNote.kind, 'warn');
+});
+
+test('Stop print refused as already finished shows how the print ended; as not started offers Cancel sending; as unknown asks the user\'s own jobs', async () => {
+  let t = await setUp();
+  await printingWithStop(t);
+  t.server.refuse('print_stop', 'delivery.already_finished');
+  t.server.setDelivery(ID, doneReport(141), { slice: SLICE });
+  t.server.setPrinter(file('printer-free.json'));
+  await t.printing.stopPrint();
+  await t.clock.advance(0);
+  assert.equal(card(t), null);
+  assert.ok(t.printing.model().note);
+  t = await setUp();
+  await sent(t);
+  await feed(t, stage(9, 'starting'));
+  t.server.setPrinter(ownStatus('starting'));
+  await t.printerStatus.refresh();
+  t.server.refuse('print_stop', 'delivery.not_started');
+  t.server.setDelivery(ID, stage(10, 'uploading'), { slice: SLICE });
+  await t.printing.stopPrint();
+  await t.clock.advance(0);
+  assert.deepEqual(buttons(card(t)), ['cancel']);
+  t = await setUp();
+  await printingWithStop(t);
+  t.server.refuse('print_stop', 'front.delivery_unknown');
+  await t.printing.stopPrint();
+  await t.clock.advance(0);
+  assert.ok(t.server.made('GET', '/api/printer/mine').length >= 1);
+});
+
+test('Stop print refused by the rate limit: its sentence where Stop print is, the button off for the wait, nothing sent meanwhile', async () => {
+  const t = await setUp();
+  await printingWithStop(t);
+  t.server.refuse('print_stop', 'delivery.rate_limited', { retryAfter: 20 });
+  assert.equal((await t.printing.stopPrint()).ok, false);
+  assert.equal(card(t).stopNote.kind, 'error');
+  assert.equal(card(t).stopNote.todo, 'Wait 20 seconds, then try again.');
+  assert.equal(card(t).printStop.disabled, true);
+  assert.equal((await t.printing.stopPrint()).ok, false);
+  assert.equal(t.server.made('POST', STOP).length, 1);
+  await t.clock.advance(20_000);
+  assert.equal(card(t).printStop.disabled, false);
+  assert.equal(card(t).stopNote, null);
+  // another user's card, alike
+  const o = await setUp();
+  o.server.setPrinter(anothers('printing', { print: ID, stop_offered: true, print_stop: null }));
+  await o.printerStatus.refresh();
+  o.server.refuse('print_stop', 'delivery.rate_limited', { retryAfter: 5 });
+  await o.printing.stopPrint();
+  assert.equal(card(o).printStop.disabled, true);
+  await o.clock.advance(5_000);
+  assert.equal(card(o).printStop.disabled, false);
+});

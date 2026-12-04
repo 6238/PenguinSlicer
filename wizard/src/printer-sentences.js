@@ -138,7 +138,19 @@ export const CANCELLED_TODO = 'Your sliced plate is still here.';
 export const NO_NEWS_FROM = (name, time) => `No news from ${name} since ${time}. The print may still be running; these figures are from then.`;
 export const STOP_FOLLOWING = 'Stop following';
 export const KEEP_FOLLOWING = 'Keep following';
-export const STOP_QUESTION = 'Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. The print itself is not stopped; that is done at the printer\'s screen.';
+export const STOP_QUESTION = 'Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. The print itself goes on.';
+// Stop print (the contract's "Stopping a print"): the button, its look while a print stop is on its
+// way, and its question, in the words of whose print it is.
+export const STOP_PRINT = 'Stop print';
+export const STOPPING = 'Stopping…';
+export const KEEP_PRINTING = 'Keep printing';
+const CANNOT_BE_UNDONE = 'This cannot be undone.';
+export const STOP_PRINT_QUESTION = {
+  yours: (description) => `Stop your print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
+  theirs: (name, description) => `Stop ${name}'s print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
+  atPrinter: `Stop the print that was started at the printer? ${CANNOT_BE_UNDONE}`,
+  unnamed: `Stop this print? ${CANNOT_BE_UNDONE}`,
+};
 export const STOPPED_YOURS_WHAT = (name) => `Stopped following your print on ${name}.`;
 export const STOPPED_YOURS_TODO = 'How it ended is not known.';
 export const BACK_PRINTING = (name) => `Back where you were. You had sent your plate to ${name} before you left; its progress is below.`;

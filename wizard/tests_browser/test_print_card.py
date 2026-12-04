@@ -7,6 +7,7 @@ in the printer details, the last-print note, and a refresh that comes back to th
 The fake front server answers the printer's requests from the contract's example files
 (`printer=True`) and feeds the delivery job's stream report by report; time is the page's fake
 clock. The model without a browser is in tests/printing.test.js."""
+import json
 import re
 import time
 
@@ -218,7 +219,7 @@ def test_a_print_gone_quiet_greys_the_card_and_stop_following_asks_first(page, p
     confirm = w.page.locator(".confirm-pop")
     assert confirm.locator("p").inner_text() == (
         "Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. "
-        "The print itself is not stopped; that is done at the printer's screen.")
+        "The print itself goes on.")
     confirm.get_by_role("button", name="Keep following").click()
     assert card(w).count() == 1
     assert not [p for (m, p, b) in printer_server.bodies if p.endswith("/stop-following")]
@@ -410,4 +411,76 @@ def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_b
     w.page.wait_for_selector("#pstat-pop:not([hidden])")
     assert "Last print finished" not in w.page.locator("#pstat-pop").inner_text()
     assert "Nothing is printing." in w.page.locator("#pstat-pop").inner_text()
+    assert w.problems == []
+
+
+# ---- Stop print (the contract's "Stopping a print", to be built in PR-11: its shapes built here
+# from its examples, not read)
+
+def printing_status(state="printing", **current):
+    """The user's own print in `state`, as the status gives it with the fields of a print stop."""
+    body = example("printer-printing-yours.json")
+    body["printer"]["state"] = state
+    body["printer"]["current"].update({"print": ID, "stop_offered": state != "sending", "print_stop": None, **current})
+    return body
+
+
+def stop_prints(server):
+    return [json.loads(b) for (m, p, b) in server.bodies if m == "POST" and p == "/api/printer/print-stop"]
+
+
+def printing_with_stop(page, server, width=320, **current):
+    w = sent(page, server, width=width)
+    server.set_printer(printing_status(**current))
+    server.feed_delivery(ID, report(57))
+    w.until("return document.querySelector('#send-live .pc-halt') !== null "
+            "&& !document.querySelector('#send-live .pc-halt').disabled;")
+    return w
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page, printer_server, width):
+    w = printing_with_stop(page, printer_server, width=width)
+    assert card(w).locator(".pc-cancel").count() == 0, "never both"
+    halt = card(w).locator(".pc-halt")
+    assert halt.inner_text() == "Stop print"
+    halt.click()
+    confirm = w.page.locator(".confirm-pop")
+    assert confirm.locator("p").inner_text() == "Stop your print of 8 instances of Gusset Plate? This cannot be undone."
+    confirm.get_by_role("button", name="Keep printing").click()
+    assert stop_prints(printer_server) == []
+    assert card(w).locator(".pc-halt").inner_text() == "Stop print"
+    card(w).locator(".pc-halt").click()
+    w.page.locator(".confirm-pop").get_by_role("button", name="Stop print").click()
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    assert card(w).locator(".pc-halt").is_disabled()
+    assert stop_prints(printer_server) == [{"print": ID}]
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_a_print_stop_that_lapsed_shows_the_relays_sentences_in_amber_and_stop_print_comes_back(page, printer_server):
+    lapsed = {"state": "lapsed", "by": {"name": "Alex Chen", "you": True}, "asked_at": "2026-11-28T18:40:02Z",
+              "error": {"code": "delivery.print_stop_lapsed", "message": "The print could not be stopped from here.",
+                        "remedy": "Stop it at the printer's screen.", "retryable": True, "detail": "lapsed"}}
+    w = printing_with_stop(page, printer_server, print_stop=lapsed)
+    w.until("return document.querySelector('#send-live .msg.warn') !== null;")
+    assert card(w).locator(".msg.warn .what").inner_text() == "The print could not be stopped from here."
+    assert card(w).locator(".msg.warn .todo").inner_text() == "Stop it at the printer's screen."
+    assert card(w).locator(".pc-halt").inner_text() == "Stop print"
+    assert not card(w).locator(".pc-halt").is_disabled()
+    assert w.problems == []
+
+
+def test_another_user_stops_a_print_from_its_card(page, printer_server):
+    body = printing_status(sender={"name": "Sam Rivera", "you": False})
+    printer_server.set_delivery(ID, report(57), slice="another")
+    w = open_send_with(page, printer_server, body)
+    w.until("return document.querySelector('#send-live .pc-halt') !== null;")
+    card(w).locator(".pc-halt").click()
+    confirm = w.page.locator(".confirm-pop")
+    assert confirm.locator("p").inner_text() == "Stop Sam Rivera's print of 8 instances of Gusset Plate? This cannot be undone."
+    confirm.get_by_role("button", name="Stop print").click()
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    assert stop_prints(printer_server) == [{"print": ID}]
     assert w.problems == []

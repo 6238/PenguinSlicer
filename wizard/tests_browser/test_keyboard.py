@@ -113,10 +113,30 @@ def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_al
         delivery = w.run("return wizard.printing.model().card.id;")
         # Cancel sending is reached by Tab while the plate is on its way, and is a button
         tab_to(w, "#send-live .pc-cancel", back=True)
+        # the start allowed: the status the page then asks offers Stop print in Cancel sending's place
+        status = example("printer-printing-yours.json")
+        status["printer"]["current"].update({"delivery": delivery, "print": delivery, "stop_offered": True, "print_stop": None})
+        server.set_printer(status)
         printing = example("printer-delivery-printing.json")["progress"]
         server.feed_delivery(delivery, {**printing, "job": delivery, "sequence": 57})
         w.until("return document.querySelector('#send-live .pc-pct')?.textContent === '38%';")
         assert w.page.locator("#btn-do").inner_text() == "Printing…"
+        # Stop print by keyboard: Enter asks, the focus on Keep printing, whose Enter changes nothing
+        # and gives the focus back; then Tab to Stop print in the question, and Enter
+        w.until("return document.querySelector('#send-live .pc-halt') !== null && !document.querySelector('#send-live .pc-halt').disabled;")
+        tab_to(w, "#send-live .pc-halt")
+        w.page.keyboard.press("Enter")
+        w.until("return document.activeElement?.textContent === 'Keep printing';")
+        w.page.keyboard.press("Enter")
+        w.until("return document.querySelector('.confirm-pop') === null && document.activeElement?.matches('#send-live .pc-halt');")
+        assert not [p for (m, p, b) in server.bodies if p == "/api/printer/print-stop"]
+        w.page.keyboard.press("Enter")
+        w.until("return document.activeElement?.textContent === 'Keep printing';")
+        tab_to(w, ".confirm-pop .btn.primary")
+        w.page.keyboard.press("Enter")
+        w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+        assert [p for (m, p, b) in server.bodies if p == "/api/printer/print-stop"] == ["/api/printer/print-stop"]
+        server.set_printer(example("printer-free.json"))
         done = example("printer-delivery-done.json")["progress"]
         server.feed_delivery(delivery, {**done, "job": delivery, "sequence": 141})
         w.until("return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden;")

@@ -7,8 +7,8 @@
 // step that opened until the user leaves it.
 //
 // The card is built afresh only when what it holds changes (its stage, its lines, its buttons);
-// between, only its figures change in place, so that Cancel sending and Stop following are never
-// replaced under the pointer at each report. Every sentence is set as text.
+// between, only its figures change in place, so that Cancel sending, Stop print and Stop following
+// are never replaced under the pointer at each report. Every sentence is set as text.
 import * as T from '../printer-sentences.js';
 import { SLICE_AGAIN } from '../slicing-sentences.js';
 import { el, message } from './telling.js';
@@ -16,7 +16,7 @@ import { el, message } from './telling.js';
 const DOT_COLOUR = { failed: 'var(--danger)', sending: 'var(--accent)', starting: 'var(--accent)', waiting: 'var(--warn-line)' };
 
 // createPrintCard(root, {printing, store, confirm}): `root` the panel; `confirm(anchor, spec)` the
-// panel's confirmation, which Stop following asks first.
+// panel's confirmation, which Stop print and Stop following ask first.
 export function createPrintCard(root, { printing, store, confirm }) {
   const live = root.querySelector('#send-live');
   const note = root.querySelector('#last-print');
@@ -34,6 +34,13 @@ export function createPrintCard(root, { printing, store, confirm }) {
   async function stop(anchor, id) {
     const go = confirm ? await confirm(anchor, { question: T.STOP_QUESTION, go: T.STOP_FOLLOWING, keep: T.KEEP_FOLLOWING }) : true;
     if (go) await printing.stopFollowing(id);
+    else if (anchor.isConnected) anchor.focus();
+  }
+
+  // Stop print of the card's print, after its question; Keep printing changes nothing
+  async function halt(anchor, question) {
+    const go = confirm ? await confirm(anchor, { question, go: T.STOP_PRINT, keep: T.KEEP_PRINTING }) : true;
+    if (go) await printing.stopPrint();
     else if (anchor.isConnected) anchor.focus();
   }
 
@@ -102,11 +109,17 @@ export function createPrintCard(root, { printing, store, confirm }) {
     if (c.stale) box.append(el('div', 'pc-note pp-late pc-quiet', c.stale));
     if (c.refusal) box.append(message({ kind: c.refusal.kind, what: c.refusal.what, todo: c.refusal.todo }));
     if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, todo: c.waiting.todo }));
-    if (c.cancel.offered || c.stop.offered) {
+    if (c.stopNote) box.append(message({ kind: c.stopNote.kind, what: c.stopNote.what, todo: c.stopNote.todo }));
+    if (c.cancel.offered || c.printStop.offered || c.stop.offered) {
       const acts = el('div', 'pc-acts');
       if (c.cancel.offered) {
         const b = button(c.cancel.label, 'btn small danger-outline pc-cancel', () => printing.cancel());
         b.disabled = c.cancel.disabled;
+        acts.append(b);
+      }
+      if (c.printStop.offered) {
+        const b = button(c.printStop.label, 'btn small danger-outline pc-halt', (event) => { event.stopPropagation(); halt(b, c.printStop.question); });
+        b.disabled = c.printStop.disabled;
         acts.append(b);
       }
       if (c.stop.offered) {

@@ -7,7 +7,8 @@ report by report) at 320, 480, 520 and 680 px: the print card while the plate is
 Cancel sending, starting, heating, printing, waiting for a person, failed with Send back under the
 plate-clear line, and the last-print note after a print that finished. Then the screens the mockup
 never drew, the built page's alone: the plate halfway uploaded, a print gone quiet with Stop
-following, its confirmation, a cancel answered too late, Stop following in the printer details, and
+following, its confirmation, Stop print's question, "Stopping…" and a print stop that lapsed, a
+cancel answered too late, Stop following in the printer details, and
 a returning page's "Back where you were". Written in pairs to
 docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/, with index.html,
 which shows each pair side by side.
@@ -50,6 +51,9 @@ BUILT_ONLY = [
     ("uploading", "The file halfway to the printer: the share sent"),
     ("quiet", "A print gone quiet: the last figures greyed, the amber line, Stop following"),
     ("quiet-confirm", "Stop following's confirmation"),
+    ("print-stop-confirm", "Stop print's question, on a print waiting for a person"),
+    ("stopping", "Stop print pressed: the button reading Stopping…, off"),
+    ("stop-lapsed", "A print stop that lapsed: printer delivery's sentences in amber, Stop print back"),
     ("anothers", "Another user's print: its card where the busy card was, sent by Sam Rivera"),
     ("stopped", "A print stopped at the printer's screen: its one line, never \"Sending cancelled\""),
     ("too-late", "A cancel answered too late: printer delivery's sentence on the card, Cancel sending gone"),
@@ -181,9 +185,25 @@ def wizard_pictures(browser, server, width):
                                  "stage_label": "The printer is waiting for someone", "layer": 30, "total_layers": 134,
                                  "remaining_min": 52, "printer_stages_seen": STAGES, "printer_fault": FAULT,
                                  "at_the_printer": THERE}.items() if v is not None}
-    feed(delivery, waiting, "return document.querySelector('#send-live .print-card.waiting') !== null;",
-         state="waiting_for_person", printer_fault=FAULT, at_the_printer=THERE)
+    feed(delivery, waiting, "return document.querySelector('#send-live .print-card.waiting') !== null "
+         "&& document.querySelector('#send-live .pc-halt') !== null && !document.querySelector('#send-live .pc-halt').disabled;",
+         state="waiting_for_person", printer_fault=FAULT, at_the_printer=THERE, print=delivery, stop_offered=True, print_stop=None)
     shoot(w.page, f"{width}-waiting-wizard.png")
+    # (PR-11's Stop print: its question, then Stopping…, then a print stop that lapsed)
+    w.page.click("#send-live .pc-halt")
+    w.page.wait_for_selector(".confirm-pop")
+    shoot(w.page, f"{width}-print-stop-confirm-wizard.png")
+    w.page.locator(".confirm-pop .btn.primary").click()
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    w.page.mouse.move(1, 1)
+    shoot(w.page, f"{width}-stopping-wizard.png")
+    status("waiting_for_person", printer_fault=FAULT, at_the_printer=THERE, print=delivery, stop_offered=True,
+           print_stop={"state": "lapsed", "by": {"name": "Alex Chen", "you": True}, "asked_at": "2026-11-28T18:40:02Z",
+                       "error": {"code": "delivery.print_stop_lapsed", "message": "The print could not be stopped from here.",
+                                 "remedy": "Stop it at the printer's screen.", "retryable": True, "detail": "lapsed"}})
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stop print';")
+    w.page.mouse.move(1, 1)
+    shoot(w.page, f"{width}-stop-lapsed-wizard.png")
     # (PR-10's failed report: one line where the last-print note stands, Details folded and opened here)
     feed(delivery, {**PRINTING, "sequence": 70, "state": "failed", "percent": 38, "layer": 51, "total_layers": 134,
                     "remaining_min": None, "expected_s": None, "sliced_file_kept": KEPT, "printer_stages_seen": STAGES,
