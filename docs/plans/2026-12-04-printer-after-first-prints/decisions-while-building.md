@@ -23,7 +23,7 @@ hide any later slip anywhere in that large file.
 **T2.1 (PR-2): what `check_to_be_built.py` counts as an error report.** An object is an
 error report when its `code` is a component's code (`slice.`, `front.`, `delivery.` or
 `wizard.` and a name) and it holds a `message` or a `remedy`; it must then carry every field
-that `contracts/error-report.md`'s table "Fields" marks required. A `message` alone is
+that [the error report](../../../contracts/error-report.md)'s table "Fields" marks required. A `message` alone is
 enough to make it one, so a report missing its `remedy` is caught. The printer's fault
 (`{code: "0500-8061", message, kind}`) and the connector's acknowledgement (`{ok, error,
 code, detail}`) are not reports by this rule, as they must not be. The other way was
@@ -104,10 +104,11 @@ beside", so a fast suite holds it. The other way was to narrow the script to pri
 delivery's codes, which would let the wizard's and the front server's sentences keep the
 old words.
 
-**T2.2 (PR-2): printer delivery's guides lose "beside the printer" here.** `README.md`'s
+**T2.2 (PR-2): printer delivery's guides lose "beside the printer" here.**
+[Its guide](../../../delivery/README.md)'s
 opening, its pairing case of a second code, its untaken-token case (which quoted the
 wizard's old words), and the lines "the connector beside its printer", with
-`README-details.md`'s no-port line and its pairing line, now say the printer connector and
+[its details](../../../delivery/README-details.md)' no-port line and its pairing line, now say the printer connector and
 the computer it runs on, since the connector may run on any computer that reaches the
 printer. No later task owned them. The other way was to leave them for T2.12, whose
 bullets name only "The words" and "To be built".
@@ -190,13 +191,15 @@ table said the sliced file is served "while the delivery job has not ended and i
 command has not gone"; the code checks only that the job has not ended, so the contract says
 that, and the table is replaced by a link to the contract.
 
-**T2.5 (PR-2): `contracts/relay-caller.md` touched before T2.8.** Its opening paragraph said
+**T2.5 (PR-2): [the relay and its caller](../../../contracts/relay-caller.md) touched before
+T2.8.** Its opening paragraph said
 the connector's requests are "in no contract", and its routing bullet linked to printer
-delivery's details for the routes; both now point to `connector-relay.md`. T2.8 owns the file
+delivery's details for the routes; both now point to
+[the connector and the relay](../../../contracts/connector-relay.md). T2.8 owns the file
 later; these two sentences would otherwise be false from this commit on.
 
 **T2.6 (PR-2): the examples' key sets live in a table of the contract.** Under
-`connector-relay.md`'s "To be built" section, a table headed `| Example | Keys |` lists, for
+[the connector and the relay](../../../contracts/connector-relay.md)'s "To be built" section, a table headed `| Example | Keys |` lists, for
 each example, its keys as paths (`printer.model`; `printer_messages[].seq` for the keys of a
 list's items taken together). `check_to_be_built.py` holds each example to exactly those
 keys at its top and at each path whose keys are listed, and fails any `.json` under
@@ -224,17 +227,18 @@ slots 0 to 3 (`unit * 4 + slot`), and units 128 to 135 with slot 0 (the unit's n
 list of data both sides compare against leaves no formula to read; the other way was a
 range and a formula written as text, which each side would have to interpret.
 
-**T2.6 (PR-2): the as-built part of `connector-relay.md` was touched in two lines.** Its
+**T2.6 (PR-2): the as-built part of
+[the connector and the relay](../../../contracts/connector-relay.md) was touched in two lines.** Its
 opening sentence now says the file describes the code as built "but for its last section",
 and its contents list names that section; otherwise the opening would be false. And
-`contracts/README.md`'s paragraph on the script names the new check.
+[the contracts' README](../../../contracts/README.md)'s paragraph on the script names the new check.
 
 **T2.7 (PR-2): the sliced file's "To be built" holds the profiles sentence as it is to read,
 and no table of keys.** The sentence under Contents stays as built and the section quotes
 its new wording ("Printer delivery never opens the sliced file: what the plate needs ... it
 reads from the summary"), taken from the spec's table of what changes elsewhere, so the body
 stays true of the code until PR-13 moves it. The opening "Everything in this file is true
-of the code as built" gained "but its last section", as T2.6 did for `connector-relay.md`.
+of the code as built" gained "but its last section", as T2.6 did for [the connector and the relay](../../../contracts/connector-relay.md).
 The four examples are the as-built ones with the three fields added at the end of each
 summary; no `| Example | Keys |` table was written, since the check requires one only under
 `connector-relay/`, and the other way, a keys table for four copies of one summary, would
@@ -243,7 +247,7 @@ repeat the three-row field table.
 **T2.8 (PR-2): the relay-caller examples have a table of keys, and each holds only what is
 built by its pull request and those before it.** The check requires a `| Example | Keys |`
 table only under `connector-relay/`, but records are what a deploy must read both ways, so
-`relay-caller.md` lists the keys of its five examples too and the script holds them (the
+[the relay and its caller](../../../contracts/relay-caller.md) lists the keys of its five examples too and the script holds them (the
 other way, no table, would leave a misspelt record field unseen until a pull request moves
 the example). `delivery-record-printing.json` (PR-9) has the marks alone;
 `delivery-record-stopped.json` (PR-10) adds `stopped_by` of the kind PR-10 builds,
@@ -435,7 +439,8 @@ exception is the simpler thing for the builders of PR-10 and PR-14.
 
 **T2.12 (PR-2): the standing check passes over the mockup's folder,** `docs/mockups/print-wizard/`,
 as it does the dated records. The check found the old name once outside the words tests, in
-the mockup's `DECISIONS.md` (an old error code), and `CLAUDE.md` says the mockup is never
+the mockup's [DECISIONS.md](../../mockups/print-wizard/DECISIONS.md) (an old error code), and
+[CLAUDE.md](../../../CLAUDE.md) says the mockup is never
 edited. The other way, renaming the code there, would edit the reference the wizard is held
 to. The one other finding, a docstring in `slice/src/penguin_slice/jobs.py` that called the
 sweeper's thread by the old name, now says "a background thread (Python's thread flag set)".
@@ -469,3 +474,20 @@ service's, printer delivery's and the front server's suites run it beside
 tests, as the task's "so every fast suite runs it" asks. The other way, only where
 `check_user_words.py` runs, would leave the wizard's suite blind to it. A binary file (a NUL in
 its first 8,000 bytes, git's own rule) has its path checked and its bytes not.
+
+**PR-2's whole-diff sweep: where the connector's computer is still said to be beside the
+printer, and what is left.** [The plan](../penguin-slicer-plan.md)'s Terms defined the
+connector's computer as "the computer next to the printer, on the printer's network"; it now
+gives the design's definition (the computer the connector runs on, anywhere that reaches the
+printer over the network). [The guide for the owner's review of the printer work](../../printer-review-guide.md)
+quoted two sentences the wizard no longer shows and defined the same term the old way; its
+definitions and those two quotations now follow the wizard, and its table of past decisions
+(the rows on the nine stage labels and on the connector's new name) is left as the record it
+is. Three comments in tests and the joined suite's helper that said "a computer beside a
+printer" are reworded. Left as they are, on purpose:
+[the walk for the session at the H2S](../../guides/session-at-the-h2s.md), which quotes the old
+sentences and which PR-3 marks superseded and PR-15 rewrites (T15.1); and
+[the owner's phase 2 review feedback](../../phase-2-review-feedback.md) and
+[the guide to it](../../phase-2-feedback-review-guide.md), records of a review that quote what
+the page said then. The other way, rewording the walk here, would edit a document two later
+pull requests already own.

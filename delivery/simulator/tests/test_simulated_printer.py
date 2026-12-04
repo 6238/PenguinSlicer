@@ -247,7 +247,7 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
             relay.tick()
             loop.tick()
 
-        # The job runs inside the loop's tick (InlineExecutor). On a computer beside a
+        # The job runs inside the loop's tick (InlineExecutor). With a real
         # printer the fetch and the upload take time, while the loop's own thread syncs the
         # job's stage; here each takes one second of both clocks, during which the loop
         # ticks once, as that thread would.

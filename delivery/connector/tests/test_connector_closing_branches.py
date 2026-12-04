@@ -1,7 +1,7 @@
 """Branches of the connector's package that no other test reached once printer delivery's final
 fixes had merged (batch printer-closing-leftovers: branch coverage of the package had fallen
-from 98.2% at 0df33aa). Each test is a case the connector can meet on a computer beside a
-printer, and asserts what the connector then does."""
+from 98.2% at 0df33aa). Each test is a case the connector can meet on a computer that reaches
+a real printer, and asserts what the connector then does."""
 
 import errno
 import os

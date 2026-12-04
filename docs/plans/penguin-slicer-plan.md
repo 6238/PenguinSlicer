@@ -103,8 +103,8 @@ code.
 | **sliced file** | The file Orca writes, which the printer runs. |
 | **printer delivery** | The component that sends a sliced file to a printer and reports how the print goes. It has two halves, the relay and the connector. |
 | **relay** | The half of printer delivery that runs inside its caller's process, handing delivery jobs to the connector and holding the printer's last status. |
-| **connector** | The half of printer delivery that runs on the connector's computer, calling out to the relay and talking to the printer on the local network. |
-| **the connector's computer** | The computer next to the printer, on the printer's network, that runs the connector. |
+| **connector** | The half of printer delivery that runs on the connector's computer, calling out to the relay and talking to the printer over the network. |
+| **the connector's computer** | The computer the connector runs on. It may be anywhere that reaches the printer over the network; nothing says it is beside the printer. |
 | **caller** | The application that runs the relay and asks it to deliver sliced files: in PenguinSlicer, the front server. |
 | **pairing code** | The code the connector shows, which a user types into PenguinSlicer once to link the user's group to that connector, and so to its printer. |
 | **delivery job** | One sliced file on its way to one printer, from the moment it is sent until the print ends. |
@@ -320,7 +320,7 @@ and tries hostile inputs.
 
 ## Where things stand
 
-As of Wed 2026-12-02:
+As of Fri 2026-12-04:
 
 - **Phase 2 is built and reviewed.** The owner reviewed it on Wed 2026-12-02 from
   [the guide for the owner](../phase-2-review-guide.md); the feedback, in

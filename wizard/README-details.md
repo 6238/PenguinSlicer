@@ -3571,7 +3571,8 @@ screen reader hears one sentence ("Shop H2S is free").
 
 Under any row, until the next print, the line of a print no longer followed
 ([A print that has gone quiet](#a-print-that-has-gone-quiet)); and, when `connector.outdated` is true,
-"The printer connector for Shop H2S is out of date." with the link "How to update it" to the page on how to pair a printer (built on printer delivery's recommendation,
+"The printer connector for Shop H2S is out of date." with the link "How to update it" to the
+page on how to pair a printer (built on printer delivery's recommendation,
 [Connector versions](../delivery/README.md#connector-versions)).
 
 At the bottom, whenever a printer is paired, **Unpair this printer**. Users of one group see each
