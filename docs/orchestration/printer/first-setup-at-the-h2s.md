@@ -118,3 +118,69 @@ announcement a printer makes, so typing the address is common." The setup was at
   Bambu's cloud and its telephone app. These answer three lines of
   [How to pair a printer](../../guides/how-to-pair-a-printer.md#what-has-not-been-tried-at-a-real-printer),
   which is to be updated with them.
+
+## The first pairing with the real H2S
+
+On Thu 2026-12-03 at 20:17 PT the daemon on the Mac (macOS 15.7.4, arm64), run from a
+terminal window outside the old session, was paired with the front server.
+
+- **Telemetry arrived before the pairing.** The front server's log holds the unpaired
+  daemon's reports that it had offered its pairing code and that it had connected to the
+  printer, marked as unproven, as designed.
+- **The pairing took about six seconds** from the code being typed to the token being
+  collected, with the run command offering every six seconds, and seven seconds more
+  until the page read **Free**.
+- **The printer's state reached the page.** The H2S reported the end of its last print
+  ("finished"), which the printer-status icon shows as **Free**, and the daemon's sync was
+  held 54 seconds, as the held wait is meant to be.
+- **The name was "Bambu Lab printer",** since the address was typed; the printer's own
+  name is "PopcornPenguins".
+
+Not yet done: a print sent from PenguinSlicer.
+
+## The words a user reads: to be changed, and one choice that is the owner's
+
+The owner, Thu 2026-12-03: the sentences are too specific about where the program runs,
+and "daemon" means nothing to a person who is not a programmer. "Daemon" stays the term in
+the code and in the documents for builders.
+
+### 6. "The computer beside the printer"
+
+The program may run on any computer that can reach the printer over the network, beside
+it or not. Five sentences of the wizard say "the computer beside" the printer (the printer
+that does not answer, twice; the pairing not finished; the program out of date; Send
+waiting), the answer to a wrong pairing code says "No computer beside a printer is showing
+that code", and [How to pair a printer](../../guides/how-to-pair-a-printer.md) uses the
+phrase throughout. Each is to say instead the computer that runs the program, in words
+that fit the name chosen below.
+
+### 7. "Daemon" where a user reads it
+
+One sentence of the pair command says "Start the daemon", the commands a person types
+hold `penguin_delivery_daemon`, and the short command of item 4 is `daemon.py`. Every
+other sentence a user reads already says "the PenguinSlicer program" (the wizard and the
+pairing page) or "PenguinSlicer's printer program" (the program's own screen): two names
+for one thing, which is a fault by itself.
+
+### The choice: what a user calls the program
+
+**What it is.** The one name, in every sentence a user reads and in the command typed,
+for the program that passes plates from PenguinSlicer to the printer.
+
+**As built.** "The PenguinSlicer program" in the wizard and the pairing page;
+"PenguinSlicer's printer program" on the program's screen; "daemon" in one sentence and in
+the commands.
+
+**The options.**
+
+| Name | For it | Against it |
+|---|---|---|
+| "the printer connector" (command `connector.py`) | Says what it does, in a word nobody needs explained; taken by nothing else here | New: every sentence and the pairing page change |
+| "the PenguinSlicer printer program" | Nearly what is built, so the fewest changes | Long, and "program" says nothing of what it is for |
+| "the relay" | The owner's first thought, and a plain word | Already the name of the half of printer delivery that runs on the server, in the code, the contracts and every document; one of the two would have to be renamed everywhere |
+| "the client" | Short | Means nothing in particular to a user, and in these documents a client is whatever calls a server |
+
+**Recommendation.** "The printer connector", with "the computer that runs the printer
+connector" in place of "the computer beside the printer".
+
+**Not known.** Nothing that a measurement would settle; it is a matter of taste.
