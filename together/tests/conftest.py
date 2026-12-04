@@ -1,7 +1,8 @@
 """The joined suite's fixtures: for each test, a slice service and a front server of its own,
 started from their start commands on ports the system chooses, with fresh folders, and the
 page that drives the front server over HTTP. A test that needs a setting of the slice
-service's own marks itself `@pytest.mark.slice_env(NAME="value")`; one that compares a
+service's own marks itself `@pytest.mark.slice_env(NAME="value")`, and one of the front
+server's own `@pytest.mark.front_env(NAME="value")`; one that compares a
 download with what the stand-in Orca made marks itself `@pytest.mark.keep_sliced`.
 
 The browser tests take the same `slice_service`, and `wizard_front`, a front server serving the
@@ -19,6 +20,7 @@ from joined.servers import FrontServer, SliceService
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "slice_env(**settings): settings of the slice service's own")
+    config.addinivalue_line("markers", "front_env(**settings): settings of the front server's own")
     config.addinivalue_line("markers", "keep_sliced: keep a copy of each sliced file the stand-in "
                                        "Orca writes (SliceService.sliced_files)")
     config.addinivalue_line("markers", "scenario(name): the simulated printer's scenario")
@@ -40,8 +42,10 @@ def slice_service(tmp_path, request):
 
 
 @pytest.fixture
-def front_server(tmp_path, slice_service):
-    front = FrontServer(tmp_path / "front", slice_service.url)
+def front_server(tmp_path, slice_service, request):
+    marker = request.node.get_closest_marker("front_env")
+    front = FrontServer(tmp_path / "front", slice_service.url,
+                        env=marker.kwargs if marker else None)
     try:
         yield front.start()
     finally:
