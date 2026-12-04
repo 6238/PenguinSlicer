@@ -232,3 +232,16 @@ body { background: #f6f8fa; }
 }
 #wizard .adv-sub .ct { font-weight: 600; font-size: 13px; }
 #wizard .adv-sub:hover { color: var(--accent); }
+
+/* PR-10: the one line for how the user's print ended stands where the last-print note stands. A
+   finish keeps the note's green tick; any other ending is the ink colour with no tick and no red
+   box, the printer's own sentence under it, and the layer, the stages and the code folded under
+   Details, as a message's Details are. */
+#wizard .last-print.ended { color: var(--ink); }
+#wizard .last-print.ended::before { content: none; }
+#wizard .last-print .lp-said, #wizard .last-print .lp-todo { display: block; margin-top: 2px; }
+#wizard .last-print .lp-said { color: var(--muted); overflow-wrap: anywhere; }
+#wizard .last-print details { margin-top: 4px; color: var(--muted); font-size: 12px; }
+#wizard .last-print details summary { cursor: pointer; }
+#wizard .last-print details div { margin-top: 2px; color: var(--ink); }
+#wizard .last-print .acts { margin-top: 6px; }

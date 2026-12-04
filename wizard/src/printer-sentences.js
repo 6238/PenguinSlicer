@@ -22,7 +22,7 @@ export const HEARD = {
   sending: (name) => `Sending to ${name}`,
   heating: (name) => `${name} is getting ready to print`,
   printing: (name) => `${name} is printing`,
-  waiting: (name, label) => (label ? `${name} is waiting for a person: ${label}` : `${name} is waiting for a person`),
+  waiting: (name) => `${name} is waiting for a person`,
   failed: (name) => `The last print on ${name} failed`,
   offline: (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}`,
   unreachable: (name) => `${name} does not answer the computer the printer connector runs on`,
@@ -42,6 +42,7 @@ export const NEEDS_PAIRING = 'PenguinSlicer needs to be paired with a printer.';
 export const HOW_TO_PAIR = 'How to pair a printer';
 export const NOTHING_PRINTING = 'Nothing is printing.';
 export const LAST_FINISHED = (time, who) => `Last print finished ${time} (${who})`;
+export const LAST_STOPPED = (time, who) => `Last print stopped ${time} (${who})`;
 export const YOU = 'you';
 export const WHO = (name, you) => (you ? `${name} (you)` : name);
 export const STARTED_AT_PRINTER = 'Started at the printer, not from PenguinSlicer.';
@@ -73,8 +74,8 @@ export const KEEP = 'Keep';
 export const UNPAIR_WHILE_PRINTING = (name) => `${name} is printing; unpair it when the print has ended.`;
 
 // The Send step with a printer (wizard/README.md, "The Send step", "When Send is not offered"):
-// the button, the plate-clear line, the busy card and the messages of a printer that cannot take
-// a plate now. These are states, not failures, so the sentences are the wizard's.
+// the button, the plate-clear line and the messages of a printer that cannot take a plate now.
+// These are states, not failures, so the sentences are the wizard's.
 export const SEND_TO = (name) => `Send to ${name}`;
 // The button's words when Send to the printer's name does not fit it.
 export const SEND = 'Send';
@@ -88,17 +89,7 @@ export const MINE_BUTTON = {
   printing: 'Printing…',
   waiting: 'Waiting for a person…',
 };
-export const BUSY_PRINTING_FOR = (name, who) => `${name} is busy: printing for ${who}.`;
-export const BUSY_RECEIVING_FROM = (name, who) => `${name} is busy: receiving a plate from ${who}.`;
-export const BUSY_WAITING_FOR = (name, who) => `${name} is busy: waiting for a person, printing for ${who}.`;
-export const BUSY_AT_PRINTER = (name) => `${name} is busy: printing something that was started at the printer, not from PenguinSlicer.`;
-// The user's own other plate, sent from another tab or browser.
-export const BUSY_PRINTING_YOURS = (name) => `${name} is busy: printing your other plate.`;
-export const BUSY_RECEIVING_YOURS = (name) => `${name} is busy: receiving your other plate.`;
-export const BUSY_WAITING_YOURS = (name) => `${name} is busy: waiting for a person, printing your other plate.`;
-export const SOMEONE = 'another user';
 export const NOTHING_QUEUES = 'Send comes back when the printer is free; nothing queues.';
-export const CELL = { sent: 'sent', done: 'done', layer: 'layer', timeLeft: 'time left', finish: 'expected finish' };
 export const LAYER_OF = (layer, total) => `${layer} of ${total}`;
 export const OFFLINE_WHAT = (name, minutes, atLeast) => `${name} has not been heard from for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so Send waits.`;
 export const OFFLINE_TODO = 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.';
@@ -121,17 +112,23 @@ export const CARD_HEAD = {
   starting: 'Starting the print',
   heating: 'Heating the bed and nozzle',
   printing: 'Printing',
-  waiting: (label) => (label ? `Waiting for a person: ${label.charAt(0).toLowerCase()}${label.slice(1)}` : 'Waiting for a person'),
+  waiting: 'Waiting for a person',
   failed: 'Print stopped',
 };
 export const PLATE_ON = (count, name) => {
   const plate = `${count} ${count === 1 ? 'instance' : 'instances'}`;
   return name ? `${plate}, on ${name}` : plate;
 };
-export const CARD_CELL = {
-  layer: 'layer', timeLeft: 'time left', finish: 'expected finish', sentAt: 'sent at',
-  layerReached: 'layer reached', stoppedAt: 'stopped at',
-};
+// The card of a print the user did not send from this page: the plate's description and who sent
+// it ("you" for the user's own other plate); a print started at the printer is STARTED_AT_PRINTER.
+export const SENT_BY = (description, who) => (description ? `${description}, sent by ${who}` : `Sent by ${who}`);
+export const CARD_CELL = { layer: 'layer', timeLeft: 'time left', finish: 'expected finish', sentAt: 'sent at' };
+// A figure the relay does not yet hold to be this print's (the wizard's words, decision 58).
+export const NOT_KNOWN_YET = 'not known yet';
+// The printer's own sentence for its fault, quoted and marked as the printer's, with its code; the
+// code alone when the relay's table holds no sentence for it.
+export const PRINTER_SAYS = (message, code) => `The printer says: "${message}" (${code})`;
+export const PRINTER_REPORTS = (code) => `The printer reports ${code}.`;
 // Before printer delivery's words of a wait that comes after the whole file was uploaded.
 export const FILE_ON_PRINTER = 'The file is on the printer.';
 export const CANCEL_SENDING = 'Cancel sending';
@@ -141,11 +138,40 @@ export const CANCELLED_TODO = 'Your sliced plate is still here.';
 export const NO_NEWS_FROM = (name, time) => `No news from ${name} since ${time}. The print may still be running; these figures are from then.`;
 export const STOP_FOLLOWING = 'Stop following';
 export const KEEP_FOLLOWING = 'Keep following';
-export const STOP_QUESTION = 'Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. The print itself is not stopped; that is done at the printer\'s screen.';
+export const STOP_QUESTION = 'Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. The print itself goes on.';
+// Stop print (the contract's "Stopping a print"): the button, its look while a print stop is on its
+// way, and its question, in the words of whose print it is.
+export const STOP_PRINT = 'Stop print';
+export const STOPPING = 'Stopping…';
+export const KEEP_PRINTING = 'Keep printing';
+const CANNOT_BE_UNDONE = 'This cannot be undone.';
+export const STOP_PRINT_QUESTION = {
+  yours: (description) => `Stop your print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
+  theirs: (name, description) => `Stop ${name}'s print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
+  atPrinter: `Stop the print that was started at the printer? ${CANNOT_BE_UNDONE}`,
+  unnamed: `Stop this print? ${CANNOT_BE_UNDONE}`,
+};
 export const STOPPED_YOURS_WHAT = (name) => `Stopped following your print on ${name}.`;
 export const STOPPED_YOURS_TODO = 'How it ended is not known.';
 export const BACK_PRINTING = (name) => `Back where you were. You had sent your plate to ${name} before you left; its progress is below.`;
 export const LAST_PRINT_NOTE = (time) => `Your print finished at ${time}.`;
+// The one line for how the user's own print ended, where the last-print note stands (the
+// contract's "How a print ended"), in the browser's time; a failure's line is followed by the
+// printer's sentence for its fault, and a send that failed before the print is its error report's
+// own sentences.
+export const ENDED = {
+  done: LAST_PRINT_NOTE,
+  stoppedByYou: (time) => `Stopped by you at ${time}.`,
+  stoppedBy: (name, time) => `Stopped by ${name} at ${time}.`,
+  stoppedAtPrinter: (time) => `Stopped at the printer at ${time}.`,
+  stopped: (time) => `The print was stopped at ${time}.`,
+  failed: (time) => `The print failed at ${time}.`,
+  endedWhileWaiting: (time) => `The print ended at ${time} while the printer waited.`,
+};
+// Under the line, folded under Details.
+export const ENDED_DETAILS = { layer: 'Layer reached', stages: 'Stages', code: 'Code' };
+export const DETAILS = 'Details';
+export const STAGE_WORDS = (name) => name.replace(/_/g, ' ');
 
 // The labels of the details' figures (the mockup's).
 export const LABEL = {

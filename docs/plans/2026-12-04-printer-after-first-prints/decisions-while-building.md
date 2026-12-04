@@ -1370,3 +1370,66 @@ old shapes while the other tracks build the new. The wizard's fakes, `delivery/t
 and `together/joined/page.py` that T9.5 and T11.5 name are other tracks' files and were not
 touched; the real-relay test `test_a_print_stop_survives_the_application_built_again_on_the_same_state`
 waits for the relay track's `stop_print` and belongs to the join.
+
+**T10.4 (PR-10): every print the page does not follow is the print card, drawn by the page's
+printing module.** Another user's print, the user's own other plate and a print started at the
+printer all show the print card from `current` (`currentCard`), drawn into the same place as the
+sender's card by the same code, with "…, sent by Alex Chen", "…, sent by you" or "Started at the
+printer, not from PenguinSlicer." in place of the plate's words; the Send step keeps only the line
+that nothing queues. One card for every print means one set of figures, ticks and waiting words,
+which is what "the same figures as the sender's" needs, and its figures change in place so that
+Cancel sending is never replaced under the pointer at each status answer. The other way, a card
+built in the Send step's own drawing, would have redrawn its buttons at every answer and kept a
+second copy of the card's rules. Stop following on that card, and in the printer details, is
+offered to any user the delivery job is named to, as the contract's "A delivery job is its
+group's" says; the details no longer check `sender.you`.
+
+**T10.5 (PR-10): no ending keeps a card.** A failed print's red card went with the rest: every
+ending the sender sees is the one line where the last-print note stands, a send that failed
+before the print included (its error report's own sentences there), with Slice again in the line
+when the error's `action` is `slice_again`, and the expired message's Slice again when the sliced
+file is gone. A finish stays the note as it was, its tick and no Details, since its layer reached
+is the layer count and tells nothing; every other ending is the ink colour with no tick. The
+stages under Details are the relay's stable names with their underscores read as spaces
+("heating bed"): the page has no words of its own for the printer's stages and the contract
+gives none, so this is *proposed* until the relay's stage words reach the report. The other way,
+keeping the failed card until the plate changed, contradicts the plan's "no red box, no visible
+track".
+
+**T9.6 (PR-9): "not known yet" from Starting on.** A figure the report leaves out reads "not
+known yet" once the plate has reached the printer (Starting, Heating, Printing, waiting), and a
+negative `remaining_min` too; while the plate is on its way the card says nothing of the print's
+figures, as before, since nothing could be known then. The joined test of T9.8 asks for "not known
+yet" at Starting under `left_over_figures`. The other way, from the first report, would put three
+"not known yet" cells under "Sending to Shop H2S" for every send.
+
+**T9.6: `make -C wizard look-print-card` reaches its last picture again.** It stopped at the
+returning page because the script gave `GET /api/printer/mine`'s live delivery job a new id while
+leaving its progress report naming the example's job; since the page takes a report only when its
+`job` is the delivery job's id, coming back found no live print of the plate and opened on the
+Preview step. The script now gives the report the same id, and the status the same delivery job.
+`look-preview-step` and `look-final-fixes` were not looked at here.
+
+**T11.6 (PR-11): Stop print stands off between the report and the status.** On the sender's
+card, the start allowed is seen first in the delivery job's report, while `stop_offered` comes only
+with the next `GET /api/printer`, asked every ten seconds; the card would offer neither button in
+between. So the page asks the status at once when the report leaves the stages before the start,
+and until that answer shows the print past `sending` it draws Stop print off when the status's
+`connector.outdated` is false (the connector lists every ability the relay lists, the print stop
+among them); with a connector that is out of date it draws nothing. The other way, Cancel sending
+kept until the status catches up, would offer a cancel the relay can only answer "too late".
+
+**T11.6: the card's new fields are `printStop` and `stopNote`, not `stop`.** The plan names the
+card's new field `stop`, which already holds Stop following; renaming that one would have touched
+the printer details and every test of Stop following for no gain. Stop print's sentences (a
+lapsed or not-stopped print stop, and its own refusals) are `stopNote`, apart from `refusal`,
+which stays Cancel sending's and Stop following's, so that one press never hides the other's
+sentence. The question's words beyond the contract's own ("Stop your print of …", "Stop this
+print?" for a sender the status does not name, and Keep printing) are *proposed*.
+
+**T11.6: the fakes answer the print stop without its example files.** Its examples sit under
+`contracts/examples/to-be-built/` until T11.5 moves them, so both fake front servers answer
+`POST /api/printer/print-stop` from a small model (the contract's order of answers; a print stop
+asked becomes `current.print_stop` and rides on the delivery job's next report) with their own
+error reports, and `printer-cases.json` holds the shapes inline. When T11.5 lands, the
+`print_stop` kind can be added to the example rows of `printer-codes.json`.

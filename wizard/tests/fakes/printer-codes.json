@@ -1,5 +1,5 @@
 {
-  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following.",
+  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following, print_stop (POST /api/printer/print-stop, to be built in PR-11: its example files are not read until they leave contracts/examples/to-be-built/, so each of its refusals is the fake's own error report).",
   "codes": {
     "front.slice_unknown": {"status": 404, "retryable": false},
     "front.sliced_file_not_ready": {"status": 409, "retryable": false},
@@ -27,7 +27,9 @@
     "delivery.already_finished": {"status": 409, "retryable": false},
     "delivery.still_reporting": {"status": 409, "retryable": false},
     "delivery.start_not_shown_yet": {"status": 409, "retryable": false},
-    "delivery.not_started": {"status": 409, "retryable": false, "action": "cancel"}
+    "delivery.not_started": {"status": 409, "retryable": false, "action": "cancel"},
+    "delivery.nothing_printing": {"status": 409, "retryable": false},
+    "delivery.print_stop_unavailable": {"status": 409, "retryable": false}
   },
   "examples": [
     {"code": "delivery.rate_limited", "kinds": ["status", "mine"], "file": "printer-rate-limited.json", "retry_after": 12},

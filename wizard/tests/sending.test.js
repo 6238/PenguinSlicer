@@ -140,7 +140,7 @@ test('a free printer, and one whose last print failed, take a plate: the plate-c
     assert.equal(v.label, 'Send to Shop H2S');
     assert.deepEqual(v.clearLine, { strong: 'Check that the plate is clear', rest: ' and PETG is loaded. Send starts the print at once.' });
     assert.equal(v.message, null);
-    assert.equal(v.busy, null);
+    assert.equal(v.line, null);
   }
 });
 
@@ -184,43 +184,16 @@ test('out of the connector\'s reach, and a state not understood: their amber mes
   assert.equal(v.message.todo, 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.');
 });
 
-test('busy with another user\'s plate: the busy card with whose, what, the figures and the line; Send off', () => {
-  const s = status('printer-waiting-for-person.json');
-  const v = view(s);
-  assert.equal(v.kind, 'busy');
-  assert.equal(v.sendOff, true);
-  assert.equal(v.clearLine, null);
-  assert.deepEqual(v.busy, {
-    title: 'Shop H2S is busy: waiting for a person, printing for Sam Rivera.',
-    description: '12 instances: Gusset Plate and L Bracket',
-    cells: [['54%', 'done'], ['81 of 150', 'layer'], ['41 min', 'time left'], ['7:11 pm', 'expected finish']],
-    late: 'Paused: the filament ran out. Load new filament, then resume the print on the printer\'s screen.',
-    line: 'Send comes back when the printer is free; nothing queues.',
-  });
-  const printing = { ...s, printer: { ...s.printer, state: 'printing', current: { ...s.printer.current, waiting_label: null, at_the_printer: null } } };
-  assert.equal(view(printing).busy.title, 'Shop H2S is busy: printing for Sam Rivera.');
-  assert.equal(view(printing).busy.late, null);
-  const sending = { ...s, printer: { ...s.printer, state: 'sending', current: { ...s.printer.current, percent: null, layer: null, remaining_min: null } } };
-  assert.equal(view(sending).busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
-  assert.deepEqual(view(sending).busy.cells, [], 'a figure not known leaves its cell out');
-  const starting = { ...sending, printer: { ...sending.printer, state: 'starting' } };
-  assert.equal(view(starting).busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
-});
-
-test('busy receiving another user\'s plate: the share sent is its first figure, as the mockup has it', () => {
-  const v = view(status('printer-sending.json'));
-  assert.equal(v.kind, 'busy');
-  assert.equal(v.busy.title, 'Shop H2S is busy: receiving a plate from Sam Rivera.');
-  assert.equal(v.busy.description, '4 instances of L Bracket');
-  assert.deepEqual(v.busy.cells, [['40%', 'sent']]);
-});
-
-test('busy with a print started at the printer: the busy card with no sender or description', () => {
-  const v = view(status('printer-busy-at-the-printer.json'));
-  assert.equal(v.kind, 'busy');
-  assert.equal(v.busy.title, 'Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.');
-  assert.equal(v.busy.description, null);
-  assert.deepEqual(v.busy.cells.map((c) => c[1]), ['done', 'layer', 'time left', 'expected finish']);
+test('busy with another user\'s plate, receiving or waiting, or with a print started at the printer: Send off, and the line that nothing queues; the print itself is the print card (printing.js)', () => {
+  for (const name of ['printer-waiting-for-person.json', 'printer-sending.json', 'printer-busy-at-the-printer.json']) {
+    const v = view(status(name));
+    assert.equal(v.kind, 'busy', name);
+    assert.equal(v.sendOff, true, name);
+    assert.equal(v.clearLine, null, name);
+    assert.equal(v.message, null, name);
+    assert.equal(v.line, 'Send comes back when the printer is free; nothing queues.', name);
+    assert.equal(v.busy, undefined, 'no busy card');
+  }
 });
 
 test('a print followed beside offline: the print\'s rows win, the busy card and not the Offline message', () => {
@@ -231,21 +204,15 @@ test('a print followed beside offline: the print\'s rows win, the busy card and 
   assert.equal(v.message, null);
 });
 
-test('the user\'s own print of another plate (elsewhere): the busy card in the user\'s own words at each stage, Send off under its own label', () => {
+test('the user\'s own print of another plate (elsewhere): busy at each stage, Send off under its own label', () => {
   const s = status('printer-printing-yours.json');
   const at = (state, current = {}) => view({ ...s, printer: { ...s.printer, state, current: { ...s.printer.current, ...current } } }, { elsewhere: (d) => d === 'j5b20e7c4' });
   const v = at('printing');
   assert.equal(v.kind, 'busy');
   assert.equal(v.sendOff, true);
   assert.equal(v.label, 'Send to Shop H2S');
-  assert.equal(v.busy.title, 'Shop H2S is busy: printing your other plate.');
-  assert.equal(v.busy.line, T.NOTHING_QUEUES);
-  assert.equal(at('heating').busy.title, 'Shop H2S is busy: printing your other plate.');
-  assert.equal(at('sending').busy.title, 'Shop H2S is busy: receiving your other plate.');
-  assert.equal(at('starting').busy.title, 'Shop H2S is busy: receiving your other plate.');
-  const waiting = at('waiting_for_person', { waiting_label: 'Filament ran out', at_the_printer: 'Load new filament.' });
-  assert.equal(waiting.busy.title, 'Shop H2S is busy: waiting for a person, printing your other plate.');
-  assert.equal(waiting.busy.late, 'Filament ran out. Load new filament.');
+  assert.equal(v.line, T.NOTHING_QUEUES);
+  for (const state of ['heating', 'sending', 'starting', 'waiting_for_person']) assert.equal(at(state).kind, 'busy', state);
   // a delivery job not known to be elsewhere is the plate's own
   assert.equal(at('printing', { delivery: 'j0000other' }).kind, 'mine');
   assert.equal(view(s).kind, 'mine', 'without the question, as before');
@@ -262,7 +229,7 @@ test('the user\'s own print: Send off, the button following the stage', () => {
   assert.equal(at('heating').label, 'Heating…');
   assert.equal(at('waiting_for_person').label, 'Waiting for a person…');
   assert.equal(at('offline').label, 'Printing…');
-  assert.equal(at('printing').busy, null);
+  assert.equal(at('printing').line, null);
 });
 
 test('no sentence of the step says student, mentor or team', () => {
@@ -649,7 +616,7 @@ test('a print\'s state with no print the page can show is held: Send off, nothin
   assert.equal(v.sendOff, true);
   assert.equal(v.caret, true);
   assert.equal(v.label, T.SEND_TO(printer.name));
-  for (const key of ['clearLine', 'message', 'busy', 'line']) assert.equal(v[key], null, key);
+  for (const key of ['clearLine', 'message', 'line']) assert.equal(v[key], null, key);
 });
 
 test('a send whose answer arrives after the plate changed takes nothing of it', async () => {

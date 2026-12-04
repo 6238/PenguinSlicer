@@ -29,6 +29,12 @@ export const PRINTER_WORD = ['printer_stage', 'printer_stage_label', 'waiting_fo
   'printer_error', 'printer_error_meaning', 'unrecognised'];
 // The code the connector of the example files offers (printer-pairing-request.json, read).
 export const OFFERED_CODE = 'B6MQDN77';
+// A print stop: the id of a watch of a print started at the printer, the states in which a press
+// answers the same print stop, who asks (me.json's user) and when the fake's n-th was asked.
+const WATCH = /^w[0-9a-f]{16}$/;
+const LIVE_STOP = new Set(['asked', 'given', 'sent']);
+const ASKER = 'Alex Chen';
+export const askedAt = (n) => new Date(Date.UTC(2026, 10, 28, 18, 40, 1 + n)).toISOString().replace('.000Z', 'Z');
 
 // The kind of a printer request, by its method and route, as printer-codes.json names them; null
 // for a route that is not a printer request.
@@ -37,6 +43,7 @@ export function printerKind(method, route) {
   if (route === '/api/printer/mine') return method === 'GET' ? 'mine' : null;
   if (route === '/api/printer/pairing') return { POST: 'pair', DELETE: 'unpair' }[method] ?? null;
   if (route === '/api/printer/deliveries') return method === 'POST' ? 'send' : null;
+  if (route === '/api/printer/print-stop') return method === 'POST' ? 'print_stop' : null;
   const m = /^\/api\/printer\/deliveries\/[\w-]+(\/events|\/cancel|\/stop-following)?$/.exec(route);
   if (!m) return null;
   if (!m[1]) return method === 'GET' ? 'delivery' : null;
@@ -126,6 +133,7 @@ export class FakePrinter {
       case 'events': return ['stream', id];
       case 'cancel': return this.cancel(id, delivery, ok, refuse);
       case 'stop_following': return this.stopFollowing(id, delivery, ok, refuse);
+      case 'print_stop': return this.printStop(parse(body), ok, refuse);
       default: return null;
     }
   }
@@ -216,6 +224,31 @@ export class FakePrinter {
     const final = { ...rest, state: 'failed', sequence: report.sequence + 1, error: outcome, sliced_file_kept: keptOf(delivery) };
     this.feed(id, final);
     return ok(200, { progress: final });
+  }
+
+  // POST /api/printer/print-stop (the contract's "Stopping a print", to be built in PR-11; its
+  // examples not read, being under to-be-built): its answers in the contract's order, after the
+  // 400. A print stop accepted is the printer's `current.print_stop`, asked by the example files'
+  // user, and the progress report of the delivery job it names carries it; a press while one is
+  // asked, given or sent answers that one. The test moves it on with `setPrinter`.
+  printStop(body, ok, refuse) {
+    if (!isObject(body) || typeof body.print !== 'string') return refuse('front.bad_request');
+    const id = body.print;
+    const delivery = this.deliveries.get(id);
+    if (!WATCH.test(id) && !delivery) return refuse('front.delivery_unknown');
+    if (delivery && FINAL.has(delivery.report.state)) return refuse('delivery.already_finished');
+    const p = this.printer.printer;
+    const current = p.current;
+    if (!current || (!delivery && current.print !== id)) return refuse('delivery.nothing_printing');
+    if (delivery && (delivery.report.state === 'queued' || NOT_STARTED.has(delivery.report.stage))) return refuse('delivery.not_started');
+    if (current.print !== id) return refuse('delivery.nothing_printing');
+    if (current.stop_offered !== true) return refuse('delivery.print_stop_unavailable');
+    if (current.print_stop && LIVE_STOP.has(current.print_stop.state)) return ok(202, this.printer);
+    this.printStops = (this.printStops ?? 0) + 1;
+    const printStop = { state: 'asked', by: { name: ASKER, you: true }, asked_at: askedAt(this.printStops), error: null };
+    this.printer = { printer: { ...p, current: { ...current, print_stop: printStop } } };
+    if (delivery) this.feed(id, { ...delivery.report, print_stop: printStop, sequence: delivery.report.sequence + 1 });
+    return ok(202, this.printer);
   }
 
   // A delivery job's new latest report, told to `onReport` (the fake's open streams).

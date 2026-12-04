@@ -264,30 +264,45 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
 
 
 BUSY = [
-    ("printer-waiting-for-person.json", "Shop H2S is busy: waiting for a person, printing for Sam Rivera.",
-     "12 instances: Gusset Plate and L Bracket", ["54%done", "81 of 150layer", "41 mintime left"]),
-    ("printer-busy-at-the-printer.json",
-     "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.",
-     None, ["12%done", "9 of 160layer", "1 h 35 mintime left"]),
+    ("printer-waiting-for-person.json", "Waiting for a person", "12 instances: Gusset Plate and L Bracket, sent by Sam Rivera",
+     ["81 of 150layer", "41 mintime left"]),
+    ("printer-busy-at-the-printer.json", "Printing", "Started at the printer, not from PenguinSlicer.",
+     ["9 of 160layer", "1 h 35 mintime left"]),
 ]
 
 
-@pytest.mark.parametrize("name, title, description, cells", BUSY, ids=[b[0] for b in BUSY])
-def test_a_busy_printer_shows_the_busy_card_and_send_is_off(page, printer_server, name, title, description, cells):
+@pytest.mark.parametrize("name, head, file, cells", BUSY, ids=[b[0] for b in BUSY])
+def test_a_busy_printer_shows_the_print_card_where_the_busy_card_was_and_send_is_off(page, printer_server, name, head, file, cells):
     w = open_send_with(page, printer_server, example(name))
-    card = w.page.locator("#send-printer .busy-card")
-    assert card.locator(".bc-title").inner_text() == title
-    if description:
-        assert card.locator(".hint").inner_text() == description
-    else:
-        assert card.locator(".hint").count() == 0
-    got = [t.replace("\n", "") for t in card.locator(".bc-grid > div").all_inner_texts()]
-    assert got[:3] == cells
-    assert got[3].endswith("expected finish")
-    assert card.locator(".bc-note").last.inner_text() == "Send comes back when the printer is free; nothing queues."
+    w.until("return document.querySelector('#send-live .print-card') !== null;")
+    card = w.page.locator("#send-live .print-card")
+    assert card.locator(".pc-state").inner_text() == head
+    assert card.locator(".pc-file").inner_text() == file
+    got = [t.replace("\n", "") for t in card.locator(".pc-grid > div").all_inner_texts()]
+    assert got[:2] == cells
+    assert card.locator(".pc-cancel").count() == 0
+    assert w.page.locator("#send-printer .hint").inner_text() == "Send comes back when the printer is free; nothing queues."
+    assert w.page.locator("#send-printer .busy-card").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_cancel_sending_from_a_user_who_did_not_send_the_print(page, printer_server):
+    # another user's plate on its way, its delivery job named to every user of the group (PR-10)
+    job = "j5b20e7c4"
+    sending = example("printer-sending.json")
+    sending["printer"]["current"]["delivery"] = job
+    w = open_send_with(page, printer_server, sending)
+    printer_server.set_delivery(job, {**example("printer-delivery-printing.json")["progress"], "job": job,
+                                      "stage": "uploading", "stage_label": "Sending the file to the printer"}, slice="another")
+    w.until("return document.querySelector('#send-live .print-card .pc-cancel') !== null;")
+    assert w.page.locator("#send-live .pc-file").inner_text() == "4 instances of L Bracket, sent by Sam Rivera"
+    assert w.page.locator("#send-live .pc-pct").inner_text() == "40%"
+    w.page.locator("#send-live .pc-cancel").click()
+    w.until(f"return wizard.printing.model().card === null || wizard.printing.model().card.cancel.label === 'Cancelling…';")
+    assert [p for (m, p, b) in printer_server.bodies if p.endswith("/cancel")] == [f"/api/printer/deliveries/{job}/cancel"]
     assert no_sideways_scroll(w.page) == []
 
 
@@ -381,7 +396,7 @@ def test_a_send_refused_shows_printer_deliverys_sentence_in_place_of_send_beside
     box = w.page.locator("#send-printer .msg.warn")
     assert box.locator(".what").inner_text() == "The printer is busy printing L_Bracket-20261128-1625, 38 percent done."
     assert box.locator(".todo").inner_text() == "Wait for that print to finish, then send this one."
-    assert w.page.locator("#send-printer .busy-card").is_visible()
+    w.until("return document.querySelector('#send-live .print-card') !== null;")
     assert w.page.locator("#btn-do").is_disabled()
     # never sent again by itself
     w.page.clock.run_for(60_000)

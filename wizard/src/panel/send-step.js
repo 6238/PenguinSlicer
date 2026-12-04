@@ -1,8 +1,8 @@
 // The Send step (wizard/README-details.md, "The Send step", "When Send is not offered"), into the
 // mockup's markup of the step: the card of what will be printed (#send-summary: from phase 5 the
 // printer by name, the instances by part, the print time and the grams), the printer's part beside
-// it (#send-printer: the plate-clear line, the busy card, the amber messages, the line of a printer
-// not heard from, the message of no printer paired, a refusal of a send; and the expired message in
+// it (#send-printer: the plate-clear line, the amber messages, the line of a printer not heard from
+// or busy, the message of no printer paired, a refusal of a send; and the expired message in
 // place of Send), a refusal shown where the button is (#send-errors); and the footer's button
 // (#btn-do) with, while a printer is paired, its caret and menu, built here as the mockup's
 // #btn-do-caret and #do-menu. Choosing from the menu changes what the button does and never acts.
@@ -105,25 +105,6 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     summary.replaceChildren(box);
   }
 
-  // The busy card (decision 41), the mockup's .busy-card.
-  function busyCard(b) {
-    const box = el('div', 'card busy-card');
-    box.append(el('div', 'bc-title', b.title));
-    if (b.description) box.append(el('div', 'hint', b.description));
-    if (b.cells.length) {
-      const grid = el('div', 'bc-grid');
-      for (const [value, label] of b.cells) {
-        const cell = el('div');
-        cell.append(el('strong', null, value), section.ownerDocument.createTextNode(label));
-        grid.append(cell);
-      }
-      box.append(grid);
-    }
-    if (b.late) box.append(el('div', 'bc-note pp-late', b.late));
-    box.append(el('div', 'bc-note', b.line));
-    return box;
-  }
-
   // The plate-clear line (decision 35), the mockup's .clear-plate.
   function clearLine(c) {
     const box = el('div', 'clear-plate');
@@ -218,7 +199,6 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const v = s.view;
       // the plate-clear line asks for a check before a press: gone while the plate is on its way
       if (v.clearLine && !s.sent && !s.following) nodes.push(clearLine(v.clearLine));
-      if (v.busy) nodes.push(busyCard(v.busy));
       if (v.message) nodes.push(stateMessage(v.message));
       if (v.line) nodes.push(el('p', 'hint', v.line));
       printer.replaceChildren(...nodes);

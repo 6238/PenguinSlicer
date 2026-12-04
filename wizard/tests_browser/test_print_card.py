@@ -7,6 +7,7 @@ in the printer details, the last-print note, and a refresh that comes back to th
 The fake front server answers the printer's requests from the contract's example files
 (`printer=True`) and feeds the delivery job's stream report by report; time is the page's fake
 clock. The model without a browser is in tests/printing.test.js."""
+import json
 import re
 import time
 
@@ -120,37 +121,85 @@ def test_a_cancel_too_late_shows_printer_deliverys_sentence_on_the_card_which_go
     assert all(p.startswith("Failed to load resource") and "409" in p for p in w.problems)
 
 
-def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear_line(page, printer_server):
-    w = sent(page, printer_server)
-    printer_server.feed_delivery(ID, report(60, stage="waiting_for_person", stage_label="The printer is waiting for someone",
-                                          waiting_for="paused_filament_runout", waiting_label="Filament ran out",
-                                          at_the_printer="Load new filament, then resume the print on the printer's screen."))
+FAULT = {"code": "0500-8061", "message": "No print plate detected. Please make sure it is placed correctly.", "kind": "print_error"}
+THERE = "Fix the error showing on the printer's screen, then resume the print from the printer's screen."
+STAGES = ["heating_bed", "leveling_bed", "heating_nozzle", "printing"]
+
+
+def waiting(sequence, **fields):
+    """The contract's waiting report (to be built in PR-9), on this delivery job."""
+    bare = dict(percent=None, layer=None, total_layers=None, remaining_min=None, printer_stage=None, printer_stage_label=None,
+                expected_s=None, fraction=None)
+    given = {"printer_stages_seen": ["heating_bed"], "printer_fault": FAULT, "at_the_printer": THERE, **bare, **fields}
+    r = report(sequence, stage="waiting_for_person", stage_label="The printer is waiting for someone", **given)
+    return {k: v for k, v in r.items() if v is not None}
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear_line(page, printer_server, width):
+    w = sent(page, printer_server, width=width)
+    printer_server.feed_delivery(ID, waiting(60))
     w.until("return document.querySelector('#send-live .print-card.waiting') !== null;")
-    assert card(w).locator(".pc-state").inner_text() == "Waiting for a person: filament ran out"
-    assert card(w).locator(".msg.warn .what").inner_text() == "Filament ran out."
-    assert track(w)[3] == ("Printing", "wait")
+    assert card(w).locator(".pc-state").inner_text() == "Waiting for a person"
+    assert card(w).locator(".msg.warn .what").inner_text() == f'The printer says: "{FAULT["message"]}" (0500-8061)'
+    assert card(w).locator(".msg.warn .todo").inner_text() == THERE
+    assert track(w)[2:4] == [("Heating", "done"), ("Printing", "wait")]
+    cells = cells_of(w)
+    assert cells[:2] == ["not known yetlayer", "not known yettime left"]
+    assert not any(c.endswith("expected finish") for c in cells), "no expected finish while it waits"
     assert text_of(w, "#btn-do") == "Waiting for a person…"
-    failed = {**report(70), "state": "failed", "layer": 51, "total_layers": 134, "sliced_file_kept": KEPT,
+    failed = {**report(70, printer_stages_seen=STAGES, printer_fault=FAULT), "state": "failed", "layer": 51, "total_layers": 134,
+              "sliced_file_kept": KEPT,
               "error": {"code": "delivery.print_failed", "retryable": True, "detail": "printer error",
-                        "message": "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle.",
-                        "remedy": "Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here."},
-              "failure_details": "The printer reported error 0300 4002. The printer's screen shows the fault and its own help for it."}
+                        "message": "The print failed.", "remedy": "Look at the printer and clear its screen, then send the print again."}}
     printer_server.feed_delivery(ID, failed)
-    w.until("return document.querySelector('#send-live .print-card.failed') !== null;")
-    assert card(w).locator(".pc-state").inner_text() == "Print stopped"
-    assert card(w).locator(".msg.error .what").inner_text() == failed["error"]["message"]
-    # the printer's own report under a folded Details, opened by a click
-    folded = card(w).locator("details")
+    # no card and no red box: one line where the last-print note stands
+    w.until("return document.querySelector('#send-live .print-card') === null;")
+    w.until("return !document.getElementById('last-print').hidden;")
+    line = w.page.locator("#last-print")
+    assert re.fullmatch(r"The print failed at \d{1,2}:\d\d [ap]m\.", line.locator(".lp-line").inner_text())
+    assert line.locator(".lp-said").inner_text() == f'The printer says: "{FAULT["message"]}" (0500-8061)'
+    assert w.page.locator(".msg.error").count() == 0
+    # the layer, the stages and the code under a folded Details, opened by a click
+    folded = line.locator("details")
     assert folded.count() == 1 and folded.get_attribute("open") is None
     assert folded.locator("summary").inner_text() == "Details"
     folded.locator("summary").click()
     assert folded.get_attribute("open") is not None
-    assert failed["failure_details"] in folded.inner_text()
-    assert track(w)[3] == ("Printing", "bad")
-    w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S';")
+    assert "Layer reached: 51 of 134" in folded.inner_text()
+    assert "Stages: heating bed, leveling bed, heating nozzle, printing" in folded.inner_text()
+    assert "Code: 0500-8061" in folded.inner_text()
+    assert line.bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
+    w.until("return ['Send to Shop H2S', 'Send'].includes(document.getElementById('btn-do').textContent);")
     assert not w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
     assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_a_fault_message_holding_a_tag_is_shown_as_its_characters(page, printer_server):
+    w = sent(page, printer_server)
+    hostile = '<img src=x onerror="window.hit=1"><b>plate</b>'
+    printer_server.feed_delivery(ID, waiting(60, printer_fault={**FAULT, "message": hostile}))
+    w.until("return document.querySelector('#send-live .print-card.waiting') !== null;")
+    what = card(w).locator(".msg.warn .what")
+    assert what.inner_text() == f'The printer says: "{hostile}" (0500-8061)'
+    assert what.locator("img, b").count() == 0
+    assert w.run("return window.hit === undefined;")
+    assert w.problems == []
+
+
+def test_a_print_stopped_at_the_printer_is_one_line_never_sending_cancelled(page, printer_server):
+    w = sent(page, printer_server)
+    printer_server.feed_delivery(ID, report(57, printer_stages_seen=STAGES))
+    w.until("return document.querySelector('#send-live .pc-pct').textContent === '38%';")
+    stopped = {**report(80, printer_stages_seen=STAGES, printer_fault=None), "state": "cancelled", "stopped_by": {"kind": "printer"},
+               "sliced_file_kept": KEPT}
+    printer_server.feed_delivery(ID, stopped)
+    w.until("return !document.getElementById('last-print').hidden;")
+    assert re.fullmatch(r"Stopped at the printer at \d{1,2}:\d\d [ap]m\.", w.page.locator("#last-print .lp-line").inner_text())
+    assert w.page.locator("#last-print").get_attribute("class") == "last-print ended"
+    assert w.page.locator("#notices .n-what").count() == 0, "never Sending cancelled"
     assert w.problems == []
 
 
@@ -170,7 +219,7 @@ def test_a_print_gone_quiet_greys_the_card_and_stop_following_asks_first(page, p
     confirm = w.page.locator(".confirm-pop")
     assert confirm.locator("p").inner_text() == (
         "Stop following this print? PenguinSlicer will no longer show its progress and cannot say how it ended. "
-        "The print itself is not stopped; that is done at the printer's screen.")
+        "The print itself goes on.")
     confirm.get_by_role("button", name="Keep following").click()
     assert card(w).count() == 1
     assert not [p for (m, p, b) in printer_server.bodies if p.endswith("/stop-following")]
@@ -324,16 +373,15 @@ def test_the_wait_after_the_upload_keeps_the_bar_full_and_says_the_file_is_on_th
 
 
 @pytest.mark.parametrize("width", [320, 680])
-def test_the_send_step_while_the_users_other_plate_prints_shows_the_busy_card_in_the_users_own_words(page, printer_server, width):
+def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_sent_by_you(page, printer_server, width):
     # sent from another tab: this page never followed it
     w = open_send_with(page, printer_server, example("printer-printing-yours.json"), width=width)
-    w.until("return document.querySelector('#send-printer .busy-card .bc-title') !== null;")
-    assert text_of(w, "#send-printer .busy-card .bc-title") == "Shop H2S is busy: printing your other plate."
-    assert "8 instances of Gusset Plate" in text_of(w, "#send-printer .busy-card")
-    assert "Send comes back when the printer is free; nothing queues." in text_of(w, "#send-printer .busy-card")
+    w.until("return document.querySelector('#send-live .print-card .pc-file')?.textContent === '8 instances of Gusset Plate, sent by you';")
+    assert card(w).locator(".pc-pct").inner_text() == "38%"
+    assert "Send comes back when the printer is free; nothing queues." in text_of(w, "#send-printer")
+    assert w.page.locator("#send-printer .busy-card").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") in ("Send to Shop H2S", "Send")
-    assert w.page.locator("#send-live .print-card").count() == 0
     assert w.page.locator("#send-printer .clear-plate").count() == 0
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
@@ -363,4 +411,76 @@ def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_b
     w.page.wait_for_selector("#pstat-pop:not([hidden])")
     assert "Last print finished" not in w.page.locator("#pstat-pop").inner_text()
     assert "Nothing is printing." in w.page.locator("#pstat-pop").inner_text()
+    assert w.problems == []
+
+
+# ---- Stop print (the contract's "Stopping a print", to be built in PR-11: its shapes built here
+# from its examples, not read)
+
+def printing_status(state="printing", **current):
+    """The user's own print in `state`, as the status gives it with the fields of a print stop."""
+    body = example("printer-printing-yours.json")
+    body["printer"]["state"] = state
+    body["printer"]["current"].update({"print": ID, "stop_offered": state != "sending", "print_stop": None, **current})
+    return body
+
+
+def stop_prints(server):
+    return [json.loads(b) for (m, p, b) in server.bodies if m == "POST" and p == "/api/printer/print-stop"]
+
+
+def printing_with_stop(page, server, width=320, **current):
+    w = sent(page, server, width=width)
+    server.set_printer(printing_status(**current))
+    server.feed_delivery(ID, report(57))
+    w.until("return document.querySelector('#send-live .pc-halt') !== null "
+            "&& !document.querySelector('#send-live .pc-halt').disabled;")
+    return w
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page, printer_server, width):
+    w = printing_with_stop(page, printer_server, width=width)
+    assert card(w).locator(".pc-cancel").count() == 0, "never both"
+    halt = card(w).locator(".pc-halt")
+    assert halt.inner_text() == "Stop print"
+    halt.click()
+    confirm = w.page.locator(".confirm-pop")
+    assert confirm.locator("p").inner_text() == "Stop your print of 8 instances of Gusset Plate? This cannot be undone."
+    confirm.get_by_role("button", name="Keep printing").click()
+    assert stop_prints(printer_server) == []
+    assert card(w).locator(".pc-halt").inner_text() == "Stop print"
+    card(w).locator(".pc-halt").click()
+    w.page.locator(".confirm-pop").get_by_role("button", name="Stop print").click()
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    assert card(w).locator(".pc-halt").is_disabled()
+    assert stop_prints(printer_server) == [{"print": ID}]
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_a_print_stop_that_lapsed_shows_the_relays_sentences_in_amber_and_stop_print_comes_back(page, printer_server):
+    lapsed = {"state": "lapsed", "by": {"name": "Alex Chen", "you": True}, "asked_at": "2026-11-28T18:40:02Z",
+              "error": {"code": "delivery.print_stop_lapsed", "message": "The print could not be stopped from here.",
+                        "remedy": "Stop it at the printer's screen.", "retryable": True, "detail": "lapsed"}}
+    w = printing_with_stop(page, printer_server, print_stop=lapsed)
+    w.until("return document.querySelector('#send-live .msg.warn') !== null;")
+    assert card(w).locator(".msg.warn .what").inner_text() == "The print could not be stopped from here."
+    assert card(w).locator(".msg.warn .todo").inner_text() == "Stop it at the printer's screen."
+    assert card(w).locator(".pc-halt").inner_text() == "Stop print"
+    assert not card(w).locator(".pc-halt").is_disabled()
+    assert w.problems == []
+
+
+def test_another_user_stops_a_print_from_its_card(page, printer_server):
+    body = printing_status(sender={"name": "Sam Rivera", "you": False})
+    printer_server.set_delivery(ID, report(57), slice="another")
+    w = open_send_with(page, printer_server, body)
+    w.until("return document.querySelector('#send-live .pc-halt') !== null;")
+    card(w).locator(".pc-halt").click()
+    confirm = w.page.locator(".confirm-pop")
+    assert confirm.locator("p").inner_text() == "Stop Sam Rivera's print of 8 instances of Gusset Plate? This cannot be undone."
+    confirm.get_by_role("button", name="Stop print").click()
+    w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    assert stop_prints(printer_server) == [{"print": ID}]
     assert w.problems == []
