@@ -1112,7 +1112,8 @@ class TestWaitingForAPerson:
         assert (report['state'], report['stage']) == ('running', 'waiting_for_person')
         assert report['stage_label'] == 'The printer is waiting for someone'
         assert report['printer_fault']['code'] == '0700-8011'
-        assert report['at_the_printer'] == errors.AT_THE_PRINTER
+        # The shop's connector lists print_stop, so the sentence offers Stop print.
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER_WITH_STOP
         assert report['percent'] == 30 and 'error' not in report
         shop.clock.advance(40 * 60)                 # nobody comes for forty minutes
         shop.sync(waiting(shop, job_id, mc_percent=30))
@@ -1130,7 +1131,8 @@ class TestWaitingForAPerson:
         shop.sync(shop.reported(job_id, state='paused', stg_cur=16))
         report = shop.report(job_id)
         assert report['stage'] == 'waiting_for_person'
-        assert report['at_the_printer'] == errors.AT_THE_PRINTER
+        # The shop's connector lists print_stop, so the sentence offers Stop print.
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER_WITH_STOP
         assert 'printer_fault' not in report and 'waiting_label' not in report
 
     def test_a_waiting_stage_under_a_running_main_state_is_a_wait(self, shop):
@@ -1265,11 +1267,12 @@ class TestOnlyThisPrintsFigures:
         fault = {'code': '0500-8061', 'message': PLATE_WORDS, 'kind': 'print_error'}
         assert report['stage'] == 'waiting_for_person'
         assert report['printer_fault'] == fault
-        assert report['at_the_printer'] == errors.AT_THE_PRINTER
+        # The shop's connector lists print_stop, so the sentence offers Stop print.
+        assert report['at_the_printer'] == errors.AT_THE_PRINTER_WITH_STOP
         assert 'expected_s' not in report and report['remaining_min'] == 30
         current = shop.printer()['current']
         assert (current['printer_fault'], current['at_the_printer']) == (
-            fault, errors.AT_THE_PRINTER)
+            fault, errors.AT_THE_PRINTER_WITH_STOP)
         assert 'waiting_label' not in current
         assert shop.printer()['state'] == 'waiting_for_person'
 
@@ -1365,7 +1368,7 @@ class TestOnlyThisPrintsFigures:
             shop.sync(shop.reported(job_id, stg_cur=stage, mc_percent=percent, layer_num=1,
                                     total_layer_num=200))
         record = shop.bench.record(job_id)
-        expected = example('to-be-built/relay-caller/delivery-record-printing.json')
+        expected = example('relay-caller/delivery-record-printing.json')
         marks = ('printer_stages_seen', 'figures_first', 'figures_given')
         assert {key: record[key] for key in marks} == {key: expected[key] for key in marks}
         TestAfterARestart().taken_up(shop, job_id)

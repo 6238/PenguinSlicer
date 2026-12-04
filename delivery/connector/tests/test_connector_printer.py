@@ -1033,6 +1033,63 @@ class TestTheLibraryIsImportedAtTheTop(unittest.TestCase):
         self.assertIn('bambulabs_api', top)
 
 
+class TestTheOneMessageThatStopsAPrint(unittest.TestCase):
+    """T11.2: PrinterLink.stop publishes the one stop message on the library's command topic
+    and says whether it left, never raising. Why this could not be the relay's: the relay
+    cannot reach the printer; it sends "stop this print" as data, and the connector's own
+    reviewed code makes the message."""
+
+    def link(self, connected=True):
+        mqtt = FakeMqtt()
+
+        def factory(ip, access_code, serial):
+            printer = FakeBambuPrinter(ip, access_code, serial)
+            printer.mqtt_client = mqtt
+            printer.connected = connected
+            return printer
+
+        link = pr.PrinterLink('10.0.0.42', '01P00A', '12345678', printer_factory=factory,
+                              clock=FakeClock())
+        link.connect()
+        return link, mqtt._client
+
+    def test_the_library_form_is_exactly_this_payload_on_the_command_topic(self):
+        link, paho = self.link()
+        self.assertIs(link.stop(), True)
+        self.assertEqual(paho.published, [
+            ('device/SERIAL0001/request', '{"print": {"command": "stop"}}', 0)])
+        self.assertEqual(paho.publish_waits, [pr.STOP_PUBLISH_LIMIT_S])
+
+    def test_the_orca_form_adds_param_and_a_sequence_id_at_qos_1(self):
+        self.assertEqual(pr.stop_message('orca', 7), {
+            'print': {'command': 'stop', 'param': '', 'sequence_id': '7'}})
+        self.assertEqual(pr.stop_message('library', 7), {'print': {'command': 'stop'}})
+        self.assertEqual(pr.STOP_FORM, 'library')
+
+    def test_not_connected_returns_false_and_sends_nothing(self):
+        link, paho = self.link(connected=False)
+        self.assertIs(link.stop(), False)
+        self.assertEqual(paho.published, [])
+        self.assertIs(pr.PrinterLink('10.0.0.42', '01P00A', '1').stop(), False)
+
+    def test_a_publish_that_never_completes_returns_false_after_the_limit(self):
+        link, paho = self.link()
+        paho.publish_outcome = 'never'
+        self.assertIs(link.stop(), False)
+        self.assertEqual(paho.publish_waits, [pr.STOP_PUBLISH_LIMIT_S])
+
+    def test_a_publish_that_raises_returns_false(self):
+        link, paho = self.link()
+        paho.publish_outcome = RuntimeError('the client is gone')
+        self.assertIs(link.stop(), False)
+
+    def test_the_job_in_a_name_this_connector_wrote(self):
+        self.assertEqual(pr.job_in_name('part-j8f3a2c1.gcode.3mf'), 'j8f3a2c1')
+        self.assertEqual(pr.job_in_name('part-j8f3a2c1'), 'j8f3a2c1')
+        self.assertIsNone(pr.job_in_name('part-jaded.gcode.3mf'))
+        self.assertIsNone(pr.job_in_name(''))
+
+
 class TestTheConnectorNamesNoMaterial(unittest.TestCase):
     def test_the_connector_names_no_material_plate_or_nozzle(self):
         """Everything the printer needs to know about the filament, the plate and the

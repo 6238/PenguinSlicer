@@ -152,6 +152,20 @@ def suffixed_name(filename, job_id):
     return f"{stem}-{job_id}{ext}"
 
 
+def job_in_name(filename):
+    """The delivery job's id a name this connector wrote carries (`suffixed_name`), in
+    either form the printer reports it, else None."""
+    for ext in _EXTENSIONS + ('',):
+        if filename.endswith(ext):
+            stem = filename[:-len(ext)] if ext else filename
+            _head, dash, tail = stem.rpartition('-')
+            if dash and _JOB_ID_RE.match(tail):
+                return tail
+            if ext:
+                return None
+    return None
+
+
 def strip_job_suffix(filename):
     """Undo suffixed_name for display. A name this connector did not write is left alone.
     The H2S reports the name without its extension (`subtask_name`), and that form is
@@ -457,6 +471,8 @@ class PrinterLink:
         #: to cut it (`printer_report_cut`), and again only after one has fitted.
         self.on_report_cut = None
         self._cut_said = False
+        #: The last `sequence_id` of a stop message in Orca's form.
+        self._sequence = 0
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -836,6 +852,47 @@ class PrinterLink:
         return self._require_printer().start_print(
             remote_name, PLATE_NUMBER, use_ams=False, ams_mapping=[0],
             flow_calibration=True)
+
+    def stop(self):
+        """Send the printer the one message that stops a print (`stop_message`), on the
+        library's command topic through its paho client, and wait up to
+        STOP_PUBLISH_LIMIT_S for it to leave. True when it was published; never raises.
+        Which print it stops is not this method's to decide: the run loop's rule
+        (print_stop.may_stop) is."""
+        try:
+            printer = self._require_printer()
+            if not printer.mqtt_client_connected():
+                return False
+            client = printer.mqtt_client
+            paho = client._client
+            form = stop_message(STOP_FORM, self._next_sequence())
+            info = paho.publish(client.command_topic, json.dumps(form),
+                                qos=1 if STOP_FORM == 'orca' else 0)
+            info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+            return bool(info.is_published())
+        except Exception:
+            return False
+
+    def _next_sequence(self):
+        self._sequence += 1
+        return self._sequence
+
+
+#: Which form of the stop message the connector sends. "library": the printer library's own,
+#: `{"print": {"command": "stop"}}`, believed to stop the H2S (the spec's table "What is not
+#: yet seen from the H2S"). "orca": Orca's, which adds `param` and `sequence_id` and goes at
+#: QoS 1; used only when the log shows the plain form ignored. Changing the form is this
+#: constant and `stop_message`, nothing else.
+STOP_FORM = 'library'
+#: The most seconds the connector waits for the stop message to leave.
+STOP_PUBLISH_LIMIT_S = 5.0
+
+
+def stop_message(form, sequence):
+    """The stop message of each form."""
+    if form == 'orca':
+        return {'print': {'command': 'stop', 'param': '', 'sequence_id': str(sequence)}}
+    return {'print': {'command': 'stop'}}
 
 
 def _carries_main_state(message):

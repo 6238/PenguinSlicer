@@ -14,7 +14,7 @@ import os
 
 import requests
 
-from penguin_delivery_connector import USER_AGENT, abilities
+from penguin_delivery_connector import USER_AGENT, abilities, print_stop
 
 
 class RelayError(Exception):
@@ -288,10 +288,14 @@ class RelayClient:
         # previous secret key. The client does not switch to it: the run loop does, once it
         # has saved it.
         token = payload.get('token')
+        # `print_stop`: a print stop to act on, checked against the contract's form; one of
+        # another shape is dropped (`print_stop_dropped`), never acted on.
+        stop, dropped = print_stop.read(payload.get('print_stop'))
         # `printer_messages`: whether to send the printer's messages; left out is no.
         return {'job': job, 'holds': payload.get('holds') is True,
                 'stopping': payload.get('stopping') is True,
                 'printer_messages': payload.get('printer_messages') is True,
+                'print_stop': stop, 'print_stop_dropped': dropped,
                 'token': token if isinstance(token, str) and token else None}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None):

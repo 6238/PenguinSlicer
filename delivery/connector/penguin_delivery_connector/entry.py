@@ -27,7 +27,7 @@ from penguin_delivery_connector.commands import Commands
 #: Every module of the package, and the printer library, in the order they are imported.
 MODULES = tuple(f'penguin_delivery_connector.{name}' for name in (
     'abilities', 'commands', 'config', 'connection_check', 'entry', 'log_file', 'pairing',
-    'paths', 'print_sighting', 'printer',
+    'paths', 'print_sighting', 'print_stop', 'printer',
     'printer_messages', 'printer_report', 'relay_client', 'run_loop', 'start_record', 'system_check',
     'telemetry', 'telling', '__main__')) + ('penguin_delivery_connector', 'bambulabs_api')
 

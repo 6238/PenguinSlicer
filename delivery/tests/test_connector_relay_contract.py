@@ -30,6 +30,8 @@ EXAMPLES = os.path.join(CONTRACTS, 'examples', 'connector-relay')
 #: The keys of a sync body that only some syncs carry: `hold` on an idle connector's held
 #: sync, `job_progress` while the connector holds a delivery job.
 SOMETIMES = {'hold', 'job_progress'}
+#: The keys a connector sends only once the relay has listed `print_stop`.
+AFTER_ABILITIES = {'watching', 'print_stops_sent'}
 
 
 def example(name):
@@ -80,32 +82,37 @@ def bodies(exchanges, route):
             and e['path'].endswith(route)]
 
 
-#: PR-9's change to the sync body, which the connector makes before the contract's example
-#: of it moves out of "To be built" (T9.5 moves `sync-body-report.json` over `sync-body.json`,
-#: and this and the two pops below go): the printer's report passed on as reported,
-#: `printer_report` and `printer_report_cut`, and the fields the connector no longer reads.
-REPORT_REMOVES = {'waiting_for', 'waiting_label', 'at_the_printer', 'stage', 'stage_label',
-                  'error'}
-
-
 def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
-    expected = {k: v for k, v in example('sync-body.json').items() if k not in REPORT_REMOVES}
+    """The body of a connector of this version, which lists `fault_codes` and `print_stop`
+    (`sync-body-report.json`); `sync-body.json` is the body of the version before."""
+    expected = example('sync-body-report.json')
     syncs = [dict(e['body']) for e in bodies(exchanges, '/sync')]
     assert syncs
     for body in syncs:
         assert isinstance(body.pop('printer_report'), (dict, type(None)))
         assert isinstance(body.pop('printer_report_cut'), bool)
-        assert set(body) - SOMETIMES == set(expected) - SOMETIMES, sorted(body)
+        expected.pop('printer_report', None)
+        expected.pop('printer_report_cut', None)
+        # `watching` and `print_stops_sent` go only to a relay that has listed `print_stop`,
+        # so not in the first sync.
+        assert ('watching' in body) == ('print_stops_sent' in body)
+        if 'watching' in body:
+            assert body['watching'] is None or set(body['watching']) == {'id', 'job'}
+            assert isinstance(body['print_stops_sent'], list)
+        assert set(body) - SOMETIMES - AFTER_ABILITIES == \
+            set(expected) - SOMETIMES - AFTER_ABILITIES, sorted(body)
         assert set(body['printer']) == set(expected['printer'])
         if 'hold' in body:
             assert body['hold'] is True
+    assert any('watching' in body for body in syncs)
     progress = [body['job_progress'] for body in syncs if 'job_progress' in body]
     shown = expected['job_progress']
     assert any(set(p) == set(shown) and p['stage'] == shown['stage'] for p in progress), \
         progress
+    skipped = SOMETIMES | AFTER_ABILITIES
     for body in syncs:
-        same_shape({k: v for k, v in body.items() if k not in SOMETIMES},
-                   {k: v for k, v in expected.items() if k not in SOMETIMES}, 'sync body')
+        same_shape({k: v for k, v in body.items() if k not in skipped},
+                   {k: v for k, v in expected.items() if k not in skipped}, 'sync body')
 
 
 def test_the_sync_answer_the_relay_gives_has_the_examples_keys():

@@ -16,7 +16,6 @@ here has its row, and every row its file.
 
 | File | What it is | Built in |
 |---|---|---|
-| `connector-relay/sync-answer-print-stop.json` | A sync's answer giving the connector a print stop (`print_stop`) | PR-11 |
 | `connector-relay/sync-answer-remove.json` | A sync's answer naming printed files to remove (`remove`) | PR-12 |
 | `connector-relay/job-print-from.json` | A job given to the connector with its filament source (`print_from`) | PR-14 |
 | `connector-relay/ack-printer-file.json` | The acknowledgement that the upload is done, naming the file on the printer (`printer_file`) | PR-12 |
@@ -26,7 +25,6 @@ here has its row, and every row its file.
 | `wizard-front/slice-summary.json` | The page's answer with the sliced file's details, its summary carrying what the plate needs | PR-13 |
 | `wizard-front/slice-events.txt` | A slice job's progress stream, its last report's summary carrying what the plate needs | PR-13 |
 | `relay-caller/delivery-record-print-from.json` | A delivery job's record with its filament source and what the plate needs | PR-14 |
-| `relay-caller/paired-printer-print-stop.json` | A paired-printer record holding a print stop | PR-11 |
 | `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate-nozzle-refused.json` | The same, the nozzle not the plate's, so Send is refused | PR-13, PR-14 |

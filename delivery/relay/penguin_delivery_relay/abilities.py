@@ -12,13 +12,11 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The relay's own abilities, listed on every answer. Each pull request that builds one adds its
 #: name here.
-RELAYS: tuple[str, ...] = ('printer_messages',)
+RELAYS: tuple[str, ...] = ('fault_codes', 'print_stop', 'printer_messages')
 
-#: The abilities the relay hears from a connector: its own, and `print_stop`, which it reads
-#: to give a print stop only to a connector that can act on it. `print_stop` joins RELAYS in
-#: the same change as the connector's list (tests/test_abilities_together.py holds the two
-#: lists equal), which is the connector's half of PR-11.
-HEARD: frozenset[str] = frozenset(RELAYS) | {'print_stop'}
+#: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
+#: print stop only to a connector that can act on it).
+HEARD: frozenset[str] = frozenset(RELAYS)
 
 #: The most characters of the header that are read: a connector's list of every name the
 #: contract fixes is under a hundred, and a longer header is someone else's.

@@ -619,14 +619,16 @@ def printer_says(shop, **fields):
     shop.printer._snapshot = pr.map_status(document, printer=shop.printer._snapshot['printer'])
 
 
-@pytest.mark.parametrize('fault', [
-    {'gcode_state': 'PAUSE', 'stg_cur': 6, 'print_error': 0x07008011},     # filament out
-    {'gcode_state': 'PAUSE', 'stg_cur': 17, 'print_error': 0x0500400E},    # door open
-    {'gcode_state': 'PAUSE', 'stg_cur': 16},                               # paused by hand
-    {'print_error': 0x07008011},                                           # code while running
-    {'hms': [{'attr': 0x07008000, 'code': 0x00020001}]},                   # serious, clears
+@pytest.mark.parametrize('fault, waits', [
+    ({'gcode_state': 'PAUSE', 'stg_cur': 6, 'print_error': 0x07008011}, True),   # filament out
+    ({'gcode_state': 'PAUSE', 'stg_cur': 17, 'print_error': 0x03008042}, True),  # door open
+    ({'gcode_state': 'PAUSE', 'stg_cur': 16}, True),                             # paused by hand
+    # A fault while the printer goes on RUNNING is no wait (the relay's rule: a pause or a
+    # waiting stage only), and its code is not shown while the print goes on.
+    ({'print_error': 0x07008011}, False),                                        # code while running
+    ({'hms': [{'attr': 0x07008000, 'code': 0x00020001}]}, False),                # serious, clears
 ], ids=['filament_out', 'door_open', 'paused_by_hand', 'code_while_running', 'serious_hms'])
-def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fault):
+def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fault, waits):
     """The reviewer's probe H on the whole path: the printer waits for a person, the job
     says so with what to do there, the print resumes and finishes, and the job is done."""
     shop = Shop(tmp_path)
@@ -634,8 +636,13 @@ def test_a_fault_someone_clears_at_the_printer_ends_done_not_failed(tmp_path, fa
     printer_says(shop, **fault)
     shop.drive(30)
     during = shop.report(job_id)
-    assert (during['state'], during['stage']) == ('running', 'waiting_for_person'), during
-    assert during['at_the_printer'] == errors.AT_THE_PRINTER
+    if waits:
+        assert (during['state'], during['stage']) == ('running', 'waiting_for_person'), during
+        # The shop's connector lists print_stop, so the sentence offers Stop print.
+        assert during['at_the_printer'] == errors.AT_THE_PRINTER_WITH_STOP
+    else:
+        assert (during['state'], during['stage']) == ('running', 'printing'), during
+        assert 'at_the_printer' not in during and 'printer_fault' not in during
     assert 'waiting_label' not in during
     printer_says(shop, mc_percent=31)
     shop.drive(30)
@@ -653,7 +660,7 @@ def test_the_filament_wait_names_the_printers_code(tmp_path):
     shop.drive(30)
     report = shop.report(job_id)
     assert report['printer_fault']['code'] == '0700-8011'
-    assert report['at_the_printer'] == errors.AT_THE_PRINTER
+    assert report['at_the_printer'] == errors.AT_THE_PRINTER_WITH_STOP
 
 
 def test_an_error_that_ends_the_print_fails_it_with_the_printers_code(tmp_path):

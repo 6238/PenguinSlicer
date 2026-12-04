@@ -16,10 +16,11 @@ import pytest
 from penguin_delivery_relay import RelaySettings, StoreUnavailable, UnknownDelivery, errors
 from penguin_delivery_relay import records as rec
 
-from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, SAM, Bench, running)
+from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, NO_STOP_AGENT, SAM, Bench,
+                           running)
 
 #: The connector of this version, which can stop a print.
-STOPPING = dict(AGENT, **{'X-PenguinSlicer-Abilities': 'print_stop,printer_messages'})
+STOPPING = dict(AGENT)
 #: Two watches of the connector's: `w` and sixteen hexadecimal digits.
 W1 = 'w' + '1' * 16
 W2 = 'w' + '2' * 16
@@ -372,7 +373,7 @@ def test_nothing_printing_and_already_finished_and_unavailable_are_each_refused_
         409, 'delivery.already_finished',
         'This print has already ended, so there is nothing to cancel, stop or stop following.')
 
-    bench.agent = dict(AGENT)                     # a connector that cannot stop a print
+    bench.agent = dict(NO_STOP_AGENT)             # a connector that cannot stop a print
     job = printing(bench)
     answer = bench.relay.stop_print(SAM, job)
     assert answer.status == 409
@@ -403,7 +404,7 @@ def test_any_user_of_the_group_may_stop_and_another_group_cannot(bench):
 def test_a_connector_without_the_ability_is_given_none_and_none_is_offered(bench):
     job = printing(bench)
     assert bench.relay.stop_print(SAM, job).status == 202      # asked while it could
-    bench.agent = dict(AGENT)          # the connector started again, of the previous version
+    bench.agent = dict(NO_STOP_AGENT)  # the connector started again, of the previous version
     assert 'print_stop' not in going(bench, job)
     shown = current(bench, SAM)
     assert (shown['print'], shown['stop_offered']) == (job, False)
@@ -443,7 +444,7 @@ def test_a_delivery_jobs_report_carries_its_print_stop_and_the_whole_sentence_at
 
 
 def test_without_the_ability_the_sentence_at_the_printer_does_not_name_stop_print(bench):
-    bench.agent = dict(AGENT)
+    bench.agent = dict(NO_STOP_AGENT)
     job = bench.printing()
     sync(bench, dict(running(file_of(job)), state='paused'))
     assert current(bench, ALEX)['at_the_printer'] == errors.AT_THE_PRINTER

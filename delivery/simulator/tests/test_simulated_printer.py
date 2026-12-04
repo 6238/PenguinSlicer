@@ -344,7 +344,9 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
                                       ('running', 'starting')])
         self.assertEqual(stages[-1][0], 'done')
         # Each of the scenario's printer stages and figures reached the page in order.
-        printing = [(r['printer_stage'], r['percent']) for r in reports
+        # A report before the figures are this print's carries none (only this print's
+        # figures), so a percent may be missing in the stages before printing.
+        printing = [(r['printer_stage'], r.get('percent')) for r in reports
                     if r is not None and r['state'] == 'running' and r['stage'] == 'printing'
                     and r.get('printer_stage')]
         # (The first document, heating the bed, is the answer to the start command, read
@@ -539,7 +541,9 @@ class TestIdleWithAStageCodeLeftOrUnknown(SimTestCase):
 
     def test_an_idle_printer_reporting_stage_minus_one_takes_the_print(self):
         before = self.link.snapshot()
-        self.assertEqual((before['state'], before['unrecognised']), (pr.IDLE, "stg_cur '-1'"))
+        # The connector reads the main state alone; the stage goes on to the relay as sent.
+        self.assertEqual((before['state'], before['unrecognised']), (pr.IDLE, None))
+        self.assertEqual(before['printer_report']['stg_cur'], -1)
         (ok, reason), code = self.run_job()
         self.assertEqual((ok, reason, code), (True, None, None))
         self.assertEqual(self.sim.started, [SUFFIXED])

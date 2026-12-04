@@ -52,6 +52,7 @@ from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import config as config_module
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import print_sighting
+from penguin_delivery_connector import print_stop as print_stop_module
 from penguin_delivery_connector import printer as printer_module
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector import telemetry as telemetry_module
@@ -373,6 +374,10 @@ class RunLoop:
         self.telling = telling
         #: What the main loop sees of a print going on the printer (print_sighting.py).
         self.sighting = print_sighting.PrintSighting(telling, clock)
+        #: The print stops this process acted on (print_stop.py), in memory only.
+        self.print_stops = print_stop_module.Acted()
+        #: The last (print stop, why) said held back, so each is said once.
+        self._stop_held_said = None
         #: The commands as this computer takes them, for the lines that name one.
         self.commands = commands
         #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, six seconds,
@@ -865,10 +870,18 @@ class RunLoop:
 
         self.held_executor.submit(held)
 
+    def _relay_can(self, ability):
+        can = getattr(self.relay, 'relay_can', None)
+        return bool(can is not None and can(ability))
+
     def _ask_relay(self, snapshot, progress, hold):
-        """The sync's answer, {job, holds, stopping, printer_messages}. A relay client with
-        only `sync` (a
-        stand-in of the tests) is a relay that does not hold."""
+        """The sync's answer, {job, holds, stopping, printer_messages, print_stop}. A relay
+        client with only `sync` (a stand-in of the tests) is a relay that does not hold.
+        To a relay that lists `print_stop`, the body names the print watched (`watching`)
+        and the print stop sent (`print_stops_sent`)."""
+        if self._relay_can('print_stop'):
+            snapshot = dict(snapshot, watching=self.sighting.watching(),
+                            print_stops_sent=self.print_stops.sent_ids())
         answer = getattr(self.relay, 'sync_answer', None)
         if answer is None:
             return {'job': self.relay.sync(snapshot, progress), 'holds': False,
@@ -926,6 +939,7 @@ class RunLoop:
             self.quiet_until = self.clock() + wait
             self._tell('relay_stopping', f"PenguinSlicer is stopping (a new version of it is "
                        f"starting); syncing again in {wait:.0f}s", wait_s=round(wait, 1))
+        self._on_print_stop(answer)
         job = answer.get('job')
         if job:
             self._maybe_start_job(job)
@@ -936,6 +950,37 @@ class RunLoop:
             self._tell('idle', f"nothing sent to print: waiting for a print from PenguinSlicer "
                        f"(the printer reports {snapshot.get('state')})",
                        printer_state=snapshot.get('state'))
+
+    def _on_print_stop(self, answer):
+        """A print stop the relay gave: the stop message once, only when the rule holds
+        (print_stop.may_stop); otherwise nothing is sent and nothing is said to the relay,
+        which lapses the print stop at its minute."""
+        if answer.get('print_stop_dropped'):
+            self._tell('print_stop_dropped', "PenguinSlicer gave a print stop of a shape this "
+                       "version does not know; it is not acted on")
+        stop = answer.get('print_stop')
+        self.print_stops.last_given = stop['id'] if stop else None
+        if stop is None or stop['id'] in self.print_stops:
+            return
+        watch, whole, fresh, started = self.sighting.state()
+        if not print_stop_module.may_stop(stop, watch, whole, fresh, self.print_stops,
+                                          started):
+            why = print_stop_module.why_held(stop, watch, whole, fresh, started)
+            if self._stop_held_said != (stop['id'], why):
+                self._stop_held_said = (stop['id'], why)
+                self._note('print_stop_held', print_stop=stop['id'], why=why,
+                           delivery=stop['job'])
+            return
+        try:
+            published = self.printer.stop() is True
+        except Exception as e:               # a stand-in's stop may raise; the link's never
+            self._note_error('other', e, delivery=stop['job'])
+            published = False
+        self.print_stops.add(stop['id'], published)
+        self._note('print_stop_sent', print_stop=stop['id'], watch=watch.id,
+                   delivery=stop['job'] or watch.job, published=published)
+        if published:
+            self._say('Stopping the print, as asked in PenguinSlicer.')
 
     def _take_new_token(self, token, sent_token):
         """The relay's secret key was replaced and this connector's token was signed with the
@@ -1797,6 +1842,7 @@ class RunLoop:
                          recorded=self.start_record_path is not None)
         self.hold = hold
         self._first_status_seen = False
+        self.sighting.started(job_id)
         self._note('start_sent', delivery=job_id,
                    after_gate_ms=None if self._gate_yes_at is None
                    else int((hold.sent_at - self._gate_yes_at) * 1000))

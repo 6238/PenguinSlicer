@@ -40,6 +40,9 @@ OLD_KEY = b'o' * 32
 #: of the current version does; a test of a connector lacking them sends its own headers.
 AGENT = {'User-Agent': 'penguincam-printer/1.1.0',
          'X-PenguinSlicer-Abilities': ','.join(sorted(RELAYS))}
+#: A connector of the version before the print stop: every ability but `print_stop`.
+NO_STOP_AGENT = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
+    sorted(name for name in RELAYS if name != 'print_stop'))})
 #: 2026-11-28T18:12:30Z, the moment of the examples' send.
 START = datetime(2026, 11, 28, 18, 12, 30, tzinfo=timezone.utc).timestamp()
 
@@ -51,48 +54,6 @@ IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
-
-
-#: The fields of a progress report and of `current` that PR-9 removes
-#: (contracts/wizard-front-server.md, "To be built").
-_PR9_GONE = ('waiting_for', 'waiting_label', 'printer_error', 'printer_error_meaning',
-             'failure_details')
-
-
-def as_of_pr11(value):
-    """An as-built example of the page's answers with the fields PR-9 to PR-11 change, as
-    the contract's "To be built" fixes them: a progress report that follows the print carries
-    `printer_stages_seen` (and `printer_fault` in place of `failure_details`), `current`
-    carries `printer_stages_seen` and `printer_fault`, and the wait's labels are gone (PR-9);
-    a final progress report always carries `printer_fault`, and `last_print` carries
-    `stopped_by` and `printer_fault` (PR-10); `current` carries `print`, `stop_offered` and
-    `print_stop` (PR-11). Until the contracts' examples follow (T9.5, T10.3, T11.5), the
-    shape tests hold the relay to this."""
-    if isinstance(value, list):
-        return [as_of_pr11(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-    value = {key: as_of_pr11(item) for key, item in value.items()}
-    if 'failure_details' in value:
-        value['printer_fault'] = {'code': '0300-4002', 'message': None, 'kind': 'print_error'}
-    if 'from_penguinslicer' in value:                       # `current`
-        value.setdefault('printer_stages_seen', [])
-        value.setdefault('printer_fault', None)
-        value.setdefault('print', value.get('delivery'))
-        value.setdefault('stop_offered', False)
-        value.setdefault('print_stop', None)
-    elif 'job' in value and 'sequence' in value:            # a progress report
-        if 'printer_stage' in value or value.get('stage') in ('printing',
-                                                              'waiting_for_person'):
-            value.setdefault('printer_stages_seen', [])
-        if value.get('state') in ('done', 'failed', 'cancelled'):
-            value.setdefault('printer_fault', None)
-    elif 'ended' in value and 'delivery' in value and 'sender' in value:    # `last_print`
-        value.setdefault('stopped_by', None)
-        value.setdefault('printer_fault', None)
-    for key in _PR9_GONE:
-        value.pop(key, None)
-    return value
 
 
 def running(file, percent=38, *, layer=76, layers=200, remaining=33, stage='printing'):

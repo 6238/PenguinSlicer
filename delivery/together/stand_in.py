@@ -22,6 +22,9 @@ class StandInPrinter:
         self.received = {}                  # remote name -> bytes
         self.started = []
         self.deleted = []
+        #: The stop messages it was sent, and whether it obeys the next.
+        self.stops = 0
+        self.stop_obeyed = True
         self._snapshot = self._idle()
 
     @staticmethod
@@ -75,6 +78,22 @@ class StandInPrinter:
                                   layers=1, stage_code=0, stage='printing',
                                   stage_label='Printing')
         self._change(f'printing {remote_name}')
+        return True
+
+    def stop(self):
+        """PrinterLink.stop: the stop message published. A print going or paused ends as the
+        H2S is believed to end a stopped print: failed, with a cancelling code
+        (0x0300400C). `stop_obeyed` False plays a printer that ignores it."""
+        with self._lock:
+            self.stops += 1
+            obeyed = self.stop_obeyed
+            if obeyed and self._snapshot['state'] in ('running', 'paused'):
+                self._snapshot = dict(self._snapshot, state='error',
+                                      error='PRINT_ERROR_0300400C')
+            else:
+                obeyed = False
+        if obeyed:
+            self._change('stopped')
         return True
 
     def finish(self):

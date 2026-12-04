@@ -108,6 +108,8 @@ EVENTS = {
                                  ('delivery', 'after_ms', 'printer_state', 'shows_print',
                                   'stage_code')),
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
+    'print_stop_sent': ('info', False, ('print_stop', 'watch', 'delivery', 'published')),
+    'print_stop_held': ('info', False, ('print_stop', 'why', 'delivery')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }

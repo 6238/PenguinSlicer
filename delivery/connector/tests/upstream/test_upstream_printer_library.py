@@ -171,6 +171,38 @@ def test_pushall_and_the_paho_client_disconnect_exist():
     assert callable(printer.mqtt_client._client.disconnect)
 
 
+class _Published:
+    def wait_for_publish(self, timeout=None):
+        pass
+
+    def is_published(self):
+        return True
+
+
+def test_the_librarys_stop_print_sends_exactly_this_payload():
+    """PROTECTS: PrinterLink.stop's library form is the library's own stop message,
+    `{"print": {"command": "stop"}}`, on its command topic; if the library's changes, so must
+    `stop_message`."""
+    printer = make_printer()
+    paho = printer.mqtt_client._client
+    sent = []
+    paho.is_connected = lambda: True
+    paho.publish = lambda topic, payload=None, *args, **kwargs: (sent.append((topic, payload))
+                                                                 or _Published())
+    printer.mqtt_client.stop_print()
+    assert len(sent) == 1
+    assert sent[0][0] == printer.mqtt_client.command_topic
+    assert json.loads(sent[0][1]) == pr.stop_message('library', 1)
+
+
+def test_command_topic_is_where_the_connector_publishes():
+    """PROTECTS: PrinterLink.stop publishes on `mqtt_client.command_topic` through the paho
+    client `mqtt_client._client`, the topic every command of the library goes to."""
+    printer = make_printer()
+    assert printer.mqtt_client.command_topic == 'device/SERIAL0001/request'
+    assert callable(printer.mqtt_client._client.publish)
+
+
 def test_the_ftps_client_has_the_unwrap_option_and_uses_it_in_storbinary():
     """PROTECTS: PrinterLink sets ftp_client.ftps.unwrap = True so the upload's data
     connection is closed with a TLS shutdown (TLS 1.3 otherwise loses the file's end)."""

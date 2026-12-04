@@ -175,6 +175,12 @@ EVENTS = {
                                      printer_state=TEXT, shows_print=BOOL,
                                      stage_code=NUMBER),
     'job_ended': _row('info', False, delivery=DELIVERY, ok=BOOL, code=TEXT, stage=TEXT),
+    'print_stop_sent': _row('info', False, print_stop=TEXT, watch=TEXT, delivery=DELIVERY,
+                            published=BOOL),
+    'print_stop_held': _row('info', False, print_stop=TEXT,
+                            why=frozenset({'not_known', 'no_print', 'another_watch',
+                                           'not_started_here'}),
+                            delivery=DELIVERY),
     'error': _row('error', True, doing=DOINGS, kind=TEXT, message=TEXT, where=TEXT,
                   trace=TRACE, delivery=DELIVERY),
     # A line of the connector's log file with no event of its own: its kind, and the line's

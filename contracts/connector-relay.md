@@ -42,7 +42,7 @@ is a contract like any other, and a change to it follows the rules of
   uses a new thing only when the other side has listed its name, read afresh from each
   request or answer, which replaces the last. The names are `printer_messages`,
   `fault_codes`, `filament_sources`, `print_stop` and `remove_files`; as built, each side
-  lists `fault_codes` and `printer_messages` (the others are
+  lists `fault_codes`, `print_stop` and `printer_messages` (the others are
   [to be built](#to-be-built-printer-delivery-after-the-first-prints)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
   connector out of date in the printer object while the relay lists a name the connector
@@ -133,6 +133,8 @@ keys beside it that only some syncs carry ([example](examples/connector-relay/sy
 | `job_progress` | While the connector holds a delivery job: `{"id", "stage", ...}`, below |
 | `hold` | `true` when an idle connector asks the relay to hold the sync until a delivery job arrives (the held wait); left out otherwise |
 | `printer_report`, `printer_report_cut` | Sent by a connector that lists `fault_codes`: the printer's `print` object as the connector has merged it from the printer's messages (objects merged key by key at every depth, lists replaced whole), at most 49,152 bytes serialised; when larger, only the keys of the keep list below, with `printer_report_cut` `true`; `printer_report_cut` is `false` when the report is whole ([example](examples/connector-relay/sync-body-report.json)) |
+| `watching` | Sent by a connector that lists `print_stop` once the relay has listed it: the print the connector is watching, `{"id": "w" and 16 hexadecimal digits, "job": <the delivery job's id when the print's name carries it> or null}`, or `null` when no print is going or waiting or what the connector knows is not whole and fresh. A new id for each unbroken watch, so the same file printed again is another watch |
+| `print_stops_sent` | Sent with `watching`: the id of the print stop the relay gave in its last answer, when the connector sent the printer its stop message for it; else `[]`. The connector names it at every sync in which the relay still gives that print stop; the relay reads the first 20 ids and takes a repeated id as the same fact |
 
 **The printer's report.** A connector that lists `fault_codes` takes `state` from the
 printer's main state alone, every state of it: no fault moves it. It leaves out
@@ -170,6 +172,7 @@ a form they do not know is read as not known.
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
 | `printer_messages` | Whether the connector is to send the printer's messages in its telemetry: `true` or `false`; left out means `false`. Given only to a connector whose sync lists the ability `printer_messages` |
+| `print_stop` | A print stop ([example](examples/connector-relay/sync-answer-print-stop.json)): `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}`; given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped, and only to a connector that lists `print_stop`; left out otherwise. The connector sends the printer its stop message at most once for each print stop, only while what it knows of the printer is whole and fresh and it watches a print, and only when the print stop names that watch, or names no watch and the connector's own process started its delivery job under that watch; a print stop of another shape is dropped |
 | `token` | Only for a connector whose token was signed with the relay's previous secret key, or whose token names no pairing (one issued before tokens did): a new token, signed with the current key, which the connector saves and uses from then on |
 
 **The job:**
@@ -421,9 +424,7 @@ examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| The other abilities | The names `filament_sources`, `print_stop` and `remove_files` of [abilities](#every-request), each added to both sides' lists by the pull request that builds what it names | `print_stop` PR-11, `remove_files` PR-12, `filament_sources` PR-14 |
-| The print the connector is watching | Sync body `watching`: `{"id": "w" and 16 hexadecimal digits, "job": <the delivery job's id when the print's name carries it> or null}`, or null when no print is going or waiting or what the connector knows is not whole and fresh. A new id for each unbroken watch | PR-11 |
-| A print stop, to the connector | Sync answer `print_stop`: `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}` ([example](examples/to-be-built/connector-relay/sync-answer-print-stop.json)); given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped. Given only to a connector that lists `print_stop`. The connector lists the id of a print stop it sent in the sync body's `print_stops_sent` at every sync in which the relay still gives that print stop; the relay takes a repeated id as the same fact | PR-11 |
+| The other abilities | The names `filament_sources` and `remove_files` of [abilities](#every-request), each added to both sides' lists by the pull request that builds what it names | `remove_files` PR-12, `filament_sources` PR-14 |
 | The name a file has on the printer | The acknowledgement that the upload is done gains `printer_file` ([example](examples/to-be-built/connector-relay/ack-printer-file.json)): the name the connector wrote on the printer (`<safe name>-j<8 hex>.gcode.3mf`, no folder). The relay keeps it in the delivery job's record and holds no copy of the rule that makes it | PR-12 |
 | Files to remove | Sync answer `remove` ([example](examples/to-be-built/connector-relay/sync-answer-remove.json)): at most 20 names, each a `printer_file` the relay was given; given only to a connector that lists `remove_files`. The connector still checks that each is of the form it writes. Sync body `removed`: the names removed or found not on the printer | PR-12 |
 | The filament source of a job | The job's `print_from` ([example](examples/to-be-built/connector-relay/job-print-from.json)): `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`; left out means the external spool. Given only to a connector that lists `filament_sources`. The places a start can name are in `filament-source-places.json`; any other is refused before the upload, by the relay at the send and by the connector, which acknowledges it with `delivery.filament_source_unnamable`. The acknowledgement codes `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` | PR-14 |
@@ -444,7 +445,6 @@ exactly the keys its row lists, at its top and at each key path whose keys the r
 
 | Example | Keys |
 |---|---|
-| `connector-relay/sync-answer-print-stop.json` | `job`, `holds`, `stopping`, `printer_messages`, `print_stop`, `print_stop.id`, `print_stop.watch`, `print_stop.job` |
 | `connector-relay/sync-answer-remove.json` | `job`, `holds`, `stopping`, `printer_messages`, `remove` |
 | `connector-relay/job-print-from.json` | `id`, `download_path`, `filename`, `created_at`, `size`, `sha256`, `cancel`, `start_granted`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot` |
 | `connector-relay/ack-printer-file.json` | `ok`, `error`, `code`, `detail`, `printer_file` |
