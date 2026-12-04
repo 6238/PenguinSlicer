@@ -244,7 +244,7 @@ seen over the real processes but by hand:
   starts (otherwise the printer is unpaired, 1.1): the card keeps its last figures and goes on.
 - **The connector's own screen and its status command**:
   `uv run --directory delivery python -m penguin_delivery_connector status --home /var/tmp/penguin-connector`
-  says what the connector sees and shows its connector id, on the line "this program's id". Not
+  says what the connector sees and shows its connector id, on the line "the printer connector's id". Not
   joined: printer delivery's own suite holds the status command.
 
 One case is worth a look before the session at the H2S: in one walk after the review of
