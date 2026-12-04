@@ -619,3 +619,16 @@ code. The session's own text ("What the session needs beyond `record`", "To be b
 the guide are left to T3.15. The scenarios' README now says a real sequence comes from the
 printer messages in the front server's log folder. The other way, leaving every document
 to T3.15, keeps the details file false of the code between the two commits.
+
+**T3.9 (PR-3): the log file is in `logs/` in the connector's home, and a write that fails
+closes the handle.** `ConnectorHome.log_dir` is `<home>/logs`, beside the settings and the
+downloads, so the five files stay together and apart from the settings. A write that fails
+is counted and the handle closed, so the next line opens the file afresh rather than
+trusting a broken handle; the other way, keeping the handle, could fail every line after a
+disk that filled once. A line holding line breaks is written as one line. `_run` builds the
+`LogFile` and wraps its `log` so every line `RunLoop`, `PrinterLink` and `PrinterWatch` say
+goes to the screen as before and to the file; the file is closed when `run` ends. A test
+that runs `cmd_run` without a `wall` now reads the wall clock (the log stamps its first
+line), so `test_run_with_settings_that_hold_no_address_says_so_in_plain_words` is given
+its fake clock as `wall`. A short paragraph "The log file" is added to
+`delivery/README-details.md` beside the home's contents; the guide's text is T3.15's.

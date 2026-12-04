@@ -500,6 +500,16 @@ collected; [Pairing](#pairing)), `downloads/`, `running` (whether the last
 run stopped on purpose, for [connector telemetry](#connector-telemetry)) and, while a start
 command's outcome is not yet known, `start.json` (see [How a start is decided](#how-a-start-is-decided)).
 
+**The log file.** `run`, and only `run`, writes each line it shows on the screen to
+`logs/connector.log` in the home as well, as `YYYY-MM-DD HH:MM:SS <line>` in that computer's
+time (`connector/penguin_delivery_connector/log_file.py`, `LogFile`). It is five files of
+2 MB, `connector.log` and `connector.log.1` to `.4`, the oldest removed as a new one begins.
+A failure to write or to rotate is counted and never stops the connector. The file is closed
+before each rotation, since on Windows an open file cannot be renamed; after a rotation that
+failed, lines are written until the file is twice its size, then dropped and counted until a
+rotation succeeds. Printer messages are never written to it. `pair` and `status` write no
+log file (`connector/tests/test_connector_log_file.py`).
+
 The connector is started by hand. Not in this version: running it as a service or at
 start-up, and protection of the stored token and access code by the operating system.
 

@@ -31,6 +31,7 @@ from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
+from penguin_delivery_connector.log_file import LogFile
 from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
@@ -59,6 +60,7 @@ def resolve_paths(args):
     args.start_record = beside.start_record
     args.pairing_code = beside.pairing_code
     args.running = beside.running
+    args.log_dir = beside.log_dir
     return args
 
 
@@ -394,10 +396,23 @@ def _make_telemetry(config, relay, args, *, clock, wall, boot, download_dir):
 
 
 def _run(args, *, out, download_dir, clock, sleep, wall, boot):
+    resolve_paths(args)
+    # The record on this computer of what happened, each line with its date and time
+    # (log_file.py); the screen keeps its lines as they are.
+    log_file = LogFile(args.log_dir, wall)
+
     def log(*parts):
         print(*parts, file=out, flush=True)
+        log_file.write(' '.join(str(part) for part in parts))
 
-    resolve_paths(args)
+    try:
+        return _run_logged(args, log=log, download_dir=download_dir, clock=clock,
+                           sleep=sleep, wall=wall, boot=boot)
+    finally:
+        log_file.close()
+
+
+def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
     download_dir = download_dir or args.download_dir
     try:
         config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
