@@ -198,7 +198,7 @@ class _Delivery:
     record: dict
     marker: Optional[str]
     notified: int = 0
-    stopped_by_sender: bool = False
+    stopped_following_asked: bool = False
     ended_logged: bool = False
     #: Whether its last report was stale ("No news from the printer since …"): each change
     #: writes a line of its own, `delivery_quiet` or `delivery_heard_again`.
@@ -949,7 +949,7 @@ class Relay:
             return 'cancelled'
         error = (facts['report'] or {}).get('error') or {}
         if error.get('code') == 'delivery.outcome_unknown':
-            return 'stopped_following' if delivery.stopped_by_sender else 'given_up'
+            return 'stopped_following' if delivery.stopped_following_asked else 'given_up'
         return 'failed'
 
     def _write_moments(self, delivery, facts):
@@ -1083,15 +1083,16 @@ class Relay:
                  user_key=asker.user_key, user_name=asker.user_name, **fields)
         return Answer(status, report)
 
-    def _own(self, asker, delivery_id):
-        """The asker's own delivery job of the current group, or UnknownDelivery."""
+    def _of_askers_group(self, asker, delivery_id):
+        """A delivery job of the asker's current group, whoever sent it, or UnknownDelivery:
+        a delivery job is its group's, and there are no permissions inside a group. Another
+        group's is answered as one not known."""
         group = self._group(asker.group)
         with self._lock:
             delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
                 else None
             known = delivery is not None and delivery.id in group.deliveries
-        if (not known or delivery.group != asker.group
-                or delivery.sender_key != asker.user_key):
+        if not known or delivery.group != asker.group:
             # The id as the page sent it, cut as the front server cuts it: whatever a page
             # sends, the line stays short.
             self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
@@ -1273,9 +1274,9 @@ class Relay:
             'from_penguinslicer': True,
             'sender': {'name': record['sender'].get('name'), 'you': you},
             'description': record.get('description'),
-            'delivery': delivery.id if you else None,
+            'delivery': delivery.id,
             'sent_at': record['sent_at'],
-            'percent': self._figure(report.get('percent')),
+            'percent':self._figure(report.get('percent')),
             'sent_percent': self._sent_percent(report),
             'layer': self._figure(report.get('layer')),
             'total_layers': self._figure(report.get('total_layers')),
@@ -1369,9 +1370,9 @@ class Relay:
         return {
             'sender': {'name': record['sender'].get('name'), 'you': you},
             'description': record.get('description'),
-            'delivery': delivery.id if you else None,
+            'delivery': delivery.id,
             'sent_at': record['sent_at'],
-            'ended_at': record['ended_at'],
+            'ended_at':record['ended_at'],
             'ended': record['ended'],
             'error': final.get('error') if record['ended'] not in ('done', 'cancelled')
             else None,
@@ -1697,7 +1698,7 @@ class Relay:
                                  f'{self.settings.progress_per_minute} requests for delivery '
                                  f'job {delivery_id} from this user in the last minute, the '
                                  'limit')
-        delivery = self._own(asker, delivery_id)
+        delivery = self._of_askers_group(asker, delivery_id)
         report = self._report(delivery)
         self.log('delivery', status=200, group=asker.group, user_key=asker.user_key,
                  delivery=delivery.id, state=report['state'], stage=report['stage'])
@@ -1708,7 +1709,7 @@ class Relay:
         limited = self._changes_limited('cancel', asker)
         if limited is not None:
             return limited
-        delivery = self._own(asker, delivery_id)
+        delivery = self._of_askers_group(asker, delivery_id)
         answer = self._cancel_answer(asker, delivery, None)
         if answer is not None:
             return answer
@@ -1781,14 +1782,14 @@ class Relay:
         limited = self._changes_limited('stop_following', asker)
         if limited is not None:
             return limited
-        delivery = self._own(asker, delivery_id)
+        delivery = self._of_askers_group(asker, delivery_id)
         if delivery.ended is not None:
             return self._stop_following_ended(asker, delivery)
-        stopped_before = delivery.stopped_by_sender     # a repeat after a failed write
-        delivery.stopped_by_sender = True
+        stopped_before = delivery.stopped_following_asked     # a repeat after a failed write
+        delivery.stopped_following_asked = True
         outcome = self.engine.stop_following(delivery.printer, delivery.id)
         if outcome != 'stopped' and not (outcome == 'final' and stopped_before):
-            delivery.stopped_by_sender = False
+            delivery.stopped_following_asked = False
         # The end is written before the stop-following is answered; a store that does not
         # take it raises, and the page's repeat finds the delivery job ended in memory and
         # writes it then.
@@ -1839,7 +1840,7 @@ class Relay:
         return Answer(200, body)
 
     def subscribe(self, asker, delivery_id, listener):
-        delivery = self._own(asker, delivery_id)
+        delivery = self._of_askers_group(asker, delivery_id)
         subscription = Subscription(self, delivery.id, listener)
         first = self._report(delivery)
         subscription.first = first

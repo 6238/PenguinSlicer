@@ -642,19 +642,68 @@ def test_a_done_report_carries_sliced_file_kept_and_is_the_examples_shape(bench)
                                             bench.clock.now())
 
 
-@pytest.mark.parametrize('asker', [SAM, ALEX_ELSEWHERE])
-def test_a_delivery_job_of_another_user_or_group_is_unknown_as_one_not_known(bench, asker):
+def test_another_groups_delivery_job_is_unknown_as_one_not_known(bench):
     bench.paired()
     job = bench.send()
     for call in ('delivery', 'cancel', 'stop_following'):
         with pytest.raises(UnknownDelivery):
-            getattr(bench.relay, call)(asker, job)
+            getattr(bench.relay, call)(ALEX_ELSEWHERE, job)
         with pytest.raises(UnknownDelivery):
-            getattr(bench.relay, call)(ALEX, 'j00000000')
+            getattr(bench.relay, call)(SAM, 'j00000000')
     with pytest.raises(UnknownDelivery):
-        bench.relay.subscribe(asker, job, lambda report: None)
+        bench.relay.subscribe(ALEX_ELSEWHERE, job, lambda report: None)
     with pytest.raises(UnknownDelivery):
-        bench.relay.subscribe(ALEX, 'not an id', lambda report: None)
+        bench.relay.subscribe(SAM, 'not an id', lambda report: None)
+    assert bench.record(job)['cancel_asked_at'] is None
+
+
+def test_any_user_of_the_group_reads_follows_cancels_and_stops_following_a_delivery_job(
+        bench):
+    # A delivery job is its group's: there are no permissions inside a group.
+    bench.paired()
+    # Another user's cancel of a delivery job not yet collected cancels it.
+    first = bench.send()
+    assert bench.relay.cancel(SAM, first).status == 200
+    assert bench.record(first)['ended'] == 'cancelled'
+    job = bench.printing(sliced=sliced_file('8d41e7a0'))
+    assert bench.relay.delivery(SAM, job).body['progress']['job'] == job
+    heard = []
+    subscription = bench.relay.subscribe(SAM, job, heard.append)
+    assert subscription.first['job'] == job
+    current = bench.relay.printer(SAM).body['printer']['current']
+    assert (current['delivery'], current['sender']) == (job, {'name': 'Alex Chen',
+                                                              'you': False})
+    answer = bench.relay.cancel(SAM, job)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.cancel_too_late')
+    bench.clock.advance(41)                       # stale, past the gate
+    assert bench.relay.stop_following(SAM, job).status == 200
+    assert bench.record(job)['ended'] == 'stopped_following'
+    assert heard and heard[-1]['state'] == 'failed'
+    last = bench.relay.printer(SAM).body['printer']['last_print']
+    assert (last['delivery'], last['sender']['you']) == (job, False)
+
+
+@pytest.mark.parametrize('call', ['cancel', 'stop_following'])
+def test_another_users_cancel_or_stop_following_on_a_failing_store_raises_and_changes_nothing(
+        bench, call):
+    bench.paired()
+    job = bench.send() if call == 'cancel' else bench.printing()
+    bench.clock.advance(41)
+    bench.store.fail_writes = True
+    with pytest.raises(StoreUnavailable):
+        getattr(bench.relay, call)(SAM, job)
+    bench.store.fail_writes = False
+    record = bench.record(job)
+    assert (record['cancel_asked_at'], record['ended']) == (None, None)
+
+
+def test_mine_is_still_the_users_own(bench):
+    bench.paired()
+    job = bench.printing()
+    assert bench.relay.mine(SAM).body == {'live': None, 'last_print': None}
+    bench.finish(job)
+    assert bench.relay.mine(SAM).body == {'live': None, 'last_print': None}
+    assert bench.relay.mine(ALEX).body['last_print']['id'] == job
 
 
 def test_reports_past_120_a_minute_are_the_example(bench):
@@ -814,10 +863,10 @@ def test_the_users_own_print_after_another_users_finished_one(bench):
     same_shape(printer, expected)
     assert printer['current']['sender'] == {'name': 'Alex Chen', 'you': True}
     assert printer['last_print']['sender'] == {'name': 'Sam Rivera', 'you': False}
-    assert printer['last_print']['delivery'] is None
+    assert printer['last_print']['delivery'] == sams
     assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (134, 134)
     seen_by_sam = bench.relay.printer(SAM).body['printer']
-    assert seen_by_sam['current']['delivery'] is None
+    assert seen_by_sam['current']['delivery'] == printer['current']['delivery']
     assert seen_by_sam['current']['sender']['you'] is False
     assert seen_by_sam['last_print']['delivery'] == sams
 
@@ -834,7 +883,7 @@ def test_a_free_printer_after_another_users_finished_print_is_the_example(bench)
     printer = answer.body['printer']
     assert printer['state'] == 'free' and printer['current'] is None
     assert printer['last_print']['sender'] == expected['printer']['last_print']['sender']
-    assert printer['last_print']['delivery'] is None
+    assert printer['last_print']['delivery'] == sams
     assert printer['last_print']['description'] == '4 instances of L Bracket'
     assert (printer['last_print']['ended'], printer['last_print']['error']) == ('done', None)
     assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (134, 134)

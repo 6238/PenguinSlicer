@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from penguin_delivery_relay import Asker, FolderStore, UnknownDelivery
+from penguin_delivery_relay import Asker, FolderStore
 
 from service_fakes import ALEX, GROUP, IDLE, SAM, Bench, running
 
@@ -124,14 +124,14 @@ def test_a_last_print_belongs_to_the_pairing_it_was_sent_under(bench):
     assert bench.relay.mine(ALEX).body['last_print']['id'] == second
 
 
-def test_stop_following_from_another_user_of_the_group_is_unknown(bench):
+def test_stop_following_from_another_user_of_the_group_is_answered_as_the_senders(bench):
     bench.paired()
     job = bench.printing()
     bench.clock.advance(41)                       # stale, past the gate
-    with pytest.raises(UnknownDelivery):
-        bench.relay.stop_following(SAM, job)
-    assert bench.record(job)['ended'] is None
-    assert bench.relay.stop_following(ALEX, job).status == 200
+    answer = bench.relay.stop_following(SAM, job)
+    assert answer.status == 200
+    assert bench.record(job)['ended'] == 'stopped_following'
+    assert bench.relay.stop_following(ALEX, job) == answer
 
 
 def test_a_fresh_report_within_the_day_starts_the_day_again(bench):
@@ -169,5 +169,6 @@ def test_the_users_own_work_is_found_by_user_key_never_by_name(bench):
     job = bench.printing()
     assert bench.relay.mine(ALEX).body['live']['id'] == job
     assert bench.relay.mine(twin).body == {'live': None, 'last_print': None}
-    with pytest.raises(UnknownDelivery):
-        bench.relay.delivery(twin, job)
+    # Following is the group's (PR-10); whose print it is, is still told by user key.
+    current = bench.relay.printer(twin).body['printer']['current']
+    assert current['sender'] == {'name': ALEX.user_name, 'you': False}
