@@ -8,7 +8,7 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import telemetry as tm
-from service_fakes import AGENT, CONNECTOR, GROUP, OTHER_GROUP, Bench
+from service_fakes import AGENT, ALEX, CONNECTOR, GROUP, OTHER_GROUP, Bench
 
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'telemetry')
 PLATFORM = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
@@ -323,9 +323,16 @@ def test_plain_http_is_refused_outside_development(bench):
 
 
 def test_an_outdated_connector_is_not_refused_its_telemetry():
-    bench = Bench(settings=RelaySettings(dev=True, oldest_connector_version='9.0.0'))
-    answer = post(bench, body([report(1)]))
+    """A connector that names an old version and lists no ability, with its token or without."""
+    bench = Bench().paired()
+    old = {'User-Agent': 'penguinslicer-connector/0.0.1'}
+    answer = bench.client.post('/printer/connector/telemetry', json=body([report(1)]),
+                               headers=dict(old, Authorization=f'Bearer {bench.token}'))
     assert answer.status_code == 200 and len(lines(bench)) == 1
+    assert bench.relay.printer(ALEX).body['printer']['connector']['outdated'] is True
+    answer = bench.client.post('/printer/connector/telemetry', json=body([report(2)]),
+                               headers=old)
+    assert answer.status_code == 200 and len(lines(bench)) == 2
 
 
 def test_a_token_naming_another_connector_is_refused_401(bench):

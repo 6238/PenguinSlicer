@@ -491,3 +491,31 @@ sentences and which PR-3 marks superseded and PR-15 rewrites (T15.1); and
 [the guide to it](../../phase-2-feedback-review-guide.md), records of a review that quote what
 the page said then. The other way, rewording the walk here, would edit a document two later
 pull requests already own.
+
+**T3.1 (PR-3): a name "the relay does not know" is a name not in `abilities.RELAYS`, and the
+connector's list is kept where the relay already keeps what it heard.** `abilities.parse` keeps
+only the names the relay itself lists, so a connector that lists `fault_codes` before the relay
+builds it is read as not listing it, and `connector_can` can only say yes to a name both sides
+have. The list lives in `_Heard`, in memory for each (group, connector), and each request heard
+replaces it, so a connector put back to an older one is out of date at its next request. It is
+read on every route that names a connector: the gate's four, telemetry with a token that
+verifies, and the offer that collects the token; an offer that collects nothing and the fetch of
+a sliced file name no paired connector, so nothing is kept from them. `connector_can` takes a
+connector id alone, as the interface fixes it; should this process have heard one id under two
+groups (an unpairing and a pairing elsewhere), its latest request counts. The other way, every
+one of the contract's five names parsed from the start, would let a relay act on an ability it
+has no code for.
+
+**T3.1 (PR-3): two test files outside the task's list were changed so that the fast suite stays
+green.** `delivery/relay/tests/service_fakes.py`'s `AGENT`, which every bench request carries,
+now lists the relay's abilities, since the bench stands for a connector of the current version
+and the contract examples it is held to show `outdated: false`; a test of a connector lacking an
+ability sends its own headers. And `delivery/tests/test_versions_together.py`, in the fast suite,
+read `RelaySettings().current_connector_version` at import and tested the oldest-version
+refusal: its two refusal tests are removed here (T3.3 would remove them) and its remaining test
+sends the abilities header for the current connector until T3.2 makes the connector send it.
+T3.3 still renames the file and writes its tests. The other way, leaving them for T3.3, would
+commit a fast suite that cannot collect. The documents that describe the refusal (printer
+delivery's details "Stopping" and its settings, and the `403 outdated` row of
+[the connector and the relay](../../../contracts/connector-relay.md)) are left for T3.3 and
+T3.15, which own them.

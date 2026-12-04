@@ -20,7 +20,9 @@ on working, with the connector id and the group in the token in place of the pai
 
 Every answer is JSON but the file; an exception that escapes is the relay's own `500`
 with an error report. A store that fails is `503 {"error": "store unavailable"}`, which the
-connector tries again after its wait.
+connector tries again after its wait. Every answer lists the relay's abilities in the header
+`X-PenguinSlicer-Abilities` (abilities.py), and every request's header is read as the
+connector's own; no connector is refused for its version or its abilities.
 """
 
 import math
@@ -28,13 +30,14 @@ import math
 from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from . import abilities
 from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
                      report_for_code)
 from .limits import Limit
 from .relay import bounded_snapshot
-from .service import parse_version, trace_text, version_from_agent
+from .service import trace_text, version_from_agent
 
 #: The largest request body the relay reads (as built).
 MAX_REQUEST_BYTES = 64 * 1024
@@ -69,23 +72,15 @@ def make_connector_app(relay):
         relay.log('connector_request', route=route, status=status, connector_version=version(),
                   **fields)
 
-    def padded(text):
-        parts = parse_version(text)
-        return None if parts is None else parts + (0,) * (4 - len(parts))
+    def theirs():
+        """The abilities the connector lists in this request (none without the header)."""
+        return abilities.parse(request.headers.get(abilities.HEADER))
 
-    oldest = padded(settings.oldest_connector_version)
-
-    def outdated_refused(route, **fields):
-        """A connector below `oldest_connector_version` is refused on every route with a token
-        and on the offer; one whose version cannot be read is not (a proxy may rewrite the
-        User-Agent). The fetch is not checked: its address is its whole authority, and a
-        connector refused at the sync is handed no delivery job to fetch."""
-        own = padded(version())
-        if oldest is None or own is None or own >= oldest:
-            return None
-        line(route, 403, code='outdated', **fields)
-        return jsonify({'error': 'outdated', 'version': version(),
-                        'oldest': settings.oldest_connector_version}), 403
+    @app.after_request
+    def ours(response):
+        """Every answer, a refusal or the sliced file alike, lists the relay's abilities."""
+        response.headers[abilities.HEADER] = abilities.write(abilities.RELAYS)
+        return response
 
     def limited(name, key, count):
         retry = relay.limiter.hit(name, key, Limit(count, 60.0))
@@ -130,9 +125,6 @@ def make_connector_app(relay):
         if refusal is not None:
             line(route, 403, connector=connector, group=group, code='https_required')
             return connector, group, refusal
-        refusal = outdated_refused(route, connector=connector, group=group)
-        if refusal is not None:
-            return connector, group, refusal
         if identity is None:
             line(route, 401, code='token_invalid')
             return None, None, (jsonify({'error': 'repair'}), 401)
@@ -143,7 +135,7 @@ def make_connector_app(relay):
         if not paired:
             line(route, 403, connector=connector, group=group, code='unpaired')
             return connector, group, (jsonify({'error': 'unpaired'}), 403)
-        relay.heard((group, connector), request.headers.get('User-Agent'),
+        relay.heard((group, connector), request.headers.get('User-Agent'), theirs(),
                     sync=route == 'sync')
         # A token under the previous key, or one that names no pairing: the sync's answer
         # hands the connector a new one.
@@ -198,16 +190,13 @@ def make_connector_app(relay):
         if refusal is not None:
             line('pair', 403, code='https_required')
             return refusal
-        refusal = outdated_refused('pair')
-        if refusal is not None:
-            return refusal
         try:
             # The connector's former token, when it has one (`pair --fresh` keeps it until
             # the new token is collected): its proof that the connector id it offers is its
             # own while a group's paired-printer record names it.
             token, connector, group, why = relay.offer(json_object(),
                                                     request.headers.get('User-Agent'),
-                                                    bearer(), address())
+                                                    bearer(), address(), listed=theirs())
         except StoreUnavailable as error:
             return unavailable('pair', error)
         if token is None:
@@ -344,8 +333,7 @@ def make_connector_app(relay):
     @app.route('/printer/connector/telemetry', methods=['POST'])
     def telemetry():
         """Connector telemetry (telemetry.py): a token is optional, and when there is one it
-        must verify, name the body's connector and be the paired connector's. Not refused for an
-        outdated connector: telemetry is what shows why an old connector fails."""
+        must verify, name the body's connector and be the paired connector's."""
         data = request.get_data(cache=True)
         if len(data) > tm.MAX_BODY_BYTES:
             line('telemetry', 400, code='too_large', bytes=len(data))
@@ -386,7 +374,7 @@ def make_connector_app(relay):
             if not paired:
                 line('telemetry', 403, connector=connector, group=group, code='unpaired')
                 return jsonify({'error': 'unpaired'}), 403
-            relay.heard((group, connector), request.headers.get('User-Agent'))
+            relay.heard((group, connector), request.headers.get('User-Agent'), theirs())
         through = relay.telemetry.take(connector=connector, boot=boot, head=head, reports=reports,
                                        group=group, address=address())
         line('telemetry', 200, connector=connector, group=group, verified=named,

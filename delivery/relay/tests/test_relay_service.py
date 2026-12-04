@@ -1062,7 +1062,7 @@ def test_a_connector_paired_and_never_synced_is_not_heard_from_then_offline(benc
         'offline', 121, False)
 
 
-def test_an_old_connector_reads_outdated_and_one_naming_no_version_unknown(bench):
+def test_a_connector_listing_no_ability_reads_outdated_and_one_naming_no_version_unknown(bench):
     bench.paired()
     bench.client.post('/printer/connector/sync', json=IDLE,
                       headers={'User-Agent': 'penguincam-printer/1.0.0',
@@ -1073,6 +1073,9 @@ def test_an_old_connector_reads_outdated_and_one_naming_no_version_unknown(bench
                       headers={'Authorization': f'Bearer {bench.token}'})
     assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': 'unknown',
                                                                     'outdated': True}
+    bench.sync()
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': '1.1.0',
+                                                                    'outdated': False}
 
 
 def test_a_connector_silent_since_before_a_restart_is_offline_at_least_as_the_example(bench):

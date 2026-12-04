@@ -33,6 +33,7 @@ from typing import Optional
 
 from itsdangerous import URLSafeSerializer
 
+from . import abilities
 from . import deliveries as dl
 from . import errors
 from . import records as rec
@@ -236,7 +237,10 @@ class _Heard:
 
     any_at: Optional[float] = None
     last_sync: Optional[float] = None
+    #: Kept for the lines and the printer object; it decides nothing.
     version: str = 'unknown'
+    #: The abilities the connector listed in its last request heard (abilities.py).
+    abilities: frozenset = frozenset()
 
 
 @dataclass
@@ -1155,7 +1159,7 @@ class Relay:
                        last_print=self._last_print(asker, group, now))
         if heard is not None and heard.any_at is not None:
             printer['connector'] = {'version': heard.version,
-                                 'outdated': self._outdated(heard.version)}
+                                 'outdated': self._outdated(heard.abilities)}
         report = self._report(live) if live is not None else None
         if live is not None:
             printer['current'] = self._current_of_delivery(asker, live, report)
@@ -1217,10 +1221,11 @@ class Relay:
             printer['state'] = 'not_understood'
         return printer
 
-    def _outdated(self, version):
-        mine = parse_version(version)
-        current = parse_version(self.settings.current_connector_version)
-        return mine is None or current is None or mine < current
+    @staticmethod
+    def _outdated(listed):
+        """Out of date: the relay lists an ability the connector did not. Its version decides
+        nothing."""
+        return not set(abilities.RELAYS) <= listed
 
     @staticmethod
     def _figure(value):
@@ -1927,15 +1932,29 @@ class Relay:
                      token_key=current)
         return None
 
-    def heard(self, printer, agent, *, sync=False):
-        """A request of the connector of this printer (`(group, connector)`) passed the gate."""
+    def heard(self, printer, agent, listed=frozenset(), *, sync=False):
+        """A request of the connector of this printer (`(group, connector)`) passed the gate,
+        listing the abilities `listed` (each request's list replaces the last)."""
         now = self.clock.now()
         with self._lock:
             heard = self._heard.setdefault(printer, _Heard())
             heard.any_at = now
             heard.version = version_from_agent(agent)
+            heard.abilities = frozenset(listed)
             if sync:
                 heard.last_sync = now
+
+    def connector_can(self, connector_id: str, ability: str) -> bool:
+        """Did this connector list `ability` in the last request the relay heard from it? False
+        while it has not been heard from since the relay started. A connector id belongs to one
+        group at a time; should this process have heard it under two, its latest request
+        counts."""
+        with self._lock:
+            heard = [h for (_group, connector), h in self._heard.items()
+                     if connector == connector_id and h.any_at is not None]
+        if not heard:
+            return False
+        return ability in max(heard, key=lambda h: h.any_at).abilities
 
     def paired_connector(self, connector, group_id, paired_at=None):
         """Is this connector the one the group's paired-printer record names, with its token
@@ -1969,8 +1988,9 @@ class Relay:
         return (identity is not None and identity[0] == connector and identity[1] == owner
                 and identity[3] in (None, paired.get('paired_at'))), proof
 
-    def offer(self, body, agent, token=None, address=None):
-        """A connector offers its pairing code, with its former token when it has one.
+    def offer(self, body, agent, token=None, address=None, *, listed=frozenset()):
+        """A connector offers its pairing code, with its former token when it has one, and
+        the abilities it lists (`listed`), kept once the offer collects its token.
         Returns (token, connector, group, why): the token when a paired-printer record names
         this connector and holds the code's hash, else None with `why` the log's code for it
         (`not_paired`, or `connector_id_taken` for an offer under a connector id another connector
@@ -2041,7 +2061,7 @@ class Relay:
         # Heard from as the group's connector from the offer that collects its token on; the
         # offers before it are a stranger's (the printer object's `connector` is null until
         # then).
-        self.heard((group_id, connector), agent)
+        self.heard((group_id, connector), agent, listed)
         return (self.issue_token(connector, group_id, made[0]['paired_at']), connector, group_id,
                 None)
 
