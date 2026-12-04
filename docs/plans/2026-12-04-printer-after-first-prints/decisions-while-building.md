@@ -266,3 +266,16 @@ and began again under a new id) is answered `409` `delivery.nothing_printing`, n
 to say about it; what the user needs to hear is that no print of that id is going. The
 other way, `UnknownDelivery` for any id not current, shows a user whose print just ended
 "not known" in place of "nothing is printing".
+
+**T2.11: the front server's tests read the page's contract as built.** The count of printer
+requests in `front/tests/test_printer_examples.py` is no longer a number: the requests of
+the as-built headings under "The printer, from phase 5" must equal the phase 5 rows of the
+contract's table "The requests at a glance". A section headed "To be built" (at any level)
+is cut from the text, up to the next heading of its level or above, before the requests or
+the codes' rows are read, since T2.9 puts its section inside the printer's. The stand-in
+relay's `example_answers` passes over a README row whose link leaves the as-built folder or
+that names no request a call answers today, without opening its file. The other way, reading
+the count from the headings alone, would be the same reading twice and would prove nothing.
+`front/tests/test_printer_requests.py` still holds `len(phase_5) == 9` against the table of
+requests; it is not on T2.11's list and its count changes only when PR-11 adds the request
+to that table, so PR-11 changes it there.

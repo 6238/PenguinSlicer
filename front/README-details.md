@@ -2830,7 +2830,12 @@ each call), `tests/test_printer_examples.py` (every answer the page's contract l
 printer request, each status with its code in the request's table or prose, and the `503`
 and `404` of the relay's two exceptions, has an example file named in the examples' README
 beside that request, a complete error report or answer, `Retry-After` beside each
-`delivery.rate_limited`), `tests/test_relay_store.py`,
+`delivery.rate_limited`; the contract read without its sections headed "To be built", the
+requests of its as-built headings being the phase 5 rows of its table of requests, with no
+count written in the test; the stand-in reading only the examples' README rows whose file
+is in the as-built folder and whose request a call answers today; and a request still to
+be built, `POST /api/printer/print-stop`, answered `404` `front.no_such_request`),
+`tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
 relay's `log`: the contract's two example lines field for field, in standard output and the
