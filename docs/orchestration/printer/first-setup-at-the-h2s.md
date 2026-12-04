@@ -206,6 +206,37 @@ showed each as given. Three faults:
   nothing; the number goes to the log and to telemetry.
 - **Heating was ticked as passed** before the printer had heated for this print.
 
+### 10. A print waiting for a person says what the printer is waiting for
+
+Seen on the second send (Thu 2026-12-03 20:48:24 PT, 83 seconds after the start command):
+the H2S found that its build plate was not in place, paused, and showed the fault on its
+own screen. The printer's report became "paused", the relay moved the delivery job to its
+stage of waiting for a person, and the print card read "Waiting for a person: the printer
+reported a problem", with "Deal with what the printer's screen shows, then resume the
+print on the printer's screen." This is the first time the path of a print waiting for a
+person ran against the real printer, and it held. What fell short:
+
+- **The card does not say what the problem is.** The printer knows (the plate is not in
+  place) and says so on its screen; the card names no fault and no code. Where the
+  daemon's table knows the printer's code, the card says the fault in plain words; where
+  it does not, it gives the printer's code.
+- **The log does not hold the printer's code for the pause.** The line that records the
+  stage has none, so the fault cannot be read from the server, against the standing
+  requirement "Supportable from the server". The code and the printer's own fields that
+  explain a pause are written to the log and sent in telemetry.
+- **"The printer is waiting for someone: Homing".** The line under the stages joins the
+  wait to the printer's last stage, which reads as if homing were what the person must
+  do.
+- **Heating was ticked as passed,** though the printer stopped while homing, before it
+  heated. The same fault as in item 8.
+- **The time left (19 min) and the expected finish (9:07 pm) went on being shown** while
+  the print waited; a print that waits for a person has no expected finish until it is
+  resumed.
+
+The code the H2S gives for a build plate not in place, and whether it sets it in the
+field the daemon reads, is to be read from a recording; the simulated printer gets a
+scenario of it.
+
 ### 9. Checking the plate's settings against what is on the printer
 
 Asked for by the owner on Thu 2026-12-03, after Orca's own button that brings the
