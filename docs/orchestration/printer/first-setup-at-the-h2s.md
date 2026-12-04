@@ -33,7 +33,7 @@ The steps, in order, each with what the daemon says when it is the first to fail
 | Step | What it tries | What a failure means |
 |---|---|---|
 | Reach the address | Open the printer's status port and its file port | This computer cannot reach the printer: it is on another network, or the address is wrong |
-| The operating system's permission | Tell "no route" to an address on this computer's own network, on macOS, from every other failure to reach it | macOS is keeping this program from the local network; the terminal app must be allowed under Privacy & Security, Local Network, and reopened |
+| The operating system's permission | Tell "no route" to an address on this computer's own network, on macOS, from every other failure to reach it | macOS is keeping this program from the local network: either the terminal app is not allowed under Privacy & Security, Local Network, or this window belongs to a session (tmux, screen) older than the app that started it, and the program must be run from a new window outside that session |
 | The secure connection | Complete the handshake on the status port, noting its version | The secure connection failed, with the reason |
 | The login | Log in with the access code | The printer refused the access code |
 | The first status document | Subscribe under the serial number and ask for a whole report | The printer accepted the login and sent nothing under this serial number: the serial number is wrong, or the printer is not in LAN-only mode with Developer Mode on |
@@ -46,13 +46,26 @@ failed setup on a computer nobody can see is read from the server.
 
 - **Another network.** The Mac was on a different network from the printer. The pair
   command blamed the printer's mode and the access code.
-- **macOS's Local Network permission.** On the printer's network, `ping` and the system's
-  own `nc` reached both of the printer's ports, while the daemon, and a short Python
-  program written to try the same steps, were refused with "No route to host" (error 65).
-  macOS exempts its own tools; a program started from a terminal app has that app's
-  permission, and the app had none. The same permission keeps the daemon from hearing the
-  printer announce itself, so "No printers heard" has this cause too on a Mac. Whether
-  allowing the terminal app cures it is not yet confirmed here.
+- **macOS's Local Network permission, lost by a long-lived terminal session.** On the
+  printer's network, `ping` and the system's own `nc` reached both of the printer's ports,
+  while the daemon, and a short Python program written to try the same steps, were refused
+  at once with "No route to host" (error 65). macOS exempts its own tools and charges every
+  other program's use of the local network to the app that launched its chain of processes.
+  The shell was inside a tmux server started weeks earlier by an app that no longer ran;
+  macOS could find no permission for a process that was gone and refused every address on
+  the local network, while loopback and the internet still answered. The terminal app's
+  own switch under Privacy & Security, Local Network was on and working. The system log
+  showed the refusal beside "Failed to get the signing identifier" for the missing
+  process. Found Thu 2026-12-03 20:13 PT by a coding agent on the Mac. The cure: run the
+  daemon from a terminal window that is not inside the old session. Confirmed there: the
+  secure connection, the login, thirteen status documents, the serial number matching the
+  printer's certificate, a pairing code from the pair command and its offer by the run
+  command. It will happen again to any session (tmux, screen) that outlives the app that
+  started it. Ruled out: the Python in use, the terminal app's switch not being honoured,
+  a VPN, the firewall, a content filter, routing, the address and the serial number.
+- **"No printers heard"** on the first try may have the same cause, since hearing the
+  printer announce itself needs the same permission; whether the daemon hears the H2S from
+  a window with the permission is still to be seen.
 - **Windows** is expected to have a like case in its firewall's prompt. Not tried.
 
 **To test it,** the simulated printer gets a scenario for each step, and the daemon's
