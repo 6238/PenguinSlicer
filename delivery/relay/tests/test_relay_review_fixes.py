@@ -22,7 +22,7 @@ from service_fakes import ALEX, CODE, CONNECTOR, GROUP, Bench, running, sliced_f
 
 @pytest.fixture
 def bench():
-    return Bench(settings=RelaySettings(dev=True))
+    return Bench(settings=RelaySettings())
 
 
 def every_line_text(bench):
@@ -250,7 +250,7 @@ def test_a_token_is_not_collected_past_its_fifteen_minutes():
 def test_typings_in_flight_together_cannot_pass_the_wrong_code_limit():
     """A typing is counted before it is looked at: the store's read inside the call lets
     a second typing in, which must already see the first counted."""
-    bench = Bench(settings=RelaySettings(dev=True, wrong_codes_per_minute=1))
+    bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
     inner = []
     original = bench.relay._pair
 
@@ -267,7 +267,7 @@ def test_typings_in_flight_together_cannot_pass_the_wrong_code_limit():
 
 
 def test_a_right_code_is_not_counted_as_a_wrong_one():
-    bench = Bench(settings=RelaySettings(dev=True, wrong_codes_per_minute=1))
+    bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
     bench.offer()
     assert bench.relay.pair(ALEX, CODE).status == 201
     assert bench.relay.pair(ALEX, 'ZZZZ2222').status == 404      # the first wrong one

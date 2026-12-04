@@ -32,7 +32,7 @@ def answers(call, times):
     ('changes', 'Too many sends and other changes to the printer.'),
 ])
 def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):
-    bench = Bench(settings=RelaySettings(dev=True, status_per_minute=3, progress_per_minute=3,
+    bench = Bench(settings=RelaySettings(status_per_minute=3, progress_per_minute=3,
                                          changes_per_minute=3))
     bench.paired()
     jobs = {}
@@ -64,7 +64,7 @@ def test_two_users_of_one_group_each_have_their_own_allowance(limit, message):
 
 
 def test_sends_cancels_stop_followings_and_unpairings_share_one_allowance():
-    bench = Bench(settings=RelaySettings(dev=True, changes_per_minute=4))
+    bench = Bench(settings=RelaySettings(changes_per_minute=4))
     bench.paired()
     job = bench.send()                                   # 1
     assert bench.relay.cancel(ALEX, job).status == 200   # 2
@@ -75,7 +75,7 @@ def test_sends_cancels_stop_followings_and_unpairings_share_one_allowance():
 
 
 def test_wrong_codes_past_a_users_limit_are_refused_for_that_user_only():
-    bench = Bench(settings=RelaySettings(dev=True, wrong_codes_per_minute=2))
+    bench = Bench(settings=RelaySettings(wrong_codes_per_minute=2))
     assert answers(lambda: bench.relay.pair(ALEX, 'ZZZZZZZZ'), 2) == [404, 404]
     refused = bench.relay.pair(ALEX, 'ZZZZZZZZ')
     assert refused.status == 429
@@ -87,7 +87,7 @@ def test_wrong_codes_past_a_users_limit_are_refused_for_that_user_only():
 
 
 def test_a_wait_of_up_to_half_a_minute_is_named_in_seconds():
-    bench = Bench(settings=RelaySettings(dev=True, wrong_codes_per_minute=1))
+    bench = Bench(settings=RelaySettings(wrong_codes_per_minute=1))
     bench.relay.pair(ALEX, 'ZZZZZZZZ')
     bench.clock.advance(35)
     refused = bench.relay.pair(ALEX, 'ZZZZZZZZ')
@@ -111,7 +111,7 @@ def two_connectors(settings):
 
 
 def test_two_connectors_each_have_their_own_allowance_of_syncs():
-    bench, first, second = two_connectors(RelaySettings(dev=True, syncs_per_minute=3))
+    bench, first, second = two_connectors(RelaySettings(syncs_per_minute=3))
     assert bench.relay.read_token(second) == (SECOND_CONNECTOR, OTHER_GROUP)
     # The first connector's sync in `paired` counted one of its three.
     assert [bench.sync(token=first).status_code for _ in range(2)] == [200, 200]
@@ -126,7 +126,7 @@ def test_two_connectors_each_have_their_own_allowance_of_syncs():
 
 
 def test_two_connectors_each_have_their_own_allowance_of_other_requests():
-    bench, first, second = two_connectors(RelaySettings(dev=True, connector_requests_per_minute=2))
+    bench, first, second = two_connectors(RelaySettings(connector_requests_per_minute=2))
 
     def ping(token):
         return bench.client.get('/printer/connector/ping',
@@ -139,7 +139,7 @@ def test_two_connectors_each_have_their_own_allowance_of_other_requests():
 
 
 def test_a_connectors_syncs_and_its_other_requests_are_counted_apart():
-    bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=2,
+    bench = Bench(settings=RelaySettings(syncs_per_minute=2,
                                          connector_requests_per_minute=2))
     bench.paired()                                        # one sync
     assert bench.sync().status_code == 200
@@ -149,7 +149,7 @@ def test_a_connectors_syncs_and_its_other_requests_are_counted_apart():
 
 
 def test_a_token_that_does_not_verify_is_counted_for_its_address_not_a_connector():
-    bench = Bench(settings=RelaySettings(dev=True, syncs_per_minute=2))
+    bench = Bench(settings=RelaySettings(syncs_per_minute=2))
     bench.paired()
     for _ in range(2):
         assert bench.sync(token='forged').status_code == 401
@@ -231,7 +231,7 @@ def test_the_figures_are_the_guides():
 
 
 def test_the_group_of_the_second_connector_is_its_own():
-    bench, _first, second = two_connectors(RelaySettings(dev=True))
+    bench, _first, second = two_connectors(RelaySettings())
     assert bench.paired_record(OTHER_GROUP)['connector'] == SECOND_CONNECTOR
     assert bench.paired_record(GROUP)['connector'] == CONNECTOR
     assert bench.sync(token=second).status_code == 200

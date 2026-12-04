@@ -25,9 +25,10 @@ is a contract like any other, and a change to it follows the rules of
 ## Every request
 
 - **Where.** The connector joins the front server's address it was given (its settings'
-  `backend_url`) with the paths below. Every request goes over HTTPS: outside the relay's
-  development mode (`RelaySettings.dev`), a request that reached it over plain HTTP is
-  answered `403 {"error": "HTTPS required"}`, the fetch of a sliced file apart.
+  `backend_url`) with the paths below. The relay takes every request over plain HTTP as
+  over HTTPS, always, and no answer depends on which: a connector given an address that
+  begins `http://` sends its token and fetches sliced files unencrypted, which the owner
+  accepts for whoever sets one up; the hosted service's address begins `https://`.
 - **Who.** Every request carries `User-Agent: penguinslicer-connector/<version>`, the
   connector's version (`1.1.0` as built). The relay reads the version from it, and also from
   `penguincam-printer/<version>`, the name of the first attempt; any other value is the
@@ -66,7 +67,6 @@ is a contract like any other, and a change to it follows the rules of
 | Status | Body | Why | The connector |
 |---|---|---|---|
 | `429` | `{"error": "Too Many Requests: <n> per 1 minute"}`, with `Retry-After` in whole seconds | The connector's limit for the minute: 120 syncs, and 60 of the start gate, the acknowledgement and the ping together, counted for its connector id and group (for the request's address when the token does not verify) | Waits `Retry-After` (60 s when it is missing or not a number, at most 300) |
-| `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode | A failure: backs off and tries again |
 | `401` | `{"error": "repair"}` | The token verifies under neither of the relay's secret keys | Forgets the token and shows a new pairing code |
 | `503` | `{"error": "store unavailable"}` | The relay's store failed (while the token's pairing is read, or later while the route writes what the request brought); nothing the request brought is lost, since its repeat is answered the same way it would have been | Tries again after its wait |
 | `403` | `{"error": "unpaired"}` | The token verifies, but the group's paired-printer record does not name this connector with its token collected | Forgets the token, says so and sends nothing more until it is paired again |
@@ -103,8 +103,8 @@ characters, trimmed and cut to 64 characters.
 | `200` | `{"token": <the token>}` | A paired-printer record names this connector and holds the code's hash: a user has typed the code |
 | `404` | `{"error": "not paired"}` | Any other case, the same body whatever was wrong: nobody has typed the code yet, the code was used already, or the connector id is another connector's |
 
-The offer may also be refused, in this order, as a route with a token is: `429` (below),
-`403 {"error": "HTTPS required"}` and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
+The offer may also be refused, in this order, as a route with a token is: `429` (below)
+and `503 {"error": "store unavailable"}`, each as in the table of answers above. It is never
 answered `401` or `403 {"error": "unpaired"}`.
 
 Offers are limited to 10 a minute from one address and 60 a minute for the whole relay
@@ -265,7 +265,6 @@ and the relay fits again.
 | `400` | `{"error": <what is wrong>}`, or `{"error": "request too large"}` for a body over the request's size below | A body not of this shape; the connector drops that request's reports and counts them, and forgets no printer message |
 | `401` | `{"error": "repair"}` | A token that does not verify or names another connector |
 | `403` | `{"error": "unpaired"}` | A token whose connector no paired-printer record names |
-| `403` | `{"error": "HTTPS required"}` | Plain HTTP outside development mode |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | A limit below |
 | `503` | `{"error": "store unavailable"}` | The store failed while the token was proven |
 

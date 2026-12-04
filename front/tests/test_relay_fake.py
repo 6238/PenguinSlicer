@@ -105,9 +105,9 @@ def test_every_call_of_the_contract_is_offered_with_its_arguments():
 def test_the_relay_is_made_with_the_contracts_six_arguments():
     assert list(inspect.signature(Relay).parameters) == [
         "store", "sliced_files", "clock", "log", "secret_keys", "settings"]
-    assert [f for f in RelaySettings.__dataclass_fields__] [0] == "dev"
+    assert "dev" not in RelaySettings.__dataclass_fields__
     with pytest.raises(Exception):
-        RelaySettings().dev = True  # frozen
+        RelaySettings().printer_messages = False  # frozen
 
 
 @pytest.mark.parametrize("keys", [SecretKeys(current=bytes(31), previous=None),

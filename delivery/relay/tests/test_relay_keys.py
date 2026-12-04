@@ -216,24 +216,26 @@ def test_no_line_holds_either_key_or_either_token(bench):
         assert secret not in text
 
 
-def test_the_hosted_relay_hands_the_new_token_only_over_https():
-    bench = Bench(settings=RelaySettings(dev=False))
+@pytest.mark.parametrize('base_url', ['https://relay.test', 'http://relay.test'])
+def test_the_relay_hands_the_new_token_over_the_connection_the_connector_chose(base_url):
+    """The relay takes the connector's requests over plain HTTP as over HTTPS (the design of
+    Thu 2026-12-03, "A plain connection"): the new token goes back the way the sync came."""
+    bench = Bench(settings=RelaySettings())
     bench.keys = SecretKeys(current=KEY)
     body = {'code': 'B6MQDN77', 'connector': CONNECTOR}
     post = bench.client.post
-    post('/printer/connector/pair', json=body, base_url='https://relay.test', headers=AGENT)
+    post('/printer/connector/pair', json=body, base_url=base_url, headers=AGENT)
     bench.relay.pair(ALEX, 'B6MQDN77')
-    token = post('/printer/connector/pair', json=body, base_url='https://relay.test',
+    token = post('/printer/connector/pair', json=body, base_url=base_url,
                  headers=AGENT).get_json()['token']
     after = Bench(store=bench.store, clock=bench.clock, files=bench.files,
                   keys=SecretKeys(current=NEW_KEY, previous=KEY),
-                  settings=RelaySettings(dev=False))
+                  settings=RelaySettings())
     headers = dict(AGENT, Authorization=f'Bearer {token}')
-    plain = after.client.post('/printer/connector/sync', json={}, headers=headers)
-    assert plain.status_code == 403 and 'token' not in plain.get_json()
-    secure = after.client.post('/printer/connector/sync', json={}, headers=headers,
-                               base_url='https://relay.test')
-    assert secure.status_code == 200 and secure.get_json()['token']
+    answer = after.client.post('/printer/connector/sync', json={}, headers=headers,
+                               base_url=base_url)
+    assert answer.status_code == 200 and answer.get_json()['token']
+    assert answer.get_json()['token'] != token
 
 
 def test_the_fingerprint_is_the_contracts():

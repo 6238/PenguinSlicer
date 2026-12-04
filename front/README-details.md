@@ -808,9 +808,9 @@ every other address and every other name are not), the start writes the line
 `dev_identity_reachable` (`host`, `detail`) just after the `start` line, before anything is
 served, and says the same `detail` on standard error after `penguin_front serve: warning: `.
 The `detail` (`server.dev_identity_reachable`) names the host and says that anyone who can
-reach it is signed in without a password and can pair a printer and start a print on it,
-and that the relay then accepts connectors over plain HTTP (`RelaySettings(dev=True)`), so
-their tokens and the sliced files they fetch cross the network unencrypted.
+reach it is signed in without a password and can pair a printer and start a print on it.
+It says nothing of plain HTTP: the relay takes connectors over plain HTTP always, whatever
+the development identity.
 Without the development identity no line is written, whatever the host.
 
 ### Tests
@@ -2650,7 +2650,7 @@ and then printer delivery's real one):
   `sliced_files=SlicedFiles(state bucket, clock, package, log)` (below), `clock` the front
   server's, `log` the function below,
   `secret_keys=SecretKeys(current, previous)` from the two settings, and
-  `settings=RelaySettings(dev=<the development identity>)` with no other field set. With the
+  `settings=RelaySettings(printer_messages=<the setting>)` with no other field set. With the
   development identity on and no key given, the current key is 32 random bytes made at start
   and kept in memory only, and the start writes the line `relay_key_made` after its `start`
   line, as for the cookie key.
