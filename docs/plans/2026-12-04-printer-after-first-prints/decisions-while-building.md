@@ -765,3 +765,30 @@ needs a change to waitress's parser by path, the bound was so before this batch,
 connector meets it; the front server's details now say plainly that the web server takes in
 up to 7,864,320 bytes of any request before the relay's limits apply, and the stale comment
 in `server.large_body_refusal` is corrected.
+
+**T5.1 (PR-5): how the simulated printer fails each step.** A port that does not listen is
+held bound and never listened on, so a connection is refused at once and no other program
+takes the port meanwhile; the other way, closing it, lets another program answer there.
+`tls: fail` offers only ciphers no client offers, so the handshake ends in the printer's own
+`handshake_failure` alert on both ports; the other way, answering with bytes that are not
+TLS, can turn into a reset (the client's hello left unread at the close), which reads as a
+dropped connection rather than a failed handshake. A subscription under another serial is
+answered (SUBACK) and then hears nothing, and a command under another serial, `pushall`
+included, is not answered; what the H2S does with such a subscription is not known, and
+silence is what the check's step "the first printer message" is for. Unknown values of
+`listen`, `tls` and `file_login` are a `ValueError` at construction, as `reports` is.
+
+**T7.1 (PR-7): `after_s` is the seconds since the message before it, and `{subtask}` before a
+start names the last file received.** The plan gives `after_s` no origin. I took it relative
+to the message before in the same list (the first of `messages_before_start` from the
+simulated printer's start, the first of `messages_after_start` from the start command), since
+that is what playing at the printer's pace needs; the other way, seconds from the list's
+start, is as easy for the command that cuts the log (T7.2), which must write the same. The
+first of `messages_after_start` is sent at once on the start, as a `print` list's first is,
+and is the printer's answer; `--as-recorded` waits only for the ones after. Before a start,
+`{subtask}` and `{file}` name the last file the printer received, or are empty, since no file
+has been started; the other way, refusing them there, would refuse a log that shows the
+upload's name before the start. `source` is required in each scenario's own file rather than
+through its `base`, so that a fault made up on top of a sequence from the log says it is
+invented; `print` and `messages_after_start` together are refused. The default serial became
+`0930SIM00000001`, and the front server's details' hand-run walk says so.

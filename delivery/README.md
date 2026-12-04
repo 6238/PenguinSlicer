@@ -1572,6 +1572,15 @@ can be told to offer its pairing code more often than every thirty seconds, whic
 on one machine use so as not to wait half a minute at each pairing. Neither changes what a
 real printer or a connector in use does.
 
+It can also fail each step of the connector's connection check on purpose: one of its two
+ports closed, a secure connection that fails, a file port that refuses the login the status
+port takes, and, since it speaks only under its own serial number, a connector that asks
+under another serial number hears nothing. Its serial number begins as an H2S's does. A
+scenario says whether it is invented or cut from the log, and one cut from the log is a list
+of the printer's whole messages, those before a start and those after it, each with the
+seconds since the message before it, so that it can be played step by step in a test or,
+by hand, at the pace the printer sent it.
+
 **What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a
 deadlock in the connector's handling of the library's log, or an upload that loses its end

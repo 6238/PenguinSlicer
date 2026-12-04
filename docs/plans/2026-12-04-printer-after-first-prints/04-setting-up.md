@@ -445,7 +445,7 @@ scenario keys `listen`: `both`, `status_only`, `files_only`; `tls`: `fail` besid
 `test_one_port_only_listens`; `test_a_failed_handshake_is_a_tls_failure_to_the_client`;
 `test_the_file_port_refuses_a_login_the_status_port_takes`.
 
-- [ ] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
 
 ### T5.2 One question for every system: is something on this computer in the way? (parallel)
 
@@ -733,7 +733,7 @@ before a start, the second one per `step()` after a start. `{serial}`, `{subtask
 **Tests first:** `test_a_scenario_of_whole_messages_plays_them_in_order_as_written`;
 `test_a_value_with_a_brace_survives`; `test_every_scenario_says_whether_it_is_invented_or_from_the_log`.
 
-- [ ] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test-sim` passes; committed
 
 ### T7.2 The command that cuts a stretch of the log into a scenario (parallel)
 

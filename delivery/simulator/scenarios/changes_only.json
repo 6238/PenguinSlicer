@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "The whole print, sent as a printer that reports only what changed: the whole status once, in answer to the request the library makes at each connection, and after that only the keys that changed (INVENTED like whole_print; that the H2S reports this way is the hardware test notes' word, to be corrected from its printer messages).",
   "reports": "changes"
 }

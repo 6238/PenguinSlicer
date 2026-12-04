@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "The print fails partway: the filament runs out (print_error 0x07008011, INVENTED as the H2S's code for it), after an error that appears and clears.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,

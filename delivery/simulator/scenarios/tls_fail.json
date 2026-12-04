@@ -1,0 +1,6 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "Both ports answer and the secure connection fails on each: the printer offers ciphers no client takes and ends the handshake with an alert. The connection check fails at its secure connection.",
+  "tls": "fail"
+}

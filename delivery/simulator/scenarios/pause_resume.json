@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "Someone pauses the print at the printer, resumes it, and it finishes. INVENTED: no real pause of the H2S has been recorded.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,

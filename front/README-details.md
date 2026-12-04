@@ -3194,7 +3194,7 @@ uv run --directory delivery python -m penguin_delivery_connector run --home /var
 ```
 
 `pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
-`SIM00H2S0001` and `12345678`, which the simulated printer prints when it starts. It shows a
+`0930SIM00000001` and `12345678`, which the simulated printer prints when it starts. It shows a
 pairing code such as `9JCT-55VC`; `run` offers it to the relay every thirty seconds. Type the
 code in the wizard's printer details (or `POST /api/printer/pairing` with the development
 identity's cookie, as below); the connector's next offer collects its token, within thirty

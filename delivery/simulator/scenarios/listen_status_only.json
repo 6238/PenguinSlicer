@@ -1,0 +1,6 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "Only the status port (MQTT) listens; the file port refuses every connection. The connection check's first step fails at the file port.",
+  "listen": "status_only"
+}

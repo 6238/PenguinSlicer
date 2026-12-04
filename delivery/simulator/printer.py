@@ -4,7 +4,8 @@ It speaks as much of the printer's two protocols as the pinned printer library u
 
 - **MQTT 3.1.1 over TLS** (the printer's port 8883): CONNECT with user `bblp` and the
   access code (a wrong code is refused with return code 5), SUBSCRIBE to
-  `device/<serial>/report`, PUBLISH of whole messages there (`publish_message`, any
+  `device/<serial>/report` (a connection subscribed under another serial hears nothing, and
+  a command under another serial is not answered), PUBLISH of whole messages there (`publish_message`, any
   top-level keys; a scenario's `reports` says whether a status document goes out as the
   whole status or as only the keys that changed), PUBLISH of commands to
   `device/<serial>/request` (`pushall` answers with the whole status; `project_file`
@@ -18,7 +19,10 @@ self-signed one made with `openssl` at start, in a private temporary directory.
 
 What happens is scripted by a scenario (scenarios/*.json, see scenarios/README.md): the
 idle status, how the upload is answered, how the start command is answered, and the
-status documents of the print, which the caller plays one step at a time with `step()`.
+status documents of the print, or whole messages before and after a start, which the
+caller plays one step at a time with `step()`. A scenario can also fail a step of the
+connector's connection check on purpose (`FAILURES`): a port that refuses connections, a
+handshake that fails, a file port that refuses the login.
 Nothing advances on its own, so a test decides every moment; the waits are events.
 
 The sequences are INVENTED from the one real status document the first hardware test
@@ -64,8 +68,48 @@ def _make_certificate(folder):
     return cert, key
 
 
+#: The ways a scenario may make a step of the connector's connection check fail, by key; the
+#: first value of each is the default.
+FAILURES = {
+    # Which of the two ports listen; the other is held and refuses every connection.
+    'listen': ('both', 'status_only', 'files_only'),
+    # `fail`: the handshake fails on both ports, the printer sending a TLS alert.
+    'tls': ('1.2', '1.3', 'fail'),
+    # `refuse`: the file port refuses the access code the status port takes.
+    'file_login': ('accept', 'refuse'),
+}
+
+SOURCES = ('invented', 'from the log')
+
+
+def _check_scenario(scenario):
+    """Refuse a scenario the printer would play otherwise than its file says."""
+    for key, allowed in FAILURES.items():
+        value = scenario.get(key, allowed[0])
+        if value not in allowed:
+            raise ValueError(f"a scenario's {key!r} is one of "
+                             f"{', '.join(repr(a) for a in allowed)}, not {value!r}")
+    if 'source' in scenario and scenario['source'] not in SOURCES:
+        raise ValueError(f"a scenario's 'source' is 'invented' or 'from the log', not "
+                         f"{scenario['source']!r}")
+    if 'print' in scenario and 'messages_after_start' in scenario:
+        raise ValueError("a scenario plays its print as 'print' or as "
+                         "'messages_after_start', not both")
+    for key in ('messages_before_start', 'messages_after_start'):
+        for index, entry in enumerate(scenario.get(key, [])):
+            after_s = entry.get('after_s') if isinstance(entry, dict) else None
+            if (isinstance(after_s, bool) or not isinstance(after_s, (int, float))
+                    or after_s < 0):
+                raise ValueError(f"{key}[{index}] needs 'after_s', a number of seconds "
+                                 f"not below 0, not {after_s!r}")
+            if not isinstance(entry.get('message'), dict):
+                raise ValueError(f"{key}[{index}] needs 'message', a whole message as an "
+                                 f"object")
+
+
 def _fill(value, names):
-    """Put the uploaded file's names into a scenario's status document."""
+    """Fill a scenario's `{serial}`, `{subtask}`, `{file}` and `{other}` in every value (a
+    brace doubled in the file is one brace); keys are kept as written."""
     if isinstance(value, str):
         return value.format(**names)
     if isinstance(value, dict):
@@ -123,9 +167,14 @@ def _encode_string(text):
 class SimulatedPrinter:
     """Start with `start()`, stop with `stop()`; or use it as a context manager."""
 
-    def __init__(self, scenario, *, serial='SIM00H2S0001', access_code='12345678',
+    def __init__(self, scenario, *, serial='0930SIM00000001', access_code='12345678',
                  upload_bytes_per_second=None, clock=None, wait=None):
+        # The serial begins `093` as an H2S's does: the fault tables are chosen by the first
+        # three characters.
         self.scenario = load_scenario(scenario) if isinstance(scenario, str) else scenario
+        _check_scenario(self.scenario)
+        self.listen = self.scenario.get('listen', 'both')
+        self.file_login = self.scenario.get('file_login', 'accept')
         #: With a figure, an upload is read no faster than this many bytes a second, so that
         #: an upload over loopback lasts long enough for its share sent to be seen (`python
         #: -m simulator --upload-bytes-per-second`); None reads as fast as it comes. `clock`
@@ -141,8 +190,15 @@ class SimulatedPrinter:
         self.started = []                  # the files the printer started
         self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
+        self.subscriptions = []            # every topic subscribed to, on any connection
         self.status = dict(self.scenario['idle'])
-        self.steps = []
+        # What `step()` plays next, in order: ('document', status document, None) from a
+        # `print` list, or ('message', whole message, after_s) from a list of messages.
+        # Before a start, the scenario's `messages_before_start`.
+        self.steps = [('message', entry['message'], entry['after_s'])
+                      for entry in self.scenario.get('messages_before_start', [])]
+        self._started_names = None         # the names filled in after a start
+        self._last_file = ''               # the last file received, named before a start
         self.silent = False
         self.pushalls = 0                  # how many times the library asked for it all
         self._io_locks = {}                # id(MQTT connection) -> its I/O lock
@@ -156,7 +212,7 @@ class SimulatedPrinter:
                              f"{self.reports!r}")
         self._lock = threading.Lock()
         self.changed = threading.Condition()   # notified on every login, file and command
-        self._subscribers = []
+        self._subscribers = []             # the connections subscribed to this serial's reports
         self._threads = []
         self._sockets = []
         self._stopping = threading.Event()
@@ -173,7 +229,12 @@ class SimulatedPrinter:
         cert, key = _make_certificate(self._folder)
         self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self._tls.load_cert_chain(cert, key)
-        if self.scenario.get('tls') == '1.3':
+        if self.scenario.get('tls') == 'fail':
+            # Ciphers no client offers: the handshake ends in the printer's alert, a failure
+            # of the secure connection with a reason, on both ports.
+            self._tls.maximum_version = ssl.TLSVersion.TLSv1_2
+            self._tls.set_ciphers('aNULL:eNULL:@SECLEVEL=0')
+        elif self.scenario.get('tls') == '1.3':
             # TLS 1.3 sends session tickets after the handshake; a client that closes the
             # upload's data connection without reading them turns the close into a reset,
             # and the end of the file can be lost. PrinterLink sets the library's `unwrap`
@@ -181,8 +242,10 @@ class SimulatedPrinter:
             self._tls.minimum_version = ssl.TLSVersion.TLSv1_3
         else:
             self._tls.maximum_version = ssl.TLSVersion.TLSv1_2
-        self.mqtt_port = self._listen(self._serve_mqtt, mqtt_port)
-        self.ftps_port = self._listen(self._serve_ftps, ftps_port)
+        self.mqtt_port = self._listen(self._serve_mqtt, mqtt_port,
+                                      listening=self.listen in ('both', 'status_only'))
+        self.ftps_port = self._listen(self._serve_ftps, ftps_port,
+                                      listening=self.listen in ('both', 'files_only'))
         return self
 
     def stop(self):
@@ -236,12 +299,16 @@ class SimulatedPrinter:
         with self.changed:
             return self.changed.wait_for(predicate, timeout)
 
-    def _listen(self, handler, port=0):
+    def _listen(self, handler, port=0, *, listening=True):
+        """Bind a port on 127.0.0.1. Not `listening`, it is held bound and never listens, so
+        that every connection to it is refused and no other program takes it meanwhile."""
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind(('127.0.0.1', port))
-        server.listen(8)
         self._sockets.append(server)
+        if not listening:
+            return server.getsockname()[1]
+        server.listen(8)
 
         def accept():
             while not self._stopping.is_set():
@@ -340,28 +407,54 @@ class SimulatedPrinter:
                 pass
 
     def step(self):
-        """Send the next status document of the print. False when there is none."""
+        """Send what the scenario plays next: before a start, the next of its
+        `messages_before_start`; after one, the next status document of its `print` or the
+        next of its `messages_after_start`. False when there is none."""
         with self._lock:
             if not self.steps:
                 return False
-            document = self.steps.pop(0)
-        self.publish(document)
+            kind, payload, _after_s = self.steps.pop(0)
+            names = self._started_names or self._names(self._last_file)
+        if kind == 'document':
+            self.publish(_fill(payload, names))
+        else:
+            self.publish_message(_fill(payload, names))
         return True
+
+    def next_after_s(self):
+        """How many seconds after the message before it the next one came, as the scenario
+        says (`--as-recorded` waits that long); None when there is nothing to play, or the
+        next is a `print` status document, which says nothing of time."""
+        with self._lock:
+            return self.steps[0][2] if self.steps else None
+
+    def received(self, name):
+        """Note a file received: before a start, `{subtask}` and `{file}` name the last."""
+        with self._lock:
+            self._last_file = name
+
+    def _names(self, name):
+        stem = name[:-len('.gcode.3mf')] if name.endswith('.gcode.3mf') else name
+        return {'serial': self.serial, 'subtask': stem, 'file': name,
+                'other': self.scenario.get('other_subtask', 'someone_elses_part')}
 
     def _start_print(self, command):
         name = command.get('file') or ''
-        stem = name[:-len('.gcode.3mf')] if name.endswith('.gcode.3mf') else name
         answer = self.scenario.get('start', 'accept')
         with self._lock:
             self.commands.append(command)
         self._note()
         if answer == 'ignore' or name not in self.files:
             return
-        names = {'subtask': stem, 'file': name,
-                 'other': self.scenario.get('other_subtask', 'someone_elses_part')}
         self.started.append(name)
         with self._lock:
-            self.steps = [_fill(step, names) for step in self.scenario.get('print', [])]
+            self._started_names = self._names(name)
+            if 'messages_after_start' in self.scenario:
+                self.steps = [('message', entry['message'], entry['after_s'])
+                              for entry in self.scenario['messages_after_start']]
+            else:
+                self.steps = [('document', document, None)
+                              for document in self.scenario.get('print', [])]
         self.step()                    # the printer answers a start at once
 
     # -- MQTT ------------------------------------------------------------------------------
@@ -419,9 +512,14 @@ class SimulatedPrinter:
                 elif kind == 14:                                 # DISCONNECT
                     return
             if kind == 8:
+                # Only a connection subscribed under this printer's serial hears its
+                # messages, as a printer sends under its own serial alone.
                 with self._lock:
-                    self._subscribers.append(conn)
-            if command is not None:
+                    self.subscriptions.extend(topics)
+                    if f'device/{self.serial}/report' in topics:
+                        self._subscribers.append(conn)
+                self._note()
+            if command is not None and topic == f'device/{self.serial}/request':
                 self._command(command)                           # answers via _send
 
     def _command(self, payload):
@@ -465,7 +563,8 @@ class SimulatedPrinter:
                 user = argument
                 reply('331 Password required.')
             elif verb == 'PASS':
-                authenticated = user == 'bblp' and argument == self.access_code
+                authenticated = (user == 'bblp' and argument == self.access_code
+                                 and self.file_login == 'accept')
                 self.logins.append(('ftps', authenticated))
                 self._note()
                 reply('230 Logged in.' if authenticated else '530 Login incorrect.')
@@ -512,6 +611,7 @@ class SimulatedPrinter:
                     keep = received[:-upload['short_by']]
                 with self._lock:
                     self.files[argument] = keep
+                    self._last_file = argument
                 self._note()
                 if upload.get('cut_bytes') is not None:
                     reply('426 Connection closed; transfer aborted.')
