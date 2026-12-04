@@ -259,6 +259,21 @@ _CONTRACT = """# A contract
 | `delivery.good_thing` | `good.json` |
 
 ## Built
+
+Rows outside a "To be built" section are not checked, so these name examples that are not
+there and the good tree still has no fault.
+
+| Code | Example |
+|---|---|
+| `delivery.built_thing` | `absent-built.json` |
+
+### Under the built
+
+| `delivery.deeper_built_thing` | `absent-deeper-built.json` |
+
+# A later part
+
+| `delivery.later_thing` | `absent-later.json` |
 """
 
 _GOOD_REPORT = {"code": "delivery.good_thing", "message": "The printer is busy.",
@@ -327,6 +342,11 @@ def _bad_cases():
          lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
              "## Built", "| `delivery.other_thing` | `absent.json` |\n\n## Built")),
          "absent.json", True),
+        ("a row under a deeper heading inside To be built naming an example that is not there",
+         lambda r: (r / "contracts" / "a-contract.md").write_text(_CONTRACT.replace(
+             "## Built", "### Deeper\n\n| `delivery.deeper_thing` | `absent-deeper.json` |\n\n"
+             "## Built")),
+         "absent-deeper.json", True),
         ("a to-be-built example with the bytes of the as-built one",
          lambda r: (r / "contracts" / "examples" / "wizard-front" / "good.json").write_bytes(
              good(r).read_bytes()), "good.json", True),
