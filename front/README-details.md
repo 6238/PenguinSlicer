@@ -2489,7 +2489,7 @@ Printer delivery's side: [the front server's requests](../delivery/README-detail
 and [the interface the relay offers its caller](../delivery/README-details.md#the-interface-the-relay-offers-its-caller).
 
 The **relay** is the half of printer delivery that runs on a server; the **connector** is the
-half on the computer beside the printer, which opens no port and only calls out. From phase 5
+half on the connector's computer, which opens no port and only calls out. From phase 5
 the relay runs inside the front server's process, and the connector reaches it at the same
 public address. The relay stays a separate component with its own tests. The seam between
 the two is fixed by [the relay and its caller](../contracts/relay-caller.md): the front

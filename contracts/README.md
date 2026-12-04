@@ -47,9 +47,12 @@ for the builders of both sides: no contract leaves a name for one builder to set
   letter case. It passes over the dated records under `docs/` (specs, plans, build
   records, handoffs, research and the mockup), the words tests that spell the old name in
   their own patterns, the relay's test records written before the rename, and Python's own
-  thread flag in a Python file's code (never on an import line, never as a module path).
+  thread flag in a Python file's parsed code: the keyword argument set to `True` or `False`
+  in a call to `Thread` or `Timer`, and the attribute read or set on a receiver named
+  `thread`, `self` or `deadline`.
   `--self-test` plants the old name in a field, a test's name, a file's name, a JavaScript
-  attribute and a module path, and fails unless the check fails on each.
+  attribute, a module path, a Python parameter, another receiver's attribute, another
+  call's keyword and a string, and fails unless the check fails on each.
 - **A change in one commit.** Example files for each contract are in `examples/`. A change
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.

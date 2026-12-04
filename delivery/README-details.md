@@ -17,8 +17,8 @@ Printer delivery takes a sliced file (`.gcode.3mf`) and gets it printed on a Bam
   delivery jobs and the printer's last status in memory, with what must outlast a restart
   in the records of a store its caller supplies; it pairs with a connector and answers the
   caller's calls.
-- **The connector** runs on **the connector's computer** (the computer next to the printer, on
-  the printer's network, that runs the connector). It connects outward to the relay, downloads the sliced file, uploads it to the printer and starts
+- **The connector** runs on **the connector's computer** (the computer the connector runs on,
+  anywhere that reaches the printer over the network). It connects outward to the relay, downloads the sliced file, uploads it to the printer and starts
   it. It opens no port. It is a plain Python program for Windows, macOS or Linux; it has
   never yet been run on Windows.
 

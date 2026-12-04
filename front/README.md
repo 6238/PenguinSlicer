@@ -57,7 +57,8 @@ configuration through, fetch every sliced file, and fetch the slice service's lo
 since the slice container can write nowhere.
 
 **Apart from printer delivery.** Printer delivery has two halves. The **connector** is a
-program on **the connector's computer**, the computer beside the printer. The **relay** is
+program on **the connector's computer**, the computer it runs on, anywhere that reaches
+the printer over the network. The **relay** is
 the half on a server, and is written to run inside some application that signs users in
 and holds sliced files. From phase 5 the front server is that application. The relay
 stays a separate component with its own tests; the front server supplies what the relay
@@ -94,7 +95,7 @@ the log bucket, which the next section explains.
 ```mermaid
 flowchart TB
     wz["wizard, in the browser"] --> cf["Cloudflare proxy"]
-    dm["connector, beside a printer"] --> cf
+    dm["connector, on its computer"] --> cf
     cf --> fr["front server"]
     fr <--> os["Onshape"]
     fr -->|"private network"| sl["slice container"]

@@ -348,7 +348,7 @@ plain page saying that PenguinSlicer needs Chrome
 
 ## Printers
 
-A group is linked to the connector beside its printer by pairing: any signed-in user of the
+A group is linked to the connector that reaches its printer by pairing: any signed-in user of the
 group types the pairing code the connector shows into PenguinSlicer, once, from any
 computer, in the wizard's printer details, and the relay writes the group's
 paired-printer record to the state bucket and gives the connector its token, after which the
@@ -384,7 +384,7 @@ and [How well it must do it](../delivery/README.md#how-well-it-must-do-it).
 ## Reading what happened
 
 The owner runs this service alone and cannot look at a user's screen or at the
-computer beside a user's printer. The log has to answer three questions without either:
+connector's computer. The log has to answer three questions without either:
 what went wrong, whether the service is the right size, and who is using it.
 
 ### What is written
@@ -731,7 +731,7 @@ the same sign-in as anyone else.
   could write to the state bucket could plant a record of a delivery job, which is why
   only the front server's credential and the owner can write to it.
 - **The connector opens no port.** It only calls out to the relay, so nothing on the
-  internet can call the computer beside the printer.
+  internet can call the connector's computer.
 
 Inside a group there is no further limit, except that only the sender of a print may
 stop following it. Any user of a group can send a print from anywhere, pair or unpair

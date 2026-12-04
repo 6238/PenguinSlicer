@@ -14,9 +14,10 @@ Passed over:
 - PASSED_OVER_FILES: this script, the words tests that spell the old name in their own
   patterns and planted sentences, and the records written before the rename, kept on
   purpose by the test of old records;
-- Python's own thread flag: `daemon=True` (or `False`) and a thread's `.daemon` attribute
-  where it ends the name, which are taken out of a line before it is searched, in a `.py`
-  file only and never on an import line.
+- Python's own thread flag, in a `.py` file only and found in the parsed code: the keyword
+  argument `daemon=True` (or `False`) of a call to `Thread` or `Timer`, and the attribute
+  `.daemon` of a receiver named `thread`, `self` or `deadline`. A parameter, a field, a
+  string, a comment or any other receiver's attribute of that name is a fault.
 
 A file holding a NUL byte in its first 8,000 bytes is binary, as git counts it: its path is
 checked and its bytes are not.
@@ -27,6 +28,7 @@ checked and its bytes are not.
 
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
+import ast
 import re
 import subprocess
 import sys
@@ -37,19 +39,54 @@ HERE = Path(__file__).resolve().parent
 
 OLD_NAME = "daemon"
 OLD_NAME_RE = re.compile(OLD_NAME, re.IGNORECASE)
-#: Python's thread flag, as a keyword argument and as an attribute: the one use of the word.
-#: The attribute ends the name: a module path (`.daemon.x`), a call (`.daemon(`) or a
-#: hyphenated word (`.daemon-setup`) is not the flag.
-PYTHONS_OWN_RE = re.compile(r"\bdaemon\s*=\s*(?:True|False)\b|\.daemon\b(?![\w.(-])")
-#: An import line, where `.daemon` is a module's name and never the thread flag.
-IMPORT_RE = re.compile(r"\s*(?:import|from)\b")
+#: The calls whose keyword `daemon=True` (or `False`) is Python's thread flag.
+THREAD_CALLS = ("Thread", "Timer")
+#: The receivers whose `.daemon` is a thread's flag, or a fake thread's in a test.
+THREAD_RECEIVERS = ("thread", "self", "deadline")
 
 
-def without_pythons_own(path, line):
-    """The line with Python's thread flag taken out, in a Python file's code lines only."""
-    if not path.endswith(".py") or IMPORT_RE.match(line):
-        return line
-    return PYTHONS_OWN_RE.sub("", line)
+def _called(func):
+    """The name a call calls: `Thread` for `Thread(...)` and `threading.Thread(...)`."""
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def pythons_own(text):
+    """Where Python's thread flag is in a Python file's text: {line number: [columns]}.
+
+    Two forms only, found in the parsed code so that neither a string, a comment, a
+    function's parameter nor a record's field is taken for the flag: the keyword argument
+    `daemon=True` (or `False`) of a call to `Thread` or `Timer`, and the attribute `.daemon`
+    of a receiver named in THREAD_RECEIVERS. A file that does not parse has none."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return {}
+    found = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _called(node.func) in THREAD_CALLS:
+            for keyword in node.keywords:
+                if (keyword.arg == OLD_NAME and isinstance(keyword.value, ast.Constant)
+                        and isinstance(keyword.value.value, bool)):
+                    found.setdefault(keyword.lineno, []).append(keyword.col_offset)
+        elif (isinstance(node, ast.Attribute) and node.attr == OLD_NAME
+              and isinstance(node.value, ast.Name) and node.value.id in THREAD_RECEIVERS):
+            found.setdefault(node.end_lineno, []).append(node.end_col_offset - len(OLD_NAME))
+    return found
+
+
+def without_pythons_own(line, columns):
+    """The line with the old name blanked at each of the flag's columns.
+
+    The columns are the parser's, counted in UTF-8 bytes."""
+    data = line.encode("utf-8")
+    for column in columns:
+        if data[column:column + len(OLD_NAME)] == OLD_NAME.encode():
+            data = data[:column] + b" " * len(OLD_NAME) + data[column + len(OLD_NAME):]
+    return data.decode("utf-8", errors="replace")
 
 PASSED_OVER_FOLDERS = (
     "docs/orchestration/", "docs/specs/", "docs/plans/", "docs/handoffs/", "docs/research/",
@@ -60,8 +97,6 @@ PASSED_OVER_FILES = (
     "contracts/scripts/check_user_words.py",
     "contracts/scripts/check_to_be_built.py",
     "delivery/tests/test_words.py",
-    "delivery/tests/test_secret_guard.py",
-    "delivery/relay/tests/test_relay_service.py",
     "delivery/relay/tests/records_before_the_rename.py",
     "front/tests/test_words.py",
     "wizard/tests/user-words.test.js",
@@ -88,8 +123,10 @@ def faults_in(path, data):
         faults.append(f"{path}: the old name is in the file's name")
     if b"\0" in data[:BINARY_PROBE]:
         return faults
-    for number, line in enumerate(data.decode("utf-8", errors="replace").splitlines(), 1):
-        if OLD_NAME_RE.search(without_pythons_own(path, line)):
+    text = data.decode("utf-8", errors="replace")
+    flags = pythons_own(text) if path.endswith(".py") else {}
+    for number, line in enumerate(text.splitlines(), 1):
+        if OLD_NAME_RE.search(without_pythons_own(line, flags.get(number, ()))):
             faults.append(f"{path}:{number}: the old name: {line.strip()[:120]}")
     return faults
 
@@ -121,7 +158,21 @@ _CASES = [
     ("Python's thread flag as an argument", "delivery/z.py",
      "threading.Thread(target=run, daemon=True).start()\n", False),
     ("Python's thread flag as an attribute", "slice/w.py",
-     "thread.daemon = True\nassert not t.daemon\n", False),
+     "thread.daemon = True\nassert not thread.daemon\nself.daemon = False\n", False),
+    ("Python's thread flag on a call's continuation line", "slice/t.py",
+     "t = threading.Thread(target=run,\n                     daemon=True)\n", False),
+    ("an attribute named with the old name on another receiver in Python",
+     "delivery/relay/a.py", "if job.daemon:\n    pass\n", True),
+    ("a record's field named with the old name in Python", "delivery/relay/a.py",
+     "shown = record.daemon\n", True),
+    ("a parameter named with the old name", "delivery/relay/a.py",
+     "def run(daemon=False):\n    pass\n", True),
+    ("the old name as a keyword argument of another call", "delivery/relay/a.py",
+     "send(daemon=True)\n", True),
+    ("the old name in a Python string", "delivery/relay/a.py",
+     "x = 'see status.daemon'\n", True),
+    ("the old name in a Python string beside the flag", "delivery/relay/a.py",
+     "threading.Thread(target=run, daemon=True, name='daemon')\n", True),
     ("an attribute named with the old name outside Python", "wizard/src/a.js",
      "shown = status.daemon\n", True),
     ("Python's flag outside Python", "wizard/src/b.js", "ok(daemon=True)\n", True),

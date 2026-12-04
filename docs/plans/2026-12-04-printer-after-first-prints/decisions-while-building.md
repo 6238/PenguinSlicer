@@ -442,19 +442,25 @@ sweeper's thread by the old name, now says "a background thread (Python's thread
 
 **T2.12 (PR-2): the passed-over files are the scripts and words tests that spell the old name,**
 each named in the script: `check_no_old_name.py` itself, `check_user_words.py`,
-`check_to_be_built.py`, `delivery/tests/test_words.py`, `delivery/tests/test_secret_guard.py`,
-`delivery/relay/tests/test_relay_service.py`, `front/tests/test_words.py`,
+`check_to_be_built.py`, `delivery/tests/test_words.py`, `front/tests/test_words.py`,
 `wizard/tests/user-words.test.js` and `delivery/relay/tests/records_before_the_rename.py`. A
 whole file is passed over rather than a marked line: the list stays short, and the files are
 the ones whose purpose is to look for the word. The other way, a marker comment on each
-allowed line, would be finer but spreads the rule over nine files. Python's thread flag is
-taken out of a line (`daemon=True` or `False`, and `.daemon` where it ends the name) before the
-line is searched, in a `.py` file only and never on an import line, so a line holding both the
-flag and the word elsewhere is still refused, and so are a field read in JavaScript
-(`status.daemon`), a module path (`penguin_delivery.daemon`, imported or called) and a
-hyphenated word after a dot; the self-test plants each. Every legitimate use in the tree is a
-thread in a `.py` file. The other way, the exemption on every file type, let those leftovers of
-the rename through.
+allowed line, would be finer but spreads the rule over seven files. Two test files that
+spelled the old name once each, not being words tests, no longer spell it and are searched:
+`delivery/tests/test_secret_guard.py` plants a sentence built from `OLD_CONNECTOR_KEY` of
+`records_before_the_rename.py`, and `delivery/relay/tests/test_relay_service.py` matches the
+relay's sentences against `NOT_THE_CONNECTORS_WORDS` (through `tests/secret_guard.py`) and
+"beside a printer" and "shop network", as whole words, in place of the plain lowercase phrases
+the T2.2 entry above describes. Python's thread flag is found in the parsed code of a `.py`
+file, in two forms only: the keyword argument `daemon=True` or `False` of a call to `Thread`
+or `Timer`, and the attribute `.daemon` of a receiver named `thread`, `self` or `deadline`
+(the slice service's timer and a fake timer in its tests). Every legitimate use in the tree is
+one of these, so a parameter (`def run(daemon=False)`), a field of another receiver
+(`if job.daemon:`), a keyword of another call, a string, a comment, a module path and a field
+read in JavaScript are all refused; the self-test plants each. A file that does not parse has
+no exemption. The other way, taking the flag's form out of any line by a pattern, passed every
+one of those leftovers in a `.py` file.
 
 **T2.12 (PR-2): every fast suite runs the standing check, the wizard's included.** The slice
 service's, printer delivery's and the front server's suites run it beside

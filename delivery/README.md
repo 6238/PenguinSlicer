@@ -95,8 +95,8 @@ a **stand-in caller** of its own, which signs every request in as one user, for 
 tests and for trying printer delivery alone on one machine. The relay holds the delivery
 jobs and the printer's last status, and answers the caller's pages.
 
-**The connector** runs on **the connector's computer**: the computer next to the printer, on
-the printer's network. It is a plain program for Windows, macOS or Linux. It has never
+**The connector** runs on **the connector's computer**: the computer the connector runs on,
+anywhere that reaches the printer over the network. It is a plain program for Windows, macOS or Linux. It has never
 yet been run on Windows, the likely system. It talks to the printer over the local
 network and to the relay over the internet.
 

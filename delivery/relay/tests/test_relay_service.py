@@ -5,6 +5,7 @@ each record written to the relay-caller's example records."""
 
 import hashlib
 import json
+import re
 
 import pytest
 from werkzeug.http import parse_options_header
@@ -19,6 +20,13 @@ from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, CONNECTOR, EXAMPLES, EXAM
                            OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
                            SlicedFiles, example, running, same_shape, sliced_file)
 from records_before_the_rename import OLD_DELIVERY_RECORD, OLD_PAIRED_RECORD_WAITING
+from secret_guard import NOT_THE_CONNECTORS_WORDS
+
+#: The words of before the connector's rename, and the network named as a kind, matched as
+#: whole words, case ignored.
+OLD_WORDS_OR_A_NETWORK = re.compile(
+    r'\b(?:' + '|'.join(NOT_THE_CONNECTORS_WORDS + ('beside a printer', 'shop network'))
+    + r')\b', re.IGNORECASE)
 
 
 @pytest.fixture
@@ -2030,11 +2038,9 @@ def test_no_sentence_a_page_can_meet_uses_the_old_words():
         for word in ('student', 'mentor', 'team'):
             assert word not in shown.lower(), text
         # Nor the words of before the connector's rename (the design of Thu 2026-12-03,
-        # "The words a user reads"), nor a kind of network.
-        for words in ('daemon', 'the penguinslicer program', "penguinslicer's printer program",
-                      'computer beside', 'beside the printer', 'beside a printer',
-                      'shop network'):
-            assert words not in text.lower(), text
+        # "The words a user reads"), held once in contracts' NOT_THE_CONNECTORS_WORDS, nor
+        # a kind of network.
+        assert not OLD_WORDS_OR_A_NETWORK.search(text), text
 
 
 def test_the_stage_labels_are_the_contracts():
