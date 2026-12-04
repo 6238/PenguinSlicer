@@ -74,7 +74,9 @@ reading tool). T3.14 and T3.15 last.
 - Create: `delivery/connector/penguin_delivery_connector/abilities.py`
 - Modify: `relay_client.py` (the header on every request, lines 122-126; the answer's header
   read into `RelayClient.relays_abilities`; `Outdated` at 55-66 and its handling in
-  `run_loop.py:659-661, 801-803` removed).
+  `run_loop.py:659-661, 801-803` removed); `__init__.py` (the comment on `VERSION`, which
+  names the removed `RelaySettings.current_connector_version`, rewritten: "the connector's
+  version, sent in its User-Agent and kept for display; it decides nothing (abilities do)").
 - Test: `delivery/connector/tests/test_connector_abilities.py` (new);
   `test_connector_versions.py` (the `Outdated` tests removed).
 

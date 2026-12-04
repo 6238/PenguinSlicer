@@ -1402,8 +1402,9 @@ it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the s
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400), `tick_s` (5), `current_connector_version` (`1.1.0`) and `oldest_connector_version`
-(`None`, refusing no connector; [Stopping](#stopping)).
+(86,400) and `tick_s` (5). No setting names a connector's version: no connector is refused
+for its version, and whether it is out of date is decided by its abilities
+(`abilities.RELAYS`).
 
 ### The front server's requests
 
@@ -1468,10 +1469,14 @@ download address `download_path` is `/printer/download/<delivery>/<download>`, w
 
 **The printer object** is built by `_printer_object` from the paired-printer record, the
 `Relay`'s memory of each connector (`_Heard`: the time of any request since the start, of the
-last sync, and the version from the `User-Agent`), the engine's last snapshot and the
+last sync, the version from the `User-Agent`, kept for the lines and the printer object, and
+`abilities`, the names the relay lists that the connector's last request heard listed in
+`X-PenguinSlicer-Abilities`), the engine's last snapshot and the
 group's delivery job that has not ended. `connector` is `null` until the connector has collected
 its token in this process or sent a request with it since (its offers before that are a
-stranger's); `outdated` is true below `current_connector_version` and for `unknown`. With no
+stranger's); `outdated` is true when the relay lists an ability (`abilities.RELAYS`) that the
+connector's last request heard did not list in `X-PenguinSlicer-Abilities`; the version
+decides nothing. With no
 sync since the later of the token's collection and the start: `not_heard_from` for two
 minutes, then `offline` with `silent_for_s` from the record's `silent_since` when it holds
 one (`silent_at_least` false), else from the start when the token was collected before it
@@ -2538,8 +2543,7 @@ this section is the whole of the four, on both halves, with the tests that hold 
 | Module | What it holds |
 |---|---|
 | `relay/penguin_delivery_relay/service.py` | `Relay.read_token_and_key`, `key_used` (the new token, `previous_key_used`, `token_key_moved`), `previous_key_connectors`; `_refused` and `_limited` (the lines of every refusal); `trace_text` |
-| `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, version, token, record), the offer's two limits in their order, the sync answer's `token`, `outdated_refused`, the `connector_version` of every line |
-| `relay/penguin_delivery_relay/contract.py` | `RelaySettings.oldest_connector_version` |
+| `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, token, record), the offer's two limits in their order, the sync answer's `token`, the `connector_version` of every line |
 | `connector/penguin_delivery_connector/relay_client.py` | `Outdated`, `RelayUnreachable`, the `token` of `sync_answer` |
 | `connector/penguin_delivery_connector/run_loop.py` | `RunLoop._take_new_token`; `_download`'s wait for a relay that does not answer |
 | `tests/secret_guard.py`, `conftest.py` | The guard that finds a secret in any line of any test (`no_secret_in_a_line`) |

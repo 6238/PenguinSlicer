@@ -531,3 +531,18 @@ object's `connector` row. `heard`'s `listed` lost its default because a caller t
 out (telemetry, as the review showed) would wipe a connector's abilities silently until its
 next sync; the other way, keeping the default and relying on the test alone, leaves the next
 caller the same trap.
+
+**T3.1 (PR-3) second review: printer delivery's details that describe the relay as built are
+corrected in T3.1, and the connector's `VERSION` comment is T3.2's.** The settings list under
+"The contract's Relay" loses the two version settings, the printer object's paragraph under
+"The front server's requests" gives `_Heard` its `abilities` and the abilities rule for
+`outdated`, and the files table under "Keys, limits, stopping and the log in phase 5" loses the
+`RelaySettings.oldest_connector_version` row and, in `connector_app.py`'s row, the version step
+of the gate and `outdated_refused`; T3.15 named none of these three places, so they would have
+outlived the pull request. "Stopping" and its sentence on telemetry stay T3.15's, as the T3.1
+entry above says; `Outdated` stays in the files table until T3.2. T3.1 does not touch the
+connector, so the comment on `VERSION` in `delivery/connector/penguin_delivery_connector/__init__.py`,
+which still names `RelaySettings.current_connector_version`, is for T3.2 to rewrite as "the
+connector's version, sent in its User-Agent and kept for display; it decides nothing (abilities
+do)"; T3.2's Files list in [the PR-3 tasks](03-printer-messages.md) now names that file. The other way, leaving all of it to
+T3.15, would rely on a task whose list does not name these places.
