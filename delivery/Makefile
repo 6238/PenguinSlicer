@@ -26,10 +26,13 @@
 #                        a stretch of one connector's printer messages as a scenario of the
 #                        simulated printer, serials, names and addresses replaced; read what
 #                        it prints before the file is committed
+#   make fault-tables    takes the printers' fault tables from Orca's repository at the tag
+#                        in relay/pyproject.toml (orca-fault-tables) over HTTPS; commit them
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together test-uv \
-        hardware-smoke printer-messages printer-messages-secret scenario-from-log
+        hardware-smoke printer-messages printer-messages-secret scenario-from-log \
+        fault-tables
 
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties and not uv"
@@ -98,6 +101,9 @@ printer-messages:
 printer-messages-secret:
 	@test -n "$(LOG)" || { echo "usage: make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]"; exit 2; }
 	$(UV) python scripts/printer_messages.py secret "$(LOG)" $(if $(SETTINGS),--settings "$(SETTINGS)")
+
+fault-tables:
+	$(UV) python scripts/take_fault_tables.py
 
 scenario-from-log:
 	@test -n "$(LOG)" -a -n "$(CONNECTOR)" -a -n "$(FROM)" -a -n "$(TO)" -a -n "$(OUT)" || { echo "usage: make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SETTINGS=<folder>] [SERIAL=<serial>]"; exit 2; }

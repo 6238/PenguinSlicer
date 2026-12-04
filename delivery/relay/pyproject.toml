@@ -15,3 +15,9 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "penguin_delivery_relay"
 module-root = ""
+
+# The tag of Orca's repository whose printers' fault tables the relay holds
+# (penguin_delivery_relay/fault_tables/, written by `make -C delivery fault-tables`). It is
+# not the slice service's Orca version: the tables of a later Orca cover more models.
+[tool.penguin-delivery]
+orca-fault-tables = "v2.5.3"

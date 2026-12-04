@@ -1172,3 +1172,26 @@ to the copy, so it is kept. Two tests of the connection check against the simula
 printer waited one to two seconds for a first message that the test had arranged never to
 come; they now give that wait no time and wait on the simulated printer's own record of
 the subscription and the request instead.
+
+**T8.1 (PR-8): the command takes Orca's tables from `OrcaSlicer/OrcaSlicer`, checks every
+entry, and writes nothing unless all of it is good.** Orca's repository moved from
+`SoftFever/OrcaSlicer` (GitHub redirects the old name); the command names the new one and
+builds each file's address itself from the tag and a name matching `hms_en_<3
+characters>.json`, rather than following the listing's `download_url`. A code that is not 8
+(`device_error`) or 16 (`device_hms`) hexadecimal digits, a message that is not text, or a
+file not in Orca's shape stops the command naming the file, and since every file is fetched
+and checked before any is written the tables of the run before stand; a table no longer
+listed is removed. The other way, passing over a bad entry, would let a change of Orca's
+shape go unseen into the relay. At `v2.5.3` it writes seven tables (`093`, `094`, `20P`,
+`22E`, `239`, `26A`, `31B`; 4.4 MB): `093` holds 5,222 entries (630 errors of the print,
+4,592 health codes), 61 of them with an empty message, as the spec expected.
+
+**T8.3 (PR-8): the lookup reads a printer's error of the print as 32 bits, signed or not,
+and takes a health report as the printer's object `{"attr", "code"}`.** `print_error_key`
+reads a negative value from −2³¹ as its unsigned form and gives `None` beyond 32 bits;
+`health_key` and `most_serious` take only integers from 0 to 2³²−1 (never `bool`), and an
+entry of `hms` that is not an object with both is passed over. A serial's first three
+characters are taken in capitals and must be letters or digits before any file is opened.
+The other way, reading an `hms` entry also as a pair `[attr, code]`, was left out: no message
+seen or believed has that form, and the table-driven reader of PR-9 is where a second form
+would be added.
