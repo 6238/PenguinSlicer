@@ -1,4 +1,4 @@
-"""`python -m penguin_delivery_connector pair | run | status | record`.
+"""`python -m penguin_delivery_connector pair | run | status`.
 
 A plain Python program, started by hand, with the same commands on Windows, macOS and
 Linux. Everything it keeps is in one directory, its home (`--home DIR`; the default is in
@@ -10,13 +10,13 @@ paths.py):
   given `--fresh`;
 - `run` is the connector itself: it talks to the relay and to the printer until stopped;
 - `status` reports on the configuration, the printer and the relay, and posts nothing,
-  so it cannot disturb a running connector;
-- `record` saves every status document the printer sends, one JSON line each, so a real
-  print's sequence can replace the simulated printer's invented scenarios.
+  so it cannot disturb a running connector.
+
+Every message the printer sends reaches the relay whole while `run` runs
+(printer_messages.py), so there is no command of its own for saving them.
 """
 
 import argparse
-import json
 import os
 import signal
 import sys
@@ -31,7 +31,9 @@ from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
     ALPHABET, CODE_LENGTH, format_pairing_code, generate_pairing_code, is_pairing_code,
 )
+from penguin_delivery_connector.log_file import LogFile
 from penguin_delivery_connector.printer import PrinterLink, discover
+from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
 from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY, HeldThread,
@@ -45,7 +47,6 @@ CONNECT_WAIT_SECONDS = 20.0
 CONNECT_POLL_SECONDS = 0.5
 STATUS_WAIT_SECONDS = 10.0
 DISCOVERY_SECONDS = 5.0
-RECORD_POLL_SECONDS = 0.5
 
 
 def resolve_paths(args):
@@ -54,12 +55,12 @@ def resolve_paths(args):
     if not getattr(args, 'config', None):
         args.config = home.config
     args.download_dir = home.downloads
-    args.recordings = home.recordings
     # Beside the configuration, wherever that is, so it lives in the connector's home.
     beside = paths.ConnectorHome(os.path.dirname(os.path.abspath(args.config)))
     args.start_record = beside.start_record
     args.pairing_code = beside.pairing_code
     args.running = beside.running
+    args.log_dir = beside.log_dir
     return args
 
 
@@ -395,10 +396,23 @@ def _make_telemetry(config, relay, args, *, clock, wall, boot, download_dir):
 
 
 def _run(args, *, out, download_dir, clock, sleep, wall, boot):
+    resolve_paths(args)
+    # The record on this computer of what happened, each line with its date and time
+    # (log_file.py); the screen keeps its lines as they are.
+    log_file = LogFile(args.log_dir, wall)
+
     def log(*parts):
         print(*parts, file=out, flush=True)
+        log_file.write(' '.join(str(part) for part in parts))
 
-    resolve_paths(args)
+    try:
+        return _run_logged(args, log=log, download_dir=download_dir, clock=clock,
+                           sleep=sleep, wall=wall, boot=boot)
+    finally:
+        log_file.close()
+
+
+def _run_logged(args, *, log, download_dir, clock, sleep, wall, boot):
     download_dir = download_dir or args.download_dir
     try:
         config = wait_for_paired_config(args.config, code_path=args.pairing_code, log=log,
@@ -422,12 +436,16 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
         return 2
     _settle_connector_id(config, args.pairing_code, log)
 
+    # Every message the printer sends, held until the relay takes it (printer_messages.py).
+    printer_messages = PrinterMessages(access_code=config.access_code or '')
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                          log=log, ports=config.printer_ports(), clock=clock)
+                          log=log, ports=config.printer_ports(), clock=clock,
+                          on_printer_message=printer_messages.arrived, wall_clock=wall)
     relay = RelayClient(config.backend_url, token=config.token or None)
     download_dir = _ensure_download_dir(download_dir)
     telemetry = _make_telemetry(config, relay, args, clock=clock, wall=wall, boot=boot,
                                 download_dir=download_dir)
+    telemetry.printer_messages = printer_messages
     printer.on_connection = telemetry_module.PrinterWatch(
         telemetry, clock, address=config.printer_ip,
         found_by='discovered' if config.printer_name else 'typed', say=log)
@@ -557,54 +575,6 @@ def cmd_status(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep):
     return 0
 
 
-def cmd_record(args, *, out=sys.stdout, clock=time.monotonic, sleep=time.sleep,
-               link=None):
-    """Save every status document the printer sends, one JSON line each, until Ctrl-C or
-    `--seconds` have passed. For capturing a real print's sequence in one session at the
-    printer, to replace the simulated printer's invented scenarios. The access code is
-    never written."""
-    def say(*parts):
-        print(*parts, file=out, flush=True)
-
-    resolve_paths(args)
-    try:
-        config = cfg.load_config(args.config)
-    except (OSError, ValueError) as e:
-        say(f"No usable config file at {args.config} ({e.__class__.__name__}); run "
-            f"`{cfg.FIRST_PAIR_COMMAND}` first.")
-        return 1
-    target = args.out or os.path.join(
-        args.recordings, time.strftime('status-%Y%m%d-%H%M%S.jsonl'))
-    directory = os.path.dirname(os.path.abspath(target))
-    os.makedirs(directory, exist_ok=True)
-    link = link or PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
-                               log=say, ports=config.printer_ports())
-    started = clock()
-    saved, last = 0, None
-    say(f"recording the printer's status documents to {target}; press Ctrl-C to stop")
-    try:
-        link.connect()
-        with open(target, 'a', encoding='utf-8') as fh:
-            while args.seconds is None or clock() - started < args.seconds:
-                report = link.raw_report()
-                if report and report != last:
-                    last = report
-                    fh.write(json.dumps({'t': round(clock() - started, 2), 'print': report},
-                                        sort_keys=True) + '\n')
-                    fh.flush()
-                    saved += 1
-                sleep(RECORD_POLL_SECONDS)
-    except KeyboardInterrupt:
-        pass
-    except Exception as e:
-        say(f"error: could not record: {e}")
-        return 1
-    finally:
-        link.disconnect()
-    say(f"saved {saved} status documents to {target}")
-    return 0
-
-
 def _offer_seconds(text):
     """`run --pairing-offer-seconds`: a number of seconds, at least one."""
     try:
@@ -656,20 +626,13 @@ def build_parser():
 
     status = sub.add_parser('status', help='report on the config, the printer and PenguinSlicer')
     _common(status)
-
-    record = sub.add_parser('record', help="save every status document the printer sends")
-    _common(record)
-    record.add_argument('--out', default=None, help='the file to append to')
-    record.add_argument('--seconds', type=float, default=None,
-                        help='stop after this many seconds (default: at Ctrl-C)')
     return parser
 
 
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    commands = {'pair': cmd_pair, 'run': cmd_run, 'status': cmd_status,
-                'record': cmd_record}
+    commands = {'pair': cmd_pair, 'run': cmd_run, 'status': cmd_status}
     if args.command in commands:
         return commands[args.command](args)
     parser.print_help()

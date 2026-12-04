@@ -11,9 +11,10 @@ It is deliberately NOT named test_*.py or *_test.py, so pytest never collects it
 `make test` never starts a print.
 
 What it is for: the fake-printer tests are written against bambulabs_api's documented
-field names. This script prints the printer's RAW status document, which becomes the
-replacement for tests/fixtures/h2s_status.json -- after which the state-mapping tests are
-pinned to the real thing. It also answers three open questions: the status field names and
+field names. This script prints the printer's RAW status document as the library holds it,
+from which tests/fixtures/h2s_status.json can be replaced -- after which the state-mapping
+tests are pinned to the real thing. It saves nothing: the printer's own messages, whole,
+reach the front server's log folder while the connector runs. It also answers three open questions: the status field names and
 units, the file-name form the printer reports, and how long the printer takes to report
 `running` after the start command.
 """

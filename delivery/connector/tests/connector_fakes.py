@@ -450,6 +450,8 @@ class FakePaho:
     def __init__(self):
         self.on_pre_connect = None
         self.on_connect_fail = None
+        #: paho's message callback: the library sets its own `_on_message` here.
+        self.on_message = None
         self.suppress_exceptions = False
         self._reconnect_delay = None
         self._reconnect_min_delay = 1
@@ -474,6 +476,31 @@ class FakeMqtt:
         self.on_connect_handler = None
         self.on_message_handler = None
         self.on_disconnect_handler = None
+        #: What the library merged from the documents it read (its `_data`).
+        self.merged = {}
+        self._client.on_message = self._on_message
+
+    def _on_message(self, client, userdata, msg):
+        """The library's own message callback, as the pinned version has it: it parses the
+        payload and merges it before its hook, so a payload that is not JSON, or JSON that
+        is not an object, raises before `on_message_handler` is called."""
+        doc = json.loads(msg.payload)
+        for key, value in doc.items():
+            self.merged.setdefault(key, {}).update(value)
+        if self.on_message_handler is not None:
+            self.on_message_handler(self, client, userdata, msg)
+
+    def delivers(self, payload):
+        """paho hands one message on the report topic to its `on_message`, whatever sits
+        there; with `suppress_exceptions` set, as the connector sets it, a callback's
+        exception is swallowed and paho goes on."""
+        message = type('FakeMessage', (), {'payload': payload,
+                                           'topic': 'device/SERIAL/report'})()
+        try:
+            self._client.on_message(self._client, None, message)
+        except Exception:
+            if not self._client.suppress_exceptions:
+                raise
 
     def pushall(self):
         return True

@@ -62,7 +62,9 @@ class TestTheAddressIsRequired(PairTestCase):
         args = main_mod.build_parser().parse_args(['run', '--config', self.path])
         out = io.StringIO()
         clock = FakeClock()
-        self.assertEqual(main_mod.cmd_run(args, out=out, clock=clock, sleep=clock.sleep), 2)
+        # Every line of `run` is stamped in its log file, so the wall clock is given too.
+        self.assertEqual(main_mod.cmd_run(args, out=out, clock=clock, sleep=clock.sleep,
+                                          wall=clock), 2)
         self.assertIn("hold no address for PenguinSlicer", out.getvalue())
 
 

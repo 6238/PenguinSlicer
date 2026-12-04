@@ -756,7 +756,8 @@ class RunLoop:
         self.held_executor.submit(held)
 
     def _ask_relay(self, snapshot, progress, hold):
-        """The sync's answer, {job, holds, stopping}. A relay client with only `sync` (a
+        """The sync's answer, {job, holds, stopping, printer_messages}. A relay client with
+        only `sync` (a
         stand-in of the tests) is a relay that does not hold."""
         answer = getattr(self.relay, 'sync_answer', None)
         if answer is None:
@@ -803,6 +804,11 @@ class RunLoop:
         self._succeeded()
         self._take_new_token(answer.get('token'), sent_token)
         self.relay_holds = answer.get('holds') is True
+        store = getattr(self.telemetry, 'printer_messages', None)
+        if store is not None:
+            # The relay's word decides whether the printer's messages are sent (left out:
+            # no); the connector keeps no rule of its own about it.
+            store.told(answer.get('printer_messages') is True)
         if answer.get('stopping') is True:
             wait = RESTART_JITTER_SECONDS * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait

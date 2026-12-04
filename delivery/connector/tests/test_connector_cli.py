@@ -899,9 +899,16 @@ class TestMain(unittest.TestCase):
 
 class TestParser(unittest.TestCase):
     def test_the_three_commands_exist(self):
+        """Exactly these three: the record command went when the printer's messages began to
+        reach the relay whole."""
         parser = main_mod.build_parser()
+        [commands] = [action for action in parser._actions
+                      if isinstance(action, argparse._SubParsersAction)]
+        self.assertEqual(sorted(commands.choices), ['pair', 'run', 'status'])
         for command in ('pair', 'run', 'status'):
             self.assertEqual(parser.parse_args([command]).command, command)
+        with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
+            parser.parse_args(['record'])
 
     def test_pair_takes_fresh_backend_and_dev(self):
         args = main_mod.build_parser().parse_args(

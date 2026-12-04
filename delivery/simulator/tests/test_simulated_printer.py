@@ -7,6 +7,7 @@ document has arrived, and the library's MQTT client reconnects after a drop only
 test lets it (network_fakes.ReconnectGate, installed for every test by this folder's
 conftest.py). No test waits on the wall clock. This suite doubles as the upstream check of
 the printer library's networking (`make test-upstream` runs it too)."""
+import json
 import os
 import shutil
 import tempfile
@@ -22,7 +23,7 @@ from penguin_delivery_relay.relay import PrinterRelay
 
 from connector_fakes import JOB, SUFFIXED, FakeClock, FakeRelay, ThreadClock
 from network_fakes import Arrivals
-from simulator.printer import SimulatedPrinter, load_scenario, read_recording, scenario_names
+from simulator.printer import SimulatedPrinter, load_scenario, scenario_names
 
 pytestmark = pytest.mark.simulator
 
@@ -39,14 +40,32 @@ class SimTestCase(unittest.TestCase):
         self.sim = SimulatedPrinter(self.scenario, access_code=self.access_code).start()
         self.addCleanup(self.sim.stop)
         self.clock = FakeClock()
+        self.wall = FakeClock(1_765_000_000.0)
         self.logged = []
         self.arrivals = Arrivals()
+        self.heard = []                      # every payload the connector's hook was given
+        self.hearing = threading.Condition()
         self.link = self.connect(self.access_code)
+
+    def hear(self, payload, at):
+        """The connector's `on_printer_message` hook: each message as the printer sent it."""
+        with self.hearing:
+            self.heard.append((payload, at))
+            self.hearing.notify_all()
+
+    def wait_to_hear(self, count, what):
+        """Wait on the hook until it has been given `count` messages in all."""
+        with self.hearing:
+            if not self.hearing.wait_for(lambda: len(self.heard) >= count,
+                                         self.arrivals.ceiling):
+                raise AssertionError(f'{what} never reached the connector\'s hook within '
+                                     f'{self.arrivals.ceiling:g} s')
 
     def connect(self, access_code, ports=None):
         link = pr.PrinterLink('127.0.0.1', self.sim.serial, access_code,
                               ports=ports or self.sim.ports, clock=self.clock,
-                              log=self.logged.append)
+                              log=self.logged.append, wall_clock=self.wall,
+                              on_printer_message=self.hear)
         link.connect()
         self.addCleanup(link.disconnect)
         # PrinterLink's own hook on the library's message callback, which it uses to
@@ -70,7 +89,7 @@ class SimTestCase(unittest.TestCase):
         it into its report."""
         if not self.sim.step():
             return False
-        sent = self.sim.published[-1]
+        sent = self.sim.published[-1]['print']
         if not self.sim.silent:
             self.wait_until(lambda: self.has(sent), f'status document {sent}')
         return True
@@ -118,7 +137,7 @@ class SimTestCase(unittest.TestCase):
             if starts:
                 self.assertTrue(self.sim.wait_for(lambda: len(self.sim.commands) >= len(starts)))
                 if self.sim.published:
-                    last = self.sim.published[-1]
+                    last = self.sim.published[-1]['print']
                     self.wait_until(lambda: self.has(last), 'the answer to the start')
             if on_sleep is not None:
                 on_sleep(holder['loop'])
@@ -230,7 +249,7 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
             if starts:
                 self.assertTrue(self.sim.wait_for(lambda: len(self.sim.commands) >= len(starts)))
                 if self.sim.published:
-                    last = self.sim.published[-1]
+                    last = self.sim.published[-1]['print']
                     self.wait_until(lambda: self.has(last), 'the answer to the start')
 
         config = ConnectorConfig(backend_url=base, pairing_code='B6MQDN77',
@@ -673,7 +692,7 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
                 clock.advance(step_seconds)                     # ... a step passes ...
                 clock.wait_for_waiters(1)                       # ... its round is done
                 if len(sim.published) > published:              # and what it sent arrives
-                    sent = sim.published[-1]
+                    sent = sim.published[-1]['print']
                     arrivals.wait_until(
                         lambda: all(link.raw_report().get(k) == v for k, v in sent.items()),
                         f'status document {sent}')
@@ -688,10 +707,87 @@ def test_the_simulated_printer_runs_on_its_own_and_plays_a_print(tmp_path):
     assert '--printer-ports' in text and 'access code 12345678' in text
     # The pair command it names is one the connector takes the first time: with the address.
     assert "pair --backend <PenguinSlicer's address> --dev --printer-ports" in text
-    assert f'received {SUFFIXED}' in text and "'gcode_state': 'FINISH'" in text
+    assert f'received {SUFFIXED}' in text and '"gcode_state": "FINISH"' in text
     assert text.rstrip().endswith('stopped')
     # --keep-files: the file the printer received, whole, for the joined suite to compare.
     assert (tmp_path / 'kept' / SUFFIXED).read_bytes() == CONTENT
+
+
+def test_the_simulator_prints_each_message_as_json():
+    """`python -m simulator` prints each message it sends as the JSON it sent, whole, with
+    every top-level key; bytes that are not JSON as they were sent."""
+    import io
+    from simulator import __main__ as sim_main
+
+    out = io.StringIO()
+    stop = threading.Event()
+    message = {'print': {'gcode_state': 'RUNNING', 'stg_cur': 14},
+               'info': {'command': 'get_version', 'module': []}}
+
+    def on_ready(printer):
+        printer.publish_message(message)
+        printer.publish_message(b'not json at all')
+        stop.set()                           # the run ends at its first round
+
+    assert sim_main.run('whole_print', mqtt_port=0, ftps_port=0, step_seconds=3.0, out=out,
+                        stop=stop, ready=on_ready) == 0
+    lines = [line.split('  ', 1)[1] for line in out.getvalue().splitlines()
+             if line.split('  ', 1)[1].startswith('message: ')]
+    assert lines == ['message: ' + json.dumps(message), 'message: not json at all']
+    assert json.loads(lines[0][len('message: '):]) == message
+
+
+def test_a_scenario_with_an_unknown_way_of_reporting_is_refused():
+    with pytest.raises(ValueError, match="'reports'.*'sometimes'"):
+        SimulatedPrinter({'idle': {}, 'reports': 'sometimes'})
+
+
+class TestWholeMessages(SimTestCase):
+    """The simulated printer sends whole messages, any top-level keys, as given."""
+
+    def test_a_whole_message_with_other_top_level_keys_reaches_the_connectors_hook_as_sent(self):
+        before = len(self.heard)
+        message = {'print': {'mc_percent': 33, 'command': 'push_status'},
+                   'info': {'command': 'get_version', 'module': [{'name': 'ota'}]},
+                   'system': {'command': 'ledctrl', 'led_node': 'chamber_light'}}
+        self.sim.publish_message(message)
+        self.sim.publish_message(b'\xff not json')
+        self.wait_to_hear(before + 2, 'the two messages')
+        (whole, at), (raw, _at) = self.heard[before:before + 2]
+        self.assertEqual(json.loads(whole), message)
+        self.assertEqual(whole, json.dumps(message).encode())
+        self.assertEqual(at, self.wall.now)
+        self.assertEqual(raw, b'\xff not json')
+        # Its print part is merged into what a request for the whole status is answered with.
+        self.assertEqual(self.sim.status['mc_percent'], 33)
+        self.assertEqual(self.sim.published[-2:], [message, b'\xff not json'])
+
+    def test_by_default_every_message_is_the_whole_status(self):
+        before = len(self.heard)
+        self.sim.publish({'stg_cur': 7})
+        self.wait_to_hear(before + 1, 'the status document')
+        sent = json.loads(self.heard[before][0])
+        self.assertEqual(sent, {'print': {**self.sim.scenario['idle'], 'stg_cur': 7}})
+
+
+class TestReportsChanges(SimTestCase):
+    """`reports: changes`: the whole status only in answer to the request for it, which the
+    printer library sends at each connection; after that only the keys that changed."""
+    scenario = {**load_scenario('whole_print'), 'reports': 'changes'}
+
+    def test_with_reports_changes_the_whole_status_is_sent_only_when_asked_for(self):
+        idle = self.scenario['idle']
+        self.wait_to_hear(1, 'the answer to the request at the connection')
+        self.assertEqual(json.loads(self.heard[0][0]), {'print': idle})
+        before = len(self.heard)
+        self.sim.publish({'stg_cur': 7, 'mc_percent': idle['mc_percent']})
+        self.wait_to_hear(before + 1, 'the change')
+        self.assertEqual(json.loads(self.heard[before][0]), {'print': {'stg_cur': 7}})
+        self.wait_until(lambda: self.link.raw_report().get('stg_cur') == 7, 'the change merged')
+        # The whole report heard at the connection is kept: every idle key is still there.
+        report = self.link.raw_report()
+        self.assertEqual({key: report.get(key) for key in idle}, {**idle, 'stg_cur': 7})
+        self.assertGreaterEqual(self.sim.pushalls, 1)
 
 
 def test_a_file_received_again_under_the_same_name_is_told_and_kept_again():
@@ -831,45 +927,6 @@ class TestAccessAndAddress(SimTestCase):
         closed.stop()
         link = self.connect(self.access_code, ports=ports)
         self.assertEqual(link.snapshot()['state'], pr.UNREACHABLE)
-
-
-class TestRecording(SimTestCase):
-    def test_a_recording_of_the_simulated_print_plays_back_as_a_scenario(self):
-        from penguin_delivery_connector import __main__ as main_mod
-        from penguin_delivery_connector import config as cfg
-        home = os.path.join(self.tmp, 'home')
-        cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', printer_serial=self.sim.serial,
-                                         access_code=self.access_code,
-                                         pairing_code='7K3MQ9XW'),
-                        path=os.path.join(home, 'config.toml'))
-        self.run_job()
-        out = os.path.join(self.tmp, 'rec.jsonl')
-        args = main_mod.build_parser().parse_args(['record', '--home', home, '--out', out,
-                                                   '--seconds', '20'])
-
-        def sleep(seconds):
-            self.clock.sleep(seconds)
-            self.step()
-
-        class AlreadyConnected:
-            """The test's own link, so its message callback keeps reporting arrivals."""
-            raw_report = self.link.raw_report
-
-            def connect(self):
-                pass
-
-            def disconnect(self):
-                pass
-
-        assert main_mod.cmd_record(args, clock=self.clock, sleep=sleep,
-                                   link=AlreadyConnected()) == 0
-        documents = read_recording(out)
-        self.assertEqual(documents[-1]['gcode_state'], 'FINISH')
-        self.assertGreaterEqual(len(documents), 4)
-        replay = SimulatedPrinter({**load_scenario('whole_print'), 'print': documents})
-        self.assertEqual(replay.scenario['print'][-1]['mc_percent'], 100)
-        with open(out, encoding='utf-8') as fh:
-            self.assertNotIn(self.access_code, fh.read())
 
 
 def test_every_scenario_loads_and_says_what_is_invented():

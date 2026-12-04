@@ -9,6 +9,7 @@ discovery's timeout on an injected clock, disconnect, and the exact start argume
 part of the original slice/connector contract test that needs no slicer code (no material
 names in the connector) is here; the rest waits for the sliced-file contract."""
 import ast
+import copy
 import os
 import re
 import secrets
@@ -21,7 +22,8 @@ import pytest
 
 from penguin_delivery_connector import printer as pr
 
-from connector_fakes import FTP_TRANSFER_COMPLETE, H2S, FakeBambuPrinter, FakeClock
+from connector_fakes import (FTP_TRANSFER_COMPLETE, H2S, FakeBambuPrinter, FakeClock,
+                             FakeMqtt)
 
 
 class TestStateMapping(unittest.TestCase):
@@ -1010,6 +1012,79 @@ class TestDiscovery(unittest.TestCase):
         sock = FakeSocket()
         sock.close = lambda: (_ for _ in ()).throw(OSError('bad fd'))
         self.assertEqual(self.discover_with(sock), [])
+
+
+class TestEveryPrinterMessageIsHeard(unittest.TestCase):
+    """T3.6: the connector hears every message on the report topic, as sent, before the
+    library reads it, through paho's own `on_message` (the library's hook misses a payload
+    that is not JSON or not an object, because the library raises first)."""
+
+    def link(self, hook):
+        mqtt = FakeMqtt()
+
+        def factory(ip, access_code, serial):
+            printer = FakeBambuPrinter(ip, access_code, serial)
+            printer.mqtt_client = mqtt
+            return printer
+
+        wall = FakeClock(now=1_765_000_000.0)
+        link = pr.PrinterLink('10.0.0.42', '01P00A', '12345678', printer_factory=factory,
+                              clock=FakeClock(), wall_clock=wall, on_printer_message=hook)
+        link.connect()
+        mqtt._client.suppress_exceptions = True       # as _make sets it on the real client
+        return link, mqtt, wall
+
+    def test_every_message_reaches_the_hook_as_sent_before_the_library_reads_it(self):
+        order = []
+        link, mqtt, wall = self.link(
+            lambda payload, at: order.append(('hook', payload, at, copy.deepcopy(mqtt.merged))))
+        documents = []
+        link.on_document = lambda: documents.append('library')
+        payload = b'{"print": {"gcode_state": "IDLE",  "mc_percent": 0}}'
+        mqtt.delivers(payload)
+        wall.advance(2.5)
+        mqtt.delivers(b'{"print":{"mc_percent":1}}')
+        self.assertEqual(order[0], ('hook', payload, 1_765_000_000.0, {}))
+        self.assertEqual(order[1][:3], ('hook', b'{"print":{"mc_percent":1}}',
+                                        1_765_000_002.5))
+        self.assertEqual(order[1][3], {'print': {'gcode_state': 'IDLE', 'mc_percent': 0}})
+        self.assertEqual(len(documents), 2)              # the library heard both too
+        self.assertEqual(mqtt.merged['print']['mc_percent'], 1)
+
+    def test_a_message_that_is_not_json_still_reaches_the_hook(self):
+        heard = []
+        link, mqtt, _ = self.link(lambda payload, at: heard.append(payload))
+        mqtt.delivers(b'\xff\xfe not json')
+        self.assertEqual(heard, [b'\xff\xfe not json'])
+
+    def test_a_json_message_that_is_a_list_still_reaches_the_hook(self):
+        heard = []
+        link, mqtt, _ = self.link(lambda payload, at: heard.append(payload))
+        mqtt.delivers(b'[1, 2, 3]')
+        self.assertEqual(heard, [b'[1, 2, 3]'])
+
+    def test_a_hook_that_raises_does_not_stop_the_library_hearing_the_message(self):
+        def hook(payload, at):
+            raise RuntimeError('the store broke')
+
+        link, mqtt, _ = self.link(hook)
+        mqtt._client.suppress_exceptions = False       # a raise would reach the test
+        mqtt.delivers(b'{"print": {"gcode_state": "RUNNING"}}')
+        self.assertEqual(mqtt.merged['print']['gcode_state'], 'RUNNING')
+
+    def test_with_no_hook_the_library_still_hears_every_message(self):
+        link, mqtt, _ = self.link(None)
+        mqtt._client.suppress_exceptions = False
+        mqtt.delivers(b'{"print": {"gcode_state": "IDLE"}}')
+        self.assertEqual(mqtt.merged['print']['gcode_state'], 'IDLE')
+
+    def test_a_library_with_no_paho_client_is_listened_to_as_before(self):
+        heard = []
+        link = pr.PrinterLink('10.0.0.42', '01P00A', '12345678',
+                              printer_factory=FakeBambuPrinter, clock=FakeClock(),
+                              on_printer_message=lambda p, at: heard.append(p))
+        link.connect()                    # FakeBambuPrinter alone has no mqtt_client
+        self.assertEqual(heard, [])
 
 
 class TestTheLibraryStaysUnimported(unittest.TestCase):

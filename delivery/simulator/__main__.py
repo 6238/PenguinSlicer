@@ -4,12 +4,13 @@
 
 It listens on 127.0.0.1 only, prints the serial and access code a hand-run `pair` asks for,
 and plays the scenario's print one status document every `--step-seconds` once a start
-command has arrived, so a hand-run connector sees a whole print go by. Every login, file,
-command and status document is printed. Ctrl-C stops it. See "Try it on one machine" in
+command has arrived, so a hand-run connector sees a whole print go by. Every login, file
+and command is printed, and every message sent as its JSON (`message: {...}`). Ctrl-C stops it. See "Try it on one machine" in
 delivery/README-details.md; the suites drive the same class step by step instead (simulator/printer.py).
 """
 
 import argparse
+import json
 import os
 import sys
 import threading
@@ -73,8 +74,10 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         for command in printer.commands[seen['commands']:]:
             say(f"command: {command.get('command')} {command.get('file') or ''}".rstrip())
         seen['commands'] = len(printer.commands)
-        for document in printer.published[seen['published']:]:
-            say(f"status: {document}")
+        for message in printer.published[seen['published']:]:
+            sent = (message.decode('utf-8', 'replace') if isinstance(message, bytes)
+                    else json.dumps(message))
+            say(f"message: {sent}")
         seen['published'] = len(printer.published)
 
     playing_since = None

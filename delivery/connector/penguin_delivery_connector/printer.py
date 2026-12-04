@@ -601,10 +601,16 @@ class PrinterLink:
     without the library being installed. `clock` is the monotonic clock the age of the
     printer's report is measured on. `log` receives the library's warnings as plain lines.
     `ports` overrides the printer's MQTT and FTPS ports ({'mqtt': n, 'ftps': n}) for the
-    simulated printer; a real printer always uses 8883 and 990."""
+    simulated printer; a real printer always uses 8883 and 990.
+
+    `on_printer_message(payload, at)` is called on paho's thread with every message on the
+    report topic, as the printer sent it, and the time on `wall_clock` it arrived, before
+    the library reads it: so a payload the library cannot read is heard too. It must do no
+    I/O; whatever it raises is swallowed."""
 
     def __init__(self, ip, serial, access_code, *, model=None, name=None,
-                 printer_factory=None, clock=time.monotonic, log=None, ports=None):
+                 printer_factory=None, clock=time.monotonic, log=None, ports=None,
+                 on_printer_message=None, wall_clock=time.time):
         self.ip = ip
         self.serial = serial
         self.access_code = access_code
@@ -617,6 +623,8 @@ class PrinterLink:
         self._clock = clock
         self._log = log
         self._ports = ports or {}
+        self._on_printer_message = on_printer_message
+        self._wall_clock = wall_clock
         self._last_report = None
         self._last_change_at = None
         # When the printer last sent a status document, on `clock`; set by the library's
@@ -751,6 +759,23 @@ class PrinterLink:
                 paho.on_connect_fail = self._attempt_failed
             except Exception:
                 pass
+            library_on_message = getattr(paho, 'on_message', None)
+            if library_on_message is not None:
+                paho.on_message = self._hearing(library_on_message)
+
+    def _hearing(self, library_on_message):
+        """paho's message callback: hand the payload as sent to `on_printer_message`, then
+        let the library read it with the callback this replaced. The library parses the
+        payload before its own hook, so its hook alone misses a payload that is not a JSON
+        object; this one misses none."""
+        def on_message(client, userdata, message):
+            if self._on_printer_message is not None:
+                try:
+                    self._on_printer_message(bytes(message.payload), self._wall_clock())
+                except Exception:
+                    pass
+            library_on_message(client, userdata, message)
+        return on_message
 
     def connect(self):
         """Open the MQTT subscription. Deliberately NOT Printer.connect(), which also

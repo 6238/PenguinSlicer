@@ -616,3 +616,52 @@ that heard a connector id under two groups, answer from the other. The examples
 the contract test's connector lists every ability the relay does; the other way, stripping
 the key in the test, would leave the example behind the answer. `PENGUIN_PRINTER_MESSAGES`
 empty is read as unset (on), as the front server's other settings read an empty value.
+=======
+**T3.6 (PR-3): `PrinterLink` takes a `wall_clock` beside `on_printer_message`.** The hook is
+called with the wall clock's time, and `PrinterLink` had only a monotonic `clock`; `cmd_run`
+passes it the same `wall` telemetry stamps reports with, and a test a fake. The other way,
+reading `time.time()` inside the wrapper, is the wall-clock read the suite's guard forbids.
+`FakeMqtt` (not `FakeBambuPrinter`, which has no MQTT client of its own) gains `delivers`,
+going through paho's `on_message` as the library sets it, with the library's parse-then-merge.
+
+**T3.7 (PR-3): the mark comes back on the relay client, not in `telemetry()`'s return.**
+`RelayClient.telemetry` still returns `('accepted', accepted_through)`, and keeps the answer's
+`printer_messages_through` in `RelayClient.printer_messages_through` (None for any other
+outcome or a mark that is not an integer), the way `relays_abilities` keeps the last answer's
+abilities; every existing caller and fake of the two-item return stays. The other way, a
+third item, changes every fake and test of telemetry's answer for one number. The store
+lives on `Telemetry.printer_messages` (the run loop reaches it there to hand it the sync's
+word), so `RunLoop` gains no argument. `PrinterMessages.dropped()` gives one reason per call
+and telemetry asks until it gives None, so `memory` and `too_large` are two reports, each
+noted as soon as `due()` is asked. **The fixture is T3.4's:** the connector's table gains
+`printer_messages_dropped` (`warning`, sent before pairing, `count`, `bytes`, `reason`; the
+level and the before-pairing flag are this track's, the contract fixing neither), and until
+the relay track's fixture is joined, `test_the_connectors_table_is_the_fixture_files_table`
+reads the file with that row after `reports_dropped`; at the join the file's row decides,
+and the two must agree on level, flag and place. `delivery/tests/test_telemetry_together.py`'s
+interleaved test is not written here: it runs the real relay, which takes printer messages
+only from T3.4, so it belongs to the join of the two tracks.
+
+**T3.8 (PR-3): the documents that named the removed code were corrected with it.** Besides
+the files the task names, `delivery/README-details.md` named `cmd_record`, the deleted
+`test_session_walk_commands.py`, the home's `recordings/` and "Recording a real print" as
+built; those four hunks were changed in this commit so the details file stays true of the
+code. The session's own text ("What the session needs beyond `record`", "To be built") and
+the guide are left to T3.15. The scenarios' README now says a real sequence comes from the
+printer messages in the front server's log folder. The other way, leaving every document
+to T3.15, keeps the details file false of the code between the two commits.
+
+**T3.9 (PR-3): the log file is in `logs/` in the connector's home, and a write that fails
+closes the handle.** `ConnectorHome.log_dir` is `<home>/logs`, beside the settings and the
+downloads, so the five files stay together and apart from the settings. A write that fails
+is counted and the handle closed, so the next line opens the file afresh rather than
+trusting a broken handle; the other way, keeping the handle, could fail every line after a
+disk that filled once. A line holding line breaks is written as one line. `_run` builds the
+`LogFile` and wraps its `log` so every line `RunLoop`, `PrinterLink` and `PrinterWatch` say
+goes to the screen as before and to the file; the file is closed when `run` ends. A test
+that runs `cmd_run` without a `wall` now reads the wall clock (the log stamps its first
+line), so `test_run_with_settings_that_hold_no_address_says_so_in_plain_words` is given
+its fake clock as `wall`. A short paragraph "The log file" is added to
+`delivery/README-details.md` beside the home's contents; the guide's text is T3.15's.
+
+**T3.12 (PR-3): the simulated printer's `whole` sends the whole merged status, and `publish` stays beside `publish_message`.** The plan says `whole` is "as today, every message is the whole status", but today a step went out as only that step's keys. I made `whole` send the whole merged status, as the plan names it, since the library merges either way and no test reads otherwise; the other way, keeping today's step keys as a third mode, would test nothing the two named modes do not. `publish(document)` stays as the scenario's path (it applies `reports`) and `publish(raw=...)` goes through `publish_message`; the answer to a `pushall` is always the whole status, whatever `reports` says. `published` keeps dicts as their JSON read back, and bytes as sent; `python -m simulator` prints a dict as `json.dumps` and bytes decoded. An unknown `reports` value raises `ValueError` at construction. The simulator's own docstring still named `record`, removed in T3.8; it now points at the printer messages in the front server's log folder.
