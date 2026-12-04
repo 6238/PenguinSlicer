@@ -19,6 +19,15 @@ access code and no serial number is written here.
 | The print card says the printer's own fault, as specifically as the printer's screen, without a table written for each printer | Thu 2026-12-03 | Item 13 below |
 | Before a send, the plate's filament and nozzle are checked against the printer's | Thu 2026-12-03 | Item 9 below; a feature of its own, with a design spec |
 | A time left and a finish are shown only once the printer has given them | Thu 2026-12-03 | Item 8 below |
+| A plate's nozzle flow is the printer profile's own value (high flow for the stock H2S profiles), and a nozzle of another flow blocks a send; profiles made for a printer come before any printer with another nozzle | Thu 2026-12-03 | [The design, The nozzle](../../specs/2026-12-03-printer-after-first-prints-design.md#the-nozzle) |
+| An unpaired daemon offers its pairing code every six seconds; nothing is held, and it can be made faster later | Thu 2026-12-03 | [The design, Pairing](../../specs/2026-12-03-printer-after-first-prints-design.md#pairing) |
+| A way for users to bring the printer connector up to date waits until there are more users | Thu 2026-12-03 | The design, "Not in this design" |
+| The daemon is renamed the connector in code, contracts and living documents, in a pull request of its own, first | Fri 2026-12-04 | [The design, The name](../../specs/2026-12-03-printer-after-first-prints-design.md#the-name-connector-everywhere) |
+| The server sends the connector data, never behaviour; the connector's code is fetched from the front server at each start, the one moment behaviour arrives | Fri 2026-12-04 | [The design, The principle](../../specs/2026-12-03-printer-after-first-prints-design.md#the-principle-the-connector-does-as-little-as-possible) |
+| The connector takes any address, plain or secure, with no option and no warning | Fri 2026-12-04 | [The design, One file, short commands](../../specs/2026-12-03-printer-after-first-prints-design.md#one-file-short-commands) |
+| No record command: every message the printer sends goes to the server in telemetry, whose limits are raised, with one high ceiling a day; log files are rotated | Fri 2026-12-04 | [The design, The printer's messages, kept](../../specs/2026-12-03-printer-after-first-prints-design.md#the-printers-messages-kept) |
+| The connection check is not written for one system: Windows is next | Fri 2026-12-04 | [The design, The connection check](../../specs/2026-12-03-printer-after-first-prints-design.md#the-connection-check) |
+| Everything is built around the owner's one printer for now | Fri 2026-12-04 | The design, "Not in this design" |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
 | The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
 
@@ -356,6 +365,19 @@ each spool's material and colour, and not checked for the H2S); whether a mismat
 a send or warns; whether the printer's filaments are offered in the Settings step as
 Orca offers them, or only checked at Send; and how a filament the printer cannot
 identify is treated.
+
+### 14. The printer connector's screen
+
+Seen by the owner on Thu 2026-12-03, with a picture of the daemon's screen after the two
+prints and after the front server was stopped: a line for every step of each delivery job
+with its id and the file's name, "nothing sent to print: waiting for a print from
+PenguinSlicer (the printer reports running)" while the print it had sent was going, and
+then a line for each failed try to reach the server, each holding the route, for as long
+as the server was down. No line had a date or a time. The owner: a line needs its date and
+time to be read at all; most of this is of no use to the person running it and belongs in
+a log file; and it is exactly what the server should be told, so that what happens on that
+computer is known. Designed in
+[the design](../../specs/2026-12-03-printer-after-first-prints-design.md#what-the-printer-connector-shows-while-it-runs).
 
 ## The words a user reads: to be changed
 
