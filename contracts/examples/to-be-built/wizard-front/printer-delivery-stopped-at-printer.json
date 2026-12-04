@@ -1,0 +1,21 @@
+{
+  "progress": {
+    "job": "j4e7b1d36",
+    "state": "cancelled",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "elapsed_s": 2635.0,
+    "sequence": 41,
+    "file": "Pulley_v3-20261128-2004.gcode.3mf",
+    "stopped_by": {"kind": "printer"},
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "printer_fault": null,
+    "percent": 61,
+    "layer": 73,
+    "total_layers": 120,
+    "remaining_min": 17,
+    "sliced_file_kept": {"slice": "c71f0a3e", "expires_at": "2026-11-28T22:50:07Z", "expires_in_s": 7187}
+  }
+}

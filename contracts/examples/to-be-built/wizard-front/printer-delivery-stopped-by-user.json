@@ -1,0 +1,21 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "cancelled",
+    "stage": "printing",
+    "stage_label": "Printing",
+    "elapsed_s": 1669.2,
+    "sequence": 61,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "stopped_by": {"kind": "user", "name": "Sam Rivera", "you": false},
+    "printer_stage": "printing",
+    "printer_stage_label": "Printing",
+    "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"],
+    "printer_fault": null,
+    "percent": 39,
+    "layer": 78,
+    "total_layers": 200,
+    "remaining_min": 32,
+    "sliced_file_kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:40:20Z", "expires_in_s": 7194}
+  }
+}

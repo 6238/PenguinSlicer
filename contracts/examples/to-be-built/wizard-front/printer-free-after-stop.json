@@ -1,0 +1,24 @@
+{
+  "printer": {
+    "state": "free",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Alex Chen", "you": false},
+      "description": "2 instances of Pulley v3",
+      "delivery": "j4e7b1d36",
+      "sent_at": "2026-11-28T20:06:12Z",
+      "ended_at": "2026-11-28T20:50:07Z",
+      "ended": "stopped",
+      "stopped_by": {"kind": "printer"},
+      "error": null,
+      "printer_fault": null,
+      "layer": 73,
+      "total_layers": 120
+    },
+    "connector": {"version": "1.1.0", "outdated": false}
+  }
+}

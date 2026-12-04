@@ -369,3 +369,53 @@ presence bit is reported unset, as T13.2 says, and T13.2 now says the external s
 never empty and tests it. The other way, empty when untyped, would make the external spool
 not choosable and refuse every send from an external spool nobody typed in at the printer's
 screen.
+
+**T2.10 (PR-2): a print stop for a delivery job whose start is not yet allowed is
+`409 delivery.not_started`, with `action` `cancel`.** The plan names three `409`s for the
+print stop and none for this case, which a second tab or a stale page can meet; the spec says
+Cancel sending is the way until the start is allowed. The existing code already makes the
+page offer Cancel sending, so its message is reworded to fit both requests ("This print has
+not been started on the printer yet, so it can still be cancelled."), as
+`delivery.already_finished`'s is to name the print stop. The other way, folding the case into
+`delivery.print_stop_unavailable`, would give one code two remedies (start the connector
+again; cancel sending).
+
+**T2.10 (PR-2): figures not yet this print's are left out of the progress report, `null` in
+`current`.** The plan says "each null"; the progress report's contract leaves out a field it
+does not carry and never sends `null`, and `current` always carries every field. So each
+keeps its own rule. `printer_fault` is the one field present on every final report (`null`
+when none), as T2.8's record examples already show it, so a page can tell "no fault" from a
+report of the previous version.
+
+**T2.10 (PR-2): `current` gains `printer_stages_seen`.** The plan names the field for the
+progress report only, but PR-10 draws another user's card from `current` alone with the same
+track, so the ticks need it there too. `waiting_for` goes from the progress report with
+`waiting_label`: the connector stops sending it in T9.1b and the relay's reading has no such
+field. The other way, a second request for another user's card, is a request the plan does
+not have.
+
+**T2.10 (PR-2): the print stop's answers, in order, and its repeats.** After the front
+server's `400`: `429`, `404 front.delivery_unknown` (neither a watch's id nor a delivery job
+of the group), `delivery.already_finished`, `delivery.nothing_printing`,
+`delivery.not_started`, `delivery.print_stop_unavailable`, then `202`. A press while a print
+stop of the same print is `asked`, `given` or `sent` answers `202` with that one and is still
+counted in the limit of changes. A store that fails is `503 front.state_bucket_unreachable`,
+as every relay call's. `print_stop.error` is non-null only with `lapsed` and `not_stopped`,
+both `retryable` true, since a second press is a new print stop. When the print ends,
+`print_stop` is gone; it is on no final report.
+
+**T2.10 (PR-2): each example holds its own pull request's fields and no later one's,** as
+T2.8 did for the records. So `printer-waiting-for-person.json` (PR-9) has no `print`,
+`stop_offered` or `print_stop`, and its `at_the_printer` lacks "press Stop print", since no
+connector can stop a print before PR-11; its print is the viewer's own (`you` true) so that
+its `delivery` is the same before and after PR-10 gives the id to every user.
+`printer-printing-anothers.json` is moved twice: PR-9's copy has `delivery` null and
+`last_print` without `stopped_by` and `printer_fault`. A `| Example | Keys |` row holds each
+example that carries the printer object or a progress report, so the check fails when
+`printer-print-stop-lapsed.json` loses its `error`.
+
+**T2.10 (PR-2): the fault's code is shown in groups of four joined by hyphens**
+(`0500-8061`, `0300-1200-0002-0001`), the form the spec quotes. The waiting example takes the
+one fault seen at the H2S, at the start of a print, so its figures are not yet this print's
+and show the "not known yet" case; the failed example's code has no message, the code-alone
+case.
