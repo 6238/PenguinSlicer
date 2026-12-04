@@ -244,6 +244,13 @@ class StandInCaller:
         def stop_following(delivery):
             return answer(relay.stop_following(USER, delivery))
 
+        @page.post('/api/printer/print-stop')
+        def print_stop():
+            print_id = body_field('print')
+            if print_id is None:
+                return jsonify(bad_request("the body's 'print' is missing or not a string")), 400
+            return answer(relay.stop_print(USER, print_id))
+
         @page.get('/api/printer/mine')
         def mine():
             return answer(relay.mine(USER))

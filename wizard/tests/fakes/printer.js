@@ -201,7 +201,7 @@ export class FakePrinter {
     if (report.state === 'queued') {
       const final = {
         job: id, state: 'cancelled', stage: report.stage, stage_label: report.stage_label, elapsed_s: report.elapsed_s,
-        sequence: report.sequence + 1, file: report.file, sliced_file_kept: keptOf(delivery),
+        sequence: report.sequence + 1, file: report.file, printer_fault: null, sliced_file_kept: keptOf(delivery),
       };
       this.feed(id, final);
       return ok(200, { progress: final });
@@ -221,14 +221,14 @@ export class FakePrinter {
     if (!report.stale) return refuse(report.stage === 'printing' || report.stage === 'waiting_for_person' ? 'delivery.still_reporting' : 'delivery.start_not_shown_yet');
     const outcome = this.example('wizard-front/printer-stop-following.json').progress.error;
     const { stale, stale_age_s: age, cancel_requested: c, fraction, expected_s: e, ...rest } = report;
-    const final = { ...rest, state: 'failed', sequence: report.sequence + 1, error: outcome, sliced_file_kept: keptOf(delivery) };
+    // Every final report carries `printer_fault` (null: the printer's word stopped before any).
+    const final = { ...rest, state: 'failed', sequence: report.sequence + 1, printer_fault: rest.printer_fault ?? null, error: outcome, sliced_file_kept: keptOf(delivery) };
     this.feed(id, final);
     return ok(200, { progress: final });
   }
 
-  // POST /api/printer/print-stop (the contract's "Stopping a print", to be built in PR-11; its
-  // examples not read, being under to-be-built): its answers in the contract's order, after the
-  // 400. A print stop accepted is the printer's `current.print_stop`, asked by the example files'
+  // POST /api/printer/print-stop (the contract's "Stopping a print"): its answers in the
+  // contract's order, after the 400. A print stop accepted is the printer's `current.print_stop`, asked by the example files'
   // user, and the progress report of the delivery job it names carries it; a press while one is
   // asked, given or sent answers that one. The test moves it on with `setPrinter`.
   printStop(body, ok, refuse) {

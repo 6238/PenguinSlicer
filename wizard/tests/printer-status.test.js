@@ -464,7 +464,10 @@ test('waiting for a person: who sent it, percent done, and in amber the printer\
   const fault = { code: '0500-8061', message: 'No print plate detected. Please make sure it is placed correctly.', kind: 'print_error' };
   const there = 'Fix the error showing on the printer\'s screen, then resume the print from the printer\'s screen.';
   const d = details({ ...p, current: { ...p.current, waiting_label: undefined, printer_fault: fault, at_the_printer: there } });
-  assert.deepEqual(text(d), ['Sent by: Sam Rivera | Done: 54%', `The printer says: "${fault.message}" (0500-8061). ${there}`]);
+  // The plate was missed while heating: no figure of this print is known yet.
+  assert.deepEqual(text(d), ['Sent by: Sam Rivera', `The printer says: "${fault.message}" (0500-8061). ${there}`]);
+  const later = details({ ...p, current: { ...p.current, percent: 54, printer_fault: fault, at_the_printer: there } });
+  assert.equal(text(later)[0], 'Sent by: Sam Rivera | Done: 54%');
   assert.ok(d.rows.some((r) => r.late));
   const codeAlone = details({ ...p, current: { ...p.current, printer_fault: { ...fault, message: null }, at_the_printer: null } });
   assert.equal(codeAlone.rows.at(-1).late, 'The printer reports 0500-8061.');

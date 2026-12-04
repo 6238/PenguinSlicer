@@ -1,5 +1,5 @@
 {
-  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following, print_stop (POST /api/printer/print-stop, to be built in PR-11: its example files are not read until they leave contracts/examples/to-be-built/, so each of its refusals is the fake's own error report).",
+  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following, print_stop (POST /api/printer/print-stop).",
   "codes": {
     "front.slice_unknown": {"status": 404, "retryable": false},
     "front.sliced_file_not_ready": {"status": 409, "retryable": false},
@@ -40,10 +40,10 @@
     {"code": "delivery.unpair_while_printing", "kinds": ["unpair"], "file": "printer-unpair-while-printing.json"},
     {"code": "front.sliced_file_expired", "kinds": ["send"], "file": "printer-send-expired.json"},
     {"code": "delivery.printer_busy", "kinds": ["send"], "file": "printer-send-refused-busy.json"},
-    {"code": "front.delivery_unknown", "kinds": ["delivery", "events", "cancel", "stop_following"], "file": "printer-delivery-unknown.json"},
+    {"code": "front.delivery_unknown", "kinds": ["delivery", "events", "cancel", "stop_following", "print_stop"], "file": "printer-delivery-unknown.json"},
     {"code": "delivery.cancel_too_late", "kinds": ["cancel"], "file": "printer-cancel-too-late.json"},
     {"code": "delivery.still_reporting", "kinds": ["stop_following"], "file": "printer-stop-following-refused.json"},
-    {"code": "delivery.rate_limited", "kinds": ["send", "unpair", "cancel", "stop_following"], "file": "printer-change-rate-limited.json", "retry_after": 20},
+    {"code": "delivery.rate_limited", "kinds": ["send", "unpair", "cancel", "stop_following", "print_stop"], "file": "printer-change-rate-limited.json", "retry_after": 20},
     {"code": "front.bad_request", "kinds": ["pair"], "file": "printer-pairing-bad-request.json"},
     {"code": "front.bad_request", "kinds": ["send"], "file": "printer-send-bad-request.json"},
     {"code": "front.slice_unknown", "kinds": ["send"], "file": "printer-send-slice-unknown.json"},
@@ -60,7 +60,11 @@
     {"code": "delivery.start_being_sent", "kinds": ["cancel"], "file": "printer-cancel-start-being-sent.json"},
     {"code": "delivery.already_finished", "kinds": ["cancel", "stop_following"], "file": "printer-already-finished.json"},
     {"code": "delivery.start_not_shown_yet", "kinds": ["stop_following"], "file": "printer-stop-following-start-not-shown-yet.json"},
-    {"code": "delivery.not_started", "kinds": ["stop_following"], "file": "printer-stop-following-not-started.json"},
-    {"code": "front.state_bucket_unreachable", "kinds": ["status", "mine", "pair", "unpair", "send", "delivery", "events", "cancel", "stop_following"], "file": "printer-state-bucket-unreachable.json"}
+    {"code": "delivery.not_started", "kinds": ["stop_following", "print_stop"], "file": "printer-stop-following-not-started.json"},
+    {"code": "front.bad_request", "kinds": ["print_stop"], "file": "printer-print-stop-bad-request.json"},
+    {"code": "delivery.already_finished", "kinds": ["print_stop"], "file": "printer-print-stop-already-finished.json"},
+    {"code": "delivery.nothing_printing", "kinds": ["print_stop"], "file": "printer-print-stop-nothing-printing.json"},
+    {"code": "delivery.print_stop_unavailable", "kinds": ["print_stop"], "file": "printer-print-stop-unavailable.json"},
+    {"code": "front.state_bucket_unreachable", "kinds": ["status", "mine", "pair", "unpair", "send", "delivery", "events", "cancel", "stop_following", "print_stop"], "file": "printer-state-bucket-unreachable.json"}
   ]
 }

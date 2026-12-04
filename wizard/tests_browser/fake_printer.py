@@ -277,7 +277,7 @@ class FakePrinter:
         if report["state"] == "queued":
             final = {"job": delivery_id, "state": "cancelled", "stage": report["stage"], "stage_label": report["stage_label"],
                      "elapsed_s": report["elapsed_s"], "sequence": report["sequence"] + 1, "file": report["file"],
-                     "sliced_file_kept": kept_of(delivery)}
+                     "printer_fault": None, "sliced_file_kept": kept_of(delivery)}
             self.feed(delivery_id, final)
             return ok(200, {"progress": final})
         if report["stage"] in NOT_STARTED:
@@ -298,7 +298,9 @@ class FakePrinter:
             return refuse("delivery.still_reporting" if report["stage"] in ("printing", "waiting_for_person") else "delivery.start_not_shown_yet")
         outcome = example("printer-stop-following.json")["progress"]["error"]
         rest = {k: v for k, v in report.items() if k not in ("stale", "stale_age_s", "cancel_requested", "fraction", "expected_s")}
-        final = {**rest, "state": "failed", "sequence": report["sequence"] + 1, "error": outcome, "sliced_file_kept": kept_of(delivery)}
+        # Every final report carries `printer_fault` (None: the printer's word stopped before any).
+        final = {**rest, "state": "failed", "sequence": report["sequence"] + 1, "printer_fault": rest.get("printer_fault"),
+                 "error": outcome, "sliced_file_kept": kept_of(delivery)}
         self.feed(delivery_id, final)
         return ok(200, {"progress": final})
 

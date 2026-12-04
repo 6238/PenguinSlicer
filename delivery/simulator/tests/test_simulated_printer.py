@@ -1352,6 +1352,17 @@ class TestAStopObeyed(SimTestCase):
         self.assertEqual(self.link.snapshot()['state'], pr.ERROR)
         self.assertFalse(self.sim.step())
 
+    def test_the_connectors_own_stop_reaches_the_printer_over_the_socket_and_ends_the_print(self):
+        """T11.8: the one stop message as PrinterLink.stop sends it (the connector's code, not
+        the library's call), over the real MQTT connection; what a fake cannot show is that
+        it leaves the client and arrives as the printer's command. Here, not in the joined
+        suite: the simulated printer over loopback sockets is the lowest level that shows it."""
+        self.going()
+        self.assertIs(self.link.stop(), True)
+        self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
+        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, True)])
+        self.wait_until(lambda: self.link.snapshot()['state'] == pr.ERROR, 'the stopped print')
+
     def test_orcas_stop_at_qos_1_is_acknowledged_and_obeyed(self):
         self.going()
         client = self.link._printer.mqtt_client._client         # paho, as the connector has it

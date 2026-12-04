@@ -33,7 +33,8 @@ const PRINTING = file('printer-delivery-printing.json').progress;
 const report = (sequence, fields = {}) => ({ ...PRINTING, job: ID, sequence, ...fields });
 const stage = (sequence, name, fields = {}) => report(sequence, {
   stage: name, stage_label: `label of ${name}`, percent: undefined, layer: undefined, total_layers: undefined,
-  remaining_min: undefined, expected_s: undefined, fraction: undefined, printer_stage: undefined, printer_stage_label: undefined, ...fields,
+  remaining_min: undefined, expected_s: undefined, fraction: undefined, printer_stage: undefined, printer_stage_label: undefined,
+  printer_stages_seen: undefined, ...fields,
 });
 const KEPT = { slice: SLICE, expires_at: '2026-11-28T22:00:00Z', expires_in_s: 7200 };
 const doneReport = (sequence) => ({ ...file('printer-delivery-done.json').progress, job: ID, sequence, sliced_file_kept: KEPT });

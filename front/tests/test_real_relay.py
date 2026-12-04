@@ -376,6 +376,69 @@ def test_after_a_restart_a_running_prints_status_is_not_known_until_the_connecto
         shut(again, standin)
 
 
+class StoppingConnector(Connector):
+    """A connector of this version: it lists `print_stop` and names the print it watches."""
+    WATCH = "w91c3e07a5b2d84f6"
+
+    def headers(self):
+        return dict(super().headers(), **{
+            "X-PenguinSlicer-Abilities": "fault_codes,print_stop,printer_messages"})
+
+    def sync(self, snapshot=IDLE, progress=None, hold=False, job=None):
+        watching = None if snapshot.get("state") != "running" else {"id": self.WATCH,
+                                                                     "job": job}
+        return super().sync(dict(snapshot, watching=watching, print_stops_sent=[]),
+                            progress, hold)
+
+
+def test_a_print_stop_survives_the_application_built_again_on_the_same_state(
+        tmp_path, clock, log, standin, bucket):
+    # The print stop is written to the state bucket before the page is answered, so a front
+    # server built again on the same state still holds it, shows it on the page and gives it
+    # to the connector at its next sync (contracts/relay-caller.md, "The paired-printer
+    # record").
+    from front_helpers import RELAY_KEY
+
+    def started():
+        made = create_app(Settings.from_environ(environ(
+            tmp_path, PENGUIN_SLICE_URL=standin.url, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)),
+            clock=clock, log=log, state_bucket=bucket, version="20261127T221405Z-ab12cd3",
+            relay_package=real)
+        made.extensions["penguin_front"]["relay"].start()
+        signed = made.test_client()
+        sign_in(signed)
+        return made, signed
+
+    first, client = started()
+    connector = StoppingConnector(first.test_client())
+    paired(client, connector)
+    stored(bucket)
+    page(client, "POST", "/api/printer/deliveries", json={"slice": JOB})
+    job = connector.sync().get_json()["job"]
+    assert connector.http.get(job["download_path"]).status_code == 200
+    assert connector.start(job["id"]).get_json()["start"] is True
+    assert connector.ack(job["id"]).status_code == 200
+    file = f"Bracket-{job['id']}.gcode.3mf"
+    assert connector.sync(running(file, 40), job=job["id"]).status_code == 200
+    asked = page(client, "POST", "/api/printer/print-stop", json={"print": job["id"]})
+    assert asked.status_code == 202, asked.get_json()
+    stop = asked.get_json()["printer"]["current"]["print_stop"]
+    assert stop["state"] == "asked"
+    first.extensions["penguin_front"]["relay"].stop()
+    shut(first)
+    again, after = started()
+    try:
+        connector.http = again.test_client()
+        given = connector.sync(running(file, 41), job=job["id"]).get_json()["print_stop"]
+        assert (given["watch"], given["job"]) == (StoppingConnector.WATCH, job["id"])
+        current = page(after, "GET", "/api/printer").get_json()["printer"]["current"]
+        assert current["print_stop"]["state"] in ("asked", "given")
+        assert current["print_stop"]["asked_at"] == stop["asked_at"]
+    finally:
+        again.extensions["penguin_front"]["relay"].stop()
+        shut(again, standin)
+
+
 def test_the_real_relays_429_and_its_retry_after_reach_the_page(client):
     # The user's status requests, 120 a minute (contracts/wizard-front-server.md): the
     # relay's own `Answer.headers` pass through the front server unchanged.
