@@ -4,7 +4,9 @@
 
 It listens on 127.0.0.1 only, prints the serial and access code a hand-run `pair` asks for,
 and plays the scenario's print one status document every `--step-seconds` once a start
-command has arrived, so a hand-run connector sees a whole print go by. Every login, file
+command has arrived, so a hand-run connector sees a whole print go by. A scenario of whole
+messages plays its messages before a start from the beginning, and those after a start once
+one has arrived; with `--as-recorded`, each its own `after_s` after the one before it. Every login, file
 and command is printed, and every message sent as its JSON (`message: {...}`). Ctrl-C stops it. See "Try it on one machine" in
 delivery/README-details.md; the suites drive the same class step by step instead (simulator/printer.py).
 """
@@ -34,8 +36,11 @@ def newly_received(files, seen):
 
 
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
-        ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None):
+        ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
+        as_recorded=False):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
+    What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
+    scenario of whole messages goes its own `after_s` after the one before it.
     With `keep_files`, a folder, each file the printer receives is also written there
     whole under its own name, once received, so that whoever runs it can compare it with
     the file sent (the joined suite does).
@@ -84,10 +89,15 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
     try:
         while not stop.wait(ROUND_SECONDS):
             tell()
-            if printer.steps and playing_since is None:
+            if not printer.steps:
+                playing_since = None
+                continue
+            if playing_since is None:
                 playing_since = clock()
-            if playing_since is not None and clock() - playing_since >= step_seconds:
-                playing_since = clock() if printer.step() else None
+            after_s = printer.next_after_s() if as_recorded else None
+            if clock() - playing_since >= (step_seconds if after_s is None else after_s):
+                printer.step()
+                playing_since = clock()
     except KeyboardInterrupt:
         pass
     finally:
@@ -115,10 +125,15 @@ def main(argv=None):
     parser.add_argument('--upload-bytes-per-second', type=_rate, default=None, metavar='BYTES',
                         help='receive an upload no faster than this, so that its share sent '
                              'can be seen (default: as fast as it comes)')
+    parser.add_argument('--as-recorded', action='store_true',
+                        help="play a scenario of whole messages at each message's own "
+                             "after_s, as the printer sent them, instead of every "
+                             "--step-seconds")
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
                step_seconds=args.step_seconds, keep_files=args.keep_files,
-               upload_bytes_per_second=args.upload_bytes_per_second)
+               upload_bytes_per_second=args.upload_bytes_per_second,
+               as_recorded=args.as_recorded)
 
 
 def _rate(text):

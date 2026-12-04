@@ -663,7 +663,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    and once a start command arrives it plays the scenario's print, one status document
    every 3 s (`--step-seconds`). Any scenario in `simulator/scenarios/` can be named.
 2. **Pair the connector** against a relay that is not running yet (pairing only writes the
-   configuration and the pairing code's own file). Answer `127.0.0.1`, `SIM00H2S0001` and
+   configuration and the pairing code's own file). Answer `127.0.0.1`, `0930SIM00000001` and
    `12345678`:
 
    ```
@@ -3624,6 +3624,39 @@ its own stop; none by default), so that an upload over loopback lasts long enoug
 sent (`current.sent_percent`) to be seen; the upload's file must be larger than the kernel's
 buffers on loopback hold for the share to rise rather than jump to 100
 (`simulator/tests/test_upload_pace.py`; the joined suite pads its sliced file to 8 MB).
+
+**The connection check's failures, each on purpose.** The serial is `0930SIM00000001` by
+default, beginning `093` as an H2S's does. The printer keeps the topics each MQTT connection
+subscribed to (`subscriptions`, every one) and sends its messages only to a connection
+subscribed to `device/<serial>/report`; a command published to another serial's
+`device/<other>/request`, `pushall` included, is not answered. Three scenario keys fail a
+step (`FAILURES` in `printer.py`; any other value is a `ValueError` at construction):
+`listen` `both` (the default), `status_only` or `files_only`, the other port held bound and
+never listening so that a connection to it is refused (`listen_status_only`,
+`listen_files_only`); `tls` `fail` beside `1.2` and `1.3`, both ports offering only ciphers no
+client offers, so the handshake ends in the printer's `handshake_failure` alert (`tls_fail`);
+`file_login` `refuse`, the file port answering `530` to the access code the status port takes
+(`file_login_refused`). `simulator/tests/test_simulated_printer.py` holds each
+(`test_a_connector_subscribed_under_another_serial_hears_nothing`, `test_one_port_only_listens`,
+`test_a_failed_handshake_is_a_tls_failure_to_the_client`,
+`test_the_file_port_refuses_a_login_the_status_port_takes`). A printer that takes the login and
+sends nothing is the `pushall` `ignore` of `quiet_while_busy`, or `silent`.
+
+**Scenarios made of whole messages.** Every scenario's own file says `source`, `invented` or
+`from the log` (`test_every_scenario_says_whether_it_is_invented_or_from_the_log`; not taken
+from its `base`). Beside `idle`, a scenario cut from the log has `messages_before_start` and
+`messages_after_start` in place of `print`, each a list of `{"after_s": number, "message":
+{...}}`, `after_s` the seconds since the message before it in its list (the first list's first
+since the simulated printer's start, the second list's first since the start command). They
+are played through `publish_message`: before a start, `step()` plays the next of the first
+list; a start replaces what is left with the second list and plays its first at once, the
+printer's answer to the start; each `step()` after plays the next. `next_after_s()` says the
+`after_s` of what plays next. `{serial}`, `{subtask}`, `{file}` and `{other}` are filled in every
+value, never in keys; before a start `{subtask}` and `{file}` name the last file received, or
+are empty; a literal brace is doubled in the file. A scenario with both `print` and
+`messages_after_start`, a `source` of another value, or an entry without a number `after_s`
+not below 0 or without an object `message` is a `ValueError`. `python -m simulator` plays each
+one every `--step-seconds`, or with `--as-recorded` each at its own `after_s`.
 
 **Every sequence is invented**, from the one real status document recorded (its fields
 in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what the notes

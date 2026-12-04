@@ -1,4 +1,5 @@
 {
+  "source": "invented",
   "description": "A whole print, start to finish. INVENTED around the one real H2S document (the third print step, stg_cur 14 at 0 percent of 50 layers, with gcode_file the path inside the archive and subtask_name the uploaded name without .gcode.3mf).",
   "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
            "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",

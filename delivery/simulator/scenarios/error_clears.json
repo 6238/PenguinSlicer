@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "An error code appears while the print runs and clears, then a serious HMS entry appears and clears, and the print finishes. INVENTED: whether the H2S sets print_error while it keeps printing is on the hardware checklist; the codes are from Bambu's published tables.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,

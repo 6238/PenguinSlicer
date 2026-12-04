@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "The printer loses its print partway through and comes back idle, naming no file (INVENTED: a power cut or a restart of the printer mid-print; what the H2S reports after one is on the hardware checklist). The relay marks the print's report stale at once, with the figures of the last report that showed it, and ends it as vanished after two minutes.",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,

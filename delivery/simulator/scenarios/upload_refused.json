@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "The FTP server refuses to store the file (550), as a full card would.",
   "upload": {"refuse": true}
 }

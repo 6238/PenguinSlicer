@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "The start command arrives and nothing happens: the printer stays idle.",
   "start": "ignore"
 }

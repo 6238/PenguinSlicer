@@ -1,5 +1,6 @@
 {
   "base": "whole_print",
+  "source": "invented",
   "description": "Someone starts a print at the printer while its status stream is quiet: the connector holds an idle document that grows old. The printer answers the connector's request for a whole report, which shows the other print, so the new file is never started. INVENTED. `walk_up` is the document the test publishes while the stream is quiet.",
   "walk_up": {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 12,
               "mc_remaining_time": 40, "layer_num": 6, "total_layer_num": 50,

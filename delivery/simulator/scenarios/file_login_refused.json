@@ -1,0 +1,6 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "The status port takes the access code and the file port refuses the same login (530). The connection check fails at the file port, after its first printer message.",
+  "file_login": "refuse"
+}
