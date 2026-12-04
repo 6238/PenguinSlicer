@@ -15,6 +15,7 @@ access code and no serial number is written here.
 | Pairing is nearly instantaneous, not up to forty seconds | Thu 2026-12-03 | [How a group and a daemon are paired](../../../delivery/README.md#how-a-group-and-a-daemon-are-paired) |
 | The daemon's commands are short and keep their files in the folder they are run from | Thu 2026-12-03 | [What the administrator does, once](../../../delivery/README.md#what-the-administrator-does-once) |
 | A user reads "the printer connector", never "daemon", and no sentence says the computer is beside the printer | Thu 2026-12-03 | [The words a user reads](#the-words-a-user-reads-to-be-changed) |
+| A print that has started can be stopped from PenguinSlicer | Thu 2026-12-03 | Item 11 below; it changes [Cancelling](../../../delivery/README.md#cancelling), and is a feature of its own, with a design spec |
 | Before a send, the plate's filament and nozzle are checked against the printer's | Thu 2026-12-03 | Item 9 below; a feature of its own, with a design spec |
 | A time left and a finish are shown only once the printer has given them | Thu 2026-12-03 | Item 8 below |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
@@ -243,6 +244,49 @@ person ran against the real printer, and it held. What fell short:
 The code the H2S gives for a build plate not in place, and whether it sets it in the
 field the daemon reads, is to be read from a recording; the simulated printer gets a
 scenario of it.
+
+### 11. Stopping a print from PenguinSlicer
+
+Asked for by the owner on Thu 2026-12-03: a print that has started can be stopped from
+PenguinSlicer, not only at the printer's screen. As built it cannot:
+[Cancelling](../../../delivery/README.md#cancelling) lets a delivery job be cancelled
+until the printer is told to start it and at no point after, and says that stopping or
+pausing a running print "is done at the printer's screen, where the person stopping it can
+see the printer". This item changes that decision.
+
+What is known: the printer library the daemon uses, at its pinned version, has commands
+to stop, to pause and to resume a print, each one message to the printer; none has been
+sent to the H2S from here. Orca's own page for a printer is believed to offer Pause and
+Stop for a Bambu Lab printer on the local network; that is from memory and was not checked
+in Orca's source.
+
+It touches the daemon, the relay, both printer contracts, the front server and the wizard,
+so it starts with a design spec. What the spec must settle: whether only Stop is offered
+or Pause and Resume too; who may stop a print (its sender, or any user of the group, who
+may all send and unpair already); whether a print nobody sent from PenguinSlicer can be
+stopped; what the user is asked before a stop, since it cannot be undone; how a stop that
+the printer does not act on is shown; and how the stop is kept from starting or stopping
+anything twice across a restart, as the start command is.
+
+### 12. A print stopped by a person is not a failure, and the ended card is plain
+
+Seen on the second send: the owner stopped the paused print at the printer's screen at
+20:50 PT. The relay ended the delivery job as failed ("the print failed"), 229 seconds
+after it began, and the card read "Print stopped", then in red "The print failed partway
+through. Look at the printer and clear its screen, then send the print again.", with
+Details, the layer reached, the time, every stage but the last ticked, the yellow warning
+to check the plate, and the plate's summary. Just before, the printer's report went from
+paused to printing to paused within nine seconds.
+
+- **A stop at the printer's screen is taken for a failure.** The daemon's table expects
+  one code for a stop on the screen, assumed and never seen; the H2S gave something
+  else, which the log does not hold (item 10). A print a person stopped ends as stopped,
+  in words that blame nothing: the title and the sentence must agree.
+- **The owner could not see how to start over.** The card, the red box, the yellow
+  warning and the summary all ask for attention, and nothing says what to do next. After
+  a print has ended, well or badly, the step shows one line of how it ended, with the
+  rest folded under Details, and one plain way on: send the plate again.
+- **Heating was ticked as passed** on a print that stopped while homing (item 8).
 
 ### 9. Checking the plate's settings against what is on the printer
 
