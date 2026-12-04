@@ -92,9 +92,9 @@ Nothing in this file's fields or rules changes:
   when this contract allows `cancelled`. The report carries printer delivery's own field
   `stopped_by`, saying who stopped it, and never `cancel_reason`, which stays a slice job's.
 - **A figure is left out until it is this print's** (PR-9): a delivery job's `percent`,
-  `layer`, `total_layers`, `remaining_min`, `expected_s` and `fraction` are left out until
-  printer delivery holds them to be the print's own and not what the previous print left on
-  the printer. Left out, as every field a report does not carry, and never `null`.
+  `layer`, `total_layers`, `remaining_min`, `expected_s` and, while printing, `fraction` are
+  left out until printer delivery holds them to be the print's own and not what the previous
+  print left on the printer; before the print, `fraction` runs through the stages as built. Left out, as every field a report does not carry, and never `null`.
 
 ## Rules
 

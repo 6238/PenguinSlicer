@@ -7,6 +7,7 @@
     "elapsed_s": 9.6,
     "sequence": 7,
     "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_fault": null,
     "error": {
       "code": "delivery.upload_failed",
       "message": "The file could not be sent to the printer; the printer's storage may be full.",

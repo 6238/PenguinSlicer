@@ -7,6 +7,7 @@
     "elapsed_s": 13.2,
     "sequence": 9,
     "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_fault": null,
     "error": {
       "code": "delivery.filament_source_empty_at_start",
       "message": "The slot chosen to print from held no spool when the print was about to start, so the print was not started.",

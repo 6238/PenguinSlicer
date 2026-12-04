@@ -421,3 +421,14 @@ example that carries the printer object or a progress report, so the check fails
 one fault seen at the H2S, at the start of a print, so its figures are not yet this print's
 and show the "not known yet" case; the failed example's code has no message, the code-alone
 case.
+
+**T2.10 review (PR-2): a cancelling code is the sign of a stop, not a fault,** so a stopped
+print's `printer_fault` is `null`, on its final report and in `last_print`. The examples of
+T2.8 and T2.10 already said so, and the card of a stopped print says who stopped it, never
+the printer's sentence "The task was canceled." The other way, the code carried in
+`printer_fault`, would have the card quote the printer for a stop a person chose. The same
+review gave the examples of PR-10, PR-13 and PR-14 that T2.9 wrote the PR-10 fields
+(`printer_fault` `null` on the two final reports that ended before the print; `stopped_by`,
+`printer_fault` and a delivery job's id in `last_print`) and a Keys row each, rather than
+narrowing the rule that every final report carries `printer_fault`: one rule with no
+exception is the simpler thing for the builders of PR-10 and PR-14.
