@@ -14,6 +14,7 @@ access code and no serial number is written here.
 | The daemon removes its own file from the printer when the print ends | Thu 2026-12-03 | [Printed files left on the printer](../../../delivery/README.md#printed-files-left-on-the-printer), which recommends the same and is built as "leave them" |
 | Pairing is nearly instantaneous, not up to forty seconds | Thu 2026-12-03 | [How a group and a daemon are paired](../../../delivery/README.md#how-a-group-and-a-daemon-are-paired) |
 | The daemon's commands are short and keep their files in the folder they are run from | Thu 2026-12-03 | [What the administrator does, once](../../../delivery/README.md#what-the-administrator-does-once) |
+| A user reads "the printer connector", never "daemon", and no sentence says the computer is beside the printer | Thu 2026-12-03 | [The words a user reads](#the-words-a-user-reads-to-be-changed) |
 | No sentence of the daemon names a school's network | Thu 2026-12-03 | The same section |
 | The daemon finds out why a printer does not answer and says so | Thu 2026-12-03 | The same section, and [Daemon telemetry](../../../delivery/README.md#daemon-telemetry) |
 
@@ -138,7 +139,7 @@ terminal window outside the old session, was paired with the front server.
 
 Not yet done: a print sent from PenguinSlicer.
 
-## The words a user reads: to be changed, and one choice that is the owner's
+## The words a user reads: to be changed
 
 The owner, Thu 2026-12-03: the sentences are too specific about where the program runs,
 and "daemon" means nothing to a person who is not a programmer. "Daemon" stays the term in
@@ -151,8 +152,7 @@ it or not. Five sentences of the wizard say "the computer beside" the printer (t
 that does not answer, twice; the pairing not finished; the program out of date; Send
 waiting), the answer to a wrong pairing code says "No computer beside a printer is showing
 that code", and [How to pair a printer](../../guides/how-to-pair-a-printer.md) uses the
-phrase throughout. Each is to say instead the computer that runs the program, in words
-that fit the name chosen below.
+phrase throughout. Each is to say instead "the computer that runs the printer connector".
 
 ### 7. "Daemon" where a user reads it
 
@@ -162,25 +162,13 @@ other sentence a user reads already says "the PenguinSlicer program" (the wizard
 pairing page) or "PenguinSlicer's printer program" (the program's own screen): two names
 for one thing, which is a fault by itself.
 
-### The choice: what a user calls the program
+### The name a user reads: "the printer connector"
 
-**What it is.** The one name, in every sentence a user reads and in the command typed,
-for the program that passes plates from PenguinSlicer to the printer.
-
-**As built.** "The PenguinSlicer program" in the wizard and the pairing page;
-"PenguinSlicer's printer program" on the program's screen; "daemon" in one sentence and in
-the commands.
-
-**The options.**
-
-| Name | For it | Against it |
-|---|---|---|
-| "the printer connector" (command `connector.py`) | Says what it does, in a word nobody needs explained; taken by nothing else here | New: every sentence and the pairing page change |
-| "the PenguinSlicer printer program" | Nearly what is built, so the fewest changes | Long, and "program" says nothing of what it is for |
-| "the relay" | The owner's first thought, and a plain word | Already the name of the half of printer delivery that runs on the server, in the code, the contracts and every document; one of the two would have to be renamed everywhere |
-| "the client" | Short | Means nothing in particular to a user, and in these documents a client is whatever calls a server |
-
-**Recommendation.** "The printer connector", with "the computer that runs the printer
-connector" in place of "the computer beside the printer".
-
-**Not known.** Nothing that a measurement would settle; it is a matter of taste.
+Decided by the owner on Thu 2026-12-03: the program that passes plates from PenguinSlicer
+to the printer is **the printer connector** in every sentence a user reads: in the wizard,
+on the pairing page, on the program's own screen and in its help. The computer it runs on
+is "the computer that runs the printer connector". The command a person types is
+`connector.py`, in place of the `daemon.py` of item 4. "The PenguinSlicer program" and
+"PenguinSlicer's printer program" both give way to it. "Daemon" stays the term in the code
+and in the documents for builders, and "relay" stays the name of the half of printer
+delivery that runs on the server.
