@@ -101,7 +101,8 @@ def wait_card(w, test, what, backstop_ms=None):
 
 
 def last_print_note(w):
-    """The last-print note at the top of the step, once the user's print has finished."""
-    w.until("const n = document.querySelector('#last-print'); return n && !n.hidden && n.textContent;",
-            what="the last-print note")
-    return w.page.locator("#last-print").inner_text()
+    """How the user's print ended, once the card of the last print stands at the top of the Send
+    step: the one line the page says of it ("Your print finished at …")."""
+    w.until("const c = document.querySelector('#send-ended .print-card'); return c && c.textContent;",
+            what="the card of the last print")
+    return w.run("return wizard.printing.model().note;")
