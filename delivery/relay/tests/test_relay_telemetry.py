@@ -709,16 +709,18 @@ def test_a_printer_message_is_written_as_the_contracts_example_line(bench):
                              encoding='utf-8'))
     sent = example['fields']
     entry = {'seq': sent['seq'], 'at': sent['connector_time'], 'bytes': sent['bytes'],
-             'message': sent['message']}
+             'unchanged_left_out': sent['unchanged_left_out'], 'message': sent['message']}
     answer = post(bench, with_messages([], [entry], boot=sent['boot']), token=bench.token)
     assert answer.status_code == 200
-    assert answer.get_json() == {'accepted_through': 0, 'printer_messages_through': 1}
+    assert answer.get_json() == {'accepted_through': 0,
+                                 'printer_messages_through': sent['seq']}
     [line] = printer_lines(bench)
     expected = dict(sent, connector=CONNECTOR, group=GROUP)
     assert list(line.items()) == list(expected.items())
-    raw = post(bench, with_messages([], [pm(2, raw='ABP/cHVzaF9zdGF0dXM/') | {
+    after = sent['seq'] + 1
+    raw = post(bench, with_messages([], [pm(after, raw='ABP/cHVzaF9zdGF0dXM/') | {
         'access_code_found': True}], boot=sent['boot']), token=bench.token)
-    assert raw.get_json()['printer_messages_through'] == 2
+    assert raw.get_json()['printer_messages_through'] == after
     line = printer_lines(bench)[-1]
     assert line['raw_base64'] == 'ABP/cHVzaF9zdGF0dXM/' and 'message' not in line
     assert line['access_code_found'] is True
@@ -744,6 +746,15 @@ def test_a_printer_message_is_not_cleaned(bench):
     post(bench, with_messages([], [pm(1, message)]), token=bench.token)
     [line] = printer_lines(bench)
     assert line['message'] == message
+
+
+def test_the_count_left_out_is_written_only_as_a_whole_number_from_1(bench):
+    given = [7, 3.0, 0, -2, 1.5, True, '9', None, [1], 10 ** 13, 10 ** 12]
+    entries = [pm(n + 1) | {'unchanged_left_out': value} for n, value in enumerate(given)]
+    answer = post(bench, with_messages([], entries), token=bench.token)
+    assert answer.get_json()['printer_messages_through'] == len(given)
+    written = [line.get('unchanged_left_out') for line in printer_lines(bench)]
+    assert written == [7, 3, None, None, None, None, None, None, None, None, 10 ** 12]
 
 
 def test_printer_messages_count_toward_no_limit_in_a_minute(bench):

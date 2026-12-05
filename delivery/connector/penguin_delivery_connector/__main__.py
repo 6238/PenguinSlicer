@@ -20,8 +20,9 @@ home:
 as soon as an address is typed; `status` runs it always. Each step's outcome goes to the
 relay as a `connection_checked` report, always without the token.
 
-Every message the printer sends reaches the relay whole while `run` runs
-(printer_messages.py), so there is no command of its own for saving them.
+Every message the printer sends reaches the relay whole while `run` runs, but those the
+relay's filter leaves out as unchanged (printer_messages.py), so there is no command of its
+own for saving them.
 """
 
 import argparse
@@ -600,7 +601,7 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
     _settle_connector_id(config, args.pairing_code, log)
 
     # Every message the printer sends, held until the relay takes it (printer_messages.py).
-    printer_messages = PrinterMessages(access_code=config.access_code or '')
+    printer_messages = PrinterMessages(access_code=config.access_code or '', clock=clock)
     # The printer library's warnings are notes: the log file and the server, not the screen.
     printer = PrinterLink(config.printer_ip, config.printer_serial, config.access_code,
                           log=lambda line: telling.note('printer_library', line, said=line),

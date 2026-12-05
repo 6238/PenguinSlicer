@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from penguin_delivery_relay import RelaySettings, abilities
+from penguin_delivery_relay import RelaySettings, abilities, printer_reading
 
 from service_fakes import ALEX, CODE, CONNECTOR, IDLE, Bench
 
@@ -236,7 +236,22 @@ def test_after_a_restart_of_the_relay_a_connector_is_not_called_outdated_before_
 
 def test_the_sync_answer_says_printer_messages_true_to_a_connector_that_lists_the_ability():
     bench = Bench().paired()
-    assert heard_from(bench, 'printer_messages').get_json()['printer_messages'] is True
+    answer = heard_from(bench, 'printer_messages').get_json()
+    assert answer['printer_messages'] is True
+    # With the yes, the filter, from the relay's table beside its other readings.
+    assert answer['printer_messages_filter'] == {
+        'ignored_paths': [path for path, _mark in printer_reading.UNCHANGED_IGNORED],
+        'pass_on_every_s': printer_reading.PASS_ON_EVERY_S}
+
+
+def test_the_filters_table_is_the_seen_temperatures_and_the_believed_wifi_signal():
+    marks = dict(printer_reading.UNCHANGED_IGNORED)
+    assert [path for path, mark in marks.items() if mark.startswith('seen ')] == [
+        'print.nozzle_temper', 'print.device.extruder.info[].temp', 'print.info.temp',
+        'print.device.ctc.info.temp', 'print.device.bed.info.temp', 'print.bed_temper',
+        'print.device.bed_temp']
+    assert marks['print.wifi_signal'].startswith('believed')
+    assert printer_reading.PASS_ON_EVERY_S == 60
 
 
 def test_it_says_nothing_of_them_to_a_connector_that_does_not():
@@ -246,10 +261,12 @@ def test_it_says_nothing_of_them_to_a_connector_that_does_not():
     # Each request's list replaces the last: a connector heard with the ability before is
     # answered by this request's list alone.
     heard_from(bench, 'printer_messages')
-    assert 'printer_messages' not in heard_from(bench, '').get_json()
+    answer = heard_from(bench, '').get_json()
+    assert 'printer_messages' not in answer and 'printer_messages_filter' not in answer
 
 
-def test_with_the_setting_off_it_says_false():
+def test_with_the_setting_off_it_says_false_and_gives_no_filter():
     bench = Bench(settings=RelaySettings(printer_messages=False)).paired()
-    assert heard_from(bench, 'printer_messages').get_json()['printer_messages'] is False
+    answer = heard_from(bench, 'printer_messages').get_json()
+    assert answer['printer_messages'] is False and 'printer_messages_filter' not in answer
     assert 'printer_messages' not in heard_from(bench, None).get_json()

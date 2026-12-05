@@ -170,6 +170,7 @@ a form they do not know is read as not known.
 | `holds` | `true`: this relay holds an idle sync that asks to be held. A connector holds no sync with a relay that does not say so |
 | `stopping` | `true` while the relay stops for a deploy: the connector then waits a short random time before its next sync |
 | `printer_messages` | Whether the connector is to send the printer's messages in its telemetry: `true` or `false`; left out means `false`. Given only to a connector whose sync lists the ability `printer_messages` |
+| `printer_messages_filter` | Given with `printer_messages` `true`: which of the printer's messages the connector leaves out as unchanged ([the filter](#the-filter-of-the-printers-messages)), `{"ignored_paths": [<key path>, ...], "pass_on_every_s": <seconds>}`; left out means no filter, every message passed on |
 | `print_stop` | A print stop ([example](examples/connector-relay/sync-answer-print-stop.json)): `{"id": "s" and 16 hexadecimal digits, "watch": <a watch id> or null, "job": <a delivery job's id> or null}`; given at each sync until the print ends, the print stop lapses or the printer is found not to have stopped, and only to a connector that lists `print_stop`; left out otherwise. The connector sends the printer its stop message at most once for each print stop, only while what it knows of the printer is whole and fresh and it watches a print, and only when the print stop names that watch, or names no watch and the connector's own process started its delivery job under that watch; a print stop of another shape is dropped |
 | `remove` | Printed files to remove from the printer ([example](examples/connector-relay/sync-answer-remove.json)): at most 20 names, oldest end first, each the `printer_file` an acknowledgement gave for a delivery job of this pairing that has ended and whose file is not yet reported removed; given only to a connector that lists `remove_files`, and left out when there is none. A delivery job's record is kept a day after its end, so a file not removed within that day is not named again. The connector removes a named file only when the name is of the form it writes and the printer is free (below) |
 | `token` | Only for a connector whose token was signed with the relay's previous secret key, or whose token names no pairing (one issued before tokens did): a new token, signed with the current key, which the connector saves and uses from then on |
@@ -269,16 +270,18 @@ written as unproven and only the events allowed before pairing are kept.
 | `printer_messages` | Only from a connector that sends the printer's messages: the list below, in rising `seq` |
 
 **Printer messages.** The body's second list, `printer_messages`, beside `reports` and
-apart from it, holds every message the printer sent the connector
+apart from it, holds every message the printer sent the connector but those
+[the filter](#the-filter-of-the-printers-messages) leaves out as unchanged
 ([example](examples/connector-relay/telemetry-printer-messages.json)). The connector sends
 it only to a relay that lists the ability `printer_messages`, only with a token, and only
 after a sync answer whose `printer_messages` is `true`. Each entry:
 
 | Field | Meaning |
 |---|---|
-| `seq` | A count from 1 for this run of the connector (the request's `boot`), in the order heard, rising, at most 10¹² |
+| `seq` | A count from 1 for this run of the connector (the request's `boot`) of the messages it passed on, in the order heard, rising, at most 10¹²; a message left out as unchanged takes no `seq`, so a gap is a message dropped |
 | `at` | When the connector heard it, in the form of a telemetry report's `at` |
 | `bytes` | Its length as the printer sent it |
+| `unchanged_left_out` | How many messages the connector left out as unchanged since the entry before this one, when any; left out means none |
 | `message` | The message, when the printer's payload is a JSON object: that object |
 | `raw_base64` | In place of `message`, when the payload is not a JSON object, or is one no request body may hold or the log cannot write whole (holding `NaN`, an infinity or a number past a double's range, or nested deeper than 63 levels, the object counted): its bytes in base64 |
 | `access_code_found` | `true` when the connector replaced its access code inside the message by `[access code]`; left out otherwise |
@@ -288,7 +291,46 @@ it. The relay never cuts and never cleans an entry. It takes them only from a co
 whose token verifies and is the paired connector's; from any other it writes none. The
 connector holds the entries it has not been told are taken, at most 8,388,608 bytes, the
 oldest dropped first and counted; what it dropped it says in the telemetry event
-`printer_messages_dropped` (`count`, `bytes`, `reason`: `memory` or `too_large`).
+`printer_messages_dropped` (`count`, `bytes`, `reason`: `memory` or `too_large`). A message
+left out as unchanged is not dropped in that sense and is never counted there; the count of
+those left out before an entry dropped as too large is carried on to the next entry.
+
+#### The filter of the printer's messages
+
+The printer sends its whole status report about once a second, and while idle it is the
+same report again but for a temperature that moves a degree. So the relay tells the
+connector, in the sync answer's `printer_messages_filter`
+([example](examples/connector-relay/sync-answer-idle.json)), which messages to leave out:
+
+| Field | Meaning |
+|---|---|
+| `ignored_paths` | The key paths whose change alone does not make a message worth passing on, in the form `make -C delivery printer-messages` prints: keys joined by `.`, with `[]` after a key for any index of a list it holds (`print.device.extruder.info[].temp`). A path names a key and everything under it. At most 64 paths, each at most 200 characters, each key one or more characters with no `.`, `[` or `]` |
+| `pass_on_every_s` | At least one message of each kind is passed on every this many seconds, by the connector's own clock, whatever the comparison says: a number from 1 to 3,600 |
+
+A message's **kind** is its top-level keys, each with its `command` when it has one
+(`{"print": {"command": "push_status", ...}}` is of the kind `print` `push_status`). The
+connector passes a message on unless it is a JSON object and equal, as JSON and with the
+ignored paths left out of both, to the last message of the same kind it passed on, and that
+one was passed on less than `pass_on_every_s` ago. A message of a kind it has passed on none
+of since the filter was given, and a message that is not a JSON object, is passed on. A
+message of another kind in between hides no repeat. The entry passed on after messages were
+left out says how many in `unchanged_left_out`, and the front server writes it on the
+`printer_message` line ([the relay and its caller](relay-caller.md#the-log-1)).
+
+The filter is data, read afresh from each sync answer: the connector holds no list of its
+own, and a filter that differs from the last one given starts the comparisons again, as
+does an entry dropped from the connector's memory (so no repeat is left out against a
+message the relay never had). The connector remembers the last message of at most 64 kinds;
+a message of any further kind is passed on. With no filter the connector passes on every
+message (with `printer_messages` `false` it sends none at all, as above). A
+filter not of this shape (not an object, a list that is not of texts, a path not of the
+form, more or longer paths than above, an interval that is not a number from 1 to 3,600) is
+read as no filter, and the connector says so once, in the telemetry event `note` of kind
+`printer_messages_filter_unread` with `reason`, until a different filter is given.
+
+Everything else the connector does with a message is the same whether it is left out or
+not: its own reading of the printer's main state sees every message, and the access code is
+replaced in every message passed on.
 
 The events and their fields are printer delivery's list
 ([its details](../delivery/README-details.md#connector-telemetry), and the fixture file
@@ -415,6 +457,13 @@ administrator leaves the connector as it is. So:
   lists no ability, as one started before the relay's deploy, keeps pairing and printing as
   before and is called out of date.
 
+The filter of the printer's messages needs no ability of its own. The relay gives
+`printer_messages_filter` only beside `printer_messages`, so only to a connector that lists
+`printer_messages`; a connector of before the filter ignores the key it does not know and
+passes on every message, as it did; a relay of before the filter gives none, which the
+connector reads as no filter; and the entry's `unchanged_left_out` is a key a relay of
+before the filter ignores. Every pairing of old and new behaves as one of the two did.
+
 ## Tests on each side
 
 Printer delivery's fast suite holds both halves to this file
@@ -427,7 +476,8 @@ check's report from a connector with no token; and the routes headed in this
 file are the routes the relay serves, and no other. The printer messages' examples are read
 by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
 `delivery/connector/tests/test_connector_printer_messages.py`), and the two halves are run
-together on them by `delivery/tests/test_telemetry_together.py`. Abilities are held across the two halves
+together on them by `delivery/tests/test_telemetry_together.py`, which also runs the real
+relay's filter through the real connector to the count on the log line. Abilities are held across the two halves
 by `delivery/tests/test_abilities_together.py` (a connector of this version and one that
 lists none, against the relay), by the deploys and keys tests with a client that lists none,
 and through the front server by `front/tests/test_connector_routes.py`. The places a start

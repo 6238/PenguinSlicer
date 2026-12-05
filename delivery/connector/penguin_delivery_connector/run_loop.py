@@ -943,8 +943,15 @@ class RunLoop:
         store = getattr(self.telemetry, 'printer_messages', None)
         if store is not None:
             # The relay's word decides whether the printer's messages are sent (left out:
-            # no); the connector keeps no rule of its own about it.
-            store.told(answer.get('printer_messages') is True)
+            # no) and which are left out as unchanged; the connector keeps no rule of its own
+            # about either. A filter it cannot read is no filter, said once.
+            problem = store.told(answer.get('printer_messages') is True,
+                                 answer.get('printer_messages_filter'))
+            if problem is not None:
+                self._tell('printer_messages_filter_unread',
+                           f"the server's filter of the printer's messages is not of the "
+                           f"contract's shape ({problem}); passing on every message",
+                           reason=problem)
         if answer.get('stopping') is True:
             wait = self.restart_jitter_seconds * max(0.0, min(1.0, self.rand()))
             self.quiet_until = self.clock() + wait

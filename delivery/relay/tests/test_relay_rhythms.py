@@ -11,6 +11,7 @@ import threading
 import pytest
 
 from penguin_delivery_relay import Asker, RelaySettings, StoreUnavailable
+from penguin_delivery_relay import printer_reading
 from penguin_delivery_relay import records as rec
 
 from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench,
@@ -19,6 +20,8 @@ from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, OTHER_CONNECTOR, OTHER_
 #: The real seconds a test waits for a held sync's answer: a ceiling, reached only by a
 #: test that is already failing.
 CEILING_S = 10.0
+#: The filter every sync answer with `printer_messages` true carries.
+FILTER = {'printer_messages_filter': printer_reading.message_filter()}
 
 
 @pytest.fixture
@@ -76,7 +79,7 @@ def test_an_idle_connectors_held_sync_is_answered_after_55_s_with_no_job(bench):
     answer = held.answer()
     assert answer.status_code == 200
     assert answer.get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     assert sync_lines(bench)[-1]['held_s'] == 55
 
 
@@ -163,7 +166,7 @@ def test_no_sync_is_held_while_the_printer_is_printing(bench, snapshot):
     bench.paired()
     answer = held_sync(bench, snapshot)
     assert answer.get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     assert bench.clock.calls == 0
     assert 'held_s' not in sync_lines(bench)[-1]
 
@@ -196,7 +199,7 @@ def test_a_sync_that_does_not_ask_to_be_held_is_answered_at_once(bench):
     bench.paired()
     answer = bench.sync()
     assert answer.get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     # Only `true` asks: a connector as built sends no `hold` and is answered at once.
     for hold in (False, 'yes', 1, None, [True]):
         response = bench.client.post('/printer/connector/sync', json=dict(IDLE, hold=hold),
@@ -216,7 +219,7 @@ def test_a_new_held_sync_of_a_connector_ends_its_earlier_one(bench):
     bench.clock.wait_for_sleepers(1)
     second = Held(bench)
     assert first.answer().get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     assert sync_lines(bench)[-1]['held_s'] == 0
     bench.clock.wait_for_sleepers(1)
     bench.clock.advance(55)
@@ -249,7 +252,7 @@ def test_a_stop_after_a_replaced_hold_answers_the_new_one_at_once(bench):
     second = replaced_hold(bench)
     bench.relay.stop()
     assert second.answer().get_json() == {'job': None, 'holds': True, 'stopping': True,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
 
 
 def test_an_unpairing_after_a_replaced_hold_answers_the_new_one_at_once(bench):
@@ -270,10 +273,10 @@ def test_a_stop_answers_every_held_sync_at_once_and_none_is_held_after(bench):
     bench.relay.stop()
     for held in (first, second):
         assert held.answer().get_json() == {'job': None, 'holds': True, 'stopping': True,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     answer = held_sync(bench)
     assert answer.get_json() == {'job': None, 'holds': True, 'stopping': True,
-                                 'printer_messages': True}
+                                 'printer_messages': True, **FILTER}
     assert bench.clock.calls == 2
 
 
