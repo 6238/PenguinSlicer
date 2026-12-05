@@ -818,7 +818,7 @@ the reload glyph in the wizard's header.
 **The front server never gives the wizard a configuration it cannot use.** A group with
 no saved document gets the **built-in default**, which names the profiles of the Bambu
 Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
-anything up. A group whose saved document is invalid (damaged, or of a format the front
+anything up. Every profile in it slices with supports on. A group whose saved document is invalid (damaged, or of a format the front
 server does not know) gets the built-in default in its place as well. The saved file is
 left untouched, so a hand-written document is never lost to a typing mistake, and the
 front server writes an error to the log naming the group and what is wrong.

@@ -12,7 +12,8 @@
           "purpose": "everyday parts",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
-          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"
+          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1"}
         },
         {
           "name": "Structural",
@@ -20,21 +21,23 @@
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
           "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
-          "overrides": {"wall_loops": "4", "sparse_infill_density": "40%"}
+          "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "40%"}
         },
         {
           "name": "Draft",
           "purpose": "fit checks and test prints",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
-          "process": "0.30mm Standard @BBL H2S 0.6 nozzle"
+          "process": "0.30mm Standard @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1"}
         },
         {
           "name": "Fine",
           "purpose": "small or detailed parts",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
-          "process": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle"
+          "process": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1"}
         }
       ]
     },
@@ -47,7 +50,8 @@
           "purpose": "everyday parts",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PLA @BBL H2S",
-          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle"
+          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1"}
         }
       ]
     }
