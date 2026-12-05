@@ -40,7 +40,7 @@ WIDTHS = [320, 480, 520, 680]
 MOCKUP_STATES = [
     ("sending", "On its way: the print card with Sending lit, Cancel sending, the button off saying Sending…", "Sending to"),
     ("starting", "Starting: no Cancel sending from the moment the start is allowed", "Starting the print"),
-    ("heating", "Heating: the button saying Heating…", "Heating the bed"),
+    ("heating", "Heating in the mockup, Preparing in the built page: the button saying Preparing…", "Heating the bed"),
     ("printing", "Printing: the figures, the button saying Printing…", "Printing"),
     ("waiting", "Waiting for a person: the card amber, the printer's own sentence with its code, then what to do at the printer", "Waiting for a person"),
     ("failed", "Failed: no card, one line where the last-print note stands with the printer's sentence and Details opened, "
@@ -165,10 +165,12 @@ def wizard_pictures(browser, server, width):
     feed(delivery, {**PRINTING, **FIGURES_OFF, "sequence": 9, "stage": "starting", "stage_label": "Starting the print"},
          "return document.querySelector('#send-live .pc-state')?.textContent === 'Starting the print';", state="starting", **off)
     shoot(w.page, f"{width}-starting-wizard.png")
-    feed(delivery, {**PRINTING, "sequence": 11, "printer_stage": "heating_bed", "printer_stage_label": "Heating the bed",
+    # The mockup's Heating step is the built page's Preparing: the printer's own stage beneath.
+    feed(delivery, {**PRINTING, "sequence": 11, "stage": "preparing", "stage_label": "Preparing",
+                    "printer_stage": "homing", "printer_stage_label": "Homing",
                     "percent": 0, "layer": 0, "remaining_min": 60},
-         "return document.querySelector('#send-live .pc-state')?.textContent === 'Heating the bed and nozzle';",
-         state="heating", percent=0, layer=0, remaining_min=60)
+         "return document.querySelector('#send-live .pc-state')?.textContent === 'Preparing to print';",
+         state="preparing", percent=0, layer=0, remaining_min=60)
     shoot(w.page, f"{width}-heating-wizard.png")
     feed(delivery, {**PRINTING, "sequence": 57}, "return document.querySelector('#send-live .pc-pct')?.textContent === '38%';",
          state="printing")

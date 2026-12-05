@@ -400,6 +400,48 @@ def test_a_name_of_control_characters_alone_is_no_name(bench):
     assert bench.relay.pair(ALEX, CODE).body['printer']['name'] == 'Bambu Lab printer'
 
 
+def test_a_model_id_offered_is_named_by_its_model():
+    bench = Bench()
+    bench.offer(name=None, model='O1S')
+    assert bench.relay.pair(ALEX, CODE).body['printer']['name'] == 'Bambu Lab H2S'
+
+
+@pytest.mark.parametrize('printer, name', [
+    ({'model': '', 'name': '', 'serial': '0930000A0000001'}, 'Bambu Lab H2S'),
+    ({'model': 'O1D', 'name': None, 'serial': 'ZZZ'}, 'Bambu Lab H2D'),
+    ({'model': None, 'name': None, 'serial': 'ZZZ0000'}, 'Bambu Lab printer'),
+    ({'model': None, 'name': None, 'serial': None}, 'Bambu Lab printer'),
+])
+def test_a_printer_paired_by_its_address_is_named_by_the_model_its_syncs_name(printer, name):
+    """The owner's H2S, paired by its address, was "Bambu Lab printer" (Sat 2026-12-05): no
+    model in its offer and none in its reports, but its serial at every sync."""
+    bench = Bench()
+    assert bench.offer(name=None, model=None).status_code == 404
+    bench.relay.pair(ALEX, CODE)
+    bench.offer(name=None, model=None)
+    bench.reports = False                     # the sync's `printer` as given, serial included
+    bench.sync(dict(IDLE, printer=printer))
+    assert bench.relay.printer(ALEX).body['printer']['name'] == name
+
+
+def test_the_model_named_by_a_sync_stays_while_the_connector_is_silent():
+    bench = Bench()
+    bench.offer(name=None, model=None)
+    bench.relay.pair(ALEX, CODE)
+    bench.offer(name=None, model=None)
+    bench.reports = False
+    bench.sync(dict(IDLE, printer={'model': '', 'name': '', 'serial': '0930000A0000001'}))
+    bench.clock.advance(10 * 60)
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['name']) == ('offline', 'Bambu Lab H2S')
+
+
+def test_a_named_printer_keeps_its_name_whatever_its_serial(bench):
+    bench.paired()
+    bench.sync(dict(IDLE, printer={'model': 'H2S', 'name': 'Shop H2S', 'serial': '094X'}))
+    assert bench.relay.printer(ALEX).body['printer']['name'] == 'Shop H2S'
+
+
 def test_a_new_code_from_the_same_connector_starts_its_own_fifteen_minutes(bench):
     bench.offer()
     bench.clock.advance(16 * 60)
@@ -1376,7 +1418,12 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
     (dict(IDLE, state='unreachable'), 'unreachable'),
     (dict(IDLE, state='unrecognised'), 'not_understood'),
     (dict(IDLE, state='something new'), 'not_understood'),
-    (running('a.gcode.3mf', stage='heating_bed'), 'heating'),
+    (running('a.gcode.3mf', 0, layer=0, stage='heating_bed'), 'preparing'),
+    (running('a.gcode.3mf', 0, layer=0, stage='homing'), 'preparing'),
+    (running('a.gcode.3mf', 0, layer=0), 'printing'),
+    # a stage of the preparation at layer 76, first seen: the layer may be a previous print's,
+    # so preparing until the figures move (the next layer)
+    (running('a.gcode.3mf', stage='changing_filament'), 'preparing'),
     (dict(running('a.gcode.3mf'), state='paused'), 'waiting_for_person'),
 ])
 def test_each_state_of_the_printers_own_report(bench, snapshot, state):
@@ -1398,7 +1445,7 @@ def test_each_stage_of_a_delivery_job_gives_its_state(bench, stage, state):
     assert bench.relay.printer(SAM).body['printer']['state'] == state
 
 
-def test_a_queued_job_reads_sending_and_a_heating_print_heating(bench):
+def test_a_queued_job_reads_sending_and_a_print_in_its_preparation_preparing(bench):
     bench.paired()
     job = bench.send()
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'sending'
@@ -1406,8 +1453,11 @@ def test_a_queued_job_reads_sending_and_a_heating_print_heating(bench):
     bench.start(job)
     assert bench.relay.printer(ALEX).body['printer']['state'] == 'starting'
     bench.ack(job)
-    bench.sync(running(f'x-{job}.gcode.3mf', 0, stage='heating_nozzle'))
-    assert bench.relay.printer(ALEX).body['printer']['state'] == 'heating'
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'preparing'
+    bench.sync(running(f'x-{job}.gcode.3mf', 0, layer=0, stage='homing'))
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'preparing'
+    bench.sync(running(f'x-{job}.gcode.3mf', 0, layer=0, stage='printing'))
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'printing'
 
 
 def test_a_connector_paired_and_never_synced_is_not_heard_from_then_offline(bench):
@@ -1519,7 +1569,8 @@ def test_a_subscriptions_reports_are_the_shapes_of_the_events_example(bench):
     bench.start(job)
     bench.ack(job)
     file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
-    bench.sync(running(file, 0, layer=0, layers=200, remaining=60, stage='heating_bed'))
+    bench.sync(running(file, 0, layer=0, layers=200, remaining=60, stage='preparing_chamber'))
+    bench.sync(running(file, 0, layer=0, layers=200, remaining=60, stage='homing'))
     bench.sync(running(file, 38, layer=76, layers=200, remaining=33))
     bench.finish(job, layers=200)
     assert None not in heard and subscription.closed

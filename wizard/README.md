@@ -1705,7 +1705,7 @@ printer-status icon and everything below.
 ### After Send
 
 The step shows the **print card** at its top: the plate in words ("16 instances, on Shop
-H2S"), its stage on a track (Sending, Starting, Heating, Printing, Done), and its
+H2S"), its stage on a track (Sending, Starting, Preparing, Printing, Done), and its
 figures: percent, layer of total, time left, expected finish and when it was sent.
 
 **A figure the printer has not given is left out**, never shown as a placeholder: a card
@@ -1718,17 +1718,28 @@ end, and the time left reads "not known yet", once. The printer's own time left 
 the printer waits for a person there is no estimate, since nobody knows how long the wait
 will last. With no estimate either (another user's print, whose plate the page did not
 slice), the time left reads "not known yet", once. The
-button is off and follows the stage ("Sending…", "Heating…", "Printing…", "Waiting for a
+button is off and follows the stage ("Sending…", "Preparing…", "Printing…", "Waiting for a
 person…"). Under the track the card gives the stage in the words of printer delivery's
-progress report, whose nine stages are in
-[printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled).
+progress report, whose ten stages are in
+[printer delivery's guide](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled),
+and, while the printer is preparing or printing, the printer's own step after it
+("Preparing: Homing").
 The three waits (for the connector, for the printer, for an earlier print), the fetch and
-the upload stand under Sending, and starting and "start not shown yet" under Starting. Printer
-delivery calls a print printing as soon as the connector says the start went through; until the printer's own first report arrives, the card still stands under Starting, so
-that it never shows Heating as done before the printer has heated. After a restart of the front
+the upload stand under Sending, and starting and "start not shown yet" under Starting.
+Preparing is lit from the moment the start goes through until the printer says it prints
+its layers: through every step of its preparation, homing, changing filament, calibrating,
+cleaning the nozzle, levelling the bed, in whatever order the print brings them. The mockup
+named this step Heating; it is Preparing because the printer does much more than heat
+before the first layer, and the H2S reports no heating step at all. While the printer
+prepares, the card shows the layer, the time left and the expected finish as the printer
+gives them (0 of 74 layers at first), but no percent: the printer's percent then is the
+slicer's estimate of the time behind it, preparation included, and reads 27 percent before
+the first layer. A front server of before that change calls the whole print printing; its
+heating steps stand under Preparing, any other under Printing, and until the printer's own
+first report the card stands under Starting. After a restart of the front
 server, its first news of a print under way carries none of the printer's own word either, until
 the connector next reports, some ten to twenty seconds later; a card that has
-already shown Heating or Printing stays where it was and keeps its last figures (the percent, the
+already shown Preparing or Printing stays where it was and keeps its last figures (the percent, the
 layer, the time left, and the expected finish as of when those figures arrived) until a report
 brings new ones, and never goes back to Starting. It keeps only the figures: the printer's words
 of what it was doing then, such as a pause, are not shown again as if they were new. A page
@@ -1845,7 +1856,7 @@ header and not on the Send step alone.
 |---|---|
 | Free (green) | Nothing is printing. A printer is Free as soon as a print finishes: there is no "Finished", because the printer cannot tell whether the plate has been cleared |
 | Sending 40% (blue, pulsing) | A plate is on its way to the printer |
-| Heating, or Printing 61% (blue, pulsing) | A print is going on, whoever started it |
+| Preparing, or Printing 61% (blue, pulsing) | A print is going on, whoever started it: Preparing while the printer prepares it, Printing once it prints its layers |
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
 | Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
@@ -1877,7 +1888,7 @@ They hold basic information only, under the printer's name:
 |---|---|
 | Free | "Nothing is printing.", and after a print that finished, "Last print finished 11:25 am (Alex Chen)", with "(you)" for the user's own |
 | Sending | The plate's description, who sent it, the percent sent and a bar. The time left and the expected finish come once the printer reports them: nothing knows them while the file is on its way |
-| Printing or heating | Who sent it (with "(you)" for the user), percent done, time left and expected finish. For a print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
+| Printing or preparing | Who sent it (with "(you)" for the user), percent done ("preparing" while the printer prepares), time left and expected finish. For a print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
@@ -3146,7 +3157,8 @@ joined suite runs it over the real chain (the last item below). Built:
   [the build record](../docs/orchestration/printer/records/wizard-p2-pairing-send.md).
 - **After Send**, as [After Send](#after-send) describes it: once a send is accepted the print card
   stands at the top of the step, the plate in words ("2 instances, on Shop H2S"), its stage lit on
-  the track of Sending, Starting, Heating, Printing and Done, with printer delivery's own words for
+  the track of Sending, Starting, Preparing (the mockup's Heating, renamed on Sat 2026-12-05),
+  Printing and Done, with printer delivery's own words for
   the stage under it, and the figures the printer reports; the button is off and follows the stage,
   and the plate-clear line is gone while the plate is on its way. Cancel sending is offered until
   printer delivery allows the start; cancelled, the card goes and a notification says nothing will

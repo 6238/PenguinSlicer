@@ -37,7 +37,13 @@ what each run found.
 Each is made at the printer's own screen or from Bambu's own software, with the printer
 connector running. Nothing more needs building for these.
 
-- [ ] One ordinary print sent from PenguinSlicer, after a print that finished.
+- [x] One ordinary print sent from PenguinSlicer, after a print that finished. Made on Sat
+      2026-12-05 at 12:24 Pacific and read from the log the same day: the main state, the
+      stages of the preparation and their order, the figures and how a finished print ends
+      are now seen ([what it showed](../orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05)).
+      The card was wrong in two ways, both put right since: it showed Printing through six
+      minutes of preparation, and "not known yet" for the layer and the time while the
+      printer was sending them.
 - [ ] Ask an agent to summarise the printer messages in the log folder and to search them
       for the printer's access code. The access code must be in none of them. Read the
       bytes for each hour, idle and printing: at the idle rate, a day must stay well under
@@ -51,16 +57,24 @@ connector running. Nothing more needs building for these.
 - [ ] With the printer idle and the AMS loaded: take a spool out of one slot, wait a few
       seconds, put it back. This shows which presence field moves.
 
+What no print has shown yet, and so stays believed: a print stopped from PenguinSlicer
+(the stop command and the printer's answer), a print that fails, a print stopped at the
+printer's screen, a print that waits for a person, the printed file's removal, and
+anything of the AMS. Each is a case above or a step of the walk below.
+
 ## The walk of what it is for
 
 In the order of the design's "What it is for".
 
 - [ ] **Set up and pair**, as above.
 - [ ] **Send**: the card shows no figure of the previous print and ticks no stage that has
-      not happened.
+      not happened; Preparing is lit while the printer homes, levels and calibrates, with
+      the printer's own stage named beneath, and the layer, time left and expected finish
+      show from the first of those stages (0 of the layers at first). Seen once before the
+      fix of Sat 2026-12-05; to see again with it.
 - [ ] **A print that waits for a person** (leave the plate out): the card quotes the
       printer's own message with its code.
-- [ ] **Stop print** from PenguinSlicer, once while the printer heats and once while it
+- [ ] **Stop print** from PenguinSlicer, once while the printer prepares and once while it
       prints: the print stops; the card reads "Stopped by you"; the icon reads Free.
 - [ ] **Files removed**: after a print ends, look at the printer's storage from its screen:
       the printed file is gone within about a minute, and nothing else was removed. Note

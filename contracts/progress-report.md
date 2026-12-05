@@ -74,8 +74,9 @@ slice service send it.
 
 ## A delivery job's reports
 
-*From phase 5.* A delivery job's reports, with printer delivery's own fields and its nine
-stages in order, are written out in
+*From phase 5.* A delivery job's reports, with printer delivery's own fields and its ten
+stages in order (`preparing`, while the printer prepares the print, added on Sat 2026-12-05),
+are written out in
 [the contract between the wizard and the front server](wizard-front-server.md#a-delivery-jobs-progress-report),
 where a page meets them. Two of their rules sit with this file's:
 
@@ -87,7 +88,8 @@ where a page meets them. Two of their rules sit with this file's:
   `layer`, `total_layers`, `remaining_min`, `expected_s` and, while printing, `fraction` are
   left out until printer delivery holds them to be the print's own and not what the previous
   print left on the printer; before the print, `fraction` runs through the stages as built.
-  Left out, as every field a report does not carry, and never `null`.
+  Left out, as every field a report does not carry, and never `null`. Once held to be the
+  print's own, each is given as the printer sends it, 0 included.
 
 ## Rules
 

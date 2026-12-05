@@ -201,8 +201,9 @@ class TestProgress:
         seen.append(shop.report(job_id))
         assert [(r['state'], r['stage']) for r in seen] == [
             ('queued', 'waiting_for_connector'), ('running', 'downloading'),
-            ('running', 'uploading'), ('running', 'starting'), ('running', 'printing'),
+            ('running', 'uploading'), ('running', 'starting'), ('running', 'preparing'),
             ('running', 'printing'), ('done', 'printing')]
+        assert seen[4]['fraction'] == pytest.approx(0.10)
         assert seen[2]['bytes_sent'] == 25 and seen[2]['bytes_total'] == 100
         assert seen[2]['fraction'] == pytest.approx(0.035)
         assert seen[4]['printer_stage'] == 'heating_bed'
@@ -1071,7 +1072,7 @@ class TestLogLines:
         assert steps == [
             ('queued', 'waiting_for_connector'), ('running', 'waiting_for_connector'),
             ('running', 'downloading'), ('running', 'uploading'), ('running', 'starting'),
-            ('running', 'printing'), ('done', 'printing')]
+            ('running', 'preparing'), ('done', 'printing')]
         assert all(f['connector'] == CONNECTOR for f in shop.bench.log.events('delivery_stage'))
 
     def test_no_line_holds_a_pairing_code_a_token_or_a_download_path(self, shop):
@@ -1180,14 +1181,32 @@ class TestOnlyThisPrintsFigures:
 
     def test_the_previous_prints_59_of_59_and_0_minutes_are_not_given_at_the_start_of_the_next(
             self, shop):
+        """Before the printer shows a stage of this print (stg_cur -1, seen on the H2S for
+        8 s after the start), its figures may still be the previous print's."""
         job_id = shop.to_the_start(self.finished_before(shop))
         shop.sync(shop.reported(job_id, mc_percent=100, layer_num=59, total_layer_num=59,
-                                mc_remaining_time=0, stg_cur=2))
+                                mc_remaining_time=0, stg_cur=-1))
         report = shop.report(job_id)
         assert figures_of(report) == NONE
-        assert 'fraction' not in report and 'expected_s' not in report
+        assert 'expected_s' not in report
         current = shop.printer()['current']
         assert figures_of(current) == NONE
+
+    def test_a_stage_of_the_preparation_gives_the_figures_0_included(self, shop):
+        """The print file's first `M73 P0 R<minutes>` is at its head, before its start
+        instructions claim any stage: once one is claimed the figures are this print's,
+        and 0 percent at layer 0 is shown as 0 (seen Sat 2026-12-05 on the H2S)."""
+        job_id = shop.to_the_start(self.finished_before(shop, layers=68, layer=68))
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=0, total_layer_num=74,
+                                mc_remaining_time=18, stg_cur=-1))
+        assert figures_of(shop.report(job_id)) == NONE
+        shop.sync(shop.reported(job_id, mc_percent=0, layer_num=0, total_layer_num=74,
+                                mc_remaining_time=18, stg_cur=13))
+        report = shop.report(job_id)
+        assert figures_of(report) == {'percent': 0, 'layer': 0, 'total_layers': 74,
+                                      'remaining_min': 18}
+        assert report['stage'] == 'preparing' and 'expected_s' in report
+        assert figures_of(shop.printer()['current']) == figures_of(report)
 
     def test_layer_0_under_the_previous_prints_count_of_59_gives_nothing(self, shop):
         job_id = shop.to_the_start(self.finished_before(shop, layer=0))
@@ -1301,11 +1320,18 @@ class TestOnlyThisPrintsFigures:
     def test_the_same_for_a_print_not_sent_from_penguinslicer(self, shop):
         shop.sync(self.finished_before(shop))
         printing = dict(file='Their_Part', mc_percent=100, layer_num=59, total_layer_num=59,
-                        mc_remaining_time=0, stg_cur=2)
+                        mc_remaining_time=0, stg_cur=-1)
         shop.sync(shop.reported(**printing))
         printer = shop.printer()
-        assert printer['state'] == 'heating'
+        assert printer['state'] == 'preparing'
         assert figures_of(printer['current']) == NONE
+        assert printer['current']['printer_stages_seen'] == []
+        shop.sync(shop.reported(**dict(printing, mc_percent=0, layer_num=0, total_layer_num=48,
+                                       mc_remaining_time=52, stg_cur=2)))
+        printer = shop.printer()
+        assert printer['state'] == 'preparing'
+        assert figures_of(printer['current']) == {
+            'percent': 0, 'layer': 0, 'total_layers': 48, 'remaining_min': 52}
         assert printer['current']['printer_stages_seen'] == ['heating_bed']
         shop.sync(shop.reported(**dict(printing, mc_percent=1, layer_num=1, total_layer_num=48,
                                        mc_remaining_time=50, stg_cur=0)))
@@ -1378,6 +1404,95 @@ class TestOnlyThisPrintsFigures:
         assert figures_of(report) == {'percent': 2, 'layer': 2, 'total_layers': 200,
                                       'remaining_min': 60}
         assert report['printer_stages_seen'] == expected['printer_stages_seen']
+
+
+# --- the first real print on the H2S, replayed ---------------------------------------------------
+
+#: The first real print on the H2S, Sat 2026-12-05 12:24 to 12:44 PT, read from the front
+#: server's log: each report whose main state, stage or figures changed, values only (the
+#: changes inside the layers left out but for one). (gcode_state, stg_cur, mc_percent,
+#: layer_num, total_layer_num, mc_remaining_time), then what the delivery job shows: its
+#: stage, the printer's stage, and the four figures or None while they are not yet given.
+FIRST_PRINT_BEFORE = ('FINISH', -1, 100, 68, 68, 0)
+FIRST_PRINT = [
+    (('PREPARE', -1, 0, 68, 74, 0), ('preparing', None, None)),
+    (('RUNNING', -1, 0, 0, 74, 0), ('preparing', None, None)),
+    (('RUNNING', -1, 0, 0, 74, 18), ('preparing', None, None)),
+    (('RUNNING', 29, 0, 0, 74, 18), ('preparing', 'preparing_chamber', (0, 0, 74, 18))),
+    (('RUNNING', 13, 0, 0, 74, 18), ('preparing', 'homing', (0, 0, 74, 18))),
+    (('RUNNING', 4, 0, 0, 74, 18), ('preparing', 'changing_filament', (0, 0, 74, 18))),
+    (('RUNNING', 8, 0, 0, 74, 18), ('preparing', 'calibrating_extrusion', (0, 0, 74, 18))),
+    (('RUNNING', 14, 0, 0, 74, 18), ('preparing', 'cleaning_nozzle', (0, 0, 74, 18))),
+    (('RUNNING', 1, 27, 0, 74, 13), ('preparing', 'leveling_bed', (27, 0, 74, 13))),
+    (('RUNNING', 3, 27, 0, 74, 13), ('preparing', 'sweeping', (27, 0, 74, 13))),
+    (('RUNNING', 0, 27, 0, 74, 13), ('printing', 'printing', (27, 0, 74, 13))),
+    (('RUNNING', 0, 29, 1, 74, 13), ('printing', 'printing', (29, 1, 74, 13))),
+    (('RUNNING', 0, 99, 74, 74, 0), ('printing', 'printing', (99, 74, 74, 0))),
+    (('RUNNING', -1, 99, 74, 74, 0), ('printing', None, (99, 74, 74, 0))),
+]
+FIRST_PRINT_END = ('FINISH', -1, 100, 74, 74, 0)
+CONNECTOR_STATE = {'PREPARE': 'running', 'RUNNING': 'running', 'FINISH': 'finished'}
+
+
+class TestTheFirstRealPrint:
+    @staticmethod
+    def as_reported(shop, job_id, values, file=None):
+        main, stage, percent, layer, total, remaining = values
+        return shop.reported(job_id, file=file, state=CONNECTOR_STATE[main], gcode_state=main,
+                             stg_cur=stage, mc_percent=percent, layer_num=layer,
+                             total_layer_num=total, mc_remaining_time=remaining)
+
+    def test_the_job_follows_the_printers_stage_and_shows_every_figure_it_sends(self, shop):
+        """The H2S's main state is RUNNING through six minutes of preparation; the job is
+        preparing until the printer's stage says printing, and the figures it sends (0
+        percent, layer 0 of 74, 18 minutes) are shown from its first stage on."""
+        job_id = shop.to_the_start(self.as_reported(shop, None, FIRST_PRINT_BEFORE,
+                                                    file='old_print'))
+        for values, (stage, printer_stage, shown) in FIRST_PRINT:
+            shop.sync(self.as_reported(shop, job_id, values))
+            report = shop.report(job_id)
+            at = f'at {values}'
+            assert (report['stage'], report.get('printer_stage')) == (stage, printer_stage), at
+            assert figures_of(report) == (
+                NONE if shown is None else dict(zip(FIGURES, shown))), at
+            assert ('expected_s' in report) == (shown is not None), at
+            if stage == 'preparing':
+                # the print's start, whatever the printer's percent of its preparation says
+                assert report['fraction'] == pytest.approx(0.10), at
+            printer = shop.printer()
+            assert printer['state'] == stage, at
+            assert figures_of(printer['current']) == figures_of(report), at
+        shop.sync(self.as_reported(shop, job_id, FIRST_PRINT_END))
+        report = shop.report(job_id)
+        assert (report['state'], report['stage']) == ('done', 'printing')
+        assert figures_of(report) == dict(zip(FIGURES, (100, 74, 74, 0)))
+        assert report['printer_fault'] is None
+        assert report['printer_stages_seen'] == [
+            'preparing_chamber', 'homing', 'changing_filament', 'calibrating_extrusion',
+            'cleaning_nozzle', 'leveling_bed', 'sweeping', 'printing']
+        assert shop.bench.log.events('printer_report_unread') == []
+
+    @pytest.mark.parametrize('through, stage', [(5, 'preparing'), (11, 'printing')])
+    def test_a_restart_takes_the_job_up_preparing_or_printing_by_its_marks(self, shop,
+                                                                          through, stage):
+        """The relay restarted during the preparation, or after the stage `printing`: its
+        record's marks decide, before the connector's next sync brings the printer's word."""
+        job_id = shop.to_the_start(self.as_reported(shop, None, FIRST_PRINT_BEFORE,
+                                                    file='old_print'))
+        for values, _shown in FIRST_PRINT[:through]:
+            shop.sync(self.as_reported(shop, job_id, values))
+        TestAfterARestart().taken_up(shop, job_id)
+        assert shop.report(job_id)['stage'] == stage
+
+    @pytest.mark.parametrize('marks, stage', [
+        ({}, 'preparing'), ({'printer_stages_seen': ['homing']}, 'preparing'),
+        ({'printer_stages_seen': ['homing', 'printing'], 'figures_given': True}, 'printing')])
+    def test_a_report_from_the_record_alone_is_preparing_or_printing_by_its_marks(
+            self, shop, marks, stage):
+        record = dict({'start_sent_at': '2026-12-05T20:24:21Z', 'collected_at': 'x',
+                       'sequence': 3, 'file': JOB_FILE}, **marks)
+        delivery = dataclasses.make_dataclass('D', ['id', 'record'])('j1', record)
+        assert shop.relay._report_from_record(delivery)['stage'] == stage
 
 
 # --- stop following (defect 3, round 2) -------------------------------------------------------

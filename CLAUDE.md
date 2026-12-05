@@ -253,7 +253,13 @@ file, nothing else.
   `make -C delivery scenario-from-log`, which replaces the serial, the print's name, unit
   and spool numbers and addresses by its tables and prints every value it replaced and every
   text it left: **the owner reads that output before the scenario is committed**
-  ([the scenarios' README](delivery/simulator/scenarios/README.md)).
+  ([the scenarios' README](delivery/simulator/scenarios/README.md)). It also searches every
+  message for the printer's access code, so it will not run without
+  `PENGUIN_PRINTER_ACCESS_CODE` in the environment or the connector's settings folder
+  (`SETTINGS=`); in an agent container neither is there unless the owner has set the variable.
+  On the H2S the main state (`gcode_state`) reads `RUNNING` through the whole preparation and
+  the layers alike: whether a print is preparing or printing comes from the class of its stage
+  in `printer_reading.STAGES`, never from the main state.
 - **In an agent container, Chromium for the wizard may sit outside `PLAYWRIGHT_BROWSERS_PATH`.**
   When that folder is read-only and holds an older build than the wizard's pinned Playwright
   wants, `make -C wizard install` fails at `install-browser`; run the wizard's and the joined

@@ -214,7 +214,7 @@ test('the user\'s own print of another plate (elsewhere): busy at each stage, Se
   assert.equal(v.sendOff, true);
   assert.equal(v.label, 'Send to Shop H2S');
   assert.equal(v.line, T.NOTHING_QUEUES);
-  for (const state of ['heating', 'sending', 'starting', 'waiting_for_person']) assert.equal(at(state).kind, 'busy', state);
+  for (const state of ['preparing', 'heating', 'sending', 'starting', 'waiting_for_person']) assert.equal(at(state).kind, 'busy', state);
   // a delivery job not known to be elsewhere is the plate's own
   assert.equal(at('printing', { delivery: 'j0000other' }).kind, 'mine');
   assert.equal(view(s).kind, 'mine', 'without the question, as before');
@@ -228,7 +228,8 @@ test('the user\'s own print: Send off, the button following the stage', () => {
   assert.equal(at('printing').label, 'Printing…');
   assert.equal(at('sending').label, 'Sending…');
   assert.equal(at('starting').label, 'Sending…');
-  assert.equal(at('heating').label, 'Heating…');
+  assert.equal(at('preparing').label, 'Preparing…');
+  assert.equal(at('heating').label, 'Preparing…');          // a front server of before `preparing`
   assert.equal(at('waiting_for_person').label, 'Waiting for a person…');
   assert.equal(at('offline').label, 'Printing…');
   assert.equal(at('printing').line, null);

@@ -260,15 +260,16 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     b.sync()
     b.sync()
     report = b.progress(delivery)
-    assert (report['state'], report['stage']) == ('running', 'printing')
     # The connector passes on the printer's report and the relay reads its stage there:
-    # stg_cur 14 is the relay's `cleaning_nozzle` (printer_reading.STAGES).
+    # stg_cur 14 is the relay's `cleaning_nozzle` (printer_reading.STAGES), of the class
+    # preparing, so the delivery job is preparing and the printer object says so.
+    assert (report['state'], report['stage']) == ('running', 'preparing')
     assert report['printer_stage'] == 'cleaning_nozzle'
     assert report['printer_stages_seen'] == ['cleaning_nozzle']
-    # At 0 percent and layer 0 nothing yet shows the figures are this print's, so none is
-    # given (the rule of only this print's figures).
-    assert 'total_layers' not in report and 'percent' not in report
-    assert b.printer_object()['state'] == 'printing'
+    # A stage of the preparation is the print file's own start instructions running, so the
+    # figures are this print's: 0 percent and layer 0 of 50 are given, 0 included.
+    assert (report['percent'], report['layer'], report['total_layers']) == (0, 0, 50)
+    assert b.printer_object()['state'] == 'preparing'
     assert holder['bambu'].started['filename'] == holder['bambu'].uploaded[0]
 
 

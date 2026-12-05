@@ -50,7 +50,7 @@ def test_an_accepted_send_shows_the_print_card_on_its_track_with_cancel_sending(
     c = card(w)
     assert c.locator(".pc-state").inner_text() == "Sending to Shop H2S"
     assert c.locator(".pc-file").inner_text() == "2 instances, on Shop H2S"
-    assert track(w) == [("Sending", "now"), ("Starting", ""), ("Heating", ""), ("Printing", ""), ("Done", "")]
+    assert track(w) == [("Sending", "now"), ("Starting", ""), ("Preparing", ""), ("Printing", ""), ("Done", "")]
     assert c.locator(".pc-stage").inner_text() == ACCEPTED["progress"]["stage_label"]
     cells = [t.replace("\n", "") for t in c.locator(".pc-grid > div").all_inner_texts()]
     assert len(cells) == 1 and cells[0].endswith("sent at")
@@ -143,7 +143,7 @@ def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear
     assert card(w).locator(".pc-state").inner_text() == "Waiting for a person"
     assert card(w).locator(".msg.warn .what").inner_text() == f'The printer says: "{FAULT["message"]}" (0500-8061)'
     assert card(w).locator(".msg.warn .todo").inner_text() == THERE
-    assert track(w)[2:4] == [("Heating", "done"), ("Printing", "wait")]
+    assert track(w)[2:4] == [("Preparing", "done"), ("Printing", "wait")]
     cells = cells_of(w)
     assert cells == ["6:12 pmsent at"], "a figure the printer has not given is left out, and no estimate while it waits"
     assert text_of(w, "#btn-do") == "Waiting for a person…"

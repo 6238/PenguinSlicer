@@ -22,85 +22,202 @@ import re
 import threading
 import unicodedata
 from dataclasses import dataclass, field, replace
-from typing import Callable, Optional
+from typing import Callable, NamedTuple, Optional
 
 from . import faults
 
-#: The printer's stage (`stg_cur`): a stable name, and the words a user reads. Believed:
-#: taken from the printer library's table of stages, which Orca's source agrees with.
-STAGES: dict[int, tuple[str, str]] = {
-    0: ('printing', 'Printing'),
-    1: ('leveling_bed', 'Levelling the bed'),
-    2: ('heating_bed', 'Heating the bed'),
-    3: ('sweeping', 'Sweeping the axes'),
-    4: ('changing_filament', 'Changing filament'),
-    5: ('paused', 'Paused'),
-    6: ('paused_filament_runout', 'Paused: the filament ran out'),
-    7: ('heating_nozzle', 'Heating the nozzle'),
-    8: ('calibrating_extrusion', 'Calibrating extrusion'),
-    9: ('scanning_bed', 'Scanning the bed'),
-    10: ('inspecting_first_layer', 'Inspecting the first layer'),
-    11: ('identifying_plate', 'Checking the build plate'),
-    12: ('calibrating_lidar', 'Calibrating the camera'),
-    13: ('homing', 'Homing'),
-    14: ('cleaning_nozzle', 'Cleaning the nozzle'),
-    15: ('checking_temperature', 'Checking the nozzle temperature'),
-    16: ('paused_by_user', 'Paused at the printer'),
-    17: ('paused_cover_open', 'Paused: the front cover is open'),
-    18: ('calibrating_lidar', 'Calibrating the camera'),
-    19: ('calibrating_flow', 'Calibrating the flow'),
-    20: ('paused_nozzle_temperature', 'Paused: nozzle temperature fault'),
-    21: ('paused_bed_temperature', 'Paused: bed temperature fault'),
-    22: ('unloading_filament', 'Unloading filament'),
-    23: ('paused_skipped_step', 'Paused: a motor skipped steps'),
-    24: ('loading_filament', 'Loading filament'),
-    25: ('calibrating_motor_noise', 'Calibrating motor noise'),
-    26: ('paused_ams_lost', 'Paused: the AMS was lost'),
-    27: ('paused_fan', 'Paused: a fan is too slow'),
-    28: ('paused_chamber_temperature', 'Paused: chamber temperature fault'),
-    29: ('cooling_chamber', 'Cooling the chamber'),
-    30: ('paused_by_gcode', 'Paused by the print file'),
-    31: ('motor_noise_showoff', 'Testing the motors'),
-    32: ('paused_nozzle_covered', 'Paused: filament is covering the nozzle'),
-    33: ('paused_cutter', 'Paused: the filament cutter failed'),
-    34: ('paused_first_layer', 'Paused: a first layer problem'),
-    35: ('paused_nozzle_clog', 'Paused: the nozzle may be clogged'),
-    255: ('idle', 'Idle'),
+class Stage(NamedTuple):
+    """A row of the stage table: the stable name, the words a user reads, the stage's class
+    (one of STAGE_CLASSES) and its mark, seen (where) or believed (from what)."""
+    name: str
+    words: str
+    kind: str
+    mark: str
+
+
+#: The three classes of stage: the printer prepares the print (homing, levelling, changing
+#: filament, calibrating: anything before or between layers that needs nobody), prints its
+#: layers, or waits for a person (a pause).
+PREPARING, PRINTING, WAITING = 'preparing', 'printing', 'waiting_for_person'
+STAGE_CLASSES = (PREPARING, PRINTING, WAITING)
+
+#: The marks the rows below carry. The stage numbers are claimed by the print file's own start
+#: instructions (`M1002 gcode_claim_action : N` in the machine profile's start G-code, which
+#: `print_gcode_action` echoes), so which stages come, and in what order, changes with the
+#: printer's profile, the filament and the print: nothing here reads an order.
+_SEEN_FIRST_PRINT = 'seen Sat 2026-12-05: the first real print on the H2S (delivery job of 12:24 PT)'
+_LIBRARY = 'believed: the printer library (bambulabs_api 2.6.6), which Orca and Bambu Studio agree with'
+_ORCA_STUDIO = 'believed: Orca main and Bambu Studio master, get_stage_string'
+_HA = 'believed: ha-bambulab CURRENT_STAGE_IDS only ("H3C: confirmed on-device" there)'
+
+
+def _row(name, words, kind=PREPARING, mark=_LIBRARY):
+    return Stage(name, words, kind, mark)
+
+
+#: The printer's stage (`stg_cur`): its stable name, the words a user reads, its class and
+#: its mark, read from the sources in docs/research/2026-12-05-bambu-printer-messages.md. No
+#: stage above 35 is a pause in any source, so each is of the class preparing.
+STAGES: dict[int, Stage] = {
+    0: _row('printing', 'Printing', PRINTING, _SEEN_FIRST_PRINT),
+    1: _row('leveling_bed', 'Levelling the bed', mark=_SEEN_FIRST_PRINT),
+    2: _row('heating_bed', 'Heating the bed'),
+    3: _row('sweeping', 'Sweeping the axes', mark=_SEEN_FIRST_PRINT),
+    4: _row('changing_filament', 'Changing filament', mark=_SEEN_FIRST_PRINT),
+    5: _row('paused', 'Paused', WAITING),
+    6: _row('paused_filament_runout', 'Paused: the filament ran out', WAITING),
+    7: _row('heating_nozzle', 'Heating the nozzle'),
+    8: _row('calibrating_extrusion', 'Calibrating extrusion', mark=_SEEN_FIRST_PRINT),
+    9: _row('scanning_bed', 'Scanning the bed'),
+    10: _row('inspecting_first_layer', 'Inspecting the first layer'),
+    11: _row('identifying_plate', 'Checking the build plate'),
+    12: _row('calibrating_lidar', 'Calibrating the camera'),
+    13: _row('homing', 'Homing', mark=_SEEN_FIRST_PRINT),
+    14: _row('cleaning_nozzle', 'Cleaning the nozzle', mark=_SEEN_FIRST_PRINT),
+    15: _row('checking_temperature', 'Checking the nozzle temperature'),
+    16: _row('paused_by_user', 'Paused at the printer', WAITING),
+    17: _row('paused_cover_open', 'Paused: the front cover is open', WAITING),
+    18: _row('calibrating_lidar', 'Calibrating the camera'),
+    19: _row('calibrating_flow', 'Calibrating the flow'),
+    20: _row('paused_nozzle_temperature', 'Paused: nozzle temperature fault', WAITING),
+    21: _row('paused_bed_temperature', 'Paused: bed temperature fault', WAITING),
+    22: _row('unloading_filament', 'Unloading filament'),
+    23: _row('paused_skipped_step', 'Paused: a motor skipped steps', WAITING),
+    24: _row('loading_filament', 'Loading filament'),
+    25: _row('calibrating_motor_noise', 'Calibrating motor noise'),
+    26: _row('paused_ams_lost', 'Paused: the AMS was lost', WAITING),
+    27: _row('paused_fan', 'Paused: a fan is too slow', WAITING),
+    28: _row('paused_chamber_temperature', 'Paused: chamber temperature fault', WAITING),
+    # The profile claims 29 for setting the air duct and waiting on the chamber when the
+    # chamber's target is below 40 °C: a second or two for PETG.
+    29: _row('preparing_chamber', 'Preparing the chamber', mark=_SEEN_FIRST_PRINT),
+    30: _row('paused_by_gcode', 'Paused by the print file', WAITING),
+    31: _row('motor_noise_showoff', 'Testing the motors'),
+    32: _row('paused_nozzle_covered', 'Paused: filament is covering the nozzle', WAITING),
+    33: _row('paused_cutter', 'Paused: the filament cutter failed', WAITING),
+    34: _row('paused_first_layer', 'Paused: a first layer problem', WAITING),
+    35: _row('paused_nozzle_clog', 'Paused: the nozzle may be clogged', WAITING),
+    36: _row('measuring_motion_precision', 'Measuring motion precision', mark=_ORCA_STUDIO),
+    37: _row('enhancing_motion_precision', 'Enhancing motion precision', mark=_ORCA_STUDIO),
+    38: _row('measuring_motion_accuracy', 'Measuring motion accuracy', mark=_ORCA_STUDIO),
+    39: _row('calibrating_nozzle_offset', 'Calibrating the nozzle offset', mark=_ORCA_STUDIO),
+    40: _row('leveling_bed_hot', 'Levelling the bed at high temperature', mark=_ORCA_STUDIO),
+    41: _row('checking_lever', 'Checking the quick-release lever', mark=_ORCA_STUDIO),
+    42: _row('checking_door', 'Checking the door and top cover', mark=_ORCA_STUDIO),
+    43: _row('calibrating_laser', 'Calibrating the laser', mark=_ORCA_STUDIO),
+    44: _row('checking_platform', 'Checking the platform', mark=_ORCA_STUDIO),
+    45: _row('checking_birdseye_camera', 'Checking the BirdsEye camera', mark=_ORCA_STUDIO),
+    46: _row('calibrating_birdseye_camera', 'Calibrating the BirdsEye camera',
+             mark=_ORCA_STUDIO),
+    47: _row('leveling_bed_phase_1', 'Levelling the bed: first pass', mark=_ORCA_STUDIO),
+    48: _row('leveling_bed_phase_2', 'Levelling the bed: second pass', mark=_ORCA_STUDIO),
+    # Claimed by the H2S profile when the chamber's target is 40 °C or more (ABS, ASA).
+    49: _row('heating_chamber', 'Heating the chamber', mark=_ORCA_STUDIO),
+    50: _row('adjusting_bed_temperature', 'Adjusting the bed temperature', mark=_ORCA_STUDIO),
+    51: _row('printing_calibration_lines', 'Printing calibration lines', mark=_ORCA_STUDIO),
+    52: _row('checking_filament', 'Checking the filament', mark=_ORCA_STUDIO),
+    53: _row('calibrating_live_view_camera', 'Calibrating the live-view camera',
+             mark=_ORCA_STUDIO),
+    54: _row('bed_reaching_temperature', 'Bringing the bed to temperature', mark=_ORCA_STUDIO),
+    55: _row('checking_filament_position', 'Checking the filament position', mark=_ORCA_STUDIO),
+    56: _row('calibrating_cutter_offset', 'Calibrating the cutting module', mark=_ORCA_STUDIO),
+    57: _row('measuring_surface', 'Measuring the surface', mark=_ORCA_STUDIO),
+    58: _row('preconditioning_first_layer', 'Warming up for the first layer',
+             mark=_ORCA_STUDIO),
+    59: _row('homing_blade_holder', 'Homing the blade holder', mark=_ORCA_STUDIO),
+    60: _row('calibrating_camera_offset', 'Calibrating the camera offset', mark=_ORCA_STUDIO),
+    61: _row('calibrating_blade_holder', 'Calibrating the blade holder', mark=_ORCA_STUDIO),
+    62: _row('testing_hotend_change', 'Testing the hotend change', mark=_ORCA_STUDIO),
+    # Tagged in Bambu Studio for the H2S, H2D and H2D Pro.
+    63: _row('chamber_temperature_settling', 'Letting the chamber temperature settle',
+             mark=_ORCA_STUDIO),
+    64: _row('preparing_hotend', 'Preparing the hotend', mark=_ORCA_STUDIO),
+    65: _row('calibrating_clump_detection', 'Calibrating nozzle clump detection',
+             mark=_ORCA_STUDIO),
+    66: _row('purifying_chamber_air', 'Purifying the chamber air', mark=_ORCA_STUDIO),
+    67: _row('measuring_rotary_attachment', 'Measuring the rotary attachment',
+             mark=_ORCA_STUDIO),
+    68: _row('moving_to_purge_chute', 'Moving to the purge chute', mark=_ORCA_STUDIO),
+    69: _row('cooling_nozzle', 'Cooling the nozzle', mark=_ORCA_STUDIO),
+    70: _row('moving_to_bed_centre', 'Moving to the centre of the bed', mark=_ORCA_STUDIO),
+    71: _row('fitting_arcs', 'Fitting arcs', mark=_ORCA_STUDIO),
+    72: _row('detecting_hotend_type', 'Detecting the hotend type', mark=_ORCA_STUDIO),
+    73: _row('checking_plate_alignment', 'Checking the build plate alignment',
+             mark=_ORCA_STUDIO),
+    74: _row('checking_bed_surface', 'Checking the bed for objects', mark=_ORCA_STUDIO),
+    75: _row('checking_bed_underside', 'Checking under the bed for objects',
+             mark=_ORCA_STUDIO),
+    76: _row('pre_extruding', 'Pre-extruding', mark=_ORCA_STUDIO),
+    77: _row('preparing_ams', 'Preparing the AMS', mark=_ORCA_STUDIO),
+    82: _row('bed_temperature_settling', 'Letting the bed temperature settle', mark=_HA),
 }
-#: The stage values that say the printer is in no stage: read as no stage, with no line. Each
-#: row marked seen (where) or believed.
+#: The stage values that say the printer is in no stage, in any main state: read as no stage,
+#: with no line. Each row marked seen (where) or believed.
 NO_STAGE: dict[int, str] = {
-    -1: 'seen Sat 2026-12-05: every idle report of the H2S (gcode_state FINISH), and a '
-        'few reports in PREPARE and RUNNING at the start of a print',
+    -1: 'seen Sat 2026-12-05: every idle report of the H2S (gcode_state FINISH), the first '
+        '8 s of a print in PREPARE and RUNNING, and its last RUNNING report and FINISH at '
+        'its end',
+    255: 'believed: ha-bambulab, the P1 and A1 when idle (the printer library names it idle)',
 }
 #: The stages in which the printer waits for a person.
-WAITING_STAGES = frozenset({5, 6, 16, 17, 20, 21, 23, 26, 27, 28, 30, 32, 33, 34, 35})
-#: The stages that are no step of a print, so never in a print's stages seen.
-NOT_A_STEP = frozenset({255})
-#: The stages in which the printer heats, for the printer object's `heating`.
-HEATING_STAGES = frozenset({'heating_bed', 'heating_nozzle'})
+WAITING_STAGES = frozenset(n for n, row in STAGES.items() if row.kind == WAITING)
 
-#: The printer's main states (`gcode_state`) the relay knows, and the one that is a pause.
-#: The connector decides from the main state whether a print is going; the relay reads it
-#: only for the wait.
-MAIN_STATES = frozenset({'IDLE', 'PREPARE', 'SLICING', 'RUNNING', 'PAUSE', 'FINISH',
-                         'FAILED'})
+
+def stage_class(number) -> Optional[str]:
+    """The class of a stage number (one of STAGE_CLASSES), or None for no stage or a number
+    the table does not list."""
+    row = STAGES.get(number) if _int(number) else None
+    return row.kind if row is not None else None
+
+
+def class_of_name(name) -> Optional[str]:
+    """The class of a stage's stable name, or None for a name the table does not list."""
+    for row in STAGES.values():
+        if row.name == name:
+            return row.kind
+    return None
+
+#: The printer's main states (`gcode_state`) the relay knows, each marked, and the one that
+#: is a pause. The connector decides from the main state whether a print is going; the relay
+#: reads it only for the wait. On the H2S the main state says little of a print: PREPARE is
+#: the file's download (1.3 s), and the whole preparation, homing and levelling included, is
+#: in RUNNING, told apart only by the stage.
+MAIN_STATES: dict[str, str] = {
+    'IDLE': 'believed: Orca and the printer library',
+    'PREPARE': f'{_SEEN_FIRST_PRINT}, for 1 s after the start, before RUNNING',
+    'SLICING': 'believed: Orca (a print sliced in Bambu\'s cloud)',
+    'RUNNING': f'{_SEEN_FIRST_PRINT}, through the preparation and the layers',
+    'PAUSE': 'believed: Orca and the printer library',
+    'FINISH': f'{_SEEN_FIRST_PRINT}: at its end, with stg_cur -1, mc_percent 100, layer_num '
+              'equal to total_layer_num and print_error 0; and on every idle report',
+    'FAILED': 'believed: Orca and the printer library',
+}
 PAUSED_MAIN_STATES = frozenset({'PAUSE'})
 
 #: The fields looked up as an error of the print, in order; the first set is the one. One
-#: place, so that the log can correct it.
+#: place, so that the log can correct it. `print_error` was seen 0 all through the first real
+#: print, and at its end (Sat 2026-12-05); a value other than 0 is believed from Orca.
 FAULT_FIELDS = ('print_error',)
 #: The levels of a health report that make a fault serious (1 fatal, 2 serious): the one
 #: table that says which levels count.
 SERIOUS_LEVELS = frozenset({1, 2})
 
-#: The figures: the reading's name, the report's key, and the largest value taken (the
-#: least is 0). Believed: Orca reads each as an integer.
+#: The figures: the reading's name, the report's key, the largest value taken (the least is
+#: 0), and its mark. Each a whole number, as Orca reads it. The percent and minutes are the
+#: last `M73 P<percent> R<minutes>` the print file ran, which the slicer writes from its time
+#: estimate: on the H2S they hold at 0 and the whole estimate through most of the
+#: preparation, then jump (0 to 27 percent, 18 to 13 minutes, at bed levelling).
 FIGURES = (
-    ('percent', 'mc_percent', 100),
-    ('layer', 'layer_num', 10 ** 6),
-    ('total_layers', 'total_layer_num', 10 ** 6),
-    ('remaining_min', 'mc_remaining_time', 10 ** 6),
+    ('percent', 'mc_percent', 100,
+     f'{_SEEN_FIRST_PRINT}: 0 from the start, 27 at bed levelling, 100 at the end'),
+    ('layer', 'layer_num', 10 ** 6,
+     f'{_SEEN_FIRST_PRINT}: 0 until the first layer, then each layer to 74; in PREPARE '
+     'still the previous print\'s'),
+    ('total_layers', 'total_layer_num', 10 ** 6,
+     f'{_SEEN_FIRST_PRINT}: 74 from PREPARE on'),
+    ('remaining_min', 'mc_remaining_time', 10 ** 6,
+     f'{_SEEN_FIRST_PRINT}: 0, then 18 a second into RUNNING, 13 at bed levelling, 0 at '
+     'the end'),
 )
 #: The report's key that names the print, and the most characters of it kept.
 NAME_FIELD = 'subtask_name'
@@ -124,6 +241,50 @@ UNCHANGED_IGNORED: tuple[tuple[str, str], ...] = (
                           'Sat 2026-12-05'),
 )
 PASS_ON_EVERY_S = 60
+
+
+#: The printer's model as a person knows it, from the model id a printer names itself by
+#: (Orca's `resources/printers/*.json`; the connector passes on the id the printer's
+#: discovery answer gives, `printer.model` of a sync): believed, every row, from Orca main at
+#: cb660ec. No H2S report carries a model id (no `printer_type`, seen Sat 2026-12-05).
+MODEL_IDS: dict[str, tuple[str, str]] = {
+    'BL-P001': ('X1 Carbon', 'believed: Orca'), 'BL-P002': ('X1', 'believed: Orca'),
+    'C13': ('X1E', 'believed: Orca'), 'C11': ('P1P', 'believed: Orca'),
+    'C12': ('P1S', 'believed: Orca'), 'N7': ('P2S', 'believed: Orca'),
+    'N6': ('X2D', 'believed: Orca'), 'N2S': ('A1', 'believed: Orca'),
+    'N1': ('A1 mini', 'believed: Orca'), 'O1D': ('H2D', 'believed: Orca'),
+    'O1E': ('H2D Pro', 'believed: Orca'), 'O1S': ('H2S', 'believed: Orca'),
+    'O1C': ('H2C', 'believed: Orca'), 'O1C2': ('H2C', 'believed: Orca'),
+    'N9': ('A2L', 'believed: Orca'),
+}
+#: The model from the first three characters of the printer's serial number, which every
+#: sync names (`printer.serial`): for a printer paired by its address, whose discovery
+#: answer was never read. No source maps every prefix; each row is believed.
+SERIAL_PREFIXES: dict[str, tuple[str, str]] = {
+    '093': ('H2S', 'believed: Orca keeps the H2S\'s fault table under 093'),
+    '094': ('H2D', 'believed: Orca keeps a fault table under 094; community lists name the H2D'),
+    '00M': ('X1 Carbon', 'believed: community lists'),
+    '00W': ('X1', 'believed: community lists'),
+    '03W': ('X1E', 'believed: community lists'),
+    '01S': ('P1P', 'believed: community lists'),
+    '01P': ('P1S', 'believed: community lists'),
+    '030': ('A1 mini', 'believed: community lists'),
+    '039': ('A1', 'believed: community lists'),
+}
+
+
+def model_name(model, serial) -> Optional[str]:
+    """The printer's model as a person knows it ("H2S"): from its model id, or the model's
+    own name, when the table lists it, else from its serial number's first three characters;
+    None when neither names one."""
+    if isinstance(model, str) and model.strip().upper() in MODEL_IDS:
+        return MODEL_IDS[model.strip().upper()][0]
+    names = {name.upper(): name for name, _mark in MODEL_IDS.values()}
+    if isinstance(model, str) and model.strip().upper() in names:
+        return names[model.strip().upper()]          # a model given by its name ("H2S")
+    if isinstance(serial, str) and serial[:3].upper() in SERIAL_PREFIXES:
+        return SERIAL_PREFIXES[serial[:3].upper()][0]
+    return None
 
 
 def message_filter() -> dict:
@@ -221,10 +382,10 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     raw = printer_report.get('stg_cur')
     if raw is not None:
         if _int(raw) and raw in STAGES:
-            stage, number = STAGES[raw], raw
+            stage, number = (STAGES[raw].name, STAGES[raw].words), raw
         elif not (_int(raw) and raw in NO_STAGE):
             log('print.stg_cur', raw)
-    for name, key, largest in FIGURES:
+    for name, key, largest, _mark in FIGURES:
         value = printer_report.get(key)
         if value is None:
             continue
@@ -452,10 +613,10 @@ def nozzle(report, log: Callable[[str, object], None] = lambda path, value: None
 
 
 # -- the filament sources -------------------------------------------------------------------
-# Believed, every row, from Orca's source: the units in `ams.ams[]`, each with its slots in
-# `tray[]`; the external spool in `vir_slot[]` or `vt_tray`; the one loaded in `ams.tray_now`
-# or the extruder's `snow`; whether a slot holds a spool in a bit of `ams.tray_exist_bits` or
-# `ams.ams_exist_bits`, by the unit's kind.
+# From Orca's source, believed but where marked seen: the units in `ams.ams[]`, each with its
+# slots in `tray[]`; the external spool in `vir_slot[]` (seen on the H2S, one entry) or
+# `vt_tray`; the one loaded in the extruder's `snow` (seen on the H2S), else `ams.tray_now`;
+# whether a slot holds a spool in a bit of `ams.tray_exist_bits`, by the unit's kind.
 
 
 @dataclass(frozen=True)
@@ -479,14 +640,16 @@ class UnitKind:
                 + slot)
 
 
-#: The kinds of unit. For a unit of a kind below 4, bit `unit * 4 + slot` of
-#: `tray_exist_bits`; for an AMS HT unit (128 to 135, one slot), bit `4 + unit - 128` of
-#: `ams_exist_bits`, never `tray_exist_bits`, whose bits from 512 up are always unset.
+#: The kinds of unit, each believed from Orca's `DevFilaSystem.cpp` (v2.4.2 and main; no AMS
+#: has yet been seen on the H2S). A slot's presence: for a unit of a kind below 4, bit
+#: `unit * 4 + slot` of `tray_exist_bits`; for an AMS HT unit (128 to 135, one slot), bit
+#: `16 + unit - 128` of `tray_exist_bits` (`ams_exist_bits` bit `4 + unit - 128` says only
+#: whether the unit itself is there).
 UNIT_KINDS: dict[str, UnitKind] = {
     'ams': UnitKind((1,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True, without_info=True),
     'ams_lite': UnitKind((2,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True),
     'ams_2_pro': UnitKind((3,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True),
-    'ams_ht': UnitKind((4,), range(128, 136), 1, 'ams_exist_bits', 4, 1, True,
+    'ams_ht': UnitKind((4,), range(128, 136), 1, 'tray_exist_bits', 16, 1, True,
                        without_info=True),
 }
 UNIT_INFO_KIND_MASK = 0xF
@@ -632,34 +795,38 @@ def _external(report, log):
 
 
 def _loaded(report, body, log):
-    """The place of the source loaded in the nozzle: from `ams.tray_now`, else the
-    extruder's `snow`; None for nothing loaded or not known."""
-    raw = body.get('tray_now') if body is not None else None
-    if raw is not None:
-        value = _number(raw)
-        if value == TRAY_NOW_NOTHING:
-            return None
-        if value == TRAY_NOW_EXTERNAL:
-            return _EXTERNAL
-        if value in TRAY_NOW_HT:
-            return {'kind': 'ams', 'unit': value, 'slot': 0}
-        if value in TRAY_NOW_SLOTS:
-            return {'kind': 'ams', 'unit': value >> 2, 'slot': value & 3}
-        log('print.ams.tray_now', raw)
-        return None
+    """The place of the source loaded in the nozzle: from the current extruder's `snow` when
+    the report holds one, else from `ams.tray_now`; None for nothing loaded or not known.
+
+    `snow` wins, as in Orca, which reads the `device` subtree after the flat fields. Seen Sat
+    2026-12-05: the H2S, with no AMS and the external spool loaded, sends `snow` 0xFF00
+    (external) beside `tray_now` "0", which alone would read as the AMS's first slot."""
     device = report.get('device')
     extruder = _current_extruder(device) if isinstance(device, dict) else None
     snow = extruder.get('snow') if extruder is not None else None
-    if snow is None:
+    if snow is not None:
+        if not _int(snow) or not 0 <= snow <= 0xFFFF:
+            log('print.device.extruder.info[].snow', snow)
+            return None
+        if snow == SNOW_NOTHING:
+            return None
+        if snow >> 8 in SNOW_EXTERNAL_UNITS:
+            return _EXTERNAL
+        return {'kind': 'ams', 'unit': snow >> 8, 'slot': snow & 0xFF}
+    raw = body.get('tray_now') if body is not None else None
+    if raw is None:
         return None
-    if not _int(snow) or not 0 <= snow <= 0xFFFF:
-        log('print.device.extruder.info[].snow', snow)
+    value = _number(raw)
+    if value == TRAY_NOW_NOTHING:
         return None
-    if snow == SNOW_NOTHING:
-        return None
-    if snow >> 8 in SNOW_EXTERNAL_UNITS:
+    if value == TRAY_NOW_EXTERNAL:
         return _EXTERNAL
-    return {'kind': 'ams', 'unit': snow >> 8, 'slot': snow & 0xFF}
+    if value in TRAY_NOW_HT:
+        return {'kind': 'ams', 'unit': value, 'slot': 0}
+    if value in TRAY_NOW_SLOTS:
+        return {'kind': 'ams', 'unit': value >> 2, 'slot': value & 3}
+    log('print.ams.tray_now', raw)
+    return None
 
 
 def sources(report, log: Callable[[str, object], None] = lambda path, value: None) \
@@ -711,10 +878,28 @@ class Seen:
                 if first.get(name) is None:
                     first[name] = getattr(reading, name)
             self.figures_first = first
-        if steps and reading.stage is not None and reading.stage_number not in NOT_A_STEP \
-                and reading.stage_number not in WAITING_STAGES \
-                and reading.stage[0] not in self.stages:
+        kind = stage_class(reading.stage_number) if reading.stage is not None else None
+        if steps and kind == PREPARING and not reading.layer:
+            # The print file's start instructions are running: its first `M73 P0 R<minutes>`,
+            # at the file's head, came before them, so the figures are this print's own. Only
+            # at layer 0 (or none): a layer above 0 beside a stage of the preparation may be
+            # the previous print's, left over (seen in PREPARE: 68 of the new 74).
+            self.figures_given = True
+        # A stage is the printer's step now, claimed by the file it runs (the H2S reports -1
+        # in PREPARE and after FINISH), unlike the figures, which stay until the new file's
+        # first M73: so a stage seen while the printer shows this print is this print's.
+        if steps and kind in (PREPARING, PRINTING) and reading.stage[0] not in self.stages:
             self.stages = self.stages + [reading.stage[0]]
+
+    def printing_begun(self, reading: Reading) -> bool:
+        """Has the printer said it prints this print's layers: a stage of the class printing
+        seen, or a layer of at least 1 among figures that are this print's (for a printer
+        that reports no stage). Once a stage of the class printing is seen, for the rest of
+        the print, so that a stage of the class preparing between layers (a filament change)
+        or no stage at the very end (seen on the H2S) is still printing."""
+        if any(class_of_name(name) == PRINTING for name in self.stages):
+            return True
+        return self.figures_given and reading.layer is not None and reading.layer >= 1
 
     def as_record(self):
         """The delivery job record's three fields, each left out when unset."""
