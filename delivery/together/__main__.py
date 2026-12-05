@@ -385,7 +385,8 @@ def run(*, sliced_path=SAMPLE, in_process=False, speed=20.0, timeout=30.0, out=s
             expected = fh.read()
         printed = [name for name in printer.started if delivery in name]
         ok = (answer['progress']['state'] == 'done' and len(printed) == 1
-              and printer.received.get(printed[0]) == expected)
+              # what the printer was sent, though its file is removed once the print ends
+              and dict(printer.uploads).get(printed[0]) == expected)
         say('page', ('PASS: ' if ok else 'FAIL: ') +
             f'delivery job {delivery} reached the stand-in printer as {printed} '
             f'({len(expected)} bytes, {"identical" if ok else "not as sent"}) and ended '
