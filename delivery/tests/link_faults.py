@@ -28,6 +28,7 @@ runs them second by second with no real waiting. The connector pairs as the cont
 offers its code, a user types it (`online`), and it collects its token.
 """
 
+import dataclasses
 import json as json_module
 from urllib.parse import urlsplit
 
@@ -261,6 +262,12 @@ class CountingPrinter(StandInPrinter):
         self.reads = []
         #: Start commands that reached the printer while it was printing (its own truth).
         self.busy_starts = []
+        #: Keys of the printer's report beyond its status, in the forms the H2S is believed
+        #: to send them (`nozzle_diameter`, `nozzle_type`, `ams`, `vt_tray`): each status
+        #: document the linked library makes carries them. Empty: a printer that reports none.
+        self.report_extra = {}
+        #: Whether a start leaves the loaded source as it was, whatever it names.
+        self.ignores_slot = False
 
     @property
     def off(self):
@@ -363,7 +370,11 @@ class CountingPrinter(StandInPrinter):
             raise UploadFailed('the printer is off')
         return super().upload(local_path, remote_name, **kwargs)
 
-    def start(self, remote_name):
+    def start(self, remote_name, source=None):
+        """The start command, from the filament source `source` (a job's `print_from`, None
+        when the connector names none). A printer whose report holds the AMS moves its loaded
+        source (`ams.tray_now`) to the one named, the external spool for none, as the H2S is
+        believed to; `ignores_slot` plays one that draws from whatever was loaded."""
         self.commanded.append(remote_name)
         self.start_evidence.append(self.last_read)
         if not self.off and self.truth()['state'] in ('running', 'paused'):
@@ -374,9 +385,12 @@ class CountingPrinter(StandInPrinter):
             raise OSError('the connection dropped before the command reached the printer')
         if self.off:
             raise OSError('the printer is off')
-        accepted = super().start(remote_name)
+        accepted = super().start(remote_name, source)
         if accepted:
             self.started_at = self.clock()
+            ams = self.report_extra.get('ams')
+            if isinstance(ams, dict) and not self.ignores_slot:
+                self.report_extra['ams'] = dict(ams, tray_now=_tray_now(source))
         if self.after_start is not None:
             hook, self.after_start = self.after_start, None
             hook()
@@ -398,8 +412,24 @@ _GCODE_STATE = {'idle': 'IDLE', 'running': 'RUNNING', 'paused': 'PAUSE',
 _PARTIAL_FIELDS = ('mc_percent', 'mc_remaining_time', 'layer_num')
 
 
-def h2s_document(snapshot):
-    """The H2S status document that map_status reads back as this stand-in snapshot."""
+def _tray_now(source):
+    """`ams.tray_now` for a start from `source`, as the contract's filament-source-places.json
+    numbers it: 254 the external spool, 128 to 135 an AMS HT unit, else unit * 4 + slot."""
+    if not source or source.get('kind') != 'ams':
+        return '254'
+    unit = source['unit']
+    return str(unit if unit >= 128 else unit * 4 + source['slot'])
+
+
+def h2s_document(snapshot, extra=None):
+    """The H2S status document that map_status reads back as this stand-in snapshot, with
+    `extra`, the keys of the printer's report beyond its status (the nozzle, the AMS)."""
+    document = _status_document(snapshot)
+    document.update(extra or {})
+    return document
+
+
+def _status_document(snapshot):
     error = snapshot.get('error')
     code = (int(error[len('PRINT_ERROR_'):], 16)
             if isinstance(error, str) and error.startswith('PRINT_ERROR_') else 0)
@@ -492,7 +522,7 @@ class ShopLibrary:
         if self.last_document_at is not None and now - self.last_document_at < 1:
             return
         self.last_document_at = now
-        document = h2s_document(self.inner.truth())
+        document = h2s_document(self.inner.truth(), self.inner.report_extra)
         if self.whole_due is not None:
             if now >= self.whole_due:
                 self.whole_due = None
@@ -533,8 +563,12 @@ class LinkedPrinter:
     def delete(self, remote_name):
         return self.inner.delete(remote_name)
 
-    def start(self, remote_name):
-        return self.inner.start(remote_name)
+    def start(self, remote_name, source=None):
+        # A start naming no source reaches the stand-in exactly as before, so a test that
+        # wraps the stand-in's one-argument start keeps working.
+        if source is None:
+            return self.inner.start(remote_name)
+        return self.inner.start(remote_name, source)
 
     def stop(self):
         return self.inner.stop()
@@ -684,16 +718,19 @@ class Shop:
         """The printer object, as the page reads it."""
         return self.relay.printer(ALEX).body['printer']
 
-    def send_answer(self):
-        """A send of a new slice of the sliced file: the relay's answer."""
+    def send_answer(self, print_from=None, needs=None):
+        """A send of a new slice of the sliced file: the relay's answer. `print_from` is the
+        filament source the page names, `needs` what the plate needs (a PlateNeeds)."""
         self.sent += 1
         sliced = sliced_file(f'{self.sent:08x}', name=SLICED_NAME, data=CONTENT,
                              description='1 instance of sample part')
+        if needs is not None:
+            sliced = dataclasses.replace(sliced, needs=needs)
         self.bench.files.add(sliced, CONTENT)
-        return self.relay.send(ALEX, sliced)
+        return self.relay.send(ALEX, sliced, print_from)
 
-    def send(self):
-        answer = self.send_answer()
+    def send(self, print_from=None, needs=None):
+        answer = self.send_answer(print_from, needs)
         assert answer.status == 202, answer.body
         return answer.body['delivery']['id']
 

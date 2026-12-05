@@ -137,6 +137,12 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
 const printerStatus = createPrinterStatus({
   api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null),
+  // on the Send step with a sliced plate, the status is asked for that plate (PR-13)
+  plateSlice: () => {
+    if (store.get().step !== 'send') return null;
+    const m = slicing.model();
+    return m.kind === 'done' ? m.slice : null;
+  },
 });
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });

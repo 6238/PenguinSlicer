@@ -7,7 +7,9 @@ link), and the refusals of a send in their places. The fake front server answers
 requests from the contract's example files (`printer=True`); time is the page's fake clock. The
 answers' handling without a browser is in tests/sending.test.js; the step against a front server
 of phase 2, Download alone, is in tests_browser/test_result_send.py."""
+import copy
 import json
+from pathlib import Path
 
 import pytest
 
@@ -436,3 +438,159 @@ def test_the_send_step_with_a_printer_fits_each_width(page, printer_server, widt
     assert no_sideways_scroll(w.page) == []
     text = w.page.locator("#wizard").inner_text().lower()
     assert "student" not in text and "mentor" not in text and "team" not in text
+
+
+# ---- the nozzle turns Send off, and "Print from"
+#
+# The printer objects of the contract's examples asked with a sliced plate; the fake answers
+# `for_plate` only to the status asked with the plate's slice job, which the Send step asks.
+_EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
+PLATE = {name: json.loads((_EXAMPLES / file).read_text(encoding="utf-8")) for name, file in (
+    ("for_plate", "printer-free-for-plate.json"),
+    ("nozzle_refused", "printer-free-for-plate-nozzle-refused.json"))}
+
+
+def plate(name):
+    return copy.deepcopy(PLATE[name])
+
+
+def open_send_for_plate(page, server, body, width=320):
+    w = open_send_with(page, server, body, width=width)
+    w.until("return wizard.store.get().printerStatus.slice === wizard.slicing.model().slice;")
+    return w
+
+
+def test_the_relays_verdict_on_the_nozzle_turns_send_off_with_its_sentence(page, printer_server):
+    w = open_send_for_plate(page, printer_server, plate("nozzle_refused"))
+    refusal = PLATE["nozzle_refused"]["printer"]["for_plate"]["refusal"]
+    box = w.page.locator("#send-printer .msg.warn")
+    assert box.count() == 1
+    assert box.locator(".what").inner_text() == refusal["message"]
+    assert box.locator(".todo").inner_text() == refusal["remedy"]
+    assert w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#btn-do") == "Send to Shop H2S"
+    assert w.page.locator("#send-printer .print-from").count() == 0
+    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    # Download, from the caret's menu, is still on
+    w.page.click("#btn-do-caret")
+    w.page.click("#do-menu [data-action=download]")
+    assert not w.page.locator("#btn-do").is_disabled()
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_a_send_refused_for_the_nozzle_shows_the_relays_sentence_once_in_place_of_send(page, printer_server):
+    # the status said nothing of the nozzle when Send was pressed; the refusal and the status that
+    # follows it say the same sentence, which shows once
+    refused = plate("nozzle_refused")
+    w = open_send_with(page, printer_server, example("printer-free.json"))
+    printer_server.set_printer(refused)
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().view.kind === 'nozzle';")
+    assert w.page.locator("#send-printer .msg.warn").count() == 1
+    assert w.page.locator("#send-printer .msg.warn .what").inner_text() == refused["printer"]["for_plate"]["refusal"]["message"]
+    assert w.page.locator("#btn-do").is_disabled()
+    w.page.clock.run_for(60_000)
+    assert len(sends(printer_server)) == 1
+
+
+def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_and_sends_the_choice(page, printer_server):
+    body = plate("for_plate")
+    sources = body["printer"]["filament_sources"]
+    sources[1]["name"] = "<img src=x onerror=alert(1)>"
+    sources[2]["colour"] = "red;background:url(https://example.invalid/x)"
+    w = open_send_for_plate(page, printer_server, body)
+    group = w.page.locator("#send-printer fieldset.print-from")
+    assert group.locator("legend").inner_text() == "Print from"
+    lines = group.locator("label.source")
+    assert lines.count() == 5
+    assert [lines.nth(i).inner_text().replace("\n", " ").strip() for i in range(5)] == [
+        "External spool PLA · Generic PLA",
+        "AMS 1, slot 1 PLA · <img src=x onerror=alert(1)>",
+        "AMS 1, slot 2 PETG · Bambu PETG HF",
+        "AMS 1, slot 3 PLA · Bambu PLA Basic",
+        "AMS 1, slot 4 empty",
+    ]
+    assert group.locator("img").count() == 0, "a name is its characters, never markup"
+    # the colours: #RRGGBB reaches the swatch; any other form never reaches a style
+    swatches = group.locator(".swatch")
+    assert swatches.nth(0).evaluate("(s) => getComputedStyle(s).backgroundColor") == "rgb(26, 26, 26)"
+    assert swatches.nth(2).get_attribute("style") is None
+    assert "none" in swatches.nth(2).get_attribute("class")
+    # the relay's preselection is checked, the empty slot cannot be chosen, Send is on
+    assert group.locator("input:checked").get_attribute("value") == "ams:0:2"
+    assert group.locator("input[value='ams:0:3']").is_disabled()
+    assert not w.page.locator("#btn-do").is_disabled()
+    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == "⚠Check that the plate is clear. Send starts the print at once."
+    assert w.page.locator("#send-printer .msg.warn").count() == 0
+    # a source with a warning: shown under the list, Send stays on
+    lines.nth(2).click()
+    assert w.page.locator("#send-printer .msg.warn .what").inner_text() == "This spool is PETG; the plate was sliced for PLA."
+    assert not w.page.locator("#btn-do").is_disabled()
+    # the choice stands across the status's next answer, the same radio still in the page
+    radio = group.locator("input[value='ams:0:1']").element_handle()
+    w.page.clock.run_for(10_000)
+    w.until("return wizard.store.get().printerStatus.answeredAt > 0;")
+    assert radio.evaluate("(r) => r.isConnected && r.checked")
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().sent !== null || wizard.printing.live() !== null;")
+    assert sends(printer_server) == [{"slice": JOB, "print_from": {"kind": "ams", "unit": 0, "slot": 1}}]
+    assert no_sideways_scroll(w.page) == []
+    assert w.problems == []
+
+
+def test_print_from_with_nothing_preselected_waits_for_a_choice_and_moves_by_the_arrow_keys(page, printer_server):
+    body = plate("for_plate")
+    body["printer"]["for_plate"]["print_from"] = None
+    unnamable = "The printer connector cannot start a print from this unit."
+    body["printer"]["filament_sources"].append({
+        "place": {"kind": "ams", "unit": 128, "slot": 0}, "material": "PLA", "colour": "#00AA00", "name": None,
+        "identified": False, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
+    w = open_send_for_plate(page, printer_server, body)
+    group = w.page.locator("#send-printer fieldset.print-from")
+    assert group.locator("input:checked").count() == 0
+    assert w.page.locator("#btn-do").is_disabled()
+    last = group.locator("label.source").nth(5)
+    assert last.inner_text().replace("\n", " ") == f"AMS HT 1 PLA {unnamable}"
+    assert group.locator("input[value='ams:128:0']").is_disabled()
+    # by keyboard: a radio chosen, then the arrow keys move the choice past the empty slot
+    group.locator("input[value='ams:0:2']").focus()
+    w.page.keyboard.press("Space")
+    w.until("return wizard.sending.model().choice === 'ams:0:2';")
+    assert not w.page.locator("#btn-do").is_disabled()
+    w.page.keyboard.press("ArrowDown")
+    w.until("return wizard.sending.model().choice === 'external';")
+    assert w.page.evaluate("() => document.activeElement.value") == "external"
+    assert w.problems == []
+
+
+def test_with_no_filament_sources_reported_the_step_and_the_send_are_as_before(page, printer_server):
+    body = plate("for_plate")
+    body["printer"]["filament_sources"] = None
+    body["printer"]["for_plate"].update(print_from=None, warnings=[])
+    w = open_send_for_plate(page, printer_server, body)
+    assert w.page.locator("#send-printer .print-from").count() == 0
+    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    w.page.click("#btn-do")
+    w.until("return wizard.sending.model().sent !== null || wizard.printing.live() !== null;")
+    assert sends(printer_server) == [{"slice": JOB}]
+
+
+def test_after_the_print_has_ended_the_choice_stands_above_the_send_button(page, printer_server):
+    w = open_send_for_plate(page, printer_server, plate("for_plate"))
+    w.page.locator("#send-printer label.source").nth(1).click()
+    w.page.click("#btn-do")
+    w.until("return wizard.printing.live() !== null;")
+    assert w.page.locator("#send-printer .print-from").count() == 0, "gone while the plate is on its way"
+    accepted = example("printer-send-accepted.json")["delivery"]
+    printer_server.feed_delivery(accepted["id"], {
+        **accepted["progress"], "state": "cancelled", "sequence": 2,
+        "sliced_file_kept": {"slice": accepted["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200},
+    })
+    w.until("return wizard.printing.live() === null;")
+    w.until("return document.querySelector('#send-printer .print-from') !== null;")
+    group = w.page.locator("#send-printer .print-from")
+    assert group.locator("input:checked").get_attribute("value") == "ams:0:0"
+    assert group.bounding_box()["y"] + group.bounding_box()["height"] <= w.page.locator("#btn-do").bounding_box()["y"]
+    assert not w.page.locator("#btn-do").is_disabled()
+    assert no_sideways_scroll(w.page) == []

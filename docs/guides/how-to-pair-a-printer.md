@@ -218,7 +218,7 @@ stands on Fri 2026-12-04, with the printer connector downloaded and run as this 
 The first setup at a real Bambu Lab H2S, on Thu 2026-12-03, with the printer connector of
 before this page's commands, found where the printer shows its values and paired it. These
 steps are still to be confirmed at the H2S
-([the walk for that session](session-at-the-h2s.md) says how each will be confirmed):
+([the checklist for that session](session-at-the-h2s.md) says how each will be confirmed):
 
 - **The printer's mode.** PenguinSlicer expects the printer to be in its LAN-only mode
   with Developer Mode switched on, because the printer is believed to refuse a print

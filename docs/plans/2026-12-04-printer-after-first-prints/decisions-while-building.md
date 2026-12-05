@@ -1512,3 +1512,265 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T13.1: what the plate needs is read strictly, and the page's examples moved with the
+sliced file's.** `plate_needs` takes only a non-empty list's first item, a material that is
+a non-empty text, and a diameter that is a positive finite number or a text wholly one
+(`"0.6mm"`, `0`, `nan` and a bare `"0.6"` that is not in a list are null), since a profile
+written by hand is the one place a stray form can come from and a null need only offers
+nothing. The other way, reading any number found, could tell the relay a nozzle the profile
+never meant. Moving `examples/sliced-file.json` out of To be built made the front server's
+test of the sliced file's details (which compares the summary of the as-built
+`sliced-file.json` with the as-built `wizard-front/slice-summary.json`) fail, so the three
+page examples that carry the summary (`slice-done.json`, `slice-summary.json`,
+`slice-events.txt`) moved too, with the contract's sentence saying so: the front server
+already passes the summary unchanged, so they are true of the code as built. Keeping them
+in To be built until T13.4 would have left the front server's fast suite red in between.
+**T12.1 (PR-12): the relay hears `remove_files` before it lists it; `remove` is left out when
+empty.** The relay's half is built and gives `remove` to a connector that lists
+`remove_files`, but the name stays out of `RELAYS` (it is in `abilities.BUILT_NOT_LISTED`,
+and so in `HEARD`) until T12.3 joins the halves: a relay that lists it calls every connector
+out of date that does not, and the connector's track adds it in its own tree, so listing it
+here alone would break the two tests across the halves in `delivery/tests/test_abilities_together.py`
+until the merge. T12.3 moves it into `RELAYS`. The other way, listing it now, commits a tree
+whose fast suite fails. The sync answer leaves `remove` out when there is nothing to name,
+as it does `print_stop`, so the as-built idle example holds (the other way, `"remove": []`
+on every sync, changes the as-built sync answer for nothing). A name reported in `removed`
+is matched against every file the relay names to that connector, not only the 20 of the last
+answer, since a connector reports only names it was given. The acknowledgement's
+`printer_file` is written with the acknowledgement's moment, so an acknowledgement answered
+`503` and repeated keeps it; one refused (not a text, empty, over 255 characters, a `/`, a
+`\` or a control character) writes `printer_file_refused` with why, never the text; each
+removal written is `printer_file_removed`, and one the store does not take is
+`record_write_failed` (`what` `file removed`), taken again at the next sync's `removed`.
+
+**T13.2 (PR-13): the nozzle and the filament sources are read as believed, since the log held
+no printer message.** `/var/tmp/penguin-copy-2026-12-04/log` held no `printer_message` line on
+Sat 2026-12-05, so every row of `printer_reading.py`'s new tables (`FLOW_LETTERS`,
+`FLAG3_HIGH_FLOW`, the nested form's places, `UNIT_KINDS`, the `tray_now` and `snow`
+values, `IDENTIFIED_FIELDS`, the spool's name in `tray_sub_brands`) is from Orca's source and
+marked believed there. Where the plan left a choice open: the nested nozzle is the current
+extruder's (`device.extruder.state` bits 4 to 7, else the first extruder), and with no
+extruder and one nozzle listed, that one; a nested form that cannot be read leaves the plain
+fields to say, with a line; a nozzle that gives neither diameter nor flow (`hardened_steel`
+alone) is no nozzle; the loaded source is `tray_now` when the report holds it and `snow` only
+without it; a unit with no `info` takes its kind from its number (0 to 3 an AMS, 128 to 135
+an AMS HT); a slot the bits cannot say (a kind with no bit, bits unreadable) is read from
+`tray_type` alone; `sources` is None when the report lists no source at all; a four-character
+type whose letter is not listed, or a value of another type, writes a line, a plain name
+none. The reading is two new fields of `Reading` (`nozzle`, `sources`), read at each sync
+with the rest, so the status and the send read the same values. The other way, reading them
+at each status answer from the kept report, would read the report many times for one sync.
+
+**T13.3 (PR-13): the three fields join every as-built printer object now, as `null`.** Every
+printer object the relay answers carries `nozzle`, `filament_sources` and `for_plate`, and
+the seventeen as-built examples that hold the printer object gained the three as `null`
+(the contract's rule that a pull request whose tests hold the as-built examples adds its own
+fields to them); moving the three PR-13 copies of the printer-object examples stays T13.7's.
+The nozzle and the sources are given only while the connector is online with a snapshot (an
+offline printer's last report is not shown as now). `for_plate` is given whenever the caller
+passes a plate, whatever the printer's state, and allows the send when the printer reports
+no nozzle. `nozzle_refusal` is checked last, after `delivery.job_in_flight`, from the
+reading of the connector's last sync. The sentence names what each side says: with a side
+saying only a diameter or only a flow, only that part ("a 0.6 mm nozzle"); the remedy is
+"Fit a 0.6 mm high-flow nozzle to the printer, then send the print again." A diameter in the
+plate's needs that is not a positive finite number, or a flow that is neither word, is not
+checked. `choosable` reads the connector's `filament_sources` ability, which `abilities.HEARD`
+does not hold until PR-14, so every AMS slot reads "The printer connector cannot start a
+print from this unit." now and the code needs no change when PR-14 lists it. The other way,
+leaving the as-built examples and the printer object unchanged until T13.7, commits a tree
+whose fast suite fails or a printer object without fields the contract says are always present.
+
+**T14.1 (PR-14): the relay's half of choosing the filament source; `filament_sources` heard,
+not yet listed.** `plate_fit.choices` preselects and warns, `plate_fit.source_refusal` refuses
+in the contract's order after the nozzle (gone, empty, unnamable), and the one table of kinds a
+start can name stays `printer_reading.UNIT_KINDS` (`start_can_name`), not a second
+`NAMEABLE_KINDS`. Where the plan left a case open: naming the external spool is never refused,
+since it is what no choice has always meant (a printer reporting no external spool, or a
+connector without the ability, still prints from it); a place of neither form (a boolean
+`unit`, an extra key) is `delivery.filament_source_unnamable`, though the front server is to
+stop it first; a plate with no material preselects nothing and warns of nothing; a choosable
+source whose material is not reported is warned of with the sentence that the printer has not
+identified it; the plate's material in a sentence is trimmed. The job carries `print_from` in
+the engine (and after a restart, from the record), and `wire_job` gives it only to a connector
+that lists `filament_sources`; the record carries `print_from` and `needs`, each left out when
+unset. `filament_source_not_used` is compared at each sync once the start was said sent and the
+printer's own stage is `printing` or a layer is printed (before that it may still be loading
+the filament), and written at most once for a delivery job in a process. `filament_sources` is
+in `abilities.BUILT_NOT_LISTED`, as `remove_files` was, because listing it before the
+connector's half is joined calls this tree's connector out of date. The other way, a table of
+its own for nameable kinds, would be two tables to keep in step with
+`filament-source-places.json`.
+**T12.2: `printer_file` from the first byte of the upload, and an unconfirmed removal tried
+after the next sync answer.** The connector names the file in every acknowledgement once its
+upload has begun (and for a job it finds printing or with its start granted), not only after
+a whole upload, since a broken or cancelled upload whose removal the printer did not confirm
+still leaves a file the relay can then name back; the cost is one delete the printer answers
+"no such file" for most failed uploads. The other way, naming it only after a whole upload,
+would leave those files on the printer for good. An unconfirmed removal is tried again only
+after the next sync answer still names the file, not at every tick, so a printer that refuses
+a delete is asked once a sync, not once a second. The own-form check compares the name with
+`suffixed_name(safe_file_name(base), job)`, not with `safe_file_name(name)`, which cuts at 120
+characters and would refuse a long name the connector itself wrote. `file_removed` became an
+event of both telemetry tables and the fixture (the relay's table and the fixture are outside
+the connector's folder; the plan's T12.2 names them), and `filament_source_not_seen` stays a
+`note`, since T14.2 asks for a report and names no table.
+
+**T14.2: the `print_from` check is where the job is acted on, not where it is read.**
+`relay_client` passes the job through unchanged and `_run_job` refuses a place
+`printer.start_fields` cannot name, before the fetch, with `delivery.filament_source_unnamable`:
+a refusal in the client would fail every sync instead of ending one job with its code. A job
+that names no source calls the printer's `start(remote_name)` exactly as built, so every
+stand-in printer of the other suites works unchanged; `print_from: null` is refused, being
+neither of the contract's two forms.
+**T12.3, T13.6, T14.5 (the simulated printer): believed forms as whole scenarios, a start's
+source said in a message of its own.** The log held no printer message on Sat 2026-12-05,
+so every nozzle and source form is a scenario of its own based on `whole_print` (eight, each
+listing what it believes under a new key `believed`, which a test requires of every invented
+scenario that reports them), rather than variants of `whole_print`'s idle, which every other
+test and the joined suite play unchanged. A start loads the named source by moving
+`ams.tray_now` (and the new form's `snow`, numbered unit * 256 + slot with 254 for the
+external spool, believed) in a separate message carrying only that part of `ams`, the form
+believed of the H2S, before the print's first document; it does so only for a printer whose
+status has `ams` and never in a scenario from the log, whose own messages are the printer's
+answer. The printer's status now merges a message's `print` part at every depth, so that
+part keeps the units. `refuse_while_printing` answers 450, which the connector reads as
+unconfirmed, not 550, which it may read as a file not on the printer. The other way,
+folding the forms into `whole_print`, would have changed what the joined suite's printer
+reports in the same pull request that teaches the relay to refuse a send for it.
+**T13.4 (PR-13): a summary without the three fields gives `needs` None for a send, and a
+`PlateNeeds` of three Nones for the status.** The plan's test says a summary without them
+gives `needs` of three Nones; the contract (relay-caller, `PlateNeeds`) says `None` for a
+sliced file whose summary carries none of the three, and the page's contract says such a plate
+asked about with `slice` still gets a verdict that allows the send. So the send follows the
+relay's contract and the status passes three Nones, which the relay must answer with a
+verdict where `None` would give `for_plate` null. A `slice` that cannot be used calls
+`printer(asker)` with no `plate`, the same answer as without `slice`. The other way, three
+Nones everywhere, would make the relay unable to tell a plate of before the deploy from one
+whose every field was unreadable, which the contract keeps apart.
+
+**T13.4 and T14.3: the contract's three rows move into the relay's body, and a bridge lends
+the real relay of this tree the new names until the join.** The stand-in's shape is held to
+the body of the relay's contract (`test_every_call_of_the_contract_is_offered_with_its_arguments`),
+so `PlateNeeds`, `printer(asker, plate)` and `send(asker, sliced_file, print_from)` moved out
+of "To be built" here; the delivery job's record fields stay there for the relay's half. The
+real relay in this tree does not offer them yet, so an autouse fixture in
+`front/tests/conftest.py` lends it the stand-in's `PlateNeeds`, a `SlicedFile` with `needs`
+and the two arguments, failing a test that gives either a value; it does nothing once the
+real package offers `PlateNeeds`, and goes at the join, where the real-relay tests of a status
+for a plate and a send naming a source are written. The four new refusals of a send are
+scripted on the stand-in with bodies the test writes (`Relay.refuse`), their codes and status
+read from the page's contract, since their examples are still under `to-be-built/`, as T11.6
+did. The other way, waiting for the relay's half before building the front server's, would
+have left this track idle and the seam tested only at the join.
+**T13.5, T14.4 (PR-13, PR-14): the wizard reads a verdict only for the plate it was asked for,
+and its fakes hold the contract's shapes inline.** The status asked with `slice` keeps that id
+in the store, and the Send step reads `for_plate` only from an answer for its own sliced plate;
+a change that puts a new sliced plate on the step asks at once, so the verdict is never a
+regular interval late. The other way, reading `for_plate` from whichever answer came last, would
+show one plate's nozzle refusal or preselection over another for up to ten seconds. The three
+printer-object examples are still under `contracts/examples/to-be-built/` in this tree (T13.7 and
+T14.7 move them), so the wizard's tests read the same values from
+`wizard/tests/fakes/printer-for-plate.json`, as T11.6 did for the print stop; when the move
+lands, the fakes can read the moved files and that file go.
+
+**T14.4: an empty slot says "empty" alone, the nozzle's message offers no Download, and a pick
+whose source goes is forgotten.** An empty slot's line is "AMS 1, slot 4 empty", without the
+relay's reason "This slot is empty." beside it, which would say it twice; any other source that
+cannot be chosen shows the relay's reason. The nozzle's amber message has no Download action,
+unlike the amber messages of a printer that cannot take a plate now, since the plate is the wrong
+one for this printer rather than one waiting for it; Download stays in the caret's menu. A pick
+whose source an answer no longer lists as choosable is dropped, and the preselection stands even
+if the spool comes back, so the choice never moves by itself under a user who has moved on. The
+words for where a source is ("External spool", "AMS 1, slot 3", "AMS HT 1") are *proposed*, the
+contract giving places only. The other ways were the reason on every line, Download in the
+nozzle's message as in the others, and a pick that returns with its spool.
+
+**T12.0, T13.0, T14.0 (the join of PR-12 to PR-15): built as believed; one real sliced file
+read.** `/var/tmp/penguin-copy-2026-12-04/log` held no `printer_message` line on Sat
+2026-12-05 (476 files, none), so nothing of a print's end, the nozzle, the sources or a start
+from a slot was seen; every reading stays a table marked believed, in the relay, and the
+simulated printer's scenarios and the details say so. A sliced file the pinned Orca wrote for
+the H2S 0.6 mm printer, kept by the running front server, was opened instead: its
+`Metadata/project_settings.config` lists exactly one filament (so the start's mapping of one
+entry holds) and its `Metadata/slice_info.config` names the nozzle `0.6` with
+`volume_type="High Flow"`, agreeing with the summary's `high_flow`. No serial, access code or
+file name from it was copied. The other way, stopping each pull request at its first task for
+want of the log's cases, would have left the batch unbuilt for a calibration run that changes
+only data.
+
+**The join: both halves list all five abilities.** `remove_files` and `filament_sources` moved
+from `abilities.BUILT_NOT_LISTED` into `RELAYS`, and `BUILT_NOT_LISTED` went; the tests that
+had assumed the bench's connector lacked `filament_sources` now take the joined connector as
+the default and name the one that lacks it. Two tests of the delivery suite that read what the
+stand-in printer held once a print ended (`received`) now read every upload it was sent
+(`uploads`), since an ended print's file is now removed; the connector's story in the
+telemetry fixture ends with the `file_removed` of the file a broken upload may have left. The
+other way, keeping either name unlisted, leaves a connector that can do the thing never asked
+to.
+
+**PR-15: `contracts/examples/to-be-built/` and `check_to_be_built.py` stay, empty of examples.**
+T14.7 says to remove the folder, the script and their rule once nothing is left under "To be
+built". Every example moved, every contract's "To be built" section went, and the folder holds
+only its README with an empty table, which the script passes. The script and the rule stay
+because the next design (the hosting work of phase 3) will fix shapes before it builds them,
+and the script is run by four suites; removing it means editing those suites now and writing it
+again then. The other way is the plan's: remove the folder, the script, its `--self-test` and
+the rule in `contracts/README.md`, and the suites' calls of it.
+
+**PR-15: the joined parts of T12.3, T13.6 and T14.6 are fast tests across the halves, and one
+existing joined test sees a file removed.** The plan names four new tests in
+`together/tests/test_printer.py` and a browser walk that chooses a source. Under the rule "each
+behaviour once, at the lowest level", what they would show is shown in
+`delivery/tests/test_plate_and_files_together.py` on the shop's fake clock with the real
+connector's run loop, the real `PrinterLink` and the real relay: a finished print's file
+removed and never while it prints; the nozzle the connector passes on refusing a plate; a print
+started from the slot named, and from the external spool when none is; a slot emptied before
+the start ending the job with nothing started; a printer that ignores the slot written once to
+the log. The wizard's choice reaching the front server, and the front server's reaching the
+real relay, are each held against the contract's examples on both sides
+(`wizard/tests`, `front/tests/test_real_relay.py`). What only real processes show, the name
+the connector wrote travelling back through the relay to the real printer library's delete
+over the simulated printer's file port, is one more wait and three assertions in the existing
+`test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret`, so the joined
+suite stays eleven tests. The other way, the plan's five joined tests, adds seconds of real
+processes for what the fast tests show.
+
+**PR-15: the contracts' to-be-built text read as built, and the page's four refusals for the
+plate in the send's own table.** The front server's tests read the send's answers from the
+table under `POST /api/printer/deliveries` and every heading of the form `` `GET /api/...` ``
+as a route, so the four refusals joined that table (checked last, in the contract's order) and
+the section for the status asked with `slice` is headed "The printer's status for a plate:
+`GET /api/printer` with `slice`", not as a route of its own. The other way, teaching the tests
+a second table and a query string as a route, changes two parsers for a heading.
+
+**PR-15: the design's own table "What this changes" is not edited.** The design is the record
+the owner approved; T12.4, T13.7 and T14.7 name its rows among the documents. Each row was
+read against the code and the living documents instead, and the result is written in
+[the guide for the owner's review](../../guides/printer-after-first-prints-review-guide.md),
+row by row. The other way, rewriting the rows' "As built" column, would make the design say
+what was built rather than what was asked.
+
+**The review of the batch: a removal holds the hand-on lock, and the status and the send keep
+their two orders for a slot.** The connector's removal of a printed file now holds the lock
+under which a job is handed on, from the check that the moment is free through the delete, so
+a held sync's answer on its own thread cannot start a job's upload over the printer library's
+one file connection while the delete is on it; the held thread waits at most one delete. The
+other way, a lock around every use of the file connection in `PrinterLink`, would also cover
+the job thread's own uses but adds a lock to the code every upload runs through. A slot that is
+both empty and of a unit the start cannot name is still given "cannot start" by the printer's
+status (`_why_not`, the unit first) and refused as empty by a send (`source_refusal`, in the
+contract's order gone, empty, unnamable); it is written in the guide for the owner's review
+rather than changed, since either order is right and the send's is the contract's. The other
+way is to check the unit first in both. A connector that loses `filament_sources` between a
+send and its hand-on still prints from the external spool with no error report, as T2.9 built
+it; the review guide now names this among the choices. Not changed: the connector's other
+`isdigit()` tests (the access code, a typed pairing code, a typed port), which read only what
+the person at the connector typed, not what the relay or the printer sends.
+
+**Left for a later batch.** The calibration run at the H2S (every believed row,
+[the session at the H2S](../../guides/session-at-the-h2s.md)); the nozzle's material, which
+the design lists among what the printer reports of its nozzle and which the relay does not yet
+read or show (nothing decides on it); profiles for a printer with a standard nozzle (the
+design's "Not in this design"); and, if the log shows the H2S ignores the slot, the Send step
+saying which source will be used (decision 96 of the plan, the owner's to ask for).

@@ -58,6 +58,57 @@ function isLastPrint(p) {
     && optional(p.layer, isNumber) && optional(p.total_layers, isNumber);
 }
 
+// The printer's nozzle, its filament sources and the verdict on a plate (PR-13, PR-14: the
+// contract's "The printer object: the nozzle, the filament sources and the verdict on a plate").
+// isPrinter does not read them: each is checked apart, and one the page cannot read is taken as
+// null, so that a malformed one never greys the icon. The rules are the relay's; the page shows
+// them and decides nothing.
+
+// A place: {"kind": "external"} or {"kind": "ams", "unit", "slot"}, the unit and slot whole
+// numbers from 0. placeKey gives one text for a place, to compare two and to name a radio button.
+const isWhole = (v) => Number.isInteger(v) && v >= 0;
+export function isPlace(p) {
+  if (!isObject(p)) return false;
+  if (p.kind === 'external') return Object.keys(p).length === 1;
+  return p.kind === 'ams' && isWhole(p.unit) && isWhole(p.slot) && Object.keys(p).length === 3;
+}
+export function placeKey(p) {
+  return p.kind === 'external' ? 'external' : `ams:${p.unit}:${p.slot}`;
+}
+// The only colours that reach a style: #RRGGBB.
+export const COLOUR = /^#[0-9A-Fa-f]{6}$/;
+const textOrNull = (v) => v === null || isString(v);
+
+function isSource(s) {
+  return isObject(s) && isPlace(s.place) && textOrNull(s.material) && textOrNull(s.colour) && textOrNull(s.name)
+    && ['identified', 'loaded', 'empty', 'choosable'].every((f) => typeof s[f] === 'boolean')
+    && textOrNull(s.reason);
+}
+
+// filamentSourcesOf(printer): the printer's filament sources, each with its `key` and a colour
+// that is #RRGGBB or null, or null when the printer reports none or the list is not one the page
+// can read.
+export function filamentSourcesOf(printer) {
+  const list = isObject(printer) ? printer.filament_sources : null;
+  if (!Array.isArray(list) || !list.length || !list.every(isSource)) return null;
+  return list.map((s) => ({ ...s, key: placeKey(s.place), colour: s.colour !== null && COLOUR.test(s.colour) ? s.colour : null }));
+}
+
+const isReport = (r) => isObject(r) && isString(r.code) && isString(r.message) && isString(r.remedy);
+const isWarning = (w) => isObject(w) && isPlace(w.place) && isString(w.message);
+
+// forPlateOf(printer): the relay's verdict on the plate asked with, {print_from, send_allowed,
+// refusal, warnings}, or null when there is none or it is not one the page can read (a refusal
+// that is not an error report, or `send_allowed` that disagrees with it, among them).
+export function forPlateOf(printer) {
+  const v = isObject(printer) ? printer.for_plate : null;
+  if (!isObject(v) || typeof v.send_allowed !== 'boolean') return null;
+  if (!(v.print_from === null || isPlace(v.print_from))) return null;
+  if (!(v.refusal === null || isReport(v.refusal)) || v.send_allowed !== (v.refusal === null)) return null;
+  if (!Array.isArray(v.warnings) || !v.warnings.every(isWarning)) return null;
+  return v;
+}
+
 // stopFollowingOf(printer): the delivery job whose Stop following the printer details offer, or
 // null. Every user of the group is given its id (`current.delivery`, null only for a print not sent
 // from PenguinSlicer: PR-10), and the link is offered once the print has gone quiet

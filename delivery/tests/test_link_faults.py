@@ -84,7 +84,8 @@ def test_a_broken_download_is_caught_and_fetched_again(tmp_path, fault):
     shop = Shop(tmp_path)
     job_id, finished = deliver_with(shop, 'download', [fault])
     assert shop.report(job_id)['state'] == 'done'
-    assert list(shop.printer.received.values()) == [CONTENT]   # never the damaged bytes
+    # Never the damaged bytes: every upload, kept though the ended print's file was removed.
+    assert [data for _, data in shop.printer.uploads] == [CONTENT]
     assert_truthful(shop, job_id)
 
 
@@ -719,7 +720,8 @@ def test_a_404_page_at_the_start_gate_is_asked_again_and_starts_once(tmp_path):
     assert shop.drive(900, lambda: shop.final(job_id))
     assert used and shop.report(job_id)['state'] == 'done'
     assert len(shop.printer.started) == 1
-    assert shop.printer.deleted == []                # never removed as "unknown"
+    # Never removed as "unknown": removed once, as the ended print's file the relay named.
+    assert shop.printer.deleted == shop.printer.started
 
 
 # --- round 2: a job past the gate that nobody can hear (defects 3 and 6) ------------------

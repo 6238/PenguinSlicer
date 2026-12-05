@@ -172,9 +172,9 @@
                "deliveries": {"j5b20e7c4": {"report": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "sequence": 57}, "slice": "5e2b8c19"}}},
      "requests": [
        {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 202,
-        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}}}},
+        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}, "nozzle": null, "filament_sources": null, "for_plate": null}}},
        {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 202,
-        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}}}},
+        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}, "nozzle": null, "filament_sources": null, "for_plate": null}}},
        {"method": "GET", "path": "/api/printer/deliveries/j5b20e7c4", "status": 200,
         "body_json": {"progress": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "sequence": 58, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}}}}]},
     {"name": "print stop: refused in the contract's order: a body without print, a delivery job not known, one that ended, nothing printing, a watch the relay does not hold",
@@ -190,6 +190,42 @@
                "deliveries": {"j5b20e7c4": "printer-delivery-printing.json", "j7d03a9e5": "printer-cancel-marked.json"}},
      "requests": [
        {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 409, "code": "delivery.print_stop_unavailable"},
-       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j7d03a9e5"}, "status": 409, "code": "delivery.not_started"}]}
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j7d03a9e5"}, "status": 409, "code": "delivery.not_started"}]},
+    {"name": "PR-13: a printer set with a verdict on a plate carries it only when asked with a slice",
+     "setup": {"printer": "printer-paired.json", "printer_with": {"state": "free", "pairing": "complete",
+       "nozzle": {"diameter_mm": 0.6, "flow": "high_flow"}, "filament_sources": null,
+       "for_plate": {"print_from": null, "send_allowed": true, "refusal": null, "warnings": []}}},
+     "requests": [
+       {"method": "GET", "path": "/api/printer", "status": 200, "body_json": {"printer": {"state": "free", "name": "Shop H2S", "pairing": "complete",
+         "silent_for_s": null, "silent_at_least": null, "current": null, "last_print": null, "connector": null,
+         "nozzle": {"diameter_mm": 0.6, "flow": "high_flow"}, "filament_sources": null, "for_plate": null}}},
+       {"method": "GET", "path": "/api/printer?slice=5e2b8c19", "status": 200, "body_json": {"printer": {"state": "free", "name": "Shop H2S", "pairing": "complete",
+         "silent_for_s": null, "silent_at_least": null, "current": null, "last_print": null, "connector": null,
+         "nozzle": {"diameter_mm": 0.6, "flow": "high_flow"}, "filament_sources": null,
+         "for_plate": {"print_from": null, "send_allowed": true, "refusal": null, "warnings": []}}}},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "external"}}, "status": 202, "file": "printer-send-accepted.json"}]},
+    {"name": "PR-13: a send to a printer whose verdict refuses the nozzle is that refusal, after the present refusals",
+     "setup": {"printer": "printer-paired.json", "printer_with": {"state": "free", "pairing": "complete",
+       "nozzle": {"diameter_mm": 0.6, "flow": "standard"}, "filament_sources": null,
+       "for_plate": {"print_from": null, "send_allowed": false, "warnings": [], "refusal": {"code": "delivery.nozzle_mismatch",
+         "message": "This plate was sliced for a 0.6 mm high-flow nozzle; the printer reports a 0.6 mm standard nozzle.",
+         "remedy": "Fit a 0.6 mm high-flow nozzle to the printer, then send the print again.", "retryable": false,
+         "detail": "the plate needs a nozzle of 0.6 mm, high_flow; the printer reports 0.6 mm, standard"}}}},
+     "requests": [
+       {"method": "POST", "path": "/api/printer/deliveries", "body": "printer-send-request.json", "status": 409, "code": "delivery.nozzle_mismatch"}]},
+    {"name": "PR-14: a send naming a source not reported, an empty one, one that cannot be chosen, or a place of no form",
+     "setup": {"printer": "printer-paired.json", "printer_with": {"state": "free", "pairing": "complete", "nozzle": null,
+       "filament_sources": [
+         {"place": {"kind": "external"}, "material": "PLA", "colour": null, "name": null, "identified": false, "loaded": true, "empty": false, "choosable": true, "reason": null},
+         {"place": {"kind": "ams", "unit": 0, "slot": 0}, "material": null, "colour": null, "name": null, "identified": false, "loaded": false, "empty": true, "choosable": false, "reason": "This slot is empty."},
+         {"place": {"kind": "ams", "unit": 128, "slot": 0}, "material": "PLA", "colour": null, "name": null, "identified": false, "loaded": false, "empty": false, "choosable": false, "reason": "The printer connector cannot start a print from this unit."}],
+       "for_plate": {"print_from": {"kind": "external"}, "send_allowed": true, "refusal": null, "warnings": []}}},
+     "requests": [
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "ams", "unit": 0, "slot": 1}}, "status": 409, "code": "delivery.filament_source_gone"},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "ams", "unit": 0, "slot": 0}}, "status": 409, "code": "delivery.filament_source_empty"},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "ams", "unit": 128, "slot": 0}}, "status": 409, "code": "delivery.filament_source_unnamable"},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "ams", "unit": true, "slot": 0}}, "status": 400, "code": "front.bad_request"},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": null}, "status": 400, "code": "front.bad_request"},
+       {"method": "POST", "path": "/api/printer/deliveries", "send_json": {"slice": "5e2b8c19", "print_from": {"kind": "external", "unit": 0}}, "status": 400, "code": "front.bad_request"}]}
   ]
 }

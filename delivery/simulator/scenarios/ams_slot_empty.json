@@ -1,0 +1,30 @@
+{
+  "source": "invented",
+  "base": "whole_print",
+  "description": "The whole print by a printer whose AMS slot is emptied between the upload and the start: unit 0 holds PETG, PLA, PETG and PLA, slot 0 loaded; the one message before a start takes the spool out of slot 1 (its tray_type gone, its bit of tray_exist_bits cleared, the list of units sent whole). A start naming that slot is the case the printer connector's one look after the start gate refuses. BELIEVED, from Orca's source: every field name here, and that an emptied slot reports no tray_type; no printer message of the H2S was in the log (T13.0).",
+  "believed": [
+    "an emptied AMS slot is reported with no tray_type and its bit unit * 4 + slot of tray_exist_bits cleared",
+    "the AMS under ams.ams with tray_now, tray_exist_bits and ams_exist_bits",
+    "the external spool under vt_tray",
+    "the nozzle in nozzle_diameter and nozzle_type, the flow in flag3 bits 10 to 12"
+  ],
+  "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
+           "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
+           "print_error": 0, "hms": [],
+           "nozzle_diameter": "0.6", "nozzle_type": "hardened_steel", "flag3": 7168,
+           "ams": {"ams": [{"id": "0", "info": "1001", "humidity": "4", "temp": "24.5", "tray": [
+                     {"id": "0", "tray_type": "PETG", "tray_sub_brands": "PETG HF", "tray_color": "F2C200FF", "tray_info_idx": "GFG02", "tag_uid": "5A1C3E7700000001"},
+                     {"id": "1", "tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "FFFFFFFF", "tray_info_idx": "GFA00", "tag_uid": "5A1C3E7700000002"},
+                     {"id": "2", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "1F4E8CFF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"},
+                     {"id": "3", "tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "E4572EFF", "tray_info_idx": "GFA00", "tag_uid": "5A1C3E7700000005"}]}],
+                   "tray_exist_bits": "f", "ams_exist_bits": "1", "tray_now": "0"},
+           "vt_tray": {"id": "254", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "000000FF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"}},
+  "messages_before_start": [
+    {"after_s": 5, "message": {"print": {"ams": {"ams": [{"id": "0", "info": "1001", "humidity": "4", "temp": "24.5", "tray": [
+       {"id": "0", "tray_type": "PETG", "tray_sub_brands": "PETG HF", "tray_color": "F2C200FF", "tray_info_idx": "GFG02", "tag_uid": "5A1C3E7700000001"},
+       {"id": "1"},
+       {"id": "2", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "1F4E8CFF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"},
+       {"id": "3", "tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "E4572EFF", "tray_info_idx": "GFA00", "tag_uid": "5A1C3E7700000005"}]}],
+       "tray_exist_bits": "d"}}}}
+  ]
+}

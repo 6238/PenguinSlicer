@@ -45,7 +45,7 @@ the ability is given none; a `removed` name the relay did not name changes nothi
 name sent in `remove` is the very text the acknowledgement gave; a job acknowledged with
 no `printer_file`, or with one holding a folder, is never named.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T12.2 The connector removes a named file at a free moment (parallel)
 
@@ -78,7 +78,7 @@ checks for itself that removing is safe and that the name is one of its own. The
 that names a file stays in one place, the connector, which tells the relay the name. The
 telemetry event is the connector's because only it knows what the printer answered.
 
-- [ ] Tests seen to fail; built; `make -C delivery test`, `test-properties` pass; committed
+- [x] Tests seen to fail; built; `make -C delivery test`, `test-properties` pass; committed
 
 ### T12.3 The simulated printer, and joined (after T12.1, T12.2)
 
@@ -87,7 +87,7 @@ telemetry event is the connector's because only it knows what the printer answer
 `delivery/together/stand_in.py`; `delivery/tests/test_remove_files_together.py`;
 `together/tests/test_printer.py`: `test_after_a_finished_print_its_file_is_removed_from_the_printer`.
 
-- [ ] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
+- [x] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
 
 ### T12.4 Documents
 
@@ -188,7 +188,7 @@ characters and one holding a tag; a colour that is not hexadecimal; a unit of an
 kind; a printer's report with a third form reads as `None` with a
 `printer_report_unread` line.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.3 The printer's status holds them, and a send is refused for the nozzle (after T13.2)
 
@@ -216,7 +216,7 @@ no printer's report (it does not list `fault_codes`) gets `nozzle` and `filament
 null; with an AMS reported, every AMS slot is not choosable with the connector's reason and
 the external spool is. The two diameters are compared after each is rounded to 0.01 mm.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.4 The front server passes the plate's needs (after T13.1, T13.3)
 
@@ -234,7 +234,7 @@ asker's group's, or not done gives `for_plate` null, never a refusal of the stat
 `needs` of three `None`s; each wrong type; the status with `slice` passes the plate; with a
 slice not found it answers as without.
 
-- [ ] Tests seen to fail; built; `make -C front test`, `coverage` pass; committed
+- [x] Tests seen to fail; built; `make -C front test`, `coverage` pass; committed
 
 ### T13.5 The wizard: the nozzle turns Send off (after T13.4)
 
@@ -249,7 +249,7 @@ delivery.nozzle_mismatch` shows in place of Send; no verdict leaves the step as 
 malformed `for_plate` leaves the icon as it was; the status is asked with `slice` only on
 the Send step with a sliced plate.
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
+- [x] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
       `look-pairing-send` pass; committed
 
 ### T13.6 Scenarios and joined (beside T13.5)
@@ -261,7 +261,7 @@ findings replace it. `delivery/tests/link_faults.py` (`h2s_document`),
 `delivery/together/caller.py` (`sliced_file()` carries needs).
 `together/tests/test_printer.py`: `test_a_plate_sliced_for_high_flow_is_refused_by_a_printer_reporting_a_standard_nozzle`.
 
-- [ ] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
+- [x] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
 
 ### T13.7 Documents
 
@@ -344,7 +344,7 @@ preselected, and a send naming it refused `delivery.filament_source_unnamable`);
 whose loaded source differs from the one named writes `filament_source_not_used` once;
 the record keeps `print_from` across a restart of the relay.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T14.2 The connector starts from the chosen source (parallel)
 
@@ -390,7 +390,7 @@ read may be seconds old. It is kept to one path and one question, and whatever i
 answer it leaves to the printer, so it never stands between the relay's tables and a
 send.
 
-- [ ] Tests seen to fail; built; `make -C delivery test`, `test-upstream` pass; committed
+- [x] Tests seen to fail; built; `make -C delivery test`, `test-upstream` pass; committed
 
 ### T14.3 The front server carries the choice (after T14.1)
 
@@ -399,7 +399,7 @@ of exactly one of the two forms, or absent; an extra key, a boolean `unit` or `s
 `null` are among the anything else that is `400 front.bad_request` before the relay, as
 the contract says), `relay_fake.py`. Tests: `test_printer_send.py` (47), `test_printer_requests.py`.
 
-- [ ] `test_a_malformed_print_from_never_reaches_the_relay`,
+- [x] `test_a_malformed_print_from_never_reaches_the_relay`,
       `test_an_absent_one_reaches_it_as_none`, `test_each_new_refusal_passes_unchanged` seen
       to fail; built; `make -C front test`, `coverage` pass; committed
 
@@ -420,7 +420,7 @@ send are as today; a colour that is not six hexadecimal digits never reaches a s
 name holding a tag is shown as its characters; after an ended print the choice stands above
 the Send button.
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
+- [x] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
       `look-pairing-send` pass; committed
 
 ### T14.5 The simulated printer draws from the named source (parallel)
@@ -431,7 +431,7 @@ start names, or `254` when it names none; scenario key `start_from_slot`: `obey`
 `test_simulated_printer.py:144-146` and new ones (the slot emptied between the upload and
 the start).
 
-- [ ] `make -C delivery test-sim` passes; committed
+- [x] `make -C delivery test-sim` passes; committed
 
 ### T14.6 Joined (after all)
 
@@ -442,7 +442,7 @@ the start).
 `start_from_slot: ignore`; the line `filament_source_not_used` is in the log folder and
 the print goes on); `test_browser_printer.py`: the walk chooses a source.
 
-- [ ] `make -C together test` passes; its time goes into `together/Makefile`'s comment, and
+- [x] `make -C together test` passes; its time goes into `together/Makefile`'s comment, and
       `RUN_LIMIT_S` is raised if the run passed 1,500 s; committed
 
 ### T14.7 Documents

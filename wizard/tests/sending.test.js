@@ -47,12 +47,14 @@ function fakeSlicing(slice = SLICE) {
 async function setUp({ printer = 'printer-free.json' } = {}) {
   const clock = new FakeClock();
   const server = new FakeFrontServer();
-  server.setPrinter(file(printer));
+  server.setPrinter(typeof printer === 'string' ? file(printer) : printer);
   const store = createStore();
   store.set({ group: GROUP, groups: file('me.json').groups, step: 'send', plate: { filament: 'PETG' } });
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
-  const printerStatus = createPrinterStatus({ api, clock, store });
   const slicing = fakeSlicing();
+  // as main.js gives it: on the Send step with a sliced plate, the status is asked for that plate
+  const plateSlice = () => (store.get().step === 'send' && slicing.model().kind === 'done' ? slicing.model().slice : null);
+  const printerStatus = createPrinterStatus({ api, clock, store, plateSlice });
   const sending = createSending({ api, clock, store, slicing, printerStatus });
   printerStatus.start();
   await clock.advance(0);
@@ -628,4 +630,202 @@ test('a send whose answer arrives after the plate changed takes nothing of it', 
   server.made('POST', SEND)[0].held.release();
   assert.equal((await outcome).ok, true, 'the print was sent all the same');
   assert.equal(sending.model().sent, null);
+});
+
+// ---- the nozzle turns Send off, and "Print from"
+//
+// The printer objects of the contract's examples asked with a sliced plate; the fake front
+// servers answer `for_plate` only to a status asked with a slice.
+const PLATE = {
+  for_plate: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate.json', import.meta.url), 'utf8')),
+  nozzle_refused: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate-nozzle-refused.json', import.meta.url), 'utf8')),
+};
+const plate = (name, change = (p) => p) => {
+  const body = structuredClone(PLATE[name]);
+  change(body.printer);
+  return body;
+};
+const NOZZLE = PLATE.nozzle_refused.printer.for_plate.refusal;
+const sourceAt = (printer, key) => printer.filament_sources.find((s) => (s.place.kind === 'external' ? 'external' : `ams:${s.place.unit}:${s.place.slot}`) === key);
+
+test('the relay\'s verdict on the nozzle turns Send off, with its sentence in amber', async () => {
+  const { server, sending } = await setUp({ printer: plate('nozzle_refused') });
+  const m = sending.model();
+  assert.equal(m.view.kind, 'nozzle');
+  assert.equal(m.button.disabled, true);
+  assert.equal(m.button.label, 'Send to Shop H2S');
+  assert.deepEqual(m.view.message, { kind: 'warn', what: NOZZLE.message, todo: NOZZLE.remedy, link: null, download: false });
+  assert.equal(m.view.message.what, 'This plate was sliced for a 0.4 mm high-flow nozzle; the printer reports a 0.4 mm standard nozzle.');
+  assert.equal(m.view.clearLine, null);
+  assert.equal(m.view.sources, null, 'no choice of source beside a refusal');
+  assert.deepEqual(await sending.send(), { ok: false });
+  assert.equal(server.made('POST', SEND).length, 0);
+});
+
+test('a send refused delivery.nozzle_mismatch shows the relay\'s sentence in place of Send, asks the status at once and is never sent again', async () => {
+  const { clock, server, sending } = await setUp();
+  server.script('POST', SEND, steps.answer(409, NOZZLE));
+  const before = asks(server);
+  assert.deepEqual(await sending.send(), { ok: false });
+  await clock.advance(0);
+  const m = sending.model();
+  assert.equal(m.refusal, sentence(NOZZLE));
+  assert.deepEqual(m.refusalReport, NOZZLE);
+  assert.equal(asks(server), before + 1);
+  assert.equal(server.made('POST', SEND).length, 1);
+});
+
+test('with no verdict the step is as before it: a status without for_plate, one asked for another plate, and a verdict with no sources', async () => {
+  const today = { kind: 'ready', sendOff: false, sources: null, preselected: null, clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST('PETG') } };
+  const check = (v, what) => { for (const [k, value] of Object.entries(today)) assert.deepEqual(v[k], value, `${what}: ${k}`); };
+  check(view(status('printer-free.json'), { slice: SLICE }), 'printer-free.json');
+  const answer = { offered: true, printer: PLATE.nozzle_refused.printer, answeredAt: 0, slice: 'another' };
+  check(view(answer, { slice: SLICE }), 'a verdict for another plate');
+  check(view({ ...answer, slice: undefined }, { slice: SLICE }), 'a status asked without the plate');
+  check(view({ ...answer, slice: SLICE }, { slice: null }), 'no sliced plate');
+  const none = plate('for_plate', (p) => { p.filament_sources = null; p.for_plate.print_from = null; p.for_plate.warnings = []; });
+  check(view({ offered: true, printer: none.printer, answeredAt: 0, slice: SLICE }, { slice: SLICE }), 'no sources reported');
+});
+
+test('a verdict the page cannot read is taken as none: the step as before it', () => {
+  const broken = [
+    (p) => { p.for_plate.send_allowed = false; },
+    (p) => { p.for_plate.send_allowed = 'yes'; },
+    (p) => { p.for_plate.print_from = { kind: 'ams', unit: -1, slot: 0 }; },
+    (p) => { p.for_plate.warnings = null; },
+    (p) => { p.for_plate.warnings = [{ place: { kind: 'external' } }]; },
+    (p) => { p.for_plate = 'refused'; },
+  ];
+  for (const [i, change] of broken.entries()) {
+    const v = view({ offered: true, printer: plate('for_plate', change).printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
+    assert.equal(v.kind, 'ready', i);
+    assert.equal(v.sources, null, i);
+  }
+  const refusal = view({ offered: true, printer: plate('nozzle_refused', (p) => { p.for_plate.refusal = { code: 'delivery.nozzle_mismatch' }; }).printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
+  assert.equal(refusal.kind, 'ready', 'a refusal that is not an error report');
+  const sources = view({ offered: true, printer: plate('for_plate', (p) => { p.filament_sources[1].empty = 'no'; }).printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
+  assert.equal(sources.sources, null, 'a source the page cannot read: the list as not reported');
+  assert.deepEqual(sources.clearLine.rest, T.CLEAR_PLATE_REST('PETG'));
+});
+
+test('"Print from": every source the printer reports, the relay\'s preselection chosen, Send on, and the plate-clear line without the filament', async () => {
+  const { sending } = await setUp({ printer: plate('for_plate') });
+  const m = sending.model();
+  assert.equal(m.view.kind, 'ready');
+  assert.deepEqual(m.view.sources.map((s) => s.key), ['external', 'ams:0:0', 'ams:0:1', 'ams:0:2', 'ams:0:3']);
+  assert.equal(m.view.preselected, 'ams:0:2');
+  assert.equal(m.choice, 'ams:0:2');
+  assert.equal(m.warning, null);
+  assert.equal(m.button.disabled, false);
+  assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES });
+  assert.equal(`${T.CLEAR_PLATE}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
+  assert.deepEqual(m.view.sources.map((s) => s.warning), [
+    'The printer has not identified this spool; the plate was sliced for PLA.', null,
+    'This spool is PETG; the plate was sliced for PLA.', null, null]);
+});
+
+test('with nothing preselected Send is off until a source is chosen', async () => {
+  const { server, sending } = await setUp({ printer: plate('for_plate', (p) => { p.for_plate.print_from = null; }) });
+  assert.equal(sending.model().choice, null);
+  assert.equal(sending.model().button.disabled, true);
+  assert.deepEqual(await sending.send(), { ok: false });
+  assert.equal(server.made('POST', SEND).length, 0);
+  sending.pick('ams:0:0');
+  assert.equal(sending.model().choice, 'ams:0:0');
+  assert.equal(sending.model().button.disabled, false);
+});
+
+test('a source with a warning shows it and Send stays on; the warning goes with another choice', async () => {
+  const { sending } = await setUp({ printer: plate('for_plate') });
+  sending.pick('ams:0:1');
+  assert.equal(sending.model().warning, 'This spool is PETG; the plate was sliced for PLA.');
+  assert.equal(sending.model().button.disabled, false);
+  sending.pick('external');
+  assert.equal(sending.model().warning, 'The printer has not identified this spool; the plate was sliced for PLA.');
+  sending.pick('ams:0:0');
+  assert.equal(sending.model().warning, null);
+});
+
+test('an empty slot, and a source in a unit the start cannot name, cannot be chosen and carry the relay\'s reason', async () => {
+  const unnamable = 'The printer connector cannot start a print from this unit.';
+  const { sending } = await setUp({ printer: plate('for_plate', (p) => {
+    p.filament_sources.push({ place: { kind: 'ams', unit: 128, slot: 0 }, material: 'PLA', colour: null, name: null,
+      identified: false, loaded: false, empty: false, choosable: false, reason: unnamable });
+  }) });
+  for (const key of ['ams:0:3', 'ams:128:0', 'ams:9:9']) {
+    sending.pick(key);
+    assert.equal(sending.model().choice, 'ams:0:2', key);
+  }
+  const shown = Object.fromEntries(sending.model().view.sources.map((s) => [s.key, s]));
+  assert.deepEqual([shown['ams:0:3'].empty, shown['ams:0:3'].choosable, shown['ams:0:3'].reason], [true, false, 'This slot is empty.']);
+  assert.deepEqual([shown['ams:128:0'].choosable, shown['ams:128:0'].reason], [false, unnamable]);
+});
+
+test('the choice survives a status answer, and falls back to the preselection when its source is gone, and stays there', async () => {
+  const { clock, server, printerStatus, sending } = await setUp({ printer: plate('for_plate') });
+  sending.pick('ams:0:0');
+  await printerStatus.refresh();
+  assert.equal(sending.model().choice, 'ams:0:0', 'the same answer again');
+  // the spool taken out: the slot is reported empty
+  server.setPrinter(plate('for_plate', (p) => Object.assign(sourceAt(p, 'ams:0:0'), { empty: true, choosable: false, reason: 'This slot is empty.', material: null })));
+  await printerStatus.refresh();
+  assert.equal(sending.model().choice, 'ams:0:2');
+  // and put back: the preselection stands
+  server.setPrinter(plate('for_plate'));
+  await printerStatus.refresh();
+  assert.equal(sending.model().choice, 'ams:0:2');
+  // a source no longer listed at all
+  sending.pick('ams:0:1');
+  server.setPrinter(plate('for_plate', (p) => { p.filament_sources = p.filament_sources.filter((s) => s.place.slot !== 1 || s.place.kind !== 'ams'); }));
+  await printerStatus.refresh();
+  assert.equal(sending.model().choice, 'ams:0:2');
+  await clock.advance(0);
+});
+
+test('the send names the source chosen; with no sources reported it is the slice job alone, as before', async () => {
+  const { server, sending } = await setUp({ printer: plate('for_plate') });
+  sending.pick('ams:0:1');
+  assert.equal((await sending.send()).ok, true);
+  assert.deepEqual(JSON.parse(server.made('POST', SEND)[0].body), { slice: SLICE, print_from: { kind: 'ams', unit: 0, slot: 1 } });
+  const preselected = await setUp({ printer: plate('for_plate') });
+  await preselected.sending.send();
+  assert.deepEqual(JSON.parse(preselected.server.made('POST', SEND)[0].body), { slice: SLICE, print_from: { kind: 'ams', unit: 0, slot: 2 } });
+  const none = await setUp({ printer: plate('for_plate', (p) => { p.filament_sources = null; p.for_plate.print_from = null; p.for_plate.warnings = []; }) });
+  await none.sending.send();
+  assert.deepEqual(JSON.parse(none.server.made('POST', SEND)[0].body), { slice: SLICE });
+});
+
+for (const code of ['delivery.filament_source_gone', 'delivery.filament_source_empty', 'delivery.filament_source_unnamable']) {
+  test(`a send refused ${code} shows the sentence in place of Send, asks the status at once and is never sent again`, async () => {
+    const { clock, server, sending } = await setUp({ printer: plate('for_plate') });
+    server.refuse('send', code);
+    const before = asks(server);
+    assert.deepEqual(await sending.send(), { ok: false });
+    await clock.advance(0);
+    assert.equal(sending.model().refusalReport.code, code);
+    assert.equal(asks(server), before + 1);
+    assert.equal(server.made('POST', SEND).length, 1);
+  });
+}
+
+test('a colour that is not #RRGGBB never reaches the drawing', () => {
+  for (const colour of ['red', '#FFF', '#12345678', 'url(x)', '#1A1A1A;background:url(x)', '']) {
+    const printer = plate('for_plate', (p) => { p.filament_sources[0].colour = colour; }).printer;
+    const v = view({ offered: true, printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
+    assert.equal(v.sources[0].colour, null, colour);
+  }
+  const v = view({ offered: true, printer: PLATE.for_plate.printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
+  assert.equal(v.sources[0].colour, '#1A1A1A');
+});
+
+test('the choice is forgotten with a new sliced plate and with a change of group', async () => {
+  const { store, slicing, sending } = await setUp({ printer: plate('for_plate') });
+  sending.pick('ams:0:0');
+  slicing.set({ kind: 'done', slice: 'another', body: { instances: [{}], parts: {} }, details: {} });
+  slicing.set({ kind: 'done', slice: SLICE, body: { instances: [{}], parts: {} }, details: {} });
+  assert.equal(sending.model().choice, 'ams:0:2');
+  sending.pick('ams:0:0');
+  store.set({ group: '6202bb11c0ffee0098765432' });
+  store.set({ group: GROUP });
+  assert.notEqual(sending.model().choice, 'ams:0:0');
 });

@@ -34,10 +34,10 @@ each as its "As built" paragraph says; and the printer's row of
 as "As built, phase 5" there says; and item 9, the joined walk over the real front server and the
 real relay with the connector and the simulated printer, built against the simulated printer and
 unproven at the H2S. Item 10, the paired printer's name on the Layout step's figures line, is not
-built. Of printer delivery after the first prints, items 11 to 14 are built against the fake front
+built. Of printer delivery after the first prints, items 11 to 16 are built against the fake front
 servers (the print card's ticks, "not known yet" and the wait in the printer's words; the card
-for a user who did not send the print; one line for how a print ended; Stop print), in the
-sections named there. What waits for the real printer is in "What waits for the real printer" under
+for a user who did not send the print; one line for how a print ended; Stop print; the nozzle
+turning Send off; "Print from"), in the sections named there. What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
@@ -3198,9 +3198,76 @@ px). `make -C wizard look-pairing-send` writes the step beside the mockup's in i
 states and the caret's menu, and the screens the mockup never drew, at the four widths, into
 `docs/orchestration/printer/look/wizard-p2-pairing-send/`.
 
+**As built, the nozzle and Print from** (items 15 and 16 of
+[By phase](#phase-5-the-real-printer), PR-13 and PR-14 of
+[printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)).
+The rules are the relay's; the page shows its verdict and decides nothing.
+
+- **Asking for the plate.** `createPrinterStatus` takes `plateSlice()` (`main.js`: the done slice
+  job's id while the store's `step` is `send`, else null) and asks `GET /api/printer?slice=<id>`
+  with it; the answer kept in the store carries `slice`, the id it was asked with (left out without
+  one). A store change that puts a sliced plate on the Send step that the last ask was not made
+  for asks at once; leaving the step asks nothing more than the regular asking.
+  `sendView(status, {slice})` reads `for_plate` only from an answer whose `slice` is the sliced
+  plate's, so a verdict is never shown for another plate.
+- **Read apart.** `isPrinter` does not read `nozzle`, `filament_sources` or `for_plate`:
+  `printer-model.js`'s `forPlateOf` and `filamentSourcesOf` check each apart, and one the page
+  cannot read is taken as null (a `send_allowed` that disagrees with `refusal`, a refusal that is
+  not an error report, a place of no form, a source with a field of the wrong type), so the icon and
+  the details are as they were. A colour other than `#RRGGBB` (`COLOUR`) is null and never reaches
+  a style; the material, the name and the reason are set as text.
+- **The nozzle.** A printer that would take a plate (`free`, `failed`) whose verdict holds a
+  `refusal` is the kind `nozzle`: Send off, the relay's `message` and `remedy` as the amber message
+  (with no Download action: Download stays in the caret's menu), no plate-clear line and no
+  sources. A `409 delivery.nozzle_mismatch` to a send is the refusal as any other `delivery.*`
+  `409` (in place of Send, the status asked at once, never sent again); when the status then
+  holds the same sentence, it shows once.
+- **Print from.** With a verdict and a list of sources, `sendView` gives `sources` (each with
+  its `key`, `placeKey`'s `external` or `ams:<unit>:<slot>`, and `warning`, the relay's sentence
+  for it) and `preselected`; `send-step.js` draws them in `#send-printer` above the plate-clear
+  line, a `fieldset.print-from` under the legend "Print from", one `label.source` each: a radio
+  button (`name="print-from"`, off for a source that cannot be chosen), the colour's swatch
+  (striped for none), where it is in bold ("External spool", "AMS 1, slot 3", "AMS HT 1",
+  *proposed*), then the material and the name ("not reported" for no material; "empty" alone for
+  an empty slot), and for any other source that cannot be chosen the relay's `reason` under it.
+  The warning of the source chosen is an amber message under the list; Send stays on. The
+  plate-clear line drops the filament ("Check that the plate is clear. Send starts the print at
+  once.", `CLEAR_PLATE_REST_SOURCES`). `createSending` keeps the user's pick (`pick(key)`) for the
+  sliced plate while its source is listed and choosable; otherwise the preselection is chosen, and
+  with neither Send is off until a choice. A pick whose source an answer no longer lists as
+  choosable is forgotten for good, as it is with a new sliced plate or a change of group. The send
+  is `{"slice", "print_from": <the place>}`; with no sources reported, or no verdict yet, the step
+  and the send are as before (`{"slice"}`, the plate-clear line naming the filament). The list is
+  drawn afresh only when what it shows changes; a choice moves the check and the warning in place,
+  so the radio under the pointer or the focus is never replaced. Like the plate-clear line, the
+  list is gone while the plate is on its way and comes back above Send once the print has ended.
+  The three new refusals of a send (`delivery.filament_source_gone`, `_empty`, `_unnamable`) are
+  shown as every other.
+
+Tests: `tests/sending.test.js` (the verdict turning Send off with its sentence, a `409
+delivery.nozzle_mismatch`, no verdict or one for another plate, a verdict the page cannot read,
+the sources with the preselection and their warnings, nothing preselected, a warning, an empty and
+an unnamable source, the choice across status answers and when its source goes, the place in the
+send, each new refusal, a colour of another form, the choice forgotten with the plate and the
+group); `tests/printer-status.test.js` (the status asked with `slice` only on the Send step with a
+sliced plate, and at once when it arrives there; a malformed nozzle, list or verdict leaving the
+icon and the details as they were); `tests/printer-fakes.test.js` and
+`tests/python/test_fake_front_server_printer.py` through `tests/fakes/printer-cases.json` (both
+fakes answer `for_plate` only with `slice`, and the four new refusals); and
+`tests_browser/test_send_printer.py` in Chromium (the nozzle's message with Send off and Download
+from the menu, a refused send's sentence once, each source on one line with its swatch, a name
+holding a tag shown as its characters, a colour of another form reaching no style, the
+preselection, the warning, the choice kept across an answer and sent, nothing preselected and the
+arrow keys, no sources as before, the choice above Send after the print has ended). The fakes'
+shapes are the contract's examples `printer-free-for-plate.json` and
+`printer-free-for-plate-nozzle-refused.json`, and the four refusals' own example files.
+`make -C wizard look-pairing-send` adds the nozzle, Print from and its warning to the screens
+the mockup never drew.
+
 ### After Send
 
-Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}` and nothing else: the front server
+Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}`, and `print_from` when the
+printer reports its filament sources ([The Send step](#the-send-step)), and nothing else: the front server
 writes the plate's one-line description itself (the recommendation of
 [Who writes the one-line description of a plate](README.md#who-writes-the-one-line-description-of-a-plate),
 built until the owner rules). Every answer and code is the contract's
@@ -4942,10 +5009,9 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words, every sentence the wizard and the page "How to pair a printer" show saying "the
 printer connector" and "the computer the printer connector runs on", never the connector's
-names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed under
-"To be built" in [the contract](../contracts/wizard-front-server.md), with their examples under
-[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built, each
-in the pull request named:
+names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed in
+[the contract](../contracts/wizard-front-server.md), with their examples, and every item below
+is built, the fakes reading the contract's examples as built:
 
 11. **The page asks every second after a pairing** until the printer's status says the pairing
     is done (PR-4, T4.8). Built: `quickly()` in `wizard/src/printer.js`, called by `pairing.js`
@@ -4964,10 +5030,12 @@ in the pull request named:
     Built ([After Send](#after-send), "As built": Stop print), against the fake front servers fed
     the contract's shapes to be built.
 15. **The nozzle turns Send off**: a plate sliced for another nozzle than the printer's, said on
-    the Send step (PR-13, T13.5). Not built.
+    the Send step (PR-13, T13.5). Built ([The Send step](#the-send-step), "As built, the nozzle
+    and Print from"), against the fake front servers fed the contract's examples, and the real
+    front server and relay hold the same examples.
 16. **"Print from"** on the Send step: the filament sources the printer reports, the one
     preselected, its warning, and a send refused for a source gone, empty or unnamable (PR-14,
-    T14.4). Not built.
+    T14.4). Built (the same paragraph), as item 15.
 
 **The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
 keeps its last figures through a restart of the front server ([After Send](#after-send), "As

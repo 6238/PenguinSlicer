@@ -356,9 +356,10 @@ code is dead and a connector switched off for any length of time reconnects with
 again. The printer's name is the one the printer itself reports, sent by the connector when
 it is paired; nobody types it. Any user of the group may unpair, except while a print is
 being followed. A print whose connector has gone silent can be given up ("stop following")
-by the user who sent it and by nobody else; if that user is away, the stale print holds
-the printer until the connector reports again or the relay gives the print up after a day
-without word. The connector opens no port, so everything passes through the sync, and while the
+by any user of the group; otherwise the stale print holds the printer until the connector
+reports again or the relay gives the print up after a day without word. Any user of the
+group may also cancel a send before the print starts, or stop a print once its start is
+allowed. The connector opens no port, so everything passes through the sync, and while the
 printer is idle the relay holds its answer for up to 55 seconds (the held wait), so an
 idle connector costs about one request a minute and a send still reaches it at once. During
 a print the connector syncs every 10 seconds; the printer-status icon shows Offline after 2
@@ -372,6 +373,17 @@ time since the front server started. The relay clears the noted time at the conn
 next sync, and tries a clearing the bucket refused again at each following sync; that is
 the recommendation of an item still open to the owner
 ([Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)).
+
+The connector's code comes from the front server: a person downloads one file,
+`connector.py`, from PenguinSlicer's address, and at each start it fetches the connector's
+code from that same address and runs the copy it has when it cannot, so a deploy of the
+front server brings every running connector up to date at its next start. The server sends
+the connector data, never behaviour: which files of ended prints to remove, which filament
+source a print starts from, what the plate needs, and when to stop a print; the connector
+checks each against its own rules (a file only of its own naming and only while the printer
+is free; a source only of the forms the start command can name). What the printer reports
+(its stages, faults, nozzle and filament sources) is read in the relay, from tables a
+reading of the log corrects, never in the connector.
 
 Pairing, sending and unpairing, the syncs and every limit are in printer delivery's guide:
 [Pairing](../delivery/README.md#pairing),

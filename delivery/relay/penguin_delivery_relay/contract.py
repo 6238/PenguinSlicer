@@ -60,10 +60,22 @@ class Asker:
 
 
 @dataclass(frozen=True)
+class PlateNeeds:
+    """What a plate needs of the printer, the three fields of the sliced file's summary:
+    the filament's material, the nozzle's diameter in millimetres and its flow (`standard`,
+    `high_flow`); each None when the summary does not say it."""
+
+    material: Optional[str]
+    nozzle_diameter_mm: Optional[float]
+    nozzle_flow: Optional[str]
+
+
+@dataclass(frozen=True)
 class SlicedFile:
     """What a send hands the relay: the slice job's id, the user key under which the front
-    server keeps its sliced file, the sliced file's name, size and SHA-256, and the plate's
-    one-line description."""
+    server keeps its sliced file, the sliced file's name, size and SHA-256, the plate's
+    one-line description, and what the plate needs (None for a sliced file whose summary
+    carries none of it)."""
 
     slice: str
     user_key: str
@@ -71,6 +83,7 @@ class SlicedFile:
     size_bytes: int
     sha256: str
     description: str
+    needs: Optional[PlateNeeds] = None
 
 
 @dataclass(frozen=True)

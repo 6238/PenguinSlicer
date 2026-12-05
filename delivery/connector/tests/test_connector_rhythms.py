@@ -540,7 +540,7 @@ def test_the_client_asks_to_be_held_and_waits_past_the_relays_55_seconds():
     answer = client.sync_answer({'state': 'idle'}, hold=True)
     assert answer == {'job': None, 'holds': True, 'stopping': False,
                       'printer_messages': False, 'print_stop': None,
-                      'print_stop_dropped': False, 'token': None}
+                      'print_stop_dropped': False, 'remove': [], 'token': None}
     _url, kwargs = session.calls[0]
     assert kwargs['json'] == {'state': 'idle', 'hold': True}
     assert kwargs['timeout'] >= 55 + 15

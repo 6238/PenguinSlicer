@@ -30,8 +30,9 @@ EXAMPLES = os.path.join(CONTRACTS, 'examples', 'connector-relay')
 #: The keys of a sync body that only some syncs carry: `hold` on an idle connector's held
 #: sync, `job_progress` while the connector holds a delivery job.
 SOMETIMES = {'hold', 'job_progress'}
-#: The keys a connector sends only once the relay has listed `print_stop`.
-AFTER_ABILITIES = {'watching', 'print_stops_sent'}
+#: The keys a connector sends only once the relay has listed `print_stop` (`watching`,
+#: `print_stops_sent`) and `remove_files` (`removed`).
+AFTER_ABILITIES = {'watching', 'print_stops_sent', 'removed'}
 
 
 def example(name):
@@ -95,7 +96,10 @@ def test_the_sync_body_the_connector_sends_has_the_examples_keys(exchanges):
         expected.pop('printer_report_cut', None)
         # `watching` and `print_stops_sent` go only to a relay that has listed `print_stop`,
         # so not in the first sync.
-        assert ('watching' in body) == ('print_stops_sent' in body)
+        assert ('watching' in body) == ('print_stops_sent' in body) == ('removed' in body)
+        if 'removed' in body:
+            assert isinstance(body['removed'], list)
+            assert all(isinstance(name, str) for name in body['removed'])
         if 'watching' in body:
             assert body['watching'] is None or set(body['watching']) == {'id', 'job'}
             assert isinstance(body['print_stops_sent'], list)
@@ -142,7 +146,15 @@ def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchange
             assert answer['job']['start_granted'] is True
             assert isinstance(answer['job']['start_granted_age_s'], int)
     idle = [e['answer'] for e in bodies(exchanges, '/sync') if e['answer']['job'] is None]
-    assert idle and all(answer == example('sync-answer-idle.json') for answer in idle)
+    assert idle
+    # Once the print has ended, the relay names its file to remove until it is reported
+    # removed (`sync-answer-remove.json`); before, the idle answer is the example as it stands.
+    naming = [answer for answer in idle if 'remove' in answer]
+    assert naming, 'the ended print\'s file was never named'
+    for answer in naming:
+        same_shape(answer, example('sync-answer-remove.json'), 'sync answer naming files')
+    assert all(answer == example('sync-answer-idle.json') for answer in idle
+               if 'remove' not in answer)
 
 
 def test_the_telemetry_request_has_the_examples_shape(tmp_path):
@@ -255,7 +267,9 @@ def test_the_offer_has_the_examples_shape(exchanges):
 def test_the_ack_has_the_examples_shape(exchanges):
     acks = [e for e in bodies(exchanges, '/ack')]
     assert [a['answer'] for a in acks] == [{'ok': True}]
-    same_shape(acks[0]['body'], example('ack.json'), 'ack')
+    # A connector that lists `remove_files`, to a relay that lists it, names the file it wrote.
+    same_shape(acks[0]['body'], example('ack-printer-file.json'), 'ack')
+    assert acks[0]['body']['printer_file'].endswith('.gcode.3mf')
     assert acks[0]['body']['ok'] is True
 
 

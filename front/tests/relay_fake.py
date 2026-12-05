@@ -3,7 +3,7 @@ contracts/relay-caller.md and the page's printer example files (README-details.m
 the printer", item 1).
 
 The front server is handed a *relay package*: an object offering the names the contract's
-import lists (`Relay`, `RelaySettings`, `SecretKeys`, `Asker`, `SlicedFile`, `Answer`,
+import lists (`Relay`, `RelaySettings`, `SecretKeys`, `Asker`, `SlicedFile`, `PlateNeeds`, `Answer`,
 `Subscription`, `SliceUse` and the five exceptions), and from PR-4 `pack_connector` with
 `ConnectorFiles` and `ConnectorUnusable`. This module is that package for the fast suite,
 until printer delivery's `penguin_delivery_relay` replaces it (item 10).
@@ -174,6 +174,13 @@ class Asker:
 
 
 @dataclass(frozen=True)
+class PlateNeeds:
+    material: str | None
+    nozzle_diameter_mm: float | None
+    nozzle_flow: str | None
+
+
+@dataclass(frozen=True)
 class SlicedFile:
     slice: str
     user_key: str
@@ -181,6 +188,7 @@ class SlicedFile:
     size_bytes: int
     sha256: str
     description: str
+    needs: PlateNeeds | None = None
 
 
 @dataclass(frozen=True)
@@ -261,7 +269,6 @@ def events_first():
 
 
 _ANSWERS = example_answers()
-
 
 def _default(call):
     for (c, file), (status, _headers) in _ANSWERS.items():
@@ -356,13 +363,15 @@ class Relay:
 
     def _answer(self, call, arguments):
         file = self._run(call, arguments)
+        if isinstance(file, Answer):
+            return Answer(file.status, copy.deepcopy(file.body), dict(file.headers))
         status, headers = _ANSWERS[(call, file)]
         return Answer(status, json.loads((EXAMPLES / file).read_text()), dict(headers))
 
     # The page's calls.
 
-    def printer(self, asker):
-        return self._answer("printer", {"asker": asker})
+    def printer(self, asker, plate=None):
+        return self._answer("printer", {"asker": asker, "plate": plate})
 
     def pair(self, asker, code):
         # A pairing code is a secret: in no line and no answer, in each form it could be
@@ -375,8 +384,9 @@ class Relay:
     def unpair(self, asker):
         return self._answer("unpair", {"asker": asker})
 
-    def send(self, asker, sliced_file):
-        return self._answer("send", {"asker": asker, "sliced_file": sliced_file})
+    def send(self, asker, sliced_file, print_from=None):
+        return self._answer("send", {"asker": asker, "sliced_file": sliced_file,
+                                     "print_from": print_from})
 
     def delivery(self, asker, delivery_id):
         return self._answer("delivery", {"asker": asker, "delivery_id": delivery_id})

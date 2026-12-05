@@ -19,7 +19,8 @@ make -C together connector-dependencies   # the wheels of the connector's pinned
 ```
 
 The eleven tests took 21 to 23 s by pytest's own figure on an aarch64 Linux machine of 8
-processors (Fri 2026-12-04, three runs in a row), its slowest tests the browser's two printer
+processors (Fri 2026-12-04, three runs in a row; 22.1 s on Sat 2026-12-05, the print test
+then also waiting for its file's removal from the simulated printer), its slowest tests the browser's two printer
 walks, about 4 s and 3.5 s, then the connector's story, about 2.5 s, and the test of
 `connector.py` with `uv`, about 2.2 s with its front server's two starts. With the intervals of the run before (a second's printer step, a fifth of a
 second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of
@@ -36,7 +37,7 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
-| `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there |
+| `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the last-print note, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |
 | `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` reaches the simulated printer and `run` pairs, from the fetched code (the fast tests run the connector from its source folder, and `uv` over a toy package) |
@@ -46,8 +47,11 @@ adding it. A behaviour already held by a fast test is not repeated here.
 
 ## No real waits
 
-No test waits on real time. Every interval of the components' own that a test would wait
-through is a setting, and the run sets it near zero; production keeps its defaults.
+No test's length is set by a production timer. Every interval of the components' own that a
+test would wait through is a setting, and the run sets it to a small fraction of a second;
+production keeps its defaults. A short real wait here and there, as a process starts or a
+line reaches a log, is fine in these few tests that run real processes, and a passing run
+prints under a hundred lines.
 
 | Interval | Default | In the run | Setting |
 |---|---|---|---|

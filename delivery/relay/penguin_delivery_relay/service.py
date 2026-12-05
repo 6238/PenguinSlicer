@@ -36,10 +36,11 @@ from itsdangerous import URLSafeSerializer
 from . import abilities
 from . import deliveries as dl
 from . import errors
+from . import plate_fit
 from . import printer_reading as pr
 from . import records as rec
-from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, RelaySettings,
-                       SliceUse, StoreUnavailable, UnknownDelivery)
+from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
+                       RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
 from .relay import PrinterRelay, bounded_report, new_job_id, normalize_code
 
@@ -55,6 +56,9 @@ PRINT_STOP_ID_RE = re.compile(r's[0-9a-f]{16}')
 LIVE_STOP = frozenset({'asked', 'given', 'sent'})
 #: The most ids of a sync's `print_stops_sent` the relay reads (the connector names one).
 MAX_SENT_IDS = 20
+#: The most names of files to remove one sync answer gives (contracts/connector-relay.md,
+#: `remove`).
+MAX_FILES_TO_REMOVE = 20
 #: The token's salt, apart from the code as built's (whose tokens carry a pairing code).
 TOKEN_SALT = 'penguinslicer-connector-token'
 #: The most characters of an id a page sent that a line of the log carries.
@@ -237,6 +241,11 @@ class _Delivery:
     #: Whether its last report was stale ("No news from the printer since …"): each change
     #: writes a line of its own, `delivery_quiet` or `delivery_heard_again`.
     quiet: bool = False
+    #: The name the connector's acknowledgement gave its file on the printer, until it is
+    #: written to the record as `printer_file` with the acknowledgement's moment.
+    printer_file: Optional[str] = None
+    #: Whether `filament_source_not_used` was written for it: once in a process.
+    source_not_used_logged: bool = False
 
     @property
     def id(self):
@@ -791,7 +800,9 @@ class Relay:
             start_allowed_to=record.get('start_allowed_to'),
             start_allowed_at=rec.seconds_of(record.get('start_allowed_at')),
             start_sent=record.get('start_sent_at') is not None,
-            sequence=int(record.get('sequence') or 0), marks=record)
+            sequence=int(record.get('sequence') or 0), marks=record,
+            print_from=record.get('print_from')
+            if isinstance(record.get('print_from'), dict) else None)
         self.log('delivery_restored', group=delivery.group, delivery=delivery.id,
                  connector=delivery.connector, slice=record['slice'],
                  user_key=delivery.sender_key)
@@ -1017,6 +1028,9 @@ class Relay:
                 changed = True
             if facts['start_sent'] and record.get('start_sent_at') is None:
                 record['start_sent_at'] = rec.stamp(now)
+                changed = True
+            if delivery.printer_file is not None and record.get('printer_file') is None:
+                record['printer_file'] = delivery.printer_file
                 changed = True
             # The marks of what has been seen of the print, each left out when unset, so
             # that a restart loses none.
@@ -1255,7 +1269,8 @@ class Relay:
             paired = copy.deepcopy(group.paired)
         empty = {'state': 'no_printer', 'name': None, 'pairing': None, 'silent_for_s': None,
                  'silent_at_least': None, 'current': None, 'last_print': None,
-                 'connector': None}
+                 'connector': None, 'nozzle': None, 'filament_sources': None,
+                 'for_plate': None}
         if paired is None:
             return empty
         connector = paired['connector']
@@ -1307,6 +1322,11 @@ class Relay:
         if not snapshot:
             printer['state'] = 'not_heard_from'
             return printer
+        reading, seen = self.engine.printer_reading((asker.group, connector))
+        if reading is not None:
+            printer['nozzle'] = plate_fit.nozzle_object(reading.nozzle)
+            printer['filament_sources'] = plate_fit.source_objects(
+                reading.sources, can_choose='filament_sources' in heard.abilities)
         if live is not None:
             stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
             state = STAGE_STATES.get(stage, 'sending')
@@ -1315,7 +1335,6 @@ class Relay:
             printer['state'] = state
             return printer
         main = snapshot.get('state')
-        reading, seen = self.engine.printer_reading((asker.group, connector))
         if main == 'unreachable':
             printer['state'] = 'unreachable'
         elif main in ('running', 'paused'):
@@ -1772,13 +1791,25 @@ class Relay:
     # -- the calls for a page's requests -------------------------------------------------
 
     @_uncounted_on_store_failure
-    def printer(self, asker):
+    def printer(self, asker, plate: Optional[PlateNeeds] = None):
+        """`GET /api/printer`; with `plate`, what a sliced plate needs, the printer object
+        carries `for_plate`, the verdict a send of that plate would meet as far as the
+        nozzle goes."""
         limited = self._status_limited('printer', asker)
         if limited is not None:
             return limited
         group = self._group(asker.group)
         self._print_stop_step(asker.group)        # its minute and its thirty seconds
         printer = self._printer_object(asker, group)
+        if plate is not None:
+            reading, can_choose = self._reading(asker, group)
+            # The sources are offered only as the printer object shows them: none while it
+            # shows none (offline, or no report).
+            sources = reading.sources if reading is not None \
+                and printer['filament_sources'] is not None else None
+            printer['for_plate'] = plate_fit.for_plate(
+                plate, reading.nozzle if reading is not None else None, sources,
+                can_choose=can_choose)
         self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
                  state=printer['state'])
         return Answer(200, {'printer': printer})
@@ -2096,7 +2127,9 @@ class Relay:
         return Answer(200, {'printer': self._printer_object(asker, group)})
 
     @_uncounted_on_store_failure
-    def send(self, asker, sliced_file):
+    def send(self, asker, sliced_file, print_from: Optional[dict] = None):
+        """`POST /api/printer/send`. `print_from`: the filament source's place, as the page
+        sent it; None is the external spool."""
         group = self._group(asker.group)
         live = self._live(asker.group)
         if (live is not None and live.record['slice'] == sliced_file.slice
@@ -2112,9 +2145,11 @@ class Relay:
             return limited
         with self._lock:
             paired = copy.deepcopy(group.paired)
-        refusal = self._send_refusal(asker, paired, live)
+        refusal = self._send_refusal(asker, paired, live, sliced_file.needs, print_from)
         if refusal is not None:
             return self._refused('send', asker, 409, refusal, slice=sliced_file.slice)
+        # Past the refusals, `print_from` is None or a place of one of the two forms.
+        print_from = plate_fit.place_of(print_from)
         connector = paired['connector']
         printer = (asker.group, connector)
         with self._lock:
@@ -2126,7 +2161,7 @@ class Relay:
         ok, reason, _job = self.engine.claim_job(
             printer, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
             filename=sliced_file.file, group_number=None, size=sliced_file.size_bytes,
-            sha256=sliced_file.sha256, published=False)
+            sha256=sliced_file.sha256, published=False, print_from=print_from)
         if not ok:
             report = _without_send_stage(errors.error_report(reason))
             return self._refused('send', asker, 409, report, slice=sliced_file.slice)
@@ -2141,6 +2176,11 @@ class Relay:
             'start_allowed_to': None, 'start_sent_at': None, 'download': download,
             'sequence': 1, 'ended_at': None, 'ended': None, 'final_report': None,
         }
+        # Each left out when unset, so that a relay of the previous deploy reads the record.
+        if print_from is not None:
+            record['print_from'] = print_from
+        if sliced_file.needs is not None:
+            record['needs'] = plate_fit.needs_object(sliced_file.needs)
         name = rec.delivery_name(asker.group, delivery_id)
         try:
             marker = self.store.put(name, rec.encode(record), if_absent=True)
@@ -2161,7 +2201,20 @@ class Relay:
                  size_bytes=sliced_file.size_bytes)
         return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
 
-    def _send_refusal(self, asker, paired, live):
+    def _reading(self, asker, group):
+        """The relay's reading of the paired printer's report at its connector's last sync
+        (None when there is none), and whether that connector lists `filament_sources`."""
+        with self._lock:
+            paired = group.paired
+            connector = paired['connector'] if paired is not None else None
+            heard = self._heard.get((asker.group, connector))
+            can_choose = heard is not None and 'filament_sources' in heard.abilities
+        if connector is None:
+            return None, False
+        reading, _seen = self.engine.printer_reading((asker.group, connector))
+        return reading, can_choose
+
+    def _send_refusal(self, asker, paired, live, needs=None, print_from=None):
         """The report of the first thing in the way of a send, or None: the contract's
         order."""
         if paired is None:
@@ -2190,7 +2243,14 @@ class Relay:
             return _without_send_stage(errors.report_for_code(
                 'delivery.job_in_flight',
                 detail=f'delivery job {live.id} of this group has not ended'))
-        return None
+        reading, _seen = self.engine.printer_reading((asker.group, connector))
+        refusal = plate_fit.nozzle_refusal(needs,
+                                           reading.nozzle if reading is not None else None)
+        if refusal is not None:
+            return refusal
+        return plate_fit.source_refusal(
+            print_from, reading.sources if reading is not None else None,
+            can_choose='filament_sources' in heard.abilities)
 
     @_uncounted_on_store_failure
     def delivery(self, asker, delivery_id):
@@ -2697,6 +2757,37 @@ class Relay:
             return [d.id for d in self._deliveries.values()
                     if d.printer == printer and d.ended is None]
 
+    def source_used(self, printer, reading):
+        """After a start that named a filament source, the source the printer's report shows
+        loaded is compared with the one named, once the print is going (the printer's own
+        stage `printing`, or a layer printed: before that the printer may still be loading
+        the filament). When they differ, one line, `filament_source_not_used`, with both
+        places; nothing a user sees changes. Whether the H2S obeys the slot a start names is
+        believed, not seen: this line is how a run at the printer shows it."""
+        if reading is None or not reading.sources:
+            return
+        loaded = next((s.place for s in reading.sources if s.loaded), None)
+        if loaded is None:
+            return
+        with self._lock:
+            named = [d for d in self._deliveries.values()
+                     if d.printer == printer and d.ended is None
+                     and not d.source_not_used_logged
+                     and isinstance(d.record.get('print_from'), dict)]
+        for delivery in named:
+            facts = self.engine.facts(delivery.id)
+            report = (facts or {}).get('report') or {}
+            if facts is None or facts['final'] or not facts['start_sent']:
+                continue
+            if report.get('printer_stage') != 'printing' and not (report.get('layer') or 0):
+                continue
+            if plate_fit.place_of(loaded) == plate_fit.place_of(delivery.record['print_from']):
+                continue
+            delivery.source_not_used_logged = True
+            self.log('filament_source_not_used', group=delivery.group, delivery=delivery.id,
+                     connector=delivery.connector, named=delivery.record['print_from'],
+                     loaded=dict(loaded))
+
     def ack_unwritten(self, printer, delivery_id):
         """Is this a repeat of the connector's acknowledgement of a delivery job of its own
         whose moment the store did not take, which was answered 503?"""
@@ -2705,6 +2796,70 @@ class Relay:
                 else None
             return (delivery_id in self._acks_unwritten and delivery is not None
                     and delivery.printer == printer)
+
+    # -- files on the printer (contracts/connector-relay.md, `printer_file`, `remove`) ------
+
+    def keep_printer_file(self, printer, delivery_id, name):
+        """The acknowledgement of this printer's (`(group, connector)`) delivery job gave
+        `name`, already checked as a plain name, for its file on the printer: it is written to
+        the record with the acknowledgement's moment (`_write_moments`), as given. The relay
+        holds no copy of the rule that makes the name."""
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id)
+            if delivery is not None and delivery.printer == printer:
+                delivery.printer_file = name
+
+    def _files_named(self, printer):
+        """This pairing's delivery jobs whose file the connector is to remove, oldest end
+        first: ended, sent to this connector under the group's pairing that holds now, with a
+        `printer_file` and no `file_removed_at`. A record is removed a day after its delivery
+        job ended, so a file not reported removed within that day is never named again."""
+        group_id, connector = printer
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+        if paired is None or paired.get('connector') != connector:
+            return []
+        named = [d for d in self._under_pairing(group, self._of_group(group_id))
+                 if d.connector == connector and d.ended is not None
+                 and isinstance(d.record.get('printer_file'), str)
+                 and d.record.get('file_removed_at') is None]
+        return sorted(named, key=lambda d: (rec.seconds_of(d.record.get('ended_at')) or 0.0,
+                                            d.id))
+
+    def files_to_remove(self, printer):
+        """The sync answer's `remove`: at most MAX_FILES_TO_REMOVE names, oldest first."""
+        return [d.record['printer_file'] for d in self._files_named(printer)[:MAX_FILES_TO_REMOVE]]
+
+    def files_removed(self, printer, removed):
+        """The sync body's `removed`: each name of a file the relay names that the connector
+        reports removed, or not on the printer, gets `file_removed_at`. Any other name, and any
+        item that is not a text, changes nothing. A write the store does not take is a line;
+        the connector reports the name again at each sync while the relay names it."""
+        if not isinstance(removed, list) or not removed:
+            return
+        names = {name for name in removed if isinstance(name, str)}
+        now = self.clock.now()
+
+        def change(record):
+            if record.get('file_removed_at') is not None:
+                return None
+            record['file_removed_at'] = rec.stamp(now)
+            return record
+
+        for delivery in self._files_named(printer):
+            if delivery.record['printer_file'] not in names:
+                continue
+            try:
+                self._update(delivery, change)
+            except RecordGone:
+                continue
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=delivery.group, delivery=delivery.id,
+                         what='file removed', error=str(error))
+                continue
+            self.log('printer_file_removed', group=delivery.group,
+                     connector=delivery.connector, delivery=delivery.id)
 
     def note_ack_unwritten(self, delivery_id, *, written):
         with self._lock:

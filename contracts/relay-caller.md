@@ -3,8 +3,7 @@
 How the front server runs the relay of [printer delivery](../delivery/README.md): the calls
 the relay offers, what the front server must supply, the records the relay keeps in the
 state bucket, and what each side does at a start, a restart and a stop. Built in phase 5;
-nothing here exists in phase 2. This file describes the code as built, but for its last
-section, [To be built](#to-be-built-printer-delivery-after-the-first-prints).
+nothing here exists in phase 2. This file describes the code as built.
 
 The **relay** is the half of printer delivery that runs on the server, inside the process of
 its **caller**; in PenguinSlicer the caller is the **front server**
@@ -40,7 +39,6 @@ file says only what the front server must know to route them
 - [The log](#the-log)
 - [Start, restart and stop](#start-restart-and-stop)
 - [Tests on each side](#tests-on-each-side)
-- [To be built: printer delivery after the first prints](#to-be-built-printer-delivery-after-the-first-prints)
 
 ## Terms
 
@@ -61,7 +59,8 @@ pairing code) are the plan's and the architecture's
 
 ```python
 from penguin_delivery_relay import (
-    Relay, RelaySettings, SecretKeys, Asker, SlicedFile, Answer, Subscription, SliceUse,
+    Relay, RelaySettings, SecretKeys, Asker, SlicedFile, PlateNeeds, Answer, Subscription,
+    SliceUse,
     UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
     pack_connector, ConnectorFiles, ConnectorUnusable,
 )
@@ -198,10 +197,10 @@ answers a status or a body other than those the page's contract lists for its re
 
 | Call | For the page's request | Its answers |
 |---|---|---|
-| `printer(asker)` | `GET /api/printer` | `200` `{"printer": …}`; `429` `delivery.rate_limited` (counted with `mine`) |
+| `printer(asker, plate: PlateNeeds \| None = None)` | `GET /api/printer`; with `slice`, `plate` is what that sliced plate needs | `200` `{"printer": …}`, its `for_plate` the relay's verdict on sending that plate to the printer when `plate` is given and `null` otherwise ([the page's contract](wizard-front-server.md#the-printer-from-phase-5)); `429` `delivery.rate_limited` (counted with `mine`) |
 | `pair(asker, code: str)` | `POST /api/printer/pairing` | `201` `{"printer": …}`; `404` `delivery.pairing_code_unknown`; `409` `delivery.already_paired`; `429` `delivery.rate_limited` |
 | `unpair(asker)` | `DELETE /api/printer/pairing` | `200` `{"printer": …}`; `409` `delivery.unpair_while_printing`; `429` |
-| `send(asker, sliced_file: SlicedFile)` | `POST /api/printer/deliveries`, after the front server's own checks | `202` `{"delivery": …}` (a repeat is found first, before the limit of sends and the refusals, and is counted with `printer` and `mine`); `429`; `409` with the refusals of the send, in the contract's order |
+| `send(asker, sliced_file: SlicedFile, print_from: dict \| None = None)` | `POST /api/printer/deliveries`, after the front server's own checks; `print_from` is the filament source's place, `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`, as the page sent it, and `None`, the page naming none, is the external spool | `202` `{"delivery": …}` (a repeat is found first, before the limit of sends and the refusals, and is counted with `printer` and `mine`); `429`; `409` with the refusals of the send, in the contract's order |
 | `delivery(asker, delivery_id: str)` | `GET /api/printer/deliveries/<delivery>` | `200` `{"progress": …}`; `429` |
 | `cancel(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/cancel` | `200` or `202` `{"progress": …}`; `409` with its refusals; `429` |
 | `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
@@ -246,7 +245,9 @@ Any other exception is a fault of the relay, which the front server answers `500
 **`pair`** takes the code as the page typed it; the relay normalises it. **`send`** takes:
 
 ```python
-SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, description: str)
+SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, description: str,
+           needs: PlateNeeds | None)
+PlateNeeds(material: str | None, nozzle_diameter_mm: float | None, nozzle_flow: str | None)
 ```
 
 the slice job's id; the user key under which the front server keeps the sliced file (the
@@ -254,7 +255,18 @@ asker's, since the front server has checked it is theirs); the sliced file's nam
 in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal digits,
 which the connector checks its fetch against; and the one-line description of the plate, at
 most 200 characters, which the front server wrote at the submission
-([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)). The front server
+([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)); and what the plate
+needs of the printer, the three fields of the sliced file's summary
+([the sliced file](sliced-file.md#summary)),
+`nozzle_flow` being `"standard"`, `"high_flow"` or `None`, or `None` for a sliced file whose
+summary carries none of the three. The front server passes a field of the wrong type (a
+material that is not a text of at most 16 characters, a diameter that is not a positive
+number, a flow that is neither word) as `None`, with a line `plate_needs_unreadable`. For
+`printer` with `slice`, a sliced file whose summary carries none of the three is passed as a
+`PlateNeeds` of three `None`s, so that the verdict is given; a `slice` not found, not the
+asker's, of another group, not finished or past its keeping is passed as no `plate` at all.
+`print_from` reaches `send` only in one of its two forms: the front server answers any
+other, `null` included, `400` `front.bad_request` before it calls the relay. The front server
 has already found the sliced file the asker's and not expired, and has stored it afresh
 unless its `slice_use` was `live` (a repeat, which writes nothing), before it calls `send`.
 Two races sit in the moment between that check and `send`, and both are accepted, since the
@@ -439,9 +451,11 @@ the live figures of a print stay in the relay's memory. See
 [examples/relay-caller/delivery-record.json](examples/relay-caller/delivery-record.json) (a
 print going on, from a relay before the marks of what was seen of the print),
 [examples/relay-caller/delivery-record-printing.json](examples/relay-caller/delivery-record-printing.json)
-(a print going on, with the marks) and
+(a print going on, with the marks),
 [examples/relay-caller/delivery-record-ended.json](examples/relay-caller/delivery-record-ended.json)
-(one that ended).
+(one that ended) and
+[examples/relay-caller/delivery-record-print-from.json](examples/relay-caller/delivery-record-print-from.json)
+(one that ended, sent from an AMS slot, its file removed from the printer).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -468,10 +482,14 @@ print going on, from a relay before the marks of what was seen of the print),
 | `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first value of each read after the start was allowed, each taken when it is first read (`null` until then); left out until either is read |
 | `figures_given` | `true` | Present once the figures are this print's, and from then on for the rest of the print; left out before |
 | `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
+| `print_from` | object | The filament source the send named, `{"kind": "external"}` or `{"kind": "ams", "unit", "slot"}`; left out when the send named none, which means the external spool ([delivery-record-print-from.json](examples/relay-caller/delivery-record-print-from.json)) |
+| `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold is `null`); left out when the sliced file carried no needs |
+| `printer_file` | string | The name the connector wrote on the printer, as its acknowledgement gave it; left out until then, and for good when the connector does not say it |
+| `file_removed_at` | string | When the connector said the file was removed or not found on the printer; left out until then. A delivery job whose record has a `printer_file`, has ended and has no `file_removed_at` has its file named to the connector to remove ([the connector and the relay](connector-relay.md#post-printerconnectorsync)) |
 
 The marks of what has been seen of the print (`printer_stages_seen`, `figures_first`,
-`figures_given`) are left out when unset, so that a relay of the previous deploy reads the
-record; `format` stays 1. They are in the record so that a restart of the relay loses none:
+`figures_given`), and `print_from`, `needs`, `printer_file` and `file_removed_at`, are left out
+when unset, so that a relay of the previous deploy reads the record; `format` stays 1. They are in the record so that a restart of the relay loses none:
 a figure already held to be this print's stays so, and no stage seen is lost.
 
 Nothing in either record is enough to start a print or to pose as a connector: the paired-printer
@@ -540,43 +558,3 @@ code. A line names a printer by its connector id and group.
   `/printer/` path reaches `connector_app` with no cookie, with `REMOTE_ADDR` and
   `wsgi.url_scheme` set; `stop()` is called when asked to stop, before the last request is
   answered.
-
-## To be built: printer delivery after the first prints
-
-Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the
-pull request of
-[the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests)
-that builds it; that pull request moves its text into the body above and its example under
-[examples/relay-caller/](examples/relay-caller/README.md). Until then the body above holds,
-and no component's test reads these examples, which are under
-[examples/to-be-built/relay-caller/](examples/to-be-built/README.md).
-
-| Name | Shape | Built in |
-|---|---|---|
-| A delivery job's record | New fields, each left out when unset, so that a relay of the previous deploy reads the record; `format` stays 1: `print_from`, `needs`, `printer_file` and `file_removed_at`; the fields are below. Example: [delivery-record-print-from.json](examples/to-be-built/relay-caller/delivery-record-print-from.json) | PR-12 (`printer_file`, `file_removed_at`), PR-14 (`print_from`, `needs`) |
-| `PlateNeeds` | `PlateNeeds(material: str \| None, nozzle_diameter_mm: float \| None, nozzle_flow: str \| None)`, what a plate needs of the printer, the three fields of the sliced file's summary ([the sliced file](sliced-file.md#to-be-built-printer-delivery-after-the-first-prints)); `nozzle_flow` is `"standard"`, `"high_flow"` or `None`. `SlicedFile` gains `needs: PlateNeeds \| None`, `None` for a sliced file whose summary carries none of the three; the front server passes a field of the wrong type as `None` | PR-13 |
-| `printer(asker, plate: PlateNeeds \| None = None)` | With a plate, the printer object carries `for_plate`, the relay's verdict on sending that plate to the printer ([the page's contract](wizard-front-server.md#the-printer-from-phase-5)); without one, `for_plate` is `null` | PR-13 |
-| `send(asker, sliced_file, print_from: dict \| None = None)` | `print_from` is the filament source's place, `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`, as the page sent it; `None` is the external spool | PR-14 |
-
-The names the front server imports gain `PlateNeeds`.
-
-**A delivery job's record, its new fields.**
-
-| Field | Type | Meaning |
-|---|---|---|
-| `print_from` | object | The filament source the send named, `{"kind": "external"}` or `{"kind": "ams", "unit", "slot"}`; left out for the external spool named by no choice |
-| `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it; left out when the sliced file carried no needs |
-| `printer_file` | string | The name the connector wrote on the printer, as its acknowledgement gave it |
-| `file_removed_at` | string | When the connector said the file was removed or not found on the printer |
-
-### The examples' keys
-
-`python3 contracts/scripts/check_to_be_built.py` holds each example of this section to
-exactly the keys its row lists, at its top and at each key path whose keys the row lists,
-no more and no fewer. A final report's own keys are the page's contract's and are not listed
-here.
-
-| Example | Keys |
-|---|---|
-| `relay-caller/delivery-record-print-from.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot`, `needs`, `needs.material`, `needs.nozzle_diameter_mm`, `needs.nozzle_flow`, `printer_file`, `file_removed_at`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |

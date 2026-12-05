@@ -49,7 +49,9 @@ messages off, and
 [the log folder's ninety days and size](#the-log-folders-ninety-days-and-size); and item 13,
 [the printer connector's file and its code](#the-printer-connectors-file-and-its-code),
 handed out with no sign-in, packed from the checkout at start, and run joined with this
-machine's `uv`.
+machine's `uv`; and items 14 to 17: the printer object's new fields, the print stop, what the
+plate needs passed to the relay with each send and each status asked with `slice`, and the
+send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5)).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -2834,8 +2836,26 @@ and then printer delivery's real one):
   `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
   `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
   stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
-  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description)`, and the
-  line `sliced_file_sent` (`repeat`, `stored_afresh`, `size_bytes`).
+  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description, needs)`
+  and the page's `print_from`, and the line `sliced_file_sent` (`repeat`, `stored_afresh`,
+  `size_bytes`). Before every check, `print_from` (`printer._print_from`) is left out (the
+  relay given None) or exactly `{"kind": "external"}` or exactly `kind` `"ams"`, `unit` and
+  `slot`, each an integer that is not a boolean; anything else, `null` included, is `400`
+  `front.bad_request` and reaches no relay. The ranges of `unit` and `slot` are the relay's
+  to judge.
+- **What the plate needs** (`printer.plate_needs`), PR-13: read from the summary kept whole in
+  the `stored` record, its `material`, `nozzle_diameter_mm` and `nozzle_flow` as the relay's
+  `PlateNeeds`; a summary holding none of the three gives `needs` None (a sliced file of
+  before PR-13). A field missing or `null` is None; one of the wrong type (a material that
+  is not a text of at most 16 characters, a diameter that is not a finite positive number,
+  a flow that is neither `standard` nor `high_flow`) is None with the line
+  `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure.
+  `GET /api/printer?slice=<id>` (`printer._plate_for_status`) finds the sliced file as a send
+  does, without storing it afresh or writing anything: an id of another form, no record, a
+  record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
+  as without `slice`, never a refusal; a state bucket that fails is the same, with the line
+  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without the three
+  giving a `PlateNeeds` of three Nones so that the relay still gives its verdict.
 - **The sliced files** (`penguin_front.relaying.SlicedFiles`): `open` reads the record and
   the file through the bucket interface, in pieces of at most `CHUNK_BYTES` (1 MB), and
   refuses with `SlicedFileGone` only a record missing or not `stored` (an `expired` one, or
@@ -3980,13 +4000,9 @@ against the simulated printer; nothing has met the H2S. The build records are
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words of the printer requests' example files, which say "the printer connector" and never
 the connector's names of before its rename, read by `tests/test_words.py` (PR-2). The shapes of
-the items below are fixed under "To be built" in
-[the page's contract](../contracts/wizard-front-server.md) and
-[the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
-with their examples under
-[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
-read only the contract's as-built rows until each is built. Items 12 (PR-3) and 13 (PR-4)
-are built; the items after them are not built, each in the pull request named:
+the items below are fixed in [the page's contract](../contracts/wizard-front-server.md) and
+[the relay and its caller](../contracts/relay-caller.md), with their examples, and every item
+is built:
 
 12. **Built: the connector's abilities through the front server, and a printer message in
     the log**: the relay's telemetry lines that carry a printer message written to the log
@@ -4017,10 +4033,13 @@ are built; the items after them are not built, each in the pull request named:
     "The page's requests" of [Running the relay](#running-the-relay-from-phase-5); a print
     stop surviving the application built again on the same state is held against the real
     relay (`tests/test_real_relay.py`).
-16. **What the plate needs, passed from the sliced file's summary** to the send's checks
-    (PR-13, T13.4). Not built.
-17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).
-    Not built.
+16. **Built: what the plate needs, passed from the sliced file's summary** to the send and to
+    the status asked with `slice` (PR-13, T13.4), under "The page's requests" of
+    [Running the relay](#running-the-relay-from-phase-5); held against the stand-in
+    (`tests/test_plate_needs.py`) and the real relay (`tests/test_real_relay.py`).
+17. **Built: the send's `print_from`**, carried to the relay and refused when malformed (PR-14,
+    T14.3), in the same place; the four refusals for the plate pass unchanged from the
+    contract's examples (`tests/test_printer_send.py`).
 
 ### In no phase
 

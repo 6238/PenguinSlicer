@@ -69,8 +69,8 @@ def main():
 
         print(f"\nuploading as {remote_name} ...")
         print(f"upload: {link.upload(source, remote_name)}")      # judged by the listing
-        print("starting the print ...")
-        started = link.start(remote_name)
+        print("starting the print from the external spool ...")
+        started = link.start(remote_name, {'kind': 'external'})
         print(f"start_print returned {started!r}")
 
         # How long from the start command to a reported `running`,

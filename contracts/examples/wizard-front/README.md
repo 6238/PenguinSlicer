@@ -58,6 +58,9 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [signin-window-signed-in.json](signin-window-signed-in.json) | The message the callback's small window sends its opener after a sign-in | 4 |
 | [printer-no-printer.json](printer-no-printer.json) | The `200` answer to `GET /api/printer`: no printer paired | 5 |
 | [printer-free.json](printer-free.json) | The `200` answer to `GET /api/printer`: free, after another user's print that finished | 5 |
+| [printer-free-with-sources.json](printer-free-with-sources.json) | The `200` answer to `GET /api/printer`: free, with its nozzle, the external spool and an AMS of four slots, one empty | 5 |
+| [printer-free-for-plate.json](printer-free-for-plate.json) | The `200` answer to `GET /api/printer` asked with `slice`: the same, with the relay's verdict on the plate, a slot preselected and a warning on another (`for_plate`) | 5 |
+| [printer-free-for-plate-nozzle-refused.json](printer-free-for-plate-nozzle-refused.json) | The `200` answer to `GET /api/printer` asked with `slice`: a standard nozzle against a plate sliced for a high-flow one, so Send is refused | 5 |
 | [printer-sending.json](printer-sending.json) | The `200` answer to `GET /api/printer`: another user's plate on its way, 40 percent of it uploaded (`current.sent_percent`) | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
@@ -94,10 +97,15 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
 | [printer-send-refused-paused.json](printer-send-refused-paused.json) | The `409` answer to `POST /api/printer/deliveries`: the printer has a paused print | 5 |
 | [printer-send-job-in-flight.json](printer-send-job-in-flight.json) | The `409` answer to `POST /api/printer/deliveries`: another delivery job of the group has not ended | 5 |
+| [printer-send-nozzle-mismatch.json](printer-send-nozzle-mismatch.json) | The `409` answer to `POST /api/printer/deliveries`: the printer's nozzle is not the one the plate was sliced for | 5 |
+| [printer-send-filament-source-gone.json](printer-send-filament-source-gone.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is no longer reported | 5 |
+| [printer-send-filament-source-empty.json](printer-send-filament-source-empty.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source holds no spool | 5 |
+| [printer-send-filament-source-unnamable.json](printer-send-filament-source-unnamable.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is one a start cannot name | 5 |
 | [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing, its figures this print's and the printer's stages seen | 5 |
 | [printer-delivery-waiting.json](printer-delivery-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print waiting for a person, with the printer's fault, its figures not yet this print's | 5 |
 | [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file_kept` | 5 |
 | [printer-delivery-failed.json](printer-delivery-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at layer 51 on the printer's fault, a code its table does not hold, with `sliced_file_kept` | 5 |
+| [printer-delivery-filament-source-empty-at-start.json](printer-delivery-filament-source-empty-at-start.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at the start, the chosen slot holding no spool, nothing started | 5 |
 | [printer-delivery-ended-while-waiting.json](printer-delivery-ended-while-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print ended while it waited for a person, with no sign of a stop | 5 |
 | [printer-delivery-stopped-at-printer.json](printer-delivery-stopped-at-printer.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped at the printer's screen, `cancelled` with `stopped_by` | 5 |
 | [printer-delivery-stopped-by-user.json](printer-delivery-stopped-by-user.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped by another user of the group from PenguinSlicer, `cancelled` with `stopped_by` | 5 |

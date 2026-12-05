@@ -9,9 +9,9 @@ from helpers import pinned_orca_version
 from penguin_slice import print_config
 from penguin_slice.print_config import (CHOOSE_PROFILES_MESSAGE, UNKNOWN_PRINTER_MESSAGE, Catalog, OverrideError,
                                         ProfileError,
-                                        choose_profiles, default_names, load_catalog, printer_profile,
+                                        choose_profiles, default_names, load_catalog, plate_needs, printer_profile,
                                         validate_overrides, write_process_with_overrides)
-from penguin_slice.slicer import DEFAULT_PROFILES
+from penguin_slice.slicer import DEFAULT_PROFILES, SliceProfiles
 
 P4 = "Bambu Lab H2S 0.4 nozzle"
 PLA = "Bambu PLA Basic @BBL H2S"
@@ -120,3 +120,74 @@ class TestOverrides:
         merged = json.loads(text)
         assert merged == dict(json.loads(DEFAULT_PROFILES.process.read_text()), wall_loops="4")
         assert list(merged) == sorted(merged) and text.endswith("}\n")
+
+
+def _profiles_with(tmp_path, printer=None, filament=None):
+    """The default profiles, with the printer's or the filament's keys replaced (a value of
+    `_GONE` removes the key)."""
+    def written(kind, source, changes):
+        if changes is None:
+            return source
+        profile = json.loads(source.read_text())
+        for key, value in changes.items():
+            if value is _GONE:
+                profile.pop(key, None)
+            else:
+                profile[key] = value
+        path = tmp_path / f"{kind}.json"
+        path.write_text(json.dumps(profile))
+        return path
+    return SliceProfiles(written("printer", DEFAULT_PROFILES.printer, printer),
+                         written("filament", DEFAULT_PROFILES.filament, filament), DEFAULT_PROFILES.process)
+
+
+_GONE = object()
+
+
+class TestPlateNeeds:
+    def test_the_default_profiles(self):
+        assert plate_needs(DEFAULT_PROFILES) == {"material": "PETG", "nozzle_diameter_mm": 0.6,
+                                                 "nozzle_flow": "high_flow"}
+
+    def test_the_0_4_mm_printer(self, catalog):
+        assert plate_needs(choose_profiles(P4, PLA, STANDARD, catalog)) == \
+            {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow"}
+
+    def test_standard_reads_standard(self, tmp_path):
+        profiles = _profiles_with(tmp_path, printer={"nozzle_volume_type": ["Standard"]})
+        assert plate_needs(profiles)["nozzle_flow"] == "standard"
+
+    def test_a_number_reads_as_a_number(self, tmp_path):
+        assert plate_needs(_profiles_with(tmp_path, printer={"nozzle_diameter": [0.4]}))["nozzle_diameter_mm"] == 0.4
+
+    @pytest.mark.parametrize("value", ["Hardened", _GONE, [], "High Flow", ["standard"], [None], {}])
+    def test_any_other_flow_reads_null(self, tmp_path, value):
+        assert plate_needs(_profiles_with(tmp_path, printer={"nozzle_volume_type": value}))["nozzle_flow"] is None
+
+    @pytest.mark.parametrize("value", [["0.6mm"], ["abc"], ["0"], ["-0.4"], ["nan"], ["inf"], [True], _GONE, [],
+                                       "0.6", 0.6, [None]])
+    def test_an_unreadable_diameter_reads_null(self, tmp_path, value):
+        profiles = _profiles_with(tmp_path, printer={"nozzle_diameter": value})
+        assert plate_needs(profiles)["nozzle_diameter_mm"] is None
+
+    @pytest.mark.parametrize("value", [_GONE, [], "PLA", [""], [None], [3], {}])
+    def test_an_unreadable_material_reads_null(self, tmp_path, value):
+        assert plate_needs(_profiles_with(tmp_path, filament={"filament_type": value}))["material"] is None
+
+    def test_an_unreadable_profile_file_reads_null_never_a_failure(self, tmp_path):
+        (tmp_path / "printer.json").write_text("[1, 2")
+        (tmp_path / "filament.json").write_text("[]")
+        profiles = SliceProfiles(tmp_path / "printer.json", tmp_path / "filament.json", DEFAULT_PROFILES.process)
+        assert plate_needs(profiles) == {"material": None, "nozzle_diameter_mm": None, "nozzle_flow": None}
+
+    def test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type(self, catalog):
+        for name in catalog.printer_names():
+            profile = json.loads(catalog.profile_path("printer", name).read_text())
+            needs = plate_needs(SliceProfiles(catalog.profile_path("printer", name), DEFAULT_PROFILES.filament,
+                                              DEFAULT_PROFILES.process))
+            assert needs["nozzle_diameter_mm"] is not None and needs["nozzle_flow"] is not None, (name, profile.get(
+                "nozzle_diameter"), profile.get("nozzle_volume_type"))
+        for name in catalog.filament_names():
+            needs = plate_needs(SliceProfiles(DEFAULT_PROFILES.printer, catalog.profile_path("filament", name),
+                                              DEFAULT_PROFILES.process))
+            assert needs["material"] is not None, name

@@ -10,7 +10,7 @@
 // held, and the page never sends again by itself.
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
-import { PAIRING_GUIDE } from './printer-model.js';
+import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
 
@@ -20,7 +20,7 @@ const AGAIN_FROM_PREVIEW = new Set(['front.slice_unknown', 'front.sliced_file_ex
 
 const NONE = Object.freeze({
   kind: 'none', name: null, caret: false, sendOff: false, label: DOWNLOAD,
-  clearLine: null, message: null, line: null,
+  clearLine: null, message: null, line: null, sources: null, preselected: null,
 });
 
 // The words of the button while the user's own plate is on its way or printing (decision 37).
@@ -42,7 +42,14 @@ function mineLabel(state) {
 // page can show). `elsewhere(delivery)` says whether the user's own delivery job `delivery` is known
 // to be another plate's (printing.js's `elsewhere`): its print is then 'busy'. A followed print's
 // rows win over Offline and the rest.
-export function sendView(status, { now, filament, elsewhere = () => false } = {}) {
+//
+// `slice` (PR-13, PR-14): the sliced plate on the step. The relay's verdict on it (`for_plate`) is
+// read only from a status asked with that slice. A printer that would take a plate gives 'nozzle'
+// when the verdict refuses it (Send off, the relay's sentence in amber), and, when it reports
+// filament sources, `sources` (each with its `warning`, the relay's sentence for it) and
+// `preselected` (the key of the relay's preselection, or null) for "Print from". With no verdict
+// or no sources the step is as before them.
+export function sendView(status, { now, filament, elsewhere = () => false, slice = null } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -59,8 +66,23 @@ export function sendView(status, { now, filament, elsewhere = () => false } = {}
   const amber = (what, todo) => ({ kind: 'warn', what, todo, link: null, download: true });
   switch (p.state) {
     case 'free':
-    case 'failed':
+    case 'failed': {
+      const plate = slice && status.slice === slice ? forPlateOf(p) : null;
+      if (plate && plate.refusal) {
+        return view('nozzle', { message: { kind: 'warn', what: plate.refusal.message, todo: plate.refusal.remedy, link: null, download: false } });
+      }
+      const sources = plate ? filamentSourcesOf(p) : null;
+      if (sources) {
+        const warningOf = (key) => plate.warnings.find((w) => placeKey(w.place) === key)?.message ?? null;
+        return view('ready', {
+          sendOff: false,
+          clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES },
+          sources: sources.map((s) => ({ ...s, warning: warningOf(s.key) })),
+          preselected: plate.print_from ? placeKey(plate.print_from) : null,
+        });
+      }
       return view('ready', { sendOff: false, clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST(filament) } });
+    }
     case 'not_heard_from': return view('waiting', { line: T.WAITING_TO_HEAR(p.name) });
     case 'offline': {
       const minutes = Math.floor(((p.silent_for_s ?? 0) + Math.max(0, (now - answeredAt) / 1000)) / 60);
@@ -78,8 +100,11 @@ export function sendView(status, { now, filament, elsewhere = () => false } = {}
 //                 does ('send' or 'download') and how it reads, the caret's menu, a send under way,
 //                 a send accepted and not yet shown by the printer's status, a refusal of printer
 //                 delivery's shown in place of Send (its sentence and its report), and a refusal shown
-//                 where the button is (a rate limit, a fault of the page, a code not listed)
+//                 where the button is (a rate limit, a fault of the page, a code not listed), and
+//                 under "Print from" (PR-14) the key of the source chosen (`choice`, null while Send
+//                 waits for a choice) and its warning (`warning`)
 //   choose(action) the caret's menu: changes what the button does, never acts
+//   pick(key)     the filament source chosen under "Print from"
 //   send()        resolves to {ok, delivery?}
 //   subscribe(listener)
 //   `printing` (printing.js, phase 5 item 6): told each accepted send, which it follows on the print
@@ -93,6 +118,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   let error = null;         // {slice, report}
   let rateTimer = null;
   let sent = null;          // {slice, delivery}
+  let picked = null;        // {slice, key}: the filament source the user chose under "Print from"
   let group = store.get().group;
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
@@ -103,25 +129,38 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   const view = () => {
     const state = store.get();
     return sendView(state.printerStatus, {
-      now: clock.now(), filament: state.plate.filament, offsetMin,
+      now: clock.now(), filament: state.plate.filament, offsetMin, slice: doneSlice(),
       // (a send of this page's just accepted is never another plate's, also before it is
       // followed: printing.js's `elsewhere` holds that rule)
       elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
     });
   };
 
+  // The filament source chosen under "Print from" (PR-14): the user's pick while its source is
+  // listed and choosable, else the relay's preselection while that one is; null when neither, and
+  // Send then waits for a choice. The source itself, or null.
+  const choosable = (v, key) => (v.sources ? v.sources.find((s) => s.key === key && s.choosable) ?? null : null);
+  const choiceOf = (v, slice) => {
+    if (!v.sources) return null;
+    return (picked && picked.slice === slice ? choosable(v, picked.key) : null) ?? choosable(v, v.preselected);
+  };
+
   function model() {
     const v = view();
     const slice = doneSlice();
+    const source = choiceOf(v, slice);
+    const waitsForChoice = Boolean(v.sources) && !source;
     const effective = v.kind === 'none' || v.kind === 'unpaired' ? 'download' : action;
     const live = printing ? printing.live() : null;
     let button;
     if (effective === 'download') button = { label: DOWNLOAD, disabled: !slice, caret: v.caret };
     else if (live) button = { label: live.label, disabled: true, caret: v.caret };
     else if (sent && v.kind !== 'mine') button = { label: T.MINE_BUTTON.sending, disabled: true, caret: v.caret };
-    else button = { label: v.label, disabled: !slice || v.sendOff || busy || rateTimer !== null, caret: v.caret };
+    else button = { label: v.label, disabled: !slice || v.sendOff || waitsForChoice || busy || rateTimer !== null, caret: v.caret };
     return {
       view: v,
+      choice: source ? source.key : null,
+      warning: source ? source.warning : null,
       action: effective,
       button,
       menu: v.caret ? [{ action: 'send', label: T.SEND_TO(v.name) }, { action: 'download', label: DOWNLOAD }] : [],
@@ -147,7 +186,13 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
 
   async function send() {
     const slice = doneSlice();
-    if (!slice || busy || rateTimer !== null || sent || (printing && printing.live()) || view().kind !== 'ready') return { ok: false };
+    if (!slice || busy || rateTimer !== null || sent || (printing && printing.live())) return { ok: false };
+    const v = view();
+    if (v.kind !== 'ready') return { ok: false };
+    // with "Print from" shown the send names the source chosen; without it, as before
+    const source = choiceOf(v, slice);
+    if (v.sources && !source) return { ok: false };
+    const json = source ? { slice, print_from: source.place } : { slice };
     busy = true;
     refusal = null;
     error = null;
@@ -155,7 +200,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     let attempts = 0;
     let answer;
     try {
-      answer = await api.post(SEND, { json: { slice }, onAttempt: () => { attempts += 1; } });
+      answer = await api.post(SEND, { json, onAttempt: () => { attempts += 1; } });
       if (!answer.ok && answer.report && answer.report.code === 'delivery.job_in_flight' && attempts > 1) {
         // the first send's answer was lost: its delivery job may be the live one
         const mine = await api.get(MINE);
@@ -197,6 +242,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   slicing.subscribe(() => {
     const slice = doneSlice();
     let changed = false;
+    if (picked && picked.slice !== slice) { picked = null; changed = true; }
     for (const held of ['refusal', 'error', 'sent']) {
       const value = { refusal, error, sent }[held];
       if (value && value.slice !== slice && !value.limit) {
@@ -218,13 +264,19 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       refusal = null;
       if (error && !error.limit) error = null;
       sent = null;
+      picked = null;
       tell();
       return;
     }
     if (!before || state.printerStatus === before.printerStatus) return;
+    // a chosen source the printer no longer reports as choosable is forgotten: the preselection
+    // stands in its place, also should the source come back. An answer without the sources (a
+    // status not yet asked for this plate, or a printer that cannot take a plate now) keeps it.
+    const v = view();
+    if (picked && v.sources && !choosable(v, picked.key)) picked = null;
     // a refusal goes once the printer, having been unable to take a plate, can take one again
     if (refusal) {
-      if (view().kind !== 'ready') refusal.sawBlocked = true;
+      if (v.kind !== 'ready') refusal.sawBlocked = true;
       else if (refusal.sawBlocked) refusal = null;
     }
     tell();
@@ -236,6 +288,15 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       if ((next === 'send' || next === 'download') && next !== action) { action = next; tell(); }
     },
     send,
+    // pick(key): the filament source chosen under "Print from", by its key (printer-model.js's
+    // placeKey); one that is not listed or cannot be chosen changes nothing.
+    pick(key) {
+      const v = view();
+      const slice = doneSlice();
+      if (!slice || !choosable(v, key) || (picked && picked.slice === slice && picked.key === key)) return;
+      picked = { slice, key };
+      tell();
+    },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
 }

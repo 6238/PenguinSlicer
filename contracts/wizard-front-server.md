@@ -14,11 +14,9 @@ its own address, and never makes a request to another site.
 The phases are those of [the plan](../docs/plans/penguin-slicer-plan.md): **phase 2**, one
 machine, the development identity, no Onshape and no printer; **phase 3**, hosted, with
 Onshape sign-in; **phase 4**, inside Onshape's panel; **phase 5**, the printer. Each request
-below says which phase builds it. The sections headed "To be built", under
-[The requests at a glance](#the-requests-at-a-glance) and at the end of
-[The printer, from phase 5](#the-printer-from-phase-5), fix shapes that no component builds
-yet ([shapes not yet built](README.md#shapes-not-yet-built)); everything else describes the
-code as built.
+below says which phase builds it. A section headed "To be built" would fix shapes that no
+component builds yet ([shapes not yet built](README.md#shapes-not-yet-built)); there is none
+today, and everything here describes the code as built.
 
 This file refers to the data contracts by file and does not restate them:
 [the configuration](configuration.md), [the part set](part-set.md),
@@ -72,7 +70,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/api/slices/<slice>/file` | The sliced file itself | 2 |
 | `POST` | `/api/reports/failure` | A failure that happened only in the browser | 2 |
 | `POST` | `/api/reports/drawing` | A summary of one use of a 3D view | 2 |
-| `GET` | `/api/printer` | The current group's printer: its state and its last print | 5 |
+| `GET` | `/api/printer` | The current group's printer: its state and its last print; with `?slice=<id>`, also the relay's verdict on that sliced plate | 5 |
 | `POST` | `/api/printer/pairing` | Pair the printer by its pairing code | 5 |
 | `DELETE` | `/api/printer/pairing` | Unpair the printer | 5 |
 | `POST` | `/api/printer/deliveries` | Send a sliced file to the printer | 5 |
@@ -1052,6 +1050,7 @@ the answer.
 | `current` | object or null | The print going on now, below |
 | `last_print` | object or null | The group's last delivery job that has ended, below |
 | `connector` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the connector sent with its last request (`"unknown"` when it sent none), kept for display and deciding nothing, and whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
+| `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
 
 **`state`.** The rules are tried in order; the first that holds decides.
 
@@ -1360,12 +1359,18 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | `409` | The printer is printing (whoever started it) | `delivery.printer_busy`, `retryable` true, naming the file and its percent when known | [printer-send-refused-busy.json](examples/wizard-front/printer-send-refused-busy.json) |
 | `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true, naming the file when known | [printer-send-refused-paused.json](examples/wizard-front/printer-send-refused-paused.json) |
 | `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | [printer-send-job-in-flight.json](examples/wizard-front/printer-send-job-in-flight.json) |
+| `409` | The printer reports a nozzle whose diameter or flow differs from the one the plate was sliced for, the sentence naming both | `delivery.nozzle_mismatch`, `retryable` false | [printer-send-nozzle-mismatch.json](examples/wizard-front/printer-send-nozzle-mismatch.json) |
+| `409` | The printer no longer reports the source `print_from` names | `delivery.filament_source_gone`, `retryable` false | [printer-send-filament-source-gone.json](examples/wizard-front/printer-send-filament-source-gone.json) |
+| `409` | The source `print_from` names holds no spool | `delivery.filament_source_empty`, `retryable` true | [printer-send-filament-source-empty.json](examples/wizard-front/printer-send-filament-source-empty.json) |
+| `409` | The source `print_from` names is in a kind of unit the start command cannot name, or is not the external spool and the connector lacks the ability to start from a chosen source | `delivery.filament_source_unnamable`, `retryable` false | [printer-send-filament-source-unnamable.json](examples/wizard-front/printer-send-filament-source-unnamable.json) |
 | `429` | The user's limit of sends (4), or for a repeat the user's limit of status requests (3) | `delivery.rate_limited`, with `Retry-After`, its sentence naming the wait | [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) (sends), [printer-rate-limited.json](examples/wizard-front/printer-rate-limited.json) (a repeat) |
 
 The order, whole: the front server's `400`, `404`, `409` and `410` (step 1); then the
 repeat, `202` (step 3), or `429` past the status requests' limit; then the user's limit of
 sends, `429`; then the relay's `409` refusals in the order the table lists them, from
-`delivery.not_paired` to `delivery.job_in_flight` (step 4).
+`delivery.not_paired` to `delivery.filament_source_unnamable` (step 4). The last four are
+those of the plate against the printer
+([The send names its filament source](#the-send-names-its-filament-source-and-is-refused-for-the-nozzle)).
 
 "The printer is printing" and "has a paused print" are the printer's own report, as the
 connector last brought it, not the printer object's `state`: while a delivery job of the group
@@ -1688,6 +1693,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.unpair_while_printing` | `409` | unpair | true | The sentence under the link, which stays off; asks `GET /api/printer` |
 | `delivery.not_paired`, `delivery.connector_never_reported`, `delivery.connector_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused` | `409` | send | as listed above | The sentence in place of Send; never sent again by itself; asks `GET /api/printer` at once |
 | `delivery.job_in_flight` | `409` | send | true | To a send it had sent before: asks `GET /api/printer/mine` and follows `live` when it uses the same slice job. Otherwise as the row above |
+| `delivery.nozzle_mismatch`, `delivery.filament_source_gone`, `delivery.filament_source_empty`, `delivery.filament_source_unnamable` | `409` | send | as listed in [the send's refusals for the plate](#the-send-names-its-filament-source-and-is-refused-for-the-nozzle) | As the row of `delivery.not_paired` |
 | `delivery.start_being_sent`, `delivery.cancel_too_late` | `409` | cancel | false | The sentence on the print card; Cancel sending goes; goes on following |
 | `delivery.already_finished` | `409` | cancel, stop-following, print stop | false | Asks the delivery job's report and shows how it ended |
 | `delivery.still_reporting`, `delivery.start_not_shown_yet` | `409` | stop-following | false | Stopping is refused; asks the delivery job's report and shows its figures |
@@ -1753,28 +1759,20 @@ after which the relay gives a print up starts again at a restart.
 | Which stages of the printer to tick | `GET /api/printer`: `current.printer_stages_seen`; a delivery job's report: `printer_stages_seen` |
 | The printer's own words for the fault a print waits on, its code, and what to do at the printer | `GET /api/printer`: `current.printer_fault`, `current.at_the_printer`; a delivery job's report: `printer_fault`, `at_the_printer` |
 
-### To be built: printer delivery after the first prints
+### The nozzle, the filament sources and the plate
 
-Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each part names
-the pull request of
-[the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests)
-that builds it; that pull request moves its text into the body above and its examples under
-[examples/wizard-front/](examples/wizard-front/README.md). Until then the body above holds,
-and no component's test reads these examples, which are under
-[examples/to-be-built/wizard-front/](examples/to-be-built/README.md).
-
-#### The printer object: the nozzle, the filament sources and the verdict on a plate
-
-Three fields join [the printer object](#the-printer-object), each always present, as every
+Three fields of [the printer object](#the-printer-object), each always present, as every
 field of it is. A **filament source** is a place the printer can draw filament from: the
-external spool, or one slot of a unit of the AMS.
+external spool, or one slot of a unit of the AMS. What the relay reads of the printer's
+report to fill them is believed, not yet seen from the H2S
+([printer delivery's details](../delivery/README-details.md)); a form it does not know gives
+`null`, never a failure.
 
-| Field | Type | Meaning | Built in |
-|---|---|---|---|
-| `nozzle` | object or null | `{"diameter_mm": <number or null>, "flow": "standard", "high_flow" or null}`: the nozzle as the printer reports it, the diameter in millimetres rounded to 0.01, each part `null` when the printer does not report it. `null` when the printer reported no nozzle, or the connector lacks the ability to pass on the printer's report | PR-13 |
-| `filament_sources` | list or null | Each filament source the printer reports, in the order the printer numbers them, the external spool first; each the object below. `null` when the printer reported none, or the connector lacks the ability to pass on the printer's report | PR-13 |
-| `for_plate` | object or null | The relay's verdict on sending one sliced plate to this printer, below; only with `GET /api/printer?slice=<id>`, and `null` in every other answer that carries the printer object | PR-13 (`send_allowed`, `refusal`), PR-14 (`print_from`, `warnings`) |
+| Field | Type | Meaning |
+|---|---|---|
+| `nozzle` | object or null | `{"diameter_mm": <number or null>, "flow": "standard", "high_flow" or null}`: the nozzle as the printer reports it, the diameter in millimetres rounded to 0.01, each part `null` when the printer does not report it. `null` when the printer reported no nozzle, the connector is not online, or the connector lacks the ability to pass on the printer's report |
+| `filament_sources` | list or null | Each filament source the printer reports, in the order the printer numbers them, the external spool first; each the object below. `null` when the printer reported none, the connector is not online, or the connector lacks the ability to pass on the printer's report |
+| `for_plate` | object or null | The relay's verdict on sending one sliced plate to this printer, below; only with `GET /api/printer?slice=<id>`, and `null` in every other answer that carries the printer object |
 
 **A filament source.**
 
@@ -1805,36 +1803,30 @@ page shows each as its characters and never as markup, and a colour not of the f
 
 The rules are the relay's alone; the page shows them and decides nothing.
 
-**`connector.outdated`** (PR-3) is `true` when the relay lists an ability the connector did
+**`connector.outdated`** is `true` when the relay lists an ability the connector did
 not list in its last request, and `false` when it listed them all; `version` decides
 nothing. A connector that lists no ability, as a connector of the previous version does, is
 outdated by this rule whatever its version, `"unknown"` included.
 
-Examples: [printer-free-with-sources.json](examples/to-be-built/wizard-front/printer-free-with-sources.json)
+Examples: [printer-free-with-sources.json](examples/wizard-front/printer-free-with-sources.json)
 (free, with a nozzle and the external spool and an AMS of four slots, one empty),
-[printer-free-for-plate.json](examples/to-be-built/wizard-front/printer-free-for-plate.json)
+[printer-free-for-plate.json](examples/wizard-front/printer-free-for-plate.json)
 (the same, asked with a sliced plate: a slot preselected and a warning on another), and
-[printer-free-for-plate-nozzle-refused.json](examples/to-be-built/wizard-front/printer-free-for-plate-nozzle-refused.json)
+[printer-free-for-plate-nozzle-refused.json](examples/wizard-front/printer-free-for-plate-nozzle-refused.json)
 (the printer reports a standard nozzle and the plate was sliced for a high-flow one).
-Each shows the printer object as PR-14 gives it, with a connector able to start from a
-chosen source. PR-13 moves a copy of each over the as-built examples and leaves these in
-place: in its copies `for_plate.print_from` is `null`, `warnings` is `[]`, and, since no
-connector can start from a chosen source before PR-14, every source but the external spool
-has `choosable` false with the reason "The printer connector cannot start a print from this
-unit.". PR-14 moves these over its copies as shown here and deletes them.
 
-#### `GET /api/printer?slice=<id>` — the printer's status, for a plate
+#### The printer's status for a plate: `GET /api/printer` with `slice`
 
-Built in PR-13. The page's Send step, with a sliced plate, asks `GET /api/printer` with the
+The page's Send step, with a sliced plate, asks `GET /api/printer` with the
 query parameter `slice`, the slice job's id. The front server finds the slice job's sliced
 file among the signed-in user's in the current group, as a send does (step 1 of the send),
 and hands the relay what the plate needs, from the sliced file's summary
-([the sliced file](sliced-file.md#to-be-built-printer-delivery-after-the-first-prints)). The
+([the sliced file](sliced-file.md#summary)). The
 answer is `{"printer": <the printer object>}` with `for_plate` the relay's verdict. Without
 `slice`, or with a slice job not found, not the user's, not of the current group, not
 finished or past its keeping, the answer is as without it, `for_plate` `null`: never a
 refusal of the status. A sliced file whose summary says nothing of what the plate needs (one
-sliced before PR-13) gets a verdict that allows the send and preselects nothing. The request
+sliced before the summary carried it) gets a verdict that allows the send and preselects nothing. The request
 is counted as any status request (120 a minute with `GET /api/printer/mine`) and is answered
 `429` as `GET /api/printer` is.
 
@@ -1846,61 +1838,38 @@ older form, which stays valid). `print_from` left out is the external spool, whi
 page of the previous version sends. `print_from` is exactly `{"kind": "external"}`, or
 exactly the keys `kind` (`"ams"`), `unit` and `slot`, each of `unit` and `slot` a JSON
 integer that is not a boolean; any other key, type or value of `kind`, and `null`, is `400`
-`front.bad_request` and never reaches the relay (PR-14), so the relay stores only a place of
+`front.bad_request` and never reaches the relay, so the relay stores only a place of
 one of those two forms. A connector that
 lacks the ability to start from a chosen source is not given `print_from`, and prints from
 the external spool; a send to it naming any other source is refused
 `delivery.filament_source_unnamable` (the `choosable` row above), so the Send step never
 says one source while the printer draws from another.
 
-Four new `409` refusals, checked after the present ones, in this order, after
-`delivery.job_in_flight`:
-
-| Status | When | Body | Example | Built in |
-|---|---|---|---|---|
-| `409` | The printer reports a nozzle whose diameter or flow differs from the one the plate was sliced for, the sentence naming both | `delivery.nozzle_mismatch`, `retryable` false | [`printer-send-nozzle-mismatch.json`](examples/to-be-built/wizard-front/printer-send-nozzle-mismatch.json) | PR-13 |
-| `409` | The printer no longer reports the source `print_from` names | `delivery.filament_source_gone`, `retryable` false | [`printer-send-filament-source-gone.json`](examples/to-be-built/wizard-front/printer-send-filament-source-gone.json) | PR-14 |
-| `409` | The source `print_from` names holds no spool | `delivery.filament_source_empty`, `retryable` true | [`printer-send-filament-source-empty.json`](examples/to-be-built/wizard-front/printer-send-filament-source-empty.json) | PR-14 |
-| `409` | The source `print_from` names is in a kind of unit the start command cannot name, or is not the external spool and the connector lacks the ability to start from a chosen source | `delivery.filament_source_unnamable`, `retryable` false | [`printer-send-filament-source-unnamable.json`](examples/to-be-built/wizard-front/printer-send-filament-source-unnamable.json) | PR-14 |
+Four `409` refusals of [the send's table](#post-apiprinterdeliveries--send) are of the plate
+against the printer, checked last, in this order, after `delivery.job_in_flight`:
+`delivery.nozzle_mismatch`, `delivery.filament_source_gone`, `delivery.filament_source_empty`
+and `delivery.filament_source_unnamable`.
 
 A send whose source carries a warning is accepted: a warning never refuses. On each of the
 four the page does as on the send's other refusals: the sentence in place of Send, never sent
 again by itself, and `GET /api/printer` asked at once.
 
-#### Two failures of a delivery job
+#### A failure of a delivery job at the start
 
-| Code | In | Example | Built in |
-|---|---|---|---|
-| `delivery.filament_source_empty_at_start` | A final `failed` report, at the stage `starting`: when the printer connector was about to start the print, the chosen slot held no spool, so it started nothing and removed the file it had sent. `retryable` true | [`printer-delivery-filament-source-empty-at-start.json`](examples/to-be-built/wizard-front/printer-delivery-filament-source-empty-at-start.json) | PR-14 |
+| Code | In | Example |
+|---|---|---|
+| `delivery.filament_source_empty_at_start` | A final `failed` report, at the stage `starting`: when the printer connector was about to start the print, the chosen slot held no spool, so it started nothing and removed the file it had sent. `retryable` true | [`printer-delivery-filament-source-empty-at-start.json`](examples/wizard-front/printer-delivery-filament-source-empty-at-start.json) |
 
 The page shows it as it shows any other `delivery.*` failure in a report.
 
-#### What the wizard needs, its new rows
+#### What the wizard needs of them
 
-| The wizard needs | Request and field | Built in |
-|---|---|---|
-| The filament sources under "Print from", each with its material, colour, name and whether it can be chosen | `GET /api/printer?slice=<id>`: `filament_sources` | PR-14 |
-| The source preselected, and the warnings to show | `GET /api/printer?slice=<id>`: `for_plate.print_from`, `for_plate.warnings` | PR-14 |
-| Whether the nozzle allows Send, and the sentence when it does not | `GET /api/printer?slice=<id>`: `for_plate.send_allowed`, `for_plate.refusal` | PR-13 |
-| The connector lacking an ability the relay has | `GET /api/printer`: `connector.outdated` | PR-3 |
-
-#### The examples' keys
-
-`python3 contracts/scripts/check_to_be_built.py` holds each example of this section that
-carries the printer object or a delivery job's progress report to exactly the keys its row
-lists, at its top and at each key path whose keys the row lists, no more and no fewer. The
-error reports are held by that script to the error report's fields. Each example holds the
-fields of the pull request its row in
-[the examples' list](examples/to-be-built/README.md) names, and of the earlier ones, and no
-field of a later one; a pull request whose tests hold the as-built examples adds its own
-fields to them as it builds.
-
-| Example | Keys |
+| The wizard needs | Request and field |
 |---|---|
-| `wizard-front/printer-free-with-sources.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers` |
-| `wizard-front/printer-free-for-plate.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.for_plate.print_from`, `printer.for_plate.send_allowed`, `printer.for_plate.refusal`, `printer.for_plate.warnings`, `printer.for_plate.warnings[].place`, `printer.for_plate.warnings[].message`, `printer.last_print.sender`, `printer.last_print.description`, `printer.last_print.delivery`, `printer.last_print.sent_at`, `printer.last_print.ended_at`, `printer.last_print.ended`, `printer.last_print.stopped_by`, `printer.last_print.error`, `printer.last_print.printer_fault`, `printer.last_print.layer`, `printer.last_print.total_layers` |
-| `wizard-front/printer-free-for-plate-nozzle-refused.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.nozzle.diameter_mm`, `printer.nozzle.flow`, `printer.filament_sources[].place`, `printer.filament_sources[].material`, `printer.filament_sources[].colour`, `printer.filament_sources[].name`, `printer.filament_sources[].identified`, `printer.filament_sources[].loaded`, `printer.filament_sources[].empty`, `printer.filament_sources[].choosable`, `printer.filament_sources[].reason`, `printer.for_plate.print_from`, `printer.for_plate.send_allowed`, `printer.for_plate.refusal`, `printer.for_plate.warnings` |
-| `wizard-front/printer-delivery-filament-source-empty-at-start.json` | `progress`, `progress.job`, `progress.state`, `progress.stage`, `progress.stage_label`, `progress.elapsed_s`, `progress.sequence`, `progress.file`, `progress.printer_fault`, `progress.error`, `progress.sliced_file_kept` |
+| The filament sources under "Print from", each with its material, colour, name and whether it can be chosen | `GET /api/printer?slice=<id>`: `filament_sources` |
+| The source preselected, and the warnings to show | `GET /api/printer?slice=<id>`: `for_plate.print_from`, `for_plate.warnings` |
+| Whether the nozzle allows Send, and the sentence when it does not | `GET /api/printer?slice=<id>`: `for_plate.send_allowed`, `for_plate.refusal` |
+| The connector lacking an ability the relay has | `GET /api/printer`: `connector.outdated` |
 
 ## The printer connector's file and its code
 

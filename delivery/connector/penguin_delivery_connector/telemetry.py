@@ -110,6 +110,7 @@ EVENTS = {
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
     'print_stop_sent': ('info', False, ('print_stop', 'watch', 'delivery', 'published')),
     'print_stop_held': ('info', False, ('print_stop', 'why', 'delivery')),
+    'file_removed': ('info', False, ('delivery', 'outcome', 'detail')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }

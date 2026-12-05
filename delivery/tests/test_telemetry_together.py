@@ -168,7 +168,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
         'printer_connecting', 'printer_connect_failed', 'printer_connecting',
         'printer_connected', 'printer_connection_lost', 'printer_connecting',
         'printer_connected', 'printer_reconnected', 'job_received', 'fetch_done', 'error',
-        'job_ended']
+        'job_ended', 'file_removed']             # what the broken upload may have left
     # What the relay saw of the same connector, under the same id.
     relay_saw = [event for component, event, _fields in lines if component == 'relay'
                  and event in ('token_collected', 'send', 'delivery_ended')]

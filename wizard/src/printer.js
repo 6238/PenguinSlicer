@@ -29,8 +29,14 @@ export function pollSecondsOf(content) {
   return seconds > 0 ? seconds : PRINTER_POLL_S;
 }
 
-export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S }) {
+// The plate's verdict (PR-13): on the Send step with a sliced plate, `plateSlice()` names its slice
+// job, and the status is asked as GET /api/printer?slice=<id>, so that the printer object carries
+// `for_plate`; the answer keeps the slice it was asked with (`slice`, left out without one), so that a
+// verdict is only ever read for the plate it was given for (sending.js). A change of that slice
+// asks at once; leaving the step asks nothing more than the regular asking.
+export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S, plateSlice = () => null }) {
   let started = false;
+  let askedSlice = null;     // the slice the last ask was made with
   let asking = false;
   let again = false;
   let timer = null;
@@ -47,10 +53,10 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
   // printer paired, kept from answer to answer until the group changes, so that a print that
   // ended before it is never shown as the new pairing's (printing.js, printer-model.js's
   // detailsOf). Left out while the page has seen none.
-  const shown = (printer, answeredAt) => {
+  const shown = (printer, answeredAt, slice = null) => {
     const before = store.get().printerStatus;
     const unpairedAt = printer && printer.state === 'no_printer' ? answeredAt : (before && before.unpairedAt) ?? null;
-    return { offered: true, printer, answeredAt, ...(unpairedAt !== null ? { unpairedAt } : {}) };
+    return { offered: true, printer, answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
 
   // the moment the asking every PAIRED_POLL_S ends, while it goes on
@@ -77,8 +83,10 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
     waitingThis = waitingNext;
     waitingNext = [];
     const askedFor = store.get().group;
+    const slice = plateSlice() || null;
+    askedSlice = slice;
     controller = new AbortController();
-    const answer = await api.get(PATH, { signal: controller.signal });
+    const answer = await api.get(slice ? `${PATH}?slice=${encodeURIComponent(slice)}` : PATH, { signal: controller.signal });
     asking = false;
     controller = null;
     // an ask stopped, or answered for a group no longer current, answers none of its waiters:
@@ -96,14 +104,19 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S 
       }
       const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
       if (printer && printer.state !== 'not_heard_from') quickUntil = null;
-      store.set({ printerStatus: shown(printer, answeredAt) });
+      store.set({ printerStatus: shown(printer, answeredAt, slice) });
       tell(waitingThis.splice(0));
     } else unanswered();
     if (again || waitingNext.length) ask(); else schedule();
   }
 
   store.subscribe((state) => {
-    if (state.group === group) return;
+    if (state.group === group) {
+      // the Send step shows a sliced plate the last ask was not made for: asked at once
+      const want = started && offered ? plateSlice() : null;
+      if (want && want !== askedSlice) ask();
+      return;
+    }
     group = state.group;
     quickUntil = null;
     if (!started || !offered) return;

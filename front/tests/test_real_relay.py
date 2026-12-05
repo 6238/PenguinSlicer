@@ -236,6 +236,36 @@ def test_a_walk_from_pairing_to_a_finished_print_through_the_front_server(
     assert [line["event"] for line in log.events("sliced_file_served")] == ["sliced_file_served"]
 
 
+def test_the_status_asked_with_a_slice_carries_the_real_relays_verdict_on_that_plate(
+        client, connector, bucket):
+    """The front server finds the plate's needs and hands them to the real relay as its
+    `PlateNeeds`; the relay's verdict reaches the page. The connector sends no printer's
+    report, so nothing of the nozzle is checked and the send is allowed."""
+    paired(client, connector)
+    stored(bucket)
+    plain = page(client, "GET", "/api/printer").get_json()["printer"]
+    assert plain["for_plate"] is None
+    asked = page(client, "GET", f"/api/printer?slice={JOB}").get_json()["printer"]
+    assert asked["for_plate"]["send_allowed"] is True
+    assert asked["for_plate"]["refusal"] is None
+    assert asked["nozzle"] is None and asked["filament_sources"] is None
+
+
+def test_a_send_naming_the_external_spool_reaches_the_real_relay_with_the_plates_needs(
+        client, connector, bucket):
+    paired(client, connector)
+    stored(bucket)
+    sent = page(client, "POST", "/api/printer/deliveries",
+                json={"slice": JOB, "print_from": {"kind": "external"}})
+    assert sent.status_code == 202, sent.get_json()
+    delivery = sent.get_json()["delivery"]
+    record = json.loads(bucket.get(f"printer/deliveries/{GROUP}/{delivery['id']}.json")[0])
+    assert record["print_from"] == {"kind": "external"}
+    assert record["needs"] == {"material": SUMMARY["material"],
+                               "nozzle_diameter_mm": SUMMARY["nozzle_diameter_mm"],
+                               "nozzle_flow": SUMMARY["nozzle_flow"]}
+
+
 def test_a_user_of_another_group_cannot_take_a_paired_connector_by_its_id(
         app, client, connector, clock):
     """A connector id belongs to one group (delivery/README-details.md), through the front

@@ -19,8 +19,10 @@ class StandInPrinter:
     def __init__(self, on_change=None):
         self._lock = threading.Lock()
         self._on_change = on_change
-        self.received = {}                  # remote name -> bytes
+        self.received = {}                  # remote name -> bytes, while on the printer
+        self.uploads = []                   # (remote name, bytes) of every upload, kept
         self.started = []
+        self.started_from = []              # the source each start named, None for none
         self.deleted = []
         #: The stop messages it was sent, and whether it obeys the next.
         self.stops = 0
@@ -53,6 +55,7 @@ class StandInPrinter:
             data = fh.read()
         with self._lock:
             self.received[remote_name] = data
+            self.uploads.append((remote_name, data))
         if progress is not None:
             progress(len(data), len(data))
         self._change(f'received {remote_name} ({len(data)} bytes)')
@@ -68,11 +71,13 @@ class StandInPrinter:
             return 'removed', '250 Deleted.'
         return 'not_on_printer', '550 No such file.'
 
-    def start(self, remote_name):
+    def start(self, remote_name, source=None):
+        """PrinterLink.start: `source` is the job's `print_from`, left out for none."""
         with self._lock:
             if remote_name not in self.received:
                 return False
             self.started.append(remote_name)
+            self.started_from.append(source)
             self._snapshot = dict(self._idle(), state='running', file=_stem(remote_name),
                                   job_name=_stem(remote_name), percent=0, remaining_min=1,
                                   layers=1, stage_code=0, stage='printing',

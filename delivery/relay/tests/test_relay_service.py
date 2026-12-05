@@ -3,6 +3,7 @@ alone, on a fake store, fake sliced files, a fake clock and a list as its log. E
 answer is held to the page's example file for it (contracts/examples/wizard-front/), and
 each record written to the relay-caller's example records."""
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -10,16 +11,16 @@ import re
 import pytest
 from werkzeug.http import parse_options_header
 
-from penguin_delivery_relay import (Answer, Asker, FolderStore, Relay, RelaySettings,
-                                    SecretKeys, SliceUse, StoreUnavailable, Subscription,
-                                    UnknownDelivery)
+from penguin_delivery_relay import (Answer, Asker, FolderStore, PlateNeeds, Relay,
+                                    RelaySettings, SecretKeys, SliceUse, StoreUnavailable,
+                                    Subscription, UnknownDelivery)
 from penguin_delivery_relay import errors
 from penguin_delivery_relay import records as rec
 from penguin_delivery_relay.testing import store_tests
 
 from service_fakes import (ALEX, ALEX_ELSEWHERE, CODE, CONNECTOR, EXAMPLES, EXAMPLES_CONNECTOR, GROUP, IDLE, KEY, OLD_KEY,
                            OTHER_CONNECTOR, OTHER_GROUP, SAM, Bench, Clock, MemoryStore,
-                           SlicedFiles, example, running, same_shape, sliced_file)
+                           SlicedFiles, example, reported, running, same_shape, sliced_file)
 from records_before_the_rename import OLD_DELIVERY_RECORD, OLD_PAIRED_RECORD_WAITING
 from secret_guard import NOT_THE_CONNECTORS_WORDS
 
@@ -549,6 +550,122 @@ def test_a_busy_printer_is_refused_as_the_example(bench):
     assert answer.status == 409
     same_shape(answer.body, example('wizard-front/printer-send-refused-busy.json'))
     assert answer.body['code'] == 'delivery.printer_busy'
+
+
+# -- the nozzle and the filament sources (PR-13) -----------------------------------------
+
+#: A plate sliced for the H2S's stock 0.6 mm high-flow nozzle.
+HIGH_0_6 = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow')
+EMPTY = 'This slot is empty.'
+
+
+def with_nozzle(diameter=0.6, kind='HS01', **more):
+    """The idle snapshot of a connector that passes on the printer's report, the report
+    holding a nozzle (plain fields), the external spool and an AMS of two slots."""
+    snapshot = reported(IDLE)
+    report = dict(snapshot['printer_report'], **more)
+    if diameter is not None or kind is not None:
+        report.update(nozzle_diameter=diameter, nozzle_type=kind)
+    report.setdefault('vt_tray', {'id': '254', 'tray_type': 'PETG', 'tray_color': '000000FF'})
+    report.setdefault('ams', {'tray_now': '254', 'tray_exist_bits': '3', 'ams': [
+        {'id': '0', 'tray': [{'id': '0', 'tray_type': 'PETG'}, {'id': '1'}]}]})
+    return dict(snapshot, printer_report=report)
+
+
+def needing(needs, **more):
+    return dataclasses.replace(sliced_file(**more), needs=needs)
+
+
+def test_the_status_holds_the_nozzle_and_the_filament_sources(bench):
+    bench.paired()
+    bench.sync(with_nozzle())
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert printer['nozzle'] == {'diameter_mm': 0.6, 'flow': 'standard'}
+    assert printer['for_plate'] is None
+    assert [(s['place'], s['material'], s['loaded'], s['empty'], s['choosable'], s['reason'])
+            for s in printer['filament_sources']] == [
+        ({'kind': 'external'}, 'PETG', True, False, True, None),
+        ({'kind': 'ams', 'unit': 0, 'slot': 0}, 'PETG', False, False, True, None),
+        ({'kind': 'ams', 'unit': 0, 'slot': 1}, None, False, True, False, EMPTY)]
+
+
+def test_a_connector_that_passes_on_no_report_gives_no_nozzle_and_no_sources(bench):
+    bench.reports = False
+    bench.agent = dict(bench.agent, **{'X-PenguinSlicer-Abilities': 'print_stop'})
+    bench.paired()
+    bench.sync(IDLE)                  # its snapshot, without the printer's report
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert printer['state'] == 'free'
+    assert (printer['nozzle'], printer['filament_sources']) == (None, None)
+
+
+def test_every_printer_object_holds_the_three_fields(bench):
+    for printer in (bench.relay.printer(ALEX).body['printer'],
+                    bench.relay.printer(ALEX, plate=HIGH_0_6).body['printer']):
+        assert {'nozzle', 'filament_sources', 'for_plate'} <= set(printer)
+        assert printer['nozzle'] is None and printer['filament_sources'] is None
+
+
+def test_a_send_for_another_nozzle_is_refused_and_the_status_said_so(bench):
+    bench.paired()
+    bench.sync(with_nozzle(0.6, 'HS01'))
+    verdict = bench.relay.printer(ALEX, plate=HIGH_0_6).body['printer']['for_plate']
+    sliced = needing(HIGH_0_6)
+    bench.files.add(sliced)
+    answer = bench.relay.send(ALEX, sliced)
+    assert (answer.status, answer.body['code']) == (409, 'delivery.nozzle_mismatch')
+    assert answer.body['message'] == ('This plate was sliced for a 0.6 mm high-flow nozzle; '
+                                      'the printer reports a 0.6 mm standard nozzle.')
+    # The external spool, PETG as the plate and loaded, is preselected; neither it nor the
+    # AMS slot of PETG was identified by its tag, so each choosable source is warned of.
+    unread = ('The printer has not identified this spool; the plate was sliced for PETG.')
+    assert verdict == {'print_from': {'kind': 'external'}, 'send_allowed': False,
+                       'refusal': answer.body,
+                       'warnings': [{'place': {'kind': 'external'}, 'message': unread},
+                                    {'place': {'kind': 'ams', 'unit': 0, 'slot': 0},
+                                     'message': unread}]}
+    assert bench.log.events('send')[-1]['status'] == 409
+    assert not bench.store.list(rec.deliveries_prefix(GROUP))
+
+
+def test_a_send_for_another_diameter_is_refused(bench):
+    bench.paired()
+    bench.sync(with_nozzle(0.4, 'HH01'))
+    sliced = needing(HIGH_0_6)
+    bench.files.add(sliced)
+    assert bench.relay.send(ALEX, sliced).body['code'] == 'delivery.nozzle_mismatch'
+
+
+@pytest.mark.parametrize('snapshot, needs', [
+    (with_nozzle(0.6, 'hardened_steel'), HIGH_0_6),       # the printer reports no flow
+    (with_nozzle(None, None), HIGH_0_6),                   # nor any nozzle
+    (with_nozzle(0.4, 'HS01'), None),                      # sliced before the deploy
+    (with_nozzle(0.6, 'HH01'), HIGH_0_6),                  # the same nozzle
+])
+def test_a_send_is_not_refused_for_what_either_side_does_not_say(bench, snapshot, needs):
+    bench.paired()
+    bench.sync(snapshot)
+    verdict = bench.relay.printer(ALEX, plate=needs or PlateNeeds(None, None, None)) \
+        .body['printer']['for_plate']
+    assert (verdict['send_allowed'], verdict['refusal']) == (True, None)
+    sliced = needing(needs)
+    bench.files.add(sliced)
+    assert bench.relay.send(ALEX, sliced).status == 202
+
+
+def test_the_nozzle_is_checked_after_a_delivery_job_in_flight(bench):
+    bench.paired()
+    bench.sync(with_nozzle(0.6, 'HS01'))
+    bench.send()
+    sliced = needing(HIGH_0_6, slice_id='6f3c9d20')
+    bench.files.add(sliced)
+    assert bench.relay.send(ALEX, sliced).body['code'] == 'delivery.job_in_flight'
+
+
+def test_a_verdict_is_given_whatever_the_printers_state(bench):
+    verdict = bench.relay.printer(ALEX, plate=HIGH_0_6).body['printer']['for_plate']
+    assert verdict == {'print_from': None, 'send_allowed': True, 'refusal': None,
+                       'warnings': []}
 
 
 def test_a_printer_whose_last_print_finished_or_failed_takes_a_send(bench):

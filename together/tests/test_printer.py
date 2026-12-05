@@ -5,8 +5,8 @@ start command on ports the system chooses with fresh folders. The test drives th
 server over HTTP as the wizard would (`joined/page.py`) and the connector by its commands
 (`joined/printer.py`).
 
-One test: the connector's story of a print, from its start to its stop, read from the front
-server's log folder with no secret in it. Every rule of the relay and the connector it passes
+One test: the connector's story of a print, from its start to its stop and the printed file's
+removal from the printer, read from the front server's log folder with no secret in it. Every rule of the relay and the connector it passes
 through is held by printer delivery's own suite on its fake clock; what only real processes
 show is that the real connector's telemetry reaches the real front server's log folder through
 the real relay, and that no secret of any of them is written there.
@@ -20,9 +20,10 @@ import re
 
 from joined.plates import clamp_plate
 
-#: The connector's reports of one delivery job, in the order it notes them.
+#: The connector's reports of one delivery job, in the order it notes them: the last, the
+#: printed file removed from the printer once the relay named it after the print's end.
 STORY = ("job_received", "fetch_done", "upload_done", "gate_answered", "start_sent",
-         "first_status_after_start", "job_ended")
+         "first_status_after_start", "job_ended", "file_removed")
 
 
 def paired(page, front, connector):
@@ -97,7 +98,13 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
     assert status == 202, body
     delivery = body["delivery"]
     page.delivery_stream(delivery["id"]).wait_closed()
-    token = re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
+    # The relay names the ended print's file and the real connector removes it over the
+    # simulated printer's file port: only real processes show the name the connector wrote
+    # travelling back to it through the relay and the real printer library's delete.
+    removed = simulated_printer.wait_for(rf"removed \S+-{delivery['id']}\.gcode\.3mf",
+                                         "the printed file removed from the printer")
+    assert "refused" not in removed.text and "not on the printer" not in removed.text
+    token =re.search(r'token = "([^"]+)"', connector.config_text()).group(1)
     connector_id = connector_id_of(connector)
     download = download_of(front_server, delivery["id"])
     lines = gathered_after_stop(front_server, connector)
@@ -123,6 +130,7 @@ def test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret(
     assert by_event["fetch_done"]["bytes"] == by_event["upload_done"]["bytes"] > 0
     assert by_event["gate_answered"]["outcome"] == "start"
     assert by_event["job_ended"]["ok"] is True
+    assert by_event["file_removed"]["outcome"] == "removed"
     # One connector's story from the log alone: every line naming it, relay's and connector's.
     story = [line["event"] for line in lines if line.get("connector") == connector_id]
     for event in ("token_collected", "send", "delivery_ended", "connector_stopping"):

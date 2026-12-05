@@ -1,0 +1,9 @@
+{
+  "source": "invented",
+  "base": "whole_print",
+  "remove": "refuse_while_printing",
+  "description": "The whole print by a printer whose file port refuses to remove any file while a print is going or waiting (450, file busy), and removes it once the print has ended. BELIEVED otherwise: the spec's table believes, from nothing, that the printer lets a file be removed just after its print; this is the other case, for a removal the printer connector tries again.",
+  "believed": [
+    "the printer refuses a removal while it prints with a reply of the 450 family, and takes it once the print has ended"
+  ]
+}

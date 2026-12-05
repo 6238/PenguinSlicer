@@ -28,8 +28,8 @@ from datetime import datetime, timezone
 
 from flask import Flask, Response, jsonify, request
 
-from penguin_delivery_relay import (Asker, FolderStore, Relay, RelaySettings, SecretKeys,
-                                    SlicedFile, SlicedFileGone, StoreUnavailable,
+from penguin_delivery_relay import (Asker, FolderStore, PlateNeeds, Relay, RelaySettings,
+                                    SecretKeys, SlicedFile, SlicedFileGone, StoreUnavailable,
                                     UnknownDelivery)
 
 #: The one user, of the one group, every request is signed in as.
@@ -115,11 +115,15 @@ class OneSlicedFile:
         self.size_bytes = len(data)
         self.sha256 = hashlib.sha256(data).hexdigest()
 
+    #: What the sample plate needs: the summary a slice of the default profiles writes
+    #: (contracts/sliced-file.md, "Summary").
+    needs = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow')
+
     def sliced_file(self):
         name = os.path.basename(self.path)
         return SlicedFile(slice=SLICE, user_key=USER.user_key, file=name,
                           size_bytes=self.size_bytes, sha256=self.sha256,
-                          description=f'1 instance of {name.split(".")[0]}')
+                          description=f'1 instance of {name.split(".")[0]}', needs=self.needs)
 
     def open(self, user_key, slice_id):
         if user_key != USER.user_key or slice_id != SLICE or not os.path.exists(self.path):
@@ -210,6 +214,8 @@ class StandInCaller:
 
         @page.get('/api/printer')
         def printer():
+            if request.args.get('slice') == SLICE:
+                return answer(relay.printer(USER, plate=self.sliced.needs))
             return answer(relay.printer(USER))
 
         @page.post('/api/printer/pairing')
@@ -230,7 +236,12 @@ class StandInCaller:
                 return jsonify(bad_request("the body's 'slice' is missing or not a string")), 400
             if slice_id != SLICE:
                 return jsonify(slice_unknown(slice_id)), 404
-            return answer(relay.send(USER, self.sliced.sliced_file()))
+            # The front server's own check of `print_from` is the front server's; here a
+            # place of either form passes and anything else is sent as none.
+            body = request.get_json(silent=True)
+            place = body.get('print_from') if isinstance(body, dict) else None
+            return answer(relay.send(USER, self.sliced.sliced_file(),
+                                     place if isinstance(place, dict) else None))
 
         @page.get('/api/printer/deliveries/<delivery>')
         def delivery(delivery):

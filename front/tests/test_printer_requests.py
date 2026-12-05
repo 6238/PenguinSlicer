@@ -27,7 +27,8 @@ REQUESTS = {
     "stop_print": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
 }
 #: What each call is given beside the asker.
-ARGUMENTS = {"pair": {"code": "b6mq dn77"}, "delivery": {"delivery_id": "j5b20e7c4"},
+ARGUMENTS = {"printer": {"plate": None}, "pair": {"code": "b6mq dn77"},
+             "delivery": {"delivery_id": "j5b20e7c4"},
              "cancel": {"delivery_id": "j5b20e7c4"},
              "stop_following": {"delivery_id": "j5b20e7c4"},
              "stop_print": {"print_id": "j5b20e7c4"}}

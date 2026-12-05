@@ -247,6 +247,25 @@ def test_the_gcode_states_are_the_ones_map_status_knows():
     assert {state.value for state in GcodeState} == set(pr.GCODE_STATE_MAP)
 
 
+def test_start_print_passes_use_ams_and_ams_mapping_through_and_sends_no_ams_mapping2():
+    """PROTECTS: PrinterLink.start's filament source (printer.start_fields) reaches the
+    printer as the start command's `use_ams` and `ams_mapping`, unchanged, and the library
+    adds no `ams_mapping2` of its own beside them."""
+    printer = make_printer()
+    sent = []
+    printer.mqtt_client._PrinterMQTTClient__publish_command = \
+        lambda payload: sent.append(payload) or True
+    for source in ({'kind': 'external'}, {'kind': 'ams', 'unit': 1, 'slot': 3},
+                   {'kind': 'ams', 'unit': 128, 'slot': 0}):
+        fields = pr.start_fields(source)
+        assert printer.start_print('part-j8f3a2c1.gcode.3mf', pr.PLATE_NUMBER,
+                                   flow_calibration=True, **fields) is True
+        command = sent[-1]['print']
+        assert (command['use_ams'], command['ams_mapping']) == \
+            (fields['use_ams'], fields['ams_mapping']), source
+        assert 'ams_mapping2' not in command
+
+
 def test_the_start_command_names_the_plate_file_and_the_ftp_url():
     """PROTECTS: start_print(name, 1, ...) sends project_file for Metadata/plate_1.gcode of
     our uploaded file, which is what makes the printer report it as subtask_name."""

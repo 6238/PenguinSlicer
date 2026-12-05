@@ -50,6 +50,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import config as config_module
+from penguin_delivery_connector import file_removal
 from penguin_delivery_connector import pairing
 from penguin_delivery_connector import print_sighting
 from penguin_delivery_connector import print_stop as print_stop_module
@@ -328,6 +329,7 @@ FAILED_STEP_WORDS = {
     'delivery.printer_busy_at_start': 'the printer was busy',
     'delivery.earlier_start_unsettled': 'the printer was busy',
     'delivery.filament_source_empty_at_start': 'the filament source was empty',
+    'delivery.filament_source_unnamable': 'the filament source cannot be used',
     'delivery.printer_unreachable_at_start': 'the printer did not answer',
     'delivery.printer_state_unrecognised_at_start': 'the printer did not start the print',
     'delivery.start_not_recorded': 'the printer did not start the print',
@@ -378,6 +380,12 @@ class RunLoop:
         self.print_stops = print_stop_module.Acted()
         #: The last (print stop, why) said held back, so each is said once.
         self._stop_held_said = None
+        #: The files the relay named to remove from the printer, and what became of each
+        #: (file_removal.py).
+        self.named_files = file_removal.Named()
+        #: The name each delivery job of this process wrote, or may have written, on the
+        #: printer, for its acknowledgement's `printer_file`; kept while the job runs.
+        self._printer_files = {}
         #: The commands as this computer takes them, for the lines that name one.
         self.commands = commands
         #: How often the pairing code is offered for a token: EXCHANGE_INTERVAL, six seconds,
@@ -878,10 +886,13 @@ class RunLoop:
         """The sync's answer, {job, holds, stopping, printer_messages, print_stop}. A relay
         client with only `sync` (a stand-in of the tests) is a relay that does not hold.
         To a relay that lists `print_stop`, the body names the print watched (`watching`)
-        and the print stop sent (`print_stops_sent`)."""
+        and the print stop sent (`print_stops_sent`); to one that lists `remove_files`, the
+        files named to remove that are gone from the printer (`removed`)."""
         if self._relay_can('print_stop'):
             snapshot = dict(snapshot, watching=self.sighting.watching(),
                             print_stops_sent=self.print_stops.sent_ids())
+        if self._relay_can('remove_files'):
+            snapshot = dict(snapshot, removed=self.named_files.removed())
         answer = getattr(self.relay, 'sync_answer', None)
         if answer is None:
             return {'job': self.relay.sync(snapshot, progress), 'holds': False,
@@ -940,6 +951,7 @@ class RunLoop:
             self._tell('relay_stopping', f"PenguinSlicer is stopping (a new version of it is "
                        f"starting); syncing again in {wait:.0f}s", wait_s=round(wait, 1))
         self._on_print_stop(answer)
+        self.named_files.given(answer.get('remove') or [])
         job = answer.get('job')
         if job:
             self._maybe_start_job(job)
@@ -1024,7 +1036,8 @@ class RunLoop:
         with self._lock:
             entry = self.pending_acks.pop(job_id)
         self._ack(job_id, entry['ok'], entry['reason'], code=entry['code'],
-                  detail=entry['detail'], fields=entry.get('fields'), wait=entry['wait'])
+                  detail=entry['detail'], fields=entry.get('fields'), wait=entry['wait'],
+                  printer_file=entry.get('printer_file'))
         return True
 
     def tick(self):
@@ -1041,6 +1054,59 @@ class RunLoop:
         if self._send_due_ack():
             return
         self._sync()
+        self._remove_named_file()
+
+    # -- printed files removed from the printer (file_removal.py) -------------------------
+
+    def _start_note_name(self):
+        """The file the note of a start names, None when there is no note, or
+        file_removal.UNREADABLE_NOTE when it cannot be read."""
+        if self.hold is not None:
+            return (self.hold.remote_name if self.hold.remote_name is not None
+                    else file_removal.UNREADABLE_NOTE)
+        if self.start_record_path is None:
+            return None
+        note = start_record.load(self.start_record_path)
+        if isinstance(note, start_record.Damaged):
+            return file_removal.UNREADABLE_NOTE
+        return note['remote_name'] if note else None
+
+    def _remove_named_file(self):
+        """At most one file the relay named, removed now if the moment is free
+        (file_removal.may_remove); a name not of the connector's own form is refused and
+        said once. Nothing is removed that no sync answer named."""
+        name = self.named_files.next_name()
+        delete = getattr(self.printer, 'delete', None)
+        if name is None or delete is None:
+            return
+        delivery = printer_module.job_in_name(name) if isinstance(name, str) else None
+        if not file_removal.own_name(name):
+            self.named_files.refuse(name)
+            self._tell('file_removed', f"PenguinSlicer named {name!r:.200} to remove from the "
+                       "printer, which is not a name this connector writes; not removed",
+                       delivery=delivery, outcome=file_removal.REFUSED_NAME)
+            return
+        # Held from the check through the delete: a held sync's answer hands a job on from its
+        # own thread, and the job's upload shares the printer library's one file connection.
+        with self._hand_lock:
+            snapshot = self.printer.snapshot()
+            whole = (snapshot.get('whole') is not False
+                     and snapshot.get('state') != printer_module.UNREACHABLE)
+            if not file_removal.may_remove(name, snapshot, whole, self._fresh(snapshot),
+                                           self.hold, self.running_job_id,
+                                           self._start_note_name()):
+                return
+            outcome, answer = delete(name)
+        self.named_files.tried(name, outcome)
+        if outcome == printer_module.REMOVED:
+            text = f"removed {name} from the printer, as PenguinSlicer asked"
+        elif outcome == printer_module.NOT_ON_PRINTER:
+            text = f"{name} was not on the printer"
+        else:
+            text = (f"could not confirm that {name} was removed from the printer ({answer}); "
+                    "trying again later")
+        self._tell('file_removed', text, delivery=delivery, outcome=outcome,
+                   detail=self._one_line(answer))
 
     def preflight(self):
         """Refuse an address the connector must not talk to.
@@ -1125,7 +1191,7 @@ class RunLoop:
         self.executor.submit(self.handle_job, job)
 
     def _ack(self, job_id, ok, reason=None, *, code=None, detail=None, fields=None,
-             wait=None):
+             wait=None, printer_file=None):
         """Acknowledge, and remember the job only when the answer was definite.
 
         A False answer means the relay no longer holds the job (404), which the connector
@@ -1136,8 +1202,15 @@ class RunLoop:
         report without uploading a second time).
 
         `detail` is cut to MAX_DETAIL_CHARS here, where every acknowledgement is built;
-        `fields` are the figures the relay fills the failure's sentence with."""
+        `fields` are the figures the relay fills the failure's sentence with. `printer_file`,
+        the name the job wrote (or may have written) on the printer, goes to a relay that
+        lists `remove_files`, which names it back to remove once the job has ended; a job
+        that ended before its upload names none."""
         detail = _capped(detail)
+        if printer_file is None:
+            printer_file = self._printer_files.get(job_id)
+        extra = ({'printer_file': printer_file}
+                 if printer_file and self._relay_can('remove_files') else {})
         if job_id not in self._ended_reported:
             if len(self._ended_order) >= ACK_MEMORY:
                 self._ended_reported.discard(self._ended_order.popleft())
@@ -1153,7 +1226,7 @@ class RunLoop:
                 self._say(not_sent_line(code))
         try:
             held = self.relay.ack(job_id, ok, reason, code=code, detail=detail,
-                                  fields=fields)
+                                  fields=fields, **extra)
         except Unpaired:
             # Nobody is waiting for this answer any more: it is not queued.
             self._on_unpaired()
@@ -1164,7 +1237,7 @@ class RunLoop:
             with self._lock:
                 self.pending_acks[job_id] = {'ok': ok, 'reason': reason, 'code': code,
                                              'detail': detail, 'fields': fields,
-                                             'wait': wait,
+                                             'wait': wait, 'printer_file': printer_file,
                                              'due': self.clock() + jittered}
             self._tell('ack_failed', f"could not acknowledge {job_id}: {e}; will try again "
                        f"in {jittered:.0f}s", delivery=job_id, wait_s=round(jittered, 1),
@@ -1216,6 +1289,7 @@ class RunLoop:
                 if self.job_progress and self.job_progress.get('id') == job_id:
                     self.job_progress = None
             self.cancel_requested.discard(job_id)
+            self._printer_files.pop(job_id, None)
             if self.running_job_id == job_id:
                 self.running_job_id = None
 
@@ -1303,6 +1377,8 @@ class RunLoop:
             self._tell('start_already_granted', f"job {job_id}: the start was already "
                        "granted, so it is never started again from here; waiting for the "
                        "printer to report it", delivery=job_id)
+            # A start granted means the file was uploaded: its acknowledgement names it.
+            self._printer_files[job_id] = remote_name
             self._stage(job_id, 'starting')
             self._await_start(job_id, remote_name,
                               self._rebuilt_hold(job_id, remote_name,
@@ -1310,6 +1386,16 @@ class RunLoop:
             return
         if job.get('cancel'):
             self._end_cancelled(job_id)
+        # The filament source, as the relay chose it: left out is the external spool, and
+        # the start command as built. A place the start cannot name is refused here, before
+        # anything is fetched or uploaded.
+        source = job.get('print_from', printer_module.EXTERNAL)
+        try:
+            printer_module.start_fields(source)
+        except printer_module.Unnamable as e:
+            self._end(job_id, False, 'the printer connector cannot start a print from the '
+                      'chosen filament source', code='delivery.filament_source_unnamable',
+                      detail=f'{self._one_line(e)}; not uploaded')
 
         self._await_free_printer(job_id)                                 # 3
         dest = os.path.join(self.download_dir, remote_name)
@@ -1319,7 +1405,8 @@ class RunLoop:
         finally:
             self._discard(dest)
         self._gate(job_id, remote_name)                                  # 6
-        self._start(job_id, remote_name)                                 # 7
+        self._start(job_id, remote_name,                                 # 7
+                    job['print_from'] if 'print_from' in job else None)
 
     def _rebuilt_hold(self, job_id, remote_name, age_s):
         """A StartHold for a start this process did not send, `age_s` after the gate. When
@@ -1665,6 +1752,9 @@ class RunLoop:
     def _upload(self, job_id, dest, remote_name):
         self._tell('uploading', f"job {job_id}: uploading to the printer as {remote_name}",
                    delivery=job_id)
+        # From the first byte the file may be on the printer: every acknowledgement from
+        # here names it, so the relay can name it back to remove whatever became of it.
+        self._printer_files[job_id] = remote_name
 
         def progress(sent, total):
             self._stage(job_id, 'uploading', bytes_sent=sent, bytes_total=total)
@@ -1768,13 +1858,16 @@ class RunLoop:
             self._await_start(job_id, remote_name)
             return
 
-    def _start(self, job_id, remote_name):
+    def _start(self, job_id, remote_name, source=None):
         """Past the gate: one look, no wait, then the start command or none at all.
 
         Every wait came before the gate, where a cancel still ends the job. Here the
         printer's picture is read once: on a free printer the command goes; otherwise it
         does not, the file is removed, and the failure is acknowledged with a code that
-        says the print was not started -- which is true."""
+        says the print was not started -- which is true.
+
+        `source` is the job's `print_from` (None: the job named none, and the command is
+        sent as built). An AMS slot is looked for in the same picture (`_slot_empty`)."""
         snapshot = self.printer.snapshot()
         # Started already (by another connector with the same pairing, say): never again.
         if self._acknowledge_if_going(
@@ -1799,6 +1892,12 @@ class RunLoop:
                              + ('was sent' if hold.start_known else 'may have been sent')
                              + ' a start command and the printer has not shown what became '
                              'of it; not started')
+        if self._slot_empty(job_id, source, snapshot):
+            self._remove_from_printer(job_id, remote_name)
+            self._end(job_id, False, 'the chosen filament slot holds no spool',
+                      code='delivery.filament_source_empty_at_start',
+                      detail=f"AMS unit {source['unit']} slot {source['slot']} has no "
+                             "material in the printer's report; not started")
         self._stage(job_id, 'starting')
         # The last moment a stop can come in before the command: after it, never.
         self._check_stop()
@@ -1816,7 +1915,8 @@ class RunLoop:
         self._tell('starting', f"job {job_id}: starting the print", delivery=job_id)
         before_state = snapshot.get('state')
         try:
-            accepted = self.printer.start(remote_name)
+            accepted = (self.printer.start(remote_name) if source is None
+                        else self.printer.start(remote_name, source))
         except Exception as e:
             # The command may or may not have reached the printer: never send it twice.
             # The printer's own report decides.
@@ -1852,6 +1952,20 @@ class RunLoop:
         self._tell('start_accepted', f"job {job_id}: start accepted; waiting for the printer "
                    f"to report {remote_name}", delivery=job_id)
         self._await_start(job_id, remote_name, hold)
+
+    def _slot_empty(self, job_id, source, snapshot):
+        """The one look after the gate for a chosen AMS slot: True only when the merged
+        printer's report lists the slot's tray and it holds no material
+        (`printer.slot_look`). A slot not known starts the print, said in the note
+        `filament_source_not_seen`: the look fails open, and never stands between the
+        relay's tables and a send. The external spool is not looked for."""
+        if not isinstance(source, dict) or source.get('kind') != 'ams':
+            return False
+        look, why = printer_module.slot_look(snapshot.get('printer_report'), source)
+        if look == printer_module.SLOT_NOT_KNOWN:
+            self._note('filament_source_not_seen', delivery=job_id, why=why,
+                       unit=source['unit'], slot=source['slot'])
+        return look == printer_module.SLOT_EMPTY
 
     def _await_start(self, job_id, remote_name, hold=None):
         """Hold the printer and wait for the evidence of what became of the start command
@@ -2025,7 +2139,7 @@ class RunLoop:
             self._tell('already_going', note, delivery=job_id)
         if self.hold is not None and self.hold.job_id == job_id:
             self._drop_hold(self.hold)
-        self._ack(job_id, True)
+        self._ack(job_id, True, printer_file=remote_name)
         return True
 
     @classmethod

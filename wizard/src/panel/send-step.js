@@ -115,6 +115,47 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     return box;
   }
 
+  // "Print from" (PR-14): a radio group of the printer's filament sources, one line each: a colour
+  // swatch (only a #RRGGBB colour reaches its style), where it is, its material and name as text,
+  // "empty" for a slot with no spool, and the relay's reason for any other that cannot be chosen.
+  // Under it the warning of the source chosen. Drawn afresh only when the sources change; a choice
+  // only moves the check and the warning (setChoice), so that the radio under the pointer or the
+  // keyboard's focus is never replaced.
+  let fromGroup = null;         // {radios: Map key → input, warning: element}
+  function printFrom(sources) {
+    const doc = section.ownerDocument;
+    const box = el('fieldset', 'print-from');
+    box.append(el('legend', null, T.PRINT_FROM));
+    const radios = new Map();
+    for (const s of sources) {
+      const line = el('label', `source${s.choosable ? '' : ' off'}`);
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'print-from';
+      input.value = s.key;
+      input.disabled = !s.choosable;
+      input.addEventListener('change', () => { if (input.checked) sending.pick(s.key); });
+      radios.set(s.key, input);
+      const swatch = el('span', 'swatch');
+      if (s.colour) swatch.style.background = s.colour; else swatch.classList.add('none');
+      const text = el('span', 'what');
+      text.append(el('span', 'where', T.PLACE_OF(s.place)));
+      const said = s.empty ? T.EMPTY_SLOT : [s.material ?? T.NOT_REPORTED, s.name].filter(Boolean).join(' · ');
+      text.append(doc.createTextNode(` ${said}`));
+      if (!s.choosable && !s.empty && s.reason) text.append(el('span', 'why', s.reason));
+      line.append(input, swatch, text);
+      box.append(line);
+    }
+    const warning = el('div');
+    fromGroup = { radios, warning };
+    return [box, warning];
+  }
+  function setChoice(s) {
+    if (!fromGroup) return;
+    for (const [key, input] of fromGroup.radios) input.checked = key === s.choice;
+    fromGroup.warning.replaceChildren(...(s.warning ? [message({ kind: 'warn', what: s.warning })] : []));
+  }
+
   // An amber message of a printer that cannot take a plate now, or of no printer paired, whose
   // one sentence is a link to the page of instructions on GitHub, opened in a new tab.
   function stateMessage(m) {
@@ -189,21 +230,28 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     // replaced under the pointer at each answer of GET /api/printer
     const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null]);
     if (key === printerKey) { /* unchanged */ } else if (m.kind === 'expired') {
+      fromGroup = null;
       printer.replaceChildren(message({
         kind: 'info', what: m.what, todo: m.todo,
         actions: m.actions.map((a) => ({ label: a.label, primary: a.primary, onClick: () => a.run() })),
       }));
     } else if (m.kind === 'done' && s) {
       const nodes = [];
+      fromGroup = null;
       if (s.refusalReport) nodes.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
       const v = s.view;
-      // the plate-clear line asks for a check before a press: gone while the plate is on its way
-      if (v.clearLine && !s.sent && !s.following) nodes.push(clearLine(v.clearLine));
-      if (v.message) nodes.push(stateMessage(v.message));
+      const away = s.sent || s.following;
+      // "Print from" and the plate-clear line ask for a check before a press: gone while the plate
+      // is on its way
+      if (v.sources && !away) nodes.push(...printFrom(v.sources));
+      if (v.clearLine && !away) nodes.push(clearLine(v.clearLine));
+      // the relay's sentence on the nozzle once, when a refused send already said it
+      if (v.message && !(s.refusalReport && s.refusalReport.message === v.message.what)) nodes.push(stateMessage(v.message));
       if (v.line) nodes.push(el('p', 'hint', v.line));
       printer.replaceChildren(...nodes);
-    } else printer.replaceChildren();
+    } else { fromGroup = null; printer.replaceChildren(); }
     printerKey = key;
+    if (s && m.kind === 'done') setChoice(s);
     // the message of a refused Download stays until the plate is no longer this sliced plate: a
     // changed plate reaches this step only through a new slice, which leaves `done` first
     if (refused && (m.kind !== 'done' || refused.slice !== m.slice)) refused = null;

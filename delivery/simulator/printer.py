@@ -13,8 +13,8 @@ It speaks as much of the printer's two protocols as the pinned printer library u
   says), PINGREQ, DISCONNECT. A command at QoS 1 is acknowledged (PUBACK) before it is
   acted on; QoS 2 is not answered, since nothing sends it.
 - **Implicit FTPS** (the printer's port 990): TLS from the first byte; USER, PASS (the
-  access code), PBSZ, PROT P, TYPE, PASV, STOR, LIST, DELE, QUIT, with the data
-  connection in TLS too.
+  access code), PBSZ, PROT P, TYPE, PASV, STOR, LIST, DELE (as the scenario's `remove`
+  says), QUIT, with the data connection in TLS too.
 
 Both listen on 127.0.0.1 on ports the system picks. The certificate is a throwaway
 self-signed one made with `openssl` at start, in a private temporary directory.
@@ -33,6 +33,7 @@ what the hardware test notes say the H2S reports. Real ones are the printer mess
 front server's log folder; scenarios/README.md says how they replace a scenario's steps.
 """
 
+import copy
 import json
 import os
 import select
@@ -99,10 +100,65 @@ STOPPED_BELIEVED = [{'after_s': 0.5, 'message': {'print': {
 #: The main states of a print going or waiting: the ones a stop ends.
 _STOPPABLE = frozenset({'PREPARE', 'SLICING', 'RUNNING', 'PAUSE'})
 
+#: How the file port answers a DELE of a file it holds, by the scenario's key `remove`; the
+#: first is the default. `obey` removes it; `refuse_while_printing` refuses while a print is
+#: going or waiting (`_STOPPABLE`), with REMOVE_REFUSED. BELIEVED, from nothing (the spec's
+#: table "What is not yet seen from the H2S"): that the printer lets a file be removed just
+#: after its print; the refusal is the other case, for the connector's "tried again".
+REMOVE_ANSWERS = ('obey', 'refuse_while_printing')
+#: The refusal: an FTP reply of the 450 family (file unavailable, busy), which the connector
+#: reads as unconfirmed, never as a file not on the printer.
+REMOVE_REFUSED = '450 File busy: the printer is printing.'
+
+#: Whether a start command's `use_ams` and `ams_mapping` move the loaded source (`ams.tray_now`
+#: and, in the new form, the extruder's `snow`), by the scenario's key `start_from_slot`; the
+#: first is the default. BELIEVED (the spec's table): a print starts from the slot the start
+#: names, and from the external spool when it names none. `ignore` is the other case: the
+#: loaded source stays as it was, and the print goes on.
+START_FROM_SLOT = ('obey', 'ignore')
+
+#: The loaded source's number in `ams.tray_now` (the printer's text of it): BELIEVED, from
+#: Orca's source, as the relay's table reads it. 254 the external spool, 255 nothing; an AMS
+#: unit 0 to 3 is `unit * 4 + slot`, an AMS HT unit (ids 128 to 135, one slot) its id. A
+#: start's `ams_mapping` names a source by the same number (the contract's
+#: `filament-source-places.json`), so the printer loads `ams_mapping[0]` when `use_ams`.
+TRAY_EXTERNAL, TRAY_NONE = 254, 255
+_NAMEABLE_TRAYS = frozenset([*range(16), *range(128, 136)])
+
+
+def snow_of(tray_now):
+    """The extruder's `snow` (the new form) for a `tray_now`: BELIEVED, from Orca's source,
+    the unit's id times 256 plus the slot, the unit being 254 for the external spool and 255
+    with slot 255 for nothing, as `tray_now` numbers them."""
+    tray = int(tray_now)
+    if tray == TRAY_EXTERNAL:
+        return TRAY_EXTERNAL << 8
+    if tray == TRAY_NONE:
+        return (TRAY_NONE << 8) | 0xFF
+    if tray >= 128:
+        return tray << 8
+    return ((tray >> 2) << 8) | (tray & 3)
+
+
+def _merge(into, part):
+    """Merge a message's `print` part into the printer's status: objects key by key at every
+    depth, anything else (a list included) in place of what was there; so a message carrying
+    part of `ams` (only `tray_now`, say) keeps the list of units."""
+    for key, value in part.items():
+        if isinstance(value, dict) and isinstance(into.get(key), dict):
+            _merge(into[key], value)
+        else:
+            into[key] = copy.deepcopy(value)
+
 
 def _check_scenario(scenario):
     """Refuse a scenario the printer would play otherwise than its file says."""
-    for key, allowed in {**FAILURES, 'stop': STOP_ANSWERS}.items():
+    if 'believed' in scenario and (not isinstance(scenario['believed'], list) or not all(
+            isinstance(text, str) and text for text in scenario['believed'])):
+        raise ValueError("a scenario's 'believed' is a list of texts, each what in it is "
+                         "believed")
+    for key, allowed in {**FAILURES, 'stop': STOP_ANSWERS, 'remove': REMOVE_ANSWERS,
+                         'start_from_slot': START_FROM_SLOT}.items():
         value = scenario.get(key, allowed[0])
         if value not in allowed:
             raise ValueError(f"a scenario's {key!r} is one of "
@@ -210,10 +266,15 @@ class SimulatedPrinter:
         # a print). A stop with no print going or waiting ends nothing.
         self.stops = []
         self.stop_answer = self.scenario.get('stop', 'obey')
+        self.remove_answer = self.scenario.get('remove', 'obey')
+        self.start_from_slot = self.scenario.get('start_from_slot', 'obey')
+        # Every DELE of the file port: (name, 'removed', 'refused' or 'not_on_printer').
+        self.removals = []
         self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
         self.subscriptions = []            # every topic subscribed to, on any connection
-        self.status = dict(self.scenario['idle'])
+        # A copy at every depth: what the printer plays never changes the scenario's idle.
+        self.status = copy.deepcopy(self.scenario['idle'])
         # What `step()` plays next, in order: ('document', status document, None) from a
         # `print` list, or ('message', whole message, after_s) from a list of messages.
         # Before a start, the scenario's `messages_before_start`.
@@ -386,11 +447,12 @@ class SimulatedPrinter:
                 payload = bytes(message)
                 self.published.append(payload)
             else:
-                part = message.get('print')
-                if isinstance(part, dict):
-                    self.status.update(part)
                 payload = json.dumps(message).encode()
-                self.published.append(json.loads(payload))
+                sent = json.loads(payload)
+                self.published.append(sent)
+                part = json.loads(payload).get('print')
+                if isinstance(part, dict):
+                    _merge(self.status, part)
             subscribers = list(self._subscribers)
         if self.silent:
             return
@@ -465,7 +527,40 @@ class SimulatedPrinter:
         answer = self.scenario.get('start', 'accept')
         if answer == 'ignore' or name not in self.files:
             return
+        self._draw_from(command)
         self._play_print(name)
+
+    def _draw_from(self, command):
+        """Load the source a start names, as `start_from_slot` says: `use_ams` false, the
+        external spool; true, the number `ams_mapping[0]` when it is one a start can name,
+        else nothing changes. Said in a message of its own, a part of `ams` (and of the
+        extruder's list in the new form), before the print's first document. A printer
+        whose report has no `ams` says nothing of it, as before PR-14; nor does a scenario
+        from the log, whose messages after the start are what the printer itself sent."""
+        if (self.start_from_slot != 'obey'
+                or self.scenario.get('source') == 'from the log'):
+            return
+        if command.get('use_ams') is True:
+            mapping = command.get('ams_mapping')
+            if (not isinstance(mapping, list) or not mapping
+                    or isinstance(mapping[0], bool) or not isinstance(mapping[0], int)
+                    or mapping[0] not in _NAMEABLE_TRAYS):
+                return
+            tray = mapping[0]
+        else:
+            tray = TRAY_EXTERNAL
+        with self._lock:
+            if not isinstance(self.status.get('ams'), dict):
+                return
+            part = {'ams': {'tray_now': str(tray)}}
+            extruders = (self.status.get('device') or {}).get('extruder') or {}
+            info = extruders.get('info') if isinstance(extruders, dict) else None
+            if isinstance(info, list) and info and isinstance(info[0], dict):
+                # The list is sent whole, as a printer sends a list: the first extruder's
+                # entry with its `snow` moved, the rest as they were.
+                part['device'] = {'extruder': {'info': [
+                    {**info[0], 'snow': snow_of(tray)}, *copy.deepcopy(info[1:])]}}
+        self.publish_message({'print': part})
 
     def start_at_screen(self, name):
         """Someone starts a print of `name` at the printer's screen: no command arrives and
@@ -485,6 +580,22 @@ class SimulatedPrinter:
                               for document in self.scenario.get('print', [])]
         self._note()
         self.step()                    # the printer answers a start at once
+
+    def remove(self, name):
+        """A DELE of `name` on the file port, as the scenario's `remove` says; returns the
+        reply line. Each is kept in `removals`."""
+        with self._lock:
+            if name not in self.files:
+                outcome, answer = 'not_on_printer', '550 No such file.'
+            elif (self.remove_answer == 'refuse_while_printing'
+                  and str(self.status.get('gcode_state')).upper() in _STOPPABLE):
+                outcome, answer = 'refused', REMOVE_REFUSED
+            else:
+                del self.files[name]
+                outcome, answer = 'removed', '250 Deleted.'
+            self.removals.append((name, outcome))
+        self._note()
+        return answer
 
     def _stop_print(self, command, qos):
         """A stop: recorded; with `stop` `obey` and a print going or waiting, the print's
@@ -677,9 +788,7 @@ class SimulatedPrinter:
                 else:
                     reply(upload.get('reply', '226 Transfer complete.'))
             elif verb == 'DELE':
-                with self._lock:
-                    existed = self.files.pop(argument, None) is not None
-                reply('250 Deleted.' if existed else '550 No such file.')
+                reply(self.remove(argument))
             elif verb == 'QUIT':
                 reply('221 Bye.')
                 return

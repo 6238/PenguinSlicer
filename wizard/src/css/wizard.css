@@ -245,3 +245,19 @@ body { background: #f6f8fa; }
 #wizard .last-print details summary { cursor: pointer; }
 #wizard .last-print details div { margin-top: 2px; color: var(--ink); }
 #wizard .last-print .acts { margin-top: 6px; }
+
+/* PR-14: "Print from" on the Send step (designed here: the mockup draws no choice of filament
+   source), one line for each of the printer's filament sources, a radio button, the spool's colour
+   as the Settings step's swatch is drawn, where it is in bold, then its material and name; a source
+   that cannot be chosen greyed, with the relay's reason under it. */
+#wizard fieldset.print-from { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+#wizard fieldset.print-from legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+#wizard .print-from .source { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; }
+#wizard .print-from .source.off { color: var(--muted); cursor: default; }
+#wizard .print-from .source input { margin: 2px 0 0; flex: none; }
+#wizard .print-from .swatch { flex: none; width: 12px; height: 12px; margin-top: 2px; border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); }
+#wizard .print-from .swatch.none { background: repeating-linear-gradient(45deg, var(--panel-2) 0 3px, var(--panel) 3px 6px); }
+#wizard .print-from .what { min-width: 0; overflow-wrap: anywhere; }
+#wizard .print-from .where { font-weight: 600; }
+#wizard .print-from .why { display: block; font-size: 12px; }
+#wizard .print-from + div .msg { margin-bottom: 12px; }

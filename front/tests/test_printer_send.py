@@ -54,7 +54,10 @@ def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_
     [arguments] = calls(relay, "send")
     assert arguments["sliced_file"] == relay_fake.SlicedFile(
         slice=JOB, user_key=USER, file=SUMMARY["file"], size_bytes=1843207,
-        sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket")
+        sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket",
+        needs=relay_fake.PlateNeeds(material=SUMMARY["material"],
+                                    nozzle_diameter_mm=SUMMARY["nozzle_diameter_mm"],
+                                    nozzle_flow=SUMMARY["nozzle_flow"]))
     [line] = log.events("sliced_file_sent")
     assert (line["repeat"], line["stored_afresh"]) == (False, True)
 
@@ -145,6 +148,9 @@ def test_every_answer_of_the_contracts_send_table_has_its_example():
             "printer-send-no-printer-status.json", "printer-send-printer-unreachable.json",
             "printer-send-state-unrecognised.json", "printer-send-refused-busy.json",
             "printer-send-refused-paused.json", "printer-send-job-in-flight.json",
+            "printer-send-nozzle-mismatch.json", "printer-send-filament-source-gone.json",
+            "printer-send-filament-source-empty.json",
+            "printer-send-filament-source-unnamable.json",
             "printer-change-rate-limited.json", "printer-rate-limited.json"} == set(SEND_ANSWERS)
 
 
@@ -156,6 +162,66 @@ def test_each_answer_of_the_relays_send_is_passed_unchanged(client, relay, bucke
     answer = send(client)
     assert (answer.status_code, answer.get_json()) == (status, example(file))
     assert answer.headers.get("Retry-After") == headers.get("Retry-After")
+
+
+# The filament source the send names (contracts/wizard-front-server.md, "The send names its
+# filament source").
+
+@pytest.mark.parametrize("place", [{"kind": "external"}, {"kind": "ams", "unit": 0, "slot": 2},
+                                   {"kind": "ams", "unit": 128, "slot": 0},
+                                   {"kind": "ams", "unit": 9, "slot": -1}])
+def test_a_print_from_of_either_form_reaches_the_relay_as_the_page_sent_it(client, relay,
+                                                                           bucket, place):
+    # The ranges are the relay's to judge (`filament_source_gone`, `_unnamable`).
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    assert send(client, print_from=place).status_code == 202
+    assert calls(relay, "send")[0]["print_from"] == place
+
+
+def test_an_absent_one_reaches_it_as_none(client, relay, bucket):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    assert send(client).status_code == 202
+    assert calls(relay, "send")[0]["print_from"] is None
+
+
+@pytest.mark.parametrize("place", [
+    None, "external", 0, [], ["external"], {}, {"kind": "external", "unit": 0},
+    {"kind": "EXTERNAL"}, {"kind": "spool"}, {"kind": None}, {"kind": 1},
+    {"kind": "ams"}, {"kind": "ams", "unit": 0}, {"kind": "ams", "slot": 0},
+    {"kind": "ams", "unit": True, "slot": 0}, {"kind": "ams", "unit": 0, "slot": False},
+    {"kind": "ams", "unit": 0.0, "slot": 0}, {"kind": "ams", "unit": 0, "slot": "1"},
+    {"kind": "ams", "unit": None, "slot": 0},
+    {"kind": "ams", "unit": 0, "slot": 0, "tray": 0},
+    {"kind": "external", "unit": 0, "slot": 0}, {"unit": 0, "slot": 0},
+])
+def test_a_malformed_print_from_never_reaches_the_relay(client, relay, bucket, clock, place):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    before = stored_at(bucket)
+    at(clock, ENDED + HOUR)
+    answer = send(client, print_from=place)
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+    assert "print_from" in answer.get_json()["detail"]
+    assert calls(relay, "send") == []
+    assert stored_at(bucket) == before  # refused before the sliced file is stored afresh
+
+
+def test_a_malformed_print_from_is_refused_before_the_slice_is_looked_for(client, relay):
+    answer = send(client, job="s-never", print_from={"kind": "ams"})
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+
+
+@pytest.mark.parametrize("file", [
+    "printer-send-nozzle-mismatch.json", "printer-send-filament-source-gone.json",
+    "printer-send-filament-source-empty.json", "printer-send-filament-source-unnamable.json"])
+def test_each_refusal_for_the_plate_passes_unchanged_with_the_source_named(
+        client, relay, bucket, log, file):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.answer("send", file)
+    answer = send(client, print_from={"kind": "ams", "unit": 0, "slot": 1})
+    assert (answer.status_code, answer.get_json()) == (409, example(file))
+    assert calls(relay, "send")[0]["print_from"] == {"kind": "ams", "unit": 0, "slot": 1}
+    [line] = [line for line in log.events("error") if line.get("code") == example(file)["code"]]
+    assert line["status"] == 409
 
 
 def test_store_unavailable_from_send_is_front_state_bucket_unreachable(client, relay, bucket):

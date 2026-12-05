@@ -64,7 +64,7 @@ from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_SUPPORTS_REMEDY, Shadows,
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
 from .plate_configuration import CheckedPart, PlateConfiguration, run_plate_configuration
-from .print_config import (ProfileError, choose_profiles, load_catalog, printer_profile, supports_on,
+from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, supports_on,
                            validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
 
@@ -77,7 +77,7 @@ PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings")
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
 ID_RE = PART_KEY_RE                                          # a plate_id or a submission_id: the same form
@@ -697,6 +697,6 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     summary = {"file": configuration.delivered_name, "instances": len(configuration.instances), **result.summary(),
-               "part_warnings": configuration.part_warnings()}
+               "part_warnings": configuration.part_warnings(), **plate_needs(configuration.profiles)}
     return SlicedFile(path=final, summary=summary, peak_rss_kb=result.peak_rss_kb, wall_s=result.wall_s,
                       memory_note=result.memory_note, stop_note=result.stop_note)
