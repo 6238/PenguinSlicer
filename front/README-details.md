@@ -2957,8 +2957,8 @@ beside that request, a complete error report or answer, `Retry-After` beside eac
 `delivery.rate_limited`; the contract read without its sections headed "To be built", the
 requests of its as-built headings being the phase 5 rows of its table of requests, with no
 count written in the test; the stand-in reading only the examples' README rows whose file
-is in the as-built folder and whose request a call answers today; and a request still to
-be built, `POST /api/printer/print-stop`, answered `404` `front.no_such_request`),
+is in the as-built folder and whose request a call answers today, the print stop's
+`POST /api/printer/print-stop` among them),
 `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
@@ -4009,10 +4009,14 @@ are built; the items after them are not built, each in the pull request named:
     with no sign-in, packed by printer delivery's real `pack_connector` at start
     (PR-4, T4.5; [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
     joined in `together/tests/test_connector_file.py` (T4.10).
-14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
-    this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
-    PR-10, T10.3). Not built.
-15. **`POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5). Not built.
+14. **Built: the printer object's new fields and the stand-in that follows them**: the
+    stages seen, this print's figures, the printer's fault, and a delivery job of the group,
+    `front.delivery_unknown`'s `detail` naming the group (PR-9, T9.5; PR-10, T10.3); the
+    stand-in relay reads the moved examples.
+15. **Built: `POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5), under
+    "The page's requests" of [Running the relay](#running-the-relay-from-phase-5); a print
+    stop surviving the application built again on the same state is held against the real
+    relay (`tests/test_real_relay.py`).
 16. **What the plate needs, passed from the sliced file's summary** to the send's checks
     (PR-13, T13.4). Not built.
 17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).

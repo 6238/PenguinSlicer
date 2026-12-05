@@ -97,8 +97,8 @@ A user interface folds under **Details** only what a user can use, and nothing o
 - on `slice.empty_layers` and `slice.empty_layers_with_supports`, `orca_sentence`, marked as
   Orca's, beside the slice service's own words of where to look on the part
   ([Orca's own sentence under Details](../wizard/README.md#orcas-own-sentence-under-details));
-- on a failed print, from phase 5, the printer's own fault as printer delivery reports it
-  in the final report's `failure_details`
+- on a print that ended, from phase 5, the layer it reached, the printer's stages it passed
+  and the fault's code (`printer_fault.code`), from its final report
   ([the codes of the printer requests](wizard-front-server.md#the-codes-of-the-printer-requests)).
 
 Nothing else is ever under Details: not the `detail`, not the `code`, not a time, an id or
@@ -261,9 +261,17 @@ itself, by these codes, so each is never renamed once released
   under the folded Details of the failure, marked as Orca's ("Orca Slicer: Object can't be
   printed for empty layer between 9.9 and 11.34."), as text, and nowhere else
   ([Orca's own sentence under Details](../wizard/README.md#orcas-own-sentence-under-details)).
-  No other field and no other code carries words of Orca's for a user. The slice service's
+  No other field and no other code carries words of Orca's for a user, with one more
+  place, the printer's own words for a fault (below). The slice service's
   check against the real Orca pins the wording of that sentence, so a new Orca version that
   changes it is noticed before any user sees the change.
+- **The printer's own words for a fault**, from phase 5. A failed print, and a print waiting
+  for a person, carry the printer's fault as `printer_fault`: its code, and the printer's own
+  sentence for it, which the relay looks up by code in the table of fault messages that Orca
+  ships for the printer's model. That sentence is the printer's, not Orca's and not
+  PenguinSlicer's: it is never an error report's `message`, `remedy` or `detail`. A user
+  interface quotes it, marked as the printer's ("The printer says: \"No print plate detected.
+  Please make sure it is placed correctly.\" (0500-8061)"), and shows it as its characters.
 - Every `code` a component can produce is listed in that component's details file, and each has a
   test that produces it on purpose; each of the two codes that carry `orca_sentence` has a
   test that it carries it, and the other codes a test that they do not. Each component also
@@ -294,24 +302,9 @@ that builds it, which moves its text into the body above.
 - **New codes of printer delivery,** each one the user can act on, as every `delivery.*` code
   but `delivery.request_too_large` is: `delivery.nozzle_mismatch` (PR-13);
   `delivery.filament_source_gone`, `delivery.filament_source_empty`,
-  `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` (PR-14);
-  `delivery.print_ended_while_waiting` (PR-10); `delivery.nothing_printing`,
-  `delivery.print_stop_unavailable`, `delivery.print_stop_lapsed` and
-  `delivery.printer_did_not_stop` (PR-11). `delivery.print_stopped` goes (PR-10). The sentences of the codes a page meets, and
-  when each is met, are in
-  [the page's contract](wizard-front-server.md#to-be-built-printer-delivery-after-the-first-prints-1).
-- **The printer's own words for a fault** (PR-9, PR-10). A failed print, and a print waiting
-  for a person, carry the printer's fault as `printer_fault`: its code, and the printer's own
-  sentence for it, which the relay looks up by code in the table of fault messages that Orca
-  ships for the printer's model. That sentence is the printer's, not Orca's and not
-  PenguinSlicer's: it is never an error report's `message`, `remedy` or `detail`. A user
-  interface quotes it, marked as the printer's ("The printer says: \"No print plate detected.
-  Please make sure it is placed correctly.\" (0500-8061)"), and shows it as its characters.
-  The rule [Orca's words reach a user in one place only](#rules) gains this one more place.
-- **Details of a print that ended** (PR-10). The final report's `failure_details` goes. Under
-  **Details** a user interface folds, for a print that ended, the layer it reached, the
-  printer's stages it passed and the fault's code (`printer_fault.code`), and nothing else of
-  [Details](#details)'s list changes.
+  `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` (PR-14).
+  The sentences of the codes a page meets, and when each is met, are in
+  [the page's contract](wizard-front-server.md#to-be-built-printer-delivery-after-the-first-prints).
 
 ## Examples
 

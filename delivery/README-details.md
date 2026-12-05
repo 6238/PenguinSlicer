@@ -400,15 +400,24 @@ Everything in this section is not code yet.
   ([The connection check](#the-connection-check)); the connector's screen
   ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)); and
   from the log to a test ([Supportable from the server](#supportable-from-the-server),
-  [The simulated printer](#the-simulated-printer)). Every name and shape the pull requests
-  after them
+  [The simulated printer](#the-simulated-printer)). PR-8 to PR-11 are built too: the
+  printers' fault tables taken from Orca and their lookup ([Upstream](#upstream)); the
+  connector passing on the printer's report and reading only its main state, and the
+  relay's reading of it, with only this print's figures and the wait for a person
+  ([What the printer's report means](#what-the-printers-report-means),
+  [The relay's reading of the printer's report](#the-relays-reading-of-the-printers-report));
+  a delivery job being its group's, and how a print ended
+  ([How a print ended](#how-a-print-ended)); and the print stop
+  ([The print stop](#the-print-stop)). Every reading of the printer's messages they rest
+  on is *believed*: the log of the copy the owner's connector talks to held no printer
+  message when they were built ([the record of what the H2S sends](../docs/orchestration/printer/h2s-messages.md)).
+  Every name and shape the pull requests after them
   pass between components is fixed under "To be built" in
   [the connector and the relay](../contracts/connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
   [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
   [the wizard and the front server](../contracts/wizard-front-server.md),
   [the sliced file](../contracts/sliced-file.md#to-be-built-printer-delivery-after-the-first-prints),
-  [the error report](../contracts/error-report.md#to-be-built-printer-delivery-after-the-first-prints) and
-  [the progress report](../contracts/progress-report.md#to-be-built-printer-delivery-after-the-first-prints),
+  and [the error report](../contracts/error-report.md#to-be-built-printer-delivery-after-the-first-prints),
   with their examples under
   [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
   - PR-12, printed files removed from the printer;
@@ -1089,7 +1098,7 @@ as cancelled at the 15-minute deadline (`JOB_HANDED_OUT_TIMEOUT_SECONDS`).
 Every wait of the connector comes before the gate, so a job that waits for the printer can
 always be cancelled. From the gate on, a cancel is refused: with
 `delivery.start_being_sent` ("may already have sent the start command", and what to do:
-stop the print on the printer's screen if it starts, otherwise wait for the job's report
+press Stop print or stop it at the printer's screen if it starts, otherwise wait for the job's report
 to end before sending again) until the connector says the command went, with
 `delivery.cancel_too_late` ("has already been sent to the printer") after; neither says
 the print started. The connector sends the command right after the gate, with no wait in
@@ -1731,10 +1740,10 @@ each row (`test_a_print_the_printer_reports_finished_ends_done`,
 
 ### The print stop
 
-The relay's part is built in PR-11; the connector's part (its watches, the one message that
-stops a print, `may_stop`), the front server's request and the wizard's Stop print are not
-(see [To be built](#to-be-built)). Any user of the group may stop any print the printer is
-running, whoever sent it and wherever it was started.
+Built in PR-11, both halves, with the front server's request (`POST /api/printer/print-stop`,
+[the front server's details](../front/README-details.md)) and the wizard's Stop print. Any
+user of the group may stop any print the printer is running, whoever sent it and wherever it
+was started.
 
 **Asking.** `Relay.stop_print(asker, print_id)` takes the printer object's `current.print`:
 a delivery job's id, or the id of the connector's watch of a print not sent from
@@ -1793,9 +1802,46 @@ when the connector can stop a print.
 `print_stop_dropped` (`why`: the print finished first, the print ended, or a print stop of
 another print replaced it), and `stop_print` for the request.
 
-**Abilities.** The relay hears `print_stop` from a connector (`abilities.HEARD`) but does not
-yet list it in `RELAYS`: `tests/test_abilities_together.py` holds the relay's list equal to
-the connector's, so it joins `RELAYS` with the connector's half.
+**Abilities.** Both halves list `print_stop` and `fault_codes` (`abilities.RELAYS` and the
+connector's `abilities.OURS`, held equal by `tests/test_abilities_together.py`); the relay
+gives a print stop only to a connector that listed `print_stop` in its last request.
+
+**The connector's part** (`print_sighting.py`, `print_stop.py`, `printer.py`,
+`run_loop.py`). Each reason is the connector's because only it sees the printer:
+
+- *Each unbroken watch has an id.* `Watch.id` is `w` and sixteen hexadecimal digits
+  (`secrets.token_hex`), new for each watch, so the same file printed again is another
+  watch; `Watch.job` is the delivery job's id its name carries. `started_by_us` maps a
+  delivery job this process sent the start command of to the first watch that showed it (the
+  last 50, in memory only: a restarted connector has none). To a relay that lists
+  `print_stop`, every sync body carries `watching` (`{"id", "job"}`, null when no print is
+  going or waiting, or what is known is not whole and fresh) and `print_stops_sent`.
+- *The one message that stops a print.* `PrinterLink.stop()` publishes
+  `printer.stop_message(STOP_FORM, …)` on the library's command topic through its paho
+  client, waits up to `STOP_PUBLISH_LIMIT_S` (5 s) for it to leave, returns whether it was
+  published, and never raises. `STOP_FORM` is `"library"`, `{"print": {"command": "stop"}}`;
+  `"orca"` adds `param` and `sequence_id` at QoS 1, for when the log shows the plain form
+  ignored. Changing the form is that constant and that function; the upstream check pins
+  the library's own payload and command topic. *Believed*: that the H2S stops on the plain
+  form.
+- *The rule, in one function,* `print_stop.may_stop(stop, watch, whole, fresh, acted,
+  started_by_us)`: not acted on yet; what is known whole and fresh; a watch current; and
+  the print stop names that watch, or names none and this process started its delivery job
+  under that watch. Then `stop()` once, the id kept in `Acted` (the last 50) with whether it
+  was published, the telemetry event `print_stop_sent` and the screen line "Stopping the
+  print, as asked in PenguinSlicer.". Held back, nothing is sent and nothing said to the
+  relay but `print_stop_held` (`why`: `not_known`, `no_print`, `another_watch`,
+  `not_started_here`), once for each print stop and reason; the relay lapses it at its
+  minute. A sync answer's `print_stop` of another shape is dropped with a `note`, never
+  acted on (`print_stop.read`).
+- *Telling the relay.* `print_stops_sent` names the id the relay gave in its last answer
+  when its message was published here, at every sync while the relay still gives it, so a
+  sync lost to a deploy, a restart of the relay or the network loses nothing. Nothing is
+  kept on disk.
+
+One window remains, by design: a print begun at the printer's screen between the
+connector's last whole, fresh look and the printer reading the stop would be stopped, since
+the printer's stop message names no print.
 
 Believed, not seen from the H2S: whether a stopped print ends `FAILED` or `IDLE`; both end
 the delivery job stopped by the user once the stop was sent.
@@ -3517,6 +3563,8 @@ otherwise; a field of the wrong kind is dropped.
 | `start_sent` | info | The start command is sent | `delivery`, `after_gate_ms` | no |
 | `first_status_after_start` | info | The first whole, fresh status document the printer sent after this process's start command | `delivery`, `after_ms`, `printer_state`, `shows_print` (bool), `stage_code` | no |
 | `job_ended` | info | The connector's own part of the delivery job is over, at its first acknowledgement: the print started (`ok` true, sent at the start's acknowledgement, seconds after the start and long before the print ends) or the job ended unstarted. The print's own end is the relay's `delivery_ended` line, not a report of the connector's | `delivery`, `ok` (bool), `code`, `stage` | no |
+| `print_stop_sent` | info | The connector acted on a print stop: its stop message sent to the printer, once ([The print stop](#the-print-stop)) | `print_stop`, `watch`, `delivery`, `published` (bool: whether the message left within the limit) | no |
+| `print_stop_held` | info | A print stop the relay gave was held back by the connector's rule; once for each print stop and reason | `print_stop`, `why` (`not_known`, `no_print`, `another_watch`, `not_started_here`), `delivery` | no |
 | `note` | info | A line of the log file that no other event names ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)): each try, wait and step | `kind` (a word, the line's own name) and up to eight fields of the line's own, each a text, a number or a yes or no; a `delivery` must be a delivery job's id, anything else counted unknown | yes |
 | `error` | error | An exception the connector catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the connector, `module:function:line`), `trace` (the frames inside the connector and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
 
@@ -4340,9 +4388,15 @@ front server's log folder ([Printer messages](#printer-messages)), settles these
 - [ ] What the H2S reports after it is switched off mid-print and on again (if it offers
       to resume, the job is already `failed`, `delivery.print_vanished`, after two minutes
       (`PRINT_VANISH_SECONDS`) of idle reports).
-- [ ] The codes for a stop on the screen (assumed `PRINT_ERROR_0300400C`), for filament
-      run out (assumed `PRINT_ERROR_07008011`) and for an open door (assumed
-      `PRINT_ERROR_0500400E`).
+- [ ] The codes for a stop on the screen (believed `0300400C` or `0500400E`, the two
+      Orca's table words as a cancelling, `faults.STOP_KEYS`), for filament run out
+      (believed `07008011`) and for an open door (believed `03008042`), and the field that
+      carries each (believed `print_error`, `printer_reading.FAULT_FIELDS`); and whether a
+      stopped print ends `FAILED` or `IDLE`. Each is a table of the relay's: a reading of the
+      log corrects data, not code ([the record of what the H2S sends](../docs/orchestration/printer/h2s-messages.md)).
+- [ ] That the H2S stops a print on the printer library's plain stop message
+      (`printer.STOP_FORM`), and what it answers on the report topic (`command`, `result`,
+      `reason`).
 - [ ] The TLS version on port 990, and whether a whole file arrives. The connector gathers the
       version itself: `upload_done`'s `tls_version` is the upload's data connection's, and
       `printer_connected`'s that of the status channel, so the relay's log of the session
@@ -4427,6 +4481,7 @@ Both fixed, with tests that pin the H2S's real report:
 | `requests` | connector | `connector/pyproject.toml` | HTTPS to the relay |
 | `tomli-w` | connector | `connector/pyproject.toml` | Writing the configuration file |
 | Flask, itsdangerous | relay | `relay/pyproject.toml` (ranges) | The routes, and signing the connector's token |
+| Orca's fault tables (`resources/hms/hms_en_<prefix>.json` of `OrcaSlicer/OrcaSlicer`) | relay | `relay/pyproject.toml`, `[tool.penguin-delivery] orca-fault-tables` (`v2.5.3`), not the slice service's Orca version | The printer's own message for each fault code, by model: `make fault-tables` (`scripts/take_fault_tables.py`, standard library only) fetches the English tables at that tag and writes `relay/penguin_delivery_relay/fault_tables/<prefix>.json` (seven models), keeping each code and its message and nothing else of Orca's; the owner decided on Thu 2026-12-03 that they are copied in. A failed fetch leaves the tables in place. `faults.py` is the lookup |
 
 A test fails if any other file of the connector's source names one of the pinned versions.
 

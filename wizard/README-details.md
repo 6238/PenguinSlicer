@@ -493,7 +493,7 @@ focused, so Enter never drops work by accident; its look is that of the panel's 
 |---|---|---|---|
 | Notification | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row. It belongs to its step and goes when the user leaves the step or as soon as it stops being true | [decision 7](../docs/mockups/print-wizard/DECISIONS.md#whole-panel) |
 | Message | A block in a step's body: one sentence of what happened, one of what to do, its buttons. Red when it holds the user on the step, amber for a caution, grey when it only informs, green when something was done | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
-| Card | A white bordered box that holds a state for as long as it lasts | The slicing card, the print card, the busy card | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| Card | A white bordered box that holds a state for as long as it lasts | The slicing card, the print card | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
 | Joined box | A small box joined to the header element or icon it belongs to | The printer details, the change details, the colour key, and the group details | [decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) |
 | Line | One short sentence in a fixed place | A consequence the user cannot see; the panel line | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
 | Confirmation | A small box joined to the pressed control: the question in one or two sentences, a button that goes ahead and one that keeps things; Escape or a click elsewhere keeps things | Remove all parts and changing the current group when there is work to lose, Reset all, Stop following, Unpair | None: designed in the guide |
@@ -4421,7 +4421,7 @@ the other components, by phase or as known future work:
 | `POST /api/signout` and `GET /signed-out`: signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
 | The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
 | Sentences that say "your CAD program" or "in CAD" and never a role word or "the print server" (the slice service's do since phase 2) | Printer delivery, as known work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
-| The printer's name sent by the connector; Stop following accepted from the sender only; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a connector went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the busy card, coming back |
+| The printer's name sent by the connector; Stop following, a cancel and a print stop accepted from any user of the group; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a connector went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the print card of a print the user did not send, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer: `last_print.ended` `stopped_following` or `given_up`, and `state` never `failed` for it (built on the recommendation, the owner may rule otherwise) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |
 
@@ -5034,7 +5034,7 @@ contract as it stands; each is in its build record's "Targets missed"):
 - **The print card while the plate is on its way** ([decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step))
   shows the share sent only once the upload to the printer has begun, and no layer, time left or
   finish until the printer reports them; the mockup's showed 0 %, "0 of 134" and a time from the
-  slice's estimate. The icon, the printer details and the busy card show the same share sent
+  slice's estimate. The icon, the printer details and the card of a print the page does not follow show the same share sent
   (`current.sent_percent`), with no time left or finish, which nothing reports before the printer
   does. Under the track it gives printer delivery's words for the stage, which the mockup's never
   did ([After Send](#after-send), "As built").

@@ -613,8 +613,8 @@ are each tried three times. These figures are set out with their origins in
 | Uploading | The connector uploads the file to the printer, then checks the size the printer lists for it | Yes: the upload stops between blocks and the partial file is removed from the printer |
 | Starting | The connector asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
 | Start not shown yet | The start command went a minute ago and the printer has the file but has not shown the print | No |
-| Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped at the printer's screen |
-| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there. It shows no expected finish. It is never an end: when the print resumes, the stage is Printing again | No |
+| Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped, from PenguinSlicer or at the printer's screen ([Cancelling](#cancelling)) |
+| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there, or to stop the print. It shows no expected finish. It is never an end: when the print resumes, the stage is Printing again | No: as Printing |
 
 The Send step shows these on the print card's track (Sending, Starting, Heating, Printing, Done), with
 percent, layer of total, time left and the expected finish; the printer-status icon shows
@@ -685,18 +685,19 @@ minutes after the connector collected the delivery job.
 
 From the moment the relay says yes, a cancel is refused, and the refusal is exact about
 what is known. Until the connector reports that the start command went, the user is told
-that the connector may already have sent it: stop the print on the printer's screen if it
-starts, otherwise wait for the delivery job to end before sending again. After that, the
+that the connector may already have sent it: stop the print, from PenguinSlicer or at the printer's
+screen, if it starts, otherwise wait for the delivery job to end before sending again. After that, the
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
 
-Stopping or pausing a running print is not offered yet. It is done at the printer's
-screen, where the person stopping it can see the printer.
+Any user of the group may cancel a send, whoever sent it, and every user of the group sees
+the same print card for it.
 
-**Stopping a print from PenguinSlicer: the relay's half is built.** The connector's half,
-the request from the page and the button are not yet, so no user can stop a print from
-here today. When they are, any user of the group may ask to stop the print the printer is
-running, whoever sent it and wherever it was started, once its start has been allowed. The
+**Stopping a print from PenguinSlicer.** Once a print's start has been allowed, a cancel
+gives way to a stop: any user of the group may ask to stop the print the printer is
+running, whoever sent it and wherever it was started, and the page asks first, since a
+stop cannot be undone. Pausing a print is not offered; it is done at the printer's screen,
+as a stop still can be. The
 relay writes the request down before it answers, with who asked and when, so that a deploy
 or a restart loses nothing. Two users pressing at once make one request. The relay hands the
 request to the connector at each check-in, and only to a connector that says it can act on
@@ -708,7 +709,13 @@ told, the page says the printer did not stop. Either way the user may ask again.
 that ends after the printer was told ends as stopped by the user who asked, and the printer
 then reads free; a print that finishes first ends as finished, and the request is dropped.
 Each step is a line in the log with the user. Whether the H2S ends a stopped print in its
-failed state or simply goes idle is not yet seen; both end the print as stopped.
+failed state or simply goes idle is not yet seen; both end the print as stopped. The
+connector tells the printer only when it is watching the very print the stop was asked
+for, so a stop never reaches a print begun after it. One window remains: a print begun at
+the printer's screen between the connector's last look and the printer reading the stop
+would be stopped, since the printer's stop names no print. How the printer stops on the
+message the connector sends is believed from the printer library and not yet seen from the
+H2S; it is one message in one place of the connector, checked against the library.
 
 ### What the printer's status documents mean
 
@@ -1304,7 +1311,10 @@ taken out of the texts a user reads (a line break or a right-to-left mark could 
 the sentence around them), and accepts numbers only when plain and finite. An
 error code it does not know, from a newer connector, is reported as a general failure with
 the code kept for the log. Everything the printer sends reaches the user only through the
-connector's table of known values.
+relay's tables (its reading of the printer's report and the printer's own words for each
+fault code, taken from Orca's tables), or as one of a few short fields the relay cuts and
+cleans as above. A name the printer gives a print reaches no sentence unless PenguinSlicer
+sent that print.
 
 **No secret in a sentence or a log.** No error report, progress report or log line holds
 a pairing code, a token or the printer's access code. The log names a printer by its
@@ -1344,8 +1354,8 @@ say.
 
 A print is started only by a signed-in user whose current group has a
 paired-printer record. Inside a group there is no further limit: any user of the group
-may send, pair and unpair, and follow, cancel or stop following any print of the group,
-whoever sent it. Two consequences are accepted on purpose:
+may send, pair and unpair, and follow, cancel, stop or stop following any print of the
+group, whoever sent it, and a print started at the printer's screen too. Two consequences are accepted on purpose:
 
 - **Any user of a group can start a print from anywhere.** They need not be near the
   printer, or in the building.
@@ -1923,6 +1933,17 @@ everything else in the log file and the server's log; and a stretch of the print
 messages from the server's log cut into a scenario of the simulated printer, which plays
 whole messages.
 
+**Built: while a print is going.** The next part of the same design: the printer's own
+words for its faults, read from tables taken from Orca's repository and kept in this
+repository; the connector reading only the printer's main state and passing on everything
+else the printer reported, and the relay reading stages, faults, the wait for a person and
+this print's figures from it, each reading a table the log can correct; the print card for
+every user of the group, and how a print ended, with a stop at the printer's screen told as
+a stop; and stopping a print from the page, from any user of the group, after its start is
+allowed. Every reading of the printer these rest on is believed and not yet seen from the
+H2S: the log of the copy the owner's connector talks to held none of the printer's messages
+when they were built.
+
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
@@ -1952,12 +1973,9 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 - The session at the H2S, and the printer's real messages in place of invented scenarios.
 - The rest of the work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
   whose contracts are written and whose code is not (its first parts, the printer's own
-  messages kept in the log, and setting up, the screen and from the log to a test, are
-  built): the printer's own words for its faults,
-  read from tables taken from Orca; the relay reading stages, faults and this print's
-  figures from the printer's report; the print card for every user of the group, and how a
-  print ended; stopping a print from the page; printed files removed from the printer;
-  what the plate needs against the printer's nozzle; and choosing the filament source.
+  messages kept in the log, setting up, the screen and from the log to a test, and while a
+  print is going, are built): printed files removed from the printer; what the plate needs
+  against the printer's nozzle; and choosing the filament source.
   [Its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)
   builds them in that order, and the details' "To be built" names each pull request.
 
@@ -1968,7 +1986,7 @@ connector telemetry sent from another computer, or about a real printer's connec
 joined suite's connector sends its reports from the same machine, about the simulated
 printer.
 
-**Not handled, by design.** Stopping or pausing a running print. More than one printer
+**Not handled, by design.** Pausing a running print, or resuming one, from PenguinSlicer. More than one printer
 for a group. A queue of prints. Checking the printer's certificate. Starting the connector
 at boot.
 
@@ -2174,9 +2192,9 @@ redirect, and over a plain address it is fetched unencrypted
 
 To be decided: whether any Bambu Lab printer other than the H2S is supported. It matters
 because a group with another model will try to pair it. Everything known is one H2S.
-The printer library is written for Bambu's printers in general, the connector's table of
-status values is written from Bambu's published tables and one recorded status document
-of the H2S, and the plate's size and the profiles come from the configuration and not
+The printer library is written for Bambu's printers in general, the relay's reading of the
+printer's report is written from Orca's source and one recorded status document of the H2S,
+the printer's own words for faults are kept for seven models, and the plate's size and the profiles come from the configuration and not
 from printer delivery. So another Bambu model may work, and nothing shows that it does.
 The options: say that
 only the H2S is supported and have the pair command warn when it meets another model

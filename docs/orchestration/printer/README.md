@@ -19,6 +19,7 @@ names each record a decision or a figure comes from.
 | [seam-front-relay.md](seam-front-relay.md) | The first joining of the front server and printer delivery's relay: where the two read the contract differently, and what was done |
 | [seam-wizard-front-printer.md](seam-wizard-front-printer.md) | The first joining of the wizard's printer half with the real front server and relay: the same, for that seam |
 | [first-setup-at-the-h2s.md](first-setup-at-the-h2s.md) | What the owner's first setup of the daemon beside the real H2S found, from Thu 2026-12-03, and what is to be built from it: the connection check, removing printed files, pairing in seconds, short commands |
+| [h2s-messages.md](h2s-messages.md) | What the H2S sends, for the fields each pull request of printer delivery after the first prints reads, from the printer messages in the log, each reading marked seen or believed |
 | [changes-to-reviewed-guides.md](changes-to-reviewed-guides.md) | What the printer work changed in the wizard's and the front server's guides, which the owner had already reviewed, each with the record that decided it |
 | `look/` | The pictures the wizard's printer batches took beside the mockup's |
 

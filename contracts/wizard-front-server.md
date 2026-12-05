@@ -1183,7 +1183,7 @@ either.
 
 ### `GET /api/printer` — the printer's status
 
-**For:** the printer-status icon on every step, the printer details, the busy card and the
+**For:** the printer-status icon on every step, the printer details, the print card of a print the page does not follow and the
 Send step ([The printer-status icon](../wizard/README.md#the-printer-status-icon)). The page
 asks when it opens, every 10 seconds after while it is open, at once after each pairing,
 unpairing and send, after a refusal of a send, and when a delivery job it follows ends.

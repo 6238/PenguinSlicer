@@ -1448,3 +1448,49 @@ start tests and one job-flow test changed for that reason only: their pictures c
 `error` text the connector no longer sends, and they now carry the printer's report and
 assert its numbers. The other way, the connector naming the code in the `HMS_` form, is a
 reading of the report, which is the relay's.
+
+**T9.0, T10.0, T11.0 (the join of PR-8 to PR-11): built as believed, not stopped.** Rule 1
+of this batch's tasks says a `.0` task whose cases are missing from the log stops and tells
+the owner. The log of the running copy (`/var/tmp/penguin-copy-2026-12-04/log`, Fri
+2026-12-04 11:34 to Sat 2026-12-05 01:01 Pacific) held no `printer_message` line at all, but
+the owner asked for the whole design to be built without questions, so every reading was
+built as believed and marked so, and
+[what the H2S sends](../../orchestration/printer/h2s-messages.md) lists the cases still to be
+made and every printer behaviour the batch rests on. The other way, stopping PR-8 to PR-11
+until the owner made the cases at the printer, would have left the batch unbuilt for data
+that, by the batch's design, corrects tables and not code.
+
+**T9.8, T10.6, T11.8 (the join): no new joined test.** The plan's joined changes are each
+shown lower: "not known yet" under left-over figures by the relay's `TestOnlyThisPrintsFigures`
+and the wizard's Node tests of the card; the printer's quoted message by the relay's fault
+tests and the wizard's browser test of a message holding a tag; the other user's card,
+Stop following by another user and a cancel by another user by the relay's service tests and
+the front server's real-relay tests; the print stop across a restart of either half, a second
+print of the same file, and the stop obeyed or ignored by
+`delivery/tests/test_print_stop_together.py` on the real run loop and relay over the fault
+link; and the one thing a fake cannot show, the connector's stop message leaving the paho
+client and arriving as the printer's command, by the simulated printer's suite over loopback
+sockets. The joined suite stays at eleven tests. The other way, the plan's six joined
+additions, would each have repeated a fast test at the cost of seconds of real processes.
+
+**T10.6: `stopped_at_printer.json` keeps one cancelling code.** The plan asks the scenario
+for both codes Orca's table words as a cancelling; a scenario plays one sequence, and both
+codes are held at the level that reads them, the relay's ending rule
+(`TestTheEndingRule`, parametrised over `0300400C` and `0500400E`) and the service's
+record and final report. The other way, a second scenario differing by one integer, would
+test the simulated printer's playback twice and the reading not at all.
+
+**The join: the connector's half of the print stop is documented in the details.** T11.1 to
+T11.3 were built at the join (commit 8e546e0) without their text; "The print stop" in
+printer delivery's details now holds the connector's part, the two telemetry events are in
+its table, and the guide's "Cancelling" says the window that remains (a print begun at the
+printer's screen between the connector's last look and the printer reading the stop). The
+`To be built` section of the progress report's contract went whole, since both its rules are
+built; the error report's keeps only PR-13's and PR-14's codes.
+
+**Left for a later batch.** The cases of [what the H2S sends](../../orchestration/printer/h2s-messages.md)
+are to be made at the printer with the connector running against a copy whose log is read
+(the plan's list "After PR-3 is deployed"); each reading then moves from believed to seen,
+or its table is corrected, and a scenario is cut from the log with `scenario-from-log` for
+each case, the owner reading its output first. The README-details "Before trusting it at the
+H2S" rows for the stop codes and the stop message carry the same list.

@@ -264,7 +264,9 @@ asks the slice service to. The slice service stops a slice job only for its own 
 (its time limit, its memory ceiling, the same plate's later slice, or being asked to
 stop), and a user who no longer wants a slice changes the plate or lets it finish
 ([the slice service's guide](../../slice/README.md#end-a-slice-job-early)). A delivery job can be
-cancelled until the printer is told to start it, and at no point after
+cancelled until the printer is told to start it; from the moment its start is allowed, the
+print is stopped instead, from PenguinSlicer by any user of the group or at the printer's
+screen, and a stop ends the delivery job as stopped
 ([printer delivery's guide](../../delivery/README.md#cancelling)).
 
 **Cleanup.** When a client goes away without cancelling, the component notices, waits a
@@ -373,8 +375,18 @@ As of Fri 2026-12-04:
   log; and a stretch of the printer's messages in the log folder is cut into a scenario of
   the simulated printer, which plays whole messages. All of it is joined against the
   simulated printer, the file run with the real `uv` on one machine; none of it has met
-  Windows or the H2S. The eight after it build the rest, each listed by name in the "To be
-  built" section of [printer delivery's details](../../delivery/README-details.md#to-be-built).
+  Windows or the H2S. The eighth to the eleventh are built, as one pull request: the
+  printer's own words for its faults, from tables taken from Orca's repository; the
+  connector reading only the printer's main state and passing on the rest of its report,
+  and the relay reading stages, faults, the wait for a person and this print's figures from
+  it, each reading a table that a reading of the log corrects; the print card for every user
+  of the group, and one line for how a print ended, a stop at the printer's screen told as a
+  stop; and a print stopped from PenguinSlicer by any user of the group once its start is
+  allowed. Every reading of the printer they rest on is believed: the log held no printer
+  message when they were built
+  ([what the H2S sends](../orchestration/printer/h2s-messages.md)). The four after them
+  build the rest, each listed by name in the "To be built" section of
+  [printer delivery's details](../../delivery/README-details.md#to-be-built).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
