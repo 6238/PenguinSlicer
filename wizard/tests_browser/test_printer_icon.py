@@ -98,9 +98,11 @@ DETAILS = [
     ("printer-free.json", ["Shop H2S", "Nothing is printing."]),
     ("printer-printing-yours.json", ["Sent by", "Alex Chen (you)", "Done", "38%", "Time left", "33 min", "Expected finish"]),
     ("printer-busy-at-the-printer.json", ["Started at the printer, not from PenguinSlicer.", "12%"]),
-    # what to do at the printer; the printer's own sentence for the fault comes with PR-9's example
-    # (tests/printer-status.test.js holds it), and a wait is never joined to a stage's name
-    ("printer-waiting-for-person.json", ["Sam Rivera", "54%", "Load new filament, then resume the print on the printer's screen."]),
+    # the printer's own sentence for the fault with its code, then what to do at the printer;
+    # a wait is never joined to a stage's name, and no figure is shown before it is this print's
+    ("printer-waiting-for-person.json", ["Sam Rivera",
+                                         'The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)',
+                                         "To stop the print instead, press Stop print."]),
     ("printer-gone-quiet.json", ["Alex Chen (you)", "61%", "No news since"]),
     ("printer-offline-at-least.json", ["Not heard from for at least 3 minutes."]),
     ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
