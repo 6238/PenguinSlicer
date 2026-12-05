@@ -4030,6 +4030,30 @@ QoS and whether it ended a print (`stop_obeyed`, `stop_ignored`). `start_at_scre
 plays the scenario's print under `name` from its beginning with no command and no file, as
 someone starting it at the printer's screen; the same name again is a new print.
 
+**Files removed, the nozzle and the filament sources (PR-12 to PR-14, the simulated
+printer's part).** A `DELE` on the file port goes through `remove(name)`, kept in `removals`
+as `removed`, `refused` or `not_on_printer`; the scenario key `remove` is `obey` (the
+default) or `refuse_while_printing`, which answers `REMOVE_REFUSED` (450) while a print is
+going or waiting, read by the connector as unconfirmed (`remove_refused_while_printing`).
+`python -m simulator` prints `removed <name>`, `remove refused <name>` and `remove <name>:
+not on the printer`. A message's `print` part merges into the printer's status key by key
+at every depth (`_merge`), so a message carrying only `ams.tray_now` keeps the list of units
+for the next `pushall`. A start (`_draw_from`) loads the source its `use_ams` and
+`ams_mapping` name, by the numbers of the contract's `filament-source-places.json`:
+`ams.tray_now` becomes `ams_mapping[0]` (254 with `use_ams` false), and in the new form the
+first extruder's `snow` follows (`snow_of`), sent as a message of its own before the print's
+first document; the scenario key `start_from_slot` `ignore` leaves the loaded source as it
+was. A printer whose status has no `ams`, and a scenario from the log, adds no such
+message. The scenarios `nozzle_plain_fields`, `nozzle_new_form`, `nozzle_standard_0_6`,
+`nozzle_not_reported`, `ams_whole`, `ams_in_parts`, `ams_slot_empty` and `ams_ht_unit`
+report the nozzle and the sources in each form the relay reads. **Every field name and form
+in them, the `snow` numbering, the refusal's reply and a start drawing from the named source
+are BELIEVED**, from Orca's source or from nothing (the spec's table "What is not yet seen
+from the H2S"): the log held no printer message when they were written. Each such scenario
+lists what is believed under `believed` (`test_every_scenario_reporting_a_nozzle_or_sources_says_what_in_it_is_believed`),
+so a calibration from the log replaces its data, not code. The tests are
+`simulator/tests/test_simulated_files_and_sources.py`.
+
 **The connection check's failures, each on purpose.** The serial is `0930SIM00000001` by
 default, beginning `093` as an H2S's does. The printer keeps the topics each MQTT connection
 subscribed to (`subscriptions`, every one) and sends its messages only to a connection

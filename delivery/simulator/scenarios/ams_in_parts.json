@@ -1,0 +1,25 @@
+{
+  "source": "invented",
+  "base": "whole_print",
+  "description": "The whole print by a printer that reports its AMS in parts: the idle status holds the units and the presence bits but not the loaded slot; before any start, one message carries only ams.tray_now (unit 0 slot 1) and another only the external spool under vt_tray. The printer's own status, which a request for it is answered with, holds every part; the nozzle in the plain fields, 0.6 mm high flow. BELIEVED, from Orca's source and the printer library's merge: that a message may carry part of ams, and every field name here; no printer message of the H2S was in the log (T13.0).",
+  "believed": [
+    "a message may carry part of ams (only tray_now), the list of units sent in another",
+    "the AMS under ams.ams with tray_now, tray_exist_bits and ams_exist_bits",
+    "the external spool under vt_tray",
+    "the nozzle in nozzle_diameter and nozzle_type, the flow in flag3 bits 10 to 12"
+  ],
+  "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
+           "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
+           "print_error": 0, "hms": [],
+           "nozzle_diameter": "0.6", "nozzle_type": "hardened_steel", "flag3": 7168,
+           "ams": {"ams": [{"id": "0", "info": "1001", "humidity": "4", "temp": "24.5", "tray": [
+                     {"id": "0", "tray_type": "PETG", "tray_sub_brands": "PETG HF", "tray_color": "F2C200FF", "tray_info_idx": "GFG02", "tag_uid": "5A1C3E7700000001"},
+                     {"id": "1", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "1F4E8CFF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"},
+                     {"id": "2", "tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "FFFFFFFF", "tray_info_idx": "GFA00", "tag_uid": "5A1C3E7700000002"},
+                     {"id": "3"}]}],
+                   "tray_exist_bits": "7", "ams_exist_bits": "1"}},
+  "messages_before_start": [
+    {"after_s": 0.5, "message": {"print": {"ams": {"tray_now": "1"}}}},
+    {"after_s": 0.5, "message": {"print": {"vt_tray": {"id": "254", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "000000FF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"}}}}
+  ]
+}

@@ -6,8 +6,8 @@ It listens on 127.0.0.1 only, prints the serial and access code a hand-run `pair
 and plays the scenario's print one status document every `--step-seconds` once a start
 command has arrived, so a hand-run connector sees a whole print go by. A scenario of whole
 messages plays its messages before a start from the beginning, and those after a start once
-one has arrived; with `--as-recorded`, each its own `after_s` after the one before it. Every login, file
-and command is printed, and every message sent as its JSON (`message: {...}`). Ctrl-C stops it. See "Try it on one machine" in
+one has arrived; with `--as-recorded`, each its own `after_s` after the one before it. Every login, file,
+command and removal (`removed <name>`, `remove refused <name>`) is printed, and every message sent as its JSON (`message: {...}`). Ctrl-C stops it. See "Try it on one machine" in
 delivery/README-details.md; the suites drive the same class step by step instead (simulator/printer.py).
 """
 
@@ -62,7 +62,9 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         " (IP 127.0.0.1)")
     if ready is not None:
         ready(printer)
-    seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0}
+    seen = {'logins': 0, 'files': {}, 'commands': 0, 'published': 0, 'removals': 0}
+    removal_lines = {'removed': 'removed {}', 'refused': 'remove refused {}',
+                     'not_on_printer': 'remove {}: not on the printer'}
 
     def tell():
         """Print what happened since the last call."""
@@ -79,6 +81,10 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
         for command in printer.commands[seen['commands']:]:
             say(f"command: {command.get('command')} {command.get('file') or ''}".rstrip())
         seen['commands'] = len(printer.commands)
+        removals = list(printer.removals)
+        for name, outcome in removals[seen['removals']:]:
+            say(removal_lines[outcome].format(name))
+        seen['removals'] = len(removals)
         for message in printer.published[seen['published']:]:
             sent = (message.decode('utf-8', 'replace') if isinstance(message, bytes)
                     else json.dumps(message))
