@@ -107,9 +107,9 @@ What changed from it:
 
 | Reading | Now | Mark |
 |---|---|---|
-| The stop message (`printer.STOP_FORM`) | Orca's form, with `param` and a `sequence_id`, at QoS 1; the plain form was refused | the refusal **seen**; that Orca's form stops the H2S **believed** until a stop from the page is seen to work |
+| The stop message (`printer.STOP_FORM`) | Orca's form, with `param` and a `sequence_id`, at QoS 1; the plain form was refused | the refusal **seen**; that Orca's form stops the H2S **seen** on Sat 2026-12-05 while it printed (layer 71 of 74): the answer `result` "SUCCESS" with the stop's `sequence_id`, `param` "" and `is_from_mqtt` true, then FAILED a second later and `0300400C` eight seconds after that. A stop while it prepares and while it waits for a person is still **believed** |
 | The printer's answer to a stop | Passed on by the connector in the sync's `print_stop_answers`; the relay ends the print stop at once on a refusal (`delivery.printer_refused_stop`) | **seen**: the `FAIL` answer's form |
-| Which answer is to the connector's stop | It carries the stop's `sequence_id`, or none with `is_from_mqtt` true | the second half **seen**; the first **believed** |
+| Which answer is to the connector's stop | It carries the stop's `sequence_id`, or none with `is_from_mqtt` true | both **seen** (the first on Sat 2026-12-05: the answer to a stop in Orca's form carried its `sequence_id` and `is_from_mqtt` true) |
 | The cancelling code after the end | An end with no sign of a stop is held 15 s (`deliveries.END_SETTLE_SECONDS`) for it | **seen**: 4.6 s after `FAILED` |
 | `faults.STOP_KEYS` | `0300400C` | **seen** at a stop at the screen; `0500400E` still **believed** |
 | PenguinSlicer's hint beside `0500-8086` | "This can also mean that something is still on the plate." (`faults.HINTS`) | **seen** that day |
@@ -152,7 +152,7 @@ the printer, and the first reading of the log corrects the tables.
 
 | What | Believed | Read from | Cases still needed |
 |---|---|---|---|
-| The stop message | Orca's form, with `param` and `sequence_id`, at QoS 1 (`printer.STOP_FORM = "orca"`) | the plain form (`"library"`) **seen** refused on Sat 2026-12-05; Orca's form believed | a print stop from PenguinSlicer in Orca's form |
+| The stop message | Orca's form, with `param` and `sequence_id`, at QoS 1 (`printer.STOP_FORM = "orca"`) | the plain form (`"library"`) **seen** refused on Sat 2026-12-05; Orca's form **seen** to stop a print that was printing, the same day | a print stop from PenguinSlicer while the printer prepares, and while it waits for a person |
 | The printer's answer on the report topic | a message with `print.command` `"stop"`, `result` and `reason`, read by the relay from the sync's `print_stop_answers` | **seen** Sat 2026-12-05: `FAIL`, `ERROR COMMAND`, `is_from_mqtt` true, to the plain form; `SUCCESS` with `err_code` 0 and the stop's `sequence_id`, to a stop at the screen | the answer to a stop in Orca's form |
 
 ## The printer behaviours PR-8 to PR-11 rest on

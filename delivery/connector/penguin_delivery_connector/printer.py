@@ -1001,8 +1001,9 @@ class PrinterLink:
 
 
 #: Which form of the stop message the connector sends. "orca": Orca's, with `param` and a
-#: `sequence_id`, at QoS 1. BELIEVED until a stop sent from PenguinSlicer is seen to work: on
-#: Sat 2026-12-05 the H2S answered the printer library's plain form
+#: `sequence_id`, at QoS 1. SEEN to stop the H2S on Sat 2026-12-05, while it printed (a stop
+#: while it prepares or waits for a person is still believed). The same day the H2S had
+#: answered the printer library's plain form
 #: (`{"print": {"command": "stop"}}`, QoS 0, the form "library") with `result` "FAIL" and
 #: `reason` "ERROR COMMAND" and went on, while every command it accepted carried a
 #: `sequence_id` (a stop and a resume at its screen, the library's start). Changing the form
