@@ -1827,6 +1827,54 @@ the 1,891 messages of that idle stretch would have been 46 lines. In the same ch
 idle H2S's `print.stg_cur` `-1`, which wrote a `printer_report_unread` line, is read as no
 stage (`printer_reading.NO_STAGE`, seen).
 
+**Sat 2026-12-05, the second real print: the stop in Orca's form, the printer's answer read,
+an end held for its cancelling code, and words of ours beside a fault.** The second print
+sent to the H2S (job sent 12:54 Pacific, a part left on the plate) paused while homing on
+`0500-8086`, was resumed at the screen, paused again on `0500-808C`, refused a stop from the
+page sent in the printer library's plain form (`result` `FAIL`, `reason` `ERROR COMMAND`),
+which the relay learned of only at its thirty seconds, and was stopped at the screen, which
+the relay called `delivery.print_ended_while_waiting` because the cancelling code came 4.6 s
+after `FAILED` ([what the H2S sends](../../orchestration/printer/h2s-messages.md#the-second-print-read-on-sat-2026-12-05)).
+Decided, by the owner's brief for this calibration run:
+
+- *The stop goes in Orca's form* (`param`, a `sequence_id`, QoS 1): every command the H2S
+  took carried a `sequence_id`. Believed until a stop from the page is seen to work. The
+  `sequence_id` counts from a random start far above the screen's small counts, so that the
+  printer's echo of a stop at its screen is never taken for the answer to ours. The
+  connector sends no other command of its own (the start and the request for a whole report
+  are the library's, and the start was accepted).
+- *The printer's answer reaches the relay by the sync, the means the contract already gives
+  the connector's word on a print stop*: `print_stop_answers` beside `print_stops_sent`,
+  under the ability `print_stop`, with no new ability (a relay that does not know the key
+  ignores it, and the connector's code comes from the front server it talks to). The
+  connector passes on every answer to a stop heard after its own stop message, as heard, and
+  syncs at once when one arrives; which answer is its own (the same `sequence_id`, or none
+  with `is_from_mqtt`) and what it means are the relay's, by the owner's rule that the
+  connector does as little as possible. A refusal makes the print stop `not_stopped` at
+  once, an existing state, so a page of before shows it as it shows the thirty seconds, with
+  a new code, `delivery.printer_refused_stop`, whose sentences say the printer refused and
+  that the print can be stopped at the printer's screen; the printer's `reason` is on the
+  `print_stop_refused` line and in `detail`.
+- *A stop at the screen is the existing ending "stopped at the printer"* (`cancelled`,
+  `stopped_by` `{"kind": "printer"}`); no new code. What changed is the order: an end other
+  than finished with no sign yet of a stop is held for `end_settle_s` (15 s, a relay
+  setting) for a cancelling code to arrive, the delivery job showing what it showed; while
+  held the job is live, so the connector's syncs are not held and the code arrives within a
+  second of the printer sending it. It is told apart from a stop asked through the page (the
+  relay knows it sent that one: `stopped_by` the user) and from a failure (no cancelling code
+  within the 15 s). The benches of the fast suites set it to 0 except in its own tests, which
+  move the fake clock across it.
+- *A fault with no sentence shows no blank*: the wizard's one place, `faultLine`, says the
+  printer reports the code and gives no description of it, for a sentence that is missing,
+  empty or blank.
+- *PenguinSlicer's own hint* is data in the relay (`faults.HINTS`, each row dated when seen),
+  carried as an optional `hint` on the contract's `printer_fault` and shown by the wizard
+  under the printer's sentence, apart from it and marked as PenguinSlicer's. The contracts'
+  word check now reads hints in the examples too.
+- *The simulated printer* answers stops as the H2S did (the plain form refused, a stop with a
+  `sequence_id` echoed and obeyed, a new answer `refuse`), ends a stopped print as the screen's
+  stop was seen to end, keeps the printer's answers to commands out of its status, and plays
+  the second print as `paused_while_preparing`, written by hand with its values.
 **Sat 2026-12-05, the first real print: the card follows the printer's stage, and the
 figures the printer sends are shown.** The H2S's first print from PenguinSlicer
 ([what it showed](../../orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05))

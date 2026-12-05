@@ -1,13 +1,15 @@
 {
   "base": "whole_print",
   "source": "invented",
-  "description": "Someone pauses the print at the printer, resumes it, then stops it (print_error 0x0300400C, which Orca's table for the H2S words 'The task was canceled.'). BELIEVED: that a stop at the screen sets that code (the spec's table 'What is not yet seen from the H2S'; the stop of Thu 2026-12-03 was seen to end as a failure).",
+  "description": "Someone pauses the print at the printer, resumes it, then stops it at the screen. The end as a stop at the screen was SEEN on Sat 2026-12-05: FAILED with print_error 0 and the stage unchanged, the stage -1 a second later, then print_error 0x0300400C ('The task was canceled.' in Orca's table for the H2S) about five seconds after FAILED. The pause and resume here are INVENTED (a pause at the screen has not been seen; a pause on a fault and a resume at the screen were, in paused_while_preparing).",
   "print": [
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 15,
      "layer_num": 5, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",
      "subtask_name": "{subtask}", "print_error": 0, "hms": []},
     {"gcode_state": "PAUSE", "stg_cur": 16},
     {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 12},
-    {"gcode_state": "FAILED", "stg_cur": 255, "print_error": 50348044}
+    {"gcode_state": "FAILED", "print_error": 0},
+    {"gcode_state": "FAILED", "stg_cur": -1},
+    {"gcode_state": "FAILED", "stg_cur": -1, "print_error": 50348044}
   ]
 }

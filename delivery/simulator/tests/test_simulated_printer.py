@@ -835,9 +835,33 @@ class TestStoppedAtPrinter(SimTestCase):
         while self.step():
             states.append(self.link.snapshot()['state'])
             reports.append(self.link.raw_report())
-        self.assertEqual(states, [pr.PAUSED, pr.RUNNING, pr.ERROR])
+        self.assertEqual(states, [pr.PAUSED, pr.RUNNING, pr.ERROR, pr.ERROR, pr.ERROR])
         self.assertEqual(reports[0]['stg_cur'], 16)
-        self.assertEqual(reports[-1]['print_error'], 0x0300400C)
+        # As seen: FAILED first with no code, the cancelling code a few seconds after.
+        self.assertEqual([r['print_error'] for r in reports[2:]], [0, 0, 0x0300400C])
+
+
+class TestPausedWhilePreparing(SimTestCase):
+    """The second print of Sat 2026-12-05 as the simulated printer plays it: what reaches the
+    connector's snapshot and the printer's report, message by message."""
+    scenario = 'paused_while_preparing'
+
+    def test_a_pause_on_a_fault_a_resume_a_second_pause_and_a_stop_at_the_screen(self):
+        self.run_job()
+        seen = [(self.link.snapshot()['state'], self.link.raw_report().get('print_error'))]
+        while self.step():
+            seen.append((self.link.snapshot()['state'],
+                         self.link._merged.print.get('print_error')))
+        self.assertEqual([state for state, _ in seen], [
+            pr.RUNNING, pr.PAUSED, pr.PAUSED, pr.PAUSED, pr.RUNNING, pr.PAUSED, pr.PAUSED,
+            pr.PAUSED, pr.ERROR, pr.ERROR, pr.ERROR])
+        self.assertEqual([code for _, code in seen], [
+            0, 0x05008086, 0x05008086, 0x05008086, 0, 0x0500808C, 0x0500808C, 0x0500808C, 0,
+            0, 0x0300400C])
+        # The screen's own stop was echoed, but it answered no stop of this connector's.
+        self.assertEqual(self.link.stop_answers(), (None, []))
+        # The answers to the screen's commands are no part of the printer's status.
+        self.assertNotIn('result', self.sim.status)
 
 
 class TestLostMidPrint(SimTestCase):
@@ -865,7 +889,9 @@ class FollowedByTheRelay(SimTestCase):
     printer's report, tested once in the relay's own suite on these scenarios' values."""
 
     def follow(self):
-        relay = PrinterRelay(clock=FakeClock())
+        # An end is read at once: its hold for a late cancelling code is the relay's own
+        # suite's (test_relay_end_settle.py).
+        relay = PrinterRelay(clock=FakeClock(), end_settle_s=0)
         code = '7K3MQ9XW'
         relay.note_connector(code)
         relay.store_status(code, self.link.snapshot())
@@ -1326,8 +1352,8 @@ def test_as_recorded_the_simulator_waits_each_messages_after_s():
 
 # --- The simulated printer takes a print stop (T11.7) -------------------------------------
 
-#: The two forms of the stop: the printer library's plain one, and Orca's, which the
-#: connector sends at QoS 1 if the log shows the plain one ignored.
+#: The two forms of the stop: the printer library's plain one, which the H2S refused on Sat
+#: 2026-12-05, and Orca's, which the connector sends, at QoS 1.
 STOP_LIBRARY = {'print': {'command': 'stop'}}
 STOP_ORCA = {'print': {'command': 'stop', 'param': '', 'sequence_id': '20001'}}
 
@@ -1340,31 +1366,34 @@ class TestAStopObeyed(SimTestCase):
         self.assertTrue(ok)
         self.step()                                             # RUNNING, partway
 
-    def test_the_librarys_stop_ends_a_going_print_as_the_scenario_says(self):
+    def test_the_librarys_plain_stop_is_refused_with_the_answer_seen_and_the_print_goes_on(self):
         self.going()
         self.assertTrue(self.link._printer.stop_print())        # the library's own message
         self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
-        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, True)])
-        self.assertEqual(self.sim.commands[-1], STOP_LIBRARY['print'])
-        # The scenario's `stopped` messages, the first at once; the print's own are dropped.
-        self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'FAILED',
-                        'the stopped message')
-        self.assertEqual(self.link.raw_report()['print_error'], 0x0300400C)
-        self.assertEqual(self.link.snapshot()['state'], pr.ERROR)
-        self.assertFalse(self.sim.step())
+        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, False)])
+        self.assertEqual(self.sim.published[-1], {'print': sp.STOP_REFUSED})
+        self.assertEqual(self.link.snapshot()['state'], pr.RUNNING)
+        self.assertTrue(self.step())                            # the print plays on
 
-    def test_the_connectors_own_stop_reaches_the_printer_over_the_socket_and_ends_the_print(self):
+    def test_the_connectors_own_stop_is_taken_echoed_and_ends_the_print(self):
         """T11.8: the one stop message as PrinterLink.stop sends it (the connector's code, not
         the library's call), over the real MQTT connection; what a fake cannot show is that
-        it leaves the client and arrives as the printer's command. Here, not in the joined
-        suite: the simulated printer over loopback sockets is the lowest level that shows it."""
+        it leaves the client and arrives as the printer's command, and that the printer's
+        echo comes back to the link as an answer to it. Here, not in the joined suite: the
+        simulated printer over loopback sockets is the lowest level that shows it."""
         self.going()
         self.assertIs(self.link.stop(), True)
         self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
-        self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, True)])
+        (command, qos, obeyed), = self.sim.stops
+        self.assertEqual((command['sequence_id'], qos, obeyed),
+                         (self.link.last_stop_sequence, 1, True))
+        self.wait_until(lambda: self.link.stop_answers_heard == 1, 'the echo')
+        self.assertEqual(self.link.stop_answers(), (self.link.last_stop_sequence, [
+            {'result': 'SUCCESS', 'reason': 'SUCCESS', 'err_code': 0,
+             'sequence_id': self.link.last_stop_sequence, 'is_from_mqtt': True}]))
         self.wait_until(lambda: self.link.snapshot()['state'] == pr.ERROR, 'the stopped print')
 
-    def test_orcas_stop_at_qos_1_is_acknowledged_and_obeyed(self):
+    def test_the_stopped_print_ends_as_a_stop_at_the_screen_was_seen_to(self):
         self.going()
         client = self.link._printer.mqtt_client._client         # paho, as the connector has it
         sent = client.publish(f'device/{self.sim.serial}/request', json.dumps(STOP_ORCA), qos=1)
@@ -1374,14 +1403,33 @@ class TestAStopObeyed(SimTestCase):
         self.assertEqual(self.sim.stops, [(STOP_ORCA['print'], 1, True)])
         self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'FAILED',
                         'the stopped message')
+        self.assertEqual(self.link.raw_report()['print_error'], 0)
+        while self.step():
+            pass
+        self.assertEqual(self.link.raw_report()['print_error'], 0x0300400C)
+        self.assertEqual(self.link.raw_report()['stg_cur'], -1)
 
     def test_a_stop_with_nothing_printing_is_recorded_and_changes_nothing(self):
-        published = len(self.sim.published)
         self.assertTrue(self.link._printer.stop_print())
         self.assertTrue(self.sim.wait_for(lambda: self.sim.stops))
         self.assertEqual(self.sim.stops, [(STOP_LIBRARY['print'], 0, False)])
-        self.assertEqual((self.sim.status['gcode_state'], len(self.sim.published)),
-                         ('IDLE', published))
+        self.assertEqual(self.sim.status['gcode_state'], 'IDLE')
+
+
+class TestAStopRefused(SimTestCase):
+    scenario = 'stop_refused'
+
+    def test_a_stop_in_orcas_form_refused_is_answered_fail_and_the_print_plays_on(self):
+        self.run_job()
+        self.step()
+        self.assertIs(self.link.stop(), True)
+        self.wait_until(lambda: self.link.stop_answers_heard == 1, 'the refusal')
+        self.assertEqual(self.link.stop_answers()[1], [
+            {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'is_from_mqtt': True}])
+        self.assertEqual(self.sim.stops[0][2], False)
+        while self.step():
+            pass
+        self.assertEqual(self.link.raw_report()['gcode_state'], 'FINISH')
 
 
 class TestAStopIgnored(SimTestCase):
@@ -1416,7 +1464,8 @@ def test_a_qos_1_command_is_acknowledged_with_its_packet_id_before_it_is_acted_o
             client.conn.sendall(sp._packet(3, 0x02, sp._encode_string(
                 f'device/{sim.serial}/request') + b'\x12\x34' + json.dumps(STOP_ORCA).encode()))
             assert client.next_packet() == (4, b'\x12\x34')          # PUBACK, its id
-            assert _report_of(client.next_packet()) == sim.scenario['stopped'][0]['message']
+            assert _report_of(client.next_packet()) == {'print': sp.stop_taken('20001')}
+            assert _report_of(client.next_packet()) == sp.STOPPED_SEEN[0]['message']
         finally:
             client.close()
 
@@ -1442,9 +1491,10 @@ def test_the_same_file_started_again_at_the_screen_is_a_new_print_from_its_begin
     assert sim.status['gcode_state'] == 'PREPARE'
 
 
-def test_a_waiting_print_is_stopped_too_and_without_stopped_the_believed_ending_plays():
-    """A scenario that says nothing of `stopped` ends a stopped print as believed: FAILED
-    with 0x0300400C, which Orca's table for the H2S words "The task was canceled."."""
+def test_a_waiting_print_is_stopped_too_and_without_stopped_the_ending_seen_plays():
+    """A scenario that says nothing of `stopped` ends a stopped print as a stop at the screen
+    was seen to end: FAILED with no code, the stage -1, then 0x0300400C, which Orca's table
+    for the H2S words "The task was canceled."."""
     scenario = load_scenario('plate_not_in_place')
     assert 'stopped' not in scenario and 'stop' not in scenario
     with SimulatedPrinter(scenario) as sim:
@@ -1456,17 +1506,20 @@ def test_a_waiting_print_is_stopped_too_and_without_stopped_the_believed_ending_
             client.next_packet()
             assert sim.step() and sim.status['gcode_state'] == 'PAUSE'
             client.next_packet()
-            client.publish(f'device/{sim.serial}/request', STOP_LIBRARY)
-            assert _report_of(client.next_packet()) == sp.STOPPED_BELIEVED[0]['message']
-            assert sim.stops == [(STOP_LIBRARY['print'], 0, True)]
-            assert sp.STOPPED_BELIEVED[0]['message']['print'] == {
-                'gcode_state': 'FAILED', 'stg_cur': 255, 'print_error': 0x0300400C}
+            client.publish(f'device/{sim.serial}/request', STOP_ORCA)
+            assert _report_of(client.next_packet()) == {'print': sp.stop_taken('20001')}
+            assert _report_of(client.next_packet()) == sp.STOPPED_SEEN[0]['message']
+            assert sim.stops == [(STOP_ORCA['print'], 0, True)]
+            while sim.step():
+                pass
+            assert (sim.status['gcode_state'], sim.status['stg_cur'],
+                    sim.status['print_error']) == ('FAILED', -1, 0x0300400C)
         finally:
             client.close()
 
 
 @pytest.mark.parametrize('scenario, says', [
-    ({'idle': {}, 'print': [], 'stop': 'sometimes'}, "'stop'.*'sometimes'"),
+    ({'idle': {}, 'print': [], 'stop': 'sometimes'}, "'stop'.*'refuse'.*'sometimes'"),
     ({'idle': {}, 'print': [], 'stopped': [{'message': {}}]}, "stopped.*'after_s'"),
     ({'idle': {}, 'print': [], 'stopped': [{'after_s': 0, 'message': 'x'}]}, "'message'"),
 ])

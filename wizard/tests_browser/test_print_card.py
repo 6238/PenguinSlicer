@@ -179,14 +179,20 @@ def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear
     assert w.problems == []
 
 
-def test_a_fault_message_holding_a_tag_is_shown_as_its_characters(page, printer_server):
+def test_a_fault_message_and_hint_holding_a_tag_are_shown_as_their_characters_the_hint_on_its_own_line(
+        page, printer_server):
     w = sent(page, printer_server)
     hostile = '<img src=x onerror="window.hit=1"><b>plate</b>'
-    printer_server.feed_delivery(ID, waiting(60, printer_fault={**FAULT, "message": hostile}))
+    printer_server.feed_delivery(ID, waiting(60, printer_fault={**FAULT, "message": hostile, "hint": hostile}))
     w.until("return document.querySelector('#send-live .print-card.waiting') !== null;")
     what = card(w).locator(".msg.warn .what")
     assert what.inner_text() == f'The printer says: "{hostile}" (0500-8061)'
-    assert what.locator("img, b").count() == 0
+    hint = card(w).locator(".msg.warn .ours")
+    assert hint.inner_text() == f"PenguinSlicer's note: {hostile}"
+    # Under the printer's sentence, apart from it, and above what to do at the printer.
+    assert w.run("const m = document.querySelector('#send-live .msg.warn');"
+                 "return [...m.children].map((n) => n.className).join(' ');") == "what ours todo"
+    assert card(w).locator(".msg.warn img, .msg.warn b").count() == 0
     assert w.run("return window.hit === undefined;")
     assert w.problems == []
 

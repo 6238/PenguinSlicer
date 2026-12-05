@@ -460,11 +460,28 @@ test('waiting for a person: the head "Waiting for a person", the printer\'s own 
   assert.equal(card(t).kind, 'printing');
 });
 
-test('waiting for a person on a code the relay\'s table holds no sentence for: "The printer reports <code>.", then what to do at the printer', async () => {
+test('waiting for a person on a code the relay\'s table holds no sentence for, or an empty one: the code with our words that the printer gave none, never a blank, then what to do at the printer', async () => {
+  for (const message of [null, '', '   ']) {
+    const t = await setUp();
+    await sent(t);
+    await feed(t, waitingReport(60, { printer_fault: { code: '0500-0200-0003-000A', message, kind: 'health' } }));
+    assert.deepEqual(card(t).waiting, { what: 'The printer reports 0500-0200-0003-000A and gives no description of it.', todo: AT_THE_PRINTER });
+  }
+});
+
+test('waiting for a person with a hint of ours beside the fault: the printer\'s sentence, then our hint marked as ours, then what to do at the printer', async () => {
   const t = await setUp();
   await sent(t);
-  await feed(t, waitingReport(60, { printer_fault: { code: '0300-1200-0002-0001', message: null, kind: 'health' } }));
-  assert.deepEqual(card(t).waiting, { what: 'The printer reports 0300-1200-0002-0001.', todo: AT_THE_PRINTER });
+  const fault = { code: '0500-8086', message: 'Toolhead Camera is dirty, which affects the AI function; please clean the lens surface.', kind: 'print_error', hint: 'This can also mean that something is still on the plate.' };
+  await feed(t, waitingReport(60, { printer_fault: fault }));
+  assert.deepEqual(card(t).waiting, {
+    what: `The printer says: "${fault.message}" (0500-8086)`,
+    hint: "PenguinSlicer's note: This can also mean that something is still on the plate.",
+    todo: AT_THE_PRINTER,
+  });
+  // a hint with no fault the page can read is not shown alone
+  await feed(t, waitingReport(61, { printer_fault: { ...fault, code: '' } }));
+  assert.equal(card(t).waiting.hint, undefined);
 });
 
 test('waiting for a person with no fault the page can read: what to do at the printer alone, and without it the stage_label', async () => {
@@ -666,9 +683,9 @@ test('failed (delivery.print_failed): "The print failed at 1:00 pm.", then the p
   assert.equal(s.view.kind, 'ready');
   assert.notEqual(s.view.clearLine, null);
   assert.deepEqual(s.button, { label: 'Send to Shop H2S', disabled: false, caret: true });
-  // a code the table holds no sentence for is the code alone
+  // a code the table holds no sentence for is the code, with our words that the printer gave none
   const u = await endedWith(failedReport(70));
-  assert.equal(ended(u).fault, 'The printer reports 0300-4002.');
+  assert.equal(ended(u).fault, 'The printer reports 0300-4002 and gives no description of it.');
 });
 
 test('ended while the printer waited (delivery.print_ended_while_waiting): "The print ended at 1:00 pm while the printer waited.", then the fault quoted', async () => {

@@ -1366,6 +1366,7 @@ asks for the measurements that set them. Every other time limit of printer deliv
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
+| `END_SETTLE_SECONDS` | `deliveries.py` | 15 s | A print shown ended other than finished, with no sign of a stop, is held this long for a cancelling code that comes after the end ([How a print ended](#how-a-print-ended)); the default of `RelaySettings.end_settle_s`, which the front server never sets |
 | `PRINT_VANISH_SECONDS` | `deliveries.py` | 2 min | Reports of the print not under way, before `delivery.print_vanished` |
 | `RESTORED_VANISH_SECONDS` | `deliveries.py` | 5 min | The same, for a print taken up from its record after a restart, its start command said sent, until this process has seen it under way: the printer has the connector's `START_SETTLE_SECONDS` to show a print whose command went just before the restart |
 | `OUTCOME_UNKNOWN_AFTER_SECONDS` | `deliveries.py` | 24 h | Continuous staleness past the gate, before `delivery.outcome_unknown` |
@@ -1791,6 +1792,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |
 | `delivery.job_failed` | Anything unexpected on the connector, the gate unreachable for ten minutes (`GATE_WAIT_SECONDS`), or an unknown code | yes |
+| `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped at the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
 | `delivery.print_failed` | "The print failed.": the printer's own report says the print ended (`FAILED`) with no cancelling code, and it was not waiting for a person with a fault; its codes in `detail`, the fault in the final report's `printer_fault` (null when none). An error code while the print is paused or running is not this: it is the stage `waiting_for_person` | yes |
 | `delivery.print_ended_while_waiting` | "The print ended while the printer was waiting for someone.": the print ended while it waited for a person with a fault, and with no cancelling code (`where.stage` `waiting_for_person`); the fault in `printer_fault`. A print that ends with a cancelling code is no failure: it ends `cancelled` with `stopped_by` `{"kind": "printer"}` ([How a print ended](#how-a-print-ended)) | yes |
 | `delivery.print_vanished` | For two minutes (`PRINT_VANISH_SECONDS`) the printer's reports showed the print not under way (another file, none, or idle with ours named) without a finish; five (`RESTORED_VANISH_SECONDS`) for a print taken up from its record after a restart until it is seen under way | no |
@@ -1809,8 +1811,22 @@ purpose (`connector/tests/test_connector_connection_check.py`, and against the s
 printer `simulator/tests/test_simulated_connection_check.py`).
 
 No error report carries a meaning of the printer's code: the printer's own words for it are
-`printer_fault.message`, from the fault tables. The codes of a stop at the printer
-(`faults.STOP_KEYS`, `0300400C` and `0500400E`) are believed, from Orca's table.
+`printer_fault.message`, from the fault tables, and PenguinSlicer's own words beside them
+are `printer_fault.hint`, from the relay's table of hints (below). Of the codes of a stop at
+the printer (`faults.STOP_KEYS`, `0300400C` and `0500400E`), `0300400C` was seen on Sat
+2026-12-05; `0500400E` is believed, from Orca's table.
+
+**PenguinSlicer's hints beside a fault.** `faults.HINTS` maps a fault's key to words of ours
+and the date they were seen to apply; `faults.hint(key)` reads it, and
+`printer_reading.Fault.as_object()` adds `hint` to the contract's `printer_fault` when the
+table holds one. One row: `05008086` ("Toolhead Camera is dirty…" in the tables), "This can
+also mean that something is still on the plate.", seen Sat 2026-12-05, when the H2S paused
+with that code while a part of the print before was still on the plate. A hint is data, as
+the fault tables are; the page shows it under the printer's sentence and apart from it.
+*Tests:* `test_each_hint_is_ours_dated_and_for_a_key_the_tables_hold`
+(`relay/tests/test_relay_faults.py`),
+`test_the_contracts_check_refuses_a_planted_word_in_a_hint_and_the_relays_hint_is_the_examples`
+(`tests/test_words.py`), and the replay of that print (`relay/tests/test_relay_end_settle.py`).
 
 ### How a print ended
 
@@ -1825,7 +1841,7 @@ print_stop)`, where `fault` is the relay's reading of the printer's fault at the
 |---|---|---|---|
 | The printer reports the print finished | `ended` `done` | `done` | `done` |
 | A print stop the connector sent, then the print ended other than finished, or the printer no longer shows it | `ended` `cancelled`, `stopped_by` `{"kind": "user", "user_key", "name"}` | `cancelled`, `stopped_by` `{"kind": "user", "name", "you"}`, `printer_fault` null | `stopped` |
-| The print ended and its fault is an error of the print whose key is in `STOP_KEYS` | `ended` `cancelled`, `stopped_by` `{"kind": "printer"}` | `cancelled`, `stopped_by` `{"kind": "printer"}`, `printer_fault` null | `stopped` |
+| The print ended and its fault is an error of the print whose key is in `STOP_KEYS`, with the end or within `end_settle_s` after it (below) | `ended` `cancelled`, `stopped_by` `{"kind": "printer"}` | `cancelled`, `stopped_by` `{"kind": "printer"}`, `printer_fault` null | `stopped` |
 | The print ended while it waited for a person with a fault, and no sign of a stop | `ended` `failed` | `failed`, `delivery.print_ended_while_waiting`, `printer_fault` | `failed` |
 | Any other bad ending | `ended` `failed` | `failed`, `delivery.print_failed`, `printer_fault` (null when none) | `failed` |
 
@@ -1842,12 +1858,32 @@ delivery job going, a printer whose main state is `error` or `idle` with a cance
 standing reads `free`, not `failed`, whoever started the print. A cancel of a stopped print
 is `delivery.already_finished`, not a cancel.
 
-Believed, not seen from the H2S (the spec's table "What is not yet seen from the H2S"): that
-a stop at the printer's screen sets one of the two cancelling codes, and that the printer
-then reports `FAILED`. Both are data: the codes are `faults.STOP_KEYS` and the field read
-is `printer_reading.FAULT_FIELDS`, so a calibration from the log changes a table, not code.
-A printer that ends a stopped print without a cancelling code ends it as the rows below the
-stop say, by its fault and the time.
+**The cancelling code after the end.** Seen on Sat 2026-12-05: a stop at the H2S's screen
+went `FAILED` with `print_error` 0 and the stage unchanged, the stage -1 a second later, and
+`0300400C` came 4.6 s after `FAILED`. So an end other than finished with no sign of a stop
+(the rule's verdict `failed`) is held: `Delivery.held_end` keeps when it was first shown and
+the rule's verdict, taken again from a later report that says more of the fault (a fault
+where there was none, an error of the print where there was a health report alone,
+`_says_more`), so a fault that comes after the end is kept and one that clears is not lost;
+the delivery job stays as it stood (its stage, its fault)
+until a cancelling code arrives, which ends it stopped at the printer, or until
+`end_settle_s` (`RelaySettings`, `deliveries.END_SETTLE_SECONDS`, 15 s) have passed, when the
+held verdict stands, at the next report or round (`refresh`). A report that shows the print
+going again drops the hold. A cancelling code in a report that no longer names the print,
+while an end is held, is still the sign of its stop. While held the delivery job is live, so
+`may_hold` holds no sync of its connector and the next report comes within the connector's
+tick. The hold is in memory only: after a restart the next report that shows the end holds it
+again. The fast suites' benches set `end_settle_s` 0 but in the tests of the hold. Both
+the codes and the field are data (`faults.STOP_KEYS`, `printer_reading.FAULT_FIELDS`), so a
+calibration from the log changes a table, not code. A printer that ends a stopped print
+without any cancelling code ends it as the rows below the stop say, by its fault.
+
+*Tests of the hold:* `relay/tests/test_relay_end_settle.py`, with the replay of the second
+real print of Sat 2026-12-05, its values only (a pause on `0500-8086` while homing, a resume
+at the printer, a second pause on `0500-808C`, `FAILED` then `0300400C` 4.6 s later: stopped
+at the printer), and one test for each case: decided at 15 s and not at 14.9, decided by a
+later report past it, a code with the end read at once, a code in a report that no longer
+names the print, a print going again, and a finish never held.
 
 *Tests:* `TestTheEndingRule` in `relay/tests/test_relay_deliveries.py`, one for each row;
 in `relay/tests/test_relay_service.py`, the record, the final report and `last_print` of
@@ -1906,7 +1942,36 @@ request, so a status request between two rounds sees them: `asked` or `given` 60
 `asked_at` (across a restart) becomes `lapsed`; `sent` 30 s after `sent_at`, while the
 print still goes or waits, becomes `not_stopped`. Neither is given again; the page then shows
 `delivery.print_stop_lapsed` or `delivery.printer_did_not_stop` and offers Stop print again,
-which makes a new print stop. A print stop that is `not_stopped`, or that a print stop of
+which makes a new print stop.
+
+**The printer's answer.** A sync's `print_stop_answers` (`{"id", "sequence_id", "answers"}`,
+the printer's answers to the stop message, passed on by the connector as heard) is read by
+`Relay.print_stop_answered` just after `print_stop_heard`, so that a stop sent and answered
+in one sync is known sent. `read_stop_answers` keeps the first five answers (`MAX_STOP_ANSWERS`),
+each `result` upper-cased, `reason` cut to 80 characters (`MAX_ANSWER_TEXT`), any
+`sequence_id` given kept as text and cut the same (one of another form is still a sequence
+id, never the case of none), `is_from_mqtt` when a yes or no. `answers_our_stop(answer, sequence)` is
+the one rule for which answer is to the connector's own message: it carries that message's
+`sequence_id`, or carries none and `is_from_mqtt` `true` (the H2S's answer to the plain form
+on Sat 2026-12-05); a stop at the printer's screen is echoed with a `sequence_id` of its own
+(`"285"` was seen) and is not ours. The first of ours decides, once, for a print stop
+`asked`, `given`, `sent` or `lapsed` of this connector: a `result` other than `SUCCESS` makes
+it `not_stopped` at once with `refused` `{"result", "reason", "at"}` in the record, the line
+`print_stop_refused` (`result`, `reason`) and the stop withdrawn from the print's end; the
+page shows `delivery.printer_refused_stop`, "The printer refused to stop the print." and "The
+print can be stopped at the printer's screen.", with the printer's `result` and `reason` in
+`detail`, and offers Stop print again. A `SUCCESS` writes `accepted_at` and the line
+`print_stop_accepted`; the print's end decides the rest, and a refusal read after it (the
+success having left the connector's last five answers) changes nothing. An answer repeated
+at a later sync changes nothing; an answer not ours, or naming another print stop, changes nothing.
+*Tests* (`relay/tests/test_relay_print_stop.py`):
+`test_a_refusal_by_the_printer_ends_the_print_stop_at_once_with_its_reason`,
+`test_an_answer_is_to_the_connectors_stop_by_its_sequence_id_or_over_mqtt_with_none`,
+`test_an_answer_not_to_the_connectors_stop_or_to_another_print_stop_changes_nothing`,
+`test_a_success_is_a_line_once_and_the_print_ends_stopped_by_that_user`,
+`test_answers_of_another_shape_are_read_as_none`,
+`test_only_the_first_five_answers_are_read_and_their_texts_are_cut` and
+`test_the_contracts_example_of_a_refusal_is_read_as_one`. A print stop that is `not_stopped`, or that a print stop of
 another print replaced, no longer decides how its print ends (`PrinterRelay.print_stop_withdrawn`,
 the reverse of `print_stop_sent`, applied wherever the record is read as `not_stopped`, so every
 front server process and a restarted relay agree): a later failure ends `failed` with its fault,
@@ -1927,8 +1992,9 @@ when the connector can stop a print.
 **Lines**, each with `user_key` and `user_name` of who asked, `group`, `connector`,
 `print_stop`, `print`, `delivery` and `watch` when set: `print_stop_asked`,
 `print_stop_given`, `print_stop_sent`, `print_stop_lapsed`, `print_stop_not_stopped`,
-`print_stop_dropped` (`why`: the print finished first, the print ended, or a print stop of
-another print replaced it), and `stop_print` for the request.
+`print_stop_refused` and `print_stop_accepted` (each with the printer's `result` and
+`reason`), `print_stop_dropped` (`why`: the print finished first, the print ended, or a print
+stop of another print replaced it), and `stop_print` for the request.
 
 **Abilities.** Both halves list the same five, `fault_codes`, `filament_sources`,
 `print_stop`, `printer_messages` and `remove_files` (`abilities.RELAYS` and the connector's
@@ -1948,11 +2014,28 @@ stop only to a connector that listed `print_stop` in its last request.
 - *The one message that stops a print.* `PrinterLink.stop()` publishes
   `printer.stop_message(STOP_FORM, …)` on the library's command topic through its paho
   client, waits up to `STOP_PUBLISH_LIMIT_S` (5 s) for it to leave, returns whether it was
-  published, and never raises. `STOP_FORM` is `"library"`, `{"print": {"command": "stop"}}`;
-  `"orca"` adds `param` and `sequence_id` at QoS 1, for when the log shows the plain form
-  ignored. Changing the form is that constant and that function; the upstream check pins
-  the library's own payload and command topic. *Believed*: that the H2S stops on the plain
-  form.
+  published, and never raises. `STOP_FORM` is `"orca"`: `{"print": {"command": "stop",
+  "param": "", "sequence_id": "<n>"}}` at QoS 1, `n` a count from a random start between
+  `STOP_SEQUENCE_FROM` (10⁸) and twice it, so that it is never the small count of a stop at
+  the printer's screen; `last_stop_sequence` keeps the last one sent. *Seen* on Sat
+  2026-12-05: the H2S answered the printer library's plain form (`"library"`,
+  `{"print": {"command": "stop"}}` at QoS 0) with `{"command": "stop", "is_from_mqtt": true,
+  "reason": "ERROR COMMAND", "result": "FAIL"}` and went on waiting, while every command it
+  accepted carried a `sequence_id`. *Believed* until a stop from the page is seen to work:
+  that the H2S stops on Orca's form. Changing the form is that constant and that function;
+  the upstream check pins the library's own payload and command topic. The connector sends
+  no other command of its own: the start and the request for the whole report are the
+  library's (the start, `project_file`, was accepted with a `sequence_id` the library sets).
+- *The printer's answer.* From the moment a stop message is published, `PrinterLink` keeps
+  each message on the report topic whose `print.command` is `"stop"` with a `result`
+  (`stop_answer`: `result`, `reason`, `err_code`, `sequence_id`, `is_from_mqtt`, each plain,
+  a text cut to `ANSWER_TEXT_LIMIT`, 80), the last `STOP_ANSWERS_KEPT` (5), until the next
+  stop message; `stop_answers()` gives them with the `sequence_id` sent, and
+  `stop_answers_heard` counts them. To a relay that lists `print_stop`, every sync carries
+  `print_stop_answers` `{"id", "sequence_id", "answers"}` for the print stop the relay last
+  gave, when this process published its message, else null; a new answer makes a sync due at
+  once (`_answer_unsynced`), not at the sync's rhythm. The connector judges nothing: which
+  answer is its own and what it means are the relay's.
 - *The rule, in one function,* `print_stop.may_stop(stop, watch, whole, fresh, acted,
   started_by_us)`: not acted on yet; what is known whole and fresh; a watch current; and
   the print stop names that watch, or names none and this process started its delivery job
@@ -4278,11 +4361,25 @@ buffers on loopback hold for the share to rise rather than jump to 100
 answers `stop` in both forms, the printer library's `{"print": {"command": "stop"}}` and
 Orca's with `param` and `sequence_id`; a command at QoS 1 is acknowledged with its packet id
 before it is acted on, so that a client's wait for its publish ends. The scenario key `stop`
-is `obey` (the default) or `ignore` (any other value is a `ValueError`): obeyed while a print
-is going or waiting (`PREPARE`, `SLICING`, `RUNNING`, `PAUSE`), what was left of the print
-is dropped for the scenario's `stopped` messages, the first at once; left out, the BELIEVED
-ending `STOPPED_BELIEVED`, `FAILED` with 0x0300400C. Each stop is kept in `stops` with its
-QoS and whether it ended a print (`stop_obeyed`, `stop_ignored`). `start_at_screen(name)`
+(`STOP_ANSWERS`; any other value is a `ValueError`) is `obey` (the default), `refuse` or
+`ignore`. `obey` answers as the H2S was seen to on Sat 2026-12-05: a stop with no
+`sequence_id` (the plain form) is refused with `STOP_REFUSED`, `{"command": "stop",
+"is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}`, and nothing changes; a
+stop with one is taken with the SUCCESS echo (`stop_taken(sequence_id)`: `err_code` 0,
+`reason` and `result` `SUCCESS`, its `sequence_id`, `is_from_mqtt` true, the last believed)
+and, while a print is going or waiting (`PREPARE`, `SLICING`, `RUNNING`, `PAUSE`), what was
+left of the print is dropped for the scenario's `stopped` messages, the first at once after
+the echo; left out, `STOPPED_SEEN`, the end of a stop at the screen as seen that day:
+`FAILED` with `print_error` 0, the stage -1 1.2 s later, then 0x0300400C 3.4 s after that.
+`refuse` answers every stop with `STOP_REFUSED`; `ignore` answers nothing and plays on. Each
+stop is kept in `stops` with its command, its QoS and whether it ended a print (`stop_obeyed`,
+`stop_refused`, `stop_ignored`). An answer to a command (a `print.command` other than
+`push_status`) is sent but never merged into the status a request for the whole report gets,
+as a printer's answers are no part of its status. `paused_while_preparing` plays the second
+print of Sat 2026-12-05 written by hand with that print's values: a pause on 0x05008086 while
+homing with the stage unchanged, `fail_reason` a message behind, a resume at the screen
+echoed, a second pause on 0x0500808C, a stop at the screen echoed with its own
+`sequence_id`, `FAILED`, then 0x0300400C. `start_at_screen(name)`
 plays the scenario's print under `name` from its beginning with no command and no file, as
 someone starting it at the printer's screen; the same name again is a new print.
 
@@ -4696,15 +4793,18 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
 - [ ] What the H2S reports after it is switched off mid-print and on again (if it offers
       to resume, the job is already `failed`, `delivery.print_vanished`, after two minutes
       (`PRINT_VANISH_SECONDS`) of idle reports).
-- [ ] The codes for a stop on the screen (believed `0300400C` or `0500400E`, the two
-      Orca's table words as a cancelling, `faults.STOP_KEYS`), for filament run out
-      (believed `07008011`) and for an open door (believed `03008042`), and the field that
-      carries each (believed `print_error`, `printer_reading.FAULT_FIELDS`); and whether a
-      stopped print ends `FAILED` or `IDLE`. Each is a table of the relay's: a reading of the
-      log corrects data, not code ([the record of what the H2S sends](../docs/orchestration/printer/h2s-messages.md)).
-- [ ] That the H2S stops a print on the printer library's plain stop message
-      (`printer.STOP_FORM`), and what it answers on the report topic (`command`, `result`,
-      `reason`).
+- [ ] The codes for filament run out (believed `07008011`) and for an open door while
+      printing (believed `03008042`; idle, the door was seen as the health report
+      0300-9600-0003-0001 on Sat 2026-12-05), and the field that carries each (believed
+      `print_error`, `printer_reading.FAULT_FIELDS`). A stop on the screen was seen that day:
+      `FAILED` with `print_error` 0, then `0300400C` 4.6 s later ([How a print
+      ended](#how-a-print-ended)); `0500400E` is still believed. Each is a table of the
+      relay's: a reading of the log corrects data, not code ([the record of what the H2S
+      sends](../docs/orchestration/printer/h2s-messages.md)).
+- [ ] That the H2S stops a print on Orca's form of the stop message (`printer.STOP_FORM`),
+      and what it answers. The plain form was seen refused on Sat 2026-12-05 (`result`
+      `FAIL`, `reason` `ERROR COMMAND`), and the relay now reads the answer
+      ([The print stop](#the-print-stop)).
 - [ ] The TLS version on port 990, and whether a whole file arrives. The connector gathers the
       version itself: `upload_done`'s `tls_version` is the upload's data connection's, and
       `printer_connected`'s that of the status channel, so the relay's log of the session

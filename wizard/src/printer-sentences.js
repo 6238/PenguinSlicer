@@ -145,10 +145,14 @@ export const NOT_KNOWN_YET = 'not known yet';
 // as an estimate (the owner's testing, Sat 2026-12-05).
 export const ABOUT = (value) => `about ${value}`;
 export const ESTIMATED_CELL = { timeLeft: 'time left, estimated', finish: 'expected finish, estimated' };
-// The printer's own sentence for its fault, quoted and marked as the printer's, with its code; the
-// code alone when the relay's table holds no sentence for it.
+// The printer's own sentence for its fault, quoted and marked as the printer's, with its code; when
+// the relay's table holds no sentence for it (or an empty one), the code with our words that the
+// printer gave none, never a blank.
 export const PRINTER_SAYS = (message, code) => `The printer says: "${message}" (${code})`;
-export const PRINTER_REPORTS = (code) => `The printer reports ${code}.`;
+export const PRINTER_REPORTS = (code) => `The printer reports ${code} and gives no description of it.`;
+// PenguinSlicer's own hint beside a fault (the relay's table of hints), marked as ours and shown
+// apart from, and under, the printer's sentence.
+export const OUR_HINT = (hint) => `PenguinSlicer's note: ${hint}`;
 // Before printer delivery's words of a wait that comes after the whole file was uploaded.
 export const FILE_ON_PRINTER = 'The file is on the printer.';
 export const CANCEL_SENDING = 'Cancel sending';

@@ -16,7 +16,8 @@ This script checks, with nothing but the standard library:
    service's kind carries exactly the service's words, and every other one holds none of
    the words below, which are the unambiguous words of "What a user never reads";
 3. no such error report's message or remedy holds a word of before the connector's rename
-   (NOT_THE_CONNECTORS_WORDS below).
+   (NOT_THE_CONNECTORS_WORDS below);
+4. no printer's fault among the examples whose PenguinSlicer `hint` holds a word of 2 or 3.
 
     python3 contracts/scripts/check_user_words.py            # this checkout
     python3 contracts/scripts/check_user_words.py <root>     # another copy of the repository
@@ -142,7 +143,27 @@ def check(root):
                 if hit:
                     faults.append(f"{where}: {field} holds the old words {hit.group(0)!r}: "
                                   f"{report[field]!r}")
+        for fault in printer_faults(document):
+            where = f"{path.relative_to(root)} (the hint of {fault['code']})"
+            for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE):
+                hit = pattern.search(fault["hint"])
+                if hit:
+                    faults.append(f"{where}: holds {hit.group(0)!r}: {fault['hint']!r}")
     return faults
+
+
+def printer_faults(value):
+    """Every printer's fault carrying PenguinSlicer's own `hint` (contracts/wizard-front-server.md,
+    "A fault"), at any depth: an object holding `code`, `kind` and a text `hint`. The hint is a
+    sentence a user reads, so it is held to the same words as an error report's."""
+    if isinstance(value, dict):
+        if isinstance(value.get("hint"), str) and "code" in value and "kind" in value:
+            yield value
+        for item in value.values():
+            yield from printer_faults(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from printer_faults(item)
 
 
 def main(argv):

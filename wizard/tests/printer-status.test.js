@@ -480,7 +480,14 @@ test('waiting for a person: who sent it, percent done, and in amber the printer\
   assert.equal(text(later)[0], 'Sent by: Sam Rivera | Done: 54%');
   assert.ok(d.rows.some((r) => r.late));
   const codeAlone = details({ ...p, current: { ...p.current, printer_fault: { ...fault, message: null }, at_the_printer: null } });
-  assert.equal(codeAlone.rows.at(-1).late, 'The printer reports 0500-8061.');
+  assert.equal(codeAlone.rows.at(-1).late, 'The printer reports 0500-8061 and gives no description of it.');
+  // the contract's example of a fault with PenguinSlicer's hint: the hint after the printer's
+  // sentence, marked as ours
+  const hinted = printerOf('printer-waiting-with-hint.json');
+  assert.equal(isPrinter(hinted), true);
+  const h = hinted.current.printer_fault;
+  assert.equal(details(hinted).rows.at(-1).late,
+    `The printer says: "${h.message}" (0500-8086). PenguinSlicer's note: ${h.hint} ${hinted.current.at_the_printer}`);
 });
 
 test('failed: who sent it, and when it stopped and at which layer', () => {

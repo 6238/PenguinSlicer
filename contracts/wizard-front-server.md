@@ -1135,16 +1135,21 @@ before its percent moved.
 #### A fault
 
 `printer_fault`, wherever it is carried:
-`{"code": "0500-8061", "message": <the printer's sentence> or null, "kind": "print_error" or "health"}`.
+`{"code": "0500-8061", "message": <the printer's sentence> or null, "kind": "print_error" or "health"}`,
+with `"hint"` beside them when PenguinSlicer has one for the code
+([example](examples/wizard-front/printer-waiting-with-hint.json)).
 
 | Field | Type | Meaning |
 |---|---|---|
 | `code` | string | The fault's key as the printer reports it, in capital hexadecimal digits shown in groups of four joined by hyphens: eight digits for an error of the print (`0500-8061`), sixteen for a health report (`0300-1200-0002-0001`) |
 | `message` | string or null | The printer's own sentence for that code, from the relay's table for the printer's model, which Orca ships ("No print plate detected. Please make sure it is placed correctly."); `null` when the table does not hold the code, holds it with no sentence, or no table serves the printer's model. A page quotes it, marked as the printer's, and shows it as its characters, never as markup |
 | `kind` | string | `print_error` for the printer's error of the print, `health` for a health report. With both standing, the error of the print is the one given; of several health reports, the most serious |
+| `hint` | string, optional | PenguinSlicer's own words beside the printer's sentence, from the relay's table of hints by code, each row dated when it was seen to apply ("This can also mean that something is still on the plate." for `0500-8086`); left out when the table holds none. Never the printer's words: a page shows it under the printer's sentence, apart from it and marked as PenguinSlicer's, as its characters. A page of before the field ignores it |
 
-The waiting card shows the printer's sentence quoted with its code, or the code alone when
-`message` is `null`, then `at_the_printer`, and no expected finish. A connector that does not
+The waiting card shows the printer's sentence quoted with its code, or, when `message` is
+`null`, the code with the page's own words that the printer gave no description of it (never
+a blank line or an empty quotation), then the hint when there is one, then `at_the_printer`,
+and no expected finish. A connector that does not
 pass on the printer's report (a connector of the previous version) is shown as it reports:
 its figures as it gives them, no stages, and no sentence of the fault, only its code.
 
@@ -1160,10 +1165,10 @@ report:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `state` | string | `asked` (written, not yet given to the connector), `given` (given to the connector in a sync's answer), `sent` (the connector said it told the printer to stop), `lapsed` (the connector did not tell the printer within a minute of the asking), `not_stopped` (the printer still showed the print thirty seconds after it was told) |
+| `state` | string | `asked` (written, not yet given to the connector), `given` (given to the connector in a sync's answer), `sent` (the connector said it told the printer to stop), `lapsed` (the connector did not tell the printer within a minute of the asking), `not_stopped` (the printer answered the stop message with a refusal, at once; or it still showed the print thirty seconds after it was told) |
 | `by` | object | `{"name": "Sam Rivera", "you": true}`: who asked, and whether it was the signed-in user, decided by user key |
 | `asked_at` | string | When it was asked |
-| `error` | object or null | With `lapsed`, the [error report](error-report.md) `delivery.print_stop_lapsed`, "The print could not be stopped from here." and "Stop it at the printer's screen."; with `not_stopped`, `delivery.printer_did_not_stop`, "The printer did not stop." and "Stop the print at the printer's screen."; `null` otherwise. Both `retryable` true |
+| `error` | object or null | With `lapsed`, the [error report](error-report.md) `delivery.print_stop_lapsed`, "The print could not be stopped from here." and "Stop it at the printer's screen."; with `not_stopped`, `delivery.printer_refused_stop`, "The printer refused to stop the print." and "The print can be stopped at the printer's screen." when the printer refused it, else `delivery.printer_did_not_stop`, "The printer did not stop." and "Stop the print at the printer's screen."; `null` otherwise. Each `retryable` true |
 
 While a print stop is `asked`, `given` or `sent` the page shows that it is stopping and offers
 no second press. After `lapsed` or `not_stopped` it shows the report's sentences and offers
@@ -1171,8 +1176,9 @@ Stop print again; pressing it makes a new print stop. When the print ends, howev
 the print stop is gone and `print_stop` is `null`. A print that finishes before it is stopped
 ends `done`.
 
-Examples: [printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json)
-and [printer-print-stop-not-stopped.json](examples/wizard-front/printer-print-stop-not-stopped.json).
+Examples: [printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json),
+[printer-print-stop-not-stopped.json](examples/wizard-front/printer-print-stop-not-stopped.json)
+and [printer-print-stop-refused.json](examples/wizard-front/printer-print-stop-refused.json).
 
 **`last_print`**, the group's latest delivery job that has ended, kept until a day after it
 ended, or `null`. A later send of the group replaces it only when that delivery job ends. A
@@ -1518,7 +1524,7 @@ reports in [printer-delivery-events.txt](examples/wizard-front/printer-delivery-
 |---|---|---|
 | The printer reports the print finished | `done` | `done` |
 | The print ended after the connector told the printer to stop it | `cancelled`, `stopped_by` `{"kind": "user", …}`, naming the user who pressed Stop print | `stopped` |
-| The print ended with a sign of a stop at the printer's screen (the printer's fault is one of the relay's cancelling codes). A cancelling code is the sign of the stop, not a fault: a stopped print's `printer_fault` is `null` | `cancelled`, `stopped_by` `{"kind": "printer"}` | `stopped` |
+| The print ended with a sign of a stop at the printer's screen (the printer's fault is one of the relay's cancelling codes, with the end or within 15 seconds after it: the H2S reports the end first and the code about five seconds later, so an end with no sign of a stop yet is decided only once those seconds have passed). A cancelling code is the sign of the stop, not a fault: a stopped print's `printer_fault` is `null` | `cancelled`, `stopped_by` `{"kind": "printer"}` | `stopped` |
 | The print ended while it waited for a person with a fault, with no sign of a stop | `failed`, `delivery.print_ended_while_waiting` ("The print ended while the printer was waiting for someone."), with `printer_fault` | `failed` |
 | Any other bad ending of a print | `failed`, `delivery.print_failed` ("The print failed."), with `printer_fault` | `failed` |
 
@@ -1734,7 +1740,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 
 | `delivery.nothing_printing` | `409` | print stop | false | The sentence on the print card; asks `GET /api/printer` |
 | `delivery.print_stop_unavailable` | `409` | print stop | false | The sentence on the print card; Stop print goes |
-| `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
+| `delivery.print_stop_lapsed`, `delivery.printer_did_not_stop`, `delivery.printer_refused_stop` | (in `print_stop.error`) | the printer's status, a delivery job's report | true | The sentences on the print card in amber; Stop print comes back |
 
 A final `cancelled` report with `stopped_by` is shown as stopped ("Stopped by Sam Rivera at
 8:50 pm.", "Stopped by you at 8:50 pm.", "Stopped at the printer at 8:50 pm."), never as

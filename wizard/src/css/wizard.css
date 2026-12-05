@@ -245,6 +245,9 @@ body { background: #f6f8fa; }
 #wizard .last-print details summary { cursor: pointer; }
 #wizard .last-print details div { margin-top: 2px; color: var(--ink); }
 #wizard .last-print .acts { margin-top: 6px; }
+/* PenguinSlicer's own hint beside a printer's sentence, on its own line under it, in the muted
+   colour so that it reads apart from the printer's words. */
+#wizard .msg .ours { color: var(--muted); margin-top: 3px; }
 
 /* PR-14: "Print from" on the Send step (designed here: the mockup draws no choice of filament
    source), one line for each of the printer's filament sources, a radio button, the spool's colour

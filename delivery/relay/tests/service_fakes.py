@@ -325,7 +325,9 @@ class Log(list):
 
 
 class Bench:
-    """One relay on fakes, and its connector driven through `connector_app`."""
+    """One relay on fakes, and its connector driven through `connector_app`. With no
+    settings given, an end with no sign of a stop is read at once (`end_settle_s` 0): its
+    hold is tested on its own (test_relay_end_settle.py), where the settle's time passes."""
 
     def __init__(self, *, store=None, clock=None, files=None, keys=None, settings=None,
                  start=True):
@@ -336,7 +338,7 @@ class Bench:
         self.keys = keys or SecretKeys(current=KEY)
         self.relay = Relay(store=self.store, sliced_files=self.files, clock=self.clock,
                            log=self.log, secret_keys=self.keys,
-                           settings=settings or RelaySettings())
+                           settings=settings or RelaySettings(end_settle_s=0.0))
         self.client = self.relay.connector_app.test_client()
         self.token = None
         #: Whether the connector passes on the printer's report, as a connector of this

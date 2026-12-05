@@ -3491,9 +3491,16 @@ printed. Settled while building (each *proposed*):
   `429` `delivery.rate_limited` its sentence in red, Stop print off for the `Retry-After`; any
   other its sentence in red.
 - **Waiting for a person** (PR-9): an amber message, `faultLine(printer_fault)` (the printer's
-  sentence quoted with its code, `T.PRINTER_SAYS`, or the code alone, `T.PRINTER_REPORTS`), then
-  `at_the_printer`; without a fault the page can read, `at_the_printer` alone, and without either,
-  `stage_label` with a full stop. The printer's text is set as text, never as markup.
+  sentence quoted with its code, `T.PRINTER_SAYS`, or, when `message` is null, empty or blank,
+  the code with our words that the printer gave no description of it, `T.PRINTER_REPORTS`, "The
+  printer reports 0500-0200-0003-000A and gives no description of it.": the one place, so no
+  fault is ever a blank line or an empty quotation), then `hintLine(printer_fault)`, the contract's
+  optional `hint`, PenguinSlicer's own words, as `T.OUR_HINT` ("PenguinSlicer's note: …") in the
+  message's `.ours` line under `.what`, muted (`wizard.css`), left out when there is none, then
+  `at_the_printer`; without a fault the page can read, `at_the_printer` alone (a hint is never
+  shown alone), and without either, `stage_label` with a full stop. The printer details' amber
+  line of a wait joins the same three. The printer's and the relay's text are set as text, never
+  as markup.
   **Ended** (PR-10): the print card goes; on the Send step the card of the last print, elsewhere
   the one line where the last-print note stands
   ([The user's last print](#the-users-last-print)). A real cancel (`cancelled` without
@@ -3516,7 +3523,8 @@ Tests: `tests/printing.test.js` (the track for every stage, the ticks of the sta
 figure withheld left out with "not known yet" once for the time left, the estimate from the
 sliced plate's print time counting down and replaced by the printer's, none while waiting or for
 another plate, and kept figures that never fill one, the card at each stage
-from the 202 to the end, waiting in the printer's own words and with the code alone, each ending's
+from the 202 to the end, waiting in the printer's own words, with the code and our words for a
+fault with no sentence, and with our hint, each ending's
 line in a time zone the test sets, Slice again with the sliced file gone, finished, Cancel sending
 and each answer, the stream refused as unknown each way, a `202` without a delivery job, a change of
 group, a restart with the last figures kept (from Printing, from Preparing, from a pause, and none

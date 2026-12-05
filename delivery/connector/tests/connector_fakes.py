@@ -480,9 +480,28 @@ class FakePrinter:
         if outcome == 'not_connected':
             return False
         self.stops += 1
+        self.last_stop_sequence = str(100 + self.stops)
+        self._stop_answers = []
+        if outcome == 'refused':
+            # The H2S's answer to a stop it does not take (seen Sat 2026-12-05).
+            self.answer_stop({'result': 'FAIL', 'reason': 'ERROR COMMAND',
+                              'is_from_mqtt': True})
         if outcome == 'obeyed' and self._snapshot.get('state') in (pr.RUNNING, pr.PAUSED):
             self.set(dict(self._snapshot, state=pr.ERROR))
         return True
+
+    #: PrinterLink's answers to a stop: how many were heard, and stop_answers().
+    stop_answers_heard = 0
+    last_stop_sequence = None
+    _stop_answers = ()
+
+    def answer_stop(self, answer):
+        """The printer answers a stop, as PrinterLink keeps it."""
+        self._stop_answers = [*self._stop_answers, dict(answer)]
+        self.stop_answers_heard += 1
+
+    def stop_answers(self):
+        return self.last_stop_sequence, [dict(a) for a in self._stop_answers]
 
 
 class FakeReasonCode:

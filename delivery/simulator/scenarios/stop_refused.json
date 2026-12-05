@@ -1,0 +1,6 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "description": "A printer that refuses every stop: it answers {'command': 'stop', 'is_from_mqtt': true, 'reason': 'ERROR COMMAND', 'result': 'FAIL'} and the print plays on to its finish. SEEN on Sat 2026-12-05: the H2S answered the printer library's plain stop so, while its print waited for a person, and went on waiting. BELIEVED: that it answers a stop in Orca's form the same way when it refuses one.",
+  "stop": "refuse"
+}

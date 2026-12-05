@@ -5,7 +5,7 @@ does any work."""
 from dataclasses import dataclass, field
 from typing import Optional
 
-from .deliveries import STALE_AFTER_SECONDS
+from .deliveries import END_SETTLE_SECONDS, STALE_AFTER_SECONDS
 
 
 # -- the exceptions -------------------------------------------------------------------------
@@ -145,6 +145,10 @@ class RelaySettings:
     #: marked stale (deliveries.STALE_AFTER_SECONDS). Shorter only for a joined run whose
     #: connector syncs a running print more often than its ten seconds.
     stale_after_s: float = STALE_AFTER_SECONDS
+    #: A print shown ended other than finished, with no sign of a stop, is held this long
+    #: for a cancelling code that comes after the end (deliveries.END_SETTLE_SECONDS). Shorter
+    #: only for a joined run.
+    end_settle_s: float = END_SETTLE_SECONDS
     #: A print stop the connector has not said it sent lapses this long after it was asked;
     #: one it sent is not_stopped when the print still goes this long after the sending
     #: (README-details.md, "The print stop"). Shorter only for a joined run.

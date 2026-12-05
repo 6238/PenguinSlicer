@@ -76,10 +76,44 @@ What the relay made of it before this run, and what it does now:
 | An AMS HT slot's presence | `ams_exist_bits` from bit 4 | `tray_exist_bits` from bit 16 | **believed** (Orca) |
 | The printer's name, paired by its address | "Bambu Lab printer" | "Bambu Lab H2S", from the serial number's first three characters | **believed** (Orca's fault table for the H2S is under `093`) |
 
-Still **believed**: every stage not in the list above, the pause stages and `PAUSE`, a stopped
-print and a failed one, a print stopped at the printer, the stop command and the printer's
-answer to it, a file's removal, an AMS, heating the chamber (stage 49), and every other model
-([the checklist of the session at the H2S](../../guides/session-at-the-h2s.md)).
+Still **believed** after this print: every stage not in the list above, the pause stages, a
+print that fails by itself, a stop from PenguinSlicer that works, an AMS, heating the chamber
+(stage 49), and every other model
+([the checklist of the session at the H2S](../../guides/session-at-the-h2s.md)). `PAUSE`, a
+print stopped at the printer, the answer to a stop and a file's removal were seen in the
+second print ([below](#the-second-print-read-on-sat-2026-12-05)).
+
+## The second print, read on Sat 2026-12-05
+
+The second print sent from PenguinSlicer to the H2S, sent at 12:54 Pacific on Sat 2026-12-05
+with a part of the print before still on the plate, read from the same log (20:54 to 21:02
+UTC). Every row is **seen**, that day, in that print. The simulated printer plays it as
+`paused_while_preparing` (written by hand with these values; nothing was cut from the log),
+and the relay's suite replays it (`relay/tests/test_relay_end_settle.py`).
+
+| What | Seen |
+|---|---|
+| A pause while preparing | During homing (`stg_cur` 13) `gcode_state` went `PAUSE` with `print_error` 83918982 (`0500-8086`, "Toolhead Camera is dirty, which affects the AI function; please clean the lens surface."; the printer's screen said the same; in fact a part was on the plate), and `hms` gained `0500-0400-0002-0043` ("The Toolhead Camera is dirty or obstructed; please clean it and continue."). `stg_cur` stayed 13: the wait is read from `PAUSE`, as the relay does, never from a stage. The relay's reading: waiting for a person with `0500-8086`, as built |
+| `fail_reason` | Follows `print_error` one message later (`"0"`, then `"83918982"` 1.3 s after), and keeps the last fault after `print_error` clears. Not read |
+| A resume at the printer's screen | The printer echoed `{"command": "resume", "err_code": 0, "reason": "SUCCESS", "result": "SUCCESS", "sequence_id": "280"}`, then `RUNNING` with `stg_cur` 13 and `print_error` 0 |
+| A second pause | 20 s later, `PAUSE` with `print_error` 83918988 (`0500-808C`, "Detected build plate offset. Please align the build plate with the heatbed, and then continue."), `stg_cur` 13 |
+| A stop from PenguinSlicer, in the plain form | Sent `{"print": {"command": "stop"}}` at QoS 0 during the second pause; the H2S answered `{"command": "stop", "is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}` (no `sequence_id`) and stayed `PAUSE`. The relay noticed only 40 s later (`print_stop_not_stopped`): nothing read the answer |
+| A stop at the printer's screen, of a waiting print | The printer echoed `{"command": "stop", "err_code": 0, "reason": "SUCCESS", "result": "SUCCESS", "sequence_id": "285"}` (no `is_from_mqtt`), then `FAILED` with `print_error` 0 and `stg_cur` 13 0.4 s after, `stg_cur` -1 1.2 s after that, and `print_error` 50348044 (`0300-400C`, "The task was canceled.") 4.6 s after `FAILED`. The relay ended it at `FAILED` as `delivery.print_ended_while_waiting`, the fault the standing health report `0500-0200-0003-000A` |
+| Commands the H2S took | Each carried a `sequence_id`: the resume and the stop at the screen (`"280"`, `"285"`), and the library's start (`project_file`, `"10000000"`, with `is_from_mqtt` true) |
+| The file's removal after a print that ended | `250 Delete operation successful.` from the file port, 2 s after `FAILED`: the first real removal |
+| Standing health reports | Before and through both prints: `0300-9600-0003-0001` ("The front door is open.") and `0500-0200-0003-000A`, whose sentence in the fault tables is empty. A health report standing at the end of a print is read as its fault when `print_error` is 0 |
+
+What changed from it:
+
+| Reading | Now | Mark |
+|---|---|---|
+| The stop message (`printer.STOP_FORM`) | Orca's form, with `param` and a `sequence_id`, at QoS 1; the plain form was refused | the refusal **seen**; that Orca's form stops the H2S **believed** until a stop from the page is seen to work |
+| The printer's answer to a stop | Passed on by the connector in the sync's `print_stop_answers`; the relay ends the print stop at once on a refusal (`delivery.printer_refused_stop`) | **seen**: the `FAIL` answer's form |
+| Which answer is to the connector's stop | It carries the stop's `sequence_id`, or none with `is_from_mqtt` true | the second half **seen**; the first **believed** |
+| The cancelling code after the end | An end with no sign of a stop is held 15 s (`deliveries.END_SETTLE_SECONDS`) for it | **seen**: 4.6 s after `FAILED` |
+| `faults.STOP_KEYS` | `0300400C` | **seen** at a stop at the screen; `0500400E` still **believed** |
+| PenguinSlicer's hint beside `0500-8086` | "This can also mean that something is still on the plate." (`faults.HINTS`) | **seen** that day |
+| A fault whose sentence is empty | The page shows the code with its own words that the printer gave no description | **seen**: `0500-0200-0003-000A` |
 
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
@@ -111,27 +145,30 @@ the printer, and the first reading of the log corrects the tables.
 
 | What | Believed | Read from | Cases still needed |
 |---|---|---|---|
-| The sign of a stop at the screen | `print_error` set to `0300400C` ("The task was canceled.") or `0500400E` ("Printing was cancelled."), the two codes Orca's table for the H2S words as a cancelling (`faults.STOP_KEYS`) | Orca's table; the stop of Thu 2026-12-03 was seen to end as a failure, with no message kept | a stop at the screen of a print that is going, and of one that is waiting |
-| The main state after it | `FAILED`, or `IDLE`: both are read as the end of the print | Orca's source | the same |
+| The sign of a stop at the screen | `print_error` set to `0300400C` ("The task was canceled.") or `0500400E` ("Printing was cancelled."), the two codes Orca's table for the H2S words as a cancelling (`faults.STOP_KEYS`) | **seen** Sat 2026-12-05 for a waiting print: `0300400C`, 4.6 s after `FAILED` ([the second print](#the-second-print-read-on-sat-2026-12-05)); `0500400E` believed | a stop at the screen of a print that is going |
+| The main state after it | `FAILED`, or `IDLE`: both are read as the end of the print | **seen** Sat 2026-12-05: `FAILED` | the same |
 
 ### T11.0: the answer to a command
 
 | What | Believed | Read from | Cases still needed |
 |---|---|---|---|
-| The stop message | `{"print": {"command": "stop"}}`, the printer library's own (`printer.STOP_FORM = "library"`); Orca's form, with `param` and `sequence_id` at QoS 1, is one constant away | the printer library and Orca's source | a print stop from PenguinSlicer, which cannot exist before PR-11 is deployed: the owner's walk settles it |
-| The printer's answer on the report topic | a message with `print.command` `"stop"` and `result` and `reason`; not read by the relay | Orca's source | the same |
+| The stop message | Orca's form, with `param` and `sequence_id`, at QoS 1 (`printer.STOP_FORM = "orca"`) | the plain form (`"library"`) **seen** refused on Sat 2026-12-05; Orca's form believed | a print stop from PenguinSlicer in Orca's form |
+| The printer's answer on the report topic | a message with `print.command` `"stop"`, `result` and `reason`, read by the relay from the sync's `print_stop_answers` | **seen** Sat 2026-12-05: `FAIL`, `ERROR COMMAND`, `is_from_mqtt` true, to the plain form; `SUCCESS` with `err_code` 0 and the stop's `sequence_id`, to a stop at the screen | the answer to a stop in Orca's form |
 
 ## The printer behaviours PR-8 to PR-11 rest on
 
-Every one is **believed**, none having been seen in a printer message since the log held
-none, but for the first half of 6, seen on the screen and the status of Thu 2026-12-03.
+Every one was **believed** when written, the log then holding no printer message, but for
+the first half of 6, seen on the screen and the status of Thu 2026-12-03; what the second
+print of Sat 2026-12-05 showed is marked beside each.
 
 1. A printer message carries the fault code the screen shows, in `print.print_error`.
+   (**Seen** Sat 2026-12-05: `0500-8086` and `0500-808C`, the screen's words the tables'.)
 2. The printer's fault messages are those of Orca's tables at `v2.5.3` for the model the
    serial's first three characters name (`093` for the H2S).
 3. A health report's level is `code >> 16`; levels 1 and 2 are serious.
 4. A pause, or a stage of the waiting stages (`printer_reading.WAITING_STAGES`), is a print
-   waiting for a person; a fault while running is not.
+   waiting for a person; a fault while running is not. (**Seen** Sat 2026-12-05: a pause
+   with a fault and the stage unchanged, read as waiting.)
 5. The stage numbers mean what the printer library's table says.
 6. After a start the printer still reports the previous print's layer, layer count, percent
    and minutes until the new print's own arrive. Its first half was seen on Thu 2026-12-03
@@ -140,9 +177,11 @@ none, but for the first half of 6, seen on the screen and the status of Thu 2026
 7. A layer count of 0 is not known, and a negative minutes left is not known.
 8. `print.ams` may arrive in parts; the connector's merge keeps the list whole.
 9. The merged `print` object fits in 49,152 bytes.
-10. A stop at the printer's screen sets `0300400C` or `0500400E`.
-11. A stopped print ends `FAILED` or goes `IDLE`.
-12. The H2S stops a print on the printer library's plain stop message.
+10. A stop at the printer's screen sets `0300400C` or `0500400E`. (**Seen** on Sat
+    2026-12-05: `0300400C`, a few seconds after `FAILED`.)
+11. A stopped print ends `FAILED` or goes `IDLE`. (**Seen** on Sat 2026-12-05: `FAILED`.)
+12. The H2S stops a print on the printer library's plain stop message. (**Seen false** on
+    Sat 2026-12-05: refused with `FAIL`; the connector now sends Orca's form, believed.)
 13. The stop message names no print, so a print begun at the screen between the
     connector's last look and the message would be stopped.
 14. An idle printer that still shows a cancelling code after a stop is free.

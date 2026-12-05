@@ -40,7 +40,7 @@ DATA = b'3mf-bytes'
 #: (test_relay_limits.py, test_relay_service.py).
 SETTINGS = RelaySettings(status_per_minute=10 ** 6, progress_per_minute=10 ** 6,
                          changes_per_minute=10 ** 6, syncs_per_minute=10 ** 6,
-                         connector_requests_per_minute=10 ** 6)
+                         connector_requests_per_minute=10 ** 6, end_settle_s=0.0)
 
 
 def assert_progress_shape(report):

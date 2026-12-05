@@ -338,3 +338,22 @@ def test_the_contracts_check_refuses_a_planted_old_word_in_a_front_example(tmp_p
     faults = CHECK_USER_WORDS.check(tmp_path)
     assert len(faults) == 1, faults
     assert "the old words 'computer beside'" in faults[0]
+
+
+def test_the_contracts_check_refuses_a_planted_word_in_a_hint_and_the_relays_hint_is_the_examples(
+        tmp_path):
+    """PenguinSlicer's own hint beside a printer's fault is a sentence a user reads: held to
+    the same words as an error report's, and the relay's table gives the example's words."""
+    from penguin_delivery_relay import faults
+    name = 'printer-waiting-with-hint.json'
+    example = json.loads((pathlib.Path(REPOSITORY) / 'contracts' / 'examples' / 'wizard-front'
+                          / name).read_text(encoding='utf-8'))
+    fault = example['printer']['current']['printer_fault']
+    assert fault['hint'] == faults.hint('05008086')
+    shutil.copytree(os.path.join(REPOSITORY, 'contracts'), tmp_path / 'contracts')
+    shutil.copytree(os.path.join(REPOSITORY, 'wizard', 'src'), tmp_path / 'wizard' / 'src')
+    fault['hint'] = 'Look in the scratch folder on the computer beside the printer.'
+    (tmp_path / 'contracts' / 'examples' / 'wizard-front' / name).write_text(
+        json.dumps(example), encoding='utf-8')
+    found = CHECK_USER_WORDS.check(tmp_path)
+    assert len(found) == 2 and all('the hint of 0500-8086' in f for f in found), found
