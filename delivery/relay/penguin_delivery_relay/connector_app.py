@@ -67,8 +67,11 @@ def printer_file_refusal(value):
     return None
 
 
-def wire_job(job):
-    """The job as the connector receives it (as built)."""
+def wire_job(job, chooses_source=False):
+    """The job as the connector receives it (as built). `print_from`, the filament source
+    the send named, only to a connector that lists `filament_sources` (`chooses_source`);
+    left out, the connector prints from the external spool, which is all a send to any
+    other connector can name."""
     if not job:
         return None
     wired = {'id': job['id'], 'download_path': job['download_path'],
@@ -79,6 +82,8 @@ def wire_job(job):
     for key in ('start_granted_age_s', 'previous_start'):
         if job.get(key) is not None:
             wired[key] = job[key]
+    if chooses_source and isinstance(job.get('print_from'), dict):
+        wired['print_from'] = dict(job['print_from'])
     return wired
 
 
@@ -235,8 +240,10 @@ def make_connector_app(relay):
         # The print the connector watches and the print stops it sent, before the snapshot:
         # a print that ended after the connector told the printer to stop it ends stopped.
         relay.print_stop_heard(printer, body)
-        job = relay.engine.store_status(printer, body, progress,
-                                        reading=relay.read_report(printer, body))
+        reading = relay.read_report(printer, body)
+        job = relay.engine.store_status(printer, body, progress, reading=reading)
+        # A print going from another source than the one its send named: one line.
+        relay.source_used(printer, reading)
         relay.clear_silence(connector, group)
         held_s = None
         if hold and relay.may_hold(printer, body, progress, job):
@@ -261,7 +268,8 @@ def make_connector_app(relay):
         # relay is stopping for a deploy, after which the connector waits a short random time.
         # `token`: a new token, signed with the current secret key, for a connector whose token
         # was signed with the previous one; the connector saves it and uses it from then on.
-        answer = {'job': wire_job(job), 'holds': True, 'stopping': relay.stopping}
+        answer = {'job': wire_job(job, 'filament_sources' in theirs()), 'holds': True,
+                  'stopping': relay.stopping}
         # `printer_messages`: whether the connector is to send the printer's messages, said only
         # to a connector whose request lists the ability (left out means false).
         if 'printer_messages' in theirs():

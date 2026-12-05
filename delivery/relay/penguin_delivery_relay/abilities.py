@@ -17,12 +17,14 @@ RELAYS: tuple[str, ...] = ('fault_codes', 'print_stop', 'printer_messages')
 #: Abilities the relay has built and hears, but does not list yet: each joins RELAYS in the
 #: step that joins it with the connector's half, since a relay that lists it calls every
 #: connector out of date that does not (`remove_files`, PR-12: T12.1 built the relay's half,
-#: T12.3 joins the halves and moves it into RELAYS).
-BUILT_NOT_LISTED: tuple[str, ...] = ('remove_files',)
+#: T12.3 joins the halves and moves it into RELAYS; `filament_sources`, PR-14: T14.1 built the
+#: relay's half, T14.6 joins the halves).
+BUILT_NOT_LISTED: tuple[str, ...] = ('filament_sources', 'remove_files')
 
 #: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
-#: print stop only to a connector that can act on it, and `remove_files` to name the files to
-#: remove only to a connector that removes them).
+#: print stop only to a connector that can act on it, `remove_files` to name the files to
+#: remove only to a connector that removes them, and `filament_sources` to let a send choose
+#: a source other than the external spool only with a connector that can start from it).
 HEARD: frozenset[str] = frozenset(RELAYS) | frozenset(BUILT_NOT_LISTED)
 
 #: The most characters of the header that are read: a connector's list of every name the

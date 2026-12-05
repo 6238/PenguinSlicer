@@ -6,9 +6,15 @@ the nozzle, the filament sources and the verdict on a plate").
 A send is refused when the printer reports a diameter and the plate needs another, or reports
 a flow and the plate needs another; whatever either side lacks is not checked. The two
 diameters are compared after each is rounded to 0.01 mm.
+
+The filament source (PR-14): which sources can be chosen, the one preselected, the warnings,
+and the refusals of a send naming one, all from the relay's reading of the printer's report
+(printer_reading.py, whose tables say what the printer is believed to send) and the one table
+of the kinds of unit a start can name (`UNIT_KINDS`).
 """
 
 import math
+from dataclasses import dataclass
 from typing import Optional
 
 from . import errors
@@ -20,6 +26,9 @@ FLOW_WORDS = {'standard': 'standard', 'high_flow': 'high-flow'}
 #: Why a source cannot be chosen.
 CANNOT_START_FROM = 'The printer connector cannot start a print from this unit.'
 EMPTY_SLOT = 'This slot is empty.'
+#: The warnings on a choosable source (a warning never refuses a send).
+MATERIAL_DIFFERS = 'This spool is {spool}; the plate was sliced for {plate}.'
+NOT_IDENTIFIED = 'The printer has not identified this spool; the plate was sliced for {plate}.'
 
 
 def _rounded(value):
@@ -71,12 +80,127 @@ def nozzle_refusal(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle]) -> Opt
                f'the printer reports {has[0]}, {has[1]}')
 
 
-def for_plate(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle]) -> dict:
-    """The printer object's `for_plate`: the verdict on sending this plate. No connector can
-    start from a chosen source yet (PR-14), so nothing is preselected and nothing warned of."""
+def for_plate(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, *,
+              can_choose: bool) -> dict:
+    """The printer object's `for_plate`: the verdict on sending this plate, with the source
+    preselected and the warnings. `can_choose`: the connector lists `filament_sources`."""
     refusal = nozzle_refusal(needs, nozzle)
-    return {'print_from': None, 'send_allowed': refusal is None, 'refusal': refusal,
-            'warnings': []}
+    offered = choices(needs, sources, can_choose=can_choose)
+    return {'print_from': offered.print_from, 'send_allowed': refusal is None,
+            'refusal': refusal, 'warnings': offered.warnings}
+
+
+@dataclass(frozen=True)
+class Choices:
+    """The source preselected for a plate (a place, or None) and the warnings
+    (`[{"place", "message"}]`)."""
+    print_from: Optional[dict]
+    warnings: list
+
+
+def _same_material(one, other):
+    """Two materials are the same when equal after trimming and upper-casing."""
+    return (isinstance(one, str) and isinstance(other, str)
+            and one.strip().upper() == other.strip().upper() and bool(one.strip()))
+
+
+def _warning(source, material):
+    """The relay's sentence for a choosable source against the plate's material, or None.
+    A material that differs is said first; a spool the printer did not identify, or whose
+    material it does not report, is said otherwise."""
+    if source.material is not None and not _same_material(source.material, material):
+        return MATERIAL_DIFFERS.format(spool=source.material, plate=material)
+    if not source.identified or source.material is None:
+        return NOT_IDENTIFIED.format(plate=material)
+    return None
+
+
+def choices(needs: Optional[PlateNeeds], sources, *, can_choose: bool) -> Choices:
+    """Among the choosable sources only: the loaded source if its material is the plate's;
+    else the first AMS slot whose material is; else the external spool if its material is;
+    else None. With no material for the plate, or no sources, nothing is preselected and
+    nothing warned of."""
+    material = needs.material if needs is not None else None
+    if not isinstance(material, str) or not material.strip() or not sources:
+        return Choices(None, [])
+    material = material.strip()
+    choosable = [s for s in sources if _why_not(s, can_choose) is None]
+    matching = [s for s in choosable if _same_material(s.material, material)]
+    ams = [s for s in matching if s.place.get('kind') == 'ams']
+    external = [s for s in matching if s.place.get('kind') == 'external']
+    picked = ([s for s in matching if s.loaded] or ams or external or [None])[0]
+    warnings = []
+    for source in choosable:
+        message = _warning(source, material)
+        if message is not None:
+            warnings.append({'place': dict(source.place), 'message': message})
+    return Choices(dict(picked.place) if picked is not None else None, warnings)
+
+
+def place_of(value):
+    """A place of one of the two forms, as a plain dict; None for anything else (a boolean
+    is no number here, though Python counts True equal to 1)."""
+    if isinstance(value, dict) and value == {'kind': 'external'}:
+        return {'kind': 'external'}
+    if (isinstance(value, dict) and set(value) == {'kind', 'unit', 'slot'}
+            and value['kind'] == 'ams'
+            and all(type(value[key]) is int for key in ('unit', 'slot'))):
+        return {'kind': 'ams', 'unit': value['unit'], 'slot': value['slot']}
+    return None
+
+
+def _named(place):
+    return (f"ams unit {place['unit']} slot {place['slot']}" if place['kind'] == 'ams'
+            else 'the external spool')
+
+
+def source_refusal(print_from, sources, *, can_choose: bool) -> Optional[dict]:
+    """The error report a send naming `print_from` is refused with, or None. No choice, or
+    the external spool, is what a send has always printed from and is never refused; any
+    other source is `gone` when the printer's last report does not list it, `empty` when its
+    slot holds no spool, `unnamable` when the start cannot name its unit or the connector
+    cannot start from a chosen source. A warning never refuses."""
+    if print_from is None:
+        return None
+    place = place_of(print_from)
+    if place is None:
+        return errors.report_for_code(
+            'delivery.filament_source_unnamable',
+            detail=f'print_from of another shape: {str(print_from)[:80]}')
+    if place['kind'] == 'external':
+        return None
+    found = next((s for s in sources or () if place_of(s.place) == place), None)
+    if found is None:
+        return errors.report_for_code(
+            'delivery.filament_source_gone',
+            detail=f"print_from {_named(place)} is not among the printer's filament sources "
+                   'in its last report')
+    if found.empty:
+        return errors.report_for_code(
+            'delivery.filament_source_empty',
+            detail=f"print_from {_named(place)} is empty in the printer's last report")
+    kind = UNIT_KINDS.get(found.unit_kind)
+    if kind is None or not kind.start_can_name:
+        return errors.report_for_code(
+            'delivery.filament_source_unnamable',
+            detail=f'print_from {_named(place)}: a unit of a kind the start command cannot '
+                   'name')
+    if not can_choose:
+        return errors.report_for_code(
+            'delivery.filament_source_unnamable',
+            detail=f'print_from {_named(place)}: the printer connector does not list '
+                   'filament_sources')
+    return None
+
+
+def needs_object(needs: PlateNeeds) -> dict:
+    """A delivery job's record's `needs`, each field as `PlateNeeds` has it, but a number
+    JSON cannot hold (not finite) as None."""
+    diameter = needs.nozzle_diameter_mm
+    if isinstance(diameter, float) and not math.isfinite(diameter):
+        diameter = None
+    return {'material': needs.material, 'nozzle_diameter_mm': diameter,
+            'nozzle_flow': needs.nozzle_flow}
 
 
 def nozzle_object(nozzle: Optional[Nozzle]) -> Optional[dict]:

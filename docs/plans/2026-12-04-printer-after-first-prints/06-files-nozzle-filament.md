@@ -344,7 +344,7 @@ preselected, and a send naming it refused `delivery.filament_source_unnamable`);
 whose loaded source differs from the one named writes `filament_source_not_used` once;
 the record keeps `print_from` across a restart of the relay.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T14.2 The connector starts from the chosen source (parallel)
 

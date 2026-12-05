@@ -616,8 +616,13 @@ def test_a_send_for_another_nozzle_is_refused_and_the_status_said_so(bench):
     assert (answer.status, answer.body['code']) == (409, 'delivery.nozzle_mismatch')
     assert answer.body['message'] == ('This plate was sliced for a 0.6 mm high-flow nozzle; '
                                       'the printer reports a 0.6 mm standard nozzle.')
-    assert verdict == {'print_from': None, 'send_allowed': False, 'refusal': answer.body,
-                       'warnings': []}
+    # The external spool, PETG as the plate, is the one choosable source (the bench's
+    # connector does not list `filament_sources`); its tag was not read (PR-14).
+    assert verdict == {'print_from': {'kind': 'external'}, 'send_allowed': False,
+                       'refusal': answer.body,
+                       'warnings': [{'place': {'kind': 'external'},
+                                     'message': 'The printer has not identified this spool; '
+                                                'the plate was sliced for PETG.'}]}
     assert bench.log.events('send')[-1]['status'] == 409
     assert not bench.store.list(rec.deliveries_prefix(GROUP))
 

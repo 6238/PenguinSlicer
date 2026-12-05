@@ -1567,3 +1567,24 @@ does not hold until PR-14, so every AMS slot reads "The printer connector cannot
 print from this unit." now and the code needs no change when PR-14 lists it. The other way,
 leaving the as-built examples and the printer object unchanged until T13.7, commits a tree
 whose fast suite fails or a printer object without fields the contract says are always present.
+
+**T14.1 (PR-14): the relay's half of choosing the filament source; `filament_sources` heard,
+not yet listed.** `plate_fit.choices` preselects and warns, `plate_fit.source_refusal` refuses
+in the contract's order after the nozzle (gone, empty, unnamable), and the one table of kinds a
+start can name stays `printer_reading.UNIT_KINDS` (`start_can_name`), not a second
+`NAMEABLE_KINDS`. Where the plan left a case open: naming the external spool is never refused,
+since it is what no choice has always meant (a printer reporting no external spool, or a
+connector without the ability, still prints from it); a place of neither form (a boolean
+`unit`, an extra key) is `delivery.filament_source_unnamable`, though the front server is to
+stop it first; a plate with no material preselects nothing and warns of nothing; a choosable
+source whose material is not reported is warned of with the sentence that the printer has not
+identified it; the plate's material in a sentence is trimmed. The job carries `print_from` in
+the engine (and after a restart, from the record), and `wire_job` gives it only to a connector
+that lists `filament_sources`; the record carries `print_from` and `needs`, each left out when
+unset. `filament_source_not_used` is compared at each sync once the start was said sent and the
+printer's own stage is `printing` or a layer is printed (before that it may still be loading
+the filament), and written at most once for a delivery job in a process. `filament_sources` is
+in `abilities.BUILT_NOT_LISTED`, as `remove_files` was, because listing it before the
+connector's half is joined calls this tree's connector out of date. The other way, a table of
+its own for nameable kinds, would be two tables to keep in step with
+`filament-source-places.json`.
