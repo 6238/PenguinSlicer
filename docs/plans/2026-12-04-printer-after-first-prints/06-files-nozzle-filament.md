@@ -87,7 +87,7 @@ telemetry event is the connector's because only it knows what the printer answer
 `delivery/together/stand_in.py`; `delivery/tests/test_remove_files_together.py`;
 `together/tests/test_printer.py`: `test_after_a_finished_print_its_file_is_removed_from_the_printer`.
 
-- [ ] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
+- [x] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
 
 ### T12.4 Documents
 
@@ -249,7 +249,7 @@ delivery.nozzle_mismatch` shows in place of Send; no verdict leaves the step as 
 malformed `for_plate` leaves the icon as it was; the status is asked with `slice` only on
 the Send step with a sliced plate.
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
+- [x] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
       `look-pairing-send` pass; committed
 
 ### T13.6 Scenarios and joined (beside T13.5)
@@ -261,7 +261,7 @@ findings replace it. `delivery/tests/link_faults.py` (`h2s_document`),
 `delivery/together/caller.py` (`sliced_file()` carries needs).
 `together/tests/test_printer.py`: `test_a_plate_sliced_for_high_flow_is_refused_by_a_printer_reporting_a_standard_nozzle`.
 
-- [ ] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
+- [x] `make -C delivery test-sim`, `test-together`, `make -C together test` pass; committed
 
 ### T13.7 Documents
 
@@ -420,7 +420,7 @@ send are as today; a colour that is not six hexadecimal digits never reaches a s
 name holding a tag is shown as its characters; after an ended print the choice stands above
 the Send button.
 
-- [ ] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
+- [x] Tests seen to fail; built; `make -C wizard test`, `test-browser`,
       `look-pairing-send` pass; committed
 
 ### T14.5 The simulated printer draws from the named source (parallel)
@@ -442,7 +442,7 @@ the start).
 `start_from_slot: ignore`; the line `filament_source_not_used` is in the log folder and
 the print goes on); `test_browser_printer.py`: the walk chooses a source.
 
-- [ ] `make -C together test` passes; its time goes into `together/Makefile`'s comment, and
+- [x] `make -C together test` passes; its time goes into `together/Makefile`'s comment, and
       `RUN_LIMIT_S` is raised if the run passed 1,500 s; committed
 
 ### T14.7 Documents

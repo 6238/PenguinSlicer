@@ -19,7 +19,8 @@ make -C together connector-dependencies   # the wheels of the connector's pinned
 ```
 
 The eleven tests took 21 to 23 s by pytest's own figure on an aarch64 Linux machine of 8
-processors (Fri 2026-12-04, three runs in a row), its slowest tests the browser's two printer
+processors (Fri 2026-12-04, three runs in a row; 22.1 s on Sat 2026-12-05, the print test
+then also waiting for its file's removal from the simulated printer), its slowest tests the browser's two printer
 walks, about 4 s and 3.5 s, then the connector's story, about 2.5 s, and the test of
 `connector.py` with `uv`, about 2.2 s with its front server's two starts. With the intervals of the run before (a second's printer step, a fifth of a
 second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s; the suite of
