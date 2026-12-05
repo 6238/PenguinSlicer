@@ -42,8 +42,9 @@ entries:
 | `Metadata/slice_info.config` | Orca's slice summary: the predicted print time, the filament weight and length. |
 | `Metadata/plate_1.json` | The objects sliced onto the plate. Its `bbox_objects` list holds one object per instance, named as the instance (`Bracket #1`), each name once and none blank. |
 
-The profiles the plate was sliced with travel inside the archive, so a printer delivery
-never needs to know the printer, filament, plate or nozzle.
+The profiles the plate was sliced with travel inside the archive. Printer delivery never
+opens the sliced file: what the plate needs of the printer, its filament's material and its
+nozzle's diameter and flow, it reads from the summary.
 
 ## Summary
 
@@ -57,9 +58,13 @@ never needs to know the printer, filament, plate or nozzle.
 | `layer_count` | integer or null | The number of layers. |
 | `warnings` | array of strings | Orca's warnings for the plate, each as Orca wrote it, each once, sorted with the numbers in them read as numbers (`Block #2` before `Block #10`) so the same plate gives the same list every time; at most 300. Read from Orca's `result.json` and its debug log (the `result.json` of the pinned Orca holds only one of them). Empty when there are none. When a timeout or the memory watchdog stopped Orca after it wrote the sliced file but before it wrote `result.json`, the list holds only the warnings its debug log had by then (the slice service's log says so in `stop_note`). |
 | `part_warnings` | array of objects | The slice service's own warnings about the parts, found on each part when it was uploaded, by itself, to the part store, each with `where` naming the part as the plate configuration names it; empty when there are none. Each has `code` (for example `slice.part_not_watertight`; the guide lists them), `message` (a sentence for the user), `where` (`part`) and `detail` (the evidence for the log). |
+| `material` | string or null | What the plate needs: the filament profile's `filament_type[0]`, as written (`PETG`). |
+| `nozzle_diameter_mm` | number or null | What the plate needs: the printer profile's `nozzle_diameter[0]` as a number (`0.6`), read from a number or a text that is wholly a positive number. |
+| `nozzle_flow` | `"standard"`, `"high_flow"` or null | What the plate needs: from the printer profile's own `nozzle_volume_type[0]`, `Standard` is `"standard"` and `High Flow` is `"high_flow"`; any other value is null. |
 
 A number Orca did not report is `null` rather than a failure: the sliced file is still
-good.
+good. The three fields of what the plate needs are read from the profiles the plate was
+sliced with; a value missing or unreadable is `null`, never a failure, for the same reason.
 
 ## Rules
 
@@ -100,7 +105,8 @@ See [examples/sliced-file.json](examples/sliced-file.json), the summary the slic
 gave for the first three instances of
 [examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json): the
 plate of [examples/plate-configuration-before-phase-2.json](examples/plate-configuration-before-phase-2.json),
-the same plate in the form before phase 2, from which this example was made.
+the same plate in the form before phase 2, from which this example was made. Sliced for the
+H2S with a 0.4 mm nozzle and PLA Basic, it needs `"PLA"`, `0.4` and `"high_flow"`.
 
 ## To be built: printer delivery after the first prints
 
@@ -111,27 +117,10 @@ that builds it, PR-13, moves this text into the body above and its examples over
 as-built ones. Until then the body above holds, and no component's test reads these
 examples, which are under [examples/to-be-built/](examples/to-be-built/README.md).
 
-**What the plate needs.** The summary gains three fields, which the slice service reads
-from the profiles the plate was sliced with:
-
-| Field | Type | Meaning | Built in |
-|---|---|---|---|
-| `material` | string or null | The filament profile's `filament_type[0]`, as written (`PETG`). | PR-13 |
-| `nozzle_diameter_mm` | number or null | The printer profile's `nozzle_diameter[0]` as a number (`0.6`). | PR-13 |
-| `nozzle_flow` | `"standard"`, `"high_flow"` or null | From the printer profile's own `nozzle_volume_type[0]`: `Standard` is `"standard"` and `High Flow` is `"high_flow"`; any other value is null. | PR-13 |
-
-A value missing or unreadable is null, never a failure: the sliced file is still good. The
-example plate, sliced for the H2S with a 0.4 mm nozzle and PLA Basic, reads `"PLA"`, `0.4`
-and `"high_flow"`
-([to-be-built/sliced-file.json](examples/to-be-built/sliced-file.json)). The front server
-passes the summary to the page unchanged, so the page's answers that carry it carry the three
-fields too
-([to-be-built/wizard-front/slice-done.json](examples/to-be-built/wizard-front/slice-done.json),
-[slice-summary.json](examples/to-be-built/wizard-front/slice-summary.json) and
-[slice-events.txt](examples/to-be-built/wizard-front/slice-events.txt)), and keeps them with
-the sliced file's details to give to the relay with each send.
-
-**The sentence on the profiles,** under Contents, is to read: "The profiles the plate was
-sliced with travel inside the archive. Printer delivery never opens the sliced file: what
-the plate needs of the printer, its filament's material and its nozzle's diameter and flow,
-it reads from the summary."
+**What the plate needs, at the relay.** The slice service writes the summary's three fields
+of what the plate needs (built, in [Summary](#summary) above), and the front server passes
+the summary to the page unchanged, so the page's answers that carry it carry the three
+fields too ([wizard-front/slice-done.json](examples/wizard-front/slice-done.json),
+[slice-summary.json](examples/wizard-front/slice-summary.json) and
+[slice-events.txt](examples/wizard-front/slice-events.txt), built). To be built: the front
+server keeps them with the sliced file's details to give to the relay with each send.

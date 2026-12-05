@@ -1512,3 +1512,17 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T13.1: what the plate needs is read strictly, and the page's examples moved with the
+sliced file's.** `plate_needs` takes only a non-empty list's first item, a material that is
+a non-empty text, and a diameter that is a positive finite number or a text wholly one
+(`"0.6mm"`, `0`, `nan` and a bare `"0.6"` that is not in a list are null), since a profile
+written by hand is the one place a stray form can come from and a null need only offers
+nothing. The other way, reading any number found, could tell the relay a nozzle the profile
+never meant. Moving `examples/sliced-file.json` out of To be built made the front server's
+test of the sliced file's details (which compares the summary of the as-built
+`sliced-file.json` with the as-built `wizard-front/slice-summary.json`) fail, so the three
+page examples that carry the summary (`slice-done.json`, `slice-summary.json`,
+`slice-events.txt`) moved too, with the contract's sentence saying so: the front server
+already passes the summary unchanged, so they are true of the code as built. Keeping them
+in To be built until T13.4 would have left the front server's fast suite red in between.

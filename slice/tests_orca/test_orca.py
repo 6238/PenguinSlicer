@@ -145,6 +145,14 @@ def test_the_http_interface_slices_the_contract_example(example_slice):
         {k: summary[k] for k in ("file", "instances", "layer_count", "warnings", "part_warnings")}
     for key in ("print_time_s", "filament_m", "filament_g"):
         assert summary[key] == pytest.approx(example[key], rel=0.05), key
+    needs = ("material", "nozzle_diameter_mm", "nozzle_flow")
+    assert {k: summary[k] for k in needs} == {k: example[k] for k in needs} == \
+        {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow"}
+    # What Orca itself wrote of the nozzle's volume type for this slice, for the build record:
+    # the summary's nozzle_flow is the printer profile's, and this shows whether Orca agrees.
+    with zipfile.ZipFile(out / summary["file"]) as zf:
+        slice_info = zf.read("Metadata/slice_info.config").decode("utf-8", "replace")
+    print(f"[orca] slice_info nozzle lines: {re.findall(r'<[^<>]*(?:volume_type|nozzle)[^<>]*>', slice_info)}")
 
 
 def test_a_rotation_and_a_part_in_inches_slice_where_the_checks_place_them(tmp_path):

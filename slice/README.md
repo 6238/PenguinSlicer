@@ -36,12 +36,14 @@ of slicing one plate configuration is a **slice job**.
 
 What comes out is a **sliced file**: the one file Orca exports for a sliced plate, a
 `.gcode.3mf` archive, ready for the printer. The profiles it was sliced with travel inside
-it, so whatever sends it to a printer never needs to know the printer, the filament, the
-plate or the nozzle. With it comes a **summary**: the file's name, the number of
-instances, Orca's predicted print time, the filament used in metres and in grams, the
-number of layers, Orca's warnings about the plate, and the slice service's own warnings
-about the parts. A number Orca did not report is left empty and the sliced file is still
-good. The wizard's Preview step draws its layers from the sliced file itself; the slice
+it, and whatever sends it to a printer never opens it. With it comes a **summary**: the
+file's name, the number of instances, Orca's predicted print time, the filament used in
+metres and in grams, the number of layers, Orca's warnings about the plate, the slice
+service's own warnings about the parts, and what the plate needs of the printer: the
+filament's material, and the nozzle's diameter and flow (standard or high flow), each as
+the chosen profiles give it, so that printer delivery can tell whether the printer is set up
+for this plate. A number Orca did not report, or a need the profiles do not state in a form
+the slice service reads, is left empty and the sliced file is still good. The wizard's Preview step draws its layers from the sliced file itself; the slice
 service produces nothing else for it.
 
 Two more things come out of a slice job. While it waits and runs it sends **progress

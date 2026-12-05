@@ -10,6 +10,7 @@ printer, is refused. Its overrides are checked against the table of settings
 """
 import functools
 import json
+import math
 from pathlib import Path
 
 from .settings_table import OverrideError, per_variant, validate_overrides  # noqa: F401 - the plate's checks
@@ -54,6 +55,9 @@ class Catalog:
 
     def printer_names(self):
         return list(self._entries['printer'])
+
+    def filament_names(self):
+        return list(self._entries['filament'])
 
     def has_printer(self, name):
         return isinstance(name, str) and name in self._entries['printer']
@@ -121,6 +125,46 @@ def printer_profile(profiles):
     """The chosen printer's flattened profile, for plate.plate_from_printer."""
     with open(profiles.printer, encoding='utf-8') as fh:
         return json.load(fh)
+
+
+# The printer profile's nozzle_volume_type[0] -> the summary's nozzle_flow
+# (contracts/sliced-file.md, "What the plate needs"); any other value is null.
+NOZZLE_FLOWS = {'Standard': 'standard', 'High Flow': 'high_flow'}
+
+
+def _first(path, key):
+    """`key`'s first item in the profile at `path`, or None: a file that does not read, a key
+    missing, or a value that is not a non-empty list."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            profile = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    value = profile.get(key) if isinstance(profile, dict) else None
+    return value[0] if isinstance(value, list) and value else None
+
+
+def _diameter(value):
+    """A positive finite number, from a number or a text that is wholly one, else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def plate_needs(profiles):
+    """What the plate needs of the printer, for the sliced file's summary: the filament
+    profile's material, and the printer profile's nozzle diameter and flow, each as the
+    profile's own first value gives it. Each is None when missing or unreadable, never a
+    failure: the sliced file is still good."""
+    material = _first(profiles.filament, 'filament_type')
+    flow = _first(profiles.printer, 'nozzle_volume_type')
+    return {'material': material if isinstance(material, str) and material else None,
+            'nozzle_diameter_mm': _diameter(_first(profiles.printer, 'nozzle_diameter')),
+            'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None}
 
 
 def supports_on(profiles, overrides):

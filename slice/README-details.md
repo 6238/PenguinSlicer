@@ -1082,6 +1082,18 @@ flattening script writes `nozzle_volume_type` and `curr_bed_type` into every pri
 profile itself; without them Orca's command line falls back to the Standard nozzle and
 the smooth plate, silently.
 
+**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's three
+fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#summary)) from
+the profiles the plate was sliced with: `material` is the filament profile's
+`filament_type[0]` as written; `nozzle_diameter_mm` the printer profile's
+`nozzle_diameter[0]`, a number or a text wholly a positive finite number, as a number;
+`nozzle_flow` the printer profile's `nozzle_volume_type[0]` through `NOZZLE_FLOWS`
+(`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key
+missing, a value that is not a non-empty list, or any other value gives `null`, never a
+failure. Since the flattening script writes `nozzle_volume_type`, every printer of the
+catalog reads `high_flow` today; `test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
+holds that the catalog gives all three for every printer and filament.
+
 `profiles/catalog/` holds every Bambu Lab H2S printer and every filament and process that
 names one, flattened the same way, with `index.json` listing which printers each fits.
 These are the names a plate configuration may use. Orca's command line does not resolve

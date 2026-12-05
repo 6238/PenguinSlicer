@@ -20,10 +20,6 @@ here has its row, and every row its file.
 | `connector-relay/job-print-from.json` | A job given to the connector with its filament source (`print_from`) | PR-14 |
 | `connector-relay/ack-printer-file.json` | The acknowledgement that the upload is done, naming the file on the printer (`printer_file`) | PR-12 |
 | `connector-relay/filament-source-places.json` | The places a start can name, and the number each becomes, read by a test on each side | PR-14 |
-| `sliced-file.json` | The sliced file's summary with what the plate needs (`material`, `nozzle_diameter_mm`, `nozzle_flow`) | PR-13 |
-| `wizard-front/slice-done.json` | The page's answer for a sliced plate, its summary carrying what the plate needs | PR-13 |
-| `wizard-front/slice-summary.json` | The page's answer with the sliced file's details, its summary carrying what the plate needs | PR-13 |
-| `wizard-front/slice-events.txt` | A slice job's progress stream, its last report's summary carrying what the plate needs | PR-13 |
 | `relay-caller/delivery-record-print-from.json` | A delivery job's record with its filament source and what the plate needs | PR-14 |
 | `wizard-front/printer-free-with-sources.json` | The printer's status, free, with its nozzle and filament sources | PR-13, PR-14 |
 | `wizard-front/printer-free-for-plate.json` | The printer's status asked with a sliced plate, carrying `for_plate` | PR-13, PR-14 |

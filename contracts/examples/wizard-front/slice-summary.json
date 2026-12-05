@@ -11,7 +11,10 @@
       "filament_g": 16.28,
       "layer_count": 200,
       "warnings": [],
-      "part_warnings": []
+      "part_warnings": [],
+      "material": "PLA",
+      "nozzle_diameter_mm": 0.4,
+      "nozzle_flow": "high_flow"
     },
     "slice_ended_at": "2026-11-27T22:31:47Z",
     "expires_at": "2026-11-28T00:31:47Z",
