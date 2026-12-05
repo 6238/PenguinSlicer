@@ -683,7 +683,7 @@ says the user is working in a company that the sign-in does not list
 
 **The configuration is always one the wizard can use.** A group that has saved no
 configuration gets the built-in default, so a new group can slice without setting
-anything up. A saved configuration that cannot be read is never the wizard's to handle:
+anything up. Every profile of the built-in default slices with supports on. A saved configuration that cannot be read is never the wizard's to handle:
 the front server serves the default in its place, leaves the saved file untouched and
 writes an error to its log
 ([the front server's guide](../front/README.md#the-configuration)). The wizard has no
@@ -899,7 +899,8 @@ and 100 percent, and Walls 2, 3, 4, 5 and 6: the owner's lists, which add the co
 50 percent and five walls. Orca offers no list for either, any percentage or any number of
 walls being typed, and its own profiles for the printer use 15 percent and 2 or 4 walls.
 Supports offers Off, and On, which is tree supports placed automatically; Brim Auto, Off
-and Outer only. Each menu shows the value the plate will be sliced with: the
+and Outer only. Every profile of the built-in default has supports on, so with it the
+Supports menu starts at On, and Off is a change. Each menu shows the value the plate will be sliced with: the
 user's change when there is one, and otherwise the profile's own value, which is not marked
 as a default. A menu set to the profile's own value is no change. When the profile's value,
 or a change made in advanced settings, is not one of a menu's values, the menu shows that
@@ -1042,7 +1043,9 @@ open.
 The step is for placing every instance on the plate, lying the way it should print. It is
 a 3D view of the plate that the user works in directly: there are no modes and no tools to
 pick up. The view fills the panel's width and grows as the panel is widened, square at
-narrow widths and 4:3 from 520 px, with no cap on its height.
+narrow widths and 4:3 from 520 px, with no cap on its height. It is drawn at the screen's
+own sharpness, and stays so when the browser is zoomed or the window moves to a screen of
+another density; the layer preview does the same.
 
 The step does not change the list of parts. There is no duplicate, delete, undo or redo
 here, and their usual keys do nothing; how many of a part there are is the Parts step's
@@ -1108,7 +1111,10 @@ The view never moves on the page by itself: nothing above it changes height (the
 when a tab is held or the server is slow, is drawn over the top of the step), and the step
 never grows shorter while the user is on it (what the messages give back is kept as empty
 room at the end of the step until the user next comes to it), so the browser never pulls the
-page down when messages go. A part stays where the pointer left it at the end of a drag or a
+page down when messages go. The one exception is a change of the panel's width, which changes
+the view's own height: then the step takes its new height at once, so a panel made narrower
+after being wide (a window brought out of full screen) leaves no empty room where the wide view
+was. A part stays where the pointer left it at the end of a drag or a
 turn, at any width of the panel.
 
 ### Moving, turning and looking
@@ -1268,8 +1274,9 @@ have to discover that.
 The Layout step applies the slice service's own placement rules, so that a plate the
 wizard passes is a plate the slice service accepts. Every instance must sit at least 3 mm
 inside the plate's edge, stand no taller than the printer prints, and keep its distance
-from every other instance: 12 mm with supports on and 5 mm with them off. Next is off while
-any rule is broken.
+from every other instance: 12 mm with supports on and 5 mm with them off. Every profile of
+the built-in default has supports on, so with it the 12 mm applies until the user turns
+supports off. Next is off while any rule is broken.
 
 Two shapes of an instance seen from above, as it lies and is turned, carry these rules. Its
 **shadow** is the shape the whole part would cast on the plate in light from straight

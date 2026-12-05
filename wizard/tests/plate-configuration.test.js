@@ -101,9 +101,13 @@ test('the overrides are the profile\'s own, with the user\'s changes on top', ()
   assert.deepEqual(configuration.overrides, { sparse_infill_density: '20%', wall_loops: '5', layer_height: '0.16' });
 });
 
-test('a profile with no overrides and no change sends empty overrides', () => {
+test('a profile with no overrides and no change sends empty overrides; the built-in default\'s sends its supports on', () => {
   const plate = { ...EXAMPLE_PLATE, settings: { filament: 'PETG', profile: 'Standard', changes: {} } };
-  const { configuration } = plateConfiguration({ plate, configuration: example('configuration-default.json'), plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
+  const builtIn = example('configuration-default.json');
+  const sent = plateConfiguration({ plate, configuration: builtIn, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
+  assert.deepEqual(sent.configuration.overrides, { enable_support: '1' });
+  delete builtIn.filaments[0].profiles[0].overrides;
+  const { configuration } = plateConfiguration({ plate, configuration: builtIn, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
   assert.deepEqual(configuration.overrides, {});
   assert.equal(configuration.printer, 'Bambu Lab H2S 0.6 nozzle');
   assert.equal(configuration.filament, 'Generic PETG @BBL H2S');

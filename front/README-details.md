@@ -1725,7 +1725,8 @@ server never gives the wizard a configuration it cannot use:**
 
 - A group with no saved document gets the **built-in default**,
   [examples/configuration-default.json](../contracts/examples/configuration-default.json),
-  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle.
+  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle and turns supports on in
+  every profile (`enable_support` `"1"` in each profile's `overrides`).
 - A group whose saved document is invalid, by the six rules of
   [When a document is invalid](../contracts/configuration.md#when-a-document-is-invalid)
   (larger than 256 kB, 262,144 bytes, *proposed* there; not a JSON object; an unknown `format`; a missing or

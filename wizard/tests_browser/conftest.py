@@ -61,6 +61,19 @@ def main_module():
     return re.search(r'src="(/assets/main\.[0-9a-f]{12}\.js)"', html).group(1)
 
 
+def zoom(page, factor, width, height):
+    """The browser zoomed to `factor` on a page `width` by `height` at zoom 1, as Chrome zooms: the
+    screen's pixel ratio times `factor` and the window's size in CSS pixels divided by it."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Emulation.setDeviceMetricsOverride", {"width": round(width / factor), "height": round(height / factor),
+                                                    "deviceScaleFactor": factor, "mobile": False})
+
+
+# Whether the drawing buffer of the canvas `arg[0]` is its box in CSS pixels at the pixel ratio `arg[1]`.
+DRAWING_BUFFER = ("const c = document.querySelector(arg[0]); "
+                  "return c.width === Math.round(c.clientWidth * arg[1]) && c.height === Math.round(c.clientHeight * arg[1]);")
+
+
 class Wizard:
     """The page with the wizard loaded at a width, its clock faked."""
 
