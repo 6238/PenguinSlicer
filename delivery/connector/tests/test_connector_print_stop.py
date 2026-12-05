@@ -243,6 +243,39 @@ class TestTheRule(PrintStopCase):
         self.sync(running(OURS))
         assert 'watching' not in self.relay.bodies[-1]
         assert 'print_stops_sent' not in self.relay.bodies[-1]
+        assert 'print_stop_answers' not in self.relay.bodies[-1]
+
+    def test_the_printers_answer_is_passed_on_as_heard_at_every_sync_while_the_relay_gives_it(self):
+        self.sync(running(OURS))
+        assert self.relay.bodies[-1]['print_stop_answers'] is None
+        self.give(watch=self.watch().id, job=JOB_ID)
+        self.printer.stop_outcome = 'refused'
+        self.sync()                                  # the message goes; the printer answers
+        assert self.printer.stops == 1
+        self.sync()
+        self.sync()
+        expected = {'id': STOP_ID, 'sequence_id': '101', 'answers': [
+            {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'is_from_mqtt': True}]}
+        assert [b['print_stop_answers'] for b in self.relay.bodies[-2:]] == [expected] * 2
+        self.relay.give = None                       # the relay no longer gives it
+        self.sync()
+        self.sync()
+        assert self.relay.bodies[-1]['print_stop_answers'] is None
+
+    def test_an_answer_is_synced_at_once_not_at_the_syncs_rhythm(self):
+        self.sync(running(OURS))
+        self.give(watch=self.watch().id, job=JOB_ID)
+        self.sync()                                  # the stop message goes
+        syncs = len(self.relay.bodies)
+        self.loop.tick()                             # no time passed: no sync is due
+        assert len(self.relay.bodies) == syncs
+        self.printer.answer_stop({'result': 'FAIL', 'reason': 'ERROR COMMAND'})
+        self.loop.tick()
+        assert len(self.relay.bodies) == syncs + 1
+        assert self.relay.bodies[-1]['print_stop_answers']['answers'] == [
+            {'result': 'FAIL', 'reason': 'ERROR COMMAND'}]
+        self.loop.tick()                             # synced: due no more
+        assert len(self.relay.bodies) == syncs + 1
 
     def test_the_watch_is_named_in_the_sync_body(self):
         self.sync(running(OURS))

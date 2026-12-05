@@ -380,6 +380,11 @@ class RunLoop:
         self.print_stops = print_stop_module.Acted()
         #: The last (print stop, why) said held back, so each is said once.
         self._stop_held_said = None
+        #: The print stop whose stop message this process published last (the printer's
+        #: answers the link keeps are to that message), and how many answers the link had
+        #: heard at the last sync: a new one is synced at once.
+        self._answers_for = None
+        self._answers_synced = 0
         #: The files the relay named to remove from the printer, and what became of each
         #: (file_removal.py).
         self.named_files = file_removal.Named()
@@ -815,8 +820,15 @@ class RunLoop:
         return (progress is not None and progress != self._sent_progress
                 and self._due(self.last_sync_at, PROGRESS_SYNC_SECONDS))
 
+    def _answer_unsynced(self):
+        """Has the printer answered a stop since the last sync? Then a sync is due at once,
+        so that the relay hears a refusal without waiting out the sync's rhythm."""
+        return getattr(self.printer, 'stop_answers_heard', 0) != self._answers_synced
+
     def _sync_due(self, state, state_changed):
         """Is a sync due now? 'held' when an idle connector's held sync is to be posted."""
+        if self._answer_unsynced() and not self.held_in_flight:
+            return True
         if not self.relay_holds:
             # The rhythm as built, for the older relay.
             return (state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
@@ -888,9 +900,11 @@ class RunLoop:
         To a relay that lists `print_stop`, the body names the print watched (`watching`)
         and the print stop sent (`print_stops_sent`); to one that lists `remove_files`, the
         files named to remove that are gone from the printer (`removed`)."""
+        self._answers_synced = getattr(self.printer, 'stop_answers_heard', 0)
         if self._relay_can('print_stop'):
             snapshot = dict(snapshot, watching=self.sighting.watching(),
-                            print_stops_sent=self.print_stops.sent_ids())
+                            print_stops_sent=self.print_stops.sent_ids(),
+                            print_stop_answers=self._print_stop_answers())
         if self._relay_can('remove_files'):
             snapshot = dict(snapshot, removed=self.named_files.removed())
         answer = getattr(self.relay, 'sync_answer', None)
@@ -898,6 +912,20 @@ class RunLoop:
             return {'job': self.relay.sync(snapshot, progress), 'holds': False,
                     'stopping': False}
         return answer(snapshot, progress, hold=hold)
+
+    def _print_stop_answers(self):
+        """The sync body's `print_stop_answers`: the printer's answers to the stop message this
+        process published for the print stop the relay last gave, with the `sequence_id` that
+        message carried; None when there is none. Passed on as heard: whether an answer is
+        to this connector's stop, and what it means, is the relay's to judge."""
+        given = self.print_stops.last_given
+        answers_of = getattr(self.printer, 'stop_answers', None)
+        if given is None or given != self._answers_for or answers_of is None:
+            return None
+        sequence, answers = answers_of()
+        if not answers:
+            return None
+        return {'id': given, 'sequence_id': sequence, 'answers': answers}
 
     def _post_sync(self, snapshot, progress, *, hold=False):
         """One sync and its answer, on the loop's thread or on the held sync's."""
@@ -998,6 +1026,8 @@ class RunLoop:
             self._note_error('other', e, delivery=stop['job'])
             published = False
         self.print_stops.add(stop['id'], published)
+        if published:
+            self._answers_for = stop['id']
         self._note('print_stop_sent', print_stop=stop['id'], watch=watch.id,
                    delivery=stop['job'] or watch.job, published=published)
         if published:

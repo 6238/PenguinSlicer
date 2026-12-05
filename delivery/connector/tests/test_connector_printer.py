@@ -10,6 +10,7 @@ part of the original slice/connector contract test that needs no slicer code (no
 names in the connector) is here; the rest waits for the sliced-file contract."""
 import ast
 import copy
+import json
 import os
 import re
 import secrets
@@ -1053,18 +1054,64 @@ class TestTheOneMessageThatStopsAPrint(unittest.TestCase):
         link.connect()
         return link, mqtt._client
 
-    def test_the_library_form_is_exactly_this_payload_on_the_command_topic(self):
+    def test_the_stop_goes_in_orcas_form_at_qos_1_with_a_sequence_id_far_from_the_screens(self):
+        """The H2S refused the plain form on Sat 2026-12-05; Orca's is believed."""
         link, paho = self.link()
         self.assertIs(link.stop(), True)
-        self.assertEqual(paho.published, [
-            ('device/SERIAL0001/request', '{"print": {"command": "stop"}}', 0)])
-        self.assertEqual(paho.publish_waits, [pr.STOP_PUBLISH_LIMIT_S])
+        self.assertIs(link.stop(), True)
+        (topic, first, qos), (_, second, _) = paho.published
+        self.assertEqual((topic, qos), ('device/SERIAL0001/request', 1))
+        first, second = json.loads(first), json.loads(second)
+        self.assertEqual(set(first['print']), {'command', 'param', 'sequence_id'})
+        self.assertEqual((first['print']['command'], first['print']['param']), ('stop', ''))
+        number = int(first['print']['sequence_id'])
+        self.assertTrue(pr.STOP_SEQUENCE_FROM < number <= 2 * pr.STOP_SEQUENCE_FROM)
+        self.assertEqual(int(second['print']['sequence_id']), number + 1)
+        self.assertEqual(link.last_stop_sequence, second['print']['sequence_id'])
+        self.assertEqual(paho.publish_waits, [pr.STOP_PUBLISH_LIMIT_S] * 2)
 
-    def test_the_orca_form_adds_param_and_a_sequence_id_at_qos_1(self):
+    def test_each_form_of_the_stop_message(self):
         self.assertEqual(pr.stop_message('orca', 7), {
             'print': {'command': 'stop', 'param': '', 'sequence_id': '7'}})
         self.assertEqual(pr.stop_message('library', 7), {'print': {'command': 'stop'}})
-        self.assertEqual(pr.STOP_FORM, 'library')
+        self.assertEqual(pr.STOP_FORM, 'orca')
+
+    def test_the_printers_answers_to_a_stop_are_kept_from_the_stop_sent_on(self):
+        link, paho = self.link()
+        mqtt = link._printer.mqtt_client
+        refused = (b'{"print":{"command":"stop","is_from_mqtt":true,'
+                   b'"reason":"ERROR COMMAND","result":"FAIL"}}')
+        mqtt.delivers(refused)                             # before any stop: not kept
+        self.assertEqual((link.stop_answers_heard, link.stop_answers()), (0, (None, [])))
+        link.stop()
+        mqtt.delivers(b'{"print":{"command":"push_status","gcode_state":"PAUSE"}}')
+        mqtt.delivers(b'{"print":{"command":"resume","result":"SUCCESS"}}')
+        mqtt.delivers(refused)
+        mqtt.delivers(b'{"print":{"command":"stop","result":"SUCCESS","err_code":0,'
+                      b'"sequence_id":"285","param":"x","extra":{"a":1},'
+                      b'"reason":"' + b'r' * 200 + b'"}}')
+        sequence, answers = link.stop_answers()
+        self.assertEqual(sequence, link.last_stop_sequence)
+        self.assertEqual(answers, [
+            {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'is_from_mqtt': True},
+            {'result': 'SUCCESS', 'reason': 'r' * pr.ANSWER_TEXT_LIMIT, 'err_code': 0,
+             'sequence_id': '285'}])
+        self.assertEqual(link.stop_answers_heard, 2)
+        for _ in range(pr.STOP_ANSWERS_KEPT + 2):
+            mqtt.delivers(refused)
+        self.assertEqual(len(link.stop_answers()[1]), pr.STOP_ANSWERS_KEPT)
+        link.stop()                                        # a new stop: its answers alone
+        self.assertEqual(link.stop_answers()[1], [])
+
+    def test_an_answer_that_is_not_json_or_has_no_result_is_no_answer(self):
+        link, _paho = self.link()
+        mqtt = link._printer.mqtt_client
+        mqtt._client.suppress_exceptions = True       # as _make sets it on the real client
+        link.stop()
+        mqtt.delivers(b'{"print":{"command":"stop"')
+        mqtt.delivers(b'{"print":{"command":"stop"}}')
+        mqtt.delivers(b'["stop"]')
+        self.assertEqual((link.stop_answers_heard, link.stop_answers()[1]), (0, []))
 
     def test_not_connected_returns_false_and_sends_nothing(self):
         link, paho = self.link(connected=False)

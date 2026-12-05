@@ -23,6 +23,7 @@ plain line beginning "printer library said:", and everything below a warning is 
 import json
 import logging
 import os
+import random
 import re
 import socket
 import sys
@@ -550,8 +551,19 @@ class PrinterLink:
         #: to cut it (`printer_report_cut`), and again only after one has fitted.
         self.on_report_cut = None
         self._cut_said = False
-        #: The last `sequence_id` of a stop message in Orca's form.
-        self._sequence = 0
+        #: The last `sequence_id` of a stop message in Orca's form: a count from a random
+        #: start, so that a stop of this process is not taken for one sent at the printer's
+        #: screen or by another program, whose own counts are small (`"285"` was seen).
+        self._sequence = random.randrange(STOP_SEQUENCE_FROM, STOP_SEQUENCE_FROM * 2)
+        #: The `sequence_id` of the last stop message published, None for the plain form or
+        #: none sent; and the printer's answers to a stop heard since (stop_answers).
+        self._answers_lock = threading.Lock()
+        self.last_stop_sequence = None
+        self._stop_sent = False
+        self._stop_answers = []
+        #: How many answers to a stop were heard since this link began (the run loop syncs
+        #: at once when it rises).
+        self.stop_answers_heard = 0
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -683,6 +695,10 @@ class PrinterLink:
         def on_message(client, userdata, message):
             try:
                 self._merged.take(bytes(message.payload))
+            except Exception:
+                pass
+            try:
+                self._hear_stop_answer(bytes(message.payload))
             except Exception:
                 pass
             if self._on_printer_message is not None:
@@ -941,7 +957,13 @@ class PrinterLink:
                 return False
             client = printer.mqtt_client
             paho = client._client
-            form = stop_message(STOP_FORM, self._next_sequence())
+            sequence = self._next_sequence()
+            form = stop_message(STOP_FORM, sequence)
+            with self._answers_lock:
+                # From here the printer's answers to a stop are kept for the relay to read.
+                self.last_stop_sequence = form['print'].get('sequence_id')
+                self._stop_sent = True
+                self._stop_answers = []
             info = paho.publish(client.command_topic, json.dumps(form),
                                 qos=1 if STOP_FORM == 'orca' else 0)
             info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
@@ -953,15 +975,50 @@ class PrinterLink:
         self._sequence += 1
         return self._sequence
 
+    def _hear_stop_answer(self, payload):
+        """Keep the printer's answer to a stop (`print.command` `"stop"` with a `result`),
+        heard after this link published a stop message: what it means, and whether it answers
+        this connector's stop or one sent at the printer's screen, is the relay's to judge."""
+        if b'"stop"' not in payload:
+            return
+        answer = stop_answer(json.loads(payload))
+        if answer is None:
+            return
+        with self._answers_lock:
+            if not self._stop_sent:
+                return
+            self.stop_answers_heard += 1
+            self._stop_answers.append(answer)
+            del self._stop_answers[:-STOP_ANSWERS_KEPT]
 
-#: Which form of the stop message the connector sends. "library": the printer library's own,
-#: `{"print": {"command": "stop"}}`, believed to stop the H2S (the spec's table "What is not
-#: yet seen from the H2S"). "orca": Orca's, which adds `param` and `sequence_id` and goes at
-#: QoS 1; used only when the log shows the plain form ignored. Changing the form is this
-#: constant and `stop_message`, nothing else.
-STOP_FORM = 'library'
+    def stop_answers(self):
+        """The printer's answers to a stop heard since the last stop message was published,
+        oldest first, at most STOP_ANSWERS_KEPT; with the `sequence_id` that message carried
+        (None for the plain form). Kept until the next stop message: the run loop names them
+        at every sync while the relay still gives that print stop."""
+        with self._answers_lock:
+            return self.last_stop_sequence, [dict(a) for a in self._stop_answers]
+
+
+#: Which form of the stop message the connector sends. "orca": Orca's, with `param` and a
+#: `sequence_id`, at QoS 1. BELIEVED until a stop sent from PenguinSlicer is seen to work: on
+#: Sat 2026-12-05 the H2S answered the printer library's plain form
+#: (`{"print": {"command": "stop"}}`, QoS 0, the form "library") with `result` "FAIL" and
+#: `reason` "ERROR COMMAND" and went on, while every command it accepted carried a
+#: `sequence_id` (a stop and a resume at its screen, the library's start). Changing the form
+#: is this constant and `stop_message`, nothing else.
+STOP_FORM = 'orca'
 #: The most seconds the connector waits for the stop message to leave.
 STOP_PUBLISH_LIMIT_S = 5.0
+#: The lowest first `sequence_id` of a link's stop messages (the first is from this to twice
+#: it, at random): far above the counts the printer's screen was seen to use.
+STOP_SEQUENCE_FROM = 10 ** 8
+#: The most answers to a stop the link keeps (an answer is a few short fields).
+STOP_ANSWERS_KEPT = 5
+#: The fields of an answer to a stop kept, each a text of at most ANSWER_TEXT_LIMIT
+#: characters, an integer, or a yes or no; anything else is left out.
+STOP_ANSWER_FIELDS = ('result', 'reason', 'err_code', 'sequence_id', 'is_from_mqtt')
+ANSWER_TEXT_LIMIT = 80
 
 
 def stop_message(form, sequence):
@@ -969,6 +1026,23 @@ def stop_message(form, sequence):
     if form == 'orca':
         return {'print': {'command': 'stop', 'param': '', 'sequence_id': str(sequence)}}
     return {'print': {'command': 'stop'}}
+
+
+def stop_answer(document):
+    """The printer's answer to a stop in a message, as passed on to the relay: the fields of
+    STOP_ANSWER_FIELDS that are plain, or None when the message is no answer to a stop (no
+    `print.command` `"stop"`, or no `result`)."""
+    part = document.get('print') if isinstance(document, dict) else None
+    if not isinstance(part, dict) or part.get('command') != 'stop' or 'result' not in part:
+        return None
+    answer = {}
+    for key in STOP_ANSWER_FIELDS:
+        value = part.get(key)
+        if isinstance(value, bool) or (isinstance(value, int) and abs(value) <= 2 ** 53):
+            answer[key] = value
+        elif isinstance(value, str):
+            answer[key] = value[:ANSWER_TEXT_LIMIT]
+    return answer
 
 
 def _carries_main_state(message):

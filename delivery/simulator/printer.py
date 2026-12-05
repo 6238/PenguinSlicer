@@ -86,16 +86,41 @@ SOURCES = ('invented', 'from the log')
 
 #: How the printer answers a stop (`{"print": {"command": "stop", ...}}`, in the printer
 #: library's plain form or Orca's with `param` and `sequence_id`), by the scenario's key
-#: `stop`; the first is the default. `obey` ends a print going or waiting with the
-#: scenario's `stopped` messages; `ignore` records the stop and plays on.
-STOP_ANSWERS = ('obey', 'ignore')
+#: `stop`; the first is the default.
+#: - `obey`: as the H2S was seen to on Sat 2026-12-05, the plain form (no `sequence_id`) is
+#:   refused with STOP_REFUSED and nothing changes; a stop with a `sequence_id` is taken
+#:   with the SUCCESS echo (STOP_TAKEN) and, with a print going or waiting, ends it with the
+#:   scenario's `stopped` messages. A stop with a `sequence_id` taken from PenguinSlicer is
+#:   BELIEVED: the echo and the ending were seen of a stop at the printer's screen.
+#: - `refuse`: every stop is refused with STOP_REFUSED, nothing changes.
+#: - `ignore`: the stop is recorded, nothing is answered and the print plays on.
+STOP_ANSWERS = ('obey', 'refuse', 'ignore')
 
-#: What a stopped print reports when its scenario does not say: BELIEVED (the spec's table
-#: "What is not yet seen from the H2S"), FAILED with 0x0300400C, which Orca's table for the
-#: H2S words "The task was canceled.". Replaced by what the log shows once a stop sent from
-#: PenguinSlicer has been seen.
-STOPPED_BELIEVED = [{'after_s': 0.5, 'message': {'print': {
-    'gcode_state': 'FAILED', 'stg_cur': 255, 'print_error': 0x0300400C}}}]
+#: The H2S's answer to the plain stop it refused, as seen on Sat 2026-12-05 (no
+#: `sequence_id`, since the stop carried none).
+STOP_REFUSED = {'command': 'stop', 'is_from_mqtt': True, 'reason': 'ERROR COMMAND',
+                'result': 'FAIL'}
+
+
+def stop_taken(sequence_id):
+    """The SUCCESS echo of a stop the printer takes: seen of a stop at the screen on Sat
+    2026-12-05 (`err_code` 0, `reason` and `result` SUCCESS, the stop's `sequence_id`);
+    `is_from_mqtt` as the H2S's answer to the library's start carried it, BELIEVED for a stop
+    over MQTT."""
+    return {'command': 'stop', 'err_code': 0, 'is_from_mqtt': True, 'reason': 'SUCCESS',
+            'result': 'SUCCESS', 'sequence_id': sequence_id}
+
+
+#: What a stopped print reports when its scenario does not say, as a stop at the screen was
+#: seen on Sat 2026-12-05: FAILED at once with `print_error` 0 and the stage unchanged, the
+#: stage -1 a second later, then `print_error` 0x0300400C ("The task was canceled." in Orca's
+#: table for the H2S) about five seconds after FAILED. That a stop from PenguinSlicer ends
+#: the same way is BELIEVED.
+STOPPED_SEEN = [
+    {'after_s': 0.4, 'message': {'print': {'gcode_state': 'FAILED', 'print_error': 0}}},
+    {'after_s': 1.2, 'message': {'print': {'gcode_state': 'FAILED', 'stg_cur': -1}}},
+    {'after_s': 3.4, 'message': {'print': {'gcode_state': 'FAILED', 'stg_cur': -1,
+                                           'print_error': 0x0300400C}}}]
 
 #: The main states of a print going or waiting: the ones a stop ends.
 _STOPPABLE = frozenset({'PREPARE', 'SLICING', 'RUNNING', 'PAUSE'})
@@ -441,7 +466,9 @@ class SimulatedPrinter:
     def publish_message(self, message):
         """Send a whole message to every subscriber as given: a dict with any top-level
         keys, sent as its JSON, or bytes sent as they are. A dict's `print` part is merged
-        into the status the answer to a request for the whole status gives."""
+        into the status the answer to a request for the whole status gives, but for the
+        printer's answer to a command (a `command` other than `push_status`), which is no
+        part of its status."""
         with self._lock:
             if isinstance(message, (bytes, bytearray)):
                 payload = bytes(message)
@@ -451,7 +478,7 @@ class SimulatedPrinter:
                 sent = json.loads(payload)
                 self.published.append(sent)
                 part = json.loads(payload).get('print')
-                if isinstance(part, dict):
+                if isinstance(part, dict) and part.get('command', 'push_status') == 'push_status':
                     _merge(self.status, part)
             subscribers = list(self._subscribers)
         if self.silent:
@@ -598,16 +625,22 @@ class SimulatedPrinter:
         return answer
 
     def _stop_print(self, command, qos):
-        """A stop: recorded; with `stop` `obey` and a print going or waiting, the print's
-        own messages are dropped for the scenario's `stopped`, the first sent at once."""
+        """A stop: recorded and answered as the scenario's `stop` says (STOP_ANSWERS); when
+        taken with a print going or waiting, the print's own messages are dropped for the
+        scenario's `stopped`, the first sent at once after the answer."""
+        sequence_id = command.get('sequence_id')
+        taken = self.stop_answer == 'obey' and isinstance(sequence_id, str)
         with self._lock:
-            obeyed = (self.stop_answer == 'obey'
-                      and str(self.status.get('gcode_state')).upper() in _STOPPABLE)
+            obeyed = taken and str(self.status.get('gcode_state')).upper() in _STOPPABLE
             self.stops.append((command, qos, obeyed))
             if obeyed:
                 self.steps = [('message', entry['message'], entry['after_s'])
-                              for entry in self.scenario.get('stopped', STOPPED_BELIEVED)]
+                              for entry in self.scenario.get('stopped', STOPPED_SEEN)]
         self._note()
+        if taken:
+            self.publish_message({'print': stop_taken(sequence_id)})
+        elif self.stop_answer != 'ignore':
+            self.publish_message({'print': dict(STOP_REFUSED)})
         if obeyed:
             self.step()
 
