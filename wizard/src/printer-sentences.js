@@ -136,8 +136,13 @@ export const PLATE_ON = (count, name) => {
 // it ("you" for the user's own other plate); a print started at the printer is STARTED_AT_PRINTER.
 export const SENT_BY = (description, who) => (description ? `${description}, sent by ${who}` : `Sent by ${who}`);
 export const CARD_CELL = { layer: 'layer', timeLeft: 'time left', finish: 'expected finish', sentAt: 'sent at' };
-// A figure the relay does not yet hold to be this print's (the wizard's words, decision 58).
+// A figure the relay does not yet hold to be this print's (the wizard's words, decision 58), shown
+// once, as the time left, while there is no estimate either.
 export const NOT_KNOWN_YET = 'not known yet';
+// While the printer gives no time left: the estimate from the sliced plate's own print time, marked
+// as an estimate (the owner's testing, Sat 2026-12-05).
+export const ABOUT = (value) => `about ${value}`;
+export const ESTIMATED_CELL = { timeLeft: 'time left, estimated', finish: 'expected finish, estimated' };
 // The printer's own sentence for its fault, quoted and marked as the printer's, with its code; when
 // the relay's table holds no sentence for it (or an empty one), the code with our words that the
 // printer gave none, never a blank.
@@ -185,6 +190,29 @@ export const ENDED = {
   failed: (time) => `The print failed at ${time}.`,
   endedWhileWaiting: (time) => `The print ended at ${time} while the printer waited.`,
 };
+// The Send step's card of the user's last print (the owner's testing, Sat 2026-12-05: how the print
+// ended is the most prominent thing on the step): its head for each ending, its figures, and the
+// heading over sending again. The one-line sentences above stay the note on any other step.
+export const ENDED_HEAD = {
+  done: 'Print finished',
+  stoppedByYou: 'Stopped by you',
+  stoppedBy: (name) => `Stopped by ${name}`,
+  stoppedAtPrinter: 'Stopped at the printer',
+  stopped: 'Print stopped',
+  failed: 'Print failed',
+  endedWhileWaiting: 'Print ended while the printer waited',
+  // a send that failed before the print, printer delivery's sentences under it
+  notStarted: 'Print not started',
+};
+export const ENDED_CELL = { finished: 'finished at', ended: 'ended at', took: 'took', layer: 'layer reached', sentAt: 'sent at' };
+// What was printed: the plate's description (the front server's), on the printer.
+export const PRINTED_ON = (what, name) => {
+  if (!what) return `On ${name}`;
+  return name ? `${what}, on ${name}` : what;
+};
+export const PRINT_AGAIN = 'Print it again';
+export const SEND_AGAIN = 'Send it again';
+export const NEXT_PRINT = 'Next print';
 // Under the line, folded under Details.
 export const ENDED_DETAILS = { layer: 'Layer reached', stages: 'Stages', code: 'Code' };
 export const DETAILS = 'Details';

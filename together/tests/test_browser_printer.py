@@ -3,7 +3,7 @@ wizard in Chromium over the real front server running printer delivery's real re
 slice service with the stand-in Orca, the real connector as its own process and the simulated
 printer, each started by its own start command on ports the system chooses, with fresh folders.
 
-The walk a user takes, from a wizard with no printer paired to the last-print note, and the
+The walk a user takes, from a wizard with no printer paired to the card of the last print, and the
 front server restarted during a print. A test acts as a user does (the icon and its printer
 details, the pairing form, Send, the print card's buttons) and reads the wizard's state only to
 know when something has settled. Every other case of the printer's page (a busy printer, Cancel
@@ -67,7 +67,7 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     # On its way: the card's share sent rises, and the icon says the share too.
     wait_card(w, "c && c.kind === 'sending' && c.pct !== '' && c.pct !== '0%'", "the share sent on the card")
     wait_icon(w, "/^Sending \\d+%$/.test(t)", "the icon saying the share sent")
-    # Then the print, to its end: no card, the last-print note, the icon Free.
+    # Then the print, to its end: no print card, the card of the last print, the icon Free.
     note = last_print_note(w)
     assert note.startswith("Your print finished at "), note
     wait_icon(w, "t === 'Free'", "the icon Free after the print")

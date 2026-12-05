@@ -20,7 +20,7 @@ from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
 from tests_browser.test_preview_step import open_preview, until_drawn
 
-CLEAR = "⚠Check that the plate is clear and PETG is loaded. Send starts the print at once."
+CLEAR = "Check that the plate is clear and PETG is loaded. Send starts the print at once."
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_a_free_printer_shows_its_name_the_plate_clear_line_and_send_with_its_ca
     card = w.page.locator("#send-summary .card")
     assert card.locator("dt").all_inner_texts() == ["Printer", "Instances", "Print time", "Filament"]
     assert card.locator("dd").nth(0).inner_text() == "Shop H2S"
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert not w.page.locator("#btn-do").is_disabled()
     caret = w.page.locator("#btn-do-caret")
@@ -203,13 +203,13 @@ def test_send_sends_the_slice_job_at_once_and_the_button_follows_the_users_plate
     w.until("return wizard.sending.model().view.kind === 'mine';")
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     assert w.problems == []
 
 
 def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_printer_can_take_a_plate(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-free.json"))
-    assert w.page.locator("#send-printer .clear-plate").count() == 1
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 1
     # the status asked after the 202 is held, so the step stays between the 202 and its answer
     gate = printer_server.hold_printer_status()
     w.page.click("#btn-do")
@@ -217,12 +217,12 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
     assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     # the status answers that the printer is still free: the line stays away while the user's own
     # plate is on its way (the print card follows it), and comes back with Send once it has ended
     gate.release()
     w.until("return wizard.sending.model().sent === null;")
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     assert text_of(w, "#btn-do") == "Sending…"
     accepted = example("printer-send-accepted.json")["delivery"]
     printer_server.feed_delivery(accepted["id"], {
@@ -230,8 +230,8 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
         "sliced_file_kept": {"slice": accepted["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200},
     })
     w.until("return wizard.printing.live() === null;")
-    w.until("return document.querySelector('#send-printer .clear-plate') !== null;")
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    w.until("return document.querySelector('#send-printer .plate-clear-line') !== null;")
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert w.problems == []
 
@@ -249,7 +249,7 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
     w.page.click("#btn-do")
     assert post.arrived.wait(timeout=30), "the send reaches the front server"
     w.until("return wizard.sending.model().busy === true;")
-    assert w.page.locator("#send-printer .clear-plate").count() == 1
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 1
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     post.release()
@@ -257,17 +257,18 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
     assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
     w.until("return wizard.printing.live() === null;")
     assert text_of(w, "#btn-do") == "Sending…"
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     gate.release()
     w.until("return wizard.sending.model().sent === null;")
-    w.until("return document.querySelector('#send-printer .clear-plate') !== null;")
+    w.until("return document.querySelector('#send-printer .plate-clear-line') !== null;")
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     assert w.problems == []
 
 
 BUSY = [
     ("printer-waiting-for-person.json", "Waiting for a person", "12 instances: Gusset Plate and L Bracket, sent by Sam Rivera",
-     ["not known yetlayer", "not known yettime left"]),
+     # (a figure the printer has not given is left out, never a placeholder)
+     ["6:02 pmsent at"]),
     ("printer-busy-at-the-printer.json", "Printing", "Started at the printer, not from PenguinSlicer.",
      ["9 of 160layer", "1 h 35 mintime left"]),
 ]
@@ -283,11 +284,11 @@ def test_a_busy_printer_shows_the_print_card_where_the_busy_card_was_and_send_is
     got = [t.replace("\n", "") for t in card.locator(".pc-grid > div").all_inner_texts()]
     assert got[:2] == cells
     assert card.locator(".pc-cancel").count() == 0
-    assert w.page.locator("#send-printer .hint").inner_text() == "Send comes back when the printer is free; nothing queues."
+    assert w.page.locator("#send-printer .printer-line.msg.info .what").inner_text() == "Send comes back when the printer is free; nothing queues."
     assert w.page.locator("#send-printer .busy-card").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     assert no_sideways_scroll(w.page) == []
 
 
@@ -347,7 +348,7 @@ def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_downloa
     assert box.locator(".what").inner_text() == what
     assert box.locator(".todo").inner_text() == todo
     assert w.page.locator("#btn-do").is_disabled()
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     with w.page.expect_download():
         box.locator(".btn", has_text="Download the sliced file").click()
     assert sends(printer_server) == []
@@ -361,7 +362,7 @@ def test_offline_since_before_a_restart_says_at_least(page, printer_server):
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-paired.json"))
-    assert text_of(w, "#send-printer .hint") == "Waiting to hear from Shop H2S."
+    assert text_of(w, "#send-printer .printer-line.msg.info .what") == "Waiting to hear from Shop H2S."
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#btn-do-caret").is_visible()
 
@@ -380,7 +381,7 @@ def test_no_printer_paired_names_no_printer_and_offers_download_and_the_link(pag
     assert "Orca" not in box.inner_text() and "Bambu" not in box.inner_text()
     assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
     assert w.page.locator("#btn-do-caret").count() == 0
-    assert w.page.locator(".clear-plate").count() == 0
+    assert w.page.locator(".plate-clear-line").count() == 0
     assert w.page.locator("#send-summary dt").all_inner_texts() == ["Instances", "Print time", "Filament"]
     step = w.page.locator("section.step[data-step=send]").inner_text().lower()
     assert "send to" not in step and "shop h2s" not in step
@@ -469,8 +470,8 @@ def test_the_relays_verdict_on_the_nozzle_turns_send_off_with_its_sentence(page,
     assert box.locator(".todo").inner_text() == refusal["remedy"]
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
-    assert w.page.locator("#send-printer .print-from").count() == 0
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-summary .print-from").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     # Download, from the caret's menu, is still on
     w.page.click("#btn-do-caret")
     w.page.click("#do-menu [data-action=download]")
@@ -500,8 +501,10 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     sources[1]["name"] = "<img src=x onerror=alert(1)>"
     sources[2]["colour"] = "red;background:url(https://example.invalid/x)"
     w = open_send_for_plate(page, printer_server, body)
-    group = w.page.locator("#send-printer fieldset.print-from")
-    assert group.locator("legend").inner_text() == "Print from"
+    group = w.page.locator("#send-summary fieldset.print-from")
+    # Print from is the summary card's last row, the group named by it
+    assert w.page.locator("#send-summary dt").all_inner_texts()[-1] == "Print from"
+    assert group.get_attribute("aria-label") == "Print from"
     lines = group.locator("label.source")
     assert lines.count() == 5
     assert [lines.nth(i).inner_text().replace("\n", " ").strip() for i in range(5)] == [
@@ -521,11 +524,14 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert group.locator("input:checked").get_attribute("value") == "ams:0:2"
     assert group.locator("input[value='ams:0:3']").is_disabled()
     assert not w.page.locator("#btn-do").is_disabled()
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == "⚠Check that the plate is clear. Send starts the print at once."
-    assert w.page.locator("#send-printer .msg.warn").count() == 0
-    # a source with a warning: shown under the list, Send stays on
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == "Check that the plate is clear. Send starts the print at once."
+    assert w.page.locator("#send-printer .source-warning .msg").count() == 0
+    # a source with a warning: shown under the card, above the plate-clear line, Send stays on
     lines.nth(2).click()
-    assert w.page.locator("#send-printer .msg.warn .what").inner_text() == "This spool is PETG; the plate was sliced for PLA."
+    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "This spool is PETG; the plate was sliced for PLA."
+    warning = w.page.locator("#send-printer .source-warning").bounding_box()
+    assert warning["y"] > w.page.locator("#send-summary .card").bounding_box()["y"]
+    assert warning["y"] < w.page.locator("#send-printer .plate-clear-line").bounding_box()["y"]
     assert not w.page.locator("#btn-do").is_disabled()
     # the choice stands across the status's next answer, the same radio still in the page
     radio = group.locator("input[value='ams:0:1']").element_handle()
@@ -547,7 +553,7 @@ def test_print_from_with_nothing_preselected_waits_for_a_choice_and_moves_by_the
         "place": {"kind": "ams", "unit": 128, "slot": 0}, "material": "PLA", "colour": "#00AA00", "name": None,
         "identified": False, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
     w = open_send_for_plate(page, printer_server, body)
-    group = w.page.locator("#send-printer fieldset.print-from")
+    group = w.page.locator("#send-summary fieldset.print-from")
     assert group.locator("input:checked").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     last = group.locator("label.source").nth(5)
@@ -569,8 +575,8 @@ def test_with_no_filament_sources_reported_the_step_and_the_send_are_as_before(p
     body["printer"]["filament_sources"] = None
     body["printer"]["for_plate"].update(print_from=None, warnings=[])
     w = open_send_for_plate(page, printer_server, body)
-    assert w.page.locator("#send-printer .print-from").count() == 0
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert w.page.locator("#send-summary .print-from").count() == 0
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
     w.page.click("#btn-do")
     w.until("return wizard.sending.model().sent !== null || wizard.printing.live() !== null;")
     assert sends(printer_server) == [{"slice": JOB}]
@@ -578,18 +584,18 @@ def test_with_no_filament_sources_reported_the_step_and_the_send_are_as_before(p
 
 def test_after_the_print_has_ended_the_choice_stands_above_the_send_button(page, printer_server):
     w = open_send_for_plate(page, printer_server, plate("for_plate"))
-    w.page.locator("#send-printer label.source").nth(1).click()
+    w.page.locator("#send-summary label.source").nth(1).click()
     w.page.click("#btn-do")
     w.until("return wizard.printing.live() !== null;")
-    assert w.page.locator("#send-printer .print-from").count() == 0, "gone while the plate is on its way"
+    assert w.page.locator("#send-summary .print-from").count() == 0, "gone while the plate is on its way"
     accepted = example("printer-send-accepted.json")["delivery"]
     printer_server.feed_delivery(accepted["id"], {
         **accepted["progress"], "state": "cancelled", "sequence": 2,
         "sliced_file_kept": {"slice": accepted["slice"], "expires_at": "2026-11-28T22:00:00Z", "expires_in_s": 7200},
     })
     w.until("return wizard.printing.live() === null;")
-    w.until("return document.querySelector('#send-printer .print-from') !== null;")
-    group = w.page.locator("#send-printer .print-from")
+    w.until("return document.querySelector('#send-summary .print-from') !== null;")
+    group = w.page.locator("#send-summary .print-from")
     assert group.locator("input:checked").get_attribute("value") == "ams:0:0"
     assert group.bounding_box()["y"] + group.bounding_box()["height"] <= w.page.locator("#btn-do").bounding_box()["y"]
     assert not w.page.locator("#btn-do").is_disabled()

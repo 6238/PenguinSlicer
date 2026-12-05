@@ -89,9 +89,17 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const mockup = ids(readFileSync(join(MOCKUP, 'index.html'), 'utf8'));
   const ours = ids(html);
-  assert.deepEqual(ours.filter((id) => !mockup.includes(id)), ['config-status', 'config-name', 'config-refresh']);
+  // (the Send step's card of the last print and the heading over sending again are the owner's,
+  // after his testing on Sat 2026-12-05)
+  assert.deepEqual(ours.filter((id) => !mockup.includes(id)), ['config-status', 'config-name', 'config-refresh', 'send-ended', 'send-again']);
   const shared = ours.filter((id) => mockup.includes(id));
-  assert.deepEqual(shared, mockup.filter((id) => shared.includes(id)));
+  // The Send step departs from the mockup's order on the owner's word: one column, the card of what
+  // will be printed first, then a red refusal, then the step's messages, the plate-clear line last.
+  const mockupOrder = mockup.filter((id) => shared.includes(id));
+  const printerAt = mockupOrder.indexOf('send-printer');
+  assert.deepEqual(mockupOrder.slice(printerAt, printerAt + 3), ['send-printer', 'send-summary', 'send-errors']);
+  mockupOrder.splice(printerAt, 3, 'send-summary', 'send-errors', 'send-printer');
+  assert.deepEqual(shared, mockupOrder);
   // The Layout step: the status line above the view, the messages under it, as in the mockup
   // (the final review, round 1: nothing above the view changes height).
   assert.equal(ours[ours.indexOf('layout-alert') + 1], 'layout-view');
