@@ -1,9 +1,15 @@
 # Scenarios for the simulated printer
 
 Each file scripts one run of the simulated printer (`../printer.py`). Every sequence here
-is **invented**: only one real status document of the H2S has been recorded (its fields
-are in `connector/tests/fixtures/h2s_status.json`, `running_as_reported_by_h2s`), and the
-rest follows the first hardware test's notes and what the printer library reads.
+is **invented**: only one real status document of the H2S was recorded when they were
+written (its fields are in `connector/tests/fixtures/h2s_status.json`,
+`running_as_reported_by_h2s`), and the rest follows the first hardware test's notes and what
+the printer library reads. Since the H2S's first real print of Sat 2026-12-05, the ordinary
+print (`whole_print.json`) follows the order that print showed (a moment of `PREPARE` with no
+stage, then `RUNNING` through stages of the preparation with the percent and minutes frozen,
+then the layers, then `FINISH` with no stage), and `left_over_finish.json` pairs `FINISH`
+with no stage, `-1`; their numbers are still invented
+([what the H2S sends](../../../docs/orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05)).
 
 Each description says what in it was **seen** (and where: on the printer's screen, or in the
 hardware walk of Thu 2026-12-03) and what is **believed**, as the spec's table "What is not

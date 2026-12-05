@@ -198,10 +198,11 @@ def pictures(browser, server, width):
     minutes(1)
     show(server.printer.printer)
     shoot(w.page, width, "11-starting")
-    status("heating", delivery, **off)
-    feed(delivery, {**PRINTING, **FIGURES_OFF, "sequence": 11, "printer_stage": "heating_bed", "printer_stage_label": "Heating the bed",
-                    "printer_stages_seen": ["heating_bed"]},
-         "return wizard.printing.model().card.kind === 'heating';")
+    status("preparing", delivery, **off)
+    feed(delivery, {**PRINTING, **FIGURES_OFF, "sequence": 11, "stage": "preparing", "stage_label": "Preparing",
+                    "printer_stage": "homing", "printer_stage_label": "Homing",
+                    "printer_stages_seen": ["homing"]},
+         "return wizard.printing.model().card.kind === 'preparing';")
     minutes(2)
     show(server.printer.printer)
     shoot(w.page, width, "12-preparing")

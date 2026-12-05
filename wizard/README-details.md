@@ -3104,7 +3104,8 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   `unreachable`, `not_understood` (the amber messages, each with the action Download the sliced
   file), `busy` (a `current` that is not the user's, whatever the `state`: the print's rows win;
   and the user's own other plate, below), `mine` (`current.sender.you`: the button off and
-  following the stage, "Sending…" for `sending` and `starting`, "Heating…", "Waiting for a
+  following the stage, "Sending…" for `sending` and `starting`, "Preparing…" for `preparing`
+  (and an older front server's `heating`), "Waiting for a
   person…", else "Printing…") and `held` (a print's state
   with no `current`, which the contract never sends: Send off, nothing shown). The offline minutes
   count on from the answer as the details' do, and say "at least" with `silent_at_least` true.
@@ -3339,12 +3340,15 @@ with its example file; the fake front server answers those files.
 | `429` `delivery.rate_limited` | Its sentence where the button is |
 
 The **print card** at the top: the plate in words ("16 instances, on Shop H2S"), its stage on a
-track (Sending, Starting, Heating, Printing, Done), and its figures: percent, layer of total, time
+track (Sending, Starting, Preparing, Printing, Done), and its figures: percent, layer of total, time
 left, expected finish and when it was sent. The button is off and follows the stage ("Sending…",
-"Heating…", "Printing…", "Waiting for a person…")
-([decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step), M11). Under the track the
-card gives the stage in the words of printer delivery's progress report, `stage_label`. Which of
-printer delivery's nine stages stands under which word of the track
+"Preparing…", "Printing…", "Waiting for a person…")
+([decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step), M11). The mockup's Heating step
+is Preparing, departed from on Sat 2026-12-05: on the H2S's first real print the printer homed,
+changed filament, calibrated, cleaned its nozzle and levelled the bed for six minutes before its
+first layer, reported no heating step at all, and its main state read running throughout. Under the
+track the card gives the stage in the words of printer delivery's progress report, `stage_label`.
+Which of printer delivery's ten stages stands under which word of the track
 ([The stages](../delivery/README.md#the-stages-what-a-user-sees-and-what-can-be-cancelled),
 [its states and stages](../delivery/README-details.md#states-and-stages)):
 
@@ -3352,8 +3356,9 @@ printer delivery's nine stages stands under which word of the track
 |---|---|
 | Sending | The three waits (for the connector, for the printer, for an earlier print), the fetch and the upload |
 | Starting | Starting, and "start not shown yet" |
-| Heating, Printing | Printing, by what the printer reports (heating under Heating) |
-| Printing, the card amber | Waiting for a person |
+| Preparing | Preparing, whatever step of its preparation the printer names; from a front server of before `preparing`, Printing while the printer's stage is a heating one |
+| Printing | Printing |
+| Preparing or Printing, the card amber | Waiting for a person, under the step the card last stood at (Printing when none) |
 | Done | The delivery job's final `done` |
 
 | State | What the user sees | Mockup |
@@ -3387,32 +3392,35 @@ printed. Settled while building (each *proposed*):
   cancel's or a stop-following's answer and `GET /api/printer/mine` alike; one naming another job is
   dropped, never shown on the card.
 - **The track** (`trackOf`): the three waits, the fetch, the upload and a stage the page does not know
-  under Sending; `starting` and `start_not_shown` under Starting, and so is a running `printing`
-  that carries none of the printer's own word yet (no `printer_stage` and no `percent`: the
-  relay's report of the connector's acknowledgment of the start, before the printer's first report),
-  with no stage line under the track, unless the card has already had the printer's word on this
-  delivery job: then it stays at the place that word last gave (`printerAt` of the job, Heating or
-  Printing), which is the first report after a restart of the front server (the relay's
-  `Relay.restore` rebuilds a print under way as `printing` with none of the printer's word until
-  the connector's next sync), and the card then keeps its last figures (below); the printer's own
-  word always leads, back to Heating included;
-  `printing` under Heating while
-  `printer_stage` is `heating_bed` or `heating_nozzle`, else under Printing, as is
-  `waiting_for_person` (the step amber, `wait`); `done` lights every step. **Ticks** (PR-9,
-  `trackSteps`): a step before the present one is ticked, but Heating and Printing only once a
-  stage of theirs is in the report's `printer_stages_seen` (a heating stage under Heating, any other
-  under Printing), the list kept through a report that does not carry it (a restart's first); a
-  report with no such list (a connector that does not pass on the printer's report) ticks every
-  step before the present one. The card's head is the mockup's words for the step ("Sending to Shop
-  H2S", "Starting the print", "Heating the bed and nozzle", "Printing", "Waiting for a person");
+  under Sending; `starting` and `start_not_shown` under Starting; `preparing` under Preparing
+  (`PREPARING_AT`), with or without the printer's word. From a front server of before `preparing`:
+  a running `printing` that carries none of the printer's own word yet (no `printer_stage` and no
+  `percent`: the relay's report of the connector's acknowledgment of the start, before the
+  printer's first report) stands under Starting, with no stage line under the track, unless the
+  card has already had the printer's word on this delivery job: then it stays at the place that
+  word last gave (`printerAt` of the job, Preparing or Printing), which is the first report after
+  a restart of the front server, and the card then keeps its last figures (below); the printer's
+  own word always leads, back to Preparing included; `printing` under Preparing while
+  `printer_stage` is `heating_bed` or `heating_nozzle` (`HEATING`, kept for that front server
+  only), else under Printing. `waiting_for_person` stands under the step the card last stood at
+  (`printerAt`, Printing when none), amber (`wait`); `done` lights every step. **Ticks** (PR-9,
+  `trackSteps`): a step before the present one is ticked, but Preparing and Printing only once a
+  stage of theirs is in the report's `printer_stages_seen` (`printing` under Printing, every other
+  name, each a stage of the preparation, under Preparing), the list kept through a report that
+  does not carry it (a restart's first); a report with no such list (a connector that does not
+  pass on the printer's report) ticks every step before the present one. The card's head is the
+  mockup's words for the step ("Sending to Shop H2S", "Starting the print", "Printing", "Waiting
+  for a person"), and the wizard's "Preparing to print" for Preparing;
   under the track one line gives `stage_label`, with `printer_stage_label` after a colon when it
   says more, left out when it says what the head says; a wait's line is `stage_label` alone, never
   joined to a printer stage.
 - **The figures:** the big figure and the bar are the share sent, of the file uploaded to the
   printer while it uploads (`bytes_sent` of `bytes_total` on a report of the stage `uploading`, the
   same share as `current.sent_percent` of the printer object), else the printer's `percent`; none
-  while the file is fetched (nothing has reached the printer), while heating or while neither is
-  known. The cells, the mockup's: layer of total, time left and expected finish
+  while the file is fetched (nothing has reached the printer), while preparing (the printer's
+  percent then is the slicer's estimate of the time behind it, 27 at layer 0 on the H2S) or while
+  neither is known. The layer, time left and expected finish are shown while preparing, as the
+  printer gives them, 0 included (`PRINTER_KINDS`). The cells, the mockup's: layer of total, time left and expected finish
   (`remaining_min` from the report's arrival, or from its last news when it has gone quiet; no
   expected finish while waiting for a person), and sent at (the delivery job's `sent_at`). A
   figure the report leaves out (the relay withholds it until it is this print's, PR-9) or a
@@ -3502,7 +3510,7 @@ printed. Settled while building (each *proposed*):
   accepted stops the count (`slicing.hold`), since the details' `expires_at` is `null` while a
   delivery job uses the file. It asks `GET /api/printer` at once and takes away the notification
   "Back where you were …" of a returning page.
-- **The button** follows the followed delivery job's stage ("Sending…", "Heating…", "Printing…",
+- **The button** follows the followed delivery job's stage ("Sending…", "Preparing…", "Printing…",
   "Waiting for a person…"), off, and the plate-clear line is hidden while it is followed; after it
   ends, Send comes back for the same sliced plate as the printer's status allows, drawn as a
   secondary button while the card of the last print stands.
@@ -3519,7 +3527,7 @@ from the 202 to the end, waiting in the printer's own words, with the code and o
 fault with no sentence, and with our hint, each ending's
 line in a time zone the test sets, Slice again with the sliced file gone, finished, Cancel sending
 and each answer, the stream refused as unknown each way, a `202` without a delivery job, a change of
-group, a restart with the last figures kept (from Printing, from Heating, from a pause, and none
+group, a restart with the last figures kept (from Printing, from Preparing, from a pause, and none
 before the printer's first word), the wait after the upload and before it, the card of a print the
 page does not follow (another user's, the user's own other plate, one started at the printer) with
 its Cancel sending and Stop following, and this page's own print after its end; Stop print:
@@ -3677,8 +3685,8 @@ it repeats a live send, else refused with the first refusal of the contract's ta
 status's `state` shows (`not_heard_from` is `delivery.connector_never_reported` while `pairing` is
 `awaiting_connector` or `connector` is `null`, nothing heard since the pairing or the front server's
 start, else `delivery.no_printer_status`; `sending` and `starting` are `delivery.job_in_flight`, a
-delivery job of the group in flight while the printer is not printing; `heating` and `printing`
-are `delivery.printer_busy`, but for `printing` of a delivery job of the group whose figures of
+delivery job of the group in flight while the printer is not printing; `preparing` (and an older
+front server's `heating`) and `printing` are `delivery.printer_busy`, but for `printing` of a delivery job of the group whose figures of
 the print are all `null`, which is `delivery.job_in_flight`: the relay reads "printing" as the
 printer's own report, and a print whose stage turned `printing` on the connector's word has none yet
 ([the seam of the wizard and the front server for the printer](../docs/orchestration/printer/seam-wizard-front-printer.md))), refused `delivery.job_in_flight` beside another live one, else
@@ -3731,7 +3739,7 @@ On every step at the right of the header: a printer, a dot and a word
 |---|---|
 | Free (green) | `free`. A printer is Free as soon as a print finishes; there is no "Finished" |
 | Sending 40% (blue, pulsing) | `sending` |
-| Heating, or Printing 61% (blue, pulsing) | `starting`, `heating`, `printing` |
+| Preparing, or Printing 61% (blue, pulsing) | `starting`, `preparing` (and an older front server's `heating`, read as `preparing` by `stateOf`), `printing` |
 | Waiting (amber) | `waiting_for_person` |
 | Failed (red) | `failed`: a print ended on a fault someone at the printer has to see to |
 | Offline (grey) | `offline`, `unreachable` |
@@ -3755,7 +3763,7 @@ screen reader hears one sentence ("Shop H2S is free").
 |---|---|
 | Free | "Nothing is printing.", and after a print that finished (`last_print`, `ended` `done`), "Last print finished 11:25 am (Alex Chen)", "(you)" for the user's own, or after one that was stopped (`ended` `stopped`, PR-10) "Last print stopped 11:25 am (Alex Chen)"; the line goes when the user sends another plate or 12 hours after the print ended |
 | Sending | The plate's description, who sent it, percent sent (`current.sent_percent`) and a bar; time left and expected finish once the printer reports `remaining_min` |
-| Printing or heating | Who sent it ("(you)" for the user), percent done, time left and expected finish. A print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
+| Printing or preparing | Who sent it ("(you)" for the user), percent done ("preparing" while `preparing`, `T.DONE_PREPARING`), time left and expected finish. A print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and in amber the printer's own sentence for its fault quoted with its code (PR-9), then what to do at the printer |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Offline |
@@ -3787,7 +3795,7 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 `wizard/src/printer-sentences.js`. Settled while building (each *proposed*):
 
 - **The icon's word for each state:** `starting` says Printing (with the percent when the printer
-  gives one), as the table's "Heating, or Printing 61%" row has it; `sending` says Sending with the
+  gives one), as the table's "Preparing, or Printing 61%" row has it; `sending` says Sending with the
   share sent, `current.sent_percent` rounded down ("Sending 40%"), and Sending alone while it is
   `null` (before the upload begins); `not_understood` is the class `s-unknown` and `not_heard_from` and no status `s-pending`,
   both grey by the style sheet's default dot. The percent is rounded down.

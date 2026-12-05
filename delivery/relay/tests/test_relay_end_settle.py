@@ -54,11 +54,23 @@ def at(bench, job):
     return p['state'], p['stage'], (p.get('printer_fault') or {}).get('code')
 
 
+def started(bench):
+    """A delivery job collected, uploaded, allowed to start and acknowledged, the printer
+    not yet reporting it: what the replay's first report follows."""
+    job = bench.collected()
+    bench.uploading(job)
+    assert bench.start(job).get_json()['start'] is True
+    assert bench.sync().status_code == 200
+    assert bench.ack(job).status_code == 200
+    return job
+
+
 def test_the_second_print_of_sat_2026_12_05_replayed(bench):
-    job = bench.printing(percent=0)
+    job = started(bench)
     report(bench, job, 'running', gcode_state='RUNNING', stg_cur=13, print_error=0,
            fail_reason='0')
-    assert at(bench, job) == ('running', 'printing', None)
+    # Homing: the printer prepares (its stage's class), whatever its main state says.
+    assert at(bench, job) == ('running', 'preparing', None)
     # 20:55:53 UTC: a pause while homing, the stage unchanged, a fault and a health report.
     bench.clock.advance(76)
     report(bench, job, 'paused', gcode_state='PAUSE', stg_cur=13, print_error=0x05008086,
@@ -75,7 +87,7 @@ def test_the_second_print_of_sat_2026_12_05_replayed(bench):
     bench.clock.advance(115)
     report(bench, job, 'running', gcode_state='RUNNING', stg_cur=13, print_error=0,
            fail_reason='0')
-    assert at(bench, job) == ('running', 'printing', None)
+    assert at(bench, job) == ('running', 'preparing', None)
     # The second pause.
     bench.clock.advance(20)
     report(bench, job, 'paused', gcode_state='PAUSE', stg_cur=13, print_error=0x0500808C,

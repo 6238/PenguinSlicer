@@ -15,7 +15,7 @@ import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createPrinting, printCard, trackOf } from '../src/printing.js';
+import { createPrinting, currentCard, printCard, trackOf } from '../src/printing.js';
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
@@ -114,7 +114,13 @@ const feed = async (t, r) => { t.server.feedDelivery(ID, r); await t.clock.advan
 
 // ---- the track
 
-test('each of printer delivery\'s nine stages stands under its word of the track', () => {
+test('each of printer delivery\'s ten stages stands under its word of the track', () => {
+  // preparing under Preparing, whatever stage of its preparation the printer names, or none
+  assert.deepEqual(trackOf({ state: 'running', stage: 'preparing', printer_stage: 'homing' }), { at: 2, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'preparing', printer_stage: 'leveling_bed', percent: 27 }), { at: 2, mark: 'now' });
+  assert.deepEqual(trackOf({ state: 'running', stage: 'preparing' }), { at: 2, mark: 'now' });
+  // a wait during the preparation stands under Preparing, amber
+  assert.deepEqual(trackOf({ state: 'running', stage: 'waiting_for_person' }, 2), { at: 2, mark: 'wait' });
   for (const name of ['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']) {
     assert.deepEqual(trackOf({ state: 'running', stage: name }), { at: 0, mark: 'now' }, name);
   }
@@ -192,14 +198,14 @@ test('the front server restarted during a print: its first report, with none of 
   assert.deepEqual(card(t).cells.find((x) => x[1] === 'layer'), ['80 of 200', 'layer']);
 });
 
-test('the figures kept through a restart are the last the printer gave: a card that has shown only Heating keeps Heating and no percent; one never given figures shows none', async () => {
+test('the figures kept through a restart are the last the printer gave: a card that has shown only Preparing keeps Preparing and no percent; one never given figures shows none', async () => {
   let t = await setUp();
   await sent(t);
   await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0, total_layers: 200, remaining_min: 40 }));
   t.server.restart({ sequence: 5 });
   await t.clock.advance(0);
   let c = card(t);
-  assert.equal(c.kind, 'heating');
+  assert.equal(c.kind, 'preparing');
   assert.equal(c.pct, '');
   assert.deepEqual(c.cells.find((x) => x[1] === 'time left'), ['40 min', 'time left']);
   // kept from a print waiting for a person: only its figures, never the printer's words of a pause as news
@@ -310,13 +316,68 @@ test('the wait before any upload is as before: no figure, an empty bar, printer 
   assert.equal(c.stage, 'Waiting for the printer to answer');
 });
 
-test('a card that has shown only Heating stays on Heating at the restart\'s first report', async () => {
+test('a front server of before `preparing`: its `printing` with a heating stage stands under Preparing, and stays there at the restart\'s first report', async () => {
   const t = await setUp();
   await sent(t);
   await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
+  assert.equal(card(t).kind, 'preparing');
+  assert.equal(card(t).track[2].state, 'now');
   await feed(t, stage(12, 'printing', { stage_label: 'Printing' }));
-  assert.equal(card(t).kind, 'heating');
-  assert.equal(t.sending.model().button.label, 'Heating…');
+  assert.equal(card(t).kind, 'preparing');
+  assert.equal(t.sending.model().button.label, 'Preparing…');
+});
+
+test('the H2S\'s first real print on the card: Preparing lit through the stages of its preparation, the printer\'s stage named beneath, and the figures it sends shown, 0 included', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(9, 'starting'));
+  const preparing = (sequence, name, words, fields = {}) => stage(sequence, 'preparing', {
+    stage_label: 'Preparing', printer_stage: name, printer_stage_label: words, fraction: 0.1,
+    percent: 0, layer: 0, total_layers: 74, remaining_min: 18, ...fields,
+  });
+  for (const [sequence, name, words, fields] of [
+    [11, 'preparing_chamber', 'Preparing the chamber'], [12, 'homing', 'Homing'],
+    [13, 'changing_filament', 'Changing filament'], [14, 'leveling_bed', 'Levelling the bed', { percent: 27, remaining_min: 13 }]]) {
+    await feed(t, preparing(sequence, name, words, fields));
+    const c = card(t);
+    assert.equal(c.kind, 'preparing', name);
+    assert.equal(c.head, 'Preparing to print', name);
+    assert.deepEqual(c.track.map((s) => s.state), ['done', 'done', 'now', '', ''], name);
+    assert.equal(c.stage, `Preparing: ${words}`, name);
+    assert.equal(c.pct, '', 'the printer\'s percent of its preparation is not the print\'s');
+    assert.equal(c.cells[0][0], '0 of 74', name);
+    assert.equal(t.sending.model().button.label, 'Preparing…');
+  }
+  // (the fake clock stands at 8:00 pm)
+  assert.deepEqual(card(t).cells.slice(1, 3), [['13 min', 'time left'], ['8:13 pm', 'expected finish']]);
+  await feed(t, stage(15, 'printing', { stage_label: 'Printing', printer_stage: 'printing', printer_stage_label: 'Printing', percent: 27, layer: 0, total_layers: 74, remaining_min: 13, printer_stages_seen: ['preparing_chamber', 'homing', 'printing'] }));
+  assert.equal(card(t).kind, 'printing');
+  assert.deepEqual(card(t).track.map((s) => s.state), ['done', 'done', 'done', 'now', '']);
+  assert.equal(card(t).pct, '27%');
+});
+
+test('a card that has shown Preparing keeps its place and its figures through a report with none of the printer\'s word, and a wait then stands under Preparing', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(11, 'preparing', { stage_label: 'Preparing', printer_stage: 'homing', printer_stage_label: 'Homing', layer: 0, total_layers: 74, remaining_min: 18, percent: 0 }));
+  // the first report after a restart: `preparing`, no printer_stage, no figure
+  await feed(t, stage(12, 'preparing', { stage_label: 'Preparing' }));
+  assert.equal(card(t).kind, 'preparing');
+  assert.deepEqual(card(t).cells.slice(0, 2), [['0 of 74', 'layer'], ['18 min', 'time left']], 'the kept figures');
+  // a front server of before `preparing` restarted: `printing` with none of the printer's word
+  await feed(t, stage(13, 'printing', { stage_label: 'Printing' }));
+  assert.equal(card(t).track[2].state, 'now', 'where the printer\'s word last put the card');
+  // a pause during the preparation: amber under Preparing
+  await feed(t, waitingReport(14, { printer_stages_seen: ['homing'], layer: 0, total_layers: 74 }));
+  assert.equal(card(t).track[2].state, 'wait');
+});
+
+test('another user\'s print against a front server of before `preparing`: its `heating` is a Preparing card', () => {
+  const p = file('printer-printing-anothers.json').printer;
+  const c = currentCard({ ...p, state: 'heating' }, { answeredAt: 0, offsetMin: UTC });
+  assert.equal(c.kind, 'preparing');
+  assert.equal(c.head, 'Preparing to print');
+  assert.equal(c.track[2].state, 'now');
 });
 
 // ---- after Send: the print card
@@ -327,7 +388,7 @@ test('an accepted send shows the print card at once: the plate in words, Sending
   const c = card(t);
   assert.equal(c.file, '2 instances, on Shop H2S');
   assert.equal(c.head, 'Sending to Shop H2S');
-  assert.deepEqual(c.track.map((s) => [s.label, s.state]), [['Sending', 'now'], ['Starting', ''], ['Heating', ''], ['Printing', ''], ['Done', '']]);
+  assert.deepEqual(c.track.map((s) => [s.label, s.state]), [['Sending', 'now'], ['Starting', ''], ['Preparing', ''], ['Printing', ''], ['Done', '']]);
   assert.equal(c.stage, ACCEPTED.progress.stage_label);
   assert.deepEqual(c.cells, [['6:12 pm', 'sent at']]);
   assert.equal(c.cancel.offered, true);
@@ -338,7 +399,7 @@ test('an accepted send shows the print card at once: the plate in words, Sending
   assert.deepEqual(t.sending.model().button, { label: 'Sending…', disabled: true, caret: true });
 });
 
-test('the card follows the delivery job report by report: the share sent while uploading, Starting with no Cancel, Heating, then Printing with its figures', async () => {
+test('the card follows the delivery job report by report: the share sent while uploading, Starting with no Cancel, Preparing, then Printing with its figures', async () => {
   const t = await setUp();
   await sent(t);
   await feed(t, stage(6, 'uploading', { bytes_sent: 4718592, bytes_total: 9437184 }));
@@ -351,11 +412,11 @@ test('the card follows the delivery job report by report: the share sent while u
   assert.equal(card(t).track[0].state, 'done');
   assert.equal(card(t).cancel.offered, false, 'from the moment the relay has allowed the start');
   assert.equal(t.sending.model().button.label, 'Sending…');
-  await feed(t, report(11, { printer_stage: 'heating_bed', printer_stage_label: 'Heating the bed', percent: 0, layer: 0 }));
-  assert.equal(card(t).head, 'Heating the bed and nozzle');
+  await feed(t, report(11, { stage: 'preparing', stage_label: 'Preparing', printer_stage: 'homing', printer_stage_label: 'Homing', percent: 0, layer: 0 }));
+  assert.equal(card(t).head, 'Preparing to print');
   assert.equal(card(t).track[2].state, 'now');
   assert.equal(card(t).pct, '');
-  assert.equal(t.sending.model().button.label, 'Heating…');
+  assert.equal(t.sending.model().button.label, 'Preparing…');
   await feed(t, report(57));
   const c = card(t);
   assert.equal(c.head, 'Printing');
@@ -509,17 +570,20 @@ test('a step of the printer is ticked only once a stage of it was seen and the p
   const t = await setUp();
   await sent(t);
   const states = () => card(t).track.map((s) => s.state);
-  // printing with no heating seen: Heating is not ticked
+  // printing with no stage of the preparation seen: Preparing is not ticked
   await feed(t, report(57, { printer_stages_seen: ['printing'] }));
   assert.deepEqual(states(), ['done', 'done', '', 'now', '']);
   await feed(t, report(58, { printer_stages_seen: ['heating_bed', 'leveling_bed', 'printing'] }));
   assert.deepEqual(states(), ['done', 'done', 'done', 'now', '']);
-  // a pause while homing, before any heating: nothing of the printer's ticked
+  // a pause with only a stage of the preparation seen: Preparing ticked, Printing not
   await feed(t, waitingReport(59, { printer_stages_seen: ['homing'] }));
+  assert.deepEqual(states(), ['done', 'done', 'done', 'wait', '']);
+  // with nothing seen at all, nothing of the printer's ticked
+  await feed(t, waitingReport(60, { printer_stages_seen: [] }));
   assert.deepEqual(states(), ['done', 'done', '', 'wait', '']);
   // the stages seen kept through a report that does not carry them (a restart's first)
-  await feed(t, report(60, { printer_stages_seen: ['heating_bed', 'printing'] }));
-  await feed(t, stage(61, 'printing', { stage_label: 'Printing' }));
+  await feed(t, report(61, { printer_stages_seen: ['heating_bed', 'printing'] }));
+  await feed(t, stage(62, 'printing', { stage_label: 'Printing' }));
   assert.deepEqual(states(), ['done', 'done', 'done', 'now', '']);
   // a connector that reports no stages: every step before the present one, as before
   assert.deepEqual(trackOf({ state: 'running', stage: 'printing', printer_stage: 'printing' }).at, 3);

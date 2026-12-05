@@ -1889,6 +1889,13 @@ the sliced file's summary and handed to the relay with each send and with each a
 printer's status for that plate, so that a plate sliced for another nozzle is refused; and
 the filament source a user chose carried with the send, a malformed one refused before it
 reaches the relay. The words of the printer's example files say "the printer connector".
+Since the first real print on the H2S, the printer's status and a print's progress also say
+when the printer is still preparing the print (homing, levelling, calibrating) rather than
+printing its layers, and give the layer and time the printer sends from the first step of
+that preparation; the front server passes this on from the relay unchanged. A page loaded
+before that change, meeting the new "preparing", shows the printer's icon as not yet known
+and the print card's step under Sending until it reloads itself, which it does within two
+minutes of the user's last touch.
 
 **Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a

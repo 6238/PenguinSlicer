@@ -62,6 +62,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-free-for-plate.json](printer-free-for-plate.json) | The `200` answer to `GET /api/printer` asked with `slice`: the same, with the relay's verdict on the plate, a slot preselected and a warning on another (`for_plate`) | 5 |
 | [printer-free-for-plate-nozzle-refused.json](printer-free-for-plate-nozzle-refused.json) | The `200` answer to `GET /api/printer` asked with `slice`: a standard nozzle against a plate sliced for a high-flow one, so Send is refused | 5 |
 | [printer-sending.json](printer-sending.json) | The `200` answer to `GET /api/printer`: another user's plate on its way, 40 percent of it uploaded (`current.sent_percent`) | 5 |
+| [printer-preparing-yours.json](printer-preparing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print while the printer prepares it, homing, its figures given at 0 percent and layer 0 of 74, the printer paired by its address and named by its model | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
 | [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
@@ -102,6 +103,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-filament-source-gone.json](printer-send-filament-source-gone.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is no longer reported | 5 |
 | [printer-send-filament-source-empty.json](printer-send-filament-source-empty.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source holds no spool | 5 |
 | [printer-send-filament-source-unnamable.json](printer-send-filament-source-unnamable.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is one a start cannot name | 5 |
+| [printer-delivery-preparing.json](printer-delivery-preparing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: preparing, the printer calibrating extrusion, its figures this print's at 0 percent and layer 0 of 74, as the H2S's first real print showed them | 5 |
 | [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing, its figures this print's and the printer's stages seen | 5 |
 | [printer-delivery-waiting.json](printer-delivery-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print waiting for a person, with the printer's fault, its figures not yet this print's | 5 |
 | [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file_kept` | 5 |

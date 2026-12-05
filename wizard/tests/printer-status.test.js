@@ -317,7 +317,9 @@ const STATE_ICON = {
   free: ['idle', 'Free'],
   sending: ['sending', 'Sending'],
   starting: ['printing', 'Printing 61%'],
-  heating: ['printing', 'Heating'],
+  preparing: ['printing', 'Preparing'],
+  // a front server of before `preparing`: shown as `preparing`
+  heating: ['printing', 'Preparing'],
   printing: ['printing', 'Printing 61%'],
   waiting_for_person: ['waiting', 'Waiting'],
   failed: ['failed', 'Failed'],
@@ -333,7 +335,7 @@ function printerIn(state, current = {}) {
   return { ...base, state, current: { ...base.current, percent: 61.7, ...current } };
 }
 
-test('the contract\'s twelve states, each with its icon', () => {
+test('the contract\'s twelve states and an older front server\'s heating, each with its icon', () => {
   assert.deepEqual([...PRINTER_STATES].sort(), Object.keys(STATE_ICON).sort());
   for (const [state, [key, text]] of Object.entries(STATE_ICON)) {
     const icon = iconOf(state === 'no_printer' ? printerOf('printer-no-printer.json') : printerIn(state));
@@ -423,9 +425,17 @@ test('a print started at the printer: the line that says so, then the same figur
   assert.deepEqual(text(d), ['Started at the printer, not from PenguinSlicer.', 'Done: 12% | Time left: 1 h 35 min | Expected finish: 8:35 pm']);
 });
 
-test('heating: "heating" for the percent done', () => {
-  const d = details(printerIn('heating', { percent: 0, remaining_min: 60 }));
-  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: heating | Time left: 1 h 0 min | Expected finish: 8:00 pm']);
+test('the contract\'s example of a print being prepared: Preparing on the icon, its figures in the details, 0 included', () => {
+  const p = printerOf('printer-preparing-yours.json');
+  assert.deepEqual([iconOf(p).key, iconOf(p).text], ['printing', 'Preparing']);
+  assert.match(text(details(p))[0], /^Sent by: Alex Chen \(you\) \| Done: preparing \| Time left: 18 min \| Expected finish: /);
+});
+
+test('preparing, and an older front server\'s heating: "preparing" for the percent done, the time left given', () => {
+  for (const state of ['preparing', 'heating']) {
+    const d = details(printerIn(state, { percent: 0, remaining_min: 60 }));
+    assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: preparing | Time left: 1 h 0 min | Expected finish: 8:00 pm'], state);
+  }
 });
 
 test('sending: the plate\'s description and who sent it, with the share sent and its bar once the upload has begun', () => {

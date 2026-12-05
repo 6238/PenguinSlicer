@@ -4057,6 +4057,13 @@ is built:
 17. **Built: the send's `print_from`**, carried to the relay and refused when malformed (PR-14,
     T14.3), in the same place; the four refusals for the plate pass unchanged from the
     contract's examples (`tests/test_printer_send.py`).
+18. **Built: the delivery job's stage `preparing` and the printer object's state
+    `preparing`** in place of `heating` (Sat 2026-12-05, the first calibration run at the
+    H2S), passed through from the relay unchanged; the front server adds nothing of its own.
+    The contract's examples `printer-delivery-preparing.json` and
+    `printer-preparing-yours.json` are held by `tests/test_printer_examples.py` as every
+    other. What a page of before shows against it, and the reverse, is the contract's
+    ([the stage `preparing`](../contracts/wizard-front-server.md#a-delivery-jobs-progress-report)).
 
 ### In no phase
 

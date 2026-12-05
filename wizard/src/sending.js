@@ -26,7 +26,8 @@ const NONE = Object.freeze({
 // The words of the button while the user's own plate is on its way or printing (decision 37).
 function mineLabel(state) {
   if (state === 'sending' || state === 'starting') return T.MINE_BUTTON.sending;
-  if (state === 'heating') return T.MINE_BUTTON.heating;
+  // (`heating` from a front server of before `preparing`)
+  if (state === 'preparing' || state === 'heating') return T.MINE_BUTTON.preparing;
   if (state === 'waiting_for_person') return T.MINE_BUTTON.waiting;
   return T.MINE_BUTTON.printing;
 }

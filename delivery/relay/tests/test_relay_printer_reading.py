@@ -69,8 +69,41 @@ def read(report, lines, serial=H2S):
 
 
 def test_the_stage_table_keeps_every_name_and_word_the_connectors_table_held():
-    assert pr.STAGES == CONNECTORS_STAGES
+    """But stage 29, the chamber's preparation (cooling it only below a target of 40 °C), and
+    255, which is no stage (an idle P1 or A1)."""
+    kept = {number: (row.name, row.words) for number, row in pr.STAGES.items()
+            if number in CONNECTORS_STAGES}
+    assert kept == {n: v for n, v in CONNECTORS_STAGES.items() if n not in (29, 255)} | {
+        29: ('preparing_chamber', 'Preparing the chamber')}
+    assert 255 in pr.NO_STAGE and 255 not in pr.STAGES
     assert pr.WAITING_STAGES == CONNECTORS_WAITING
+
+
+def test_every_stage_has_a_class_and_a_mark_and_its_own_name():
+    for number, row in pr.STAGES.items():
+        assert row.kind in pr.STAGE_CLASSES, number
+        assert row.mark.startswith(('seen ', 'believed: ')), number
+    names = [row.name for number, row in pr.STAGES.items() if number != 18]
+    assert len(names) == len(set(names))          # 12 and 18 are both the camera's
+    assert [n for n, row in pr.STAGES.items() if row.kind == pr.PRINTING] == [0]
+    assert set(range(36, 78)) | {82} <= set(pr.STAGES)
+
+
+def test_the_stages_of_the_first_real_print_are_marked_seen():
+    """The H2S's first real print, Sat 2026-12-05: -1, then 29, 13, 4, 8, 14, 1, 3, then 0."""
+    for number in (29, 13, 4, 8, 14, 1, 3, 0):
+        assert pr.STAGES[number].mark.startswith('seen Sat 2026-12-05'), number
+    assert pr.NO_STAGE[-1].startswith('seen Sat 2026-12-05')
+    for state in ('PREPARE', 'RUNNING', 'FINISH'):
+        assert pr.MAIN_STATES[state].startswith('seen Sat 2026-12-05'), state
+
+
+@pytest.mark.parametrize('number, kind', [(0, 'printing'), (13, 'preparing'),
+                                          (29, 'preparing'), (49, 'preparing'),
+                                          (16, 'waiting_for_person'), (-1, None), (255, None),
+                                          (999, None), ('13', None)])
+def test_each_stage_reads_as_its_class(number, kind):
+    assert pr.stage_class(number) == kind
 
 
 def test_a_listed_stage_gives_its_name_and_words(lines):
@@ -225,6 +258,43 @@ def test_the_first_figures_are_never_this_prints():
     assert seen.figures_given
     seen.take(figures(None, None, None))
     assert seen.figures_given                     # for the rest of the print
+
+
+def test_a_stage_of_the_preparation_gives_the_figures_and_printing_begins_at_the_stage_printing():
+    seen = pr.Seen()
+    seen.take(figures(0, 68, 74, stage=-1))
+    assert not seen.figures_given                 # no stage yet: maybe the previous print's
+    seen.take(figures(0, 0, 74, stage=13))
+    assert seen.figures_given and not seen.printing_begun(figures(0, 0, 74, stage=13))
+    seen.take(figures(27, 0, 74, stage=0))
+    assert seen.stages == ['homing', 'printing']
+    for later in (figures(99, 74, 74, stage=-1), figures(50, 30, 74, stage=4)):
+        assert seen.printing_begun(later)         # for the rest of the print
+
+
+@pytest.mark.parametrize('first, left_over', [
+    (figures(34, 20, 59), figures(34, 20, 59, stage=4)),
+    (figures(100, 68, 68), figures(0, 68, 74, stage=13))])
+def test_a_stage_of_the_preparation_beside_a_layer_above_0_gives_no_figures(first, left_over):
+    """A previous print's layer may stand beside a stage (seen in PREPARE: 68 of the new 74)."""
+    seen = pr.Seen()
+    seen.take(first)
+    seen.take(left_over)
+    assert not seen.figures_given
+
+
+def test_steps_false_marks_no_stage_and_gives_no_figures():
+    seen = pr.Seen()
+    seen.take(figures(0, 0, 74, stage=13), steps=False)
+    assert seen.stages == [] and not seen.figures_given
+
+
+def test_without_stages_a_layer_of_this_prints_begins_the_printing():
+    seen = pr.Seen()
+    seen.take(figures(100, 59, 59))
+    seen.take(figures(1, 1, 48))
+    assert seen.figures_given and seen.printing_begun(figures(1, 1, 48))
+    assert not seen.printing_begun(figures(1, 0, 48))
 
 
 def test_a_reading_with_no_figure_sets_no_first_figures():
@@ -544,11 +614,12 @@ def test_presence_bits_that_cannot_be_read_leave_the_tray_type_to_say_with_a_lin
     assert ('print.ams.tray_exist_bits', 'zz') in lines
 
 
-def test_an_ams_ht_unit_reads_its_bit_of_ams_exist_bits_never_tray_exist_bits(lines):
-    """The HT unit 128's bit is bit 4 of `ams_exist_bits`; `tray_exist_bits` from bit 512
-    is always unset."""
+def test_an_ams_ht_units_slot_reads_its_bit_16_up_of_tray_exist_bits_never_ams_exist_bits(
+        lines):
+    """Orca (DevFilaSystem.cpp, v2.4.2 and main): the HT unit 128's slot is bit 16 of
+    `tray_exist_bits`; `ams_exist_bits` bit 4 says only that the unit is there."""
     report = ams([unit(128, [tray(0)], info='4'), unit(129, [tray(0)], info='4')],
-                 tray_exist_bits='0', ams_exist_bits=format(1 << 4, 'x'))
+                 tray_exist_bits=format(1 << 16, 'x'), ams_exist_bits=format(0b11 << 4, 'x'))
     sources = by_place(pr.sources(report, lines))
     assert not sources['ams', 128, 0].empty
     assert sources['ams', 129, 0].empty
@@ -557,7 +628,7 @@ def test_an_ams_ht_unit_reads_its_bit_of_ams_exist_bits_never_tray_exist_bits(li
 
 def test_a_unit_without_info_takes_its_kind_from_its_number(lines):
     sources = by_place(pr.sources(ams([unit(0, [tray(0)]), unit(130, [tray(0)])],
-                                      ams_exist_bits=format(1 << 6, 'x')), lines))
+                                      tray_exist_bits=format(1 << 18 | 1, 'x')), lines))
     assert sources['ams', 0, 0].unit_kind == 'ams'
     assert sources['ams', 130, 0].unit_kind == 'ams_ht'
 
@@ -604,8 +675,8 @@ def test_a_slot_the_report_does_not_hold_is_not_listed(lines):
 def test_each_tray_now_value_names_the_loaded_source(lines, tray_now, loaded):
     units = [unit(u, [tray(s) for s in range(4)]) for u in range(4)]
     units += [unit(u, [tray(0)]) for u in range(128, 136)]
-    report = ams(units, tray_now=tray_now, tray_exist_bits='ffff',
-                 ams_exist_bits=format(0xff << 4, 'x'))
+    report = ams(units, tray_now=tray_now, tray_exist_bits=format(0xff << 16 | 0xffff, 'x'),
+                 ams_exist_bits=format(0xff << 4 | 0xf, 'x'))
     report['vt_tray'] = {'tray_type': 'PLA'}
     marked = [key for key, s in by_place(pr.sources(report, lines)).items() if s.loaded]
     assert marked == ([] if loaded is None else [loaded])
@@ -646,9 +717,22 @@ def test_a_number_of_digits_that_are_not_ascii_is_not_known_with_a_line(lines, r
         [], [{'kind': 'ams', 'unit': 0, 'slot': 0}])
 
 
-def test_without_tray_now_the_extruders_snow_names_the_loaded_source(lines):
-    report = ams([unit(0, [tray(0), tray(1)])])
-    del report['ams']['tray_now']
+def test_the_h2s_with_no_ams_has_its_external_spool_loaded_whatever_tray_now_says(lines):
+    """Seen Sat 2026-12-05: the H2S with no AMS sends `tray_now` "0" beside the extruder's
+    `snow` 0xFF00, the external spool. `snow` wins, as in Orca."""
+    report = {'ams': {'ams': [], 'tray_exist_bits': '0', 'ams_exist_bits': '0',
+                      'tray_now': '0', 'tray_tar': '0'},
+              'vir_slot': [{'id': '255', 'tray_type': 'PETG', 'tray_info_idx': 'GFG60',
+                            'tag_uid': '0000000000000000'}],
+              'device': {'extruder': {'state': 1, 'info': [{'id': 0, 'hnow': 0,
+                                                            'snow': 0xFF00}]}}}
+    (source,) = pr.sources(report, lines)
+    assert (source.place, source.loaded) == ({'kind': 'external'}, True)
+    assert lines == []
+
+
+def test_the_extruders_snow_names_the_loaded_source_before_tray_now(lines):
+    report = ams([unit(0, [tray(0), tray(1)])], tray_now='0')
     report['vt_tray'] = {'tray_type': 'PLA'}
     report['device'] = {'extruder': {'info': [{'id': 0, 'snow': (0 << 8) | 1}]}}
     assert [k for k, s in by_place(pr.sources(report, lines)).items() if s.loaded] == \
@@ -658,6 +742,18 @@ def test_without_tray_now_the_extruders_snow_names_the_loaded_source(lines):
         [('external', None, None)]
     report['device']['extruder']['info'][0]['snow'] = 0xFFFF
     assert not any(s.loaded for s in pr.sources(report, lines))
+    del report['device']                          # no snow: tray_now "0", unit 0's slot 0
+    assert [k for k, s in by_place(pr.sources(report, lines)).items() if s.loaded] == \
+        [('ams', 0, 0)]
+
+
+@pytest.mark.parametrize('model, serial, name', [
+    ('O1S', None, 'H2S'), ('o1s ', None, 'H2S'), ('BL-P001', '093X', 'X1 Carbon'),
+    ('H2S', '094X', 'H2S'), ('h2d pro', None, 'H2D Pro'),
+    ('', '0930000A0000001', 'H2S'), (None, '094ABC', 'H2D'), ('Z9', '999', None),
+    (None, None, None), (7, ['093'], None)])
+def test_the_model_is_named_from_its_id_else_its_serial(model, serial, name):
+    assert pr.model_name(model, serial) == name
 
 
 def test_a_material_is_cut_and_cleaned_and_a_tag_stays_text(lines):

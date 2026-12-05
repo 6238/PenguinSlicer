@@ -49,7 +49,7 @@ MOCKUP_STATES = [
 BUILT_ONLY = [
     ("paired", "Just paired: not heard from yet, the connector not finished pairing"),
     ("not-heard-from", "Not heard from yet (after a restart of the front server)"),
-    ("heating", "Heating, the user's own print"),
+    ("heating", "Preparing (the mockup's Heating), the user's own print"),
     ("at-the-printer", "A print started at the printer's own screen"),
     ("gone-quiet", "Offline, with the user's followed print gone quiet"),
     ("offline-at-least", "Offline since before a restart of the front server: at least"),
@@ -183,7 +183,7 @@ def body_of(kind, words, now):
         return body
     if kind == "heating":
         body = example("printer-printing-yours.json")
-        body["printer"].update({"state": "heating", "last_print": None})
+        body["printer"].update({"state": "preparing", "last_print": None})
         body["printer"]["current"].update({"percent": 0, "layer": 0, "remaining_min": 60})
         return body
     if kind == "at-the-printer":

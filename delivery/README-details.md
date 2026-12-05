@@ -132,7 +132,8 @@ and where each item's text now is.
 builder's to change. Two contracts fix printer delivery's names from phase 5:
 [the page's printer requests](../contracts/wizard-front-server.md#the-printer-from-phase-5)
 (the front server's requests under `/api/printer`, the printer object, the delivery job
-object, a delivery job's progress report with its nine stages and their labels, and every
+object, a delivery job's progress report with its stages (nine then, ten with `preparing`
+since Sat 2026-12-05) and their labels, and every
 error code a page meets, among them the new `delivery.pairing_code_unknown`,
 `delivery.already_paired` and `delivery.unpair_while_printing`), and
 [the relay and its caller](../contracts/relay-caller.md) (the `Relay` and its calls, what the
@@ -823,8 +824,9 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    ```
 
    The held sync is answered the moment the send arrives, so the connector takes the
-   delivery job at once. The reports go from `waiting_for_connector` through `starting` and
-   `printing` (with the printer's stage and percent: heating the bed, levelling it, 25 and
+   delivery job at once. The reports go from `waiting_for_connector` through `starting`,
+   `preparing` (with the printer's stage: preparing the chamber, homing, cleaning the
+   nozzle, levelling the bed, the figures from the first of them) and `printing` (27, 50 and
    75 percent) to `done` within about thirty seconds; the simulated printer shows the
    upload, the start command and each status document. The stages between are not on the
    stream: the connector sends its stage at most once a second (`PROGRESS_SYNC_SECONDS`), and
@@ -919,13 +921,14 @@ print. Its progress reports follow
 | `uploading` | running | the connector sending it to the printer | `bytes_sent`, `bytes_total`; `fraction` from bytes sent |
 | `starting` | running | the connector asking the start gate, then, past it, the start command and the wait for the printer to show the print | |
 | `start_not_shown` | running | the connector: the start command went 60 s (`START_SLOW_SECONDS`) ago and the printer has the file but has not shown the print yet; for a connector restarted since, that cannot know whether the command went, the time counts from the start gate | `waited_s`, the seconds since the command (or the gate) |
-| `printing` | running, then done or failed | the printer's own reports | `printer_stage`, `printer_stage_label`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min`, `expected_s`; `unrecognised` when the printer reported a value the connector does not know; on a final `failed` report, `printer_fault` |
-| `waiting_for_person` | running | the printer's own reports: the print is under way but the printer waits for someone (its main state a pause, or a waiting stage). Never an end: back to `printing` when it resumes | as `printing` without `expected_s`, plus `printer_fault` (the printer's fault, below) and `at_the_printer` (`errors.AT_THE_PRINTER`, the relay's one sentence) |
+| `preparing` | running, then failed or cancelled | the start's acknowledgement (or the printer showing the print), then the printer's own reports while it is in a stage of the class `preparing` or in no stage, until it says it prints ([Preparing or printing](#the-relays-reading-of-the-printers-report)) | as `printing`; `fraction` 0.10 throughout |
+| `printing` | running, then done or failed | the printer's own reports, once it says it prints | `printer_stage`, `printer_stage_label`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min`, `expected_s`; `unrecognised` when the printer reported a value the connector does not know; on a final `failed` report, `printer_fault` |
+| `waiting_for_person` | running | the printer's own reports: the print is under way but the printer waits for someone (its main state a pause, or a waiting stage). Never an end: back to `preparing` or `printing` when it resumes | as `printing` without `expected_s`, plus `printer_fault` (the printer's fault, below) and `at_the_printer` (`errors.AT_THE_PRINTER`, the relay's one sentence) |
 
 `printer_stage` is the printer's `stg_cur` read by the relay's table (`STAGES` in
 `relay/penguin_delivery_relay/printer_reading.py`, [The relay's reading of the printer's
 report](#the-relays-reading-of-the-printers-report)); a value of `NO_STAGE` (-1, seen from
-the idle H2S) gives no `printer_stage` and no line, and a stage neither table holds gives no
+the H2S; 255, believed) gives no `printer_stage` and no line, and a stage neither table holds gives no
 `printer_stage` and a `printer_report_unread` line. A connector that passes on no printer's
 report (one of the previous version) is shown as it reports: its figures, no stage, and its
 `error` text as a code alone. `fraction` is for the whole delivery job: the stages
@@ -1493,13 +1496,27 @@ rows marked seen), so a calibration from the log corrects data, not code:
 
 | Table | Reads | Believed from |
 |---|---|---|
-| `STAGES`, `WAITING_STAGES`, `NOT_A_STEP`, `HEATING_STAGES` | `stg_cur`: a stable name and words, whether the printer waits for a person in it, whether it is a step of the print | the printer library's stage table, the connector's table before PR-9 word for word (a guard test holds them equal) |
-| `NO_STAGE` | `stg_cur` values that are no stage: -1 | seen Sat 2026-12-05, every idle report of the H2S (`gcode_state` `FINISH`) |
+| `STAGES` (rows of `Stage`: `name`, `words`, `kind`, `mark`), `STAGE_CLASSES`, `WAITING_STAGES`, `stage_class`, `class_of_name` | `stg_cur`: a stable name and words, the stage's class (`preparing`, `printing` or `waiting_for_person`; `WAITING_STAGES` is the last class's numbers) and its mark | 0 to 35 the printer library's stage table, the connector's table before PR-9 word for word but 29, now `preparing_chamber` "Preparing the chamber" (a guard test holds them); 29, 13, 4, 8, 14, 1, 3 and 0 seen Sat 2026-12-05 on the H2S's first real print; 36 to 77 believed from Orca and Bambu Studio, 82 from ha-bambulab ([the research](../docs/research/2026-12-05-bambu-printer-messages.md)) |
+| `NO_STAGE` | `stg_cur` values that are no stage, in any main state: -1 and 255 | -1 seen Sat 2026-12-05 (idle in `FINISH`, the first 8 s of a print in `PREPARE` and `RUNNING`, its last report in `RUNNING` and its `FINISH`); 255 believed (the P1 and A1 idle, ha-bambulab) |
 | `UNCHANGED_IGNORED`, `PASS_ON_EVERY_S` | not a reading of a report but the connector's filter of the printer's messages ([Printer messages](#printer-messages)): the paths whose change alone leaves a message out, and the interval | seven temperatures seen Sat 2026-12-05; `print.wifi_signal` believed |
-| `MAIN_STATES`, `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | Orca's source |
-| `FAULT_FIELDS` | the fields looked up as an error of the print: `print_error` | Orca's source |
+| `MAIN_STATES` (each with its mark), `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | `PREPARE`, `RUNNING` and `FINISH` seen Sat 2026-12-05; the rest Orca's source |
+| `FAULT_FIELDS` | the fields looked up as an error of the print: `print_error` | 0 seen through a print and at its end, Sat 2026-12-05; a fault believed from Orca's source |
 | `SERIOUS_LEVELS` | the levels of a health report (`hms`, `{attr, code}`) that count: 1 and 2 | the connector's levels before PR-9 |
-| `FIGURES` | `mc_percent`, `layer_num`, `total_layer_num`, `mc_remaining_time`, each an integer in its range; a layer count of 0 is not known | Orca's source |
+| `FIGURES` (each with its mark) | `mc_percent`, `layer_num`, `total_layer_num`, `mc_remaining_time`, each an integer in its range; a layer count of 0 is not known | seen Sat 2026-12-05 |
+| `MODEL_IDS`, `SERIAL_PREFIXES`, `model_name` | not the report but the sync's `printer.model` and `printer.serial`: the model's name, by its model id, else by the serial number's first three characters | believed, every row: Orca's model ids; `093` the H2S by Orca's fault table, the others community lists |
+
+**Preparing or printing.** The delivery job's stage after the start's acknowledgement is
+`preparing` (`Delivery.started`) until `Seen.printing_begun` holds: a stage of the class
+`printing` among `printer_stages_seen`, or a layer of at least 1 among figures given; then
+`printing` for the rest of the print, a stage of the class `preparing` between layers or no
+stage at the end included. A wait returns to whichever it was. A connector that passes on no
+report goes to `printing` from its first report. `preparing` keeps `fraction` 0.10 (the
+printer's percent while it prepares is the slicer's estimate of time behind it, 27 at layer 0
+on the H2S) and gives `expected_s`. A finished print ends `done` with stage `printing`. After
+a restart the job is `printing` when its record's marks hold a stage of the class `printing`,
+else `preparing`. The printer object's `state` is `preparing` for a delivery job's
+`preparing`, and for a print at the printer while `printing_begun` does not hold; `heating`
+is no longer sent.
 
 A value or a form the tables do not know reads as not known and writes one
 `printer_report_unread` line, with `group`, `connector`, `path` (`print.stg_cur`, `print.hms`,
@@ -1516,11 +1533,16 @@ report of level 1 or 2); a send is never refused for it.
 **Only this print's figures.** The relay keeps the first percent and layer it reads after the
 start was allowed (`figures_first`, each at the first reading that holds it, so a report still
 being merged that holds only one leaves the other to come), and gives the figures once the
-percent is above zero and differs from its first value, or the layer is at least 1, below the
-layer count and differs from its first value (`this_prints`, one function; a figure whose first
-value is not yet read is not compared); from then on for the rest of
-the print (`figures_given`). A stage is marked in `printer_stages_seen` once the printer shows
-this print in it, waiting stages and idle aside. The three marks are written to the delivery
+printer, showing this print, reports a stage of the class `preparing` at layer 0 or none (a
+layer above 0 beside it may be the previous print's) (`Seen.take`: the print
+file's `M73 P0 R<minutes>` stands at its head, before the start instructions claim a stage;
+seen Sat 2026-12-05, where the figures were the print's own 8 s before its first stage), or
+once the percent is above zero and differs from its first value, or the layer is at least 1,
+below the layer count and differs from its first value (`this_prints`, one function; a figure
+whose first value is not yet read is not compared); from then on for the rest of
+the print (`figures_given`), each figure as the printer sends it, 0 included. A stage is
+marked in `printer_stages_seen` once the printer shows this print in it, stages of the class
+`waiting_for_person` and no stage aside. The three marks are written to the delivery
 job's record, so a restart loses none; for a print not sent from PenguinSlicer they are in the
 relay's memory, begun again at a new print (another file, or going after not going) and after a
 restart. Every `delivery_stage` line of a wait, a stop or a failure, and every `delivery_ended`
@@ -1545,8 +1567,8 @@ as nothing, with a `printer_report_unread` line, never a failure.
 | `NESTED_DIAMETER`, `NESTED_TYPE`, `EXTRUDER_STATE_SHIFT`, `EXTRUDER_STATE_MASK` | the nested form, which wins when present: the current extruder (bits 4 to 7 of `device.extruder.state`, else the first) and its nozzle now (`hnow`) in `device.nozzle.info` | Orca's source |
 | `FLOW_LETTERS`, `FLOW_TYPE_CHARS`, `FLOW_LETTER_AT` | the flow from a four-character type's second character (`S`, `A`, `X` standard; `H`, `E`, `U`, `B` high flow); a plain name such as `hardened_steel` gives no flow | Orca's source |
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
-| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `ams_exist_bits` from bit 4) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source |
-| `TRAY_NOW_*`, `SNOW_*` | the loaded source: `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`), else the extruder's `snow` (unit in bits 8 to 15) | Orca's source |
+| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main) |
+| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win |
 | `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source |
 
 The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
@@ -2256,7 +2278,11 @@ sync since the later of the token's collection and the start: `not_heard_from` f
 minutes, then `offline` with `silent_for_s` from the record's `silent_since` when it holds
 one (`silent_at_least` false), else from the start when the token was collected before it
 (`silent_at_least` true), else from the collection. A printer that reports no name is named
-by its model (`Bambu Lab H2S`), and one that sent neither `Bambu Lab printer`.
+by its model (`Bambu Lab H2S`, the model id turned into its name by `printer_reading.MODEL_IDS`
+when the table lists it), and one that sent neither `Bambu Lab printer` in its record; the
+printer object then names it by the model of the last sync's `printer` (`model_name`: its
+model id, else the first three characters of its serial number, `093` the H2S), keeping
+`Bambu Lab printer` when neither names a model the tables list (`Service._shown_name`).
 `current.stale` follows the report's `stale`, which the engine sets past 40 s of silence, and
 at once for a printer unreachable or for a print the printer's reports stop showing
 ([States and stages](#states-and-stages) above). `last_print` is the group's latest
@@ -3195,8 +3221,8 @@ from:
   wizard's track ([After Send](../wizard/README.md#after-send)); rules 6 to 10, from the
   connector's last snapshot: `unreachable` is `unreachable`; `unrecognised`, or a main state
   this relay does not know, is `not_understood`; `running` and `paused` are a print going on
-  (`paused` is `waiting_for_person`, `running` is `heating` under `heating_bed` or
-  `heating_nozzle` and `printing` otherwise); `error` is `failed`; `idle` and `finished`
+  (`paused` is `waiting_for_person`, `running` is `preparing` until `Seen.printing_begun`
+  holds for the print and `printing` after); `error` is `failed`; `idle` and `finished`
   are `free`. A delivery job that ends `stopped_following` or `given_up` never makes it
   `failed`: the state follows the connector's next snapshot.
 - `name` and `pairing` from the record; `silent_for_s` and `silent_at_least` as
@@ -4425,9 +4451,10 @@ is the whole delivery through the contract's `Relay`, behind the stand-in caller
 reached through an in-process session: the connector offers its pairing code, it is typed
 through the relay's `pair`, the token is collected, the sample is sent with `send`, and a
 subscription follows the delivery job through `waiting_for_connector`, its collection,
-`downloading`, `uploading`, `starting` and `printing` with each of `whole_print`'s printer
-stages (levelling the bed,
-cleaning the nozzle, printing at 25, 50 and 75 percent) to `done` with `sliced_file_kept`,
+`downloading`, `uploading`, `starting`, `preparing` with each of `whole_print`'s stages of
+the preparation (preparing the chamber, homing, cleaning the nozzle, levelling the bed; the
+figures from the first, at 0 percent) and `printing` at 27, 50 and 75 percent, to `done`
+with `sliced_file_kept`,
 the printer free again and the delivery job the user's last print. The job runs inside the
 loop's tick (`InlineExecutor`), so the fetch and the upload are each given one second of
 both clocks, in which the loop ticks once as its own thread would and syncs the job's
