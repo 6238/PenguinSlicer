@@ -15,8 +15,13 @@ code. The believed ones: `left_over_figures` (a print started from the finished 
 previous print's layer 59 of 59, 0 minutes and stage -1 in the answer to the start: values
 seen, field names believed), `plate_not_in_place` (homing, then a pause with 0x05008061:
 seen on the screen only), `cover_open` (0x03008042), `filament_runout`, `error_mid_print`
-and `error_clears` (0x07008011), `stopped_at_printer` (0x0300400C), and `stop_obeyed` and
-`stop_ignored` (a stop sent from PenguinSlicer, which cannot be seen before it is built).
+and `error_clears` (0x07008011), the pause and resume of `stopped_at_printer` (its end, as a
+stop at the screen ends, was seen on Sat 2026-12-05), and `stop_obeyed` (a stop from
+PenguinSlicer in Orca's form taken) and `stop_ignored`. Written by hand with the values of the
+second print of Sat 2026-12-05, every step seen that day: `paused_while_preparing` (a pause on
+0x05008086 while homing, a resume at the screen, a second pause on 0x0500808C, a stop at the
+screen, `FAILED`, then 0x0300400C) and `stop_refused` (the answer `FAIL` to a stop; seen for
+the plain form, believed for Orca's).
 The nozzle and the filament sources are believed in every form, from Orca's source, since
 the log held no printer message when they were written: `nozzle_plain_fields` (the two
 plain fields, the flow in `flag3`, the AMS under `ams` and the external spool under
@@ -37,11 +42,11 @@ is believed under `believed`, so a calibration from the log replaces its data.
 | `idle` | The status document before any print |
 | `upload` | How the FTPS server answers a `STOR`: `{}` stores it and answers 226; `reply` another final line (the 426 case); `short_by` keeps that many bytes fewer; `cut_bytes` drops the connection after that many bytes and answers 426; `refuse` answers 550 |
 | `start` | `accept` (the default) starts the uploaded file; `ignore` does nothing |
-| `stop` | How a stop is answered, in the printer library's plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default) ends a print going or waiting with `stopped`; `ignore` records the stop and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its QoS and whether it ended a print |
+| `stop` | How a stop is answered, in the printer library's plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default), as the H2S was seen to on Sat 2026-12-05, refuses a stop with no `sequence_id` (the plain form) with `{"command": "stop", "is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}`, and takes one with a `sequence_id`, echoing it with `result` `SUCCESS` and its `sequence_id`, then ends a print going or waiting with `stopped`; `refuse` answers every stop with that `FAIL` and the print plays on; `ignore` answers nothing and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its command, its QoS and whether it ended a print. An answer to a command is sent but is no part of the status a `pushall` is answered with |
 | `remove` | How the file port answers a `DELE` of a file it holds: `obey` (the default) removes it with 250; `refuse_while_printing` answers 450 while a print is going or waiting and removes it after. A file it does not hold is 550 either way. Every one is in the printer's `removals` |
 | `start_from_slot` | `obey` (the default): a start's `use_ams` and `ams_mapping` load the source it names, `ams.tray_now` (and the extruder's `snow` in the new form) moved in a message of its own before the print's first document, the external spool (254) when `use_ams` is false; a number no start can name changes nothing. `ignore`: the loaded source stays. Only a printer whose status has `ams`, and never in a scenario from the log |
 | `believed` | A list of texts, each a thing in the scenario believed and not yet seen from the H2S; every invented scenario that reports a nozzle or filament sources has it |
-| `stopped` | Whole messages in the form of `messages_after_start`, played in place of what was left of the print once a stop is obeyed, the first at once. Left out, the believed ending: `FAILED` with `print_error` 0x0300400C ("The task was canceled.") |
+| `stopped` | Whole messages in the form of `messages_after_start`, played in place of what was left of the print once a stop is obeyed, the first at once after the echo. Left out, the ending a stop at the screen was seen to have on Sat 2026-12-05: `FAILED` with `print_error` 0, the stage -1 1.2 s later, then `print_error` 0x0300400C ("The task was canceled.") 3.4 s after that |
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3; `fail` makes the handshake fail on both ports with the printer's alert (`tls_fail`) |
 | `listen` | `both` (the default); `status_only` or `files_only` keeps the other port bound and refusing every connection (`listen_status_only`, `listen_files_only`) |
 | `file_login` | `accept` (the default); `refuse` makes the file port answer 530 to the access code the status port takes (`file_login_refused`) |

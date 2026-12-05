@@ -2662,7 +2662,10 @@ and then printer delivery's real one):
   `held_wait_s` and `stale_after_s` only when `PENGUIN_RELAY_HELD_WAIT_S` and
   `PENGUIN_RELAY_STALE_AFTER_S` give them (`relaying.relay_intervals`), the counts a minute
   that `PENGUIN_RELAY_RATE_LIMITS` names (`relaying.relay_rate_limits`, a name the relay's
-  settings do not hold being `SettingError`), and no other field set. With the
+  settings do not hold being `SettingError`), and no other field set: the relay's
+  `end_settle_s` (15 s, how long it holds a print the printer shows ended badly with no sign
+  yet of a stop, for a cancelling code that comes after the end) keeps its default, since
+  no joined test ends a print that way. With the
   development identity on and no key given, the current key is 32 random bytes made at start
   and kept in memory only, and the start writes the line `relay_key_made` after its `start`
   line, as for the cookie key.

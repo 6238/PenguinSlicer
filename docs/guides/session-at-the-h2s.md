@@ -32,18 +32,48 @@ what each run found.
 - [ ] The printer's state shows in PenguinSlicer within about seven seconds of typing the
       right code.
 
+## Seen so far
+
+Two prints were sent on Saturday 5 December 2026
+([what the H2S sends](../orchestration/printer/h2s-messages.md#the-second-print-read-on-sat-2026-12-05)).
+The second was sent with a part still on the plate, and showed:
+
+- a print that waits for a person while the printer prepares (here while it homed): the
+  printer paused with a fault whose words said its toolhead camera was dirty, the stage
+  unchanged; PenguinSlicer now adds its own note that this can also mean something is still
+  on the plate;
+- a resume at the printer's screen, then a second pause on another fault (the build plate
+  out of place);
+- a stop from PenguinSlicer, which the printer refused: it answered that the command was in
+  error and went on waiting. The page learned of it only thirty seconds later; it now learns
+  at once, and the printer connector sends the stop in another form (the one Orca Slicer
+  sends), which is still to be tried;
+- a stop at the printer's screen, which the printer took: it reported the print failed at
+  once and the code that means "cancelled" about five seconds later. PenguinSlicer called it
+  an end while the printer waited; it now waits those seconds and calls it stopped at the
+  printer;
+- the printed file removed from the printer after the print ended;
+- two health reports standing before and through both prints: the front door open, and one
+  whose sentence in the printer's tables is empty (the page now says the printer gave no
+  description of it).
+
 ## Cases to make at the printer (calibration)
 
 Each is made at the printer's own screen or from Bambu's own software, with the printer
-connector running. Nothing more needs building for these.
+connector running. Nothing more needs building for these. Still unseen: a stop from
+PenguinSlicer that works, a print that fails by itself (not stopped), and any print with the
+AMS.
 
 - [ ] One ordinary print sent from PenguinSlicer, after a print that finished.
 - [ ] Ask an agent to summarise the printer messages in the log folder and to search them
       for the printer's access code. The access code must be in none of them. Read the
       bytes for each hour, idle and printing: at the idle rate, a day must stay well under
       1 GB before the connector is left running overnight.
-- [ ] A print that waits because the plate is not in place.
-- [ ] A stop at the printer's screen, of a print that is going, and of one that is waiting.
+- [ ] A print that waits because the plate is not in place (a print that waited with a part
+      left on the plate was seen; the plate missing is not).
+- [ ] A stop at the printer's screen of a print that is going (one that was waiting was
+      seen).
+- [ ] A print that fails by itself, not stopped by anyone.
 - [ ] A print stopped partway, then a new print: what the first messages of the new print
       hold of the old one's layer and percent.
 - [ ] A print from a slot of the AMS; and one from the external spool while the AMS holds
@@ -59,9 +89,14 @@ In the order of the design's "What it is for".
 - [ ] **Send**: the card shows no figure of the previous print and ticks no stage that has
       not happened.
 - [ ] **A print that waits for a person** (leave the plate out): the card quotes the
-      printer's own message with its code.
-- [ ] **Stop print** from PenguinSlicer, once while the printer heats and once while it
-      prints: the print stops; the card reads "Stopped by you"; the icon reads Free.
+      printer's own message with its code. (Seen with a part left on the plate: the card
+      quoted the printer's message. PenguinSlicer's note under it is new since and still to
+      be seen.)
+- [ ] **Stop print** from PenguinSlicer, once while the printer prepares, once while it
+      prints and once while it waits for a person: the print stops; the card reads "Stopped
+      by you"; the icon reads Free. If the printer refuses, the card says so at once, in
+      amber, and the print can be stopped at the printer's screen; tell an agent, who reads
+      the printer's answer in the log.
 - [ ] **Files removed**: after a print ends, look at the printer's storage from its screen:
       the printed file is gone within about a minute, and nothing else was removed. Note
       anything the printer said.

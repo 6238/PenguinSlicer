@@ -935,7 +935,11 @@ is built.
 the **sync**. While a printer is idle the relay holds its answer to the connector's sync
 for up to 55 seconds (the **held wait**), so that a send reaches the connector at once
 although nothing can call the connector. Each held sync occupies one of the front server's
-threads; see [The limits that matter](#the-limits-that-matter).
+threads; see [The limits that matter](#the-limits-that-matter). The relay does not hold a
+connector's sync while one of its prints is ending: when the printer reports a print ended
+badly with no sign yet that someone stopped it, the relay waits up to fifteen seconds for
+that sign (the H2S sends it a few seconds after the end), and the connector's reports come
+about once a second meanwhile. The front server leaves that wait at the relay's own figure.
 
 **It lets the connector's requests in without a sign-in.** A connector has no cookie; its
 requests carry a token the relay issued and checks, and a connector not yet paired offers

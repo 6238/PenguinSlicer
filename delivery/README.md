@@ -651,9 +651,13 @@ finished. **Stopped**: the print ended with the printer's sign of a stop at its 
 (one of the two codes the printer's own tables word as a cancelling); a stop is told as a
 stop, never as a failure, the printer reads free afterwards, and the record of it keeps
 the form of a cancel, so a server of the previous version that reads it during a deploy
-reads a cancel and refuses no group. That a stop at the printer's screen sets such a code
-is believed from Orca's tables and not yet seen from the H2S; the codes are a table the
-relay holds, corrected from the log if the printer shows otherwise. **Failed**: it ended
+reads a cancel and refuses no group. A stop at the H2S's screen was seen on Saturday
+5 December 2026: the printer first reported the print failed with no code, and the
+cancelling code came about five seconds later. So when the printer reports a print ended
+badly with no sign yet of a stop, the relay waits up to fifteen seconds for that sign
+before it decides how the print ended; meanwhile the print card goes on showing what it
+showed. The codes are a table the relay holds, corrected from the log if the printer shows
+otherwise. **Failed**: it ended
 without a finished print, with an error report that says which of many things happened
 (never collected, never started, the printer refused the start, the file could not be
 sent, which may mean the printer's storage is full, the print failed, the print ended
@@ -661,7 +665,11 @@ while the printer was waiting for someone, or the outcome is unknown). A print t
 while the printer waited for someone with a fault, and with no sign of a stop, is told so
 in words that say neither "stopped" nor "failed". When the printer itself reported the print failed with a fault, the report also
 carries that fault: its code, written as the printer's screen writes it, and the printer's
-own words for it where the relay's tables hold them. No sentence names a print by the name
+own words for it where the relay's tables hold them. Where experience shows the printer's
+words mislead, the relay adds a short note of PenguinSlicer's own beside them, kept apart
+from the printer's words and dated when it was seen: the H2S said its toolhead camera was
+dirty when in fact a part was still on the plate, so that code carries the note that it
+can also mean something is still on the plate. No sentence names a print by the name
 the printer gives it unless PenguinSlicer sent it. Printer
 delivery says nothing there that it does not know: it has no list of what to check for
 each fault, so it never guesses one. **Cancelled**: the user cancelled it and it was never
@@ -707,8 +715,12 @@ request to the connector at each check-in, and only to a connector that says it 
 it; the connector tells the printer once, and says so at each check-in after. If the
 connector has not said so within a minute of the asking (it was off, it restarted, or the
 printer did not answer), the page says the print could not be stopped from here and to stop
-it at the printer's screen. If the printer is still printing thirty seconds after it was
-told, the page says the printer did not stop. Either way the user may ask again. A print
+it at the printer's screen. The printer answers the message that asks it to stop, and the
+connector passes that answer on to the relay at once, judging nothing itself: if the
+printer refuses, the page says so straight away, with the printer's reason kept in the log,
+and that the print can be stopped at the printer's screen. If the printer neither refuses
+nor stops, and is still printing thirty seconds after it was told, the page says the
+printer did not stop. Either way the user may ask again. A print
 that ends after the printer was told ends as stopped by the user who asked, and the printer
 then reads free; once the printer has been found not to stop, the request no longer counts,
 so a print that fails later ends as failed with the printer's fault, and one stopped at the
@@ -719,9 +731,11 @@ failed state or simply goes idle is not yet seen; both end the print as stopped.
 connector tells the printer only when it is watching the very print the stop was asked
 for, so a stop never reaches a print begun after it. One window remains: a print begun at
 the printer's screen between the connector's last look and the printer reading the stop
-would be stopped, since the printer's stop names no print. How the printer stops on the
-message the connector sends is believed from the printer library and not yet seen from the
-H2S; it is one message in one place of the connector, checked against the library.
+would be stopped, since the printer's stop names no print. The form of the message matters:
+on 5 December 2026 the H2S refused the printer library's short form of it, while every
+command it took carried a number naming the command. The connector now sends the form
+Orca Slicer sends, with such a number. That the H2S stops on it is believed until a stop
+from the page is seen to work; it is one message in one place of the connector.
 
 ### What the printer's status documents mean
 
