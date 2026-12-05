@@ -18,20 +18,17 @@
 #   make hardware-smoke  starts a REAL print on a REAL printer; see connector/tests/hardware_smoke.py
 #   make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]
 #                        what the printer messages in a log folder hold, per connector and hour
-#   make printer-messages-secret LOG=<folder> [SETTINGS=<the connector's settings folder>]
-#                        exits 1 if the access code (PENGUIN_PRINTER_ACCESS_CODE, or else the
-#                        settings' config.toml) is in any printer message; never prints it
 #   make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file>
-#                        [SETTINGS=<the connector's settings folder>] [SERIAL=<the printer's serial>]
+#                        [SERIAL=<the printer's serial>, replaced besides the one found]
 #                        a stretch of one connector's printer messages as a scenario of the
-#                        simulated printer, serials, names and addresses replaced; read what
-#                        it prints before the file is committed
+#                        simulated printer, serials, names, ids and addresses replaced by
+#                        their place; read what it prints before the file is committed
 #   make fault-tables    takes the printers' fault tables from Orca's repository at the tag
 #                        in relay/pyproject.toml (orca-fault-tables) over HTTPS; commit them
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together test-uv \
-        hardware-smoke printer-messages printer-messages-secret scenario-from-log \
+        hardware-smoke printer-messages scenario-from-log \
         fault-tables
 
 UV := uv run --project $(CURDIR)
@@ -92,19 +89,15 @@ test-uv:
 hardware-smoke:
 	$(UV) python connector/tests/hardware_smoke.py
 
-# The printer messages in a log folder (standard library only). LOG and SETTINGS are
-# absolute paths, or relative to delivery/. The access code is never given on the command line.
+# The printer messages in a log folder (standard library only). LOG and OUT are absolute
+# paths, or relative to delivery/. Neither needs the access code: the connector replaces it.
 printer-messages:
 	@test -n "$(LOG)" || { echo "usage: make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]"; exit 2; }
 	$(UV) python scripts/printer_messages.py summary "$(LOG)" $(if $(CONNECTOR),--connector "$(CONNECTOR)") $(if $(FROM),--from "$(FROM)") $(if $(TO),--to "$(TO)")
-
-printer-messages-secret:
-	@test -n "$(LOG)" || { echo "usage: make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]"; exit 2; }
-	$(UV) python scripts/printer_messages.py secret "$(LOG)" $(if $(SETTINGS),--settings "$(SETTINGS)")
 
 fault-tables:
 	$(UV) python scripts/take_fault_tables.py
 
 scenario-from-log:
-	@test -n "$(LOG)" -a -n "$(CONNECTOR)" -a -n "$(FROM)" -a -n "$(TO)" -a -n "$(OUT)" || { echo "usage: make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SETTINGS=<folder>] [SERIAL=<serial>]"; exit 2; }
-	$(UV) python scripts/printer_messages.py scenario "$(LOG)" --connector "$(CONNECTOR)" --from "$(FROM)" --to "$(TO)" --out "$(OUT)" $(if $(SETTINGS),--settings "$(SETTINGS)") $(if $(SERIAL),--serial "$(SERIAL)")
+	@test -n "$(LOG)" -a -n "$(CONNECTOR)" -a -n "$(FROM)" -a -n "$(TO)" -a -n "$(OUT)" || { echo "usage: make scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SERIAL=<serial>]"; exit 2; }
+	$(UV) python scripts/printer_messages.py scenario "$(LOG)" --connector "$(CONNECTOR)" --from "$(FROM)" --to "$(TO)" --out "$(OUT)" $(if $(SERIAL),--serial "$(SERIAL)")

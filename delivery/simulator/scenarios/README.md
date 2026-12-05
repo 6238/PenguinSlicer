@@ -87,18 +87,20 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
 
    ```
    make -C delivery scenario-from-log LOG=<folder> CONNECTOR=<id> FROM=<time> TO=<time> \
-       OUT=simulator/scenarios/<name>.json SETTINGS=<the connector's settings folder>
+       OUT=simulator/scenarios/<name>.json
    ```
 
    It splits the messages at the connector's `start_sent` report, writes `source: from the
-   log`, and replaces the serial by `{serial}`, the print's name by `{subtask}` and `{file}`
-   (another print's by `{other}`), unit and spool numbers by made-up ones and every address
-   by `192.0.2.1` ([its rules](../../README-details.md#supportable-from-the-server)). Left
-   with the real print's name, the simulated printer would report a print of the real file,
-   the connector would never see its own, and the delivery job would fail after five
-   minutes saying the printer started a different file (found by trying it, batch
-   printer-h2s-session-walk). It writes nothing when the access code is anywhere in the
-   stretch.
+   log`, and replaces by their place in the message the serial by `{serial}`, the print's
+   name by `{subtask}` and `{file}` (another print's by `{other}`), unit and spool numbers
+   and print ids by made-up ones, and every address by `192.0.2.1`
+   ([its rules](../../README-details.md#supportable-from-the-server)). Left with the real
+   print's name, the simulated printer would report a print of the real file, the
+   connector would never see its own, and the delivery job would fail after five minutes
+   saying the printer started a different file (found by trying it, batch
+   printer-h2s-session-walk). It needs no access code: the connector replaced the code in
+   every message before it reached the log, and the command says which messages carry the
+   connector's flag or mark.
 3. **Read what it printed before the file is committed:** every key path whose value it
    replaced and every text value it left as it was. A value that names a person, a place or
    a secret the tables do not know of is replaced by hand, and the table at the top of
