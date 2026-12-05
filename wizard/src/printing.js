@@ -105,24 +105,38 @@ function waitingMessage(fault, atThePrinter, fallback) {
   return f ? { what: /[.!?]$/.test(f) ? f : `${f}.`, todo: null } : null;
 }
 
-// The card's cells of a print under way at the printer: layer of total, time left and expected
-// finish (none while waiting for a person), each "not known yet" while the relay has not given it
-// for this print (left out of the report, or null in `current`); then when it was sent.
+// The card's cells of a print under way at the printer: the figures the printer gives for this
+// print (layer of total, time left, and the expected finish but while waiting for a person), then
+// when it was sent. A figure the relay has not given (left out of the report, or null in
+// `current`) is left out, never a row of placeholders (the owner's testing, Sat 2026-12-05). While
+// the printer gives no time left, `estimate` ({finishAt, now}: the moment the sliced plate's own
+// print time ends, counted from the send) stands in for it while that moment is at least a minute
+// ahead, marked as an estimate: the time left and the expected finish; with no estimate, or one
+// whose moment has passed, the time left is "not known yet", once. While waiting for a person neither is shown: the wait has no estimate.
 const PRINTER_KINDS = new Set(['starting', 'heating', 'printing', 'waiting']);
-function figureCells(f, kind, { asOf, time, sentAt }) {
+function figureCells(f, kind, { asOf, time, sentAt, estimate = null }) {
   const cells = [];
   const atPrinter = PRINTER_KINDS.has(kind);
   if (isNumber(f.layer) && isNumber(f.total_layers) && f.total_layers > 0) cells.push([T.LAYER_OF(f.layer, f.total_layers), T.CARD_CELL.layer]);
-  else if (atPrinter) cells.push([T.NOT_KNOWN_YET, T.CARD_CELL.layer]);
   if (isNumber(f.remaining_min) && f.remaining_min >= 0) {
     cells.push([hoursMinutes(f.remaining_min), T.CARD_CELL.timeLeft]);
     if (kind !== 'waiting') cells.push([time(asOf + f.remaining_min * 60_000), T.CARD_CELL.finish]);
-  } else if (atPrinter) {
-    cells.push([T.NOT_KNOWN_YET, T.CARD_CELL.timeLeft]);
-    if (kind !== 'waiting') cells.push([T.NOT_KNOWN_YET, T.CARD_CELL.finish]);
+  } else if (atPrinter && kind !== 'waiting') {
+    const left = estimate ? (estimate.finishAt - estimate.now) / 60_000 : 0;
+    if (left >= 1) {
+      cells.push([T.ABOUT(hoursMinutes(left)), T.ESTIMATED_CELL.timeLeft]);
+      cells.push([T.ABOUT(time(estimate.finishAt)), T.ESTIMATED_CELL.finish]);
+    } else cells.push([T.NOT_KNOWN_YET, T.CARD_CELL.timeLeft]);
   }
   if (sentAt !== null) cells.push([time(sentAt), T.CARD_CELL.sentAt]);
   return cells;
+}
+
+// The estimate of a followed print's end: its send's moment plus the sliced plate's own print time
+// (the slice's `print_time_s`), or null when either is not known.
+function estimateOf(job, now) {
+  if (!isNumber(job.sentAt) || !isNumber(job.printTimeS) || job.printTimeS <= 0) return null;
+  return { finishAt: job.sentAt + job.printTimeS * 1000, now };
 }
 
 // Where the printer's own word puts a report on the track (Heating 2, Printing 3), else the place
@@ -229,7 +243,7 @@ function questionOf(c) {
 // printCard(job, {name, offsetMin, printer, halt}): what the print card shows, as plain data.
 // `printer` the printer object of the latest status, whose `current` naming this delivery job says
 // whether Stop print is offered; `halt` the page's state of its Stop print (stopParts).
-export function printCard(job, { name, offsetMin, printer: p = null, halt = null } = {}) {
+export function printCard(job, { name, offsetMin, printer: p = null, halt = null, now = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const printer = name || T.THE_PRINTER;
   const printerAt = job.printerAt ?? null;
@@ -249,7 +263,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
   // kept figures, as of the report that brought them
   const lastNews = r.stale === true && isNumber(r.stale_age_s) ? job.arrivedAt - r.stale_age_s * 1000 : job.arrivedAt;
   const asOf = kept ? kept.at : lastNews;
-  const cells = figureCells(f, kind, { asOf, time, sentAt: job.sentAt ?? null });
+  const cells = figureCells(f, kind, { asOf, time, sentAt: job.sentAt ?? null, estimate: estimateOf(job, now ?? job.arrivedAt) });
   // the stage in printer delivery's words, under the track; left out where it says what the head says;
   // a wait is never joined to the printer's stage
   let stage = typeof r.stage_label === 'string' && r.stage_label ? r.stage_label : null;
@@ -404,33 +418,78 @@ function endingOfLast(last) {
 function endedLine(e, time) {
   if (!e || e.kind === 'other') return null;
   let line;
+  let head;
   let todo = null;
   let fault = null;
-  if (e.kind === 'done') line = T.ENDED.done(time);
+  if (e.kind === 'done') { line = T.ENDED.done(time); head = T.ENDED_HEAD.done; }
   else if (e.kind === 'stopped') {
     const by = e.by || {};
-    if (by.kind === 'user' && by.you === true) line = T.ENDED.stoppedByYou(time);
-    else if (by.kind === 'user' && typeof by.name === 'string' && by.name) line = T.ENDED.stoppedBy(by.name, time);
-    else if (by.kind === 'printer') line = T.ENDED.stoppedAtPrinter(time);
-    else line = T.ENDED.stopped(time);
+    if (by.kind === 'user' && by.you === true) { line = T.ENDED.stoppedByYou(time); head = T.ENDED_HEAD.stoppedByYou; }
+    else if (by.kind === 'user' && typeof by.name === 'string' && by.name) { line = T.ENDED.stoppedBy(by.name, time); head = T.ENDED_HEAD.stoppedBy(by.name); }
+    else if (by.kind === 'printer') { line = T.ENDED.stoppedAtPrinter(time); head = T.ENDED_HEAD.stoppedAtPrinter; }
+    else { line = T.ENDED.stopped(time); head = T.ENDED_HEAD.stopped; }
   } else if (e.error && e.error.code === 'delivery.print_ended_while_waiting') {
     line = T.ENDED.endedWhileWaiting(time);
+    head = T.ENDED_HEAD.endedWhileWaiting;
     fault = faultLine(e.fault);
   } else if (!e.error || PRINT_ENDINGS.has(e.error.code)) {
     line = T.ENDED.failed(time);
+    head = T.ENDED_HEAD.failed;
     fault = faultLine(e.fault);
   } else {
     line = e.error.message;
+    head = null;
     todo = typeof e.error.remedy === 'string' && e.error.remedy ? e.error.remedy : null;
   }
   // (a finish is the note as it always was: the plain line with its tick, no Details)
   const details = [];
-  if (e.kind === 'done') return { kind: e.kind, line, todo, fault, details, sliceAgain: false };
+  if (e.kind === 'done') return { kind: e.kind, line, head, todo, fault, details, sliceAgain: false };
   if (isNumber(e.layer) && isNumber(e.total) && e.total > 0) details.push([T.ENDED_DETAILS.layer, T.LAYER_OF(e.layer, e.total)]);
   const stages = Array.isArray(e.stages) ? e.stages.filter((s) => typeof s === 'string' && s) : [];
   if (stages.length) details.push([T.ENDED_DETAILS.stages, stages.map(T.STAGE_WORDS).join(', ')]);
   if (e.fault && typeof e.fault.code === 'string' && e.fault.code) details.push([T.ENDED_DETAILS.code, e.fault.code]);
-  return { kind: e.kind, line, todo, fault, details, sliceAgain: Boolean(e.error && e.error.action === 'slice_again') };
+  return { kind: e.kind, line, head, todo, fault, details, sliceAgain: Boolean(e.error && e.error.action === 'slice_again') };
+}
+
+// endedCard(latest, {name, offsetMin, plate}): the Send step's card of the user's last print, the
+// most prominent thing on the step once a print has ended (the owner's testing, Sat 2026-12-05):
+// {kind, head, what, bar, cells, fault, todo, details, sliceAgain, samePlate}, or null for an ending
+// that has no line. Its head says how it ended; `what` what was printed (the front server's
+// description, else the instances, on the printer); its cells when it ended, how long it took from
+// the send where both moments are known, the layer reached of a print that did not finish, and
+// when it was sent; then the printer's own sentence, the remedy, the folded Details and Slice
+// again, as the line. `samePlate` says whether the plate on the step is the one printed.
+function endedCard(latest, { name, offsetMin, plate }) {
+  const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
+  const e = endedLine(latest.ending, time(latest.endedAt));
+  if (!e) return null;
+  // a send that failed before the print: a short head of the page's, printer delivery's two
+  // sentences under it, and no time it "took", since nothing printed
+  const notStarted = e.head === null;
+  let what = null;
+  if (words(latest.description)) what = T.PRINTED_ON(latest.description, name);
+  else if (isNumber(latest.instances)) what = T.PLATE_ON(latest.instances, name);
+  else if (name) what = T.PRINTED_ON(null, name);
+  const cells = [[time(latest.endedAt), e.kind === 'done' ? T.ENDED_CELL.finished : T.ENDED_CELL.ended]];
+  const sentAt = isNumber(latest.sentAt) ? latest.sentAt : null;
+  if (!notStarted && sentAt !== null && latest.endedAt - sentAt >= 60_000) cells.push([hoursMinutes((latest.endedAt - sentAt) / 60_000), T.ENDED_CELL.took]);
+  const { layer, total } = latest.ending;
+  if (e.kind !== 'done' && isNumber(layer) && isNumber(total) && total > 0) cells.push([T.LAYER_OF(layer, total), T.ENDED_CELL.layer]);
+  if (sentAt !== null) cells.push([time(sentAt), T.ENDED_CELL.sentAt]);
+  return {
+    kind: e.kind,
+    head: notStarted ? T.ENDED_HEAD.notStarted : e.head,
+    what,
+    bar: e.kind === 'done' ? 1 : null,
+    cells,
+    fault: e.fault,
+    todo: notStarted ? [e.line, e.todo].filter(Boolean).join(' ') : e.todo,
+    printed: !notStarted,
+    // (the layer reached is a figure of the card, so Details keep the stages and the code)
+    details: e.details.filter(([label]) => label !== T.ENDED_DETAILS.layer),
+    sliceAgain: e.sliceAgain,
+    samePlate: Boolean(latest.slice) && latest.slice === plate,
+  };
 }
 
 // createPrinting({api, clock, store, slicing, printerStatus, panel, offsetMin, random, follow}):
@@ -497,6 +556,13 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const list = m && m.body && Array.isArray(m.body.instances) ? m.body.instances : null;
     return list ? list.length : null;
   };
+  // The print time of sliced plate `slice` in seconds, while it is the plate on the step, else null.
+  const printTimeOf = (slice) => {
+    const m = slicing.model();
+    if (!slice || !m || m.kind !== 'done' || m.slice !== slice) return null;
+    const s = m.details && isObject(m.details.summary) ? m.details.summary.print_time_s : null;
+    return isNumber(s) && s > 0 ? s : null;
+  };
   const path = (id, tail = '') => `${DELIVERIES}/${encodeURIComponent(id)}${tail}`;
 
   // ---- the last-print note
@@ -516,13 +582,21 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // `ending` is endingOfReport's or endingOfLast's. For the same delivery job, the status's moment
   // replaces the page's, and an ending read from its final report (which carries the stages seen)
   // is kept over the status's shorter one.
-  function ended(delivery, endedAt, ending) {
+  // `about` is what else a source knows of the print, for the Send step's card of it: {sentAt, slice,
+  // instances, description}; for the same delivery job, what one source knows and the other does not
+  // is kept.
+  const ABOUT_FIELDS = ['sentAt', 'slice', 'instances', 'description'];
+  function ended(delivery, endedAt, ending, about = {}) {
     if (typeof delivery !== 'string' || !delivery || dismissed.has(delivery) || !isNumber(endedAt) || !ending) return;
     const unpaired = unpairedAt();
     if (unpaired !== null && endedAt <= unpaired) return;
+    const known = {};
+    for (const f of ABOUT_FIELDS) if (about[f] !== undefined && about[f] !== null) known[f] = about[f];
     if (latest && latest.delivery === delivery) {
-      latest = { delivery, endedAt, ending: latest.ending.fromReport && !ending.fromReport ? latest.ending : ending };
-    } else if (!latest || endedAt > latest.endedAt) latest = { delivery, endedAt, ending };
+      const kept = {};
+      for (const f of ABOUT_FIELDS) if (latest[f] !== undefined && latest[f] !== null) kept[f] = latest[f];
+      latest = { ...kept, ...known, delivery, endedAt, ending: latest.ending.fromReport && !ending.fromReport ? latest.ending : ending };
+    } else if (!latest || endedAt > latest.endedAt) latest = { ...known, delivery, endedAt, ending };
     else return;
     noteEnd();
   }
@@ -557,9 +631,13 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   function track(delivery, { slice = null } = {}) {
     drop();
     followedHere.add(delivery.id);
+    const jobSlice = typeof delivery.slice === 'string' ? delivery.slice : slice;
     job = {
       id: delivery.id,
-      slice: typeof delivery.slice === 'string' ? delivery.slice : slice,
+      slice: jobSlice,
+      // the sliced plate's own print time, for the estimate while the printer gives no time left:
+      // known only while the plate on the step is the one sent (printTimeOf, asked again until known)
+      printTimeS: printTimeOf(jobSlice),
       sentAt: timeOf(delivery.sent_at),
       endedAt: timeOf(delivery.ended_at),
       report: delivery.progress,
@@ -589,7 +667,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     panel.dropNotice(BACK_PRINT_NOTICE);
     if (Object.prototype.hasOwnProperty.call(r, 'sliced_file_kept') && j.slice) slicing.kept(j.slice, r.sliced_file_kept ?? null);
     const unknown = r.state === 'failed' && isErrorReport(r.error) && r.error.code === OUTCOME_UNKNOWN;
-    ended(j.id, j.endedAt, endingOfReport(r, j.seen));
+    ended(j.id, j.endedAt, endingOfReport(r, j.seen), { sentAt: j.sentAt, slice: j.slice, instances: j.instances });
     // a stopped print's final report is `cancelled` with `stopped_by`: never "Sending cancelled"
     if (told && r.state === 'cancelled' && !isObject(r.stopped_by)) {
       panel.notify({ kind: 'info', what: T.CANCELLED_WHAT(printerName() || T.THE_PRINTER), todo: T.CANCELLED_TODO, key: STILL_HERE_NOTICE });
@@ -710,7 +788,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
   // The card shown: the followed delivery job's, else one drawn from the status's `current`.
   function shownCard() {
-    return cardShown() ? printCard(job, { name: printerName(), offsetMin, printer: printer(), halt }) : otherCard();
+    if (!cardShown()) return otherCard();
+    // (the sliced plate's details may arrive after the card began: a returning page)
+    if (job.printTimeS === null) job.printTimeS = printTimeOf(job.slice);
+    return printCard(job, { name: printerName(), offsetMin, printer: printer(), halt, now: clock.now() });
   }
   function clearOther() {
     if (other && other.timer !== null) clock.cancel(other.timer);
@@ -980,7 +1061,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       if (isObject(body.live)) openingLive = true;
       const last = body.last_print;
       if (isObject(last) && isDeliveryReport(last.progress) && FINAL.has(last.progress.state)) {
-        ended(last.id, timeOf(last.ended_at), endingOfReport(last.progress));
+        ended(last.id, timeOf(last.ended_at), endingOfReport(last.progress), {
+          sentAt: timeOf(last.sent_at), slice: typeof last.slice === 'string' ? last.slice : null,
+          instances: last.slice === doneSlice() ? instancesNow() : null,
+        });
       }
     }
     noteOn = store.get().step;
@@ -1074,7 +1158,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       // unpaired: the last print goes with the pairing
       if (p && p.state === 'no_printer' && latest) { latest = null; noteEnd(); }
       const last = p ? p.last_print : null;
-      if (last && last.sender && last.sender.you === true) ended(last.delivery, timeOf(last.ended_at), endingOfLast(last));
+      if (last && last.sender && last.sender.you === true) {
+        ended(last.delivery, timeOf(last.ended_at), endingOfLast(last), {
+          sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null,
+        });
+      }
       // a refused GET /api/printer/mine is asked again while a print of the user's waits to be placed
       if (unplaced()) settle();
       tell();
@@ -1084,16 +1172,18 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   return {
     model() {
-      const shown = cardShown();
       const ending = note();
       const step = store.get().step;
       const live = job && !FINAL.has(job.report.state);
       return {
-        card: shown ? printCard(job, { name: printerName(), offsetMin, printer: printer(), halt }) : otherCard(),
-        // the one line for how the user's latest print ended, and all of it
+        card: shownCard(),
+        // the one line for how the user's latest print ended, and all of it: the note on the step
+        // the page opened on when the user came back, until the user leaves it
         note: ending ? ending.line : null,
         ended: ending,
-        noteShown: Boolean(ending) && (step === 'send' || step === noteOn),
+        noteShown: Boolean(ending) && step !== 'send' && step === noteOn,
+        // on the Send step, the card of how it ended in the note's place, above sending again
+        outcome: ending ? endedCard(latest, { name: printerName(), offsetMin, plate: doneSlice() }) : null,
         button: live ? buttonLabel(job.report, job.printerAt) : null,
       };
     },

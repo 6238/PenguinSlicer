@@ -2,7 +2,7 @@
 phase 5 item 9): the wizard paired with the simulated printer through the printer details, a
 small real part sliced by the pinned Orca through the slice service, sent from the Send step,
 and followed on the print card through the real relay inside the front server, the real connector
-and the simulated printer to a finished print and the last-print note; the printer receives the
+and the simulated printer to a finished print and the card of the last print; the printer receives the
 real Orca's bytes. Under the real-Orca lock (`make -C together test-orca`)."""
 
 import pytest

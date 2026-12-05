@@ -3031,7 +3031,7 @@ print time and the grams, and no printer's name; no plate-clear line and no care
 | Part | What it shows | Mockup |
 |---|---|---|
 | What will be printed | A card: from phase 5 the printer by name; the instances by part ("16 on one plate", then "8 × Gusset Plate", "4 × L Bracket"…), the print time and the grams. The printer's state is not repeated here | [decision 35](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| The plate-clear line (phase 5, a printer paired) | Above the button: "⚠ Check that the plate is clear and PETG is loaded. Send starts the print at once." | [decision 35](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
+| The plate-clear line (phase 5, a printer paired) | The last message above the button, in the step's one style of message: "Check that the plate is clear and PETG is loaded." in bold, then "Send starts the print at once." | [decision 35](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (the owner's testing, Sat 2026-12-05) |
 | The Send button (phase 5) | A wide blue button, "Send to Shop H2S", with a caret whose menu offers **Download the sliced file**. Choosing from the menu changes what the button does; it does not act; the menu's send item has the button's label. Send sends at once, with no confirmation. By keyboard, Enter on the caret opens the menu on its first item, arrow keys move, Escape closes. Back keeps its width | [decision 36](../docs/mockups/print-wizard/DECISIONS.md#send-step), M23 |
 | Download | Saves the sliced file to the user's computer, by a plain link to `GET /api/slices/<slice>/file?group=<id>`, so that the browser saves it without the page holding it, under the name of the details' `file`; leaves a notification naming the plate in words and the file's true size (`size_bytes`) | [decision 36](../docs/mockups/print-wizard/DECISIONS.md#send-step), fake 11 |
 | No printer paired (phase 5) | Nothing names a printer: no printer's name on the card, no plate-clear line, the button Download the sliced file with no caret, beside the message of [When Send is not offered](#when-send-is-not-offered) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
@@ -3237,13 +3237,15 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   holds the same sentence, it shows once.
 - **Print from.** With a verdict and a list of sources, `sendView` gives `sources` (each with
   its `key`, `placeKey`'s `external` or `ams:<unit>:<slot>`, and `warning`, the relay's sentence
-  for it) and `preselected`; `send-step.js` draws them in `#send-printer` above the plate-clear
-  line, a `fieldset.print-from` under the legend "Print from", one `label.source` each: a radio
+  for it) and `preselected`; `send-step.js` draws them as the summary card's last row, `dt`
+  "Print from" (`.print-from-term`), and in its `dd` a `fieldset.print-from` named by `aria-label`
+  "Print from", one `label.source` each: a radio
   button (`name="print-from"`, off for a source that cannot be chosen), the colour's swatch
   (striped for none), where it is in bold ("External spool", "AMS 1, slot 3", "AMS HT 1",
   *proposed*), then the material and the name ("not reported" for no material; "empty" alone for
   an empty slot), and for any other source that cannot be chosen the relay's `reason` under it.
-  The warning of the source chosen is an amber message under the list; Send stays on. The
+  The warning of the source chosen is an amber message in `#send-printer`'s `.source-warning`,
+  under the card and above the plate-clear line; Send stays on. The
   plate-clear line drops the filament ("Check that the plate is clear. Send starts the print at
   once.", `CLEAR_PLATE_REST_SOURCES`). `createSending` keeps the user's pick (`pick(key)`) for the
   sliced plate while its source is listed and choosable; otherwise the preselection is chosen, and
@@ -3252,7 +3254,8 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   is `{"slice", "print_from": <the place>}`; with no sources reported, or no verdict yet, the step
   and the send are as before (`{"slice"}`, the plate-clear line naming the filament). The list is
   drawn afresh only when what it shows changes; a choice moves the check and the warning in place,
-  so the radio under the pointer or the focus is never replaced. Like the plate-clear line, the
+  so the radio under the pointer or the focus is never replaced (the card is drawn afresh only
+  when what it shows changes). Like the plate-clear line, the
   list is gone while the plate is on its way and comes back above Send once the print has ended.
   The three new refusals of a send (`delivery.filament_source_gone`, `_empty`, `_unnamable`) are
   shown as every other.
@@ -3276,6 +3279,45 @@ shapes are the contract's examples `printer-free-for-plate.json` and
 `printer-free-for-plate-nozzle-refused.json`, and the four refusals' own example files.
 `make -C wizard look-pairing-send` adds the nozzle, Print from and its warning to the screens
 the mockup never drew.
+
+**As built, the owner's testing of Sat 2026-12-05** (a departure from the mockup's Send step on
+the owner's word, listed under [Departures on the owner's order](#departures-on-the-owners-order)).
+The composition, the one style of message, the card of the last print and the estimate; each
+detail here is *proposed*, settled while building.
+
+- **One column.** `section.step[data-step="send"]` is at most 480 px wide, held at the left
+  (`css/wizard.css`), and `.send-cols` is `display: block` at every width, overriding the
+  mockup's two columns from 680 px. The markup's order (`index.html`) is the reading order:
+  `#send-ended` (the card of the last print), `#send-live` (the print card), `h3#send-again`
+  (the heading over sending again, hidden but after a print), `#send-summary` (the one card, Print
+  from its last row), `#send-errors` (a refused Download's or send's red message),
+  `#send-printer` (the step's messages). The mockup has `#send-printer`, `#send-summary`,
+  `#send-errors`; `tests/page.test.js` holds the ids to the mockup's order but for that reordering
+  and the two new ids. `#wiz-nav.on-send` has a right padding of `max(14px, calc(100% - 494px))`,
+  so Back and Send keep to the same 480 px column.
+- **The step's messages, in one order** (`#send-printer`): a refused send, the message of a
+  printer that cannot take a plate now, the line of a busy printer or one not heard from (an
+  `info` message, `.printer-line`), the warning of the source chosen (`.source-warning`), and the
+  plate-clear line last.
+- **One style of message.** Inside the step every `.msg` has the panel's white ground and a
+  `var(--line)` edge, its kind told only by its 4 px left edge (`warn` `--warn-line`, `error`
+  `--danger`, `info` `--accent`, `ok` `--ok`), and its `.what` in ink, never amber or red. The
+  plate-clear line is such a message (`message({kind: 'warn'})` with the class
+  `.plate-clear-line`): `.what` "Check that the plate is clear" with the rest of its first
+  sentence, `.todo` "Send starts the print at once.", split at the first ". " of
+  `CLEAR_PLATE_REST`; the mockup's `.clear-plate` box and its "⚠" are no longer drawn. The quiet
+  line on the print card is a `warn` message too (`.pc-quiet`), as are the waiting message, a
+  refusal and a print stop's sentence on the card.
+- **The secondary Send.** While `printing.model().outcome` is not null, `print-card.js` puts the
+  class `print-ended` on `#wizard`, and `#final-action`'s primary buttons are drawn white with
+  `--accent` words and edge (`#ddf4ff` on hover). Nothing else of the button changes.
+
+Tests: `tests_browser/test_send_printer.py` (Print from as the card's last row and its warning
+between the card and the plate-clear line), `tests_browser/test_print_card.py` (the card of the
+last print above the heading, the summary card and the plate-clear line, at 320 and 900 px, and
+Send drawn as a secondary button until the card goes) and `tests/page.test.js` (the ids and their
+order). `make -C wizard look-send-step OUT=<folder>` writes every state of the step at 320 and
+900 px with an `index.html` naming the owner's point each answers (`tests_browser/look_send_step.py`).
 
 ### After Send
 
@@ -3319,8 +3361,8 @@ printer delivery's nine stages stands under which word of the track
 | On its way, until printer delivery allows the print to start | **Cancel sending**, which sends `POST /api/printer/deliveries/<delivery>/cancel`. Cancelled (`200`, or `202` and then the stream's `cancelled`): a notification, "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here.", which goes when the plate is sent again. From the moment the relay has allowed the start, Cancel sending is no longer offered; a cancel that arrives just after is answered `409` `delivery.start_being_sent` or `delivery.cancel_too_late`, whose sentence the card shows while it goes on following the plate | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step), M22 |
 | From the moment the relay allows the start until the print ends | The figures, and **Stop print** in Cancel sending's place when the status offers it (`current.stop_offered`, PR-11): the card offers exactly one of the two at any moment. Stop print asks first ("Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing), then sends `POST /api/printer/print-stop` naming `current.print`; while the print stop is on its way it reads "Stopping…" and is off. No pause or resume: that is done at the printer's screen | [decision 38](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-11) |
 | Waiting for a person | The head "Waiting for a person" and an amber message: the printer's own sentence for its fault, quoted with its code (`The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)`, or `The printer reports 0500-8061.` when the relay's table holds no sentence), then the relay's `at_the_printer`; no expected finish. A stage, never an end | [decision 39](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-9) |
-| Ended, however it ended | No card and no red box: one line where the last-print note stands ([The user's last print](#the-users-last-print)), "The print failed at 8:50 pm." with the printer's sentence quoted, "Stopped at the printer at 8:50 pm.", and the rest; the layer reached, the stages and the code under folded Details; Send back under the plate-clear line | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-10) |
-| Finished | No card; the last-print note at the top of the step: "Your print finished at 11:25 am." | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
+| Ended, however it ended | The print card goes; the card of the last print takes the top of the step ([The user's last print](#the-users-last-print)): "Print failed" with the printer's sentence quoted in amber, "Stopped at the printer", and the rest; when it ended, how long it took, the layer reached and sent at; the stages and the code under folded Details; under the heading "Print it again", Send back under the plate-clear line, drawn as a secondary button. No red box | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from (PR-10; the owner's testing, Sat 2026-12-05) |
+| Finished | The card of the last print with its green tick: "Print finished", a full bar, when it finished, how long it took, sent at | [decision 40](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7), departed from (the owner's testing, Sat 2026-12-05) |
 
 After a print that finished or failed, Send is enabled again for the same sliced plate, under the
 plate-clear line, for as long as the sliced file is kept; the final report's `sliced_file_kept` (not a slice job's `sliced_file`, the sliced file's details) gives
@@ -3372,10 +3414,20 @@ printed. Settled while building (each *proposed*):
   while the file is fetched (nothing has reached the printer), while heating or while neither is
   known. The cells, the mockup's: layer of total, time left and expected finish
   (`remaining_min` from the report's arrival, or from its last news when it has gone quiet; no
-  expected finish while waiting for a person), and sent at (the delivery job's `sent_at`). From
-  Starting on, a figure the report leaves out (the relay withholds it until it is this print's,
-  PR-9) or a negative `remaining_min` reads `T.NOT_KNOWN_YET`, "not known yet", the wizard's words
-  (`figureCells`); while the plate is on its way those cells are left out. Between two reports of
+  expected finish while waiting for a person), and sent at (the delivery job's `sent_at`). A
+  figure the report leaves out (the relay withholds it until it is this print's, PR-9) or a
+  negative `remaining_min` is left out, never a placeholder (`figureCells`; the owner's testing of
+  Sat 2026-12-05). From Starting on, but while waiting for a person, a print without the printer's
+  time left shows **the estimate** (`estimateOf`): the delivery job's `sent_at` plus the sliced
+  plate's own `print_time_s`, the job's `printTimeS`, read from the slicing model while the plate on
+  the step is the one sent (`printTimeOf`, asked again at each drawing until known, for a
+  returning page whose details arrive later): "about 1 h 40 min", `time left, estimated`, and
+  "about 10:53 pm", `expected finish, estimated` (`T.ABOUT`, `T.ESTIMATED_CELL`), while that
+  moment is at least a minute ahead of the page's clock (`printCard`'s `now`, so the estimate
+  counts down at each drawing, at least at every status answer, every ten seconds). With no
+  estimate (another plate on the step, or a print the page does not follow) or one whose moment
+  is past, the time left reads `T.NOT_KNOWN_YET`, "not known yet", once. While the plate is on its way those cells are left out. The cells sit in
+  as many columns of at least 120 px as the column holds. Between two reports of
   the same step only these change, in place, so no button is replaced under the pointer.
 - **The figures kept through a restart** (the architecture's restart table: "a print card keeps
   its last figures"). The delivery job keeps `figures`: the `percent`, `layer`, `total_layers` and
@@ -3434,7 +3486,8 @@ printed. Settled while building (each *proposed*):
   sentence quoted with its code, `T.PRINTER_SAYS`, or the code alone, `T.PRINTER_REPORTS`), then
   `at_the_printer`; without a fault the page can read, `at_the_printer` alone, and without either,
   `stage_label` with a full stop. The printer's text is set as text, never as markup.
-  **Ended** (PR-10): no card; one line where the last-print note stands
+  **Ended** (PR-10): the print card goes; on the Send step the card of the last print, elsewhere
+  the one line where the last-print note stands
   ([The user's last print](#the-users-last-print)). A real cancel (`cancelled` without
   `stopped_by`) and a print no longer followed keep their notifications; `detail` is never shown.
 - **Every final report** moves the sliced file's keeping (`slicing.kept(slice, sliced_file_kept)`:
@@ -3444,14 +3497,17 @@ printed. Settled while building (each *proposed*):
   "Back where you were …" of a returning page.
 - **The button** follows the followed delivery job's stage ("Sending…", "Heating…", "Printing…",
   "Waiting for a person…"), off, and the plate-clear line is hidden while it is followed; after it
-  ends, Send comes back for the same sliced plate as the printer's status allows.
+  ends, Send comes back for the same sliced plate as the printer's status allows, drawn as a
+  secondary button while the card of the last print stands.
 - **A delivery job the front server does not know** (`404` `front.delivery_unknown` to its stream,
   a cancel or a stop-following): `GET /api/printer/mine` is asked; `live` of the same slice job is
   followed unless it is that very delivery job (so two answers that disagree never make the page ask
   in a loop), else `last_print` of the same slice job is shown as it ended, else the card goes.
 
-Tests: `tests/printing.test.js` (the track for every stage, the ticks of the stages seen, "not
-known yet" for each figure withheld and kept figures that never fill one, the card at each stage
+Tests: `tests/printing.test.js` (the track for every stage, the ticks of the stages seen, each
+figure withheld left out with "not known yet" once for the time left, the estimate from the
+sliced plate's print time counting down and replaced by the printer's, none while waiting or for
+another plate, and kept figures that never fill one, the card at each stage
 from the 202 to the end, waiting in the printer's own words and with the code alone, each ending's
 line in a time zone the test sets, Slice again with the sliced file gone, finished, Cancel sending
 and each answer, the stream refused as unknown each way, a `202` without a delivery job, a change of
@@ -3929,14 +3985,16 @@ user will want to be. The rows are tried in order; the first that applies decide
 
 ### The user's last print
 
-When the user's own print finishes, the **last-print note**, "Your print finished at 11:25 am.", a
-line and not a card: at the top of the Send step, above the Send of the same plate or of a new one,
-and, when the user comes back, on whichever step opens, until the user leaves that step. It goes,
+When the user's own print ends, the **card of the last print** stands at the top of the Send
+step, above the Send of the same plate or of a new one (the owner's testing of Sat 2026-12-05,
+departing from decision 60's line there), and, when the user comes back on another step, the
+**last-print note**, "Your print finished at 11:25 am.", one line on whichever step opens, until the
+user leaves that step. Both go,
 with the printer details' "Last print finished…" line, when the user sends another plate or
 `LAST_PRINT_NOTE_H` (12 hours) after the print finished, whichever comes first
 ([decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7)); the
-finish time is `last_print.ended_at`. From PR-10 every ending of the user's print is one line in
-the same place (a print that failed, stopped or ended while the printer waited, below); the
+finish time is `last_print.ended_at`. From PR-10 every ending of the user's print is the card and
+the line (a print that failed, stopped or ended while the printer waited, below); the
 returning page opens on the Send step for it while its sliced file is kept. The first row applies only to a print
 `GET /api/printer/mine` names, which is never one sent under an earlier pairing nor any while no
 printer is paired ([the contract](../contracts/wizard-front-server.md), `last_print`): `find()`
@@ -3976,9 +4034,32 @@ and `noteShown`. Settled while building (each *proposed*):
   when the page's send is accepted (the delivery job is then never shown again); and, hidden, while a
   print of the user's own goes on (the followed delivery job, the status's `current.sender.you`, or a
   `live` named by the opening's `GET /api/printer/mine` until the status first answers).
-- **Where it shows.** On the Send step; and on the step the page opened on (`printing.start()`, once
-  coming back has decided where the page opens) until the user leaves that step, as the mockup's
-  `lastNoteOn` does, the page's own reload included.
+- **Where it shows.** The line on the step the page opened on, but the Send step
+  (`printing.start()`, once coming back has decided where the page opens), until the user leaves
+  that step, as the mockup's `lastNoteOn` does, the page's own reload included (`noteShown`). On
+  the Send step, the card of the last print instead (below).
+- **The card of the last print** (the owner's testing of Sat 2026-12-05; `endedCard` in
+  `printing.js`, `printing.model().outcome`, drawn by `print-card.js` into `#send-ended`). The same
+  print as the line, shown and gone with it: `{kind, head, what, bar, cells, fault, todo, details,
+  sliceAgain, samePlate}`. Its head (`T.ENDED_HEAD`, from `endedLine`'s `head`): "Print finished",
+  "Print failed", "Print ended while the printer waited", "Stopped by you", "Stopped by Alex Chen",
+  "Stopped at the printer", "Print stopped", or for a failure before the print "Print not started"
+  (`T.ENDED_HEAD.notStarted`, its error report's message and remedy as `todo`, no "took",
+  `printed` false), with a
+  round mark (`.pc-mark`: ✓ on `--ok`, ✕ on `--danger`, ■ on `--muted`) and a pale green or pale red
+  edge (`.print-card.ended.done`, `.failed`). `what`: the status's `last_print.description`, else
+  the delivery job's instance count (`T.PLATE_ON`), on the printer's name (`T.PRINTED_ON`). A full
+  green bar for a finish only. Cells (`T.ENDED_CELL`): when it ended ("finished at" or "ended at"),
+  how long from `sent_at` to the end ("took", when at least a minute), the layer reached of a print
+  that did not finish, and "sent at". The printer's sentence in an amber message, the remedy of a
+  failure before the print (`.pc-todo`), Details with the stages and the code (the layer being a
+  cell), Slice again. What each source knows is kept for the same delivery job (`ended`'s `about`:
+  `sentAt`, `slice`, `instances` from the followed job or `GET /api/printer/mine`, `description`
+  from the status), so the card is whole across a reload. `samePlate` (its slice the plate on the
+  step) gives the heading over sending again: "Print it again" ("Send it again" when the print
+  never started), else "Next print" (`T.PRINT_AGAIN`, `T.SEND_AGAIN`, `T.NEXT_PRINT`,
+  `#send-again`). "Took" is the time from `sent_at` to the end, so it holds the upload and the
+  printer's preparation.
 - **Unpairing** (*proposed*, batch printer-fixes-wizard). A status whose `state` is `no_printer`
   drops the latest print, and `printer.js` keeps `unpairedAt` in `printerStatus` (the answer's
   moment, renewed by each such answer, kept by the answers after it, forgotten with the group).
@@ -3991,9 +4072,11 @@ and `noteShown`. Settled while building (each *proposed*):
 
 Tests: `tests/printing.test.js` (finished, its time replaced by the status's, at 12 hours and at the
 next send, from the status and never another user's, hidden during a print of the user's own, at the
-opening on the step that opened and gone once it is left, hidden by a `live` at the opening) and
-`tests_browser/test_print_card.py` (the line at the top of the Send step, on no other step but the
-one the page opened on, gone 12 hours after).
+opening on the step that opened and gone once it is left, hidden by a `live` at the opening; the
+card of the last print from the followed delivery job, for each ending, and across a reload from
+`GET /api/printer/mine` and the status, with another plate on the step) and
+`tests_browser/test_print_card.py` (the card at the top of the Send step, on no other step, gone
+12 hours after).
 
 **As built, phase 2.** `comeBack` in `wizard/src/slicing.js`, started once the page has opened on a
 stored plate (`createSlicing`'s `back`, which `main.js` resolves from the opening, `{quiet}` true for
@@ -5150,6 +5233,7 @@ code.
 | 27 | A sample of settings | The table's 334 settings; nothing for the four text settings not offered ([Advanced settings](#advanced-settings)) |
 | 15 | The slicing card's "0:31 elapsed · about 0:44 left", and "taking longer than the expected" in amber | "0:31 elapsed" only; the mockup's `#slice-expected` holds only "no news since …", in amber (batch panel-2, [The slicing card](#the-slicing-card)) |
 | 17 | No printer paired: the mockup's message with "How to pair a printer" | "Sliced file cannot be sent directly to printer." and one sentence that is all a link to the instructions on GitHub, in a new tab (batch panel-2, [When Send is not offered](#when-send-is-not-offered)) |
+| Send step (Sat 2026-12-05, the owner's testing) | The Send step in two columns from 680 px, the card of what will be printed beside the printer's part; the plate-clear line a filled yellow `.clear-plate` with "⚠"; amber messages with amber bold words; "Print from" under its own heading; one green line for a finished print; "not known yet" for each figure the printer has not given | One column at most 480 px wide, held at the left; one style of message, its kind told by its left edge alone; Print from the summary card's last row; the card of the last print first on the step, sending again under a heading with a secondary Send; a figure not given left out, the time left estimated from the slice's print time ([The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print)) |
 | 29 (Thu 2026-12-03) | A selected instance in its part's colour with a faint dark-blue glow; blue face patches; the parts' colours `#9fb4c8`, `#b7a6d6`, `#9cc9b0`, `#d6c08f`, `#c9a0a0`, `#8fc3d6`, `#b0b0b0` | Every selected instance the one blue `#2f81f7`, a selected one that breaks a rule `#7a0f1a`; white face patches; the slate blue, lavender and sky blue replaced by `#b4bf96`, `#d6a6c8` and `#e0b090` ([The selection's colour](#the-selections-colour); [its record](../docs/orchestration/phase-2-feedback/records/layout-selection-and-shared-orientation.md)) |
 
 ## Screens designed in the guide
@@ -5180,6 +5264,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | A confirmation | [How the panel tells the user something](README.md#how-the-panel-tells-the-user-something) | [How the panel tells the user something](#how-the-panel-tells-the-user-something) |
 | A part the slice service accepts and the page cannot draw | [A part that cannot be used](README.md#a-part-that-cannot-be-used) | [A part that cannot be used](#a-part-that-cannot-be-used) |
 | A part the browser refuses to store | [What the browser keeps](README.md#what-the-browser-keeps-and-why-it-is-the-record) | [What the browser keeps](#what-the-browser-keeps) |
+| The Send step in one column with one style of message, the card of the last print, and the estimate of a print's time left | [The Send step](README.md#the-send-step), [After Send](README.md#after-send) | [The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print) |
 | Still open: the icon and the printer details after a print is no longer followed | [After a print is no longer followed](README.md#after-a-print-is-no-longer-followed) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 
 ## Open items

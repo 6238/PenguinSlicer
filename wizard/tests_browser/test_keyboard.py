@@ -100,7 +100,7 @@ def test_a_plate_is_taken_from_parts_to_download_by_keyboard_alone(page, front_s
 
 def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_alone(page):
     """Phase 5: the same walk against the fake front server with a free printer, Send by Enter, the
-    print card followed to its end, the last-print note, and Send back for the same sliced plate."""
+    print card followed to its end, the card of the last print, and Send back for the same sliced plate."""
     with FakeFrontServer(DIST, printer=True) as server:
         server.set_printer(example("printer-free.json"))
         w = Wizard(page, server, width=320)
@@ -139,7 +139,7 @@ def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_al
         server.set_printer(example("printer-free.json"))
         done = example("printer-delivery-done.json")["progress"]
         server.feed_delivery(delivery, {**done, "job": delivery, "sequence": 141})
-        w.until("return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden;")
+        w.until("return document.querySelector('#send-live .print-card') === null && document.querySelector('#send-ended .print-card') !== null;")
         w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S' && !document.getElementById('btn-do').disabled;")
         # Send is back for the same sliced plate, reached by keyboard
         tab_to(w, "#btn-do")
