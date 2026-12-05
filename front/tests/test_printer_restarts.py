@@ -154,7 +154,7 @@ def test_a_connector_silent_before_the_restart_is_offline_at_least_as_the_relay_
     answer = signed_in(second).get("/api/printer", headers=DEV_GROUP)
     assert answer.status_code == 200
     assert answer.get_json() == example("printer-offline-at-least.json")
-    assert calls_of(relay, "printer") == [{"asker": ASKER}]
+    assert calls_of(relay, "printer") == [{"asker": ASKER, "plate": None}]
 
 
 def calls_of(relay, name):

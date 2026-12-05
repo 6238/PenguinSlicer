@@ -22,7 +22,11 @@ of a stored, expired, failed or lost sliced file is `409` while its `submitted` 
 following says it is the user's, and `404` otherwise, so a send never answers
 `front.slice_unreachable` or another code its table does not list. Unless the sliced file's `slice_use` is `live` (a repeat of the
 user's own send, for which nothing is written) it is then stored afresh, which restarts R2's
-three days; and the relay is handed its id, name, size, SHA-256 and one-line description.
+three days; and the relay is handed its id, name, size, SHA-256, one-line description and
+what the plate needs (`plate_needs`, from the summary kept with the sliced file's details),
+with the filament source the page named, checked to be of one of its two forms first.
+`GET /api/printer?slice=<id>` hands the relay what that plate needs, found as a send finds
+it but never refusing the status, writing nothing and storing nothing afresh.
 
 The requests are offered only when the front server has a relay (`relay_package`); without
 one they are `404` `front.no_such_request`, as before phase 5.
@@ -30,9 +34,10 @@ one they are `404` `front.no_such_request`, as before phase 5.
 
 import hashlib
 import json
+import math
 import re
 
-from flask import Response
+from flask import Response, request
 
 from . import asking, sliced, streams
 from .answers import json_body
@@ -112,6 +117,11 @@ def answered(answer):
 
 
 def _object_with(field):
+    """The request's `field`, a string in a body that is a JSON object, or `400`."""
+    return _body_with(field)[field]
+
+
+def _body_with(field):
     """The request's body, a JSON object whose `field` is a string, or `400`."""
     body = json_body()
     if not isinstance(body, dict):
@@ -119,15 +129,109 @@ def _object_with(field):
     if not isinstance(body.get(field), str):
         raise FrontError("front.bad_request", f"the body's {field!r} is missing or not a "
                                               "string")
-    return body[field]
+    return body
+
+
+def _is_integer(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _print_from(body):
+    """The send's filament source (contracts/wizard-front-server.md, "The send names its
+    filament source"): None when the body names none, else a place of exactly one of the two
+    forms, `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`; any
+    other, `null` included, is `400` before the relay is called, so that the relay stores only
+    those two. Whether the unit and the slot exist is the relay's to judge."""
+    if "print_from" not in body:
+        return None
+    place = body["print_from"]
+    if isinstance(place, dict):
+        if place.keys() == {"kind"} and place["kind"] == "external":
+            return {"kind": "external"}
+        if place.keys() == {"kind", "unit", "slot"} and place["kind"] == "ams" and \
+                _is_integer(place["unit"]) and _is_integer(place["slot"]):
+            return {"kind": "ams", "unit": place["unit"], "slot": place["slot"]}
+    raise FrontError("front.bad_request", "the body's 'print_from' is neither "
+                                          '{"kind": "external"} nor {"kind": "ams", "unit": '
+                                          '<integer>, "slot": <integer>}')
+
+
+# What the plate needs (contracts/relay-caller.md, `send`; contracts/sliced-file.md).
+
+#: The three fields of a sliced file's summary that say what the plate needs.
+NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow")
+#: The most characters of a material the relay is given.
+MATERIAL_CHARS = 16
+#: The flows a plate may need.
+FLOWS = ("standard", "high_flow")
+
+
+def _readable(field, value):
+    if field == "material":
+        return isinstance(value, str) and len(value) <= MATERIAL_CHARS
+    if field == "nozzle_diameter_mm":
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and \
+            math.isfinite(value) and value > 0
+    return isinstance(value, str) and value in FLOWS
+
+
+def plate_needs(summary, log, **where):
+    """The relay's `PlateNeeds` from a sliced file's summary, or None when the summary holds
+    none of the three fields (a sliced file of before they were written). A field missing or
+    `null` is None; one of the wrong type is None too, with a line `plate_needs_unreadable`
+    naming the field, never a failure: the sliced file is still good."""
+    if not isinstance(summary, dict) or not any(f in summary for f in NEEDS_FIELDS):
+        return None
+    read = {}
+    for field in NEEDS_FIELDS:
+        value = summary.get(field)
+        if value is not None and not _readable(field, value):
+            log.write("plate_needs_unreadable", field=field,
+                      why=f"a {type(value).__name__} not of the contract's form", **where)
+            value = None
+        read[field] = value
+    return context()["relay_package"].PlateNeeds(**read)
+
+
+def _plate_for_status(who, job):
+    """What the slice job's sliced plate needs, for the printer's status asked with `slice`:
+    found among the asker's sliced files of the current group as a send finds it, finished
+    and within its keeping. None, the status then answered as without `slice`, for any slice
+    job that cannot be sent; never a refusal of the status, and nothing written or stored
+    afresh. A plate whose summary says nothing of its needs is three Nones, so that the relay
+    still gives its verdict."""
+    ctx = context()
+    bucket, log = ctx["state_bucket"], ctx["log"]
+    if not _ID.fullmatch(job):
+        return None
+    try:
+        record = sliced.read(bucket, who.user_key, job, log)
+    except BucketUnavailable as exc:
+        log.write("plate_needs_unread", user_key=who.user_key, group=who.group, slice=job,
+                  why=str(exc))
+        return None
+    if record is None or record.get("state") != "stored" or \
+            record.get("group") not in (None, who.group):
+        return None
+    use = ctx["keeping"].use(record)
+    if sliced.due(record, ctx["clock"].now(), use):
+        return None
+    return plate_needs(record.get("summary"), log, user_key=who.user_key, group=who.group,
+                       slice=job) or ctx["relay_package"].PlateNeeds(
+        material=None, nozzle_diameter_mm=None, nozzle_flow=None)
 
 
 # The requests.
 
 @acts_for_group
 def status():
-    """`GET /api/printer`."""
-    return answered(call("printer", asker()))
+    """`GET /api/printer`, and with `slice` the printer's status for that sliced plate."""
+    who = asker()
+    job = request.args.get("slice")
+    plate = None if job is None else _plate_for_status(who, job)
+    if plate is None:
+        return answered(call("printer", who))
+    return answered(call("printer", who, plate))
 
 
 @acts_for_group
@@ -188,10 +292,13 @@ def events(delivery):
 
 @acts_for_group
 def send():
-    """`POST /api/printer/deliveries`: the front server's checks, then the relay's `send`."""
+    """`POST /api/printer/deliveries`: the front server's checks, then the relay's `send`,
+    with the filament source the page named (None: the external spool)."""
     who = asker()
-    job = _object_with("slice")
-    return answered(call("send", who, _sliced_file_to_send(who, job)))
+    body = _body_with("slice")
+    print_from = _print_from(body)
+    return answered(call("send", who, _sliced_file_to_send(who, body["slice"]),
+                         print_from))
 
 
 # The send's own checks.
@@ -253,9 +360,11 @@ def _sliced_file_to_send(who, job):
     description = record.get("description") or from_summary(record.get("summary"))
     log.write("sliced_file_sent", user_key=who.user_key, group=who.group, slice=job,
               repeat=use.live, stored_afresh=not use.live, size_bytes=record["size_bytes"])
+    needs = plate_needs(record.get("summary"), log, user_key=who.user_key, group=who.group,
+                        slice=job)
     return ctx["relay_package"].SlicedFile(
         slice=job, user_key=who.user_key, file=record["file"],
-        size_bytes=record["size_bytes"], sha256=sha256, description=description)
+        size_bytes=record["size_bytes"], sha256=sha256, description=description, needs=needs)
 
 
 def _sha256_once(ctx, who, record, use):
