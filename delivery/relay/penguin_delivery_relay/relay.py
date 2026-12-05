@@ -417,8 +417,9 @@ class PrinterRelay:
         return None
 
     def claim_job(self, code, *, job_id, download_path, filename, group_number, size=None,
-                  sha256=None, published=True):
-        """Store a pending job, or refuse with a reason.
+                  sha256=None, published=True, print_from=None):
+        """Store a pending job, or refuse with a reason. `print_from`: the filament source the
+        send named, kept in the job for `connector_app.wire_job`.
 
         The whole check-and-store is one lock acquisition, so two callers pressing Send at
         the same instant cannot both win. Returns (ok, reason, job). `size` and `sha256`
@@ -442,6 +443,8 @@ class PrinterRelay:
                    'group_number': group_number, 'handed_out_at': None, 'size': size,
                    'sha256': sha256, 'cancel_requested': False, 'start_granted_to': None,
                    'published': bool(published)}
+            if print_from is not None:
+                job['print_from'] = dict(print_from)
             record.job = job
             record.latest_delivery = job_id
             delivery = dl.Delivery(job_id, code, filename=filename, group_number=group_number,
@@ -892,7 +895,7 @@ class PrinterRelay:
 
     def restore(self, code, *, job_id, filename, size, sha256, download_path, sent_at,
                 collected_at, cancel_asked, start_allowed_to, start_allowed_at, start_sent,
-                sequence, marks=None):
+                sequence, marks=None, print_from=None):
         """Rebuild a delivery job that has not ended from its record, after a restart.
         `marks`: the record itself, or anything holding its marks of what has been seen of
         the print (printer_reading.Seen.from_record).
@@ -942,6 +945,8 @@ class PrinterRelay:
                     'group_number': None, 'handed_out_at': collected_at, 'size': size,
                     'sha256': sha256, 'cancel_requested': bool(cancel_asked),
                     'start_granted_to': start_allowed_to, 'published': True}
+                if print_from is not None:
+                    record.job['print_from'] = dict(print_from)
                 if start_allowed_at is not None:
                     record.job['start_granted_at'] = start_allowed_at
             record.latest_delivery = job_id

@@ -79,6 +79,22 @@ CODES = {
     'delivery.job_in_flight': Code(
         'Another print is already on its way to the printer.',
         'Wait until that print has started, then send this one.', True, 'send'),
+    'delivery.nozzle_mismatch': Code(
+        'This plate was sliced for a[ {plate_nozzle}] nozzle[; the printer reports a '
+        '{printer_nozzle} nozzle| other than the one the printer reports].',
+        'Fit [a {plate_nozzle} nozzle|the nozzle this plate was sliced for] to the printer, '
+        'then send the print again.', False),
+    # -- the filament source a send names (PR-14; plate_fit.source_refusal) ----------------
+    'delivery.filament_source_gone': Code(
+        'The printer no longer reports the filament source chosen to print from.',
+        'Choose a filament source again, then send the print.', False),
+    'delivery.filament_source_empty': Code(
+        'The slot chosen to print from holds no spool.',
+        'Load a spool into that slot or choose another filament source, then send the '
+        'print again.', True),
+    'delivery.filament_source_unnamable': Code(
+        'The printer connector cannot start a print from the filament source chosen.',
+        'Choose another filament source, then send the print again.', False),
     'delivery.rate_limited': Code(
         'Too many questions reached PenguinSlicer in a short time.',
         'Wait a minute, then try again.', True),
@@ -186,6 +202,12 @@ CODES = {
     'delivery.printer_error_at_start': Code(
         'The printer showed an error when the print was sent.',
         'Ask someone at the printer to clear the error on its screen, then send the print '
+        'again.', True, 'starting'),
+    # The connector's acknowledgement (PR-14): the chosen slot held no spool at the start.
+    'delivery.filament_source_empty_at_start': Code(
+        'The slot chosen to print from held no spool when the print was about to start, so '
+        'the print was not started.',
+        'Load a spool into that slot or choose another filament source, then send the print '
         'again.', True, 'starting'),
     'delivery.download_failed': Code(
         'The computer the printer connector runs on could not fetch the sliced file.',

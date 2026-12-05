@@ -1640,6 +1640,11 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.printer_unreachable` | The connector cannot reach the printer | yes |
 | `delivery.printer_state_unrecognised` | The printer's main state is one this version does not know (the raw value in `detail`) | yes |
 | `delivery.job_in_flight` | A job is already waiting to start | yes |
+| `delivery.nozzle_mismatch` | The printer reports a nozzle whose diameter or flow differs from the one the plate needs (`plate_fit.nozzle_refusal`), the sentence naming both; whatever either side does not say is not checked. The same report is the printer object's `for_plate.refusal` (PR-13) | no |
+| `delivery.filament_source_gone` | A send's `print_from` names an AMS slot the printer's last report does not list (`plate_fit.source_refusal`; PR-14) | no |
+| `delivery.filament_source_empty` | A send's `print_from` names a slot that holds no spool (PR-14) | yes |
+| `delivery.filament_source_unnamable` | A send's `print_from` is of neither form, names a unit of a kind the start command cannot name (`UNIT_KINDS`), or names any source but the external spool to a connector that does not list `filament_sources`; also the connector's acknowledgement of a place it cannot name, before the upload (PR-14) | no |
+| `delivery.filament_source_empty_at_start` | The connector's acknowledgement at the stage `starting`: the chosen slot held no spool at its one look after the start gate, so it started nothing and removed the file (PR-14) | yes |
 | `delivery.rate_limited` | Over one of the page's limits (`429`, with `Retry-After`) | yes |
 | `delivery.cancel_too_late` | Cancel after the connector said the start command went to the printer, or after the printer showed the print | no |
 | `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print at the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
@@ -2538,6 +2543,10 @@ tried in this order, and the first that holds is the answer:
 | A main state this version does not know | `delivery.printer_state_unrecognised` | yes |
 | The printer is printing, or has a paused print (whoever started it) | `delivery.printer_busy`, `delivery.printer_paused` | yes |
 | Another delivery job of the group has not ended, and this is not a repeat | `delivery.job_in_flight` | yes |
+| The printer reports a nozzle of another diameter or flow than the plate needs (PR-13) | `delivery.nozzle_mismatch` | no |
+| `print_from` names an AMS slot the printer's last report does not list (PR-14) | `delivery.filament_source_gone` | no |
+| `print_from` names a slot that holds no spool (PR-14) | `delivery.filament_source_empty` | yes |
+| `print_from` is of neither form, names a unit the start command cannot name, or names any source but the external spool to a connector without `filament_sources` (PR-14) | `delivery.filament_source_unnamable` | no |
 
 A printer is free for a send when it reports no print, or reports that its last print
 ended, well or badly; the `state` `failed` of

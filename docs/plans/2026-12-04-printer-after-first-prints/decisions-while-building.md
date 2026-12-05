@@ -1526,3 +1526,78 @@ page examples that carry the summary (`slice-done.json`, `slice-summary.json`,
 `slice-events.txt`) moved too, with the contract's sentence saying so: the front server
 already passes the summary unchanged, so they are true of the code as built. Keeping them
 in To be built until T13.4 would have left the front server's fast suite red in between.
+**T12.1 (PR-12): the relay hears `remove_files` before it lists it; `remove` is left out when
+empty.** The relay's half is built and gives `remove` to a connector that lists
+`remove_files`, but the name stays out of `RELAYS` (it is in `abilities.BUILT_NOT_LISTED`,
+and so in `HEARD`) until T12.3 joins the halves: a relay that lists it calls every connector
+out of date that does not, and the connector's track adds it in its own tree, so listing it
+here alone would break the two tests across the halves in `delivery/tests/test_abilities_together.py`
+until the merge. T12.3 moves it into `RELAYS`. The other way, listing it now, commits a tree
+whose fast suite fails. The sync answer leaves `remove` out when there is nothing to name,
+as it does `print_stop`, so the as-built idle example holds (the other way, `"remove": []`
+on every sync, changes the as-built sync answer for nothing). A name reported in `removed`
+is matched against every file the relay names to that connector, not only the 20 of the last
+answer, since a connector reports only names it was given. The acknowledgement's
+`printer_file` is written with the acknowledgement's moment, so an acknowledgement answered
+`503` and repeated keeps it; one refused (not a text, empty, over 255 characters, a `/`, a
+`\` or a control character) writes `printer_file_refused` with why, never the text; each
+removal written is `printer_file_removed`, and one the store does not take is
+`record_write_failed` (`what` `file removed`), taken again at the next sync's `removed`.
+
+**T13.2 (PR-13): the nozzle and the filament sources are read as believed, since the log held
+no printer message.** `/var/tmp/penguin-copy-2026-12-04/log` held no `printer_message` line on
+Sat 2026-12-05, so every row of `printer_reading.py`'s new tables (`FLOW_LETTERS`,
+`FLAG3_HIGH_FLOW`, the nested form's places, `UNIT_KINDS`, the `tray_now` and `snow`
+values, `IDENTIFIED_FIELDS`, the spool's name in `tray_sub_brands`) is from Orca's source and
+marked believed there. Where the plan left a choice open: the nested nozzle is the current
+extruder's (`device.extruder.state` bits 4 to 7, else the first extruder), and with no
+extruder and one nozzle listed, that one; a nested form that cannot be read leaves the plain
+fields to say, with a line; a nozzle that gives neither diameter nor flow (`hardened_steel`
+alone) is no nozzle; the loaded source is `tray_now` when the report holds it and `snow` only
+without it; a unit with no `info` takes its kind from its number (0 to 3 an AMS, 128 to 135
+an AMS HT); a slot the bits cannot say (a kind with no bit, bits unreadable) is read from
+`tray_type` alone; `sources` is None when the report lists no source at all; a four-character
+type whose letter is not listed, or a value of another type, writes a line, a plain name
+none. The reading is two new fields of `Reading` (`nozzle`, `sources`), read at each sync
+with the rest, so the status and the send read the same values. The other way, reading them
+at each status answer from the kept report, would read the report many times for one sync.
+
+**T13.3 (PR-13): the three fields join every as-built printer object now, as `null`.** Every
+printer object the relay answers carries `nozzle`, `filament_sources` and `for_plate`, and
+the seventeen as-built examples that hold the printer object gained the three as `null`
+(the contract's rule that a pull request whose tests hold the as-built examples adds its own
+fields to them); moving the three PR-13 copies of the printer-object examples stays T13.7's.
+The nozzle and the sources are given only while the connector is online with a snapshot (an
+offline printer's last report is not shown as now). `for_plate` is given whenever the caller
+passes a plate, whatever the printer's state, and allows the send when the printer reports
+no nozzle. `nozzle_refusal` is checked last, after `delivery.job_in_flight`, from the
+reading of the connector's last sync. The sentence names what each side says: with a side
+saying only a diameter or only a flow, only that part ("a 0.6 mm nozzle"); the remedy is
+"Fit a 0.6 mm high-flow nozzle to the printer, then send the print again." A diameter in the
+plate's needs that is not a positive finite number, or a flow that is neither word, is not
+checked. `choosable` reads the connector's `filament_sources` ability, which `abilities.HEARD`
+does not hold until PR-14, so every AMS slot reads "The printer connector cannot start a
+print from this unit." now and the code needs no change when PR-14 lists it. The other way,
+leaving the as-built examples and the printer object unchanged until T13.7, commits a tree
+whose fast suite fails or a printer object without fields the contract says are always present.
+
+**T14.1 (PR-14): the relay's half of choosing the filament source; `filament_sources` heard,
+not yet listed.** `plate_fit.choices` preselects and warns, `plate_fit.source_refusal` refuses
+in the contract's order after the nozzle (gone, empty, unnamable), and the one table of kinds a
+start can name stays `printer_reading.UNIT_KINDS` (`start_can_name`), not a second
+`NAMEABLE_KINDS`. Where the plan left a case open: naming the external spool is never refused,
+since it is what no choice has always meant (a printer reporting no external spool, or a
+connector without the ability, still prints from it); a place of neither form (a boolean
+`unit`, an extra key) is `delivery.filament_source_unnamable`, though the front server is to
+stop it first; a plate with no material preselects nothing and warns of nothing; a choosable
+source whose material is not reported is warned of with the sentence that the printer has not
+identified it; the plate's material in a sentence is trimmed. The job carries `print_from` in
+the engine (and after a restart, from the record), and `wire_job` gives it only to a connector
+that lists `filament_sources`; the record carries `print_from` and `needs`, each left out when
+unset. `filament_source_not_used` is compared at each sync once the start was said sent and the
+printer's own stage is `printing` or a layer is printed (before that it may still be loading
+the filament), and written at most once for a delivery job in a process. `filament_sources` is
+in `abilities.BUILT_NOT_LISTED`, as `remove_files` was, because listing it before the
+connector's half is joined calls this tree's connector out of date. The other way, a table of
+its own for nameable kinds, would be two tables to keep in step with
+`filament-source-places.json`.

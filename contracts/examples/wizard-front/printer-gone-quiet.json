@@ -26,6 +26,9 @@
       "stale_age_s": 154
     },
     "last_print": null,
-    "connector": {"version": "1.1.0", "outdated": false}
+    "connector": {"version": "1.1.0", "outdated": false},
+    "nozzle": null,
+    "filament_sources": null,
+    "for_plate": null
   }
 }

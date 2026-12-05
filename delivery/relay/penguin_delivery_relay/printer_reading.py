@@ -18,7 +18,8 @@ A connector of the previous version passes on no report; `fault_from_text` reads
 import json
 import re
 import threading
-from dataclasses import dataclass, field
+import unicodedata
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
 from . import faults
@@ -119,6 +120,31 @@ class Fault:
 
 
 @dataclass(frozen=True)
+class Nozzle:
+    """The nozzle the printer reports: its diameter in millimetres, rounded to 0.01, and its
+    flow, `standard` or `high_flow`; each None when not reported."""
+    diameter_mm: Optional[float]
+    flow: Optional[str]
+
+
+@dataclass(frozen=True)
+class Source:
+    """A filament source the printer reports: its place (`{"kind": "external"}` or
+    `{"kind": "ams", "unit", "slot"}`), the spool's material, colour and name as the printer
+    reports them, whether the printer identified the spool, whether it is the one loaded in
+    the nozzle, whether the slot holds no spool, and the kind of its unit (a key of
+    UNIT_KINDS; None for the external spool and for a unit of a kind not listed)."""
+    place: dict
+    material: Optional[str]
+    colour: Optional[str]
+    name: Optional[str]
+    identified: bool
+    loaded: bool
+    empty: bool
+    unit_kind: Optional[str]
+
+
+@dataclass(frozen=True)
 class Reading:
     """What the relay reads of one printer's report. Every field is None when not known."""
     stage: Optional[tuple] = None
@@ -133,6 +159,8 @@ class Reading:
     total_layers: Optional[int] = None
     remaining_min: Optional[int] = None
     name: Optional[str] = None
+    nozzle: Optional[Nozzle] = None
+    sources: Optional[tuple] = None
 
 
 NOTHING = Reading()
@@ -174,11 +202,14 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
         values['total_layers'] = None              # no count yet
     fault, serious, codes = _faults(printer_report, serial, log)
     name = printer_report.get(NAME_FIELD)
+    found = sources(printer_report, log)
     return Reading(
         stage=stage, stage_number=number, main=main,
         waiting=main in PAUSED_MAIN_STATES or number in WAITING_STAGES,
         fault=fault, serious=serious, all_codes=codes,
-        name=name[:MAX_NAME_CHARS] if isinstance(name, str) and name else None, **values)
+        name=name[:MAX_NAME_CHARS] if isinstance(name, str) and name else None,
+        nozzle=nozzle(printer_report, log),
+        sources=tuple(found) if found is not None else None, **values)
 
 
 def _faults(report, serial, log):
@@ -245,6 +276,380 @@ def fault_from_text(text) -> Optional[Fault]:
         key = ''.join(match.groups())
         return Fault(key, 'health', faults.shown(key), None)
     return None
+
+
+# -- the nozzle -----------------------------------------------------------------------------
+# Believed, every row, from Orca's source (2.4.2 and its main branch), which does not say which
+# form the H2S sends: the log held no printer message when this was built (T13.0). The relay
+# reads both forms; a third reads as no nozzle, with a line.
+
+#: The second character of a four-character nozzle type: its flow.
+FLOW_LETTERS = {'S': 'standard', 'A': 'standard', 'X': 'standard',
+                'H': 'high_flow', 'E': 'high_flow', 'U': 'high_flow', 'B': 'high_flow'}
+#: A nozzle type that names its flow: this many characters, the flow's letter at this place.
+FLOW_TYPE_CHARS = 4
+FLOW_LETTER_AT = 1
+#: `flag3`'s bits 10 to 12: any set says a high-flow nozzle (in Orca they mark one maker's
+#: high-flow nozzle, on some printers only). Clear, they say nothing; never standard.
+FLAG3_HIGH_FLOW = 0b111 << 10
+#: The two plain fields, and the nested form's places: the nozzles in `device.nozzle.info`
+#: (`id`, `type`, `diameter`), the extruders in `device.extruder.info` (`id`, `hnow` the
+#: nozzle on it now, `snow` the filament source loaded in it), the current extruder in bits 4
+#: to 7 of `device.extruder.state`.
+PLAIN_DIAMETER, PLAIN_TYPE = 'nozzle_diameter', 'nozzle_type'
+NESTED_DIAMETER, NESTED_TYPE = 'diameter', 'type'
+EXTRUDER_STATE_SHIFT, EXTRUDER_STATE_MASK = 4, 0xF
+#: The decimal places a diameter keeps, and the largest taken.
+DIAMETER_PLACES = 2
+MAX_DIAMETER_MM = 5.0
+_WHOLLY_A_NUMBER = re.compile(r'\d{1,3}(?:\.\d{1,20})?')
+
+
+def _diameter(value, path, log):
+    """A diameter from a number or from a text that is wholly a number, rounded to 0.01 mm;
+    None, with a line, for anything else (`"0.6mm"` included)."""
+    number = None
+    if isinstance(value, str) and _WHOLLY_A_NUMBER.fullmatch(value.strip()):
+        number = float(value.strip())
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            number = float(value)
+        except OverflowError:
+            number = None
+    if number is None or not (0 < number <= MAX_DIAMETER_MM):
+        log(path, value)
+        return None
+    return round(number, DIAMETER_PLACES)
+
+
+def _flow(kind, flag3, path, log):
+    """The flow from a four-character type whose second character is a flow letter, else
+    from `flag3`'s bits 10 to 12, which can only say high flow. A plain name
+    (`hardened_steel`) says nothing."""
+    if kind is not None and not isinstance(kind, str):
+        log(path, kind)
+    elif isinstance(kind, str) and len(kind) == FLOW_TYPE_CHARS and kind.isalnum():
+        letter = kind[FLOW_LETTER_AT].upper()
+        if letter in FLOW_LETTERS:
+            return FLOW_LETTERS[letter]
+        log(path, kind)
+    if _int(flag3) and flag3 & FLAG3_HIGH_FLOW:
+        return 'high_flow'
+    return None
+
+
+def _number(value):
+    """A whole number from a JSON integer or a text of decimal digits, else None."""
+    if _int(value):
+        return value
+    if isinstance(value, str) and value.isdigit() and len(value) <= 6:
+        return int(value)
+    return None
+
+
+def _current_extruder(device):
+    """The current extruder's entry of `device.extruder.info`, or None."""
+    extruder = device.get('extruder') if isinstance(device, dict) else None
+    if not isinstance(extruder, dict) or not isinstance(extruder.get('info'), list):
+        return None
+    entries = [e for e in extruder['info'] if isinstance(e, dict)]
+    if not entries:
+        return None
+    state = extruder.get('state')
+    if _int(state):
+        current = (state >> EXTRUDER_STATE_SHIFT) & EXTRUDER_STATE_MASK
+        for entry in entries:
+            if _number(entry.get('id')) == current:
+                return entry
+        return None
+    return entries[0]
+
+
+def _nested_nozzle(report, flag3, log):
+    """The nozzle of the nested form, or None (with a line when the form is there and cannot
+    be read)."""
+    device = report.get('device')
+    if not isinstance(device, dict):
+        if device is not None:
+            log('print.device', device)
+        return None
+    if 'nozzle' not in device:
+        return None
+    nozzles = device.get('nozzle')
+    info = nozzles.get('info') if isinstance(nozzles, dict) else None
+    if not isinstance(info, list) or not info \
+            or not all(isinstance(entry, dict) for entry in info):
+        log('print.device.nozzle', nozzles)
+        return None
+    extruder = _current_extruder(device)
+    now = _number(extruder.get('hnow')) if extruder is not None else None
+    chosen = [entry for entry in info if now is not None and _number(entry.get('id')) == now]
+    if not chosen and now is None and len(info) == 1:
+        chosen = info
+    if not chosen:
+        log('print.device.nozzle', nozzles)
+        return None
+    entry = chosen[0]
+    diameter = entry.get(NESTED_DIAMETER)
+    return Nozzle(
+        _diameter(diameter, 'print.device.nozzle.info[].diameter', log)
+        if diameter is not None else None,
+        _flow(entry.get(NESTED_TYPE), flag3, 'print.device.nozzle.info[].type', log))
+
+
+def nozzle(report, log: Callable[[str, object], None] = lambda path, value: None) \
+        -> Optional[Nozzle]:
+    """The nozzle the printer's report gives: the nested form when it can be read, else the
+    two plain fields; None when the report gives neither diameter nor flow."""
+    if not isinstance(report, dict):
+        return None
+    flag3 = report.get('flag3')
+    found = _nested_nozzle(report, flag3, log)
+    if found is None and (PLAIN_DIAMETER in report or PLAIN_TYPE in report):
+        diameter = report.get(PLAIN_DIAMETER)
+        found = Nozzle(
+            _diameter(diameter, f'print.{PLAIN_DIAMETER}', log) if diameter is not None
+            else None,
+            _flow(report.get(PLAIN_TYPE), flag3, f'print.{PLAIN_TYPE}', log))
+    if found is None or (found.diameter_mm is None and found.flow is None):
+        return None
+    return found
+
+
+# -- the filament sources -------------------------------------------------------------------
+# Believed, every row, from Orca's source: the units in `ams.ams[]`, each with its slots in
+# `tray[]`; the external spool in `vir_slot[]` or `vt_tray`; the one loaded in `ams.tray_now`
+# or the extruder's `snow`; whether a slot holds a spool in a bit of `ams.tray_exist_bits` or
+# `ams.ams_exist_bits`, by the unit's kind.
+
+
+@dataclass(frozen=True)
+class UnitKind:
+    """A kind of unit of the AMS: the kind numbers its `info` names (bits 0 to 3), the units'
+    numbers, its slots, where a slot's presence bit is (the field, the bit of the kind's first
+    unit's first slot, and the bits each unit takes; None when the kind reports none), and
+    whether a start can name its slots (held to the contract's `filament-source-places.json`)."""
+    info_kinds: tuple
+    ids: range
+    slots: int
+    presence_field: Optional[str]
+    presence_first_bit: int
+    presence_bits_per_unit: int
+    start_can_name: bool
+    #: The kind a unit of these numbers is taken for when it sends no `info`.
+    without_info: bool = False
+
+    def presence_bit(self, unit, slot):
+        return (self.presence_first_bit + (unit - self.ids.start) * self.presence_bits_per_unit
+                + slot)
+
+
+#: The kinds of unit. For a unit of a kind below 4, bit `unit * 4 + slot` of
+#: `tray_exist_bits`; for an AMS HT unit (128 to 135, one slot), bit `4 + unit - 128` of
+#: `ams_exist_bits`, never `tray_exist_bits`, whose bits from 512 up are always unset.
+UNIT_KINDS: dict[str, UnitKind] = {
+    'ams': UnitKind((1,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True, without_info=True),
+    'ams_lite': UnitKind((2,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True),
+    'ams_2_pro': UnitKind((3,), range(0, 4), 4, 'tray_exist_bits', 0, 4, True),
+    'ams_ht': UnitKind((4,), range(128, 136), 1, 'ams_exist_bits', 4, 1, True,
+                       without_info=True),
+}
+UNIT_INFO_KIND_MASK = 0xF
+#: `ams.tray_now`: nothing loaded, the external spool; 128 to 135 an AMS HT unit's one slot;
+#: 0 to 15 unit `n >> 2`, slot `n & 3`.
+TRAY_NOW_NOTHING, TRAY_NOW_EXTERNAL = 255, 254
+TRAY_NOW_HT = range(128, 136)
+TRAY_NOW_SLOTS = range(0, 16)
+#: The extruder's `snow`: the unit in bits 8 to 15, the slot in bits 0 to 7; these units are
+#: the external spool, and this value is nothing loaded.
+SNOW_NOTHING = 0xFFFF
+SNOW_EXTERNAL_UNITS = frozenset({254, 255})
+#: A slot's fields: its material, colour and name, and the fields whose value, not all
+#: zeros, says the printer read the spool's tag.
+MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tray_sub_brands'
+IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')
+#: The most characters kept of a material and of a spool's name, and the most units and
+#: slots read.
+MAX_MATERIAL_CHARS, MAX_SPOOL_NAME_CHARS = 16, 40
+MAX_UNITS, MAX_SLOTS = 16, 16
+_HEX_COLOUR = re.compile(r'[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?')
+_HEX = re.compile(r'[0-9A-Fa-f]{1,16}')
+_EXTERNAL = {'kind': 'external'}
+
+
+def _text(value, limit):
+    """A printer's text as the relay cleans a snapshot's (control, format and direction
+    characters removed), cut to `limit`; None for an empty one or one that is not a text."""
+    if not isinstance(value, str):
+        return None
+    kept = ''.join(ch for ch in value[:limit * 4]
+                   if not unicodedata.category(ch).startswith('C'))[:limit]
+    return kept or None
+
+
+def _bits(value, path, log):
+    """Bits given as a JSON integer or as hexadecimal text; None, with a line, otherwise."""
+    if value is None:
+        return None
+    if _int(value) and value >= 0:
+        return value
+    if isinstance(value, str) and _HEX.fullmatch(value):
+        return int(value, 16)
+    log(path, value)
+    return None
+
+
+def _identified(slot):
+    for key in IDENTIFIED_FIELDS:
+        value = slot.get(key)
+        if isinstance(value, str) and _HEX.fullmatch(value[:16]) and value.strip('0'):
+            return True
+    return False
+
+
+def _source(place, slot, empty, kind):
+    colour = slot.get(COLOUR_FIELD)
+    return Source(
+        place=place,
+        material=_text(slot.get(MATERIAL_FIELD), MAX_MATERIAL_CHARS),
+        colour=('#' + colour[:6].upper()) if isinstance(colour, str)
+        and _HEX_COLOUR.fullmatch(colour) else None,
+        name=_text(slot.get(SPOOL_NAME_FIELD), MAX_SPOOL_NAME_CHARS),
+        identified=_identified(slot), loaded=False, empty=empty, unit_kind=kind)
+
+
+def _unit_kind(number, info, log):
+    """The key in UNIT_KINDS of a unit, or None for a kind not listed."""
+    if info is None:
+        for name, kind in UNIT_KINDS.items():
+            if kind.without_info and number in kind.ids:
+                return name
+        return None
+    kind_number = _bits(info, 'print.ams.ams[].info', log)
+    if kind_number is None:
+        return None
+    for name, kind in UNIT_KINDS.items():
+        if kind_number & UNIT_INFO_KIND_MASK in kind.info_kinds and number in kind.ids:
+            return name
+    log('print.ams.ams[].info', info)
+    return None
+
+
+def _ams_sources(body, log):
+    """The AMS's slots, in the printer's order; [] when the list of units is not there."""
+    if 'ams' not in body:
+        return []
+    units = body.get('ams')
+    if not isinstance(units, list):
+        log('print.ams.ams', units)
+        return []
+    present = {name: _bits(body.get(name), f'print.ams.{name}', log)
+               for name in {kind.presence_field for kind in UNIT_KINDS.values()
+                            if kind.presence_field}}
+    found, seen_units = [], set()
+    for entry in units[:MAX_UNITS]:
+        number = _number(entry.get('id')) if isinstance(entry, dict) else None
+        if number is None or number > 255:
+            log('print.ams.ams[]', entry)
+            continue
+        if number in seen_units:
+            continue
+        seen_units.add(number)
+        kind_name = _unit_kind(number, entry.get('info'), log)
+        kind = UNIT_KINDS.get(kind_name)
+        trays = entry.get('tray')
+        if not isinstance(trays, list):
+            log('print.ams.ams[].tray', trays)
+            continue
+        seen_slots = set()
+        for slot in trays[:MAX_SLOTS]:
+            slot_number = _number(slot.get('id')) if isinstance(slot, dict) else None
+            if slot_number is None or slot_number >= MAX_SLOTS:
+                log('print.ams.ams[].tray[]', slot)
+                continue
+            if slot_number in seen_slots:
+                continue
+            seen_slots.add(slot_number)
+            empty = not _text(slot.get(MATERIAL_FIELD), MAX_MATERIAL_CHARS)
+            bits = present.get(kind.presence_field) if kind is not None else None
+            if bits is not None and slot_number < kind.slots:
+                empty = empty or not bits >> kind.presence_bit(number, slot_number) & 1
+            found.append(_source({'kind': 'ams', 'unit': number, 'slot': slot_number}, slot,
+                                 empty, kind_name))
+    found.sort(key=lambda s: (s.place['unit'], s.place['slot']))
+    return found
+
+
+def _external(report, log):
+    """The external spool's slot: the first of `vir_slot`, else `vt_tray`; None when
+    neither is there."""
+    if 'vir_slot' in report:
+        slots = report.get('vir_slot')
+        if isinstance(slots, list) and slots and isinstance(slots[0], dict):
+            return slots[0]
+        log('print.vir_slot', slots)
+    if 'vt_tray' in report:
+        slot = report.get('vt_tray')
+        if isinstance(slot, dict):
+            return slot
+        log('print.vt_tray', slot)
+    return None
+
+
+def _loaded(report, body, log):
+    """The place of the source loaded in the nozzle: from `ams.tray_now`, else the
+    extruder's `snow`; None for nothing loaded or not known."""
+    raw = body.get('tray_now') if body is not None else None
+    if raw is not None:
+        value = _number(raw)
+        if value == TRAY_NOW_NOTHING:
+            return None
+        if value == TRAY_NOW_EXTERNAL:
+            return _EXTERNAL
+        if value in TRAY_NOW_HT:
+            return {'kind': 'ams', 'unit': value, 'slot': 0}
+        if value in TRAY_NOW_SLOTS:
+            return {'kind': 'ams', 'unit': value >> 2, 'slot': value & 3}
+        log('print.ams.tray_now', raw)
+        return None
+    device = report.get('device')
+    extruder = _current_extruder(device) if isinstance(device, dict) else None
+    snow = extruder.get('snow') if extruder is not None else None
+    if snow is None:
+        return None
+    if not _int(snow) or not 0 <= snow <= 0xFFFF:
+        log('print.device.extruder.info[].snow', snow)
+        return None
+    if snow == SNOW_NOTHING:
+        return None
+    if snow >> 8 in SNOW_EXTERNAL_UNITS:
+        return _EXTERNAL
+    return {'kind': 'ams', 'unit': snow >> 8, 'slot': snow & 0xFF}
+
+
+def sources(report, log: Callable[[str, object], None] = lambda path, value: None) \
+        -> Optional[list]:
+    """The filament sources the printer's report gives, the external spool first, then each
+    slot of the AMS in the printer's order; None when it gives none. A slot the report does
+    not hold (the list of units not yet received after a reconnection) is not listed, and
+    never read as empty."""
+    if not isinstance(report, dict):
+        return None
+    body = report.get('ams')
+    if body is not None and not isinstance(body, dict):
+        log('print.ams', body)
+        body = None
+    found = []
+    external = _external(report, log)
+    if external is not None:
+        found.append(_source(_EXTERNAL, external, False, None))
+    if body is not None:
+        found += _ams_sources(body, log)
+    if not found:
+        return None
+    loaded = _loaded(report, body, log)
+    return [replace(source, loaded=True) if source.place == loaded else source
+            for source in found]
 
 
 # -- only this print's figures ------------------------------------------------------------

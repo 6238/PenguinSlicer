@@ -45,7 +45,7 @@ the ability is given none; a `removed` name the relay did not name changes nothi
 name sent in `remove` is the very text the acknowledgement gave; a job acknowledged with
 no `printer_file`, or with one holding a folder, is never named.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T12.2 The connector removes a named file at a free moment (parallel)
 
@@ -188,7 +188,7 @@ characters and one holding a tag; a colour that is not hexadecimal; a unit of an
 kind; a printer's report with a third form reads as `None` with a
 `printer_report_unread` line.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.3 The printer's status holds them, and a send is refused for the nozzle (after T13.2)
 
@@ -216,7 +216,7 @@ no printer's report (it does not list `fault_codes`) gets `nozzle` and `filament
 null; with an AMS reported, every AMS slot is not choosable with the connector's reason and
 the external spool is. The two diameters are compared after each is rounded to 0.01 mm.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.4 The front server passes the plate's needs (after T13.1, T13.3)
 
@@ -344,7 +344,7 @@ preselected, and a send naming it refused `delivery.filament_source_unnamable`);
 whose loaded source differs from the one named writes `filament_source_not_used` once;
 the record keeps `print_from` across a restart of the relay.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T14.2 The connector starts from the chosen source (parallel)
 
