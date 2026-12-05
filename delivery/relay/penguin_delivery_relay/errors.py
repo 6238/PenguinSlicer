@@ -79,6 +79,11 @@ CODES = {
     'delivery.job_in_flight': Code(
         'Another print is already on its way to the printer.',
         'Wait until that print has started, then send this one.', True, 'send'),
+    'delivery.nozzle_mismatch': Code(
+        'This plate was sliced for a[ {plate_nozzle}] nozzle[; the printer reports a '
+        '{printer_nozzle} nozzle| other than the one the printer reports].',
+        'Fit [a {plate_nozzle} nozzle|the nozzle this plate was sliced for] to the printer, '
+        'then send the print again.', False),
     'delivery.rate_limited': Code(
         'Too many questions reached PenguinSlicer in a short time.',
         'Wait a minute, then try again.', True),

@@ -1548,3 +1548,22 @@ type whose letter is not listed, or a value of another type, writes a line, a pl
 none. The reading is two new fields of `Reading` (`nozzle`, `sources`), read at each sync
 with the rest, so the status and the send read the same values. The other way, reading them
 at each status answer from the kept report, would read the report many times for one sync.
+
+**T13.3 (PR-13): the three fields join every as-built printer object now, as `null`.** Every
+printer object the relay answers carries `nozzle`, `filament_sources` and `for_plate`, and
+the seventeen as-built examples that hold the printer object gained the three as `null`
+(the contract's rule that a pull request whose tests hold the as-built examples adds its own
+fields to them); moving the three PR-13 copies of the printer-object examples stays T13.7's.
+The nozzle and the sources are given only while the connector is online with a snapshot (an
+offline printer's last report is not shown as now). `for_plate` is given whenever the caller
+passes a plate, whatever the printer's state, and allows the send when the printer reports
+no nozzle. `nozzle_refusal` is checked last, after `delivery.job_in_flight`, from the
+reading of the connector's last sync. The sentence names what each side says: with a side
+saying only a diameter or only a flow, only that part ("a 0.6 mm nozzle"); the remedy is
+"Fit a 0.6 mm high-flow nozzle to the printer, then send the print again." A diameter in the
+plate's needs that is not a positive finite number, or a flow that is neither word, is not
+checked. `choosable` reads the connector's `filament_sources` ability, which `abilities.HEARD`
+does not hold until PR-14, so every AMS slot reads "The printer connector cannot start a
+print from this unit." now and the code needs no change when PR-14 lists it. The other way,
+leaving the as-built examples and the printer object unchanged until T13.7, commits a tree
+whose fast suite fails or a printer object without fields the contract says are always present.

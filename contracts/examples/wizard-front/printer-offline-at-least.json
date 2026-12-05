@@ -7,6 +7,9 @@
     "silent_at_least": true,
     "current": null,
     "last_print": null,
-    "connector": null
+    "connector": null,
+    "nozzle": null,
+    "filament_sources": null,
+    "for_plate": null
   }
 }

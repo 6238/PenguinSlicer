@@ -36,10 +36,11 @@ from itsdangerous import URLSafeSerializer
 from . import abilities
 from . import deliveries as dl
 from . import errors
+from . import plate_fit
 from . import printer_reading as pr
 from . import records as rec
-from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, RelaySettings,
-                       SliceUse, StoreUnavailable, UnknownDelivery)
+from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
+                       RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
 from .relay import PrinterRelay, bounded_report, new_job_id, normalize_code
 
@@ -1264,7 +1265,8 @@ class Relay:
             paired = copy.deepcopy(group.paired)
         empty = {'state': 'no_printer', 'name': None, 'pairing': None, 'silent_for_s': None,
                  'silent_at_least': None, 'current': None, 'last_print': None,
-                 'connector': None}
+                 'connector': None, 'nozzle': None, 'filament_sources': None,
+                 'for_plate': None}
         if paired is None:
             return empty
         connector = paired['connector']
@@ -1316,6 +1318,11 @@ class Relay:
         if not snapshot:
             printer['state'] = 'not_heard_from'
             return printer
+        reading, seen = self.engine.printer_reading((asker.group, connector))
+        if reading is not None:
+            printer['nozzle'] = plate_fit.nozzle_object(reading.nozzle)
+            printer['filament_sources'] = plate_fit.source_objects(
+                reading.sources, can_choose='filament_sources' in heard.abilities)
         if live is not None:
             stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
             state = STAGE_STATES.get(stage, 'sending')
@@ -1324,7 +1331,6 @@ class Relay:
             printer['state'] = state
             return printer
         main = snapshot.get('state')
-        reading, seen = self.engine.printer_reading((asker.group, connector))
         if main == 'unreachable':
             printer['state'] = 'unreachable'
         elif main in ('running', 'paused'):
@@ -1781,13 +1787,18 @@ class Relay:
     # -- the calls for a page's requests -------------------------------------------------
 
     @_uncounted_on_store_failure
-    def printer(self, asker):
+    def printer(self, asker, plate: Optional[PlateNeeds] = None):
+        """`GET /api/printer`; with `plate`, what a sliced plate needs, the printer object
+        carries `for_plate`, the verdict a send of that plate would meet as far as the
+        nozzle goes."""
         limited = self._status_limited('printer', asker)
         if limited is not None:
             return limited
         group = self._group(asker.group)
         self._print_stop_step(asker.group)        # its minute and its thirty seconds
         printer = self._printer_object(asker, group)
+        if plate is not None:
+            printer['for_plate'] = plate_fit.for_plate(plate, self._nozzle(asker, group))
         self.log('printer', status=200, group=asker.group, user_key=asker.user_key,
                  state=printer['state'])
         return Answer(200, {'printer': printer})
@@ -2121,7 +2132,7 @@ class Relay:
             return limited
         with self._lock:
             paired = copy.deepcopy(group.paired)
-        refusal = self._send_refusal(asker, paired, live)
+        refusal = self._send_refusal(asker, paired, live, sliced_file.needs)
         if refusal is not None:
             return self._refused('send', asker, 409, refusal, slice=sliced_file.slice)
         connector = paired['connector']
@@ -2170,7 +2181,17 @@ class Relay:
                  size_bytes=sliced_file.size_bytes)
         return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
 
-    def _send_refusal(self, asker, paired, live):
+    def _nozzle(self, asker, group):
+        """The nozzle the paired printer reported at its connector's last sync, or None."""
+        with self._lock:
+            paired = group.paired
+            connector = paired['connector'] if paired is not None else None
+        if connector is None:
+            return None
+        reading, _seen = self.engine.printer_reading((asker.group, connector))
+        return reading.nozzle if reading is not None else None
+
+    def _send_refusal(self, asker, paired, live, needs=None):
         """The report of the first thing in the way of a send, or None: the contract's
         order."""
         if paired is None:
@@ -2199,7 +2220,8 @@ class Relay:
             return _without_send_stage(errors.report_for_code(
                 'delivery.job_in_flight',
                 detail=f'delivery job {live.id} of this group has not ended'))
-        return None
+        reading, _seen = self.engine.printer_reading((asker.group, connector))
+        return plate_fit.nozzle_refusal(needs, reading.nozzle if reading is not None else None)
 
     @_uncounted_on_store_failure
     def delivery(self, asker, delivery_id):

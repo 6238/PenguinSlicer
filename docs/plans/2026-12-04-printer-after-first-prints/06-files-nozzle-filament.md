@@ -216,7 +216,7 @@ no printer's report (it does not list `fault_codes`) gets `nozzle` and `filament
 null; with an AMS reported, every AMS slot is not choosable with the connector's reason and
 the external spool is. The two diameters are compared after each is rounded to 0.01 mm.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.4 The front server passes the plate's needs (after T13.1, T13.3)
 
