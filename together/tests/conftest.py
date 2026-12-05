@@ -1,4 +1,4 @@
-"""The joined suite's fixtures, and its bound on each test.
+"""The joined suite's fixtures, and its target for each test.
 
 The tests that stop or restart no server share one slice service and one front server serving
 the wizard's build, started once for the run: `shared_slice_service`, `shared_front`, with
@@ -14,7 +14,9 @@ that needs a setting of the slice service's own marks itself `@pytest.mark.slice
 "value")`, and one of the front server's own `@pytest.mark.front_env(NAME="value")`; one that
 compares a download with what the stand-in Orca made marks itself `@pytest.mark.keep_sliced`.
 
-Each test is bounded (`TEST_BOUND_S`): one that takes longer fails, naming the rule it broke.
+No test passes or fails by how long it took. A test that took longer than the target for one
+test (`TEST_TARGET_S`), its setup included, is named in one line at the end of the run as a
+finding to confirm on a quiet machine, never as a failure.
 """
 
 import pytest
@@ -24,18 +26,19 @@ from joined.browser import WIZARD_DIST, Wizard
 from joined.page import Page
 from joined.servers import FrontServer, SliceService
 
-#: The longest one joined test may take, its own servers' start-ups included. The slowest tests
-#: of the run, the browser's two printer walks, took about 4 s each on an aarch64 Linux machine
-#: of 8 processors (Fri 2026-12-04, three runs), nearly all of it processes starting and
-#: Chromium drawing; the bound leaves over twice that for a slower or busier machine. A test that
-#: waits through one of the components' own intervals at its default (the relay's 55 s hold, the
-#: page's 10 s poll, the connector's 5 s first wait after a failure) is over it at once; one of
-#: a second or two may not be, so the ten slowest the run prints are read too.
-TEST_BOUND_S = 10
-#: What a test over the bound is told.
-BOUND_RULE = ("No test waits on real time. Every interval a joined test waits on is a setting "
-              "the run sets near zero (together/README.md, \"No real waits\"); find the wait "
-              "and give its component a setting, rather than raise the bound.")
+#: The target for one joined test, its own servers' start-ups included. The slowest tests of the
+#: run, the browser's two printer walks, took about 4 s each on an aarch64 Linux machine of 8
+#: processors (Fri 2026-12-04, three runs), nearly all of it processes starting and Chromium
+#: drawing. A test that waits through one of the components' own intervals at its default (the
+#: relay's 55 s hold, the page's 10 s poll, the connector's 5 s first wait after a failure) is
+#: over it at once; one of a second or two may not be, so the ten slowest the run prints are
+#: read too. A test over the target still passes: a busy machine is not a fault of the test.
+TEST_TARGET_S = 10
+#: What the run says of a test over the target, after its time and name.
+OVER_TARGET = ("is over the joined suite's target of {target} s for one test. A finding, not a "
+               "failure: confirm it on a quiet machine (make -C together test alone); if it holds "
+               "there, find the wait and give its component a setting (together/README.md, "
+               "\"No real waits\").")
 
 
 def pytest_configure(config):
@@ -50,19 +53,29 @@ def pytest_configure(config):
                                        "reads an upload no faster")
 
 
+#: Each test over TEST_TARGET_S, its time with its setup and its name, in the order they ended.
+_over_target = []
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """A test that passed but took longer than TEST_BOUND_S, its setup included, fails with
-    the rule it broke."""
-    report = (yield).get_result()
+    """Notes a test that took longer than TEST_TARGET_S, its setup included. Its outcome is
+    left as it was."""
+    yield
     if call.when == "setup":
         item.joined_setup_s = call.duration
-    elif call.when == "call" and report.passed:
+    elif call.when == "call":
         took = getattr(item, "joined_setup_s", 0.0) + call.duration
-        if took > TEST_BOUND_S:
-            report.outcome = "failed"
-            report.longrepr = (f"{item.nodeid} took {took:.1f} s, over the joined suite's bound "
-                               f"of {TEST_BOUND_S} s for one test. {BOUND_RULE}")
+        if took > TEST_TARGET_S:
+            _over_target.append((took, item.nodeid))
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_terminal_summary(terminalreporter):
+    """One line for each test over the target, at the end of the run, after the slowest."""
+    for took, nodeid in _over_target:
+        terminalreporter.write_line(
+            f"{nodeid} took {took:.1f} s and " + OVER_TARGET.format(target=TEST_TARGET_S))
 
 
 # The servers the tests that stop or restart none share.

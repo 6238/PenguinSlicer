@@ -20,10 +20,12 @@ from simulator.printer import SimulatedPrinter, load_scenario
 pytestmark = pytest.mark.simulator
 
 ACCESS_CODE = '40917253'
-#: The bound on the wait for the first message where the simulated printer sends one: the
-#: wait ends when the message arrives, at once. Where the test has made it send none, the wait
-#: is given no time (`nothing_will_come`).
-FIRST_MESSAGE_WAIT_S = 1.0
+#: The bound on the wait for the first message where the simulated printer sends one: a hang
+#: guard, never a check of speed. The wait ends when the message arrives, at once on a quiet
+#: machine; the guard is long enough that a busy one never meets it, and only a printer that
+#: never answers does. Where the test has made it send none, the wait is given no time
+#: (`nothing_will_come`).
+FIRST_MESSAGE_WAIT_S = 30.0
 SENTENCES = {
     'ports': 'This computer cannot reach the printer at that address',
     'tls': 'The secure connection failed',

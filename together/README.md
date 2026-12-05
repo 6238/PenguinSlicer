@@ -94,12 +94,15 @@ A stop sent to the front server the moment its start line is written, a failure 
 once found, is held by the front server's fast suite with the real signal and no second process
 (`front/tests/test_server.py`), not here.
 
-**A bound on each test.** A test that takes longer than `TEST_BOUND_S` (10 s, over twice the
-slowest test's 4 s, in `tests/conftest.py`), its own servers' start-ups included, fails with a
-message that names this rule. A test over the bound waits on something real: find the wait and
-give its component a setting, rather than raise the bound. The run prints its ten slowest
-tests; a test that has grown by a second or two, one of the components' intervals, can be under
-the bound and is found there.
+**A target for each test, reported, never failed.** No test passes or fails by how long it
+took: on a busy machine every test is slower, and failing one for it would be a false failure.
+A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4 s, in
+`tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
+in one line at the end as a finding, not a failure. Confirm a finding on a quiet machine, with
+`make -C together test` and nothing else running; if the test is over the target there too, it
+waits on something real: find the wait and give its component a setting, rather than raise the
+target. The run also prints its ten slowest tests; a test that has grown by a second or two,
+one of the components' intervals, can be under the target and is found there.
 
 ## How it runs
 
@@ -170,10 +173,12 @@ wizard's built page, never by importing their code.
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
 asked about on each animation frame. Behind each is a backstop (`joined/waits.py`, 60 s) that
-fails the test, naming what it waited for. Each server's output is kept in `slice.log` and
+fails the test, naming what it waited for: a hang guard, many times longer than any wait of a
+passing run, never a check of speed. Each server's output is kept in `slice.log` and
 `front.log` in the test's temporary folder, which pytest prints when a test fails.
 
-**Limits.** The run has a time limit on pytest's own process, and each server an
+**Limits.** The limits are hang guards, never a check of speed. The run has a time limit on
+pytest's own process (600 s) and pytest-timeout's limit on each test (180 s), and each server an
 address-space limit of 4 GB that the suite gives it (`JOINED_SERVER_AS_BYTES`); pytest itself
 has none, since Chromium cannot start under one. The real-Orca run gives none, since the
 slice service sets Orca's own.

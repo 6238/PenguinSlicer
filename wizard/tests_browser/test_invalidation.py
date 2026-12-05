@@ -10,7 +10,7 @@ Time in the page is Playwright's fake clock, moved by the test."""
 from tests_browser.fake_front_server import (example, held, part_record_of, progress_event, stream,
                                              version_event)
 from tests_browser.test_parts_step import choose
-from tests_browser.test_preview_step import PARTS, open_preview, running, submissions
+from tests_browser.test_preview_step import PARTS, open_preview, running, submissions, submitted
 
 JOB = "3f9a1c2b"
 EVENTS = f"/api/slices/{JOB}/events"
@@ -68,7 +68,10 @@ def test_the_configuration_read_again_on_the_send_step_takes_the_old_sliced_file
                         (200, {"configuration": edited, "source": "group", "name": "6238 (Popcorn Penguins)", "revision": "r-2"}))
     # the next slice's stream waits, so that the step it lands on can be seen
     front_server.script("GET", EVENTS, stream(version_event(front_server.version), progress_event(running()), hold=True))
-    w.page.click("#config-refresh")
+    # The card shows as the submission starts, before it reaches the front server: the
+    # submission's answer is the event that says the front server has it.
+    with w.page.expect_response(submitted):
+        w.page.click("#config-refresh")
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
     sent = submissions(front_server)
     assert len(sent) == 2

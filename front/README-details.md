@@ -3255,8 +3255,9 @@ and the folders it gave them, never by importing their code. As built:
   intervals a test would wait through are settings the run sets near zero, among them this
   server's `PENGUIN_LOG_GATHER_S`, `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_PRINTER_POLL_S` and
   `PENGUIN_RETRY_FIRST_WAIT_S`, with the relay's counts a minute raised to match
-  (`PENGUIN_RELAY_RATE_LIMITS`) ([its README](../together/README.md#no-real-waits)), and a test
-  over its bound fails. A stop sent the moment the start line is written is held by this
+  (`PENGUIN_RELAY_RATE_LIMITS`) ([its README](../together/README.md#no-real-waits)). No test
+  passes or fails by how long it took: a test over the run's target of 10 s is named at the end
+  of the run as a finding to confirm on a quiet machine. A stop sent the moment the start line is written is held by this
   server's fast suite (`tests/test_server.py`,
   `test_a_stop_sent_as_the_start_line_is_written_ends_the_serving_with_the_stop_line`), with the
   real signal and no second process.

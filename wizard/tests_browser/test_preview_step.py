@@ -9,6 +9,7 @@ Time in the page is Playwright's fake clock: the card's times move only when a t
 Layout step's view draws on animation frames, which the paused clock never runs; the plate's
 instances join it all the same, from the worker, an event the test waits on."""
 import json
+import urllib.parse
 from pathlib import Path
 
 from tests_browser.conftest import Wizard
@@ -65,9 +66,17 @@ def submissions(server):
     return [json.loads(body) for (method, path, body) in server.bodies if method == "POST" and path == "/api/slices"]
 
 
+def submitted(response):
+    """Whether `response` is the front server's answer to a submission. The slicing card shows as
+    a submission starts, before the front server has it; a test that counts submissions after a
+    card waits for this answer first (`page.expect_response(submitted)`)."""
+    return response.request.method == "POST" and urllib.parse.urlsplit(response.url).path == "/api/slices"
+
+
 def test_entering_the_step_submits_the_plate_and_the_card_waits_behind_others_with_no_cancel(page, front_server):
     front_server.script("GET", EVENTS, stream(version_event(front_server.version), hold=True))
-    w = open_preview(page, front_server)
+    with page.expect_response(submitted):
+        w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'card';")
     [sent] = submissions(front_server)
     assert [i["ref"] for i in sent["instances"]] == ["p1", "p2"]

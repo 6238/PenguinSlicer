@@ -2019,8 +2019,8 @@ Shift snapping mid-drag, the instances red during a drag at every telling exactl
 status line is red and back at once, a patch lays an
 instance down with the pointer line, the four keys and Delete, Ctrl+D, Ctrl+Z, Ctrl+Y and
 Backspace doing nothing, the help, the seven widths with no sideways scroll and the view square
-then 4:3, and a malformed file of the largest size ending in its notification with the main thread
-held under 250 ms. `tests_browser/test_layout_holds.py`, at 320 and 680 px: the status line
+then 4:3, and a malformed file of the largest size ending in its notification, the main thread's
+longest hold reported against 250 ms, never asserted ([How it is tested](#how-it-is-tested)). `tests_browser/test_layout_holds.py`, at 320 and 680 px: the status line
 under the toolbar and above the view in the red message's style, the red messages under the
 view, and the status line back in green, the same height, once fixed; the view not moving on
 the screen through several drags in a row that make a problem, change its words and end it,
@@ -2413,9 +2413,10 @@ the picture's size at each density and the heartbeat, in `tests/geometry-client.
 worker run in the test's own thread (`InThreadWorker` in `tests/fakes/worker.js`). In Chromium
 (`tests_browser/test_worker.py`), the page's own worker reads `pulley-v3.stl` and `hub-150k.stl` and
 draws each picture, and a malformed file of the largest size ends in `wizard.part_not_drawable`,
-each with the main thread held under 250 ms by the heartbeat on the real clock; and
-`tests_browser/test_layout_step.py` hands the page such a file as a drop does, which ends in the
-notification of a part the page cannot draw with the main thread held under 250 ms.
+each with the main thread's longest hold measured by the heartbeat on the real clock and reported
+against 250 ms; and `tests_browser/test_layout_step.py` hands the page such a file as a drop does,
+which ends in the notification of a part the page cannot draw, its longest hold reported the same
+way ([How it is tested](#how-it-is-tested)).
 
 ## The Preview step
 
@@ -4818,6 +4819,14 @@ renders and report. A trial's script starts the trials' server itself with
   [The layer preview](#the-layer-preview) says; whether they look right is a person's judgement of the
   test renders.
 - **The page measures itself in the tests as in real use.**
+- **No test passes or fails by how long it took.** A figure of the page's speed measured on the
+  real clock in a browser test, the main thread's longest hold against `MAIN_THREAD_HOLD_MS`, is
+  reported, never asserted: the `over_target` fixture of `tests_browser/conftest.py` names each
+  figure at or over its target in one line at the end of the run, as a finding to confirm on a
+  quiet machine (`make -C wizard test-browser` with nothing else running); if it holds there, the
+  slowness is a defect to fix. A wait for the page to reach a state (`Wizard.until`) and each of
+  Playwright's waits for an event end when the event comes; their deadline (`HANG_GUARD_S`, 60 s)
+  is a hang guard, met only by a page that never gets there, never a check of speed.
 - **The previous release's page runs against the new fake front server,** from the second release
   on (item 19 of [By phase](#by-phase)); until then, a page whose files the front server no longer
   serves is shown to draw its layer preview (`tests_browser/test_coming_back.py`).
