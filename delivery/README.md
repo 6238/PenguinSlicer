@@ -49,7 +49,10 @@ It is a component of its own because it is the only one that knows printers. It 
 
 It knows nothing of slicing. The sliced file is opaque to it: the profiles the plate was
 sliced with travel inside the file ([the sliced file's contract](../contracts/sliced-file.md)),
-so printer delivery never needs to know the filament, the plate or the nozzle. It never
+and of the plate it knows only three facts the sliced file's summary gives with each send:
+the filament's material, the nozzle's diameter and the nozzle's flow. It compares them with
+what the printer reports, refusing a send for another nozzle and warning of another
+material, and lets the user choose which filament source the print is drawn from. It never
 signs anyone in and never learns how its caller does. It never holds a sliced file longer
 than a delivery needs.
 
@@ -1169,11 +1172,21 @@ name with the delivery job's id added, which is how it recognises its print in t
 printer's status documents; the sliced file's contract guarantees that a sliced file's
 name can never be mistaken for one that already carries such an id.
 
-A file that was printed stays on the printer; nothing removes it. The connector removes a
-file from the printer only when the upload failed or the print was not started. Whether
-it should also remove a printed file is still open to the owner, and waits for what the
-session at the H2S shows of the printer's storage
-([Printed files left on the printer](#printed-files-left-on-the-printer)).
+### Printed files are removed
+
+The connector removes a file from the printer when the upload failed or the print was not
+started, and also once a printed file's print has ended. The relay chooses which files: the
+files of this printer's delivery jobs that have ended, as the connector named each when it
+uploaded it, at most 20 at a time, oldest first, and never the file of a job still going, of
+another pairing, or of a job that ended before its upload. The connector removes one only
+when the name is one it writes itself, what it knows of the printer is whole and fresh, the
+printer is not printing or waiting, no start of its own is unsettled, it is not sending
+another file, and the file is not the one its note of a start names. One file at most is
+removed at each look at the printer. A removal the printer does not confirm is tried again
+later; a file already gone counts as removed. The relay keeps a delivery job's record for a
+day after its end, so a file not removed within that day is not named again and stays on the
+printer. That the printer lets a file be removed just after its print, and loses nothing by
+it, is believed and not yet seen.
 
 ## How well it must do it
 
@@ -1824,10 +1837,9 @@ another computer reached through a tunnel to its own address. A front server lis
 the printer's network needs no tunnel, but on one machine it signs in whoever opens its
 address, so anyone on that network could pair, send and unpair while it runs: that choice is
 the owner's alone, for a network with nobody else on it, and is not recommended. The cases
-to make at the printer are listed in
-[the plan for printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s);
-[the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md), written
-earlier around saving the printer's status on the connector's computer, is superseded. Each
+to make at the printer are the owner's checklist,
+[the session at the H2S](../docs/guides/session-at-the-h2s.md), which supersedes the walk
+written earlier around saving the printer's status on the connector's computer. Each
 thing to be learned is listed with what depends on it:
 
 - **The first status documents after a start command**, one by one: how long the H2S
@@ -1947,6 +1959,20 @@ allowed. Every reading of the printer these rest on is believed and not yet seen
 H2S: the log of the copy the owner's connector talks to held none of the printer's messages
 when they were built.
 
+**Built: files, the nozzle and the filament source.** The last part of the same design. A
+printed file is removed from the printer once its print has ended, by the printer connector
+alone and only when the printer is free, at the relay's word
+([Printed files are removed](#printed-files-are-removed)). The printer's status holds its
+nozzle and its filament sources (the external spool and each slot of the AMS, with the
+material, colour and name the printer reports); the sliced file says what the plate needs
+(the filament's material, the nozzle's diameter and its flow); a send is refused when the
+printer's nozzle is not the plate's, the sentence naming both; the user chooses which
+source to print from, with one preselected and a warning when its material is not the
+plate's or the printer has not identified the spool; and the printer connector starts the
+print from that source, and starts nothing if the chosen slot is found empty just before.
+Every reading of the printer these rest on is believed, as above, and is written as a table
+the owner's calibration run at the H2S corrects without a change of code.
+
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
@@ -1973,14 +1999,14 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 
 **Not built.**
 
-- The session at the H2S, and the printer's real messages in place of invented scenarios.
-- The rest of the work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  whose contracts are written and whose code is not (its first parts, the printer's own
-  messages kept in the log, setting up, the screen and from the log to a test, and while a
-  print is going, are built): printed files removed from the printer; what the plate needs
-  against the printer's nozzle; and choosing the filament source.
-  [Its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)
-  builds them in that order, and the details' "To be built" names each pull request.
+- The session at the H2S, and the printer's real messages in place of invented scenarios:
+  the owner's checklist is [the session at the H2S](../docs/guides/session-at-the-h2s.md).
+- Profiles for a printer with a standard nozzle. Every printer in the catalog is sliced for
+  a high-flow nozzle today, so a printer that reports a standard nozzle is refused every
+  send until such profiles exist.
+- If the H2S turns out to ignore the slot the start names, sending on with the Send step
+  saying which source will be used is the owner's to ask for; until then the log says when
+  a printer drew from another source.
 
 **Never done.** Run against the real printer by this code. Run on Windows. Reached by a
 connector on another computer, and so held through Cloudflare and Railway: nothing is hosted
@@ -2112,36 +2138,6 @@ to one group at a time ([Security](#security)), so one of the two pairings must 
 Either way a print of the first group that has not ended keeps the connector where it is.
 Recommendation, and what is built: the first pairing ends, except while a print of the
 first group has not ended, when the code is refused as a wrong one would be.
-
-#### Printed files left on the printer
-
-To be decided: whether the connector removes a printed file from the printer. As built it
-removes a file only when its upload failed or its print was not started. A file that was
-printed is never removed, so sliced files, 0.08 to 14.1 MB each on the plates measured
-and up to 50 MB, gather on the printer's storage, against the plan's standing
-requirement that nothing accumulates on disk. Not known: how much storage the
-H2S has, what it does to an upload when that is full, and whether the H2S lets a file be
-removed while or just after it prints.
-
-- **Leave them.** Nothing to build. One day an upload fails, and the user is told the
-  upload failed with no hint that the printer is full; someone clears files at the
-  printer's screen.
-- **The connector removes its own file when the print ends**, well or badly. It recognises
-  its files by the delivery job's id in the name and touches no other. The cost is one
-  more exchange with the printer and its failure cases; a print whose end the connector
-  never saw leaves its file. A person can no longer print the same file again from the
-  printer's screen.
-- **The connector removes its older files before each upload**, keeping the last one or
-  few. Reprinting at the screen still works for the latest; the storage stays bounded.
-
-Recommendation: remove the file when the print ends, and before each upload remove any
-of the connector's own files left by a print whose end was not seen; decide after the
-session at the H2S has shown what a removal does there. Whatever is chosen, a failed
-upload to a full printer should say that the printer's storage may be full.
-
-What is built is the first option, leave them, since the choice waits for the session at
-the H2S: no printed file is removed, and a failed upload does not yet say that the
-printer's storage may be full.
 
 #### Connector versions
 

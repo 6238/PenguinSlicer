@@ -1091,8 +1091,14 @@ the profiles the plate was sliced with: `material` is the filament profile's
 (`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key
 missing, a value that is not a non-empty list, or any other value gives `null`, never a
 failure. Since the flattening script writes `nozzle_volume_type`, every printer of the
-catalog reads `high_flow` today; `test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
-holds that the catalog gives all three for every printer and filament.
+catalog reads `high_flow` today: "high flow" means the profile's High Flow variant was
+selected, a value the flattening script writes, not one Orca chose.
+`test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type`
+holds that the catalog gives all three for every printer and filament. A sliced file the
+pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: its
+`Metadata/slice_info.config` names the nozzle `nozzle_diameter="0.6"` with
+`volume_type="High Flow"`, and its `Metadata/project_settings.config` lists exactly one
+filament, so the start command's mapping of one entry fits.
 
 `profiles/catalog/` holds every Bambu Lab H2S printer and every filament and process that
 names one, flattened the same way, with `index.json` listing which printers each fits.

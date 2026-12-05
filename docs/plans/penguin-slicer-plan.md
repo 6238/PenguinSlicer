@@ -750,12 +750,10 @@ read after [the phase 2 guide](../phase-2-review-guide.md).
   A print started by the connector needs a relay the connector's computer can reach. The front
   server runs one, and has run it only with the connector on the same computer; a connector on
   another computer reaching it, whether the front server is hosted (phase 3) or started
-  by hand on the printer's network, has not been tried. The print started by the connector is
-  prepared as a written walk,
-  [The session at the H2S: a walk](../guides/session-at-the-h2s.md), for the owner to follow
-  at the printer with the connector's computer, with the front server on that computer in
-  place of the hosted one; it was tried against the simulated printer on Sun 2026-11-29 and
-  has never been taken at the H2S.
+  by hand on the printer's network, has not been tried. What the owner does at the printer
+  is the checklist [The session at the H2S](../guides/session-at-the-h2s.md), which
+  supersedes the written walk tried against the simulated printer on Sun 2026-11-29; it has
+  never been taken at the H2S.
 - **Settled by the architecture:** pairing with a code used once and how often a
   connector talks to the relay ([Printers](../architecture.md#printers)), what a restart of
   the front server does to a print

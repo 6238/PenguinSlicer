@@ -49,7 +49,9 @@ messages off, and
 [the log folder's ninety days and size](#the-log-folders-ninety-days-and-size); and item 13,
 [the printer connector's file and its code](#the-printer-connectors-file-and-its-code),
 handed out with no sign-in, packed from the checkout at start, and run joined with this
-machine's `uv`.
+machine's `uv`; and items 14 to 17: the printer object's new fields, the print stop, what the
+plate needs passed to the relay with each send and each status asked with `slice`, and the
+send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5)).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 What this file says of those is true of the code in `front/` and `together/`;
@@ -3998,13 +4000,9 @@ against the simulated printer; nothing has met the H2S. The build records are
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words of the printer requests' example files, which say "the printer connector" and never
 the connector's names of before its rename, read by `tests/test_words.py` (PR-2). The shapes of
-the items below are fixed under "To be built" in
-[the page's contract](../contracts/wizard-front-server.md) and
-[the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
-with their examples under
-[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md); the front tests
-read only the contract's as-built rows until each is built. Items 12 (PR-3) and 13 (PR-4)
-are built; the items after them are not built, each in the pull request named:
+the items below are fixed in [the page's contract](../contracts/wizard-front-server.md) and
+[the relay and its caller](../contracts/relay-caller.md), with their examples, and every item
+is built:
 
 12. **Built: the connector's abilities through the front server, and a printer message in
     the log**: the relay's telemetry lines that carry a printer message written to the log
@@ -4035,10 +4033,13 @@ are built; the items after them are not built, each in the pull request named:
     "The page's requests" of [Running the relay](#running-the-relay-from-phase-5); a print
     stop surviving the application built again on the same state is held against the real
     relay (`tests/test_real_relay.py`).
-16. **What the plate needs, passed from the sliced file's summary** to the send's checks
-    (PR-13, T13.4). Not built.
-17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).
-    Not built.
+16. **Built: what the plate needs, passed from the sliced file's summary** to the send and to
+    the status asked with `slice` (PR-13, T13.4), under "The page's requests" of
+    [Running the relay](#running-the-relay-from-phase-5); held against the stand-in
+    (`tests/test_plate_needs.py`) and the real relay (`tests/test_real_relay.py`).
+17. **Built: the send's `print_from`**, carried to the relay and refused when malformed (PR-14,
+    T14.3), in the same place; the four refusals for the plate pass unchanged from the
+    contract's examples (`tests/test_printer_send.py`).
 
 ### In no phase
 

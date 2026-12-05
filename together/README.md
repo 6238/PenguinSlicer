@@ -46,8 +46,11 @@ adding it. A behaviour already held by a fast test is not repeated here.
 
 ## No real waits
 
-No test waits on real time. Every interval of the components' own that a test would wait
-through is a setting, and the run sets it near zero; production keeps its defaults.
+No test's length is set by a production timer. Every interval of the components' own that a
+test would wait through is a setting, and the run sets it to a small fraction of a second;
+production keeps its defaults. A short real wait here and there, as a process starts or a
+line reaches a log, is fine in these few tests that run real processes, and a passing run
+prints under a hundred lines.
 
 | Interval | Default | In the run | Setting |
 |---|---|---|---|

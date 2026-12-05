@@ -3259,13 +3259,15 @@ from the menu, a refused send's sentence once, each source on one line with its 
 holding a tag shown as its characters, a colour of another form reaching no style, the
 preselection, the warning, the choice kept across an answer and sent, nothing preselected and the
 arrow keys, no sources as before, the choice above Send after the print has ended). The fakes'
-shapes are `tests/fakes/printer-for-plate.json`, the values of the contract's three examples to be
-built. `make -C wizard look-pairing-send` adds the nozzle, Print from and its warning to the screens
+shapes are the contract's examples `printer-free-for-plate.json` and
+`printer-free-for-plate-nozzle-refused.json`, and the four refusals' own example files.
+`make -C wizard look-pairing-send` adds the nozzle, Print from and its warning to the screens
 the mockup never drew.
 
 ### After Send
 
-Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}` and nothing else: the front server
+Send is `POST /api/printer/deliveries` with `{"slice": "<id>"}`, and `print_from` when the
+printer reports its filament sources ([The Send step](#the-send-step)), and nothing else: the front server
 writes the plate's one-line description itself (the recommendation of
 [Who writes the one-line description of a plate](README.md#who-writes-the-one-line-description-of-a-plate),
 built until the owner rules). Every answer and code is the contract's
@@ -5007,10 +5009,9 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words, every sentence the wizard and the page "How to pair a printer" show saying "the
 printer connector" and "the computer the printer connector runs on", never the connector's
-names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed under
-"To be built" in [the contract](../contracts/wizard-front-server.md), with their examples under
-[contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built, each
-in the pull request named:
+names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed in
+[the contract](../contracts/wizard-front-server.md), with their examples, and every item below
+is built, the fakes reading the contract's examples as built:
 
 11. **The page asks every second after a pairing** until the printer's status says the pairing
     is done (PR-4, T4.8). Built: `quickly()` in `wizard/src/printer.js`, called by `pairing.js`
@@ -5030,11 +5031,11 @@ in the pull request named:
     the contract's shapes to be built.
 15. **The nozzle turns Send off**: a plate sliced for another nozzle than the printer's, said on
     the Send step (PR-13, T13.5). Built ([The Send step](#the-send-step), "As built, the nozzle
-    and Print from"), against the fake front servers fed the contract's shapes to be built.
+    and Print from"), against the fake front servers fed the contract's examples, and the real
+    front server and relay hold the same examples.
 16. **"Print from"** on the Send step: the filament sources the printer reports, the one
     preselected, its warning, and a send refused for a source gone, empty or unnamable (PR-14,
-    T14.4). Built (the same paragraph), against the fake front servers fed the contract's shapes
-    to be built.
+    T14.4). Built (the same paragraph), as item 15.
 
 **The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
 keeps its last figures through a restart of the front server ([After Send](#after-send), "As

@@ -1866,12 +1866,14 @@ the log folder kept to ninety days and within a size ([The log](#the-log)); and 
 connector's file and its code handed out to anyone who asks, so that setting it up is a
 download and two short commands, the file run with uv against the real front server in a
 joined test of its own, which needs the public Python package index and so is not one of
-the everyday joined tests ([Running the relay](#running-the-relay-from-phase-5)). Not built,
-its shapes written in the contracts and marked as not yet built: the printer's status carrying the stages
-the printer was seen in, this print's figures, the printer's fault in its own words and a
-print of the group sent by another user; stopping a print from the page; what the plate needs
-checked against the printer's nozzle; and the filament source a user chose carried with the
-send. The words of the printer's example files already say "the printer connector".
+the everyday joined tests ([Running the relay](#running-the-relay-from-phase-5)). Built
+since, and held against the real relay: the printer's status carrying the stages the printer
+was seen in, this print's figures, the printer's fault in its own words and a print of the
+group sent by another user; stopping a print from the page; what the plate needs, read from
+the sliced file's summary and handed to the relay with each send and with each ask of the
+printer's status for that plate, so that a plate sliced for another nozzle is refused; and
+the filament source a user chose carried with the send, a malformed one refused before it
+reaches the relay. The words of the printer's example files say "the printer connector".
 
 **Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a

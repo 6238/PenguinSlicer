@@ -281,12 +281,10 @@ printer-join-2-wizard-browser), against the simulated printer only.
     scenarios; it is in [To be built](#to-be-built). Everything before it is built and
     tested against the simulated printer only. What the printer really sends now reaches
     the front server's log folder whole, from any running connector
-    ([Printer messages](#printer-messages)), so the session is a list of cases to make at
-    the printer,
-    "After PR-3 is deployed" under
-    [Only the owner, at the H2S](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s),
-    and the written walk of before,
-    [The session at the H2S: a walk](../docs/guides/session-at-the-h2s.md), is superseded.
+    ([Printer messages](#printer-messages)), so the session is the owner's checklist of
+    cases to make at the printer,
+    [The session at the H2S](../docs/guides/session-at-the-h2s.md), which supersedes the
+    written walk of before.
 
 ### The relay inside the front server
 
@@ -408,24 +406,22 @@ Everything in this section is not code yet.
   [The relay's reading of the printer's report](#the-relays-reading-of-the-printers-report));
   a delivery job being its group's, and how a print ended
   ([How a print ended](#how-a-print-ended)); and the print stop
-  ([The print stop](#the-print-stop)). Every reading of the printer's messages they rest
-  on is *believed*: the log of the copy the owner's connector talks to held no printer
-  message when they were built ([the record of what the H2S sends](../docs/orchestration/printer/h2s-messages.md)).
-  Every name and shape the pull requests after them
-  pass between components is fixed under "To be built" in
-  [the connector and the relay](../contracts/connector-relay.md#to-be-built-printer-delivery-after-the-first-prints),
-  [the relay and its caller](../contracts/relay-caller.md#to-be-built-printer-delivery-after-the-first-prints),
-  [the wizard and the front server](../contracts/wizard-front-server.md),
-  [the sliced file](../contracts/sliced-file.md#to-be-built-printer-delivery-after-the-first-prints),
-  and [the error report](../contracts/error-report.md#to-be-built-printer-delivery-after-the-first-prints),
-  with their examples under
-  [contracts/examples/to-be-built/](../contracts/examples/to-be-built/README.md). Not built:
-  - PR-12, printed files removed from the printer;
-  - PR-13, what the plate needs, the nozzle and the filament sources in the printer's
-    status, and a send refused for the nozzle;
-  - PR-14, choosing the filament source, and starting from it;
-  - PR-15, closing: the owner's checklist, the design's table read row by row, and the
-    documents.
+  ([The print stop](#the-print-stop)). PR-12 to PR-15 are built too: printed files
+  removed from the printer
+  ([the relay's half](#printed-files-removed-from-the-printer-the-relays-half),
+  [the connector's half](#printed-files-removed-from-the-printer-the-connectors-half));
+  the nozzle and the filament sources in the printer's status, what the plate needs, a
+  send refused for the nozzle, and choosing the filament source and starting from it
+  ([the relay's reading](#the-nozzle-and-the-filament-sources-the-relays-reading),
+  [the relay's half](#what-the-plate-needs-and-the-filament-source-the-relays-half),
+  [the connector's half](#starting-from-the-chosen-filament-source-the-connectors-half));
+  and the closing, with the owner's checklist at the H2S
+  ([the session at the H2S](../docs/guides/session-at-the-h2s.md)). Every reading of the
+  printer's messages they rest on is *believed*: the log of the copy the owner's connector
+  talks to held no printer message when they were built
+  ([the record of what the H2S sends](../docs/orchestration/printer/h2s-messages.md)); the
+  owner's calibration run at the H2S turns each into seen, in data, not code. Nothing of
+  the design is left under "To be built" in the contracts.
 
   The joined test of a connector of the previous version, with its `PreviousConnector`,
   was retired with the rename, since the names on the wire changed with no old form kept.
@@ -1530,6 +1526,96 @@ fault fields as it reported them (`printer error: print_error 117473297; hms [..
 same text in the field `error`), and the log's detail of a picture names them as
 `faults ...`.
 
+### The nozzle and the filament sources: the relay's reading
+
+Built in PR-13 (T13.2). Two more readers in `printer_reading.py`, read at each sync into
+`Reading.nozzle` and `Reading.sources`. **Every row of their tables is believed** (from Orca's
+source, which does not say which form the H2S sends; the log held no printer message when
+they were built), and each reader takes both believed forms: a form it does not know reads
+as nothing, with a `printer_report_unread` line, never a failure.
+
+| Table | Reads | Believed |
+|---|---|---|
+| `PLAIN_DIAMETER`, `PLAIN_TYPE` | the plain form: `nozzle_diameter`, `nozzle_type` | Orca's source |
+| `NESTED_DIAMETER`, `NESTED_TYPE`, `EXTRUDER_STATE_SHIFT`, `EXTRUDER_STATE_MASK` | the nested form, which wins when present: the current extruder (bits 4 to 7 of `device.extruder.state`, else the first) and its nozzle now (`hnow`) in `device.nozzle.info` | Orca's source |
+| `FLOW_LETTERS`, `FLOW_TYPE_CHARS`, `FLOW_LETTER_AT` | the flow from a four-character type's second character (`S`, `A`, `X` standard; `H`, `E`, `U`, `B` high flow); a plain name such as `hardened_steel` gives no flow | Orca's source |
+| `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
+| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `ams_exist_bits` from bit 4) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source |
+| `TRAY_NOW_*`, `SNOW_*` | the loaded source: `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`), else the extruder's `snow` (unit in bits 8 to 15) | Orca's source |
+| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source |
+
+The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
+(`0.6000000238418579` is 0.6); `"0.6mm"` is not read. The external spool comes from
+`vir_slot` when present, else `vt_tray`, and is never empty. An AMS slot is empty when it has
+no `tray_type`, or its presence bit is reported and unset; a slot the report does not hold
+(the list of units not yet received after a reconnection) is not listed, and never read as
+empty. A unit of a kind `UNIT_KINDS` does not list is kept with no kind, and cannot be
+chosen. Material is cut to 16 characters and the name to 40, cleaned as a snapshot's text;
+the colour is `#RRGGBB` from six or eight hexadecimal digits, else `null`.
+
+The printer object's `nozzle` and `filament_sources` are filled only while the connector is
+online and has sent a printer's report; offline, both are `null`. A **calibration run** (the
+owner's prints at the H2S, read from the log) corrects these rows, never code.
+
+*Tests:* `relay/tests/test_relay_printer_reading.py`.
+
+### What the plate needs, and the filament source: the relay's half
+
+Built in PR-13 (T13.3) and PR-14 (T14.1), in `plate_fit.py`, one function for each rule, so
+that the status's verdict and the send's refusal are the same answer.
+
+- *The nozzle,* `nozzle_refusal(needs, nozzle)`: refused `delivery.nozzle_mismatch` when the
+  printer reports a diameter and the plate needs another (both rounded to 0.01 mm), or
+  reports a flow and the plate needs another; what either side lacks is not checked. The
+  sentence names both: "This plate was sliced for a 0.6 mm high-flow nozzle; the printer
+  reports a 0.6 mm standard nozzle." Checked at the send after `delivery.job_in_flight`.
+- *The choice,* `choices(needs, sources, can_choose=)`: preselected, among the sources that
+  can be chosen, the loaded one of the plate's material, else the first AMS slot of it, else
+  the external spool of it, else none. Materials match equal after trimming and
+  upper-casing. A warning for a choosable source of another material ("This spool is PLA; the
+  plate was sliced for PETG.") or one the printer has not identified ("The printer has not
+  identified this spool; the plate was sliced for PETG."), the first when both hold. A source
+  can be chosen when it is not empty and its unit's kind is one a start can name; with a
+  connector that does not list `filament_sources`, only the external spool can be, every
+  other source's `reason` being "The printer connector cannot start a print from this unit.".
+- *The send,* `send(asker, sliced_file, print_from=None)`: after the nozzle,
+  `source_refusal` refuses, in the contract's order, `delivery.filament_source_gone` (the
+  printer does not report it), `delivery.filament_source_empty` and
+  `delivery.filament_source_unnamable`; naming the external spool is never refused. A
+  warning never refuses. The delivery job and its record carry `print_from` and `needs`,
+  each left out when unset, and a restart restores `print_from`. `wire_job` gives the job's
+  `print_from` only to a connector that lists `filament_sources`.
+- *A printer that draws from another source,* `source_used`: once the start was sent and the
+  printer's stage is `printing` or a layer is printed, the loaded source the report shows is
+  compared with the one named; when they differ, one `filament_source_not_used` line
+  (`delivery`, `connector`, `named`, `loaded`), at most once for a delivery job in a
+  process. Nothing a user sees changes. Whether the H2S obeys the slot is believed; this
+  line is how the log tells.
+
+*Tests:* `relay/tests/test_relay_plate_fit.py`, `test_relay_filament_sources.py`,
+`test_relay_service.py`.
+
+### Printed files removed from the printer: the relay's half
+
+Built in PR-12 (T12.1). The acknowledgement's `printer_file` is checked by
+`connector_app.printer_file_refusal` (a text of 1 to 255 characters with no `/`, `\` or
+control character) and kept as given in the delivery job's record (`Relay.keep_printer_file`,
+written with the acknowledgement's moment, so a repeated acknowledgement after a `503` keeps
+it); a refused name is dropped with a `printer_file_refused` line giving the reason and never
+the text. The relay has no copy of the rule that makes a name.
+
+At each sync of a connector that lists `remove_files`, the relay first reads `removed`: each
+name it names to that connector gets `file_removed_at` and a `printer_file_removed` line (a
+write the store refuses is `record_write_failed` with `what` `file removed`, taken at the next
+sync). Then `remove` names the files still to remove (`_files_named`): this connector's
+delivery jobs under the current pairing that have ended, have a `printer_file` and no
+`file_removed_at`, at most 20 (`MAX_FILES_TO_REMOVE`), oldest end first; left out when there
+is none. A record is removed a day after its job ended, so a file not removed within that day
+is never named again. A store failure while naming answers `503`.
+
+*Tests:* `relay/tests/test_relay_remove_files.py`, and across the halves
+`tests/test_plate_and_files_together.py`.
+
 ## Restarts and cleanup
 
 **A restarted connector** has nothing in memory. The relay re-offers the job it holds, with
@@ -1817,9 +1903,10 @@ when the connector can stop a print.
 `print_stop_dropped` (`why`: the print finished first, the print ended, or a print stop of
 another print replaced it), and `stop_print` for the request.
 
-**Abilities.** Both halves list `print_stop` and `fault_codes` (`abilities.RELAYS` and the
-connector's `abilities.OURS`, held equal by `tests/test_abilities_together.py`); the relay
-gives a print stop only to a connector that listed `print_stop` in its last request.
+**Abilities.** Both halves list the same five, `fault_codes`, `filament_sources`,
+`print_stop`, `printer_messages` and `remove_files` (`abilities.RELAYS` and the connector's
+`abilities.OURS`, held equal by `tests/test_abilities_together.py`); the relay gives a print
+stop only to a connector that listed `print_stop` in its last request.
 
 **The connector's part** (`print_sighting.py`, `print_stop.py`, `printer.py`,
 `run_loop.py`). Each reason is the connector's because only it sees the printer:
@@ -2974,11 +3061,9 @@ the guide's recommendation, the unguessable address and the count for each netwo
 The address's unguessable part is the delivery job's record's `download`, so that it
 survives a restart (`GET /printer/download/<delivery>/<download>`, 30 a minute for an
 address); `SlicedFileGone` at the fetch is `404`, and fails the delivery job unstarted.
-**Built meanwhile:** [Printed files left on the printer](README.md#printed-files-left-on-the-printer):
-the guide's recommendation is to decide the removal after the session at the H2S, so phase 5
-removes no printed file. What it builds now is the one part the guide asks for whatever is
-chosen: a failed upload's sentence (`delivery.upload_failed`) adds that the printer's storage
-may be full.
+A failed upload's sentence (`delivery.upload_failed`) adds that the printer's storage may be
+full; a printed file is removed once its print has ended
+([Printed files are removed](README.md#printed-files-are-removed)).
 
 *Error report:* a send of a sliced file no longer kept, or gone from the state bucket, is
 the front server's `410` `front.sliced_file_expired`. A sliced file that the store no
@@ -3461,6 +3546,13 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   `connector_in_two_groups` for two records naming one connector id; `token_reissued` for a
   token that named no pairing, replaced at the next sync; `records_unread` for a first
   round that could not read every group.
+- Files on the printer: `printer_file_refused` (an acknowledgement's `printer_file` dropped,
+  with `why` and never the text), `printer_file_removed` (the connector reported a named file
+  removed or not on the printer), and `record_write_failed` with `what` `file removed`
+  ([the relay's half](#printed-files-removed-from-the-printer-the-relays-half)).
+- The filament source: `filament_source_not_used` (the printer drew from another source than
+  the one named, with `named` and `loaded`, once a delivery job;
+  [the relay's half](#what-the-plate-needs-and-the-filament-source-the-relays-half)).
 - An exception that escapes a connector route (`connector_request_failed`) or the relay's round
   (`tick_failed`) carries `error` and its stack trace, `trace`, cut to its last 4,000
   characters (`MAX_TRACE_CHARS`), which name frames and never values. Its `path`, like the
@@ -4459,7 +4551,22 @@ collected (`make hardware-smoke`).
 
 Every printer sequence here is invented from one recorded document. A session at the real
 H2S, with a paired connector running so that every message the printer sends reaches the
-front server's log folder ([Printer messages](#printer-messages)), settles these:
+front server's log folder ([Printer messages](#printer-messages)), settles these. The
+owner's side of it is the checklist [The session at the H2S](../docs/guides/session-at-the-h2s.md);
+this list is what an agent reads from the log folder afterwards, each a calibration run:
+
+- [ ] **The nozzle and the filament sources** (PR-13, PR-14): which of the two believed forms
+      the H2S sends for its nozzle (`nozzle_diameter` and `nozzle_type`, or
+      `device.nozzle.info` with the extruder's `hnow`), the exact value of its diameter, and
+      whether its type names the flow; whether it sends the AMS whole or in parts, its
+      `tray_now` after a start from a slot and from the external spool with the AMS loaded,
+      and which of `tray_exist_bits` and `ams_exist_bits` moves when a spool is taken out;
+      `vt_tray` or `vir_slot`. Each finding corrects a row of
+      [the relay's reading](#the-nozzle-and-the-filament-sources-the-relays-reading).
+- [ ] **That a print starts from the slot the start command names**, and from the external
+      spool when it names none: a `filament_source_not_used` line in the log says it did not.
+- [ ] **That a file can be removed just after its print** (PR-12), and what the printer
+      answers: `file_removed` reports with `outcome` `removed`.
 
 - [ ] One whole print, one print stopped on the screen, and one paused by hand, each read
       from the log folder (`make printer-messages`); make scenarios of them in
@@ -4554,7 +4661,8 @@ that Mac's 127.0.0.1. The front server started with `--host` on the printer's ne
 needs no tunnel, but with the development identity it signs in whoever opens its address,
 so anyone on that network could pair, send and unpair while it runs: that is left to the
 owner, for a network with nobody else on it, and is not recommended. The three ways were
-written as [the walk for the session at the H2S](../docs/guides/session-at-the-h2s.md)
+written as a walk for the session at the H2S, now replaced by
+[the owner's checklist](../docs/guides/session-at-the-h2s.md),
 and tried against the simulated printer (batch printer-h2s-session-walk,
 [its record](../docs/orchestration/printer/records/printer-h2s-session-walk.md)); the
 walk's steps are superseded, since it was written around a command that saved the printer's
