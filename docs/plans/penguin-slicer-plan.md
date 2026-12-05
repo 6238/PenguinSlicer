@@ -340,7 +340,8 @@ As of Fri 2026-12-04:
   the slice container does is built and tested, and what hosting adds is phase 3's. It is
   measured on real parts of the Popcorn Penguins' robot. Its state is in
   [its guide](../../slice/README.md).
-- **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17),
+- **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17,
+  now [the owner's checklist](../guides/session-at-the-h2s.md)),
   connector telemetry and its words included, and tested against the simulated printer and
   fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real connector
   and the simulated printer on one machine, and the wizard in Chromium over them. Phase 5 is
@@ -384,9 +385,16 @@ As of Fri 2026-12-04:
   stop; and a print stopped from PenguinSlicer by any user of the group once its start is
   allowed. Every reading of the printer they rest on is believed: the log held no printer
   message when they were built
-  ([what the H2S sends](../orchestration/printer/h2s-messages.md)). The four after them
-  build the rest, each listed by name in the "To be built" section of
-  [printer delivery's details](../../delivery/README-details.md#to-be-built).
+  ([what the H2S sends](../orchestration/printer/h2s-messages.md)). The twelfth to the
+  fifteenth are built, as one pull request, the last of the plan: a printed file is removed
+  from the printer once its print has ended; the printer's status holds its nozzle and its
+  filament sources, the sliced file says what the plate needs, and a send is refused for
+  another nozzle; the user chooses the filament source on the Send step and the printer
+  connector starts the print from it; and the closing, with the owner's checklist at the
+  H2S, [the session at the H2S](../guides/session-at-the-h2s.md), in place of the written
+  walk. These too are believed of the H2S and joined against the simulated printer only.
+  What to try and what to look at is in
+  [the guide for the owner's review of printer delivery after the first prints](../guides/printer-after-first-prints-review-guide.md).
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where

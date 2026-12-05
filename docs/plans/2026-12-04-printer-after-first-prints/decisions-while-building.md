@@ -1685,3 +1685,75 @@ if the spool comes back, so the choice never moves by itself under a user who ha
 words for where a source is ("External spool", "AMS 1, slot 3", "AMS HT 1") are *proposed*, the
 contract giving places only. The other ways were the reason on every line, Download in the
 nozzle's message as in the others, and a pick that returns with its spool.
+
+**T12.0, T13.0, T14.0 (the join of PR-12 to PR-15): built as believed; one real sliced file
+read.** `/var/tmp/penguin-copy-2026-12-04/log` held no `printer_message` line on Sat
+2026-12-05 (476 files, none), so nothing of a print's end, the nozzle, the sources or a start
+from a slot was seen; every reading stays a table marked believed, in the relay, and the
+simulated printer's scenarios and the details say so. A sliced file the pinned Orca wrote for
+the H2S 0.6 mm printer, kept by the running front server, was opened instead: its
+`Metadata/project_settings.config` lists exactly one filament (so the start's mapping of one
+entry holds) and its `Metadata/slice_info.config` names the nozzle `0.6` with
+`volume_type="High Flow"`, agreeing with the summary's `high_flow`. No serial, access code or
+file name from it was copied. The other way, stopping each pull request at its first task for
+want of the log's cases, would have left the batch unbuilt for a calibration run that changes
+only data.
+
+**The join: both halves list all five abilities.** `remove_files` and `filament_sources` moved
+from `abilities.BUILT_NOT_LISTED` into `RELAYS`, and `BUILT_NOT_LISTED` went; the tests that
+had assumed the bench's connector lacked `filament_sources` now take the joined connector as
+the default and name the one that lacks it. Two tests of the delivery suite that read what the
+stand-in printer held once a print ended (`received`) now read every upload it was sent
+(`uploads`), since an ended print's file is now removed; the connector's story in the
+telemetry fixture ends with the `file_removed` of the file a broken upload may have left. The
+other way, keeping either name unlisted, leaves a connector that can do the thing never asked
+to.
+
+**PR-15: `contracts/examples/to-be-built/` and `check_to_be_built.py` stay, empty of examples.**
+T14.7 says to remove the folder, the script and their rule once nothing is left under "To be
+built". Every example moved, every contract's "To be built" section went, and the folder holds
+only its README with an empty table, which the script passes. The script and the rule stay
+because the next design (the hosting work of phase 3) will fix shapes before it builds them,
+and the script is run by four suites; removing it means editing those suites now and writing it
+again then. The other way is the plan's: remove the folder, the script, its `--self-test` and
+the rule in `contracts/README.md`, and the suites' calls of it.
+
+**PR-15: the joined parts of T12.3, T13.6 and T14.6 are fast tests across the halves, and one
+existing joined test sees a file removed.** The plan names four new tests in
+`together/tests/test_printer.py` and a browser walk that chooses a source. Under the rule "each
+behaviour once, at the lowest level", what they would show is shown in
+`delivery/tests/test_plate_and_files_together.py` on the shop's fake clock with the real
+connector's run loop, the real `PrinterLink` and the real relay: a finished print's file
+removed and never while it prints; the nozzle the connector passes on refusing a plate; a print
+started from the slot named, and from the external spool when none is; a slot emptied before
+the start ending the job with nothing started; a printer that ignores the slot written once to
+the log. The wizard's choice reaching the front server, and the front server's reaching the
+real relay, are each held against the contract's examples on both sides
+(`wizard/tests`, `front/tests/test_real_relay.py`). What only real processes show, the name
+the connector wrote travelling back through the relay to the real printer library's delete
+over the simulated printer's file port, is one more wait and three assertions in the existing
+`test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret`, so the joined
+suite stays eleven tests. The other way, the plan's five joined tests, adds seconds of real
+processes for what the fast tests show.
+
+**PR-15: the contracts' to-be-built text read as built, and the page's four refusals for the
+plate in the send's own table.** The front server's tests read the send's answers from the
+table under `POST /api/printer/deliveries` and every heading of the form `` `GET /api/...` ``
+as a route, so the four refusals joined that table (checked last, in the contract's order) and
+the section for the status asked with `slice` is headed "The printer's status for a plate:
+`GET /api/printer` with `slice`", not as a route of its own. The other way, teaching the tests
+a second table and a query string as a route, changes two parsers for a heading.
+
+**PR-15: the design's own table "What this changes" is not edited.** The design is the record
+the owner approved; T12.4, T13.7 and T14.7 name its rows among the documents. Each row was
+read against the code and the living documents instead, and the result is written in
+[the guide for the owner's review](../../guides/printer-after-first-prints-review-guide.md),
+row by row. The other way, rewriting the rows' "As built" column, would make the design say
+what was built rather than what was asked.
+
+**Left for a later batch.** The calibration run at the H2S (every believed row,
+[the session at the H2S](../../guides/session-at-the-h2s.md)); the nozzle's material, which
+the design lists among what the printer reports of its nozzle and which the relay does not yet
+read or show (nothing decides on it); profiles for a printer with a standard nozzle (the
+design's "Not in this design"); and, if the log shows the H2S ignores the slot, the Send step
+saying which source will be used (decision 96 of the plan, the owner's to ask for).

@@ -564,6 +564,10 @@ class LinkedPrinter:
         return self.inner.delete(remote_name)
 
     def start(self, remote_name, source=None):
+        # A start naming no source reaches the stand-in exactly as before, so a test that
+        # wraps the stand-in's one-argument start keeps working.
+        if source is None:
+            return self.inner.start(remote_name)
         return self.inner.start(remote_name, source)
 
     def stop(self):

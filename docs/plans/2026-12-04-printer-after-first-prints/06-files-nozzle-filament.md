@@ -78,7 +78,7 @@ checks for itself that removing is safe and that the name is one of its own. The
 that names a file stays in one place, the connector, which tells the relay the name. The
 telemetry event is the connector's because only it knows what the printer answered.
 
-- [ ] Tests seen to fail; built; `make -C delivery test`, `test-properties` pass; committed
+- [x] Tests seen to fail; built; `make -C delivery test`, `test-properties` pass; committed
 
 ### T12.3 The simulated printer, and joined (after T12.1, T12.2)
 
@@ -234,7 +234,7 @@ asker's group's, or not done gives `for_plate` null, never a refusal of the stat
 `needs` of three `None`s; each wrong type; the status with `slice` passes the plate; with a
 slice not found it answers as without.
 
-- [ ] Tests seen to fail; built; `make -C front test`, `coverage` pass; committed
+- [x] Tests seen to fail; built; `make -C front test`, `coverage` pass; committed
 
 ### T13.5 The wizard: the nozzle turns Send off (after T13.4)
 
@@ -390,7 +390,7 @@ read may be seconds old. It is kept to one path and one question, and whatever i
 answer it leaves to the printer, so it never stands between the relay's tables and a
 send.
 
-- [ ] Tests seen to fail; built; `make -C delivery test`, `test-upstream` pass; committed
+- [x] Tests seen to fail; built; `make -C delivery test`, `test-upstream` pass; committed
 
 ### T14.3 The front server carries the choice (after T14.1)
 
@@ -399,7 +399,7 @@ of exactly one of the two forms, or absent; an extra key, a boolean `unit` or `s
 `null` are among the anything else that is `400 front.bad_request` before the relay, as
 the contract says), `relay_fake.py`. Tests: `test_printer_send.py` (47), `test_printer_requests.py`.
 
-- [ ] `test_a_malformed_print_from_never_reaches_the_relay`,
+- [x] `test_a_malformed_print_from_never_reaches_the_relay`,
       `test_an_absent_one_reaches_it_as_none`, `test_each_new_refusal_passes_unchanged` seen
       to fail; built; `make -C front test`, `coverage` pass; committed
 
@@ -431,7 +431,7 @@ start names, or `254` when it names none; scenario key `start_from_slot`: `obey`
 `test_simulated_printer.py:144-146` and new ones (the slot emptied between the upload and
 the start).
 
-- [ ] `make -C delivery test-sim` passes; committed
+- [x] `make -C delivery test-sim` passes; committed
 
 ### T14.6 Joined (after all)
 
