@@ -1560,6 +1560,7 @@ class Relay:
             return None
         verdict = self._print_stop_verdict(group_id, connector, stop, self.clock.now())
         if verdict is None:
+            self._withdraw_if_not_stopped(stop)
             return stop
         made = []
 
@@ -1593,7 +1594,17 @@ class Relay:
                                 why=verdict[1], state=stop.get('state'))
             else:
                 self._stop_line(f'print_stop_{verdict[0]}', group_id, connector, stop)
+        self._withdraw_if_not_stopped(written.get('print_stop'))
         return written.get('print_stop')
+
+    def _withdraw_if_not_stopped(self, stop):
+        """A print stop the printer did not obey no longer decides how its print ends: the
+        engine forgets who it was sent for, so that a later failure keeps its fault and a
+        stop at the printer's screen is the printer's (the ordinary rule). Idempotent, and
+        applied wherever the record is read as `not_stopped`, so that every front server
+        process sharing the store forgets it."""
+        if isinstance(stop, dict) and stop.get('state') == 'not_stopped' and stop.get('job'):
+            self.engine.print_stop_withdrawn(stop['job'])
 
     def print_stop_heard(self, printer, body):
         """A sync's word on the print stop, read before its snapshot so that a print stop
@@ -1608,13 +1619,20 @@ class Relay:
             if body.get('state') in ('running', 'paused'):
                 self._stopped_here.discard(printer)
         sent = read_sent_ids(body.get('print_stops_sent'))
-        if not sent:
-            return
         group_id, connector = printer
-        group = self._group(group_id)
+        try:
+            group = self._group(group_id)
+        except StoreUnavailable:
+            if sent:
+                raise                              # as before: the sync's word is not lost
+            return
         with self._lock:
             paired = group.paired
             stop = copy.deepcopy(paired.get('print_stop')) if paired is not None else None
+        # Before this report's end is read: a print stop another process found not obeyed.
+        self._withdraw_if_not_stopped(stop)
+        if not sent:
+            return
         if (not isinstance(stop, dict) or paired.get('connector') != connector
                 or stop.get('id') not in sent
                 or stop.get('state') not in ('asked', 'given', 'lapsed')):
@@ -1806,7 +1824,12 @@ class Relay:
             if paired is None or watching is None or watching['id'] != print_id:
                 return self._nothing_printing(asker, print_id, connector, watching)
             what = f'the print watched as {print_id}'
-            job, watch = watching['job'], print_id
+            # The watch's job only while that delivery job of this group's pairing is going:
+            # a reprint at the screen of a file sent earlier names an ended (or forgotten)
+            # delivery job, and its stop is judged from the printer's state alone.
+            job = watching['job'] if self._going_delivery(asker, group, watching['job']) \
+                else None
+            watch = print_id
         else:
             self.log('delivery_unknown', group=asker.group, user_key=asker.user_key,
                      delivery=print_id[:MAX_ID_CHARS] if isinstance(print_id, str) else None)
@@ -1843,6 +1866,9 @@ class Relay:
             return self._nothing_printing(asker, print_id, connector, None)
         if made:
             for old in replaced:
+                if old.get('job') and old.get('job') != job:
+                    # Its print is no longer the one going: it no longer decides that end.
+                    self.engine.print_stop_withdrawn(old['job'])
                 self._stop_line('print_stop_dropped', asker.group, connector, old,
                                 why='a print stop of another print replaced it',
                                 state=old.get('state'))
@@ -1853,6 +1879,14 @@ class Relay:
                  user_name=asker.user_name, connector=connector, delivery=job,
                  print_stop=made[0]['id'] if made else None, repeat=not made or None)
         return Answer(202, {'printer': self._printer_object(asker, group)})
+
+    def _going_delivery(self, asker, group, job):
+        """Is `job` the asker's group's delivery job, sent under the pairing that holds now,
+        that has not ended (an end the engine holds is written first)?"""
+        if job is None:
+            return False
+        live = self._live(asker.group)
+        return live is not None and live.id == job and bool(self._under_pairing(group, [live]))
 
     def _nothing_printing(self, asker, print_id, connector, watching):
         held = (f'the relay holds watch {watching["id"]}' if watching is not None

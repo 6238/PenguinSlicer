@@ -152,7 +152,7 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
         return NOTHING
     values = {}
     main = printer_report.get('gcode_state')
-    if main is not None and main not in MAIN_STATES:
+    if main is not None and not (isinstance(main, str) and main in MAIN_STATES):
         log('print.gcode_state', main)
         main = None
     stage = number = None
@@ -252,8 +252,9 @@ def fault_from_text(text) -> Optional[Fault]:
 @dataclass
 class Seen:
     """The marks of what has been seen of one print: its stages in the order first read,
-    the first figures read after its start was allowed, and whether its figures are this
-    print's (from then on for the rest of the print)."""
+    the first figures read after its start was allowed (each figure the first time it is
+    read, so that a report holding only one of them leaves the other still to come), and
+    whether its figures are this print's (from then on for the rest of the print)."""
     stages: list = field(default_factory=list)
     figures_first: Optional[dict] = None
     figures_given: bool = False
@@ -261,11 +262,15 @@ class Seen:
     def take(self, reading: Reading, *, steps=True):
         """Mark what this reading shows; `steps` false while the printer does not yet show
         this print, whose stage may be the previous print's."""
-        if self.figures_first is None:
-            if reading.percent is not None or reading.layer is not None:
-                self.figures_first = {'percent': reading.percent, 'layer': reading.layer}
-        elif not self.figures_given and this_prints(self, reading):
+        if self.figures_first is not None and not self.figures_given \
+                and this_prints(self, reading):
             self.figures_given = True
+        if reading.percent is not None or reading.layer is not None:
+            first = dict(self.figures_first or {'percent': None, 'layer': None})
+            for name in ('percent', 'layer'):
+                if first.get(name) is None:
+                    first[name] = getattr(reading, name)
+            self.figures_first = first
         if steps and reading.stage is not None and reading.stage_number not in NOT_A_STEP \
                 and reading.stage_number not in WAITING_STAGES \
                 and reading.stage[0] not in self.stages:
@@ -299,13 +304,16 @@ def this_prints(seen: Seen, reading: Reading) -> bool:
     from the first percent read, or the layer is at least 1, below the layer count and
     differs from the first layer. A previous print leaves its figures on the printer ("0 of
     59" after a finished print, "20 of 59" at 34 percent after one stopped partway), which
-    the spec's words alone would take for this print's."""
+    the spec's words alone would take for this print's. A figure whose first value is not
+    yet read is not compared: not known is not different."""
     first = seen.figures_first or {}
     percent, layer, total = reading.percent, reading.layer, reading.total_layers
-    if percent is not None and percent > 0 and percent != first.get('percent'):
+    first_percent, first_layer = first.get('percent'), first.get('layer')
+    if percent is not None and first_percent is not None and percent > 0 \
+            and percent != first_percent:
         return True
-    return (layer is not None and total is not None and 1 <= layer < total
-            and layer != first.get('layer'))
+    return (layer is not None and total is not None and first_layer is not None
+            and 1 <= layer < total and layer != first_layer)
 
 
 # -- the log -------------------------------------------------------------------------------

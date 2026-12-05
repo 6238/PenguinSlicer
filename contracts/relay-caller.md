@@ -465,7 +465,7 @@ print going on, from a relay before the marks of what was seen of the print),
 | `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract but for a stopped print, which is `cancelled` with `stopped_by` here and `stopped` there; `null` while it has not |
 | `final_report` | object or null | Its final progress report, without `sliced_file_kept`, which is added afresh whenever it is handed out; `null` while it has not ended |
 | `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed, in the order first seen; left out until the first |
-| `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first values read after the start was allowed; left out until then |
+| `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first value of each read after the start was allowed, each taken when it is first read (`null` until then); left out until either is read |
 | `figures_given` | `true` | Present once the figures are this print's, and from then on for the rest of the print; left out before |
 | `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
 

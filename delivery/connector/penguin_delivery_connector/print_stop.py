@@ -89,6 +89,18 @@ class Acted:
         with self._lock:
             return stop_id in self._acted
 
+    def claim(self, stop_id):
+        """Take the print stop for acting on, in one step: False when it was already taken
+        (by this thread or another), else it is recorded as not yet published and True.
+        The loop's sync and the held sync may both be given it at once."""
+        with self._lock:
+            if stop_id in self._acted:
+                return False
+            self._acted[stop_id] = False
+            while len(self._acted) > ACTED_KEPT:
+                self._acted.popitem(last=False)
+            return True
+
     def add(self, stop_id, published):
         with self._lock:
             self._acted[stop_id] = bool(published)

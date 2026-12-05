@@ -1512,9 +1512,11 @@ printer shows `failed` only when its reading is serious (an error of the print, 
 report of level 1 or 2); a send is never refused for it.
 
 **Only this print's figures.** The relay keeps the first percent and layer it reads after the
-start was allowed (`figures_first`, at the first reading that holds either), and gives the
-figures once the percent is above zero and differs from it, or the layer is at least 1, below
-the layer count and differs from it (`this_prints`, one function); from then on for the rest of
+start was allowed (`figures_first`, each at the first reading that holds it, so a report still
+being merged that holds only one leaves the other to come), and gives the figures once the
+percent is above zero and differs from its first value, or the layer is at least 1, below the
+layer count and differs from its first value (`this_prints`, one function; a figure whose first
+value is not yet read is not compared); from then on for the rest of
 the print (`figures_given`). A stage is marked in `printer_stages_seen` once the printer shows
 this print in it, waiting stages and idle aside. The three marks are written to the delivery
 job's record, so a restart loses none; for a print not sent from PenguinSlicer they are in the
@@ -1762,7 +1764,10 @@ press for a print whose print stop is `asked`, `given` or `sent` answers `202` w
 and writes nothing, also from another front server process (the record's conditional write
 reads it again). `watch` is the watch the relay holds for that print when asked, null when
 none (a print stop pressed before the printer shows the print); `job` the delivery job's id,
-or the watch's `job`.
+or the watch's `job` only while that delivery job of the group's current pairing has not
+ended (`_going_delivery`): a reprint at the printer's screen of a file sent earlier names an
+ended or forgotten delivery job, and its print stop names the watch alone (`job` null), judged
+from the printer's state as any print started at the printer.
 
 **Giving and learning.** At each sync of a connector that lists `print_stop`, the sync's
 answer carries `print_stop` `{"id", "watch", "job"}` while it is `asked`, `given` or
@@ -1782,7 +1787,11 @@ request, so a status request between two rounds sees them: `asked` or `given` 60
 `asked_at` (across a restart) becomes `lapsed`; `sent` 30 s after `sent_at`, while the
 print still goes or waits, becomes `not_stopped`. Neither is given again; the page then shows
 `delivery.print_stop_lapsed` or `delivery.printer_did_not_stop` and offers Stop print again,
-which makes a new print stop. When the print ends, however it ends, the print stop is removed
+which makes a new print stop. A print stop that is `not_stopped`, or that a print stop of
+another print replaced, no longer decides how its print ends (`PrinterRelay.print_stop_withdrawn`,
+the reverse of `print_stop_sent`, applied wherever the record is read as `not_stopped`, so every
+front server process and a restarted relay agree): a later failure ends `failed` with its fault,
+and a cancelling code ends stopped at the printer. When the print ends, however it ends, the print stop is removed
 from the record: a print that finished first ends `done`. A print ended after the stop was
 sent leaves the printer reading `free`, its main state `error` or `idle` included, until it
 shows a print again.
@@ -1827,8 +1836,9 @@ gives a print stop only to a connector that listed `print_stop` in its last requ
 - *The rule, in one function,* `print_stop.may_stop(stop, watch, whole, fresh, acted,
   started_by_us)`: not acted on yet; what is known whole and fresh; a watch current; and
   the print stop names that watch, or names none and this process started its delivery job
-  under that watch. Then `stop()` once, the id kept in `Acted` (the last 50) with whether it
-  was published, the telemetry event `print_stop_sent` and the screen line "Stopping the
+  under that watch. Then the id is claimed in `Acted` (`claim`, one step under its lock, since
+  the loop's sync and the held sync may be answered with the same print stop on two threads),
+  `stop()` once, and the id kept (the last 50) with whether it was published, the telemetry event `print_stop_sent` and the screen line "Stopping the
   print, as asked in PenguinSlicer.". Held back, nothing is sent and nothing said to the
   relay but `print_stop_held` (`why`: `not_known`, `no_print`, `another_watch`,
   `not_started_here`), once for each print stop and reason; the relay lapses it at its

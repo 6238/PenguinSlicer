@@ -971,6 +971,8 @@ class RunLoop:
                 self._note('print_stop_held', print_stop=stop['id'], why=why,
                            delivery=stop['job'])
             return
+        if not self.print_stops.claim(stop['id']):
+            return                           # the other thread's answer is acting on it
         try:
             published = self.printer.stop() is True
         except Exception as e:               # a stand-in's stop may raise; the link's never

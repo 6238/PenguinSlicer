@@ -634,7 +634,8 @@ def test_a_done_report_carries_sliced_file_kept_and_is_the_examples_shape(bench)
     marks = {key: record[key] for key in ('printer_stages_seen', 'figures_first',
                                           'figures_given') if key in record}
     assert marks == {'printer_stages_seen': ['printing'],
-                     'figures_first': {'percent': None, 'layer': 0}, 'figures_given': True}
+                     # The layer read first; the percent at the first reading that held it.
+                     'figures_first': {'percent': 38, 'layer': 0}, 'figures_given': True}
     same_shape(record, example('relay-caller/delivery-record-ended.json'))
     assert record['ended'] == 'done' and record['ended_at'] == '2026-11-28T18:49:51Z'
     assert 'sliced_file_kept' not in record['final_report']

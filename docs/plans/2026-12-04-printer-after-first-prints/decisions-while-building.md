@@ -1494,3 +1494,21 @@ are to be made at the printer with the connector running against a copy whose lo
 or its table is corrected, and a scenario is cut from the log with `scenario-from-log` for
 each case, the owner reading its output first. The README-details "Before trusting it at the
 H2S" rows for the stop codes and the stop message carry the same list.
+
+**PR-8 to PR-11 review: a print stop the printer did not obey is withdrawn from the engine,
+not kept until the end.** The review found a `not_stopped` print stop still deciding, hours
+later, that any end but a finish was "stopped by" its user, and only until a restart (which
+restores only a `sent` one). The engine now forgets it (`print_stop_withdrawn`) wherever the
+paired-printer record is read as `not_stopped` (each step, each sync's word, so every front
+server process agrees) and when another print's stop replaces it; the ordinary rule then
+decides. The other way, keeping the user's stop as the cause of any later stop, would credit a
+stop at the screen to the user and drop a real fault. In the same review: a print stop asked
+by watch id keeps the watch's `job` only while that delivery job of the current pairing has
+not ended, so a reprint at the screen of a file sent earlier is stopped like any print begun
+there (the other way, refusing Stop print for such a print, would hide a stop the connector
+can make safely by watch); `figures_first` takes each figure the first time it is read and
+compares only a figure whose first value is known (the other way, waiting for a reading that
+holds both before marking either, would leave a printer that never reports one figure with no
+figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
+and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
+since the loop's sync and the held sync may be answered with the same print stop at once.

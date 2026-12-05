@@ -9,6 +9,7 @@ hold from what the connector itself sees (the spec's three rules kept in the con
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 
 import pytest
@@ -199,6 +200,33 @@ class TestTheRule(PrintStopCase):
         self.sync()
         assert self.relay.bodies[-1]['print_stops_sent'] == []
         assert [line for line in self.logged if 'the stand-in broke' in line]
+
+    def test_two_answers_carrying_one_print_stop_at_once_send_one_stop_message(self):
+        # The held sync's answer and the loop's own sync answer run _post_sync on two threads,
+        # and the relay gives each the same print stop: the claim must be one step.
+        self.sync(running(OURS))
+        stop = {'id': STOP_ID, 'watch': self.watch().id, 'job': JOB_ID}
+        answer = {'print_stop': stop, 'print_stop_dropped': False}
+        entered, release = threading.Event(), threading.Event()
+        plain_stop = self.printer.stop
+
+        def blocking_stop():
+            entered.set()
+            assert release.wait(5)
+            return plain_stop()
+
+        self.printer.stop = blocking_stop
+        first = threading.Thread(target=self.loop._on_print_stop, args=(answer,))
+        first.start()
+        assert entered.wait(5)
+        # The first is inside the publish; the second answer is handled meanwhile.
+        self.loop._on_print_stop(answer)
+        release.set()
+        first.join(5)
+        assert not first.is_alive()
+        assert self.printer.stops == 1
+        assert len([line for line in self.logged if 'print_stop_sent' in line]) == 1
+        assert self.loop.print_stops.sent_ids() == [STOP_ID]
 
     def test_a_print_stop_of_another_shape_is_dropped(self):
         self.sync(running(OURS))

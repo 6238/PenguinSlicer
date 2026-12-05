@@ -807,6 +807,17 @@ class PrinterRelay:
             delivery.print_stop_by = dict(stopped_by)
             return True
 
+    def print_stop_withdrawn(self, job_id):
+        """The reverse of `print_stop_sent`: the print stop sent for this delivery job did not
+        stop the print (the printer went on) or was replaced, so its end is again decided by
+        the ordinary rule. Returns whether the job is held."""
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None or delivery.final:
+                return False
+            delivery.print_stop_by = None
+            return True
+
     def peek_start(self, code, job_id, instance):
         """What `grant_start` would answer now, changing nothing: 'start' (and whether it
         would be the first yes), 'cancelled', 'refused', 'unknown' or 'no_instance'.

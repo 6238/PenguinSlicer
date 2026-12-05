@@ -328,6 +328,82 @@ def test_a_print_started_at_the_printer_is_stopped_and_the_printer_reads_free(be
     assert bench.log.events('print_stop_dropped')[-1]['why'] == 'the print ended'
 
 
+@pytest.mark.parametrize('kept', [True, False])
+def test_a_reprint_at_the_screen_of_a_sent_file_is_stopped_by_its_watch_alone(bench, kept):
+    # The file PenguinSlicer sent earlier, started again at the printer's screen: its name
+    # still carries the ended delivery job's id, which the connector's watch names.
+    job = printing(bench)
+    sync(bench, ended(job, 'finished'))
+    assert bench.record(job)['ended'] == 'done'
+    sync(bench, IDLE)
+    if not kept:                                  # the ended job's record is gone after a day
+        bench.clock.advance(bench.relay.settings.record_keep_s + 1)
+        bench.relay.tick()
+    again = running(file_of(job))
+    sync(bench, again, watch=W2, job=job)
+    shown = current(bench, SAM)
+    assert (shown['from_penguinslicer'], shown['print'], shown['stop_offered']) == (
+        False, W2, True)
+    assert bench.relay.stop_print(SAM, W2).status == 202
+    stop = stop_record(bench)
+    assert (stop['print'], stop['watch'], stop['job']) == (W2, W2, None)
+    assert sync(bench, again, watch=W2, job=job)['print_stop'] == {
+        'id': stop['id'], 'watch': W2, 'job': None}
+    sync(bench, again, watch=W2, job=job, sent=[stop['id']])
+    assert stop_record(bench)['state'] == 'sent'
+    sync(bench, dict(again, state='error'), sent=[stop['id']])
+    assert 'print_stop' not in bench.paired_record()
+    assert bench.log.events('print_stop_dropped')[-1]['why'] == 'the print ended'
+    if kept:
+        assert 'stopped_by' not in bench.record(job)
+        assert bench.record(job)['ended'] == 'done'
+
+
+def _not_stopped(bench, job):
+    """A print stop of the job sent to the printer, which goes on printing past the thirty
+    seconds; then an hour of the print going on."""
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    going(bench, job, sent=[stop_id])
+    bench.clock.advance(30)
+    going(bench, job, sent=[stop_id])
+    assert stop_record(bench)['state'] == 'not_stopped'
+    bench.clock.advance(3600)
+    going(bench, job)
+
+
+@pytest.mark.parametrize('restart', [False, True])
+def test_a_print_the_printer_did_not_stop_that_later_fails_ends_failed_with_its_fault(
+        bench, restart):
+    job = printing(bench)
+    _not_stopped(bench, job)
+    if restart:
+        bench = bench.restarted()
+    sync(bench, dict(ended(job), error='PRINT_ERROR_0300800A'))
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert final['state'] == 'failed'
+    assert 'stopped_by' not in final
+    assert final['printer_fault']['code'] == '0300-800A'
+    assert final['error']['code'] == 'delivery.print_failed'
+    last = bench.relay.printer(ALEX).body['printer']['last_print']
+    assert (last['ended'], last['stopped_by']) == ('failed', None)
+    assert last['printer_fault']['code'] == '0300-800A'
+
+
+@pytest.mark.parametrize('restart', [False, True])
+def test_a_print_the_printer_did_not_stop_that_is_stopped_at_its_screen_is_stopped_by_the_printer(
+        bench, restart):
+    job = printing(bench)
+    _not_stopped(bench, job)
+    if restart:
+        bench = bench.restarted()
+    sync(bench, dict(ended(job), error='PRINT_ERROR_0300400C'))
+    final = bench.relay.delivery(ALEX, job).body['progress']
+    assert (final['state'], final['stopped_by']) == ('cancelled', {'kind': 'printer'})
+    assert bench.record(job)['stopped_by'] == {'kind': 'printer'}
+
+
 def test_two_users_pressing_at_once_make_one_print_stop(bench):
     job = printing(bench)
     # A second front server process on the same store, which has heard the connector and

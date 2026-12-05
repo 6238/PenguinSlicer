@@ -145,6 +145,11 @@ def test_a_printers_report_that_is_not_an_object_reads_as_nothing_known(lines):
     ('mc_remaining_time', None), ('stg_cur', '2'), ('stg_cur', True),
     ('print_error', '05008061'), ('print_error', 2 ** 40), ('gcode_state', 'WARMING'),
     ('gcode_state', 7), ('subtask_name', 12),
+    # A list or an object for every key read: an unhashable value must not reach a lookup.
+    *[(key, value) for key in ('gcode_state', 'stg_cur', 'mc_percent', 'layer_num',
+                               'total_layer_num', 'mc_remaining_time', 'print_error',
+                               'subtask_name', 'hms')
+      for value in ([], {}, ['RUNNING'], {'a': 1})],
 ])
 def test_every_value_outside_its_type_reads_as_not_known(lines, key, value):
     reading = read({key: value}, lines)
@@ -220,6 +225,21 @@ def test_a_reading_with_no_figure_sets_no_first_figures():
     assert seen.figures_first is None
     seen.take(figures(34, 20, 59))
     assert seen.figures_first == {'percent': 34, 'layer': 20} and not seen.figures_given
+
+
+@pytest.mark.parametrize('first', [figures(None, 20, 59), figures(34, None, None)])
+def test_a_first_reading_with_one_figure_does_not_give_the_previous_prints_other(first):
+    # A report still being merged after a reconnection holds one figure; the next reading,
+    # still the previous print's (stopped at 34 percent, layer 20 of 59), holds both.
+    seen = pr.Seen()
+    seen.take(first)
+    seen.take(figures(34, 20, 59))
+    assert not seen.figures_given
+    assert seen.figures_first == {'percent': 34, 'layer': 20}
+    seen.take(figures(34, 20, 59))
+    assert not seen.figures_given
+    seen.take(figures(35, 20, 59))
+    assert seen.figures_given
 
 
 def test_a_stage_is_marked_once_in_the_order_first_read_and_no_wait_or_idle():

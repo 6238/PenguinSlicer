@@ -707,7 +707,10 @@ printer did not answer), the page says the print could not be stopped from here 
 it at the printer's screen. If the printer is still printing thirty seconds after it was
 told, the page says the printer did not stop. Either way the user may ask again. A print
 that ends after the printer was told ends as stopped by the user who asked, and the printer
-then reads free; a print that finishes first ends as finished, and the request is dropped.
+then reads free; once the printer has been found not to stop, the request no longer counts,
+so a print that fails later ends as failed with the printer's fault, and one stopped at the
+printer's screen ends as stopped at the printer. A print begun again at the printer's screen
+from a file PenguinSlicer sent earlier is stopped like any print begun there; a print that finishes first ends as finished, and the request is dropped.
 Each step is a line in the log with the user. Whether the H2S ends a stopped print in its
 failed state or simply goes idle is not yet seen; both end the print as stopped. The
 connector tells the printer only when it is watching the very print the stop was asked
