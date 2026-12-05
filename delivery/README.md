@@ -1797,12 +1797,18 @@ scenario says whether it is invented or cut from the log, and one cut from the l
 of the printer's whole messages, those before a start and those after it, each with the
 seconds since the message before it, so that it can be played step by step in a test or,
 by hand, at the pace the printer sent it. A command cuts such a scenario from a stretch of
-one connector's messages in the server's log folder: it replaces the printer's serial
-number, each unit's and spool's own number, the print's name and every network address,
-refuses to write anything when the printer's access code is anywhere in the stretch, and
-prints every value it replaced and every text it left as it was, which the owner reads
-before the scenario is kept. What it replaces is a table believed from the messages seen so
-far, corrected when the H2S shows otherwise.
+one connector's messages in the server's log folder. It replaces, by their place in the
+message, what identifies the printer or a print: the printer's serial number, wherever it
+stands, found where the printer gives it, each unit's and spool's own number, the print's
+name and ids, and every network address and Wi-Fi name. It prints what it replaced and
+every text it left as it was, which the owner reads before the scenario is kept. What it
+replaces is a table believed from the messages seen so far, corrected when the H2S shows
+otherwise. It needs no access code and looks for none: the access code is the password the
+connector presents, the printer does not send it back, and the connector, which alone holds
+it, replaces it in every message before passing it on (in the 9,621 messages the H2S sent
+on its first day of real prints it found the code in none). The command says when a
+message carries the connector's mark, so that the owner can look at where the printer put
+it.
 
 **What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a

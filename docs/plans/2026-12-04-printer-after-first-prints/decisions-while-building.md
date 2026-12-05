@@ -1902,3 +1902,24 @@ Bambu Studio and ha-bambulab (36 to 77 and 82, believed), 255 read as no stage, 
 `tray_exist_bits` from bit 16; and a printer paired by its address named by its model from
 the serial number's first three characters. The research behind it is
 [the research of Sat 2026-12-05](../../research/2026-12-05-bambu-printer-messages.md).
+
+**Sat 2026-12-05: nothing outside the connector needs the access code.** `scenario-from-log`
+refused to run without the printer's access code, because it searched every message for the
+code before writing a scenario, and `printer-messages-secret` failed when the code was in
+any message. The owner: "Why would the access code need to be found by a general search?
+You should pretty much know where the access code potentially could be without knowing the
+actual access code… I feel like this expectation of knowing the access code is flawed." The
+evidence agrees: the access code is the password the connector presents, and the printer
+does not send it back; the connector, which holds it, replaces it in every message before
+passing it on (the connector's `printer_messages.py`, `ACCESS_CODE_MARK`,
+`access_code_found`), and in the
+9,621 real messages from the H2S on Sat 2026-12-05 it found the code in none. A guard that
+needs the secret to prove the secret absent pushes the secret into places it would never
+otherwise go. So `printer-messages-secret` is gone, and `scenario-from-log` takes no access
+code and no settings folder: it protects a scenario by structure, replacing by their place
+in the message what identifies a printer or a print, and says which messages carry the
+connector's flag or mark. The same day's log showed the printer's own serial at
+`print.upgrade_state.sn` in every status, so the serial is now found there and on the `ota`
+module of `info.module[]` (`SERIAL=` still adds one); print ids (`task_id` and its kin), a
+print's name in a `file`, `gcode_file` or `url`, the host of any URL and a Wi-Fi name joined
+the tables. The connector's own replacement is unchanged.

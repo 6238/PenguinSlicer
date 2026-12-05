@@ -71,10 +71,10 @@ AMS.
       The card was wrong in two ways, both put right since: it showed Printing through six
       minutes of preparation, and "not known yet" for the layer and the time while the
       printer was sending them.
-- [ ] Ask an agent to summarise the printer messages in the log folder and to search them
-      for the printer's access code. The access code must be in none of them. Read the
-      bytes for each hour, idle and printing: at the idle rate, a day must stay well under
-      1 GB before the connector is left running overnight.
+- [ ] Ask an agent to summarise the printer messages in the log folder. Read the bytes for
+      each hour, idle and printing: at the idle rate, a day must stay well under 1 GB
+      before the connector is left running overnight. Nobody needs the access code for
+      this: the connector replaces it in every message before passing it on.
 - [ ] A print that waits because the plate is not in place (a print that waited with a part
       left on the plate was seen; the plate missing is not).
 - [ ] A stop at the printer's screen of a print that is going (one that was waiting was

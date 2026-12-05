@@ -530,9 +530,9 @@ sentence of the spec as written, and say why.
     report comes within a second of each connection, which on a first run is before the
     pairing, and the log must hold it. What was held is sent once the connector is paired
     and told yes.
-86. **The search for the access code reads the code from the environment** (the variable
-    `PENGUIN_PRINTER_ACCESS_CODE`), or else from the connector's own settings file by the
-    path of its folder. No file is made to hold the code.
+86. **Nothing outside the connector takes the access code.** The connector, which alone
+    holds it, replaces it in every printer message and marks the message; a reader of the
+    log reports the mark and never searches for the code. No file is made to hold the code.
 87. **The connector's requests follow no redirect.** A redirect is a failure of its own,
     with a line that says the server redirected. The token and a download's secret go
     only to the address the connector was given.
@@ -608,7 +608,7 @@ and each of those pull requests gets a security review of its diff beside the or
 
 | Risk | What answers it |
 |---|---|
-| The access code inside a printer message reaches the log | The connector replaces and marks it, in an object and in the raw bytes of any other payload (T3.7); the front server withholds a key named `access_code` inside the object (T3.10); the secret guard reads every printer message in every test; `make -C delivery printer-messages-secret` on the real log decodes base64 and reads keys and numbers; the owner's first read |
+| The access code inside a printer message reaches the log | The connector replaces and marks it, in an object and in the raw bytes of any other payload (T3.7); the front server withholds a key named `access_code` inside the object (T3.10); the secret guard reads every printer message in every test; nothing outside the connector takes the code (`scenario-from-log` reports the connector's flag and mark; in 9,621 real messages on Sat 2026-12-05 the connector found the code in none); the owner's first read |
 | Cleaning alters a message (a fault code looks like a pairing code; a printer's field is named `download`) | T3.4: `test_a_printer_message_is_not_cleaned`; T3.10: `test_a_key_named_download_inside_a_printer_message_is_kept_as_sent` (decision 16) |
 | A printer message is lost or kept twice when a request fails, is refused or is limited | Its own `seq` and acknowledgement (decisions 81, 82); T3.4 and T3.7's tests of a failed request, a limited one and a lost answer |
 | The printer's whole report, sent within a second of the connection, is dropped because the connector was not yet told to send | Held until told (decision 85); T3.7; T3.14's first kept message holds `print.gcode_state` |
@@ -768,7 +768,7 @@ anything of the real H2S.
 | `make -C delivery test-upstream` | The printer library's pins, and `test-sim` | Yes |
 | `make -C delivery test-together` | Both halves on real threads and a fake clock | Yes |
 | `make -C delivery test-uv` | `connector.py` with the real `uv` and a toy wheel, loopback only | **Added by T4.9** |
-| `make -C delivery printer-messages`, `printer-messages-secret` | Reading a log folder's printer messages; searching them for the access code | **Added by T3.13** |
+| `make -C delivery printer-messages` | Reading a log folder's printer messages | **Added by T3.13** |
 | `make -C delivery scenario-from-log` | A stretch of the log as a scenario | **Added by T7.2** |
 | `make -C delivery fault-tables` | Taking Orca's tables | **Added by T8.1** |
 | `make -C front test`, `make -C front coverage` | The front server's fast suite; 100% of branches | Yes |
@@ -868,10 +868,8 @@ that the log holds it before the pull request that reads it is begun. The pull r
 in brackets stops at its first task if the log lacks its case.
 - [ ] Start the connector of this pull request; pair it.
 - [ ] Send one print in the ordinary way, after a finished print [PR-9].
-- [ ] Have an agent run `make -C delivery printer-messages LOG=<the log folder>` and
-      `printer-messages-secret`; read the summary. The access code must be in no message;
-      for each message marked as having held it, the key path says whether it was the
-      code or a coincidence.
+- [ ] Have an agent run `make -C delivery printer-messages LOG=<the log folder>`; read the
+      summary.
 - [ ] Read the summary's bytes for each hour, idle and printing, before the connector is
       left running overnight: at the idle rate, a day must stay well under 1 GB.
 - [ ] A print that waits because the plate is not in place [PR-9].

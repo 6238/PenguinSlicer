@@ -1,5 +1,5 @@
 """The tool that reads the printer messages in a log folder (`make printer-messages` and
-`make printer-messages-secret`), on a small log folder each test writes."""
+`make scenario-from-log`), on a small log folder each test writes."""
 import base64
 import importlib.util
 import io
@@ -12,7 +12,6 @@ spec = importlib.util.spec_from_file_location('printer_messages', SCRIPT)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
-CODE = '40917253'
 CONNECTOR = 'd3f8a61c09b27e450'
 
 
@@ -42,9 +41,9 @@ def write_log(root, name, lines):
     return path
 
 
-def run(argv, environ=None):
+def run(argv):
     out, err = io.StringIO(), io.StringIO()
-    code = tool.main(argv, environ=environ or {}, out=out, err=err)
+    code = tool.main(argv, out=out, err=err)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -120,71 +119,6 @@ def test_the_summary_gives_each_hours_bytes_idle_and_printing_apart_and_the_peak
     assert code == 2 and 'yesterday' in err
 
 
-def test_the_secret_search_fails_naming_the_file_and_line_and_never_prints_the_code(tmp_path):
-    path = write_log(str(tmp_path), '2026/11/28/181200-0a1b2c3d.jsonl', [
-        entry(1, '2026-11-28T18:12:41.204Z', {'print': {'gcode_state': 'IDLE'}}),
-        json.dumps({'time': 't', 'component': 'connector', 'event': 'other', 'note': CODE}),
-        entry(2, '2026-11-28T18:12:42.204Z', {'print': {'note': f'code {CODE} here'}}),
-    ])
-    code, out, err = run(['secret', str(tmp_path)],
-                         environ={'PENGUIN_PRINTER_ACCESS_CODE': CODE})
-    assert code == 1
-    assert f'{path}:3' in out + err
-    assert f'{path}:2' not in out + err
-    assert CODE not in out + err
-    clean = tmp_path / 'clean'
-    write_log(str(clean), '2026/11/28/181200-0a1b2c3d.jsonl', [
-        entry(1, '2026-11-28T18:12:41.204Z', {'print': {'gcode_state': 'IDLE'}})])
-    code, out, err = run(['secret', str(clean)], environ={'PENGUIN_PRINTER_ACCESS_CODE': CODE})
-    assert code == 0 and CODE not in out + err
-
-
-def test_the_secret_search_finds_the_code_inside_a_base64_payload_in_a_key_and_as_a_number(
-        tmp_path):
-    path = write_log(str(tmp_path), '2026/11/28/181200-0a1b2c3d.jsonl', [
-        entry(1, '2026-11-28T18:12:41.204Z', raw=b'\x00\xffpass=' + CODE.encode() + b'\x01'),
-        entry(2, '2026-11-28T18:12:42.204Z', {'print': {CODE: 'x'}}),
-        entry(3, '2026-11-28T18:12:43.204Z', {'print': {'n': int(CODE)}}),
-        entry(4, '2026-11-28T18:12:44.204Z', {'print': {'gcode_state': 'IDLE'}}),
-    ])
-    code, out, err = run(['secret', str(tmp_path)],
-                         environ={'PENGUIN_PRINTER_ACCESS_CODE': CODE})
-    assert code == 1
-    for number in (1, 2, 3):
-        assert f'{path}:{number}:' in out + err
-    assert f'{path}:4:' not in out + err
-    assert CODE not in out + err
-
-
-def test_it_lists_the_key_path_of_each_message_marked_access_code_found(tmp_path):
-    path = write_log(str(tmp_path), '2026/11/28/181200-0a1b2c3d.jsonl', [
-        entry(1, '2026-11-28T18:12:41.204Z',
-              {'print': {'net': {'info': [{'pw': 'x [access code] y'}]}, 'k': '[access code]'}},
-              found=True),
-        entry(2, '2026-11-28T18:12:42.204Z', {'print': {'gcode_state': 'IDLE'}}),
-    ])
-    settings = tmp_path / 'settings'
-    settings.mkdir()
-    (settings / 'config.toml').write_text(f'access_code = "{CODE}"\n', encoding='utf-8')
-    code, out, err = run(['secret', str(tmp_path), '--settings', str(settings)])
-    assert code == 0, err
-    assert '1 printer message carries access_code_found' in out
-    assert f'{path}:1' in out
-    assert 'print.k' in out and 'print.net.info[].pw' in out
-
-
-def test_with_no_variable_and_no_settings_it_stops_naming_the_variable(tmp_path):
-    write_log(str(tmp_path), '2026/11/28/181200-0a1b2c3d.jsonl', [
-        entry(1, '2026-11-28T18:12:41.204Z', {'print': {}})])
-    code, out, err = run(['secret', str(tmp_path)])
-    assert code == 2 and 'PENGUIN_PRINTER_ACCESS_CODE' in err
-    empty = tmp_path / 'settings'
-    empty.mkdir()
-    code, out, err = run(['secret', str(tmp_path), '--settings', str(empty)],
-                         environ={'PENGUIN_PRINTER_ACCESS_CODE': ''})
-    assert code == 2 and 'PENGUIN_PRINTER_ACCESS_CODE' in err and 'config.toml' in err
-
-
 def test_lines_that_are_not_printer_messages_are_passed_over(tmp_path):
     write_log(str(tmp_path), '2026/11/28/181200-0a1b2c3d.jsonl', [
         '',
@@ -212,7 +146,6 @@ TAG = 'A1B2C3D4E5F60718'
 TRAY = '8F2D1E0C4B3A29180716253443526170'
 NAME = 'bracket_v2'
 OLD = 'last_weeks_gear'
-ENV = {'PENGUIN_PRINTER_ACCESS_CODE': CODE}
 
 
 def start_sent(at, *, connector=CONNECTOR):
@@ -242,6 +175,8 @@ def stretch(tmp_path, *, with_start=True):
             ams={'ams': [{'tray': [{'tag_uid': TAG, 'tray_uuid': TRAY, 'tray_type': 'PLA'},
                                    {'tag_uid': '0000000000000000', 'tray_type': 'PETG'}]}]},
             net={'info': [{'ip': 671131840, 'mask': 16777215}]},
+            upgrade_state={'sn': SERIAL, 'status': 'IDLE'},
+            device={'nozzle': {'info': [{'sn': 'N/A', 'type': 'HH01'}]}},
             ipcam={'rtsp_url': 'rtsps://192.168.1.40/streaming/live/1'},
             note='a {brace} and a dev ' + SERIAL)),
         entry(3, '2026-11-28T18:10:01.500Z', a_print(gcode_state='FINISH',
@@ -264,11 +199,11 @@ def stretch(tmp_path, *, with_start=True):
     return str(tmp_path / 'log')
 
 
-def cut(tmp_path, log, *extra, environ=ENV):
+def cut(tmp_path, log, *extra):
     out = str(tmp_path / 'cut.json')
     result = run(['scenario', log, '--connector', CONNECTOR,
                   '--from', '2026-11-28T18:05:00Z', '--to', '2026-11-28T18:30:00Z',
-                  '--out', out, '--serial', SERIAL, *extra], environ=environ)
+                  '--out', out, *extra])
     return result, out
 
 
@@ -277,9 +212,9 @@ def read(out):
         return fh.read()
 
 
-def test_the_serial_is_nowhere_in_the_scenario_and_each_unit_and_spool_gets_a_made_up_one(
+def test_the_serial_found_by_its_place_is_nowhere_and_each_unit_and_spool_gets_a_made_up_one(
         tmp_path):
-    (code, printed, err), out = cut(tmp_path, stretch(tmp_path))
+    (code, printed, err), out = cut(tmp_path, stretch(tmp_path))   # no serial given
     assert code == 0, err
     text = read(out)
     for real in (SERIAL, UNIT, TAG, TRAY):
@@ -289,20 +224,62 @@ def test_the_serial_is_nowhere_in_the_scenario_and_each_unit_and_spool_gets_a_ma
     info = scenario['messages_before_start'][0]['message']['info']['module']
     assert info[0]['sn'] == '{serial}'
     assert info[1]['sn'] not in ('{serial}', UNIT) and info[1]['sn']
-    trays = scenario['messages_before_start'][1]['message']['print']['ams']['ams'][0]['tray']
+    status = scenario['messages_before_start'][1]['message']['print']
+    assert status['upgrade_state']['sn'] == '{serial}'
+    assert status['device']['nozzle']['info'][0]['sn'] == 'N/A'    # no serial: left
+    trays = status['ams']['ams'][0]['tray']
     assert trays[0]['tag_uid'] not in (TAG, '') and trays[0]['tray_uuid'] not in (TRAY, '')
     assert trays[1]['tag_uid'] == '0000000000000000'           # no tag: left as it was
-    assert scenario['messages_before_start'][1]['message']['print']['note'] == \
-        'a {{brace}} and a dev {serial}'
-    # The owner reads, first, what was replaced and what was left as it was.
-    replaced = printed.split('replaced:')[1].split('left as it was:')[0]
+    assert status['note'] == 'a {{brace}} and a dev {serial}'
+    # The owner reads what was replaced and what was left as it was.
+    assert 'the printer\'s serial: 1 value at its places' in printed
+    replaced = printed.split('replaced (')[1].split('left as it was')[0]
     for path in ('info.module[].sn', 'print.ams.ams[].tray[].tag_uid',
                  'print.ams.ams[].tray[].tray_uuid', 'print.subtask_name', 'print.note',
-                 'print.net.info[].ip', 'print.ipcam.rtsp_url'):
-        assert path in replaced
-    left = printed.split('left as it was:')[1]
-    assert 'print.ams.ams[].tray[].tray_type: "PLA"' in left
-    assert 'info.module[].sw_ver: "01.02.00.00"' in left
+                 'print.net.info[].ip', 'print.ipcam.rtsp_url', 'print.upgrade_state.sn'):
+        assert f'  {path}: ' in replaced
+    left = printed.split('left as it was')[1]
+    assert '  print.ams.ams[].tray[].tray_type: 2, 2 distinct\n    "PETG" x1\n    "PLA" x1\n' \
+        in left
+    assert '  info.module[].sw_ver: 2, 2 distinct\n' in left and '"01.02.00.00" x1' in left
+
+
+def test_print_ids_file_names_urls_and_a_wifi_name_are_replaced_by_their_place(tmp_path):
+    log = str(tmp_path / 'log')
+    write_log(log, '2026/11/28/180000-0a1b2c3d.jsonl', [
+        entry(1, '2026-11-28T18:10:00.000Z', a_print(
+            gcode_state='IDLE', task_id='4809', subtask_id='0', job_id='', project_id=0,
+            upload={'oss_url': 'https://bucket.example.com/a/b.3mf?token=s3cr3t'},
+            wifi={'ssid': 'Home Network'}, gcode_file='/sdcard/old_bracket.3mf')),
+        start_sent('2026-11-28T18:10:01.000Z'),
+        entry(2, '2026-11-28T18:10:02.000Z', {'print': {
+            'command': 'project_file', 'file': f'{NAME}.gcode.3mf', 'task_id': 4008,
+            'url': f'ftp:///{NAME}.gcode.3mf', 'param': 'Metadata/plate_1.gcode'}}),
+        entry(3, '2026-11-28T18:10:03.000Z', a_print(
+            subtask_name=NAME, gcode_file='/data/Metadata/plate_1.gcode', task_id='4809')),
+    ])
+    (code, printed, err), out = cut(tmp_path, log)
+    assert code == 0, err
+    text = read(out)
+    for real in ('4809', '4008', 'bucket.example.com', 's3cr3t', 'Home Network', NAME,
+                 'old_bracket'):
+        assert real not in text and real not in printed
+    scenario = json.loads(text)
+    idle = scenario['messages_before_start'][0]['message']['print']
+    started, status = (m['message']['print'] for m in scenario['messages_after_start'])
+    assert idle['task_id'] == status['task_id'] == '0001'      # the same id, the same made one
+    assert (idle['subtask_id'], idle['job_id'], idle['project_id']) == ('0', '', 0)
+    assert started['task_id'] == 2 and isinstance(started['task_id'], int)
+    assert idle['upload']['oss_url'] == 'https://192.0.2.1/a/b.3mf'
+    assert idle['wifi']['ssid'] == 'Wi-Fi'
+    assert idle['gcode_file'] == '/sdcard/{other}.3mf'
+    # The uploaded file's name is learnt from the start's `file`, before any subtask_name.
+    assert (started['file'], started['url']) == ('{file}', 'ftp:///{file}')
+    assert started['param'] == 'Metadata/plate_1.gcode'
+    assert status['subtask_name'] == '{subtask}'
+    assert status['gcode_file'] == '/data/Metadata/plate_1.gcode'
+    assert 'print names: the uploaded one found, 1 other' in printed
+    assert 'the printer\'s serial: at none of its places' in printed
 
 
 def test_the_split_is_at_the_connectors_start_sent_report(tmp_path):
@@ -342,30 +319,21 @@ def test_two_starts_in_the_stretch_stop_it(tmp_path):
     assert code == 2 and 'start_sent' in err and not os.path.exists(out)
 
 
-def test_the_access_code_anywhere_fails_it_naming_the_field_and_never_the_code(tmp_path):
+def test_a_message_with_the_connectors_access_code_flag_or_mark_is_named_not_refused(tmp_path):
+    (code, printed, err), _ = cut(tmp_path, stretch(tmp_path))
+    assert code == 0, err
+    assert 'access code: no printer message carries' in printed
     log = stretch(tmp_path)
     marked = write_log(log, '2026/11/28/181100-0a1b2c3e.jsonl', [
         entry(8, '2026-11-28T18:11:00.000Z', a_print(net={'pw': '[access code]'}), found=True),
-        entry(9, '2026-11-28T18:11:01.000Z', a_print(wifi={'pass': f'x{CODE}y'})),
-        entry(10, '2026-11-28T18:11:02.000Z', raw=b'\x00pass=' + CODE.encode())])
+        entry(9, '2026-11-28T18:11:01.000Z', a_print(wifi={'pass': 'x[access code]y'})),
+        entry(10, '2026-11-28T18:11:02.000Z', a_print(gcode_state='IDLE'), found=True)])
     (code, printed, err), out = cut(tmp_path, log)
-    assert code == 1 and not os.path.exists(out)
-    assert CODE not in printed + err
-    assert f'{marked}:2' in printed + err and 'message.print.wifi.pass' in printed + err
-    assert f'{marked}:3' in printed + err and 'raw_base64' in printed + err
-    # Each message marked access_code_found comes first of all, with its key path.
-    assert printed.startswith('1 printer message carries access_code_found')
-    assert f'{marked}:1: print.net.pw' in printed
-    # In the settings file instead of the environment, the same.
-    settings = tmp_path / 'settings'
-    settings.mkdir()
-    (settings / 'config.toml').write_text(
-        f'access_code = "{CODE}"\nprinter_serial = "{SERIAL}"\n', encoding='utf-8')
-    out2 = str(tmp_path / 'cut2.json')
-    code, printed, err = run(['scenario', log, '--connector', CONNECTOR,
-                              '--from', '2026-11-28T18:05:00Z', '--to', '2026-11-28T18:30:00Z',
-                              '--out', out2, '--settings', str(settings)])
-    assert code == 1 and not os.path.exists(out2) and CODE not in printed + err
+    assert code == 0 and os.path.exists(out), err
+    assert 'access code: 3 printer messages carry' in printed
+    assert f'{marked}:1: print.net.pw\n' in printed
+    assert f'{marked}:2: print.wifi.pass\n' in printed
+    assert f'{marked}:3: flag only' in printed
 
 
 def test_an_address_is_replaced(tmp_path):
@@ -416,23 +384,31 @@ def test_the_scenario_command_stops_on_what_it_cannot_do(tmp_path):
     out = str(tmp_path / 'cut.json')
     base = ['scenario', log, '--connector', CONNECTOR, '--out', out]
     times = ['--from', '2026-11-28T18:05:00Z', '--to', '2026-11-28T18:30:00Z']
-    code, _, err = run(base + ['--from', 'soon', '--to', '2026-11-28T18:30:00Z',
-                               '--serial', SERIAL], environ=ENV)
+    code, _, err = run(base + ['--from', 'soon', '--to', '2026-11-28T18:30:00Z'])
     assert code == 2 and 'soon' in err
-    code, _, err = run(base + times, environ=ENV)                  # no serial known
-    assert code == 2 and 'SERIAL=' in err and 'SETTINGS=' in err
-    code, _, err = run(base + times + ['--serial', SERIAL])        # no access code
-    assert code == 2 and 'PENGUIN_PRINTER_ACCESS_CODE' in err
-    code, _, err = run(base + ['--from', '2026-11-28T20:00:00Z', '--to', '2026-11-28T21:00:00Z',
-                               '--serial', SERIAL], environ=ENV)
+    code, _, err = run(base + ['--from', '2026-11-28T20:00:00Z', '--to', '2026-11-28T21:00:00Z'])
     assert code == 2 and 'no printer messages' in err and CONNECTOR in err
     assert not os.path.exists(out)
     nowhere = str(tmp_path / 'missing' / 'cut.json')
-    code, _, err = run(['scenario', log, '--connector', CONNECTOR, '--out', nowhere,
-                        '--serial', SERIAL] + times, environ=ENV)
+    code, _, err = run(['scenario', log, '--connector', CONNECTOR, '--out', nowhere] + times)
     assert code == 2 and nowhere in err
     code, _, err = run(['scenario', str(tmp_path / 'no-log'), '--connector', CONNECTOR,
-                        '--out', out, '--serial', SERIAL] + times, environ=ENV)
+                        '--out', out] + times)
     assert code == 2 and 'no-log' in err
-    code, _, err = run(base + times + ['--serial', SERIAL], environ=ENV)
+    code, _, err = run(base + times)
     assert code == 0, err
+
+
+def test_a_serial_given_is_replaced_too_and_one_left_as_a_key_stops_it(tmp_path):
+    log = str(tmp_path / 'log')
+    write_log(log, '2026/11/28/180000-0a1b2c3d.jsonl', [
+        entry(1, '2026-11-28T18:10:00.000Z', a_print(note=f'dev {SERIAL}'))])
+    (code, printed, err), out = cut(tmp_path, log, '--serial', SERIAL)
+    assert code == 0, err
+    assert json.loads(read(out))['messages_before_start'][0]['message']['print']['note'] == \
+        'dev {serial}'
+    assert 'at none of its places in this stretch; the one given replaced' in printed
+    write_log(log, '2026/11/28/180100-0a1b2c3e.jsonl', [
+        entry(2, '2026-11-28T18:11:00.000Z', {'print': {SERIAL: 1}})])
+    (code, _, err), out = cut(tmp_path, log, '--serial', SERIAL)
+    assert code == 2 and 'as a key' in err

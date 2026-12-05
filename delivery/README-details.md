@@ -438,7 +438,7 @@ Everything in this section is not code yet.
 | `simulator/` | The simulated printer: an H2S played over loopback sockets, its scenarios and its suite |
 | `together/` | The together run: the contract's `Relay` behind the stand-in caller, the connector and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `caller.py`, the stand-in caller (the front server's part for one machine); `relay_server.py`, the relay on its own behind it for [Try it on one machine](#try-it-on-one-machine) |
 | `tests/` | Tests that need both halves at once, the fault-injecting link among them |
-| `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library`; `printer_messages.py`, behind `make printer-messages`, `make printer-messages-secret` and `make scenario-from-log` ([Supportable from the server](#supportable-from-the-server)) |
+| `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library`; `printer_messages.py`, behind `make printer-messages` and `make scenario-from-log` ([Supportable from the server](#supportable-from-the-server)) |
 | `conftest.py` | Bounds every sleep a test injects into the connector, and fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
 | `pyproject.toml` | The uv workspace that holds both projects and the dev tools |
 
@@ -1700,14 +1700,16 @@ every distinct value of the fields in its table `WATCHED` (`print.gcode_state`,
 idle when the last known `print.gcode_state` was `IDLE` or `FINISH` at every message in it,
 carried forward from earlier messages), the most in one second, the largest and each gap
 in `seq` within a `boot`; times are the connector's `connector_time`.
-`make printer-messages-secret LOG=<folder> [SETTINGS=<folder>]` reads the access code from
-`PENGUIN_PRINTER_ACCESS_CODE`, else from `config.toml` in `SETTINGS`, and stops (exit 2)
-naming the variable with neither; it exits 1 naming the file and line of each printer
-message holding the code in its text or in a decoded `raw_base64`, never printing the code,
-and lists the key paths holding `[access code]` in each message marked `access_code_found`.
+
+Nothing outside the connector needs or looks for the printer's access code. The access
+code is the password the connector presents; the printer does not send it back. The
+connector, which holds it, replaces it by `[access code]` in every message before passing
+it on and marks that message `access_code_found` ([Printer messages](#printer-messages));
+in the 9,621 messages the H2S sent on Sat 2026-12-05 it found the code in none. A reader of
+the log reports the connector's flag and mark; it never takes the code to search for it.
 
 **From the log to a test** (PR-7, T7.2): `make scenario-from-log LOG=<folder>
-CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SETTINGS=<folder>] [SERIAL=<serial>]`, the
+CONNECTOR=<id> FROM=<time> TO=<time> OUT=<file> [SERIAL=<serial>]`, the
 same script's command `scenario`, cuts a stretch of one connector's printer messages into a
 scenario of the simulated printer ([Scenarios of whole messages](simulator/scenarios/README.md)).
 It takes the messages from `FROM` (included) to `TO` (left out) by `connector_time`, in
@@ -1715,23 +1717,33 @@ order, each `boot` and `seq` once; splits them at that connector's `start_sent` 
 `messages_before_start` and `messages_after_start` (no start: all before; two starts stop
 it); and writes each as `{after_s, message}`, `after_s` the seconds since the message
 before it in the same list, the first after the start counted from `start_sent`. Its tables
-at the top of the script, each belief and correctable, replace: the printer's serial by
-`{serial}` wherever it stands in a text value (the serial is in no log line, so it comes
-from `SERIAL=`, else `printer_serial` in the settings' `config.toml`, and the command stops
-naming both when neither is given); each unit's `sn` and each spool's `tag_uid` and
-`tray_uuid` by a fixed made-up value, the same for the same real one (a tag of all zeros,
-no tag, left as it is); the uploaded file's name (the first `subtask_name` after the start)
-by `{subtask}` and `{file}`, every other print's name by `{other}`; every dotted IPv4
+at the top of the script, each belief and correctable, replace by their place in the
+message: the printer's serial, found where the printer gives its own (`SERIAL_PATHS`,
+`print.upgrade_state.sn`, seen from the H2S; and the `sn` of the `ota` module in
+`info.module[]`), by `{serial}` wherever it stands in a text value, together with
+`SERIAL=` when given; each other unit's `sn` (`N/A` and empty left as they are) and each
+spool's `tag_uid` and `tray_uuid`, `print.vir_slot[]`'s included, by a fixed made-up value,
+the same for the same real one (a tag of all zeros, no tag, left as it is); each print id
+(`task_id`, `subtask_id`, `job_id`, `project_id`, `profile_id`, `lan_task_id`, `model_id`,
+`design_id`; `""` and `"0"` left) by a made-up one of the same length, the same for the
+same real one; the uploaded file's name (the first print name after the start, a
+`subtask_name` or the last part of a `file`, `gcode_file` or `url` ending `.gcode.3mf` or
+`.3mf`, as the start's `project_file` echo gives it) by `{subtask}` and `{file}`, every
+other print's name by `{other}`, wherever they stand; the host of the address under any key
+ending `url` (`rtsp_url`, `upload.oss_url`) by `192.0.2.1`, its query left out; a Wi-Fi
+name (`ssid`, `wifi_name`, believed, not seen from the H2S) by `Wi-Fi`; every dotted IPv4
 address by `192.0.2.1`, and a number under the key `ip` by that address written low byte
 first, as the H2S is believed to write it (dotted text with a leading zero, a firmware
 version, is no address). Literal braces are doubled; a message that is not JSON is left out
-and listed. The access code is read as `printer-messages-secret` reads it; found anywhere in
-the stretch, a decoded `raw_base64` included, the command exits 1 and writes nothing, naming
-the file, the line and the key path, never the code. It prints first each message marked
-`access_code_found` with its key paths, and last every key path it replaced and every text
-value it left as it was: **the owner reads that before the file is committed**. Each other
-failure exits 2 with its message (`tests/test_printer_messages_tool.py`, which also plays a
-cut scenario through the simulated printer's own player).
+and listed. The serial still in the scenario as a key stops it (exit 2), nothing written.
+It needs no access code and looks for none. It prints whether any message carries the
+connector's flag `access_code_found` or its mark `[access code]`, with the file, line and
+key paths of each (information, not a refusal); whether the serial was found at its
+places; and every key path it replaced, with how many values and what they became (never
+the real value), and every text value it left as it was, with how many times: **the owner
+reads that before the file is committed**. Each failure exits 2 with its message
+(`tests/test_printer_messages_tool.py`, which also plays a cut scenario through the
+simulated printer's own player).
 
 ## Error reports
 
