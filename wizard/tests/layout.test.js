@@ -31,6 +31,12 @@ import { layOnFace } from '../src/geometry/turn.js';
 const ME = example('wizard-front/me.json');
 const TABLE = example('settings-table.json');
 
+// A configuration with every profile's enable_support override taken away.
+function supportsOff(configuration) {
+  for (const f of configuration.filaments) for (const p of f.profiles) delete p.overrides?.enable_support;
+  return configuration;
+}
+
 function fakePanel() {
   return {
     notices: [],
@@ -58,7 +64,9 @@ async function openPage(b = browser(), { profile = 'Standard', opening = null } 
   const parts = createParts({ api, storage, geometry, store, panel, report });
   const layout = createLayout({ geometry, storage, store, parts, panel });
   const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
-  const configuration = { ...example('configuration-default.json'), upload_units: 'mm' };
+  // The built-in default with supports left at the process's own value, off, so the spacing is
+  // 5 mm; the default's own supports-on is the test of supportsFor below.
+  const configuration = { ...supportsOff(example('configuration-default.json')), upload_units: 'mm' };
   store.set({
     user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: plate.step, configuration, settingsTable: TABLE,
     printer: TABLE.catalog.printers[0], plate: { filament: 'PETG', profile },
@@ -119,8 +127,15 @@ test('the printer\'s plate comes from the table\'s catalog entry of the configur
 });
 
 test('supports are on by the user\'s change, else the profile\'s own override, else the table\'s value for its process', () => {
-  const configuration = example('configuration-default.json');
-  configuration.filaments[0].profiles[1].overrides = { enable_support: '1' };
+  // every profile of the built-in default turns supports on by its own override
+  const builtIn = example('configuration-default.json');
+  for (const f of builtIn.filaments) {
+    for (const p of f.profiles) {
+      assert.equal(supportsFor({ configuration: builtIn, settingsTable: TABLE, plate: { filament: f.name, profile: p.name } }), true);
+    }
+  }
+  const configuration = supportsOff(example('configuration-default.json'));
+  configuration.filaments[0].profiles[1].overrides.enable_support = '1';
   const state = { configuration, settingsTable: TABLE, plate: { filament: 'PETG', profile: 'Standard' } };
   assert.equal(supportsFor(state), false);
   assert.equal(supportsFor(state, { enable_support: '1' }), true);

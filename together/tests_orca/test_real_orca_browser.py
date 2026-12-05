@@ -1,6 +1,7 @@
 """Phase 2's "Done when" with the real Orca, in a browser: a small real part added from its STL
 file in the wizard, laid out by the wizard, one setting changed in advanced settings, the plate
-configuration the page made sliced by the pinned Orca through the slice service, the layer
+configuration the page made sliced by the pinned Orca through the slice service with the
+built-in default's supports on, the layer
 preview drawing the real sliced file and the layer bar changing it, and the file downloaded
 from the Send step. Under the real-Orca lock (`make -C together test-orca`)."""
 
@@ -59,7 +60,11 @@ def test_a_plate_the_page_made_is_sliced_by_the_real_orca_and_drawn_and_download
         assert archive.testzip() is None
         used = json.loads(archive.read("Metadata/project_settings.config"))
         objects = json.loads(archive.read("Metadata/plate_1.json"))["bbox_objects"]
+        gcode = archive.read("Metadata/plate_1.gcode").decode("utf-8", "replace")
     # The setting changed in advanced settings is the one the real Orca sliced with.
     assert used["sparse_infill_density"] == "35%"
+    # The built-in default's profile turns supports on, and the real Orca laid supports with it.
+    assert used["enable_support"] == "1"
+    assert "; FEATURE: Support" in gcode
     assert [o["name"] for o in objects] == ["pulley-v3 #1"]
     assert w.problems == []

@@ -129,10 +129,14 @@ files in inches, and offers two filaments:
 | PETG | Standard, Structural, Draft, Fine | `Generic PETG @BBL H2S`; `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` (Standard; Structural, with four walls and 40% infill), `0.30mm Standard @BBL H2S 0.6 nozzle` (Draft), `0.18mm Balanced Quality @BBL H2S 0.6 nozzle` (Fine) |
 | PLA | Standard | `Generic PLA @BBL H2S`; `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` |
 
+Every profile turns supports on with the override `"enable_support": "1"`, so the Settings
+step's Supports starts at On and the Layout step keeps instances 12 mm apart; the supports'
+type, style and threshold are the process profile's own (tree, placed automatically).
+
 Every name in it is in the profile catalog of the pinned Orca and fits the printer. Its
-first filament and first profile are the slice service's default set
+first filament and first profile name the Orca profiles of the slice service's default set
 ([Profiles](plate-configuration.md#profiles)), so a plate sliced with the default and no
-change slices exactly as a plate configuration that names no profile. The front server's
+change slices as a plate configuration that names no profile would with supports on. The front server's
 answer names the default as such ("PenguinSlicer default"), and the wizard's header shows
 that name.
 
