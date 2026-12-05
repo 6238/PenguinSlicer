@@ -1899,6 +1899,45 @@ and loses nothing by it. So a removal that fails is only tried again.
 
 *Tests:* `connector/tests/test_connector_remove_files.py`.
 
+### Starting from the chosen filament source: the connector's half
+
+Built in PR-14 (T14.2). A job's `print_from`, given to a connector that lists
+`filament_sources`, is `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot":
+<int>}`; left out, the start command is sent as built (the external spool).
+
+- *The start's fields,* `printer.start_fields(source)`: the external spool is `use_ams`
+  false and `ams_mapping` `[0]`, the one form that has run on the H2S; an AMS unit 0 to 3 with
+  its slot 0 to 3 is `use_ams` true and `[unit * 4 + slot]`; an AMS HT unit 128 to 135 with its
+  one slot, 0, is `[unit]`. Any other shape or number (an extra key, a `bool`, a text, `null`)
+  raises `printer.Unnamable`, and `_run_job` acknowledges the job
+  `delivery.filament_source_unnamable` before anything is fetched or uploaded. The places are
+  the contract's `filament-source-places.json`, which `test_connector_filament_source.py` reads.
+  `PrinterLink.start(remote_name, source)` passes them to the printer library's `start_print`,
+  which adds no `ams_mapping2` (the upstream suite holds that).
+- *The one look after the gate,* `RunLoop._slot_empty` in `_start`, in the same picture as the
+  free printer's check, after the start gate and before the note of a start: for an AMS slot,
+  `printer.slot_look` reads one path of the merged printer's report, `ams.ams[].tray[]`, units
+  and trays matched by their `id` as text or number. Only when the tray is there with no
+  `tray_type` is nothing started: the file is removed and the job acknowledged
+  `delivery.filament_source_empty_at_start`. When the tray is not there (`no_units`,
+  `unit_not_listed`, `slot_not_listed`: a merge after a reconnection, or sources in a form the
+  connector does not know), the print is started and a `note` `filament_source_not_seen`
+  (`delivery`, `why`, `unit`, `slot`) says so. No presence bit and no material is read, so a
+  third form the relay's tables learn needs no change here. The external spool is not looked
+  for. The start gate and the note of a start are unchanged.
+
+Why this is the connector's: the mapping is the start command's own wire form, made by the
+connector's code from the relay's data; the look must be the connector's because it is the
+moment before the command, when what the relay last read may be seconds old.
+
+Believed, not seen from the H2S: that a print starts from the slot the start command names
+and from the external spool when it names none; that an empty slot's tray carries no
+`tray_type`; that an AMS HT unit's one tray is numbered 0.
+
+*Tests:* `connector/tests/test_connector_filament_source.py`, and
+`test_start_print_passes_use_ams_and_ams_mapping_through_and_sends_no_ams_mapping2` in the
+upstream suite.
+
 ## The contract's Relay
 
 Built in phase 5, items 2 and 3 of [By phase](#by-phase). `penguin_delivery_relay.Relay`

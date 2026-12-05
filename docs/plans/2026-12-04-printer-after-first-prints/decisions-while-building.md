@@ -1512,3 +1512,26 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T12.2: `printer_file` from the first byte of the upload, and an unconfirmed removal tried
+after the next sync answer.** The connector names the file in every acknowledgement once its
+upload has begun (and for a job it finds printing or with its start granted), not only after
+a whole upload, since a broken or cancelled upload whose removal the printer did not confirm
+still leaves a file the relay can then name back; the cost is one delete the printer answers
+"no such file" for most failed uploads. The other way, naming it only after a whole upload,
+would leave those files on the printer for good. An unconfirmed removal is tried again only
+after the next sync answer still names the file, not at every tick, so a printer that refuses
+a delete is asked once a sync, not once a second. The own-form check compares the name with
+`suffixed_name(safe_file_name(base), job)`, not with `safe_file_name(name)`, which cuts at 120
+characters and would refuse a long name the connector itself wrote. `file_removed` became an
+event of both telemetry tables and the fixture (the relay's table and the fixture are outside
+the connector's folder; the plan's T12.2 names them), and `filament_source_not_seen` stays a
+`note`, since T14.2 asks for a report and names no table.
+
+**T14.2: the `print_from` check is where the job is acted on, not where it is read.**
+`relay_client` passes the job through unchanged and `_run_job` refuses a place
+`printer.start_fields` cannot name, before the fetch, with `delivery.filament_source_unnamable`:
+a refusal in the client would fail every sync instead of ending one job with its code. A job
+that names no source calls the printer's `start(remote_name)` exactly as built, so every
+stand-in printer of the other suites works unchanged; `print_from: null` is refused, being
+neither of the contract's two forms.

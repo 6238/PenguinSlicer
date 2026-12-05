@@ -329,6 +329,7 @@ FAILED_STEP_WORDS = {
     'delivery.printer_busy_at_start': 'the printer was busy',
     'delivery.earlier_start_unsettled': 'the printer was busy',
     'delivery.filament_source_empty_at_start': 'the filament source was empty',
+    'delivery.filament_source_unnamable': 'the filament source cannot be used',
     'delivery.printer_unreachable_at_start': 'the printer did not answer',
     'delivery.printer_state_unrecognised_at_start': 'the printer did not start the print',
     'delivery.start_not_recorded': 'the printer did not start the print',
@@ -1381,6 +1382,16 @@ class RunLoop:
             return
         if job.get('cancel'):
             self._end_cancelled(job_id)
+        # The filament source, as the relay chose it: left out is the external spool, and
+        # the start command as built. A place the start cannot name is refused here, before
+        # anything is fetched or uploaded.
+        source = job.get('print_from', printer_module.EXTERNAL)
+        try:
+            printer_module.start_fields(source)
+        except printer_module.Unnamable as e:
+            self._end(job_id, False, 'the printer connector cannot start a print from the '
+                      'chosen filament source', code='delivery.filament_source_unnamable',
+                      detail=f'{self._one_line(e)}; not uploaded')
 
         self._await_free_printer(job_id)                                 # 3
         dest = os.path.join(self.download_dir, remote_name)
@@ -1390,7 +1401,8 @@ class RunLoop:
         finally:
             self._discard(dest)
         self._gate(job_id, remote_name)                                  # 6
-        self._start(job_id, remote_name)                                 # 7
+        self._start(job_id, remote_name,                                 # 7
+                    job['print_from'] if 'print_from' in job else None)
 
     def _rebuilt_hold(self, job_id, remote_name, age_s):
         """A StartHold for a start this process did not send, `age_s` after the gate. When
@@ -1842,13 +1854,16 @@ class RunLoop:
             self._await_start(job_id, remote_name)
             return
 
-    def _start(self, job_id, remote_name):
+    def _start(self, job_id, remote_name, source=None):
         """Past the gate: one look, no wait, then the start command or none at all.
 
         Every wait came before the gate, where a cancel still ends the job. Here the
         printer's picture is read once: on a free printer the command goes; otherwise it
         does not, the file is removed, and the failure is acknowledged with a code that
-        says the print was not started -- which is true."""
+        says the print was not started -- which is true.
+
+        `source` is the job's `print_from` (None: the job named none, and the command is
+        sent as built). An AMS slot is looked for in the same picture (`_slot_empty`)."""
         snapshot = self.printer.snapshot()
         # Started already (by another connector with the same pairing, say): never again.
         if self._acknowledge_if_going(
@@ -1873,6 +1888,12 @@ class RunLoop:
                              + ('was sent' if hold.start_known else 'may have been sent')
                              + ' a start command and the printer has not shown what became '
                              'of it; not started')
+        if self._slot_empty(job_id, source, snapshot):
+            self._remove_from_printer(job_id, remote_name)
+            self._end(job_id, False, 'the chosen filament slot holds no spool',
+                      code='delivery.filament_source_empty_at_start',
+                      detail=f"AMS unit {source['unit']} slot {source['slot']} has no "
+                             "material in the printer's report; not started")
         self._stage(job_id, 'starting')
         # The last moment a stop can come in before the command: after it, never.
         self._check_stop()
@@ -1890,7 +1911,8 @@ class RunLoop:
         self._tell('starting', f"job {job_id}: starting the print", delivery=job_id)
         before_state = snapshot.get('state')
         try:
-            accepted = self.printer.start(remote_name)
+            accepted = (self.printer.start(remote_name) if source is None
+                        else self.printer.start(remote_name, source))
         except Exception as e:
             # The command may or may not have reached the printer: never send it twice.
             # The printer's own report decides.
@@ -1926,6 +1948,20 @@ class RunLoop:
         self._tell('start_accepted', f"job {job_id}: start accepted; waiting for the printer "
                    f"to report {remote_name}", delivery=job_id)
         self._await_start(job_id, remote_name, hold)
+
+    def _slot_empty(self, job_id, source, snapshot):
+        """The one look after the gate for a chosen AMS slot: True only when the merged
+        printer's report lists the slot's tray and it holds no material
+        (`printer.slot_look`). A slot not known starts the print, said in the note
+        `filament_source_not_seen`: the look fails open, and never stands between the
+        relay's tables and a send. The external spool is not looked for."""
+        if not isinstance(source, dict) or source.get('kind') != 'ams':
+            return False
+        look, why = printer_module.slot_look(snapshot.get('printer_report'), source)
+        if look == printer_module.SLOT_NOT_KNOWN:
+            self._note('filament_source_not_seen', delivery=job_id, why=why,
+                       unit=source['unit'], slot=source['slot'])
+        return look == printer_module.SLOT_EMPTY
 
     def _await_start(self, job_id, remote_name, hold=None):
         """Hold the printer and wait for the evidence of what became of the start command
