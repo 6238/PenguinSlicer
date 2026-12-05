@@ -65,7 +65,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
 | [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
-| [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The same for a print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence | 5 |
+| [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The `200` answer to `GET /api/printer`: the user's own print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence | 5 |
 | [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
