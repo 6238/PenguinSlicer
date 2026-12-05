@@ -943,21 +943,30 @@ its pairing code with neither.
 
 **It hands out the printer connector.** The printer connector is one file that a person
 downloads from PenguinSlicer's own address, with no sign-in, and runs with a small program
-called uv. The front server writes its own address into that file, and at every start the
-file fetches the printer connector's code from the front server, so a deploy reaches every
-connector at its next start and nobody installs anything again. The code comes from the
-front server's own copy of the repository, packed once at its start; a front server whose
-copy cannot be packed does not start. The front server must be told its own address, the
-one people open it at, before it hands the file out: until then it answers the download with
-one plain sentence saying so, and says the same in its log at start, rather than write an
-address taken from the request into code that runs on a stranger's computer. When hosted,
-the front server's image holds the printer connector's code beside its own, so a deploy
-serves the code of the same version; phase 3 builds that image.
+called uv. The front server writes an address into that file, and at every start the file
+fetches the printer connector's code from that address, so a deploy reaches every connector
+at its next start and nobody installs anything again. The code comes from the front server's
+own copy of the repository, packed once at its start; a front server whose copy cannot be
+packed does not start. Which address is written depends on where the front server runs:
+
+- **On one machine** it writes the address the file was downloaded from, whatever that is,
+  and needs no setting for it. Anything that reaches a front server run on one machine is on
+  a trusted network, and a home network's addresses change too often to fix one in advance.
+  Only an address made of a name or numbers, perhaps with a port, is written: a download
+  asked at anything else is answered with one plain sentence asking for the file again from
+  the front server's address, and the log line about it never holds what the request said.
+- **Hosted**, where everything is served over HTTPS, it always writes its own HTTPS address,
+  the one people open it at, whatever the request says. A hosted front server therefore
+  never hands out a file that fetches its code unencrypted.
+
+When hosted, the front server's image holds the printer connector's code beside its own, so
+a deploy serves the code of the same version; phase 3 builds that image.
 
 **A connector on another computer.** On one machine the connector and the front server
 share the machine. For a connector on another computer of the printer's network, the front
-server listens on an address that computer reaches and is told that address as its own; a
-plain address over a private network, such as a tailnet, is enough. With the development
+server listens on an address that computer reaches, and the file downloaded at that address
+names it, so the front server is told nothing more and needs no restart when the address
+changes; a plain address over a private network, such as a tailnet, is enough. With the development
 identity on, anyone who reaches that address can pair a printer and start a print, and the
 front server says so in its log at start. The connector follows no redirect, so the address
 it is given is the one it uses, and no command it runs uses a program that one system alone
@@ -1418,9 +1427,11 @@ which anyone may download.
 **It serves code that runs on users' computers.** From phase 5 the front server hands out
 the printer connector's file and the code that file fetches at every start, which then runs
 on the computer beside a group's printer. That code comes only from the front server's own
-copy of the repository, packed at its start; nothing a request carries changes it, and the
-address written into the file is the front server's own setting, never one taken from the
-request. Over a plain address, one that begins `http://`, the printer connector's code is
+copy of the repository, packed at its start; nothing a request carries changes it. Hosted,
+the address written into the file is the front server's own setting, never one taken from
+the request. On one machine it is the address the download was asked at, written only when
+it is a name or numbers with perhaps a port and nothing else, since it lands inside code
+that a person runs. Over a plain address, one that begins `http://`, the printer connector's code is
 fetched unencrypted, so whoever can see the connection can change the code the printer
 connector runs at its next start. A plain address is for a network trusted end to end, such
 as a tailnet.

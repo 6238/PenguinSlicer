@@ -237,11 +237,6 @@ def _each(previous, current):
     return seen
 
 
-#: How many times a front server told its address begins again when the port it learned was
-#: taken before its second start.
-PORT_ATTEMPTS = 3
-
-
 def page_files(folder):
     """A folder of page files the front server can serve, until the wizard's build is used
     here: `index.html` with the version's placeholder, and no assets."""
@@ -272,13 +267,7 @@ FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": 
 
 
 class FrontServer:
-    def __init__(self, folder, slice_url, *, wizard_dist=None, env=None,
-                 with_its_address=False):
-        """`with_its_address`: the front server is told its own address
-        (`PENGUIN_BASE_URL`), as it must be to hand out the printer connector's file. The port
-        is the system's choice, so the first start is made twice: once to learn the port, then
-        on that port with the setting."""
-        self.with_its_address = with_its_address
+    def __init__(self, folder, slice_url, *, wizard_dist=None, env=None):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.state = self.folder / "state"
@@ -301,35 +290,15 @@ class FrontServer:
         return f"http://{LOOPBACK}:{self.port}"
 
     def start(self):
-        """Start a front server and wait until it listens; on the same port after the first.
-        Told its address, the first start learns a port the system chose, stops, and starts
-        on it with the setting; should another program take the port in between, it begins
-        again from a port the system chooses."""
-        if not self.with_its_address or self.port:
-            return self._start()
-        for _attempt in range(PORT_ATTEMPTS):
-            self._start()
-            self.stop()
-            try:
-                return self._start()
-            except AssertionError:
-                if self.running.returncode is None:
-                    raise
-                self.previous.append(self.running)
-                self.port = 0
-        raise AssertionError(f"no port held for the front server in {PORT_ATTEMPTS} attempts")
-
-    def _start(self):
+        """Start a front server and wait until it listens; on the same port after the first."""
         self.starts += 1
         argv = [FRONT_PYTHON, "-m", "penguin_front", "serve", "--host", LOOPBACK,
                 "--port", self.port]
-        told = {"PENGUIN_BASE_URL": self.url} if self.with_its_address and self.port else {}
         env = _clean_environ({
             "PENGUIN_DEV_IDENTITY": "1", "PENGUIN_SLICE_URL": self.slice_url,
             "PENGUIN_STATE_DIR": self.state, "PENGUIN_LOG_DIR": self.log_dir,
             "PENGUIN_WIZARD_DIST": self.wizard_dist, "PENGUIN_COOKIE_KEY": self.cookie_key,
-            "PENGUIN_RELAY_SECRET_KEY": self.relay_key, **FRONT_INTERVALS, **told,
-            **self.env})
+            "PENGUIN_RELAY_SECRET_KEY": self.relay_key, **FRONT_INTERVALS, **self.env})
         self.running = Running(f"front-{self.starts}", argv, cwd=ROOT, env=env,
                                log_path=self.folder / "front.log")
         started = self.running.wait_for_event("start")

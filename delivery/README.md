@@ -152,8 +152,8 @@ services, for example) is not yet known
 
 1. installs `uv`, a small program from its maker that runs Python programs and brings what
    they need, version 0.8.14 or later; it finds or installs a suitable Python itself;
-2. downloads the printer connector, one file, from PenguinSlicer's own address followed by
-   "/connector.py", into a folder of its own that is not synced to a cloud (the settings
+2. downloads the printer connector, one file, from the address that computer reaches
+   PenguinSlicer at, followed by "/connector.py", into a folder of its own that is not synced to a cloud (the settings
    kept beside the file hold the printer's access code). Nobody signs in to download it,
    and the file already carries the address it came from, so no address is ever typed;
 3. runs the connector's pair command in a terminal window. The connector listens on the

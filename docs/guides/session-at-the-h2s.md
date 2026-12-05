@@ -80,7 +80,9 @@ In the order of the design's "What it is for".
 
 The next system to try; not a condition of done.
 
-- [ ] Pair and run, the front server's address set to the one that computer reaches.
+- [ ] Download the file from the address that computer reaches PenguinSlicer at, then pair
+      and run. The file names the address it was downloaded from, so PenguinSlicer needs no
+      setting and no restart for it.
 - [ ] What the firewall asks, and when; whether pairing hears the printer (over Tailscale
       it will not).
 - [ ] What the connection check says with the printer off, and with the route missing.

@@ -1774,3 +1774,29 @@ the design lists among what the printer reports of its nozzle and which the rela
 read or show (nothing decides on it); profiles for a printer with a standard nozzle (the
 design's "Not in this design"); and, if the log shows the H2S ignores the slot, the Send step
 saying which source will be used (decision 96 of the plan, the owner's to ask for).
+
+**Sat 2026-12-05, the owner: `connector.py` is handed out at any address on one machine, and
+names only its own HTTPS address when hosted.** This replaces decision 37 of the plan. The
+owner: "The home networking topology with IP addresses is pretty fluid. I don't want to
+hardcode where this can be downloaded from. Anything that's connecting to the laptop is safe
+so don't have this limit where the connector.py can be downloaded." And of the two ways a
+front server runs: any address is "the default way of running when we're in dev mode… the
+Mac is always on a trusted network", while hosted has "a different security profile… we'll
+be serving everything over HTTPS. We won't want to support HTTP." So there are two cases,
+told apart by the code's existing notion of hosted (`PENGUIN_BASE_URL` begins `https://`, as
+`identity.py` and `pages.py` read it):
+
+- Not hosted: the address written is the one the request came to, its scheme and its
+  `Host`, whatever `PENGUIN_BASE_URL` is, with no setting needed. The header is written only
+  in the strict form, now the one thing between a request header and code a person runs; a
+  `Host` missing or of any other form is `400` with a plain sentence
+  (`HOST_NOT_USABLE`) and `connector_py_refused` `host_not_usable`, whose line never holds
+  the header.
+- Hosted: the address written is always `PENGUIN_BASE_URL`, never anything of the request,
+  whatever `Host` says, so a hosted front server never writes an `http` address.
+
+Gone with the limit: `Settings.base_url_was_set`, `NOT_TOLD`, `connector_address_not_set`,
+the reasons `address_not_set` and `another_address`, `same_address` in the front server, and
+the joined suite's double start `FrontServer(with_its_address=True)`. The strict form now
+also refuses a port above 65535. The hosted profile's further settings (what else a hosted
+front server refuses or requires once it serves only HTTPS) are left to the hosting phase.

@@ -9,21 +9,26 @@ connector's folder (`PENGUIN_CONNECTOR_DIR`) is packed once, at start, by the re
 it serves; a folder that cannot be packed stops the start (`ConnectorFolderUnusable`), as a
 page folder that cannot be served does.
 
-The address written into `connector.py` is the setting `PENGUIN_BASE_URL`, never anything of
-the request. It is checked again here against a strict form (`strict_address`) and written
-as the inside of a JSON string, since the template's placeholder stands inside string
-literals (a Python string, and the TOML string of the PEP 723 block). The file is answered
-only when the setting was set and the request's `Host` names the setting's host and port
-(`same_address`): the default address, `http://127.0.0.1:8600`, written into a file run on
-another computer, would have it fetch its code from that computer itself. The header is
-compared, never written.
+The address written into `connector.py` is filled in per request, in one of two ways:
+
+- Hosted (`PENGUIN_BASE_URL` begins `https://`, as identity.py and pages.py read it): the
+  setting itself, never anything of the request, whatever its `Host` says. A hosted front
+  server serves everything over HTTPS, so no `http` address is ever written.
+- Not hosted: the address the request came to, its scheme and its `Host`. Anything that
+  reaches a front server run on one machine is on a trusted network, and a home network's
+  addresses change too often for one fixed address.
+
+Either is held to a strict form (`strict_address`, `_usable`) and written as the inside of a
+JSON string, since the template's placeholder stands inside string literals (a Python
+string, and the TOML string of the PEP 723 block). Not hosted, a `Host` that is missing or
+not of the strict form is refused with `HOST_NOT_USABLE`, and its line never holds the
+header.
 """
 
 import ipaddress
 import json
 import re
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 from flask import Response, request
 
@@ -35,18 +40,17 @@ from .settings import SettingError
 #: Where the template of `connector.py` takes the front server's address (the plan's T4.4,
 #: `ADDRESS_PLACEHOLDER`).
 ADDRESS_PLACEHOLDER = "__PENGUINSLICER_ADDRESS__"
-#: The answer to `GET /connector.py` when the front server was not told its own address, or
-#: the request came to another: read by a person in a browser's download or in the file `uv`
-#: was asked to run, so a plain sentence, not an error report. The start says it too.
-NOT_TOLD = ("This PenguinSlicer has not been told its own address, so it cannot hand out the "
-            "printer connector. Set PENGUIN_BASE_URL to the address this page was opened at "
-            "and start it again.")
+#: The answer to `GET /connector.py` when the request's `Host` is missing or cannot be
+#: written into the file: read by a person in a browser's download or in the file `uv` was
+#: asked to run, so a plain sentence, not an error report.
+HOST_NOT_USABLE = ("This request did not name the address it was sent to in a form that can "
+                   "be written into the printer connector, so the file was not handed out. "
+                   "Download it again from this PenguinSlicer's address, a name or numbers "
+                   "with perhaps a port, such as http://192.168.1.20:8600.")
 #: The strict form of the address written into the file: `http` or `https`, a host of
 #: letters, digits, dots and hyphens or a bracketed IPv6 literal, an optional port, and
 #: nothing else.
 _STRICT = re.compile(r"(https?)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?")
-#: A scheme's own port, which counts as given when an address or a `Host` names none.
-_OWN_PORT = {"http": 80, "https": 443}
 
 
 class ConnectorFolderUnusable(SettingError):
@@ -59,23 +63,31 @@ class ConnectorFolderUnusable(SettingError):
 
 @dataclass(frozen=True)
 class Served:
-    """What the two requests answer, made at start."""
-    script: bytes
+    """What the two requests answer, packed at start: `connector.py`'s template, filled in
+    per request, and the wheel."""
+    template: str
     wheel_name: str
     wheel: bytes
     code_of: str
 
 
-def strict_address(base_url):
-    """`base_url` when it is of the strict form, else `SettingError` for `PENGUIN_BASE_URL`."""
-    match = _STRICT.fullmatch(base_url)
-    usable = match is not None
-    if usable and match.group(2).startswith("["):
+def _usable(address):
+    """Whether `address` is of the strict form, its IPv6 literal real and its port at most
+    65535."""
+    match = _STRICT.fullmatch(address)
+    if match is None:
+        return False
+    if match.group(2).startswith("["):
         try:
             ipaddress.IPv6Address(match.group(2)[1:-1])
         except ValueError:
-            usable = False
-    if not usable:
+            return False
+    return match.group(3) is None or int(match.group(3)) <= 65535
+
+
+def strict_address(base_url):
+    """`base_url` when it is of the strict form, else `SettingError` for `PENGUIN_BASE_URL`."""
+    if not _usable(base_url):
         raise SettingError("PENGUIN_BASE_URL", f"{base_url!r} cannot be written into the "
                            "printer connector's file: it must be http:// or https://, a host "
                            "of letters, digits, dots and hyphens or a bracketed IPv6 address, "
@@ -86,7 +98,7 @@ def strict_address(base_url):
 def pack(relay_package, settings):
     """The two answers, from the connector's folder packed by `relay_package`."""
     folder = settings.connector_dir
-    address = strict_address(settings.base_url)
+    strict_address(settings.base_url)
     try:
         files = relay_package.pack_connector(folder)
     except relay_package.ConnectorUnusable as exc:
@@ -95,8 +107,7 @@ def pack(relay_package, settings):
     if ADDRESS_PLACEHOLDER not in files.script_template:
         raise ConnectorFolderUnusable(f"the printer connector's folder {folder} holds a "
                                       f"connector.py without {ADDRESS_PLACEHOLDER}")
-    script = files.script_template.replace(ADDRESS_PLACEHOLDER, json.dumps(address)[1:-1])
-    return Served(script=script.encode("utf-8"), wheel_name=files.wheel_name,
+    return Served(template=files.script_template, wheel_name=files.wheel_name,
                   wheel=files.wheel, code_of=files.code_of)
 
 
@@ -106,50 +117,36 @@ def register(app):
     app.add_url_rule("/connector/<wheel>", "connector_wheel", wheel_file, methods=["GET"])
 
 
-def _host_and_port(netloc, scheme):
-    """(host in lower case, port) of an address's `netloc` or of a `Host` header, a scheme's
-    own port counting as given; None when it is not of that form."""
-    if netloc.startswith("["):
-        end = netloc.find("]")
-        host, rest = (netloc[:end + 1], netloc[end + 1:]) if end > 0 else ("", "")
-    else:
-        host, colon, port = netloc.partition(":")
-        rest = colon + port
-    if not host:
-        return None
-    if rest == "":
-        return host.lower(), _OWN_PORT[scheme]
-    if re.fullmatch(r":[0-9]{1,5}", rest):
-        return host.lower(), int(rest[1:])
-    return None
-
-
-def same_address(base_url, host_header):
-    """Whether a request whose `Host` is `host_header` came to `base_url`."""
-    parts = urlsplit(base_url)
-    asked = _host_and_port(host_header or "", parts.scheme)
-    return asked is not None and asked == _host_and_port(parts.netloc, parts.scheme)
-
-
 def _nosniff(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
+def address_to_write(base_url, scheme, host_header):
+    """The address to write into `connector.py`: hosted (`base_url` begins `https://`),
+    `base_url` itself, whatever the request; else the request's `scheme` and `host_header`,
+    or None when the header is missing or that address is not of the strict form."""
+    if base_url.startswith("https://"):
+        return base_url
+    if not host_header:
+        return None
+    address = f"{scheme}://{host_header}"
+    return address if _usable(address) else None
+
+
 def script():
     ctx = context()
-    settings = ctx["settings"]
-    if not settings.base_url_was_set:
-        reason = "address_not_set"
-    elif not same_address(settings.base_url, request.environ.get("HTTP_HOST")):
-        reason = "another_address"
-    else:
-        response = Response(ctx["connector_files"].script, 200,
-                            content_type="text/x-python; charset=utf-8")
-        response.headers["Content-Disposition"] = 'attachment; filename="connector.py"'
-        return _nosniff(response)
-    ctx["log"].write("connector_py_refused", reason=reason)
-    return _nosniff(Response(NOT_TOLD, 409, content_type="text/plain; charset=utf-8"))
+    address = address_to_write(ctx["settings"].base_url, request.scheme,
+                               request.environ.get("HTTP_HOST"))
+    if address is None:
+        ctx["log"].write("connector_py_refused", reason="host_not_usable")
+        return _nosniff(Response(HOST_NOT_USABLE, 400,
+                                 content_type="text/plain; charset=utf-8"))
+    text = ctx["connector_files"].template.replace(ADDRESS_PLACEHOLDER,
+                                                   json.dumps(address)[1:-1])
+    response = Response(text.encode("utf-8"), 200, content_type="text/x-python; charset=utf-8")
+    response.headers["Content-Disposition"] = 'attachment; filename="connector.py"'
+    return _nosniff(response)
 
 
 def wheel_file(wheel):

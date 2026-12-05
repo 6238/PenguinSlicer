@@ -2931,17 +2931,29 @@ cannot be packed (`ConnectorUnusable`, or a template without `__PENGUINSLICER_AD
 `ConnectorFolderUnusable`, a `SettingError` of `PENGUIN_CONNECTOR_DIR`, which stops the start
 with `start_refused` as an unusable page folder does.
 
-The address written into the file is `PENGUIN_BASE_URL`, never anything of the request,
-checked again against the strict form (`http` or `https`, a host of letters, digits, dots and
-hyphens or a bracketed IPv6 literal, an optional port, nothing else; otherwise a
-`SettingError` of `PENGUIN_BASE_URL` at start) and written as the inside of a JSON string,
-since the template's placeholder stands inside string literals. `/connector.py` is answered
-only when `PENGUIN_BASE_URL` was set (`Settings.base_url_was_set`) and the request's `Host`
-names its host and port, a scheme's own port counting as given; otherwise `409` with the
-plain sentence `connector_files.NOT_TOLD` and the line `connector_py_refused` (`reason`
-`address_not_set` or `another_address`; the header is never written). A start with a relay
-and the setting unset writes `connector_address_not_set` with the same sentence. Both
-answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+The template is packed once and filled in per request (`Served.template`,
+`connector_files.address_to_write`), in one of two ways:
+
+- **Hosted** (`PENGUIN_BASE_URL` begins `https://`, the notion of hosted `identity.py` and
+  `pages.py` already use): the address written is `PENGUIN_BASE_URL` itself, never anything
+  of the request, whatever its `Host` says; no `http` address is ever written. A hosted
+  front server serves everything over HTTPS (the owner, Sat 2026-12-05).
+- **Not hosted** (any other `PENGUIN_BASE_URL`, set or not): the address written is the one
+  the request came to, `request.scheme` and the raw `Host` header, with no setting needed.
+  Anything that reaches a front server run on one machine is on a trusted network, and a
+  home network's addresses change too often to fix one (the owner, Sat 2026-12-05). A
+  `Host` that is missing or not of the strict form is answered `400` with the plain sentence
+  `connector_files.HOST_NOT_USABLE` and the line `connector_py_refused` (`reason`
+  `host_not_usable`; the header is never written).
+
+Either address is held to the strict form (`http` or `https`, a host of letters, digits,
+dots and hyphens or a bracketed IPv6 literal that `ipaddress` takes, an optional port of at
+most 65535, nothing else; `PENGUIN_BASE_URL` not of that form is a `SettingError` at start)
+and written as the inside of a JSON string, since the template's placeholder stands inside
+string literals. This check is the only thing between a request header and code a person
+runs, so the fast suite tries it with hostile headers (quotes, backslashes, newlines, `@`,
+paths, spaces, non-ASCII, an over-long port, empty and missing). Both answers carry
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 Tests: `tests/test_connector_files.py`. The fast suite gives every application a stand-in
 connector folder (`front_helpers.make_connector`), which the stand-in relay's packing and the
@@ -2956,7 +2968,7 @@ front server hands out the file that this machine's `uv` runs, in the joined sui
 is fetched unencrypted, so whoever can see the connection can change the code the printer
 connector runs at its next start. A plain address is for a network trusted end to end, such
 as a tailnet. The connector follows no redirect, so a plain address that a proxy would turn
-into a secure one is refused rather than followed; the address in `PENGUIN_BASE_URL` is the
+into a secure one is refused rather than followed; the address written into the file is the
 one the connector will use.
 
 **Hosted.** The front server's image holds `delivery/connector/` beside the front server's
@@ -3281,17 +3293,17 @@ are. Beside them, printer delivery's two processes, each from the repository's r
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
 printer connector, downloaded from the front server as a person downloads it
 ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)) and
-paired with the code it shows. Give the front server its own address (`PENGUIN_BASE_URL`;
-without it the front server does not hand out `connector.py`) and a relay key, so that a
-restart keeps the connector's token (without one, a restart makes every connector pair
-again):
+paired with the code it shows. The front server writes into `connector.py` the address the
+file was downloaded at, so it needs no address of its own for that. Give it a relay key, so
+that a restart keeps the connector's token (without one, a restart makes every connector
+pair again):
 
 ```
 make -C delivery install                   # once: printer delivery's environment
 
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
 make -C wizard build
-PENGUIN_DEV_IDENTITY=1 PENGUIN_BASE_URL=http://127.0.0.1:8600 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
+PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
 uv run --directory delivery python -m simulator --scenario whole_print
 mkdir -p /var/tmp/penguin-connector && cd /var/tmp/penguin-connector
 curl -fLo connector.py http://127.0.0.1:8600/connector.py && chmod +x connector.py
@@ -3344,9 +3356,10 @@ curl -fLo connector.py $BASE/connector.py && chmod +x connector.py
 ./connector.py run
 ```
 
-The front server hands out `connector.py` only to a request whose address is `$BASE`'s host
-and port, and writes `$BASE` into it; the connector then talks to `$BASE`, which must reach
-the front server from where the connector runs. A browser opens `$BASE`. `HOST=0.0.0.0` is for a
+The front server writes into `connector.py` the address it was downloaded at, here `$BASE`
+(an `http` `$BASE` is not hosted, so any address the front server is reached at would do);
+the connector then talks to that address, which must reach the front server from where the
+connector runs. A browser opens `$BASE`. `HOST=0.0.0.0` is for a
 machine, such as a container whose ports only its owner's computer reaches, where nobody else
 can reach the port: with the development identity on, anyone who reaches it can pair the
 printer and start a print, and the front server says so in its `dev_identity_reachable` line
@@ -3385,9 +3398,9 @@ what a person needs, so a joined test waits on the screen (`Connector.wait_for`)
 line the screen has, such as the pairing's.
 
 **The printer connector's file, joined** (`together/tests/test_connector_file.py`,
-`joined/printer.py`'s `FetchedConnector`): one test. A front server told its own address
-(`FrontServer(with_its_address=True)`: started on a port the system picks, then again on it
-with `PENGUIN_BASE_URL`) hands out `connector.py` with no sign-in; the file is run with this
+`joined/printer.py`'s `FetchedConnector`): one test. The joined suite's ordinary front server,
+on a port the system picks and told no address, hands out `connector.py` with no sign-in,
+naming the address it was downloaded at; the file is run with this
 machine's `uv`, which fetches the connector's code from that front server and takes the
 connector's pinned dependencies from the folder of wheels `make -C together install` wrote
 (`UV_NO_INDEX`, `UV_FIND_LINKS`), never from the package index; `pair` reaches the simulated

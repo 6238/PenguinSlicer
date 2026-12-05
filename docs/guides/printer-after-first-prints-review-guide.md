@@ -28,7 +28,8 @@ the source code, it showed one sentence for every kind of failure, and once a pr
 PenguinSlicer could only watch. Now:
 
 - **Set up with a download and two short commands.** The printer connector is one file,
-  downloaded from PenguinSlicer's own address with no sign-in, and run with a small free tool.
+  downloaded with no sign-in from whatever address PenguinSlicer is reached at (when hosted,
+  always its own secure address), and run with a small free tool.
   It fetches its newest code from PenguinSlicer each time it starts, and runs the copy it has
   when it cannot. Any address is accepted, plain or secure.
 - **Pair in seconds.** The printer's state shows in PenguinSlicer a few seconds after the code

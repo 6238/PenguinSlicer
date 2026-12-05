@@ -61,9 +61,6 @@ class Settings:
     #: Whether the relay tells a connector to send the printer's messages and takes those it
     #: sends (PENGUIN_PRINTER_MESSAGES, `on` or `off`, unset meaning on).
     printer_messages: bool = True
-    #: Whether PENGUIN_BASE_URL was set: only then is the printer connector's file handed
-    #: out, since the default address names the machine that runs the file.
-    base_url_was_set: bool = False
     #: The printer connector's folder, packed at start when a relay runs.
     connector_dir: Path = CHECKOUT / "delivery" / "connector"
     #: Seconds between two gatherings of the slice service's lines (PENGUIN_LOG_GATHER_S,
@@ -126,7 +123,6 @@ class Settings:
             relay_key=relay_key,
             relay_key_previous=relay_key_previous,
             printer_messages=_on_or_off(env, "PENGUIN_PRINTER_MESSAGES"),
-            base_url_was_set=bool(env.get("PENGUIN_BASE_URL")),
             connector_dir=_folder(env, "PENGUIN_CONNECTOR_DIR",
                                   CHECKOUT / "delivery" / "connector"),
             log_gather_s=_seconds(env, "PENGUIN_LOG_GATHER_S", 5.0),

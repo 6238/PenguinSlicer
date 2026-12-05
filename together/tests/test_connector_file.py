@@ -20,7 +20,6 @@ import pytest
 
 from joined.page import Page
 from joined.printer import FetchedConnector
-from joined.servers import FrontServer
 
 #: The line `connector.py` says when it runs the copy on the computer.
 FALLBACK = ("Could not fetch the printer connector's latest code; running the copy on this "
@@ -28,18 +27,8 @@ FALLBACK = ("Could not fetch the printer connector's latest code; running the co
 
 
 @pytest.fixture
-def told_front(tmp_path, slice_service):
-    """A front server told its own address, as it must be to hand out the connector's file."""
-    front = FrontServer(tmp_path / "front", slice_service.url, with_its_address=True)
-    try:
-        yield front.start()
-    finally:
-        front.close()
-
-
-@pytest.fixture
-def fetched(tmp_path, told_front, simulated_printer):
-    connector = FetchedConnector(tmp_path / "downloads", told_front, simulated_printer)
+def fetched(tmp_path, front_server, simulated_printer):
+    connector = FetchedConnector(tmp_path / "downloads", front_server, simulated_printer)
     try:
         yield connector
     finally:
@@ -47,7 +36,7 @@ def fetched(tmp_path, told_front, simulated_printer):
 
 
 def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and_pairs(
-        told_front, fetched, simulated_printer):
+        front_server, fetched, simulated_printer):
     """What no faster test can show: that the wheel the real front server packs from the
     checkout's connector holds everything the connector needs to run, and that the real `uv`
     takes the real front server's file and its wheel route as it serves them. The fast tests
@@ -56,7 +45,8 @@ def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and
     every person's install."""
     answer = fetched.download()
     assert "Set-Cookie" not in answer.headers
-    assert f'ADDRESS = "{told_front.url}"' in answer.text
+    # Not hosted and told no address: the file names the address it was downloaded from.
+    assert f'ADDRESS = "{front_server.url}"' in answer.text
     # `pair`, run from the fetched code: it reaches the simulated printer through every step of
     # the connection check and keeps its settings beside the file.
     code = fetched.pair()
@@ -64,21 +54,21 @@ def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and
     assert (fetched.folder / FetchedConnector.SETTINGS / "config.toml").is_file()
     simulated_printer.wait_for(r"mqtt login accepted", "the printer's word that pair logged in")
     # `run`, fetched again at its start, pairs with the front server it came from.
-    mark = told_front.running.mark()
+    mark = front_server.running.mark()
     fetched.start()
-    page = Page(told_front).sign_in()
+    page = Page(front_server).sign_in()
     try:
-        told_front.running.wait_for_event("connector_request", route="pair", status=404,
-                                          since=mark)
+        front_server.running.wait_for_event("connector_request", route="pair", status=404,
+                                            since=mark)
         status, body, _ = page.pair(code)
         assert status == 201, body
-        told_front.running.wait_for_event("token_collected", since=mark)
-        told_front.running.wait_for_event("connector_request", route="sync", status=200,
-                                          since=mark)
+        front_server.running.wait_for_event("token_collected", since=mark)
+        front_server.running.wait_for_event("connector_request", route="sync", status=200,
+                                            since=mark)
         fetched.wait_for(r"paired with PenguinSlicer", "the connector's word that it is paired")
     finally:
         page.close()
-    started = told_front.running.wait_for_event("connector_started", component="connector")
+    started = front_server.running.wait_for_event("connector_started", component="connector")
     assert started["fetched"] is True and re.fullmatch(r"[0-9a-f]{12}", started["code_of"])
     assert fetched.stop() in (0, 130)
     assert not [text for text in fetched.screen() if FALLBACK in text]

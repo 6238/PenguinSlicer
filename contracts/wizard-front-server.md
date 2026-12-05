@@ -1881,15 +1881,20 @@ wizard's mark, and neither is limited (each answer is a file held in memory). Bo
 
 - **`GET /connector.py`** answers `200` with the printer connector's one file,
   `Content-Type: text/x-python; charset=utf-8` and `Content-Disposition: attachment;
-  filename="connector.py"`. The file names the front server's own address, the setting
-  `PENGUIN_BASE_URL`, never anything of the request. It is answered only when that setting
-  was set and the request came to that address (its `Host` is the setting's host and port, a
-  scheme's own port counting as given; the header is compared and never written). Otherwise
-  the answer is `409` with `Content-Type: text/plain; charset=utf-8` and one sentence that
-  names the setting: "This PenguinSlicer has not been told its own address, so it cannot hand
-  out the printer connector. Set PENGUIN_BASE_URL to the address this page was opened at and
-  start it again." It is a plain sentence and not an error report because a person reads it
-  in a browser's download or in the file `uv` was asked to run.
+  filename="connector.py"`. The address the file names depends on whether the front server
+  is hosted (`PENGUIN_BASE_URL` begins `https://`):
+  - **Hosted:** the setting `PENGUIN_BASE_URL` itself, never anything of the request,
+    whatever its `Host` says; a hosted front server never writes an `http` address.
+  - **Not hosted:** the address the request came to, its scheme and its `Host` header, with
+    no setting needed. The header is written only when it is a host of letters, digits,
+    dots and hyphens or a bracketed IPv6 address, with perhaps a port of at most 65535, and
+    nothing else. A `Host` that is missing or of any other form is answered `400` with
+    `Content-Type: text/plain; charset=utf-8` and one sentence: "This request did not name
+    the address it was sent to in a form that can be written into the printer connector, so
+    the file was not handed out. Download it again from this PenguinSlicer's address, a name
+    or numbers with perhaps a port, such as http://192.168.1.20:8600." It is a plain
+    sentence and not an error report because a person reads it in a browser's download or
+    in the file `uv` was asked to run.
 - **`GET /connector/<wheel>`** answers `200` with the printer connector's code, one wheel
   packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
   is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
