@@ -57,7 +57,7 @@ def test_an_accepted_send_shows_the_print_card_on_its_track_with_cancel_sending(
     assert c.locator(".pc-cancel").inner_text() == "Cancel sending"
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     # the card is at the top of the step, above the card of what will be printed
     assert c.bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
     assert no_sideways_scroll(w.page) == []
@@ -98,7 +98,7 @@ def test_cancel_sending_by_keyboard_leaves_the_notification_and_send_back(page, 
     assert w.page.locator("#notices .n-what").inner_text() == "Sending cancelled. Nothing reached Shop H2S and nothing will print."
     assert w.page.locator("#notices .n-todo").inner_text() == "Your sliced plate is still here."
     w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S';")
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
     # sent again: the notification goes
     w.page.click("#btn-do")
     w.until("return document.querySelector('#send-live .print-card') !== null;")
@@ -145,34 +145,36 @@ def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear
     assert card(w).locator(".msg.warn .todo").inner_text() == THERE
     assert track(w)[2:4] == [("Preparing", "done"), ("Printing", "wait")]
     cells = cells_of(w)
-    assert cells[:2] == ["not known yetlayer", "not known yettime left"]
-    assert not any(c.endswith("expected finish") for c in cells), "no expected finish while it waits"
+    assert cells == ["6:12 pmsent at"], "a figure the printer has not given is left out, and no estimate while it waits"
     assert text_of(w, "#btn-do") == "Waiting for a person…"
     failed = {**report(70, printer_stages_seen=STAGES, printer_fault=FAULT), "state": "failed", "layer": 51, "total_layers": 134,
               "sliced_file_kept": KEPT,
               "error": {"code": "delivery.print_failed", "retryable": True, "detail": "printer error",
                         "message": "The print failed.", "remedy": "Look at the printer and clear its screen, then send the print again."}}
     printer_server.feed_delivery(ID, failed)
-    # no card and no red box: one line where the last-print note stands
+    # the live card goes; the card of the last print is the first thing on the step, with no red box
     w.until("return document.querySelector('#send-live .print-card') === null;")
-    w.until("return !document.getElementById('last-print').hidden;")
-    line = w.page.locator("#last-print")
-    assert re.fullmatch(r"The print failed at \d{1,2}:\d\d [ap]m\.", line.locator(".lp-line").inner_text())
-    assert line.locator(".lp-said").inner_text() == f'The printer says: "{FAULT["message"]}" (0500-8061)'
+    w.until("return document.querySelector('#send-ended .print-card') !== null;")
+    ended = w.page.locator("#send-ended .print-card")
+    assert ended.locator(".pc-state").inner_text() == "Print failed"
+    assert ended.locator(".msg.warn .what").inner_text() == f'The printer says: "{FAULT["message"]}" (0500-8061)'
     assert w.page.locator(".msg.error").count() == 0
-    # the layer, the stages and the code under a folded Details, opened by a click
-    folded = line.locator("details")
+    assert w.page.locator("#last-print").is_hidden(), "on the Send step the card, not the line"
+    assert "51 of 134layer reached" in [t.replace("\n", "") for t in ended.locator(".pc-grid > div").all_inner_texts()]
+    # the stages and the code under a folded Details, opened by a click
+    folded = ended.locator("details")
     assert folded.count() == 1 and folded.get_attribute("open") is None
     assert folded.locator("summary").inner_text() == "Details"
     folded.locator("summary").click()
     assert folded.get_attribute("open") is not None
-    assert "Layer reached: 51 of 134" in folded.inner_text()
     assert "Stages: heating bed, leveling bed, heating nozzle, printing" in folded.inner_text()
     assert "Code: 0500-8061" in folded.inner_text()
-    assert line.bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
+    # sending again under its own heading, below the card
+    assert w.page.locator("#send-again").inner_text() == "Print it again"
+    assert ended.bounding_box()["y"] < w.page.locator("#send-again").bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
     w.until("return ['Send to Shop H2S', 'Send'].includes(document.getElementById('btn-do').textContent);")
     assert not w.page.locator("#btn-do").is_disabled()
-    assert text_of(w, "#send-printer .clear-plate").replace("\n", "") == CLEAR
+    assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
 
@@ -196,9 +198,9 @@ def test_a_print_stopped_at_the_printer_is_one_line_never_sending_cancelled(page
     stopped = {**report(80, printer_stages_seen=STAGES, printer_fault=None), "state": "cancelled", "stopped_by": {"kind": "printer"},
                "sliced_file_kept": KEPT}
     printer_server.feed_delivery(ID, stopped)
-    w.until("return !document.getElementById('last-print').hidden;")
-    assert re.fullmatch(r"Stopped at the printer at \d{1,2}:\d\d [ap]m\.", w.page.locator("#last-print .lp-line").inner_text())
-    assert w.page.locator("#last-print").get_attribute("class") == "last-print ended"
+    w.until("return document.querySelector('#send-ended .print-card') !== null;")
+    assert w.page.locator("#send-ended .pc-state").inner_text() == "Stopped at the printer"
+    assert w.page.locator("#send-ended .print-card").get_attribute("class") == "print-card ended stopped"
     assert w.page.locator("#notices .n-what").count() == 0, "never Sending cancelled"
     assert w.problems == []
 
@@ -276,27 +278,44 @@ def test_stop_following_in_the_printer_details_refused_by_the_rate_limit_says_so
     assert all(p.startswith("Failed to load resource") and "429" in p for p in w.problems)
 
 
-def test_a_finished_print_leaves_the_last_print_note_at_the_top_of_the_step(page, printer_server):
-    w = sent(page, printer_server)
+FINISHED = "return document.querySelector('#send-ended .print-card') !== null;"
+GONE = "return document.querySelector('#send-ended .print-card') === null;"
+
+
+@pytest.mark.parametrize("width", [320, 900])
+def test_a_finished_print_is_the_first_thing_on_the_step_and_sending_again_is_secondary(page, printer_server, width):
+    w = sent(page, printer_server, width=width)
     printer_server.feed_delivery(ID, {**example("printer-delivery-done.json")["progress"], "job": ID, "sequence": 141, "sliced_file_kept": KEPT})
     w.until("return document.querySelector('#send-live .print-card') === null;")
-    w.until("return !document.getElementById('last-print').hidden;")
-    text = w.page.locator("#last-print").inner_text()
-    assert re.fullmatch(r"✓\s*Your print finished at \d{1,2}:\d\d [ap]m\.", text) or re.fullmatch(r"Your print finished at \d{1,2}:\d\d [ap]m\.", text)
-    note = w.page.locator("#last-print").bounding_box()
-    assert note["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
-    w.until("return document.getElementById('btn-do').textContent === 'Send to Shop H2S';")
+    w.until(FINISHED)
+    ended = w.page.locator("#send-ended .print-card")
+    assert ended.locator(".pc-state").inner_text() == "Print finished"
+    assert ended.locator(".pc-mark").is_visible()
+    assert re.fullmatch(r"\d{1,2}:\d\d [ap]mfinished at", ended.locator(".pc-grid > div").first.inner_text().replace("\n", ""))
+    assert w.page.locator("#last-print").is_hidden()
+    # the card first, under the step's title; sending again under its heading, then the plate-clear line
+    y = lambda s: w.page.locator(s).bounding_box()["y"]  # noqa: E731
+    assert y("#send-ended .print-card") < y("#send-again") < y("#send-summary .card") < y("#send-printer .plate-clear-line")
+    w.until("return ['Send to Shop H2S', 'Send'].includes(document.getElementById('btn-do').textContent);")
+    assert not w.page.locator("#btn-do").is_disabled()
+    # Send drawn as a secondary button: white, its words blue (the pointer away from it)
+    w.page.mouse.move(1, 1)
+    colours = w.page.locator("#btn-do").evaluate("b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]")
+    assert colours == ["rgb(255, 255, 255)", "rgb(47, 129, 247)"]
+    assert no_sideways_scroll(w.page) == []
     # on another step it does not show; back on the Send step it does
     w.page.click("#btn-back")
     w.until("return wizard.store.get().step === 'preview';")
     assert w.page.locator("#last-print").is_hidden()
     w.page.click("#btn-next")
-    w.until("return !document.getElementById('last-print').hidden;")
-    # 12 hours after the print finished it goes
+    w.until(FINISHED)
+    # 12 hours after the print finished it goes, and Send is primary again
     # (a jump, firing each due timer once: running every ten-second ask of 12 hours would hold the
     # browser shared with the next test)
     w.page.clock.fast_forward(12 * 3600 * 1000)
-    w.until("return document.getElementById('last-print').hidden;")
+    w.until(GONE)
+    assert w.page.locator("#send-again").is_hidden()
+    assert w.page.locator("#btn-do").evaluate("b => getComputedStyle(b).backgroundColor") == "rgb(47, 129, 247)"
     assert w.problems == []
 
 
@@ -382,7 +401,7 @@ def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_s
     assert w.page.locator("#send-printer .busy-card").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") in ("Send to Shop H2S", "Send")
-    assert w.page.locator("#send-printer .clear-plate").count() == 0
+    assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     assert no_sideways_scroll(w.page) == []
     assert w.problems == []
 
@@ -390,22 +409,23 @@ def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_s
 def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_back(page, printer_server):
     w = sent(page, printer_server)
     printer_server.feed_delivery(ID, {**example("printer-delivery-done.json")["progress"], "job": ID, "sequence": 141, "sliced_file_kept": KEPT})
-    w.until("return !document.getElementById('last-print').hidden;")
+    w.until(FINISHED)
     now = w.run("return Date.now();")
     ended_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now // 1000))
     free = example("printer-free.json")
     free["printer"]["last_print"].update(sender={"name": "Alex Chen", "you": True}, delivery=ID, ended_at=ended_at)
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
-    assert not w.page.locator("#last-print").is_hidden()
+    w.until(FINISHED)
     w.page.clock.run_for(60_000)
     printer_server.set_printer(example("printer-unpaired.json"))
     w.run("await wizard.printerStatus.refresh();")
-    w.until("return document.getElementById('last-print').hidden;")
+    w.until(GONE)
     # paired again: the front server's last_print still names the print of the earlier pairing
     w.page.clock.run_for(60_000)
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
+    w.until(GONE)
     assert w.page.locator("#last-print").is_hidden()
     w.page.click("#pstat")
     w.page.wait_for_selector("#pstat-pop:not([hidden])")

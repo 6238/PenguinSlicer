@@ -1,10 +1,12 @@
-// The print card and the last-print note (wizard/README-details.md, "After Send", "A print that has
-// gone quiet", "The user's last print"), drawn from printing.js's model: the card, the mockup's
-// .print-card, into the Send step's #send-live at the top of the step (the followed delivery job's,
-// or a print the page does not follow, drawn from the status, where the busy card stood); the
-// note, the mockup's #last-print line, one line for how the user's print ended, at the top of the
-// panel's body, above the notifications, on the Send step and, when the user came back, on the
-// step that opened until the user leaves it.
+// The print card, the card of the last print and the last-print note (wizard/README-details.md,
+// "After Send", "A print that has gone quiet", "The user's last print"), drawn from printing.js's
+// model: the card, the mockup's .print-card, into the Send step's #send-live (the followed delivery
+// job's, or a print the page does not follow, drawn from the status, where the busy card stood);
+// the card of how the user's last print ended, in the print card's shape, into #send-ended at the
+// top of the Send step, with the heading over sending again (#send-again); the note, the mockup's
+// #last-print line, one line for how the user's print ended, at the top of the panel's body, above
+// the notifications, when the user came back, on the step that opened (but the Send step) until
+// the user leaves it.
 //
 // The card is built afresh only when what it holds changes (its stage, its lines, its buttons);
 // between, only its figures change in place, so that Cancel sending, Stop print and Stop following
@@ -20,6 +22,8 @@ const DOT_COLOUR = { failed: 'var(--danger)', sending: 'var(--accent)', starting
 export function createPrintCard(root, { printing, store, confirm }) {
   const live = root.querySelector('#send-live');
   const note = root.querySelector('#last-print');
+  const endedBox = root.querySelector('#send-ended');
+  const again = root.querySelector('#send-again');
   let key = null;
   let figures = null;          // the nodes whose text changes between stages
 
@@ -74,6 +78,64 @@ export function createPrintCard(root, { printing, store, confirm }) {
     note.replaceChildren(...nodes);
   }
 
+  // The Send step's card of how the user's last print ended (printing.js's `outcome`), the print
+  // card's shape in its last state: a mark and the head, what was printed, a full bar for a finish,
+  // the figures, the printer's own sentence, the remedy, the folded Details and Slice again. Above
+  // it the step's heading; under it the heading over sending again, and the footer's button drawn
+  // as a secondary button (`#wizard.print-ended`), so that sending again is reachable but never
+  // the first thing the eye meets. Built afresh only when it changes.
+  const MARK = { done: '✓', failed: '✕', stopped: '■' };
+  let endedKey = null;
+  function drawOutcome(o) {
+    root.classList.toggle('print-ended', Boolean(o));
+    if (again) {
+      again.hidden = !o;
+      again.textContent = !o || !o.samePlate ? T.NEXT_PRINT : o.printed ? T.PRINT_AGAIN : T.SEND_AGAIN;
+    }
+    if (!endedBox) return;
+    const k = o ? JSON.stringify(o) : null;
+    if (k === endedKey) return;
+    endedKey = k;
+    if (!o) { endedBox.replaceChildren(); return; }
+    const box = el('div', `print-card ended ${o.kind}`);
+    const head = el('div', 'pc-head');
+    const mark = el('span', 'pc-mark', MARK[o.kind] ?? MARK.failed);
+    mark.setAttribute('aria-hidden', 'true');
+    head.append(mark, el('span', 'pc-state', o.head));
+    box.append(head);
+    if (o.what) box.append(el('div', 'pc-file', o.what));
+    if (o.bar !== null) {
+      const bar = el('div', 'pc-bar');
+      const fill = el('div');
+      fill.style.width = `${o.bar * 100}%`;
+      bar.append(fill);
+      box.append(bar);
+    }
+    const grid = el('div', 'pc-grid');
+    for (const [value, label] of o.cells) {
+      const cell = el('div');
+      cell.append(el('strong', null, value), document.createTextNode(label));
+      grid.append(cell);
+    }
+    box.append(grid);
+    // (the printer's own sentence in amber, as while it waited: the mark says how it ended, and an
+    // ending is never a red box)
+    if (o.fault) box.append(message({ kind: 'warn', what: o.fault }));
+    if (o.todo) box.append(el('div', 'pc-todo', o.todo));
+    if (o.details.length) {
+      const folded = el('details');
+      folded.append(el('summary', null, T.DETAILS));
+      for (const [label, value] of o.details) folded.append(el('div', null, `${label}: ${value}`));
+      box.append(folded);
+    }
+    if (o.sliceAgain) {
+      const acts = el('div', 'pc-acts');
+      acts.append(button(SLICE_AGAIN, 'btn small primary', () => printing.sliceAgain()));
+      box.append(acts);
+    }
+    endedBox.replaceChildren(box);
+  }
+
   function build(c) {
     const box = el('div', `print-card${c.kind === 'sending' || c.kind === 'starting' ? ' uploading' : ''}${c.kind === 'waiting' ? ' waiting' : ''}${c.kind === 'failed' ? ' failed' : ''}${c.stale ? ' stale' : ''}`);
     box.dataset.delivery = c.id;
@@ -106,7 +168,12 @@ export function createPrintCard(root, { printing, store, confirm }) {
       grid.append(cell);
     }
     box.append(grid);
-    if (c.stale) box.append(el('div', 'pc-note pp-late pc-quiet', c.stale));
+    // (the quiet line is a message of the step's one family, as every other note on the card)
+    if (c.stale) {
+      const quiet = message({ kind: 'warn', what: c.stale });
+      quiet.classList.add('pc-quiet');
+      box.append(quiet);
+    }
     if (c.refusal) box.append(message({ kind: c.refusal.kind, what: c.refusal.what, todo: c.refusal.todo }));
     if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, todo: c.waiting.todo }));
     if (c.stopNote) box.append(message({ kind: c.stopNote.kind, what: c.stopNote.what, todo: c.stopNote.todo }));
@@ -136,6 +203,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
   function draw() {
     const m = printing.model();
     drawNote(m);
+    drawOutcome(m.outcome);
     const c = m.card;
     if (!c) {
       if (key !== null) { live.replaceChildren(); key = null; figures = null; }
