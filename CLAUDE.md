@@ -240,8 +240,13 @@ file, nothing else.
   is a **calibration run**; every reading of the printer's messages is a table in the relay
   (`printer_reading.py`), each row marked believed until a calibration run shows it, so a
   calibration run changes data, never code. A
-  paired, running connector passes on every message the printer sends, whole; there is no
-  `record` command. The front server keeps those lines in its log files and prints none of
+  paired, running connector passes on the printer's messages, each whole, but leaves out one
+  that equals the last of its kind once the relay's ignored paths are set aside (the sync
+  answer's `printer_messages_filter`, from the relay's table `printer_reading.UNCHANGED_IGNORED`:
+  the idle H2S repeats its 14 kB status about once a second with only a temperature moving),
+  passing one of each kind on at least every 60 s; the next line's `unchanged_left_out` says
+  how many it left out. A test that hears the same message twice and expects two lines gives
+  the store no filter. There is no `record` command. The front server keeps those lines in its log files and prints none of
   them, so a joined test reads them from the log folder after the front server's stop, and
   waits on the printed `connector_request` line of the telemetry route
   (`printer_messages_through`) to know they arrived. A scenario is cut from them with

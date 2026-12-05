@@ -8,7 +8,9 @@ brought up to date with the build.
 **The written walk is superseded.** This page used to hold a long walk with a command that
 saved the printer's status to a file and a sheet to fill in by hand. There is no such
 command any more: a paired, running printer connector passes on every message the printer
-sends, and the front server keeps each in its log folder. So the session is a list of cases
+sends but those that only repeat the last one apart from a temperature (at least one a
+minute still passed on, each saying how many were left out before it), and the front server
+keeps each in its log folder. So the session is a list of cases
 to make at the printer; an agent then reads them from the log folder. The old walk is in the
 repository's history.
 

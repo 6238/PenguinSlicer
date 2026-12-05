@@ -3,5 +3,12 @@
   "holds": true,
   "stopping": false,
   "printer_messages": true,
+  "printer_messages_filter": {
+    "ignored_paths": ["print.nozzle_temper", "print.device.extruder.info[].temp",
+                      "print.info.temp", "print.device.ctc.info.temp",
+                      "print.device.bed.info.temp", "print.bed_temper",
+                      "print.device.bed_temp", "print.wifi_signal"],
+    "pass_on_every_s": 60
+  },
   "print_stop": {"id": "s4e0b9c27d1f6a385", "watch": "w91c3e07a5b2d84f6", "job": "j5b20e7c4"}
 }

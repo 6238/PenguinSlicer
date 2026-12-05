@@ -90,8 +90,10 @@ class Rig:
         offset = WALL - self.clock()
         self.wall = lambda: self.clock() + offset
         self.relay = MessagesRelay(token=token, abilities=abilities)
-        self.store = (PrinterMessages(access_code=access_code) if max_bytes is None
-                      else PrinterMessages(max_bytes=max_bytes, access_code=access_code))
+        self.store = (PrinterMessages(access_code=access_code, clock=self.clock)
+                      if max_bytes is None
+                      else PrinterMessages(max_bytes=max_bytes, access_code=access_code,
+                                           clock=self.clock))
         self.config = cfg.ConnectorConfig(backend_url='https://relay.test',
                                           connector_id=CONNECTOR, printer_ip='192.168.1.40',
                                           printer_serial='01P00A', access_code=access_code,
@@ -149,9 +151,10 @@ def test_the_request_has_the_contracts_keys(rig):
     """Every key of the contract's example request, and no other, at each key path."""
     want = example('telemetry-printer-messages.json')
     rig.telemetry.note('printer_connected', attempt=4, took_ms=412, tls_version='TLSv1.2')
-    rig.store.told(True)
+    rig.store.told(True, example('sync-answer-idle.json')['printer_messages_filter'])
     rig.hear(want['printer_messages'][0]['message'])
     rig.hear(b'\x00\x13\xffpush_status?')
+    rig.hear(want['printer_messages'][0]['message'])        # unchanged: left out
     rig.hear({'system': {'access_code': ACCESS_CODE}})
     rig.send()
     [body] = rig.bodies()
@@ -221,6 +224,222 @@ def test_while_told_no_nothing_is_held_and_no_dropped_report_is_made(rig):
     assert rig.telemetry.due() is False
     rig.hear(status(99))
     assert len(rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)) == 1
+
+
+# -- the relay's filter ----------------------------------------------------------------
+
+FILTER = {'ignored_paths': ['print.nozzle_temper', 'print.device.extruder.info[].temp',
+                            'print.wifi_signal'],
+          'pass_on_every_s': 60}
+
+
+def idle(temper=20.0, extruders=(18, 19), state='FINISH', **more):
+    return {'print': {'command': 'push_status', 'gcode_state': state, 'stg_cur': -1,
+                      'nozzle_temper': temper, 'wifi_signal': '-60dBm',
+                      'device': {'extruder': {'info': [{'id': n, 'temp': t}
+                                                       for n, t in enumerate(extruders)]}},
+                      **more}}
+
+
+def held(rig):
+    return rig.store.waiting(tm.MAX_PROVEN_BODY_BYTES)
+
+
+def test_a_message_changed_only_in_an_ignored_path_is_left_out_and_counted_on_the_next(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    rig.hear(idle())                                        # the same
+    rig.hear(idle(temper=21.0, extruders=(19, 18)))         # only ignored paths moved
+    rig.hear(idle(wifi_signal='-61dBm'))                    # added key at an ignored path
+    rig.hear(idle(state='IDLE'))                            # a change that matters
+    rig.hear(idle(state='IDLE'))
+    entries = held(rig)
+    assert [e['seq'] for e in entries] == [1, 2]            # seq counts what is passed on
+    assert 'unchanged_left_out' not in entries[0]
+    assert entries[1]['unchanged_left_out'] == 3
+    assert entries[1]['message'] == idle(state='IDLE')      # passed on whole
+
+
+def test_a_path_not_ignored_that_changes_passes_the_message_on(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    rig.hear(idle(extruders=(18, 19, 20)))      # a third extruder: its `id` is not ignored
+    rig.hear(idle(print_error=0))
+    assert len(held(rig)) == 3
+
+
+def test_a_message_of_another_kind_in_between_hides_no_repeat(rig):
+    rig.store.told(True, FILTER)
+    answer = {'print': {'command': 'stop', 'result': 'success'}}
+    rig.hear(idle())
+    rig.hear(answer)                            # first of its kind: passed on
+    rig.hear(idle())                            # the same as the last of its own kind
+    rig.hear({'info': {'command': 'get_version'}})
+    rig.hear(answer)
+    rig.hear(b'not json')                       # not an object: always passed on
+    rig.hear(b'not json')
+    kinds = [e.get('message', 'raw') for e in held(rig)]
+    assert kinds == [idle(), answer, {'info': {'command': 'get_version'}}, 'raw', 'raw']
+    assert held(rig)[2]['unchanged_left_out'] == 1
+    assert held(rig)[3]['unchanged_left_out'] == 1
+
+
+def test_one_of_each_kind_is_passed_on_at_least_every_interval_by_the_connectors_clock(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    for _ in range(59):
+        rig.clock.advance(1.0)
+        rig.hear(idle())
+    rig.clock.advance(1.0)                      # 60 s since the last passed on
+    rig.hear(idle())
+    rig.clock.advance(1.0)
+    rig.hear(idle())
+    entries = held(rig)
+    assert [e['seq'] for e in entries] == [1, 2]
+    assert entries[1]['unchanged_left_out'] == 59
+
+
+def test_with_no_filter_every_message_is_passed_on(rig):
+    rig.store.told(True)
+    for _ in range(3):
+        rig.hear(idle())
+    assert [e['seq'] for e in held(rig)] == [1, 2, 3]
+    assert not any('unchanged_left_out' in e for e in held(rig))
+
+
+def test_a_new_filter_or_none_starts_afresh_and_a_no_forgets_the_count(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    rig.hear(idle())
+    rig.store.told(True, FILTER)                # the same filter: nothing starts again
+    rig.hear(idle())
+    assert len(held(rig)) == 1
+    rig.store.told(True, dict(FILTER, pass_on_every_s=30))
+    rig.hear(idle())                            # compared afresh: passed on
+    assert held(rig)[-1]['unchanged_left_out'] == 2
+    rig.hear(idle())
+    rig.store.told(False)
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    assert held(rig)[-1] == {'seq': 3, 'at': held(rig)[-1]['at'],
+                             'bytes': len(json.dumps(idle()).encode()), 'message': idle()}
+
+
+def test_the_count_before_an_entry_dropped_as_too_large_goes_on_to_the_next(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle())
+    rig.hear(idle())                                        # left out: 1
+    rig.hear(idle(pad='x' * MAX_ENTRY_BYTES))               # passed on, dropped as too large
+    rig.hear(idle(state='IDLE'))
+    assert [(e['seq'], e.get('unchanged_left_out')) for e in held(rig)] == [(1, None), (3, 1)]
+    assert rig.store.dropped()['reason'] == 'too_large'
+
+
+def test_a_memory_drop_starts_the_comparisons_again():
+    """What a repeat would be compared with may be the entry dropped: the next is passed on."""
+    store = PrinterMessages(max_bytes=600, clock=lambda: 0.0)
+    store.told(True, FILTER)
+    for state in ('A', 'B', 'C'):
+        store.arrived(json.dumps(idle(state=state)).encode(), WALL)
+    store.arrived(json.dumps(idle(state='C')).encode(), WALL)
+    assert store.dropped()['reason'] == 'memory'
+    assert store.waiting(1 << 20)[-1]['seq'] == 4            # the repeat, passed on
+
+
+def test_kinds_past_the_most_remembered_are_always_passed_on(rig):
+    rig.store.told(True, FILTER)
+    for _ in range(2):
+        for n in range(70):
+            rig.hear({f'k{n}': {'command': 'x'}})
+    assert len(held(rig)) == 70 + (70 - 64)
+
+
+def test_the_comparison_is_of_json_so_true_is_not_1(rig):
+    rig.store.told(True, FILTER)
+    rig.hear(idle(flag=1))
+    rig.hear(idle(flag=True))
+    rig.hear(idle(flag=1.0))
+    assert len(held(rig)) == 3
+
+
+@pytest.mark.parametrize('given, wrong', [
+    ('everything', 'not an object'),
+    ([], 'not an object'),
+    ({'pass_on_every_s': 60}, 'ignored_paths is not a list'),
+    ({'ignored_paths': 'print.nozzle_temper', 'pass_on_every_s': 60}, 'not a list'),
+    ({'ignored_paths': ['print.x'] * 65, 'pass_on_every_s': 60}, 'more than 64'),
+    ({'ignored_paths': ['p.' + 'x' * 199], 'pass_on_every_s': 60}, 'over 200 characters'),
+    ({'ignored_paths': [7], 'pass_on_every_s': 60}, 'not a text'),
+    ({'ignored_paths': [None], 'pass_on_every_s': 60}, 'not a text'),
+    ({'ignored_paths': [''], 'pass_on_every_s': 60}, 'form'),
+    ({'ignored_paths': ['print..temp'], 'pass_on_every_s': 60}, 'form'),
+    ({'ignored_paths': ['print.info[0].temp'], 'pass_on_every_s': 60}, 'form'),
+    ({'ignored_paths': ['print.[]'], 'pass_on_every_s': 60}, 'form'),
+    ({'ignored_paths': ['print.a[]b'], 'pass_on_every_s': 60}, 'form'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': 0}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': -60}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': 3601}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': float('nan')}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': float('inf')}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': 10 ** 400}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': True}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp'], 'pass_on_every_s': '60'}, 'pass_on_every_s'),
+    ({'ignored_paths': ['print.temp']}, 'pass_on_every_s'),
+])
+def test_a_malformed_filter_is_no_filter_and_named(rig, given, wrong):
+    assert wrong in rig.store.told(True, given)
+    rig.hear(idle())
+    rig.hear(idle())
+    assert len(held(rig)) == 2
+    assert rig.store.told(True, given) is None              # named once, not at every sync
+
+
+@pytest.mark.parametrize('every_s', [1, 3600, 2.5])
+def test_a_filter_at_its_bounds_is_read(every_s):
+    paths = ['p.' + 'x' * 198] * 63 + ['a[][].b']           # 64 paths, one of 200 characters
+    assert PrinterMessages().told(True, {'ignored_paths': paths,
+                                         'pass_on_every_s': every_s}) is None
+
+
+def test_a_path_through_lists_of_lists_reaches_every_item(rig):
+    rig.store.told(True, {'ignored_paths': ['a[][].b'], 'pass_on_every_s': 60})
+    rig.hear({'a': [[{'b': 1, 'c': 1}], [{'b': 2}]]})
+    rig.hear({'a': [[{'b': 5, 'c': 1}], [{'b': 6}]]})       # only `b` moved: left out
+    rig.hear({'a': [[{'b': 5, 'c': 2}], [{'b': 6}]]})
+    assert [e.get('unchanged_left_out') for e in held(rig)] == [None, 1]
+
+
+def test_a_malformed_filter_from_the_sync_is_said_once_as_a_note(rig):
+    loop = rl.RunLoop(rig.config, rig.relay, FakePrinter(), clock=rig.clock,
+                      sleep=rig.clock.sleep, log=lambda *a: None, rand=lambda: 0.0,
+                      executor=rl.InlineExecutor(), telemetry=rig.telemetry)
+    bad = {'ignored_paths': ['print.temp'], 'pass_on_every_s': 10 ** 9}
+    answer = rig.relay.sync_answer
+
+    def with_filter(snapshot, job_progress=None, *, hold=False):
+        return dict(answer(snapshot, job_progress, hold=hold), printer_messages_filter=bad)
+
+    rig.relay.sync_answer = with_filter
+    for _ in range(3):
+        loop._post_sync({'state': 'idle'}, None)
+    rig.hear(idle())
+    rig.hear(idle())
+    rig.send()
+    notes = [r['fields'] for body in rig.bodies() for r in body['reports']
+             if r['event'] == 'note'
+             and r['fields'].get('kind') == 'printer_messages_filter_unread']
+    assert len(notes) == 1 and 'pass_on_every_s' in notes[0]['reason']
+    assert len(rig.sent_entries()) == 2
+
+
+def test_the_relay_clients_sync_answer_hands_the_filter_on_as_sent():
+    payload = example('sync-answer-idle.json')
+    client = RelayClient('https://relay.test', token=TOKEN, session=Session(Answer(200, payload)))
+    assert client.sync_answer({'state': 'idle'})['printer_messages_filter'] == \
+        payload['printer_messages_filter']
+    del payload['printer_messages_filter']                  # a relay of before the filter
+    client = RelayClient('https://relay.test', token=TOKEN, session=Session(Answer(200, payload)))
+    assert client.sync_answer({'state': 'idle'})['printer_messages_filter'] is None
 
 
 # -- what a failure keeps --------------------------------------------------------------

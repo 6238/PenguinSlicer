@@ -147,6 +147,10 @@ class Connector:
         out.write(f'connector {name}: {plural(len(entries), "printer message")}\n')
         out.write(f'  first {stamp(entries[0][0])}, last {stamp(entries[-1][0])}, '
                   f'{total} bytes\n')
+        left_out = sum(line.get('unchanged_left_out') for _, line in entries
+                       if type(line.get('unchanged_left_out')) is int)
+        out.write(f'  left out as unchanged by the connector: '
+                  f'{plural(left_out, "printer message")}\n')
         counts, examples, watched = {}, {}, {path: [] for path in WATCHED}
         for _, line in entries:
             message = line.get('message')

@@ -3,9 +3,11 @@
 The connector passes on the printer's `print` object as it merged it from the printer's
 messages (`printer_report` of a sync, contracts/connector-relay.md); this module reads it.
 What each field means is believed from Orca's source, not yet seen from the H2S (the spec's
-table "What is not yet seen from the H2S"), so each reader is a table that a calibration
-from the log corrects as data: the stages, the waiting stages, the fields that carry an
-error of the print, the levels of a health report that count, and the figures' fields.
+table "What is not yet seen from the H2S"), but for the rows marked seen, so each reader is
+a table that a calibration from the log corrects as data: the stages, the values that are
+no stage, the waiting stages, the fields that carry an error of the print, the levels of a
+health report that count, and the figures' fields. Beside them is the connector's filter of
+the printer's messages (UNCHANGED_IGNORED), data the relay sends it.
 
 A value or a form the tables do not know reads as not known, never as a guess, and one
 `printer_report_unread` line goes to the log with its key path and the value cut to
@@ -65,6 +67,12 @@ STAGES: dict[int, tuple[str, str]] = {
     35: ('paused_nozzle_clog', 'Paused: the nozzle may be clogged'),
     255: ('idle', 'Idle'),
 }
+#: The stage values that say the printer is in no stage: read as no stage, with no line. Each
+#: row marked seen (where) or believed.
+NO_STAGE: dict[int, str] = {
+    -1: 'seen Sat 2026-12-05: every idle report of the H2S (gcode_state FINISH), and a '
+        'few reports in PREPARE and RUNNING at the start of a print',
+}
 #: The stages in which the printer waits for a person.
 WAITING_STAGES = frozenset({5, 6, 16, 17, 20, 21, 23, 26, 27, 28, 30, 32, 33, 34, 35})
 #: The stages that are no step of a print, so never in a print's stages seen.
@@ -97,6 +105,32 @@ FIGURES = (
 #: The report's key that names the print, and the most characters of it kept.
 NAME_FIELD = 'subtask_name'
 MAX_NAME_CHARS = 200
+
+#: The connector's filter of the printer's messages (`printer_messages_filter` in the sync's
+#: answer, contracts/connector-relay.md): the key paths, in the form `make printer-messages`
+#: prints (`[]` for any list index), whose change alone does not make a message worth passing
+#: on, each row marked seen (where) or believed. A message equal to the last one of its kind
+#: passed on, these paths left out, is left out, but at least one of each kind is passed on
+#: every PASS_ON_EVERY_S seconds.
+UNCHANGED_IGNORED: tuple[tuple[str, str], ...] = (
+    ('print.nozzle_temper', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.device.extruder.info[].temp', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.info.temp', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.device.ctc.info.temp', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.device.bed.info.temp', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.bed_temper', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.device.bed_temp', 'seen Sat 2026-12-05: moves a degree while idle'),
+    ('print.wifi_signal', 'believed: a signal strength jitters; constant in the idle log of '
+                          'Sat 2026-12-05'),
+)
+PASS_ON_EVERY_S = 60
+
+
+def message_filter() -> dict:
+    """The sync answer's `printer_messages_filter`."""
+    return {'ignored_paths': [path for path, _mark in UNCHANGED_IGNORED],
+            'pass_on_every_s': PASS_ON_EVERY_S}
+
 
 #: The most characters of a value an unread line carries, and how often a path is logged.
 UNREAD_VALUE_CHARS = 60
@@ -188,7 +222,7 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
     if raw is not None:
         if _int(raw) and raw in STAGES:
             stage, number = STAGES[raw], raw
-        else:
+        elif not (_int(raw) and raw in NO_STAGE):
             log('print.stg_cur', raw)
     for name, key, largest in FIGURES:
         value = printer_report.get(key)

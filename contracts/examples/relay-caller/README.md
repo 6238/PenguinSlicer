@@ -16,7 +16,7 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [delivery-record-print-from.json](delivery-record-print-from.json) | The same, sent from an AMS slot with what the plate needs (`print_from`, `needs`), its file on the printer named by the connector and since removed (`printer_file`, `file_removed_at`) |
 | [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
 | [log-line-telemetry.json](log-line-telemetry.json) | The same for one connector telemetry report, a failed attempt to connect to the printer |
-| [log-line-printer-message.json](log-line-printer-message.json) | The same for one printer message, which the front server keeps in its log files and does not print |
+| [log-line-printer-message.json](log-line-printer-message.json) | The same for one printer message, passed on after 58 left out as unchanged (`unchanged_left_out`), which the front server keeps in its log files and does not print |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer
