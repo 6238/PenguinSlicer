@@ -614,7 +614,8 @@ PenguinSlicer in its `User-Agent`
 (`penguinslicer-connector/<version>`; the relay still reads a connector of the first attempt's
 `penguincam-printer/<version>`). Its version decides nothing (abilities
 do). Every request it sends, the fetch of a sliced file and telemetry included, lists its
-abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `printer_messages`, written by
+abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `fault_codes`,
+`filament_sources`, `print_stop`, `printer_messages` and `remove_files`, written by
 `abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
 list from every answer, whatever its status (`abilities.parse`: a name not in `abilities.OURS`
 dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
@@ -1861,6 +1862,42 @@ happens to a print stop", the minute and the thirty seconds, the store, restarts
 at once, each refusal, the connector without the ability, hostile `watching` and
 `print_stops_sent`), `test_each_step_is_a_line_with_the_user` in
 `relay/tests/test_relay_log.py`.
+
+### Printed files removed from the printer: the connector's half
+
+Built in PR-12 (T12.2). The relay names the files to remove (the sync answer's `remove`, read
+by `relay_client.read_remove`: its first 20 texts, anything but a list none), each a name the
+connector gave it as the acknowledgement's `printer_file`. The connector sends `printer_file`,
+to a relay that lists `remove_files`, on every acknowledgement of a delivery job from the
+moment its upload began (and for a job it finds printing, or with its start granted), the
+very name `_run_job` wrote; a job that ended before its upload names none.
+
+- *The rule, in one function,* `file_removal.may_remove(name, snapshot, whole, fresh, hold,
+  running_job, start_note)`: the name is exactly of the form the connector writes
+  (`own_name`: `suffixed_name(safe_file_name(<name>), <job id>)`, no folder, ending
+  `-j<the job's id>.gcode.3mf`); what is known is whole and fresh; the printer's main state is
+  `idle`, `finished` or `error` (no print going or waiting, and not unrecognised); no start is
+  unsettled (`RunLoop.hold`); no delivery job runs in this process (the upload and the removal
+  share the printer library's one file connection); and the name is not the one the note of a
+  start names (a note that cannot be read removes nothing).
+- *The main loop,* `RunLoop._remove_named_file`, after each tick's sync: at most one removal a
+  tick. A name not of the connector's form is refused and said once while named
+  (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides:
+  `removed` and `not_on_printer` are named in the sync body's `removed`, to a relay that lists
+  `remove_files`, at every sync while the relay still names the file, so a sync lost to a
+  deploy loses nothing; `unconfirmed` is not, and the file is tried again at the next free
+  moment after the next sync answer names it again. Nothing is removed that no sync answer
+  named, and nothing is kept on disk.
+
+Why this is the connector's: "a file is never removed while it prints" is one of the three
+rules the design keeps in the connector; the relay chooses the names, the connector checks for
+itself that removing is safe now and that the name is one of its own, and the rule that makes
+the name stays in one place.
+
+Believed, not seen from the H2S: that the printer lets a file be removed just after its print
+and loses nothing by it. So a removal that fails is only tried again.
+
+*Tests:* `connector/tests/test_connector_remove_files.py`.
 
 ## The contract's Relay
 
@@ -3575,6 +3612,7 @@ otherwise; a field of the wrong kind is dropped.
 | `job_ended` | info | The connector's own part of the delivery job is over, at its first acknowledgement: the print started (`ok` true, sent at the start's acknowledgement, seconds after the start and long before the print ends) or the job ended unstarted. The print's own end is the relay's `delivery_ended` line, not a report of the connector's | `delivery`, `ok` (bool), `code`, `stage` | no |
 | `print_stop_sent` | info | The connector acted on a print stop: its stop message sent to the printer, once ([The print stop](#the-print-stop)) | `print_stop`, `watch`, `delivery`, `published` (bool: whether the message left within the limit) | no |
 | `print_stop_held` | info | A print stop the relay gave was held back by the connector's rule; once for each print stop and reason | `print_stop`, `why` (`not_known`, `no_print`, `another_watch`, `not_started_here`), `delivery` | no |
+| `file_removed` | info | A file on the printer removed, found not there, or not confirmed removed: a delivery job's own file when it ends unstarted, or a file the relay named; or a name the relay named refused, not being of the connector's form ([Printed files removed from the printer](#printed-files-removed-from-the-printer-the-connectors-half)) | `delivery`, `outcome` (`removed`, `not_on_printer`, `unconfirmed`, `refused_name`), `detail` (the printer's answer) | no |
 | `note` | info | A line of the log file that no other event names ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)): each try, wait and step | `kind` (a word, the line's own name) and up to eight fields of the line's own, each a text, a number or a yes or no; a `delivery` must be a delivery job's id, anything else counted unknown | yes |
 | `error` | error | An exception the connector catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the connector, `module:function:line`), `trace` (the frames inside the connector and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
 

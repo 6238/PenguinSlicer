@@ -14,6 +14,8 @@ from penguin_delivery_connector.relay_client import RelayClient
 from test_connector_relay_client import FakeResponse, FakeSession
 
 JSON = {'Content-Type': 'application/json'}
+#: The connector's own list, as its header writes it.
+OURS = 'fault_codes,filament_sources,print_stop,printer_messages,remove_files'
 
 
 def answer(payload=None, *, listed=None, status=200):
@@ -43,8 +45,9 @@ def seven_answers(listed=None):
                          chunks=[b'3mf'])]
 
 
-def test_the_connectors_own_list_is_fault_codes_print_stop_and_printer_messages():
-    assert abilities.OURS == ('fault_codes', 'print_stop', 'printer_messages')
+def test_the_connectors_own_list_is_every_name_the_contract_fixes():
+    assert abilities.OURS == ('fault_codes', 'filament_sources', 'print_stop',
+                              'printer_messages', 'remove_files')
     assert abilities.HEADER == 'X-PenguinSlicer-Abilities'
 
 
@@ -57,14 +60,13 @@ def test_every_request_carries_the_connectors_abilities(tmp_path):
         'download']
     assert len(session.calls) == 7
     for method, url, kwargs in session.calls:
-        assert kwargs['headers'][abilities.HEADER] == 'fault_codes,print_stop,printer_messages', \
-            (method, url)
+        assert kwargs['headers'][abilities.HEADER] == OURS, (method, url)
 
 
 def test_the_header_is_written_in_alphabetical_order_joined_by_commas():
     assert abilities.write(['remove_files', 'fault_codes', 'printer_messages']) == \
         'fault_codes,printer_messages,remove_files'
-    assert abilities.write(abilities.OURS) == 'fault_codes,print_stop,printer_messages'
+    assert abilities.write(abilities.OURS) == OURS
 
 
 def test_the_relays_abilities_are_read_from_each_answer_and_replace_the_last():
@@ -101,7 +103,7 @@ def test_a_name_the_connector_does_not_know_is_ignored_and_a_long_header_is_cut(
     assert abilities.parse('PRINTER_MESSAGES') == frozenset()     # names are exact
 
 
-@pytest.mark.parametrize('listed', [None, '', 'teleport,remove_files'])
+@pytest.mark.parametrize('listed', [None, '', 'teleport,start_from_anywhere'])
 def test_a_relay_that_lists_none_is_asked_for_nothing_new(listed, tmp_path):
     session = FakeSession(*seven_answers(listed))
     client = RelayClient('https://relay.test', token='t', session=session)
@@ -110,8 +112,8 @@ def test_a_relay_that_lists_none_is_asked_for_nothing_new(listed, tmp_path):
         assert client.relay_can(name) is False
     # What the connector sends is the as-built request: no key of a new thing in any body.
     for _method, _url, kwargs in session.calls:
-        for key in ('printer_messages', 'watching', 'print_stops_sent'):
+        for key in ('printer_messages', 'watching', 'print_stops_sent', 'removed',
+                    'printer_file'):
             assert key not in (kwargs.get('json') or {})
     # And the connector still says what it can do itself.
-    assert session.calls[-1][2]['headers'][abilities.HEADER] == \
-        'fault_codes,print_stop,printer_messages'
+    assert session.calls[-1][2]['headers'][abilities.HEADER] == OURS
