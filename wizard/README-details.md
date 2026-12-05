@@ -3290,12 +3290,15 @@ detail here is *proposed*, settled while building.
   mockup's two columns from 680 px. The markup's order (`index.html`) is the reading order:
   `#send-ended` (the card of the last print), `#send-live` (the print card), `h3#send-again`
   (the heading over sending again, hidden but after a print), `#send-summary` (the one card, Print
-  from its last row), `#send-printer` (the step's messages), `#send-errors`. `#send-summary` comes
-  before `#send-printer`, where the mockup has them the other way round; `tests/page.test.js`
-  holds the ids to the mockup's order but for that swap and the two new ids.
+  from its last row), `#send-errors` (a refused Download's or send's red message),
+  `#send-printer` (the step's messages). The mockup has `#send-printer`, `#send-summary`,
+  `#send-errors`; `tests/page.test.js` holds the ids to the mockup's order but for that reordering
+  and the two new ids. `#wiz-nav.on-send` has a right padding of `max(14px, calc(100% - 494px))`,
+  so Back and Send keep to the same 480 px column.
 - **The step's messages, in one order** (`#send-printer`): a refused send, the message of a
-  printer that cannot take a plate now, the line of a busy printer or one not heard from (a
-  `p.hint`), the warning of the source chosen (`.source-warning`), and the plate-clear line last.
+  printer that cannot take a plate now, the line of a busy printer or one not heard from (an
+  `info` message, `.printer-line`), the warning of the source chosen (`.source-warning`), and the
+  plate-clear line last.
 - **One style of message.** Inside the step every `.msg` has the panel's white ground and a
   `var(--line)` edge, its kind told only by its 4 px left edge (`warn` `--warn-line`, `error`
   `--danger`, `info` `--accent`, `ok` `--ok`), and its `.what` in ink, never amber or red. The
@@ -3418,12 +3421,12 @@ printed. Settled while building (each *proposed*):
   time left shows **the estimate** (`estimateOf`): the delivery job's `sent_at` plus the sliced
   plate's own `print_time_s`, the job's `printTimeS`, read from the slicing model while the plate on
   the step is the one sent (`printTimeOf`, asked again at each drawing until known, for a
-  returning page whose details arrive later): "about 1 h 40 min", `time left, estimated`, while that
+  returning page whose details arrive later): "about 1 h 40 min", `time left, estimated`, and
+  "about 10:53 pm", `expected finish, estimated` (`T.ABOUT`, `T.ESTIMATED_CELL`), while that
   moment is at least a minute ahead of the page's clock (`printCard`'s `now`, so the estimate
-  counts down at each drawing, at least every status answer), and "about 10:53 pm",
-  `expected finish, estimated` (`T.ABOUT`, `T.ESTIMATED_CELL`). With no estimate (another
-  plate on the step, or a print the page does not follow) the time left reads `T.NOT_KNOWN_YET`,
-  "not known yet", once. While the plate is on its way those cells are left out. The cells sit in
+  counts down at each drawing, at least at every status answer, every ten seconds). With no
+  estimate (another plate on the step, or a print the page does not follow) or one whose moment
+  is past, the time left reads `T.NOT_KNOWN_YET`, "not known yet", once. While the plate is on its way those cells are left out. The cells sit in
   as many columns of at least 120 px as the column holds. Between two reports of
   the same step only these change, in place, so no button is replaced under the pointer.
 - **The figures kept through a restart** (the architecture's restart table: "a print card keeps
@@ -4040,7 +4043,9 @@ and `noteShown`. Settled while building (each *proposed*):
   print as the line, shown and gone with it: `{kind, head, what, bar, cells, fault, todo, details,
   sliceAgain, samePlate}`. Its head (`T.ENDED_HEAD`, from `endedLine`'s `head`): "Print finished",
   "Print failed", "Print ended while the printer waited", "Stopped by you", "Stopped by Alex Chen",
-  "Stopped at the printer", "Print stopped", or a failure before the print's own message, with a
+  "Stopped at the printer", "Print stopped", or for a failure before the print "Print not started"
+  (`T.ENDED_HEAD.notStarted`, its error report's message and remedy as `todo`, no "took",
+  `printed` false), with a
   round mark (`.pc-mark`: ✓ on `--ok`, ✕ on `--danger`, ■ on `--muted`) and a pale green or pale red
   edge (`.print-card.ended.done`, `.failed`). `what`: the status's `last_print.description`, else
   the delivery job's instance count (`T.PLATE_ON`), on the printer's name (`T.PRINTED_ON`). A full
@@ -4051,8 +4056,10 @@ and `noteShown`. Settled while building (each *proposed*):
   cell), Slice again. What each source knows is kept for the same delivery job (`ended`'s `about`:
   `sentAt`, `slice`, `instances` from the followed job or `GET /api/printer/mine`, `description`
   from the status), so the card is whole across a reload. `samePlate` (its slice the plate on the
-  step) gives the heading over sending again: "Print it again", else "Next print"
-  (`T.PRINT_AGAIN`, `T.NEXT_PRINT`, `#send-again`).
+  step) gives the heading over sending again: "Print it again" ("Send it again" when the print
+  never started), else "Next print" (`T.PRINT_AGAIN`, `T.SEND_AGAIN`, `T.NEXT_PRINT`,
+  `#send-again`). "Took" is the time from `sent_at` to the end, so it holds the upload and the
+  printer's preparation.
 - **Unpairing** (*proposed*, batch printer-fixes-wizard). A status whose `state` is `no_printer`
   drops the latest print, and `printer.js` keeps `unpairedAt` in `printerStatus` (the answer's
   moment, renewed by each such answer, kept by the answers after it, forgotten with the group).

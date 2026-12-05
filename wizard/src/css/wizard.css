@@ -270,6 +270,9 @@ body { background: #f6f8fa; }
    steps are: the same reading order at 320 px and at 900 px, nothing stranded beside it. */
 #wizard section.step[data-step="send"] { max-width: 480px; }
 #wizard .send-cols { display: block; }
+/* The footer's Back and Send keep to the same 480 px column on this step, so that the button is
+   never the widest thing on a wide panel; its rule and ground still span the panel. */
+#wizard #wiz-nav.on-send { padding-right: max(14px, calc(100% - 494px)); }
 
 /* One family of message on the step: a white box with a hairline edge, its kind told only by the
    4 px bar at its left (amber a caution, red a failure, blue a fact, green a success); the words
@@ -308,7 +311,7 @@ body { background: #f6f8fa; }
 #wizard .print-card.ended.failed { border-color: #ffcecb; }
 #wizard .print-card.ended.failed .pc-mark { background: var(--danger); }
 #wizard .print-card.ended.stopped .pc-mark { font-size: 10px; }
-#wizard .print-card.ended .pc-file { margin: 4px 0 0 34px; }
+#wizard .print-card.ended .pc-file { margin: 4px 0 0 34px; word-break: normal; overflow-wrap: anywhere; }
 #wizard .print-card.ended .pc-bar { margin: 10px 0 8px; }
 #wizard .print-card.ended .pc-file + .pc-grid { margin-top: 10px; }
 #wizard .print-card.ended .pc-todo { margin-top: 10px; font-size: 13px; }

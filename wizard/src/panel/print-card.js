@@ -90,7 +90,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     root.classList.toggle('print-ended', Boolean(o));
     if (again) {
       again.hidden = !o;
-      again.textContent = o && o.samePlate ? T.PRINT_AGAIN : T.NEXT_PRINT;
+      again.textContent = !o || !o.samePlate ? T.NEXT_PRINT : o.printed ? T.PRINT_AGAIN : T.SEND_AGAIN;
     }
     if (!endedBox) return;
     const k = o ? JSON.stringify(o) : null;

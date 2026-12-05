@@ -456,9 +456,12 @@ test('while the printer gives no time left, the card estimates it from the slice
   await sent(t);
   await feed(t, stage(9, 'starting'));
   assert.deepEqual(card(t).cells, [['about 13 min', 'time left, estimated'], ['about 8:12 pm', 'expected finish, estimated'], ['6:12 pm', 'sent at']]);
-  // the estimate counts down on the page's clock; once its moment is past, only the finish is said
-  await t.clock.advance(12 * 60_000);
-  assert.deepEqual(card(t).cells, [['about 8:12 pm', 'expected finish, estimated'], ['6:12 pm', 'sent at']]);
+  // the estimate counts down on the page's clock; once its moment is less than a minute ahead it
+  // says nothing more, and the time left is not known yet, once
+  await t.clock.advance(5 * 60_000);
+  assert.deepEqual(card(t).cells[0], ['about 8 min', 'time left, estimated']);
+  await t.clock.advance(7 * 60_000);
+  assert.deepEqual(card(t).cells, [['not known yet', 'time left'], ['6:12 pm', 'sent at']]);
   // the printer's own time left, and layer, replace the estimate
   await feed(t, stage(12, 'printing', { stage_label: 'Printing', printer_stage: 'printing', percent: 0, layer: 0, total_layers: 74, remaining_min: 18 }));
   assert.deepEqual(card(t).cells, [['0 of 74', 'layer'], ['18 min', 'time left'], ['8:30 pm', 'expected finish'], ['6:12 pm', 'sent at']]);
@@ -1262,6 +1265,17 @@ test('the card of the last print says each ending in its head: failed with the p
     assert.equal(o.kind, 'stopped');
     assert.equal(o.head, head);
   }
+  // a send that failed before the print: a short head, printer delivery's sentences under it, no "took"
+  t = await setUp();
+  await sent(t);
+  await t.clock.advance(20 * 60_000);
+  await feed(t, failedReport(90, { stage: 'uploading', layer: undefined, total_layers: undefined, printer_fault: null,
+    error: errorReport('delivery.upload_failed', { message: 'The file could not be sent to the printer.', remedy: 'Send it again.', retryable: true }) }));
+  o = t.printing.model().outcome;
+  assert.equal(o.head, 'Print not started');
+  assert.equal(o.todo, 'The file could not be sent to the printer. Send it again.');
+  assert.equal(o.printed, false);
+  assert.deepEqual(o.cells.map((x) => x[1]), ['ended at', 'sent at']);
 });
 
 test('across a reload, the card of the last print is built from GET /api/printer/mine and the status: the description, when it was sent and how long it took; another plate on the step says so', async () => {

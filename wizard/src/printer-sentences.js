@@ -197,6 +197,8 @@ export const ENDED_HEAD = {
   stopped: 'Print stopped',
   failed: 'Print failed',
   endedWhileWaiting: 'Print ended while the printer waited',
+  // a send that failed before the print, printer delivery's sentences under it
+  notStarted: 'Print not started',
 };
 export const ENDED_CELL = { finished: 'finished at', ended: 'ended at', took: 'took', layer: 'layer reached', sentAt: 'sent at' };
 // What was printed: the plate's description (the front server's), on the printer.
@@ -205,6 +207,7 @@ export const PRINTED_ON = (what, name) => {
   return name ? `${what}, on ${name}` : what;
 };
 export const PRINT_AGAIN = 'Print it again';
+export const SEND_AGAIN = 'Send it again';
 export const NEXT_PRINT = 'Next print';
 // Under the line, folded under Details.
 export const ENDED_DETAILS = { layer: 'Layer reached', stages: 'Stages', code: 'Code' };

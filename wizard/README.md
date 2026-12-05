@@ -1628,16 +1628,18 @@ wide, held at the left, as the Parts and Settings steps are, so that a user read
 same order in a narrow panel and a wide one and nothing stands alone beside it. From the top:
 the card of how the user's last print ended, when there is one (below); the print card of a
 print under way ([After Send](#after-send)); the card of what will be printed; then the
-step's messages, the plate-clear line last, right above the button. This departs from the
-mockup, which put the card beside the printer's part in a wide panel, on the owner's word
-after his testing.
+step's messages, the plate-clear line last, right above the button. The footer's Back and
+Send keep to the same column, so that the button is never the widest thing on a wide panel.
+This departs from the mockup, which put the card beside the printer's part in a wide panel,
+on the owner's word after his testing.
 
 **One style of message.** Every message on the step, the plate-clear line, a spool's
 warning, a refused send, the printer being offline, the printer's own sentence on the print
 card, has one shape: a white box with a thin grey edge and a coloured bar down its left side,
 its words in black, the first sentence in bold. The bar's colour alone says what kind it is:
-amber for a caution, red for a failure, blue for a fact. A line that only informs, such as
-"Send comes back when the printer is free; nothing queues.", is plain grey text.
+amber for a caution, red for a failure, blue for a fact, such as "Send comes back when the
+printer is free; nothing queues." A send refused for a reason of the user's own, such as too
+many sends, is the red message right under the card, before the other messages.
 
 **What will be printed** is a card, the one card of the step before a send: the printer by
 name, the instances by part ("16 on one plate", then "8 × Gusset Plate", "4 × L Bracket"…),
@@ -1710,8 +1712,9 @@ figures: percent, layer of total, time left, expected finish and when it was sen
 five minutes into a print never shows a row of "not known yet". While the printer gives no
 time left, the card estimates it from the sliced plate's own print time, counted from the
 moment the plate was sent, and marks it so: "about 1 h 40 min", time left, estimated, and
-"about 10:53 pm", expected finish, estimated. Once that moment has passed only the estimated
-finish stays. The printer's own time left replaces the estimate as soon as it comes. While
+"about 10:53 pm", expected finish, estimated. Once that moment is less than a minute away the
+estimate goes, since a print running past its slice's time says nothing about when it will
+end, and the time left reads "not known yet", once. The printer's own time left replaces the estimate as soon as it comes. While
 the printer waits for a person there is no estimate, since nobody knows how long the wait
 will last. With no estimate either (another user's print, whose plate the page did not
 slice), the time left reads "not known yet", once. The
@@ -1743,14 +1746,15 @@ same words over an empty bar.
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
 | From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it at the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or the code alone when the printer's table holds no sentence for it; then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
-| Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print printer delivery's own sentences; what was printed; when it ended, in the browser's time, how long it took from the send, the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
+| Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print "Print not started" with printer delivery's own sentences under it; what was printed; when it ended, in the browser's time, how long it took from the send (not for a print that never started), the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |
 
 **After a print, its outcome comes first.** A user coming back to the Send step after a print
 is mostly looking for whether it succeeded, when, and how it went; printing the same plate
 again is the less likely next act. So the card of the last print is the first thing under the
 step's title, and everything for sending again stands below it under a small heading, "Print
-it again" when the plate on the step is the one printed and "Next print" otherwise, with the
+it again" when the plate on the step is the one printed ("Send it again" when its print never
+started) and "Next print" otherwise, with the
 footer's Send drawn as a secondary button, white with blue words, still one press away. This
 holds for every way a print ends, and across a reload of the page.
 

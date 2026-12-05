@@ -189,17 +189,17 @@
            card of how the user's last print ended (#send-ended) and the print card of a print under
            way (#send-live, both panel/print-card.js, phase 5); after a print, the heading over
            sending again (#send-again); the card of what will be printed with Print from in it
-           (#send-summary), then the step's messages, the plate-clear line last above the button
-           (#send-printer, panel/send-step.js); the expired message in place of Send; a refused
-           Download's or send's message. -->
+           (#send-summary); a refused Download's or send's red message (#send-errors); then the
+           step's messages, the plate-clear line last above the button (#send-printer,
+           panel/send-step.js), or the expired message in place of Send. -->
       <div id="send-ended"></div>
       <div id="send-live"></div>
       <h3 id="send-again" class="send-again" hidden></h3>
       <div class="send-cols">
         <div id="send-summary"></div>
+        <div id="send-errors" aria-live="polite"></div>
         <div id="send-printer"></div>
       </div>
-      <div id="send-errors" aria-live="polite"></div>
     </section>
   </main>
 

@@ -110,9 +110,9 @@ function waitingMessage(fault, atThePrinter, fallback) {
 // when it was sent. A figure the relay has not given (left out of the report, or null in
 // `current`) is left out, never a row of placeholders (the owner's testing, Sat 2026-12-05). While
 // the printer gives no time left, `estimate` ({finishAt, now}: the moment the sliced plate's own
-// print time ends, counted from the send) stands in for it, marked as an estimate: the time left
-// while that moment is ahead, and the expected finish; with no estimate either, the time left is
-// "not known yet", once. While waiting for a person neither is shown: the wait has no estimate.
+// print time ends, counted from the send) stands in for it while that moment is at least a minute
+// ahead, marked as an estimate: the time left and the expected finish; with no estimate, or one
+// whose moment has passed, the time left is "not known yet", once. While waiting for a person neither is shown: the wait has no estimate.
 const PRINTER_KINDS = new Set(['starting', 'heating', 'printing', 'waiting']);
 function figureCells(f, kind, { asOf, time, sentAt, estimate = null }) {
   const cells = [];
@@ -122,9 +122,9 @@ function figureCells(f, kind, { asOf, time, sentAt, estimate = null }) {
     cells.push([hoursMinutes(f.remaining_min), T.CARD_CELL.timeLeft]);
     if (kind !== 'waiting') cells.push([time(asOf + f.remaining_min * 60_000), T.CARD_CELL.finish]);
   } else if (atPrinter && kind !== 'waiting') {
-    if (estimate) {
-      const left = (estimate.finishAt - estimate.now) / 60_000;
-      if (left >= 1) cells.push([T.ABOUT(hoursMinutes(left)), T.ESTIMATED_CELL.timeLeft]);
+    const left = estimate ? (estimate.finishAt - estimate.now) / 60_000 : 0;
+    if (left >= 1) {
+      cells.push([T.ABOUT(hoursMinutes(left)), T.ESTIMATED_CELL.timeLeft]);
       cells.push([T.ABOUT(time(estimate.finishAt)), T.ESTIMATED_CELL.finish]);
     } else cells.push([T.NOT_KNOWN_YET, T.CARD_CELL.timeLeft]);
   }
@@ -438,7 +438,7 @@ function endedLine(e, time) {
     fault = faultLine(e.fault);
   } else {
     line = e.error.message;
-    head = line;
+    head = null;
     todo = typeof e.error.remedy === 'string' && e.error.remedy ? e.error.remedy : null;
   }
   // (a finish is the note as it always was: the plain line with its tick, no Details)
@@ -463,24 +463,28 @@ function endedCard(latest, { name, offsetMin, plate }) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const e = endedLine(latest.ending, time(latest.endedAt));
   if (!e) return null;
+  // a send that failed before the print: a short head of the page's, printer delivery's two
+  // sentences under it, and no time it "took", since nothing printed
+  const notStarted = e.head === null;
   let what = null;
   if (words(latest.description)) what = T.PRINTED_ON(latest.description, name);
   else if (isNumber(latest.instances)) what = T.PLATE_ON(latest.instances, name);
   else if (name) what = T.PRINTED_ON(null, name);
   const cells = [[time(latest.endedAt), e.kind === 'done' ? T.ENDED_CELL.finished : T.ENDED_CELL.ended]];
   const sentAt = isNumber(latest.sentAt) ? latest.sentAt : null;
-  if (sentAt !== null && latest.endedAt - sentAt >= 60_000) cells.push([hoursMinutes((latest.endedAt - sentAt) / 60_000), T.ENDED_CELL.took]);
+  if (!notStarted && sentAt !== null && latest.endedAt - sentAt >= 60_000) cells.push([hoursMinutes((latest.endedAt - sentAt) / 60_000), T.ENDED_CELL.took]);
   const { layer, total } = latest.ending;
   if (e.kind !== 'done' && isNumber(layer) && isNumber(total) && total > 0) cells.push([T.LAYER_OF(layer, total), T.ENDED_CELL.layer]);
   if (sentAt !== null) cells.push([time(sentAt), T.ENDED_CELL.sentAt]);
   return {
     kind: e.kind,
-    head: e.head ?? e.line,
+    head: notStarted ? T.ENDED_HEAD.notStarted : e.head,
     what,
     bar: e.kind === 'done' ? 1 : null,
     cells,
     fault: e.fault,
-    todo: e.todo,
+    todo: notStarted ? [e.line, e.todo].filter(Boolean).join(' ') : e.todo,
+    printed: !notStarted,
     // (the layer reached is a figure of the card, so Details keep the stages and the code)
     details: e.details.filter(([label]) => label !== T.ENDED_DETAILS.layer),
     sliceAgain: e.sliceAgain,

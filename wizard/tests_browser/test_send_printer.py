@@ -284,7 +284,7 @@ def test_a_busy_printer_shows_the_print_card_where_the_busy_card_was_and_send_is
     got = [t.replace("\n", "") for t in card.locator(".pc-grid > div").all_inner_texts()]
     assert got[:2] == cells
     assert card.locator(".pc-cancel").count() == 0
-    assert w.page.locator("#send-printer .hint").inner_text() == "Send comes back when the printer is free; nothing queues."
+    assert w.page.locator("#send-printer .printer-line.msg.info .what").inner_text() == "Send comes back when the printer is free; nothing queues."
     assert w.page.locator("#send-printer .busy-card").count() == 0
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
@@ -362,7 +362,7 @@ def test_offline_since_before_a_restart_says_at_least(page, printer_server):
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-paired.json"))
-    assert text_of(w, "#send-printer .hint") == "Waiting to hear from Shop H2S."
+    assert text_of(w, "#send-printer .printer-line.msg.info .what") == "Waiting to hear from Shop H2S."
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#btn-do-caret").is_visible()
 

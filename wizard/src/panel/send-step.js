@@ -271,7 +271,12 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const v = s.view;
       // the relay's sentence on the nozzle once, when a refused send already said it
       if (v.message && !(s.refusalReport && s.refusalReport.message === v.message.what)) nodes.push(stateMessage(v.message));
-      if (v.line) nodes.push(el('p', 'hint', v.line));
+      if (v.line) {
+        // (a fact, so a message of the family with the blue edge, never a grey line of its own)
+        const fact = message({ kind: 'info', what: v.line });
+        fact.classList.add('printer-line');
+        nodes.push(fact);
+      }
       if (v.sources && !away) {
         warningBox = el('div', 'source-warning');
         nodes.push(warningBox);

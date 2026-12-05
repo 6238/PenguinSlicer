@@ -137,7 +137,8 @@ def pictures(browser, server, width):
     def status(state, delivery, **current):
         body = example("printer-printing-yours.json")
         body["printer"]["state"] = state
-        body["printer"]["current"].update(delivery=delivery, print=delivery, **current)
+        body["printer"]["current"].update(delivery=delivery, print=delivery,
+                                          description="2 instances of Elevator Block Top and Carriage", **current)
         show(body)
 
     def feed(delivery, report, until):
@@ -235,7 +236,7 @@ def pictures(browser, server, width):
                     "stale": True, "stale_age_s": 41, "printer_stages_seen": ["heating_bed", "printing"]},
          "return document.querySelector('#send-live .print-card.stale') !== null;")
     shoot(w.page, width, "17-quiet")
-    minutes(78)
+    minutes(160)
     free = example("printer-free.json")
     free["printer"]["last_print"] = None
     server.set_printer(free)
