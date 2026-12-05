@@ -110,7 +110,9 @@ In the order of the design's "What it is for".
       prints and once while it waits for a person: the print stops; the card reads "Stopped
       by you"; the icon reads Free. If the printer refuses, the card says so at once, in
       amber, and the print can be stopped at the printer's screen; tell an agent, who reads
-      the printer's answer in the log.
+      the printer's answer in the log. (Seen on Sat 2026-12-05 while the printer printed: it
+      stopped within a second and the printed file was removed. Still to be seen: while it
+      prepares, and while it waits for a person.)
 - [ ] **Files removed**: after a print ends, look at the printer's storage from its screen:
       the printed file is gone within about a minute, and nothing else was removed. Note
       anything the printer said.

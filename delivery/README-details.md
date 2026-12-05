@@ -2021,8 +2021,8 @@ stop only to a connector that listed `print_stop` in its last request.
   2026-12-05: the H2S answered the printer library's plain form (`"library"`,
   `{"print": {"command": "stop"}}` at QoS 0) with `{"command": "stop", "is_from_mqtt": true,
   "reason": "ERROR COMMAND", "result": "FAIL"}` and went on waiting, while every command it
-  accepted carried a `sequence_id`. *Believed* until a stop from the page is seen to work:
-  that the H2S stops on Orca's form. Changing the form is that constant and that function;
+  accepted carried a `sequence_id`. *Seen* later that day: the H2S stopped a print that was
+  printing on Orca's form and answered `result` "SUCCESS". Changing the form is that constant and that function;
   the upstream check pins the library's own payload and command topic. The connector sends
   no other command of its own: the start and the request for the whole report are the
   library's (the start, `project_file`, was accepted with a `sequence_id` the library sets).
@@ -4801,9 +4801,11 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
       ended](#how-a-print-ended)); `0500400E` is still believed. Each is a table of the
       relay's: a reading of the log corrects data, not code ([the record of what the H2S
       sends](../docs/orchestration/printer/h2s-messages.md)).
-- [ ] That the H2S stops a print on Orca's form of the stop message (`printer.STOP_FORM`),
-      and what it answers. The plain form was seen refused on Sat 2026-12-05 (`result`
-      `FAIL`, `reason` `ERROR COMMAND`), and the relay now reads the answer
+- [x] That the H2S stops a print on Orca's form of the stop message (`printer.STOP_FORM`),
+      and what it answers: seen on Sat 2026-12-05 while it printed (`result` `SUCCESS`); a
+      stop while it prepares or waits for a person is still to be seen. The plain form was
+      seen refused the same day (`result` `FAIL`, `reason` `ERROR COMMAND`), and the relay
+      reads the answer
       ([The print stop](#the-print-stop)).
 - [ ] The TLS version on port 990, and whether a whole file arrives. The connector gathers the
       version itself: `upload_done`'s `tls_version` is the upload's data connection's, and
