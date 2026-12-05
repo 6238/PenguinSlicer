@@ -3488,7 +3488,7 @@ printed. Settled while building (each *proposed*):
   printer reports 0500-0200-0003-000A and gives no description of it.": the one place, so no
   fault is ever a blank line or an empty quotation), then `hintLine(printer_fault)`, the contract's
   optional `hint`, PenguinSlicer's own words, as `T.OUR_HINT` ("PenguinSlicer's note: …") in the
-  message's `.hint` line under `.what`, muted (`wizard.css`), left out when there is none, then
+  message's `.ours` line under `.what`, muted (`wizard.css`), left out when there is none, then
   `at_the_printer`; without a fault the page can read, `at_the_printer` alone (a hint is never
   shown alone), and without either, `stage_label` with a full stop. The printer details' amber
   line of a wait joins the same three. The printer's and the relay's text are set as text, never

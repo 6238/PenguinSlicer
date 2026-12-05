@@ -52,7 +52,7 @@ export function message({ kind = 'info', what, hint, todo, actions = [], details
   }
   box.append(el('div', 'what', what));
   // A hint of PenguinSlicer's own beside a printer's sentence: its own line, apart from it.
-  if (hint) box.append(el('div', 'hint', hint));
+  if (hint) box.append(el('div', 'ours', hint));
   if (todo) box.append(el('div', 'todo', todo));
   if (actions.length) {
     const row = el('div', 'acts');
