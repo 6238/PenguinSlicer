@@ -216,9 +216,9 @@ file, nothing else.
   `together/.connector-wheels/` (the target `connector-dependencies`; run it again when a pin
   in `delivery/connector/pyproject.toml` changes), and the test gives `uv` that folder with
   `UV_NO_INDEX` and `UV_FIND_LINKS`, so the test reaches nothing but loopback. A front server
-  hands out `connector.py` only when told its own address (`PENGUIN_BASE_URL`) and asked at
-  that host and port; the joined suite's `FrontServer(with_its_address=True)` starts once to
-  learn a port the system picks, then again on it with the setting.
+  that is not hosted (`PENGUIN_BASE_URL` not `https`) writes into `connector.py` the address
+  it was downloaded at, so the test uses the suite's ordinary `front_server`; a hosted one
+  always writes `PENGUIN_BASE_URL`.
 - **A passing run is quiet.** A suite whose passing run prints a line per test or a warning
   summary fills an agent's context: the wizard's Node suite prints one line through its own
   reporter (`wizard/scripts/quiet-reporter.mjs`), and a warning is fixed at its source or

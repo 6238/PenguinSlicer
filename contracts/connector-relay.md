@@ -376,7 +376,8 @@ The front server hands out the connector's file and its code, with no sign-in:
 `GET /connector.py` and `GET /connector/penguin_delivery_connector-1.1.0-py3-none-any.whl`
 ([the page's contract](wizard-front-server.md#the-printer-connectors-file-and-its-code)).
 The file's first lines name `uv` 0.8.14 as the lowest version it runs with, and its one
-dependency, that wheel at the front server's address. At each start the file fetches the
+dependency, that wheel at the address written into the file (hosted, the front server's own
+address; on one machine, the address the file was downloaded from). At each start the file fetches the
 wheel again, then calls
 
 `penguin_delivery_connector.entry.run(address=, script=, home=, fetched=, fetch_error=, argv=)`

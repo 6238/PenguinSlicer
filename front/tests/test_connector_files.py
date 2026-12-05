@@ -2,10 +2,10 @@
 "The printer connector's file and its code"; contracts/wizard-front-server.md, "The
 connector's file and its code").
 
-`GET /connector.py` answers the template of the connector's one file with the front server's
-own address, the setting `PENGUIN_BASE_URL`, written in; `GET /connector/<wheel>` answers the
-connector's code, one wheel packed at start. Both only with a relay, and neither needs a
-sign-in. The packing is the relay package's (`pack_connector`); here the stand-in's
+`GET /connector.py` answers the template of the connector's one file with the address the
+request came to written in (the setting `PENGUIN_BASE_URL` when the request's `Host` names
+it); `GET /connector/<wheel>` answers the connector's code, one wheel packed at start. Both
+only with a relay, and neither needs a sign-in. The packing is the relay package's (`pack_connector`); here the stand-in's
 (tests/relay_fake.py) packs a stand-in folder (tests/front_helpers.py, `make_connector`)."""
 
 import ast
@@ -22,7 +22,7 @@ import relay_fake
 from front_helpers import Lines, environ, make_connector
 from penguin_front.__main__ import parse_args
 from penguin_front.app import create_app
-from penguin_front.connector_files import NOT_TOLD, strict_address
+from penguin_front.connector_files import HOST_NOT_USABLE, strict_address
 from penguin_front.server import serve, stop_server
 from penguin_front.settings import Settings, SettingError
 
@@ -30,9 +30,10 @@ VERSION = "20261127T221405Z-1a2b3c4"
 WHEEL = relay_fake.WHEEL_NAME
 #: PEP 723's own regular expression for an inline metadata block.
 PEP_723 = r"(?m)^# /// (?P<type>[a-zA-Z0-9-]+)$\s(?P<content>(^#(| .*)$\s)+)^# ///$"
-SENTENCE = ("This PenguinSlicer has not been told its own address, so it cannot hand out the "
-            "printer connector. Set PENGUIN_BASE_URL to the address this page was opened at "
-            "and start it again.")
+SENTENCE = ("This request did not name the address it was sent to in a form that can be "
+            "written into the printer connector, so the file was not handed out. Download it "
+            "again from this PenguinSlicer's address, a name or numbers with perhaps a port, "
+            "such as http://192.168.1.20:8600.")
 
 
 def app_at(tmp_path, clock, base_url="https://print.example.org", *, relay=True, log=None,
@@ -73,100 +74,91 @@ def started(tmp_path, clock, **extra):
 
 # connector.py
 
-def test_connector_py_is_served_without_a_cookie_and_names_the_settings_address(tmp_path,
-                                                                               clock):
-    answer = get(app_at(tmp_path, clock), "/connector.py")
+def test_connector_py_is_served_without_a_cookie_and_names_the_address_it_was_asked_at(
+        tmp_path, clock):
+    # No PENGUIN_BASE_URL: the address written is the request's scheme and `Host`.
+    answer = get(app_at(tmp_path, clock, None), "/connector.py", host="192.168.1.20:8600")
     assert answer.status_code == 200
     text = answer.get_data(as_text=True)
     assert "__PENGUINSLICER_ADDRESS__" not in text
-    assert 'ADDRESS = "https://print.example.org"' in text
     assert text == make_connector(tmp_path / "again").joinpath("connector.py").read_text() \
-        .replace("__PENGUINSLICER_ADDRESS__", "https://print.example.org")
+        .replace("__PENGUINSLICER_ADDRESS__", "http://192.168.1.20:8600")
     assert "Set-Cookie" not in answer.headers
 
 
+@pytest.mark.parametrize("base_url", [None, "http://100.64.0.7:8600"])
+@pytest.mark.parametrize("scheme, host", [
+    ("http", "100.64.0.7:8600"), ("http", "127.0.0.1:8600"), ("http", "10.0.0.5"),
+    ("https", "other.example.org"), ("http", "[fd7a:115c::1]:8600"),
+    ("http", "[::ffff:127.0.0.1]"), ("http", "localhost:65535"),
+    ("http", "My-Laptop.local:6230"),
+])
+def test_not_hosted_the_address_written_is_the_one_the_request_came_to(tmp_path, clock,
+                                                                       base_url, scheme, host):
+    # Whatever PENGUIN_BASE_URL says, when it is not https: the request's scheme and `Host`.
+    app = app_at(tmp_path, clock, base_url)
+    answer = app.test_client().get("/connector.py", environ_overrides={
+        "HTTP_HOST": host, "wsgi.url_scheme": scheme})
+    assert answer.status_code == 200
+    text = answer.get_data(as_text=True)
+    written = f"{scheme}://{host}"
+    assert f'ADDRESS = "{written}"' in text
+    assert metadata(text)["dependencies"] == [
+        f"penguin-delivery-connector @ {written}/connector/{WHEEL}"]
+
+
+@pytest.mark.parametrize("scheme, host", [
+    ("http", "print.example.org"), ("http", "other.example.org:8080"), ("https", "10.0.0.5"),
+    ("http", 'evil"; import os #'), ("http", "evil\nimport os"), ("http", ""), ("http", None),
+])
+def test_hosted_the_address_written_is_the_setting_whatever_the_request(tmp_path, clock,
+                                                                        scheme, host):
+    log = Lines()
+    app = app_at(tmp_path, clock, "https://print.example.org", log=log)
+    answer = app.test_client().get("/connector.py", environ_overrides={
+        "HTTP_HOST": host, "wsgi.url_scheme": scheme})
+    assert answer.status_code == 200
+    text = answer.get_data(as_text=True)
+    assert 'ADDRESS = "https://print.example.org"' in text
+    assert "evil" not in text
+    assert log.events("connector_py_refused") == []
+
+
 @pytest.mark.parametrize("header, value", [
-    ("HTTP_HOST", 'evil"; import os #'), ("HTTP_X_FORWARDED_HOST", 'evil"; import os #'),
-    ("HTTP_X_FORWARDED_PROTO", "http"), ("HTTP_FORWARDED", 'host="evil"'),
+    ("HTTP_X_FORWARDED_HOST", 'evil"; import os #'), ("HTTP_X_FORWARDED_PROTO", "ftp"),
+    ("HTTP_FORWARDED", 'host="evil"'), ("HTTP_X_FORWARDED_PORT", "1"),
 ])
-def test_the_address_is_never_taken_from_the_request(tmp_path, clock, header, value):
-    app = app_at(tmp_path, clock)
-    before = get(app, "/connector.py").get_data()
-    client = app.test_client()
-    overrides = {"HTTP_HOST": "print.example.org", header: value}
-    hostile = client.get("/connector.py", environ_overrides=overrides)
-    assert b"evil" not in hostile.get_data() and b"import os" not in hostile.get_data()
-    if header != "HTTP_HOST":
-        assert hostile.get_data() == before
-    assert get(app, "/connector.py").get_data() == before
+def test_no_other_header_changes_the_address(tmp_path, clock, header, value):
+    app = app_at(tmp_path, clock, None)
+    before = get(app, "/connector.py", host="10.0.0.5:6230").get_data()
+    hostile = app.test_client().get("/connector.py", environ_overrides={
+        "HTTP_HOST": "10.0.0.5:6230", header: value})
+    assert hostile.get_data() == before
 
 
-def test_connector_py_is_not_served_when_the_address_was_not_set(tmp_path, clock):
+@pytest.mark.parametrize("host", [
+    'evil"; import os #', "evil'x", "evil\\x", "evil\nimport os", "evil\r\nX: y",
+    "user@evil.example", "evil.example/path", "evil.example?x", "evil.example#x",
+    "evil example", "hôst.example", "evil.example:123456", "evil.example:65536",
+    "evil.example:+80", "evil.example:", "evil.example:80:80", "[fd7a::1", "[fd7a::1]x8600",
+    "[zz::1]", "[::1]:", "evil_x.example", "", None,
+])
+# A bracketed literal that is not an IPv6 address, such as [1:2:3], stops Werkzeug's test
+# client before the request; the same check (`_usable`) refuses it in
+# test_the_strict_form_holds_on_its_own.
+def test_not_hosted_a_host_that_is_missing_or_not_of_the_strict_form_is_refused(tmp_path,
+                                                                               clock, host):
     log = Lines()
-    answer = get(app_at(tmp_path, clock, None, log=log), "/connector.py", host="127.0.0.1:8600")
-    assert answer.status_code == 409
+    app = app_at(tmp_path, clock, None, log=log)
+    answer = app.test_client().get("/connector.py", environ_overrides={"HTTP_HOST": host})
+    assert answer.status_code == 400
     assert answer.headers["Content-Type"] == "text/plain; charset=utf-8"
-    assert answer.get_data(as_text=True) == SENTENCE == NOT_TOLD
+    assert answer.get_data(as_text=True) == SENTENCE == HOST_NOT_USABLE
     assert "Content-Disposition" not in answer.headers
-    assert log.events("connector_py_refused")[0]["reason"] == "address_not_set"
-    # And the start says the same, in one line, when a relay runs.
-    status, lines, _said = started(tmp_path / "s", clock)
-    assert status == 0
-    [line] = [line for line in lines if line["event"] == "connector_address_not_set"]
-    assert line["detail"] == SENTENCE
-
-
-def test_a_start_told_its_address_or_without_a_relay_says_nothing_of_it(tmp_path, clock):
-    _status, lines, _said = started(tmp_path, clock,
-                                    PENGUIN_BASE_URL="https://print.example.org")
-    assert "connector_address_not_set" not in [line["event"] for line in lines]
-    stdout = io.StringIO()
-    assert serve(parse_args(["serve", "--port", "0"]),
-                 environ=environ(tmp_path / "n", PENGUIN_FRONT_THREADS="2"), stdout=stdout,
-                 stderr=io.StringIO(), clock=clock,
-                 on_listening=lambda server: threading.Thread(
-                     target=stop_server, args=(server,)).start()) == 0
-    assert "connector_address_not_set" not in stdout.getvalue()
-
-
-@pytest.mark.parametrize("base_url, host, served", [
-    ("https://print.example.org", "other.example.org", False),
-    ("https://print.example.org", "print.example.org:8443", False),
-    ("https://print.example.org", "print.example.org:443", True),
-    ("https://print.example.org:443", "print.example.org", True),
-    ("https://print.example.org", "PRINT.Example.ORG", True),
-    ("http://print.example.org", "print.example.org:80", True),
-    ("http://print.example.org", "print.example.org:443", False),
-    ("http://100.64.0.7:8600", "100.64.0.7:8600", True),
-    ("http://100.64.0.7:8600", "100.64.0.7", False),
-    ("http://100.64.0.7:8600", "127.0.0.1:8600", False),
-    ("http://[fd7a::1]:8600", "[fd7a::1]:8600", True),
-    ("http://[fd7a::1]:8600", "[fd7a::1]", False),
-    ("http://[fd7a::1]:8600", "[fd7a::1:8600", False),
-    ("http://[fd7a::1]:8600", "[fd7a::1]x8600", False),
-    ("http://print.example.org", "print.example.org:", False),
-    ("http://print.example.org", "print.example.org:80:80", False),
-    ("http://print.example.org", "", False),
-    ("http://print.example.org", None, False),
-])
-def test_a_request_at_another_address_is_refused_with_the_settings_name(tmp_path, clock,
-                                                                        base_url, host,
-                                                                        served):
-    log = Lines()
-    app = app_at(tmp_path, clock, base_url, log=log)
-    if host is None:
-        client = app.test_client()
-        answer = client.get("/connector.py", environ_overrides={"HTTP_HOST": None})
-    else:
-        answer = get(app, "/connector.py", host=host)
-    if served:
-        assert answer.status_code == 200
-        assert f'ADDRESS = "{base_url}"' in answer.get_data(as_text=True)
-        return
-    assert answer.status_code == 409
-    assert answer.get_data(as_text=True) == SENTENCE and "PENGUIN_BASE_URL" in SENTENCE
     [line] = log.events("connector_py_refused")
-    assert line["reason"] == "another_address" and (host or "@") not in json.dumps(line)
+    assert line["reason"] == "host_not_usable"
+    assert (host or "@") not in json.dumps(line, ensure_ascii=False)
+    assert "evil" not in json.dumps(line)
 
 
 @pytest.mark.parametrize("base_url", [
@@ -188,7 +180,8 @@ def test_a_base_url_that_fails_the_strict_form_stops_the_start(tmp_path, clock, 
 
 @pytest.mark.parametrize("base_url", ["http://[1:2:3]", "http://[::1]x", "http://[::1]:",
                                       "ftp://print.example.org", "http://print.example.org/",
-                                      "http://user@print.example.org", "http://print.example.org:123456"])
+                                      "http://user@print.example.org", "http://print.example.org:123456",
+                                      "http://print.example.org:65536"])
 def test_the_strict_form_holds_on_its_own(base_url):
     # Checked again where the address is written, whatever the reading of the setting let by.
     with pytest.raises(SettingError) as refused:
@@ -239,8 +232,7 @@ def test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree(tmp_p
 
     from penguin_front.settings import CHECKOUT
 
-    settings = Settings.from_environ(environ(tmp_path, PENGUIN_BASE_URL="http://10.0.0.5:6230",
-                                             PENGUIN_CONNECTOR_DIR=None))
+    settings = Settings.from_environ(environ(tmp_path, PENGUIN_CONNECTOR_DIR=None))
     app = create_app(settings, clock=clock, log=Lines(), version=VERSION,
                      relay_package=penguin_delivery_relay)
     text = get(app, "/connector.py", host="10.0.0.5:6230").get_data(as_text=True)
@@ -299,7 +291,7 @@ def test_the_headers(tmp_path, clock):
     assert script.headers["Content-Disposition"] == 'attachment; filename="connector.py"'
     wheel = get(app, f"/connector/{WHEEL}")
     assert wheel.headers["Content-Type"] == "application/octet-stream"
-    refused = get(app_at(tmp_path / "n", clock, None), "/connector.py")
+    refused = get(app_at(tmp_path / "n", clock, None), "/connector.py", host="no host")
     for answer in (script, wheel, refused):
         assert answer.headers["Cache-Control"] == "no-store"
         assert answer.headers["X-Content-Type-Options"] == "nosniff"
@@ -364,11 +356,3 @@ def test_the_connectors_folder_is_the_checkouts_unless_set_and_must_be_absolute(
     with pytest.raises(SettingError) as refused:
         Settings.from_environ(dict(base, PENGUIN_CONNECTOR_DIR="delivery/connector"))
     assert refused.value.setting == "PENGUIN_CONNECTOR_DIR"
-
-
-def test_whether_the_address_was_set_is_kept():
-    base = {"PENGUIN_DEV_IDENTITY": "1"}
-    assert Settings.from_environ(base).base_url_was_set is False
-    assert Settings.from_environ(dict(base, PENGUIN_BASE_URL="")).base_url_was_set is False
-    told = Settings.from_environ(dict(base, PENGUIN_BASE_URL="http://127.0.0.1:8600"))
-    assert told.base_url_was_set is True and told.base_url == "http://127.0.0.1:8600"

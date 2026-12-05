@@ -145,10 +145,9 @@ wizard's built page, never by importing their code.
   waits on the screen (`Connector.wait_for`) for a line the screen has, such as the pairing's,
   and reads no log file.
 - **The printer connector's file** (`tests/test_connector_file.py`, `joined/printer.py`'s
-  `FetchedConnector`). A front server hands out `connector.py` only when told its own address
-  and asked at it, so the test's front server is started on a port the system picks, stopped,
-  and started again on that port with `PENGUIN_BASE_URL`
-  (`FrontServer(with_its_address=True)`). The file is downloaded with no cookie and run with
+  `FetchedConnector`). A front server that is not hosted writes into `connector.py` the
+  address the file was downloaded at, so the test uses the suite's ordinary front server, on
+  a port the system picks and told no address. The file is downloaded with no cookie and run with
   this machine's `uv` (0.8.14 or later), which fetches the connector's code from the front
   server. `uv` reaches nothing but loopback: `make -C together install` writes the wheels of
   the connector's five pinned dependencies and of theirs into `together/.connector-wheels/`
