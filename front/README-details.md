@@ -2834,8 +2834,26 @@ and then printer delivery's real one):
   `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
   `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
   stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
-  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description)`, and the
-  line `sliced_file_sent` (`repeat`, `stored_afresh`, `size_bytes`).
+  `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description, needs)`
+  and the page's `print_from`, and the line `sliced_file_sent` (`repeat`, `stored_afresh`,
+  `size_bytes`). Before every check, `print_from` (`printer._print_from`) is left out (the
+  relay given None) or exactly `{"kind": "external"}` or exactly `kind` `"ams"`, `unit` and
+  `slot`, each an integer that is not a boolean; anything else, `null` included, is `400`
+  `front.bad_request` and reaches no relay. The ranges of `unit` and `slot` are the relay's
+  to judge.
+- **What the plate needs** (`printer.plate_needs`), PR-13: read from the summary kept whole in
+  the `stored` record, its `material`, `nozzle_diameter_mm` and `nozzle_flow` as the relay's
+  `PlateNeeds`; a summary holding none of the three gives `needs` None (a sliced file of
+  before PR-13). A field missing or `null` is None; one of the wrong type (a material that
+  is not a text of at most 16 characters, a diameter that is not a finite positive number,
+  a flow that is neither `standard` nor `high_flow`) is None with the line
+  `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure.
+  `GET /api/printer?slice=<id>` (`printer._plate_for_status`) finds the sliced file as a send
+  does, without storing it afresh or writing anything: an id of another form, no record, a
+  record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
+  as without `slice`, never a refusal; a state bucket that fails is the same, with the line
+  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without the three
+  giving a `PlateNeeds` of three Nones so that the relay still gives its verdict.
 - **The sliced files** (`penguin_front.relaying.SlicedFiles`): `open` reads the record and
   the file through the bucket interface, in pieces of at most `CHUNK_BYTES` (1 MB), and
   refuses with `SlicedFileGone` only a record missing or not `stored` (an `expired` one, or

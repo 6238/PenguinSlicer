@@ -1512,3 +1512,29 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T13.4 (PR-13): a summary without the three fields gives `needs` None for a send, and a
+`PlateNeeds` of three Nones for the status.** The plan's test says a summary without them
+gives `needs` of three Nones; the contract (relay-caller, `PlateNeeds`) says `None` for a
+sliced file whose summary carries none of the three, and the page's contract says such a plate
+asked about with `slice` still gets a verdict that allows the send. So the send follows the
+relay's contract and the status passes three Nones, which the relay must answer with a
+verdict where `None` would give `for_plate` null. A `slice` that cannot be used calls
+`printer(asker)` with no `plate`, the same answer as without `slice`. The other way, three
+Nones everywhere, would make the relay unable to tell a plate of before the deploy from one
+whose every field was unreadable, which the contract keeps apart.
+
+**T13.4 and T14.3: the contract's three rows move into the relay's body, and a bridge lends
+the real relay of this tree the new names until the join.** The stand-in's shape is held to
+the body of the relay's contract (`test_every_call_of_the_contract_is_offered_with_its_arguments`),
+so `PlateNeeds`, `printer(asker, plate)` and `send(asker, sliced_file, print_from)` moved out
+of "To be built" here; the delivery job's record fields stay there for the relay's half. The
+real relay in this tree does not offer them yet, so an autouse fixture in
+`front/tests/conftest.py` lends it the stand-in's `PlateNeeds`, a `SlicedFile` with `needs`
+and the two arguments, failing a test that gives either a value; it does nothing once the
+real package offers `PlateNeeds`, and goes at the join, where the real-relay tests of a status
+for a plate and a send naming a source are written. The four new refusals of a send are
+scripted on the stand-in with bodies the test writes (`Relay.refuse`), their codes and status
+read from the page's contract, since their examples are still under `to-be-built/`, as T11.6
+did. The other way, waiting for the relay's half before building the front server's, would
+have left this track idle and the seam tested only at the join.

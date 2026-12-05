@@ -158,6 +158,76 @@ def test_each_answer_of_the_relays_send_is_passed_unchanged(client, relay, bucke
     assert answer.headers.get("Retry-After") == headers.get("Retry-After")
 
 
+# The filament source the send names (contracts/wizard-front-server.md, "The send names its
+# filament source").
+
+@pytest.mark.parametrize("place", [{"kind": "external"}, {"kind": "ams", "unit": 0, "slot": 2},
+                                   {"kind": "ams", "unit": 128, "slot": 0},
+                                   {"kind": "ams", "unit": 9, "slot": -1}])
+def test_a_print_from_of_either_form_reaches_the_relay_as_the_page_sent_it(client, relay,
+                                                                           bucket, place):
+    # The ranges are the relay's to judge (`filament_source_gone`, `_unnamable`).
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    assert send(client, print_from=place).status_code == 202
+    assert calls(relay, "send")[0]["print_from"] == place
+
+
+def test_an_absent_one_reaches_it_as_none(client, relay, bucket):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    assert send(client).status_code == 202
+    assert calls(relay, "send")[0]["print_from"] is None
+
+
+@pytest.mark.parametrize("place", [
+    None, "external", 0, [], ["external"], {}, {"kind": "external", "unit": 0},
+    {"kind": "EXTERNAL"}, {"kind": "spool"}, {"kind": None}, {"kind": 1},
+    {"kind": "ams"}, {"kind": "ams", "unit": 0}, {"kind": "ams", "slot": 0},
+    {"kind": "ams", "unit": True, "slot": 0}, {"kind": "ams", "unit": 0, "slot": False},
+    {"kind": "ams", "unit": 0.0, "slot": 0}, {"kind": "ams", "unit": 0, "slot": "1"},
+    {"kind": "ams", "unit": None, "slot": 0},
+    {"kind": "ams", "unit": 0, "slot": 0, "tray": 0},
+    {"kind": "external", "unit": 0, "slot": 0}, {"unit": 0, "slot": 0},
+])
+def test_a_malformed_print_from_never_reaches_the_relay(client, relay, bucket, clock, place):
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    before = stored_at(bucket)
+    at(clock, ENDED + HOUR)
+    answer = send(client, print_from=place)
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+    assert "print_from" in answer.get_json()["detail"]
+    assert calls(relay, "send") == []
+    assert stored_at(bucket) == before  # refused before the sliced file is stored afresh
+
+
+def test_a_malformed_print_from_is_refused_before_the_slice_is_looked_for(client, relay):
+    answer = send(client, job="s-never", print_from={"kind": "ams"})
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+
+
+def test_every_refusal_of_the_send_to_be_built_is_read_from_the_contract():
+    assert relay_fake.send_refusals_to_be_built() == {
+        "delivery.nozzle_mismatch": 409, "delivery.filament_source_gone": 409,
+        "delivery.filament_source_empty": 409, "delivery.filament_source_unnamable": 409}
+
+
+@pytest.mark.parametrize("code, retryable", [
+    ("delivery.nozzle_mismatch", False), ("delivery.filament_source_gone", False),
+    ("delivery.filament_source_empty", True), ("delivery.filament_source_unnamable", False)])
+def test_each_new_refusal_passes_unchanged(client, relay, bucket, log, code, retryable):
+    # Bodies of the contract's form, written here while their examples are under
+    # `to-be-built/`; the relay's sentences are its own and pass as they are.
+    report = {"code": code, "message": f"The relay's sentence for {code}.",
+              "remedy": "What the user does.", "retryable": retryable,
+              "detail": "The relay's detail."}
+    with_fields(bucket, sha256="ab" * 32, description="d")
+    relay.refuse("send", report)
+    answer = send(client, print_from={"kind": "ams", "unit": 0, "slot": 1})
+    assert (answer.status_code, answer.get_json()) == (409, report)
+    assert calls(relay, "send")[0]["print_from"] == {"kind": "ams", "unit": 0, "slot": 1}
+    [line] = [line for line in log.events("error") if line.get("code") == code]
+    assert line["status"] == 409
+
+
 def test_store_unavailable_from_send_is_front_state_bucket_unreachable(client, relay, bucket):
     with_fields(bucket, sha256="ab" * 32, description="d")
     relay.fail("send", relay_fake.StoreUnavailable("by the test"))
