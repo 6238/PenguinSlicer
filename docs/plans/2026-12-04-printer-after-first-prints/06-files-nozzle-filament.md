@@ -188,7 +188,7 @@ characters and one holding a tag; a colour that is not hexadecimal; a unit of an
 kind; a printer's report with a third form reads as `None` with a
 `printer_report_unread` line.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T13.3 The printer's status holds them, and a send is refused for the nozzle (after T13.2)
 

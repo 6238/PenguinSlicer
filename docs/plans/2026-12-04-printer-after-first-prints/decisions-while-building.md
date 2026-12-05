@@ -1530,3 +1530,21 @@ answer, since a connector reports only names it was given. The acknowledgement's
 `\` or a control character) writes `printer_file_refused` with why, never the text; each
 removal written is `printer_file_removed`, and one the store does not take is
 `record_write_failed` (`what` `file removed`), taken again at the next sync's `removed`.
+
+**T13.2 (PR-13): the nozzle and the filament sources are read as believed, since the log held
+no printer message.** `/var/tmp/penguin-copy-2026-12-04/log` held no `printer_message` line on
+Sat 2026-12-05, so every row of `printer_reading.py`'s new tables (`FLOW_LETTERS`,
+`FLAG3_HIGH_FLOW`, the nested form's places, `UNIT_KINDS`, the `tray_now` and `snow`
+values, `IDENTIFIED_FIELDS`, the spool's name in `tray_sub_brands`) is from Orca's source and
+marked believed there. Where the plan left a choice open: the nested nozzle is the current
+extruder's (`device.extruder.state` bits 4 to 7, else the first extruder), and with no
+extruder and one nozzle listed, that one; a nested form that cannot be read leaves the plain
+fields to say, with a line; a nozzle that gives neither diameter nor flow (`hardened_steel`
+alone) is no nozzle; the loaded source is `tray_now` when the report holds it and `snow` only
+without it; a unit with no `info` takes its kind from its number (0 to 3 an AMS, 128 to 135
+an AMS HT); a slot the bits cannot say (a kind with no bit, bits unreadable) is read from
+`tray_type` alone; `sources` is None when the report lists no source at all; a four-character
+type whose letter is not listed, or a value of another type, writes a line, a plain name
+none. The reading is two new fields of `Reading` (`nozzle`, `sources`), read at each sync
+with the rest, so the status and the send read the same values. The other way, reading them
+at each status answer from the kept report, would read the report many times for one sync.
