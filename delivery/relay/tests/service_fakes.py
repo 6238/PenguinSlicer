@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from penguin_delivery_relay import (Asker, ConditionFailed, NotFound, Relay, RelaySettings,
                                     SecretKeys, SlicedFile, SlicedFileGone, StoreUnavailable)
 from penguin_delivery_relay.abilities import RELAYS
+from penguin_delivery_relay.printer_reading import STAGES
 from penguin_delivery_relay.store import check_name, marker_of
 
 EXAMPLES = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..',
@@ -39,6 +40,9 @@ OLD_KEY = b'o' * 32
 #: of the current version does; a test of a connector lacking them sends its own headers.
 AGENT = {'User-Agent': 'penguincam-printer/1.1.0',
          'X-PenguinSlicer-Abilities': ','.join(sorted(RELAYS))}
+#: A connector of the version before the print stop: every ability but `print_stop`.
+NO_STOP_AGENT = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
+    sorted(name for name in RELAYS if name != 'print_stop'))})
 #: 2026-11-28T18:12:30Z, the moment of the examples' send.
 START = datetime(2026, 11, 28, 18, 12, 30, tzinfo=timezone.utc).timestamp()
 
@@ -56,6 +60,44 @@ def running(file, percent=38, *, layer=76, layers=200, remaining=33, stage='prin
     return dict(IDLE, state='running', file=file, job_name=file, percent=percent,
                 remaining_min=remaining, layer=layer, layers=layers, stage=stage,
                 stage_label='Printing')
+
+
+#: The printer's main state behind each of the connector's states, and a serial number whose
+#: first three characters name the H2S's fault table (the rest invented).
+MAIN_STATES = {'idle': 'IDLE', 'running': 'RUNNING', 'paused': 'PAUSE', 'finished': 'FINISH',
+               'error': 'FAILED'}
+H2S_SERIAL = '0930000A0000001'
+_STAGE_NUMBERS = {}
+for _number, (_name, _words) in sorted(STAGES.items(), reverse=True):
+    _STAGE_NUMBERS[_name] = _number
+
+
+def reported(snapshot):
+    """A snapshot written as the connector of this version sends it: with the printer's
+    report (`printer_report`) that its fields come from, as a connector that lists
+    `fault_codes` passes it on. A snapshot that already carries a report is left as it is.
+    The error text of the previous form becomes the error of the print or a health report."""
+    if 'printer_report' in snapshot or not snapshot:
+        return snapshot
+    report = {'gcode_state': MAIN_STATES.get(snapshot.get('state'), 'IDLE'),
+              'print_error': 0, 'hms': []}
+    for key, field_name in (('percent', 'mc_percent'), ('layer', 'layer_num'),
+                            ('layers', 'total_layer_num'), ('remaining_min', 'mc_remaining_time')):
+        if snapshot.get(key) is not None:
+            report[field_name] = snapshot[key]
+    if snapshot.get('stage') in _STAGE_NUMBERS:
+        report['stg_cur'] = _STAGE_NUMBERS[snapshot['stage']]
+    if snapshot.get('job_name') or snapshot.get('file'):
+        report['subtask_name'] = snapshot.get('job_name') or snapshot.get('file')
+    error = snapshot.get('error') or ''
+    if error.startswith('PRINT_ERROR_'):
+        report['print_error'] = int(error[len('PRINT_ERROR_'):], 16)
+    elif error.startswith('HMS_'):
+        parts = error[len('HMS_'):].split('_')
+        report['hms'] = [{'attr': int(parts[0] + parts[1], 16),
+                          'code': int(parts[2] + parts[3], 16)}]
+    printer = dict(snapshot.get('printer') or IDLE['printer'], serial=H2S_SERIAL)
+    return dict(snapshot, printer=printer, printer_report=report, printer_report_cut=False)
 
 
 def sliced_file(slice_id='5e2b8c19', *, user=ALEX, name='Gusset_Plate-20261128-1205.gcode.3mf',
@@ -297,7 +339,12 @@ class Bench:
                            settings=settings or RelaySettings())
         self.client = self.relay.connector_app.test_client()
         self.token = None
+        #: Whether the connector passes on the printer's report, as a connector of this
+        #: version does (`reported`); False plays one of the previous version.
+        self.reports = True
         self.instance = 'shop-pc-4182-1732816300'
+        #: The headers the connector names itself with: AGENT, or another list of abilities.
+        self.agent = dict(AGENT)
         if start:
             # The relay's start without its thread: `tick` is called by the tests.
             self.relay._started_at = self.clock.now()
@@ -309,6 +356,8 @@ class Bench:
         bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys,
                       settings=settings or self.relay.settings)
         bench.token = self.token
+        bench.reports = self.reports
+        bench.agent = dict(self.agent)
         return bench
 
     # -- the connector --------------------------------------------------------------------
@@ -327,10 +376,11 @@ class Bench:
         return answer
 
     def headers(self, token=None):
-        return dict(AGENT, Authorization=f'Bearer {token or self.token}')
+        return dict(self.agent, Authorization=f'Bearer {token or self.token}')
 
     def sync(self, snapshot=IDLE, progress=None, token=None):
-        body = dict(snapshot)
+        body = dict(reported(snapshot) if self.reports and isinstance(snapshot, dict)
+                    else snapshot)
         if progress is not None:
             body['job_progress'] = progress
         return self.client.post('/printer/connector/sync', json=body,
@@ -378,6 +428,9 @@ class Bench:
         job = self.collected(asker, sliced)
         self.uploading(job)
         assert self.start(job).get_json()['start'] is True
+        # The printer's report at the start, before it shows the print: the first figures,
+        # from which the print's own are told apart.
+        assert self.sync().status_code == 200
         assert self.ack(job).status_code == 200
         file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
         assert self.sync(running(file, percent)).status_code == 200

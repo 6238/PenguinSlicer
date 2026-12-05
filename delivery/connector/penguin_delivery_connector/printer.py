@@ -1,9 +1,12 @@
 """The only module that touches bambulabs_api.
 
-Two jobs. `map_status` turns the printer's own report document into the six-word vocabulary
-the relay and the caller use, plus the printer's stage -- a pure function of a dictionary,
-so a captured fixture pins it. `PrinterLink` is the thin shim over the library: connect,
-read, upload, verify, delete, start.
+Two jobs. `map_status` turns the printer's own report document into the snapshot: the
+printer's main state in the seven-word vocabulary the relay uses, its figures as numbers,
+and the printer's report passed on as reported (printer_report.py) -- a pure function of a
+dictionary, so a captured fixture pins it. The connector reads nothing of the report but
+the main state: the stage, a fault and its weight, and every word about the printer are
+the relay's. `PrinterLink` is the thin shim over the library: connect, read, upload,
+verify, delete, start.
 
 The library is imported at the top, as every module of the package imports what it uses:
 `connector.py`'s entry imports every module before it runs a command (entry.py), so that a
@@ -28,6 +31,7 @@ import time
 
 import bambulabs_api
 
+from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector.telemetry import connect_reason
 
 #: The MQTT reason codes of a refused login: 4 and 5 (MQTT 3.1.1, "bad user name or
@@ -45,27 +49,26 @@ UNREACHABLE = 'unreachable'
 #: print is going on. A new send is refused; a followed print shows as stale.
 UNRECOGNISED_STATE = 'unrecognised'
 
-# -- What every value the printer reports means for a print ------------------------------
+# -- What the printer's main state means for the connector's own rules -------------------
 #
-# The one table. Every printer state (`gcode_state`), stage code (`stg_cur`) and error field
-# (`print_error`, the severity of an `hms` entry) the connector reads is in it, in one of six
-# classes. README-details.md prints it ("What the printer's report means"), and a test
-# checks that README-details.md and this table agree.
+# The one table. The connector reads of the printer's report only its main state
+# (`gcode_state`), for its three rules: the start gate, the hold of a start, and whether
+# the printer is free for a send. Each main state is in one of six classes;
+# README-details.md lists them ("What the printer's report means"), and a test checks that
+# it names each.
 #
 # - going: the print is under way;
-# - waiting: the print is under way but the printer is waiting for a person (a pause, an
-#   error code set while the print is paused or running, a door open, filament run out, a
-#   serious HMS entry). NEVER an end: the print goes on once someone deals with it;
+# - waiting: the printer has paused the print (PAUSE). NEVER an end;
 # - ended_well: the print finished;
 # - ended_badly: the printer's own state says the print ended without finishing;
 # - idle: no print;
 # - unrecognised: the main state is the library's placeholder for one it could not read.
 #
-# The main state decides whether a print is going on; the stage code only describes what a
-# going print is doing (see classify). A stage code not in the table, under a going main
-# state, is "going, unrecognised stage"; a main state not in the table is unrecognised as a
-# whole. Either way the raw value is kept in the snapshot (`unrecognised`), and it never
-# ends a print.
+# Nothing else moves a class: not the stage, not an error of the print, not a health
+# report of any level. What a fault weighs, whether a print waits for a person and every
+# word about the printer are meaning, and meaning is the relay's (it reads the printer's
+# report, passed on whole). A main state not in the table is unrecognised as a whole, its
+# raw value kept in the snapshot (`unrecognised`), and it never ends a print.
 
 GOING = 'going'
 WAITING = 'waiting'
@@ -79,140 +82,23 @@ UNRECOGNISED = 'unrecognised'
 CLASS_STATE = {GOING: RUNNING, WAITING: PAUSED, ENDED_WELL: FINISHED, ENDED_BADLY: ERROR,
                NO_PRINT: IDLE, UNRECOGNISED: UNRECOGNISED_STATE}
 
-_RESUME = "then resume the print on the printer's screen."
-
-#: (field, value) -> (class, name, label, what to do at the printer). The `stg_cur`
-#: numbers and the library's names for them (in the comments) are bambulabs_api's
-#: GcodeState and PrintStatus; the upstream check (`make test-upstream`) fails when the
-#: library's tables stop agreeing with this one. PROVISIONAL where it says what the H2S
-#: does while it waits for a person: no real pause has been recorded yet.
+#: The printer's main state (`gcode_state`) -> its class. The names are bambulabs_api's
+#: GcodeState; the upstream check (`make test-upstream`) fails when the library names one
+#: this table does not. PREPARE is a real print in its first seconds, so it is going; the
+#: library's own UNKNOWN, its placeholder for a state it could not read, is never an end and
+#: never free.
 PRINTER_VALUES = {
-    # The printer's state, which decides whether a print is going on. PREPARE is a real
-    # print in its first seconds, so it is going. IDLE is no print whatever the stage says.
-    ('gcode_state', 'IDLE'): (NO_PRINT, 'idle', 'Not printing', None),
-    ('gcode_state', 'PREPARE'): (GOING, 'preparing', 'Preparing the print', None),
-    ('gcode_state', 'RUNNING'): (GOING, 'printing', 'Printing', None),
-    ('gcode_state', 'PAUSE'): (WAITING, 'paused', 'Paused at the printer',
-                               "Resume the print on the printer's screen, or stop it there."),
-    ('gcode_state', 'FINISH'): (ENDED_WELL, 'finished', 'Finished', None),
-    ('gcode_state', 'FAILED'): (ENDED_BADLY, 'failed', 'The print failed or was stopped',
-                                None),
-    # The library's own placeholder for a state it could not read: never an end, never free.
-    ('gcode_state', 'UNKNOWN'): (UNRECOGNISED, 'unknown', 'State not recognised', None),
-    # The printer's stage: what a going print is doing. Read only under a going state.
-    ('stg_cur', 0): (GOING, 'printing', 'Printing', None),                       # PRINTING
-    ('stg_cur', 1): (GOING, 'leveling_bed', 'Levelling the bed', None),          # AUTO_BED_LEVELING
-    ('stg_cur', 2): (GOING, 'heating_bed', 'Heating the bed', None),             # HEATBED_PREHEATING
-    ('stg_cur', 3): (GOING, 'sweeping', 'Sweeping the axes', None),              # SWEEPING_XY_MECH_MODE
-    ('stg_cur', 4): (GOING, 'changing_filament', 'Changing filament', None),     # CHANGING_FILAMENT
-    ('stg_cur', 5): (WAITING, 'paused', 'Paused',                                # M400_PAUSE
-                     f'Check the print, {_RESUME}'),
-    ('stg_cur', 6): (WAITING, 'paused_filament_runout', 'Paused: the filament ran out',
-                     f'Load new filament, {_RESUME}'),                           # PAUSED_FILAMENT_RUNOUT
-    ('stg_cur', 7): (GOING, 'heating_nozzle', 'Heating the nozzle', None),       # HEATING_HOTEND
-    ('stg_cur', 8): (GOING, 'calibrating_extrusion', 'Calibrating extrusion', None),  # CALIBRATING_EXTRUSION
-    ('stg_cur', 9): (GOING, 'scanning_bed', 'Scanning the bed', None),           # SCANNING_BED_SURFACE
-    ('stg_cur', 10): (GOING, 'inspecting_first_layer', 'Inspecting the first layer', None),  # INSPECTING_FIRST_LAYER
-    ('stg_cur', 11): (GOING, 'identifying_plate', 'Checking the build plate', None),  # IDENTIFYING_BUILD_PLATE_TYPE
-    ('stg_cur', 12): (GOING, 'calibrating_lidar', 'Calibrating the camera', None),  # CALIBRATING_MICRO_LIDAR
-    ('stg_cur', 13): (GOING, 'homing', 'Homing', None),                          # HOMING_TOOLHEAD
-    ('stg_cur', 14): (GOING, 'cleaning_nozzle', 'Cleaning the nozzle', None),    # CLEANING_NOZZLE_TIP
-    ('stg_cur', 15): (GOING, 'checking_temperature', 'Checking the nozzle temperature', None),  # CHECKING_EXTRUDER_TEMPERATURE
-    ('stg_cur', 16): (WAITING, 'paused_by_user', 'Paused at the printer',        # PAUSED_USER
-                      "Resume the print on the printer's screen, or stop it there."),
-    ('stg_cur', 17): (WAITING, 'paused_cover_open', 'Paused: the front cover is open',
-                      f'Close the front cover, {_RESUME}'),                      # PAUSED_FRONT_COVER_FALLING
-    ('stg_cur', 18): (GOING, 'calibrating_lidar', 'Calibrating the camera', None),  # CALIBRATING_LIDAR
-    ('stg_cur', 19): (GOING, 'calibrating_flow', 'Calibrating the flow', None),  # CALIBRATING_EXTRUSION_FLOW
-    ('stg_cur', 20): (WAITING, 'paused_nozzle_temperature', 'Paused: nozzle temperature fault',
-                      f'Check the nozzle heater, {_RESUME}'),                    # PAUSED_NOZZLE_TEMPERATURE_MALFUNCTION
-    ('stg_cur', 21): (WAITING, 'paused_bed_temperature', 'Paused: bed temperature fault',
-                      f'Check the heated bed, {_RESUME}'),                       # PAUSED_HEAT_BED_TEMPERATURE_MALFUNCTION
-    ('stg_cur', 22): (GOING, 'unloading_filament', 'Unloading filament', None),  # FILAMENT_UNLOADING
-    ('stg_cur', 23): (WAITING, 'paused_skipped_step', 'Paused: a motor skipped steps',
-                      f'Check that nothing blocks the print head, {_RESUME}'),   # PAUSED_SKIPPED_STEP
-    ('stg_cur', 24): (GOING, 'loading_filament', 'Loading filament', None),      # FILAMENT_LOADING
-    ('stg_cur', 25): (GOING, 'calibrating_motor_noise', 'Calibrating motor noise', None),  # CALIBRATING_MOTOR_NOISE
-    ('stg_cur', 26): (WAITING, 'paused_ams_lost', 'Paused: the AMS was lost',
-                      f'Check the AMS connection, {_RESUME}'),                   # PAUSED_AMS_LOST
-    ('stg_cur', 27): (WAITING, 'paused_fan', 'Paused: a fan is too slow',
-                      f'Check the hotend fan, {_RESUME}'),                       # PAUSED_LOW_FAN_SPEED_HEAT_BREAK
-    ('stg_cur', 28): (WAITING, 'paused_chamber_temperature', 'Paused: chamber temperature fault',
-                      f'Check the chamber temperature, {_RESUME}'),              # PAUSED_CHAMBER_TEMPERATURE_CONTROL_ERROR
-    ('stg_cur', 29): (GOING, 'cooling_chamber', 'Cooling the chamber', None),    # COOLING_CHAMBER
-    ('stg_cur', 30): (WAITING, 'paused_by_gcode', 'Paused by the print file',
-                      f'Do what the print file paused for, {_RESUME}'),          # PAUSED_USER_GCODE
-    ('stg_cur', 31): (GOING, 'motor_noise_showoff', 'Testing the motors', None),  # MOTOR_NOISE_SHOWOFF
-    ('stg_cur', 32): (WAITING, 'paused_nozzle_covered', 'Paused: filament is covering the nozzle',
-                      f'Clear the filament from around the nozzle, {_RESUME}'),  # PAUSED_NOZZLE_FILAMENT_COVERED_DETECTED
-    ('stg_cur', 33): (WAITING, 'paused_cutter', 'Paused: the filament cutter failed',
-                      f'Check the filament cutter, {_RESUME}'),                  # PAUSED_CUTTER_ERROR
-    ('stg_cur', 34): (WAITING, 'paused_first_layer', 'Paused: a first layer problem',
-                      f'Look at the first layer, {_RESUME}'),                    # PAUSED_FIRST_LAYER_ERROR
-    ('stg_cur', 35): (WAITING, 'paused_nozzle_clog', 'Paused: the nozzle may be clogged',
-                      f'Check the nozzle for a clog, {_RESUME}'),                # PAUSED_NOZZLE_CLOG
-    ('stg_cur', 255): (NO_PRINT, 'idle', 'Idle', None),                          # IDLE
-    # The error fields. A code set while the print is paused or running is the printer
-    # waiting for a person; with the printer idle or FAILED, it is how the print ended.
-    ('print_error', 0): (GOING, 'none', 'No error', None),
-    ('print_error', 'any other'): (WAITING, 'printer_error',
-                                   'The printer reported a problem',
-                                   f"Deal with what the printer's screen shows, {_RESUME}"),
-    ('hms severity', 1): (WAITING, 'printer_error', 'The printer reported a fatal fault',
-                          f"Deal with what the printer's screen shows, {_RESUME}"),
-    ('hms severity', 2): (WAITING, 'printer_error', 'The printer reported a serious fault',
-                          f"Deal with what the printer's screen shows, {_RESUME}"),
-    ('hms severity', 3): (GOING, 'notice', 'The printer reported a notice', None),
-    ('hms severity', 4): (GOING, 'notice', 'The printer reported some information', None),
+    'IDLE': NO_PRINT,
+    'PREPARE': GOING,
+    'RUNNING': GOING,
+    'PAUSE': WAITING,
+    'FINISH': ENDED_WELL,
+    'FAILED': ENDED_BADLY,
+    'UNKNOWN': UNRECOGNISED,
 }
 
-#: Views of the table, by field.
-GCODE_STATES = {value: row for (field, value), row in PRINTER_VALUES.items()
-                if field == 'gcode_state'}
-GCODE_STATE_MAP = {value: CLASS_STATE[row[0]] for value, row in GCODE_STATES.items()}
-STAGE_VALUES = {value: row for (field, value), row in PRINTER_VALUES.items()
-                if field == 'stg_cur'}
-STG_IDLE = 255
-STG_PAUSED = frozenset(code for code, row in STAGE_VALUES.items() if row[0] == WAITING)
-#: The printer's stage (`stg_cur`) as a stable name and words a user understands. A code
-#: not listed becomes `stage_<n>`, "Busy (stage n)".
-PRINTER_STAGES = {code: (row[1], row[2]) for code, row in STAGE_VALUES.items()}
-#: The HMS severities that mean the printer waits for a person (1 fatal, 2 serious).
-HMS_SEVERITY_STOPS = frozenset(value for (field, value), row in PRINTER_VALUES.items()
-                               if field == 'hms severity' and row[0] == WAITING)
-_HMS_KNOWN = frozenset(value for (field, value) in PRINTER_VALUES if field == 'hms severity')
-
-
-def printer_stage(stage_code):
-    """(name, label) for a `stg_cur` value; an unknown or missing one is named honestly."""
-    if stage_code is None:
-        return None, None
-    if stage_code in PRINTER_STAGES:
-        return PRINTER_STAGES[stage_code]
-    return f'stage_{stage_code}', f'Busy (stage {stage_code})'
-
-
-def values_table():
-    """The table as README-details.md prints it: one Markdown row per value."""
-    names = {GOING: 'going', WAITING: 'waiting for a person', ENDED_WELL: 'ended well',
-             ENDED_BADLY: 'ended badly', NO_PRINT: 'no print',
-             UNRECOGNISED: 'unrecognised as a whole'}
-    rows = ['| Field | Value | Means | Name | What to do at the printer |',
-            '|---|---|---|---|---|']
-    for (field, value), (kind, name, _label, remedy) in PRINTER_VALUES.items():
-        rows.append(f'| `{field}` | `{value}` | {names[kind]} | `{name}` | {remedy or ""} |')
-    rows.append('| `gcode_state` | a value not listed | unrecognised as a whole (the raw '
-                'value is kept in `unrecognised`) | | |')
-    rows.append('| `gcode_state` | missing, `null` or empty | unrecognised as a whole, '
-                'whatever else the document says: it says nothing about whether a print is '
-                'going on (`unrecognised` says "no main state (gcode_state) reported yet") '
-                '| | |')
-    rows.append('| `stg_cur` | a value not listed | under a going state: going, '
-                'unrecognised stage; under `IDLE`: no print (the raw value is kept in '
-                '`unrecognised`) | | |')
-    rows.append('| `hms` severity | a value not listed | changes nothing (the raw value is '
-                'kept in `unrecognised`) | | |')
-    return '\n'.join(rows)
+#: Each main state as the snapshot's `state` reads it.
+GCODE_STATE_MAP = {value: CLASS_STATE[kind] for value, kind in PRINTER_VALUES.items()}
 
 # The compound extensions a sliced file can carry, longest first.
 _EXTENSIONS = ('.gcode.3mf', '.3mf', '.gcode')
@@ -247,26 +133,10 @@ _LIBRARY_FAILURE = 'Failed to execute function: '
 # `part-jaded.gcode.3mf` into `part.gcode.3mf`.
 _JOB_ID_RE = re.compile(r'^j[0-9a-f]{7,8}$')
 
-# An HMS entry's severity lives in the high 16 bits of its `code` word: 1 fatal, 2 serious,
-# 3 common, 4 info (OpenBambuAPI's hms.md, which is also how Bambu Studio colours the entry
-# -- the pinned bambulabs_api exposes no HMS accessor at all, so there is no library constant to
-# use). Fatal and serious make the printer wait for a person (PRINTER_VALUES); an info entry
-# can sit in the list through a perfectly healthy job. PROVISIONAL with the rest of the
-# table until a real status is recorded.
-
 # SSDP: Bambu printers announce themselves to this group and port. Binding the port is not
 # enough on Linux -- without joining the group the kernel drops every datagram.
 DISCOVERY_PORT = 2021
 DISCOVERY_GROUP = '239.255.255.250'
-
-
-def format_hms(attr, code):
-    """The printer's HMS error in the form the screen and the wiki use.
-
-    attr and code are two 32-bit integers; each becomes two four-hex-digit groups."""
-    attr, code = int(attr), int(code)
-    return (f"HMS_{(attr >> 16) & 0xFFFF:04X}_{attr & 0xFFFF:04X}"
-            f"_{(code >> 16) & 0xFFFF:04X}_{code & 0xFFFF:04X}")
 
 
 def suffixed_name(filename, job_id):
@@ -280,6 +150,20 @@ def suffixed_name(filename, job_id):
             return f"{filename[:-len(ext)]}-{job_id}{ext}"
     stem, ext = os.path.splitext(filename)
     return f"{stem}-{job_id}{ext}"
+
+
+def job_in_name(filename):
+    """The delivery job's id a name this connector wrote carries (`suffixed_name`), in
+    either form the printer reports it, else None."""
+    for ext in _EXTENSIONS + ('',):
+        if filename.endswith(ext):
+            stem = filename[:-len(ext)] if ext else filename
+            _head, dash, tail = stem.rpartition('-')
+            if dash and _JOB_ID_RE.match(tail):
+                return tail
+            if ext:
+                return None
+    return None
 
 
 def strip_job_suffix(filename):
@@ -352,75 +236,23 @@ def _as_int(value, default=None):
         return default
 
 
-def _hms_severity(entry):
-    """The severity number in the high 16 bits of an HMS entry's code word."""
-    return ((_as_int(entry.get('code'), 0) or 0) >> 16) & 0xFFFF
-
-
-def _worst_hms(entries):
-    """The one entry to put on the status line.
-
-    A printer lists its HMS entries in its own order, not in severity order, so a fatal
-    fault can sit behind an informational one. A stopping entry outranks an entry that only
-    reports something, and below that the lower severity number wins (1 fatal is worse than
-    4 info). min() keeps the first of equals, which is the order the printer sent."""
-    return min(entries, key=lambda entry: (_hms_severity(entry) not in HMS_SEVERITY_STOPS,
-                                           _hms_severity(entry)))
-
-
 def classify(report):
-    """(class, waiting row or None, unrecognised values) for one status document, read by
-    PRINTER_VALUES.
+    """(class, unrecognised values) for one status document: its main state (`gcode_state`)
+    read by PRINTER_VALUES, and nothing else.
 
-    The printer's main state (`gcode_state`) decides whether a print is going on; the stage
-    code (`stg_cur`) only describes what a going print is doing. In order:
-
-    - a main state this version does not know (or the library's own UNKNOWN): unrecognised
-      as a whole, whatever else the document says;
-    - the printer's own end (FINISH, FAILED);
-    - a main state that means no print (IDLE): no print whatever the stage code says, or,
-      with an error code or a serious HMS entry set, how the last print ended;
-    - a going main state (PREPARE, RUNNING, PAUSE): a stage that waits for a person, then an
-      error code or a serious HMS entry (the printer waits for a person), then a pause, else
-      the print is going. A stage code the table does not know is "going, unrecognised
-      stage", its raw value kept;
+    - a main state the table knows: its class, whatever else the document says (an error
+      of the print or a health report of any level moves no class);
+    - a main state the table does not know: unrecognised as a whole, its raw value kept;
     - no main state in the document at all: it says nothing about whether a print is going
       on, whatever its stage code, figures or file name say. Unrecognised as a whole, so it
       is never free (see "How a start is decided" in README-details.md)."""
-    unrecognised = []
     raw_state = report.get('gcode_state')
-    state_key = str(raw_state).upper() if raw_state not in (None, '') else None
-    state_row = GCODE_STATES.get(state_key) if state_key else None
-    if state_key and state_row is None:
-        unrecognised.append(f'gcode_state {str(raw_state)[:40]!r}')
-    raw_stage = report.get('stg_cur')
-    stage_row = STAGE_VALUES.get(_as_int(raw_stage)) if raw_stage is not None else None
-    if raw_stage is not None and stage_row is None:
-        unrecognised.append(f'stg_cur {str(raw_stage)[:40]!r}')
-    print_error = _as_int(report.get('print_error'), 0) or 0
-    hms = report.get('hms')
-    entries = [h for h in hms if isinstance(h, dict)] if isinstance(hms, list) else []
-    severities = [_hms_severity(entry) for entry in entries]
-    unrecognised += [f'hms severity {s}' for s in severities if s not in _HMS_KNOWN]
-    serious = sorted(s for s in severities if s in HMS_SEVERITY_STOPS)
-
-    if state_key is None:
-        return UNRECOGNISED, None, [NO_MAIN_STATE] + unrecognised
-    if state_row is None or state_row[0] == UNRECOGNISED:
-        return UNRECOGNISED, None, unrecognised
-    if state_row[0] in (ENDED_WELL, ENDED_BADLY):
-        return state_row[0], None, unrecognised
-    if state_row[0] == NO_PRINT:
-        return (ENDED_BADLY if print_error or serious else NO_PRINT), None, unrecognised
-    if stage_row is not None and stage_row[0] == WAITING:
-        return WAITING, stage_row, unrecognised
-    if print_error:
-        return WAITING, PRINTER_VALUES[('print_error', 'any other')], unrecognised
-    if serious:
-        return WAITING, PRINTER_VALUES[('hms severity', serious[0])], unrecognised
-    if state_row[0] == WAITING:
-        return WAITING, state_row, unrecognised
-    return GOING, None, unrecognised
+    if raw_state in (None, ''):
+        return UNRECOGNISED, [NO_MAIN_STATE]
+    kind = PRINTER_VALUES.get(str(raw_state).upper())
+    if kind is None:
+        return UNRECOGNISED, [f'gcode_state {str(raw_state)[:40]!r}']
+    return kind, []
 
 
 #: What `unrecognised` says of a picture that carries no main state: the printer has sent
@@ -428,49 +260,35 @@ def classify(report):
 NO_MAIN_STATE = 'no main state (gcode_state) reported yet'
 
 
-def map_status(report, *, printer=None):
+def map_status(report, *, printer=None, printer_report=None):
     """Turn one `mqtt_dump()['print']` document into the snapshot the relay stores.
 
-    An empty document means no report has arrived over MQTT, which from the wizard's point
-    of view is the printer being unreachable from the connector's computer."""
+    `printer_report` is the printer's `print` object as the connector merged it
+    (printer_report.Merged), passed on as reported within its bound; None passes `report`
+    itself. An empty document means no report has arrived over MQTT, which from the
+    wizard's point of view is the printer being unreachable from the connector's computer,
+    and there is no printer's report to pass on."""
     identity = printer or {'model': None, 'name': None, 'serial': None}
     if not isinstance(report, dict) or not report:
         return {'state': UNREACHABLE, 'file': '', 'job_name': '', 'percent': None,
-                'remaining_min': None, 'layer': 0, 'layers': 0, 'error': None,
-                'stage_code': None, 'stage': None, 'stage_label': None,
-                'waiting_for': None, 'waiting_label': None, 'at_the_printer': None,
-                'unrecognised': None, 'whole': False, 'printer': identity}
+                'remaining_min': None, 'layer': 0, 'layers': 0, 'stage_code': None,
+                'unrecognised': None, 'whole': False, 'printer': identity,
+                'printer_report': None, 'printer_report_cut': False}
+    passed, cut = report_module.bounded(report if printer_report is None else printer_report)
 
-    kind, waiting, unrecognised = classify(report)
-    raw_stage = _as_int(report.get('stg_cur'))
-    hms = report.get('hms')
-    entries = [h for h in hms if isinstance(h, dict)] if isinstance(hms, list) else []
-    print_error = _as_int(report.get('print_error'), 0) or 0
-    # The most severe HMS entry is the one the status line names, else the print error.
-    error = None
-    if entries:
-        worst = _worst_hms(entries)
-        error = format_hms(_as_int(worst.get('attr'), 0) or 0,
-                           _as_int(worst.get('code'), 0) or 0)
-    elif print_error:
-        error = f"PRINT_ERROR_{print_error & 0xFFFFFFFF:08X}"
-
+    kind, unrecognised = classify(report)
     # The H2S puts our name, without its extension, in `subtask_name`; `gcode_file` is the
     # G-code path inside the archive (`/data/Metadata/plate_1.gcode`), which names nothing
     # a person or the start check can use. So `file` prefers the subtask name.
     job_name = str(report.get('subtask_name') or '')
-    stage, stage_label = printer_stage(raw_stage)
     return {
         'state': CLASS_STATE[kind],
-        'waiting_for': waiting[1] if waiting else None,
-        'waiting_label': waiting[2] if waiting else None,
-        'at_the_printer': waiting[3] if waiting else None,
         'unrecognised': '; '.join(unrecognised)[:200] if unrecognised else None,
         'file': job_name or str(report.get('gcode_file') or ''),
         'job_name': job_name,
-        'stage_code': raw_stage,
-        'stage': stage,
-        'stage_label': stage_label,
+        # The stage and the figures as the printer reports them, as numbers, for a relay
+        # that lists no ability; the relay that does reads them from the printer's report.
+        'stage_code': _as_int(report.get('stg_cur')),
         # mc_percent is a whole percent; mc_remaining_time is MINUTES (the library's
         # docstring says seconds, but every Bambu printer documented by OpenBambuAPI
         # reports minutes here). tests/hardware_smoke.py settles it against the real H2S.
@@ -478,11 +296,12 @@ def map_status(report, *, printer=None):
         'remaining_min': _as_int(report.get('mc_remaining_time')),
         'layer': _as_int(report.get('layer_num'), 0),
         'layers': _as_int(report.get('total_layer_num'), 0),
-        'error': error,
         # The picture carries the printer's main state. PrinterLink.snapshot narrows it to
         # "since the current connection began" (see "How a start is decided").
         'whole': report.get('gcode_state') not in (None, ''),
         'printer': identity,
+        'printer_report': passed,
+        'printer_report_cut': cut,
     }
 
 
@@ -644,6 +463,16 @@ class PrinterLink:
         #: Called with each fact about the connection, `(kind, **facts)`, on the library's
         #: thread: 'attempting', 'connected', 'failed', 'lost' (telemetry.PrinterWatch).
         self.on_connection = None
+        #: The printer's report as the connector merges it from every message, fed by
+        #: `_hearing`; None until that hook is installed (a library with no paho client),
+        #: when the library's own report is passed on instead.
+        self._merged = None
+        #: Called with the size in bytes of the printer's report when a snapshot first has
+        #: to cut it (`printer_report_cut`), and again only after one has fitted.
+        self.on_report_cut = None
+        self._cut_said = False
+        #: The last `sequence_id` of a stop message in Orca's form.
+        self._sequence = 0
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -661,6 +490,8 @@ class PrinterLink:
         is not whole. Its reason code (the fifth argument) says whether the printer took
         the connection or refused it, the access code among the reasons."""
         self._whole_since_connect = False
+        if self._merged is not None:
+            self._merged.reset()
         code = args[4] if len(args) > 4 else None
         if code is not None and getattr(code, 'is_failure', False):
             value = getattr(code, 'value', None)
@@ -762,14 +593,19 @@ class PrinterLink:
                 pass
             library_on_message = getattr(paho, 'on_message', None)
             if library_on_message is not None:
+                self._merged = report_module.Merged()
                 paho.on_message = self._hearing(library_on_message)
 
     def _hearing(self, library_on_message):
-        """paho's message callback: hand the payload as sent to `on_printer_message`, then
-        let the library read it with the callback this replaced. The library parses the
-        payload before its own hook, so its hook alone misses a payload that is not a JSON
-        object; this one misses none."""
+        """paho's message callback: merge the payload into the connector's own report, hand
+        it as sent to `on_printer_message`, then let the library read it with the callback
+        this replaced. The library parses the payload before its own hook, so its hook alone
+        misses a payload that is not a JSON object; this one misses none."""
         def on_message(client, userdata, message):
+            try:
+                self._merged.take(bytes(message.payload))
+            except Exception:
+                pass
             if self._on_printer_message is not None:
                 try:
                     self._on_printer_message(bytes(message.payload), self._wall_clock())
@@ -853,11 +689,27 @@ class PrinterLink:
         if self._last_change_at is None:
             self._last_change_at = now
         spoke_at = self._document_at if self._document_at is not None else self._last_change_at
-        snapshot = map_status(report, printer=self.identity)
+        merged = self._merged.print if self._merged is not None else None
+        snapshot = map_status(report, printer=self.identity, printer_report=merged)
         snapshot['report_age_s'] = max(0, int(now - spoke_at))
         if self._whole_since_connect is False:
             snapshot['whole'] = False
+        self._say_cut(snapshot['printer_report_cut'], report if merged is None else merged)
         return snapshot
+
+    def _say_cut(self, cut, whole):
+        """`on_report_cut` with the whole report's size when the report is first cut, and
+        again only after one has fitted. Never raises."""
+        if not cut:
+            self._cut_said = False
+            return
+        if self._cut_said or self.on_report_cut is None:
+            return
+        self._cut_said = True
+        try:
+            self.on_report_cut(report_module.size(whole))
+        except Exception:
+            pass
 
     def upload(self, local_path, remote_name, *, progress=None, cancelled=None):
         """Send the sliced file to the printer over FTPS under the job-suffixed name, and
@@ -1000,6 +852,47 @@ class PrinterLink:
         return self._require_printer().start_print(
             remote_name, PLATE_NUMBER, use_ams=False, ams_mapping=[0],
             flow_calibration=True)
+
+    def stop(self):
+        """Send the printer the one message that stops a print (`stop_message`), on the
+        library's command topic through its paho client, and wait up to
+        STOP_PUBLISH_LIMIT_S for it to leave. True when it was published; never raises.
+        Which print it stops is not this method's to decide: the run loop's rule
+        (print_stop.may_stop) is."""
+        try:
+            printer = self._require_printer()
+            if not printer.mqtt_client_connected():
+                return False
+            client = printer.mqtt_client
+            paho = client._client
+            form = stop_message(STOP_FORM, self._next_sequence())
+            info = paho.publish(client.command_topic, json.dumps(form),
+                                qos=1 if STOP_FORM == 'orca' else 0)
+            info.wait_for_publish(timeout=STOP_PUBLISH_LIMIT_S)
+            return bool(info.is_published())
+        except Exception:
+            return False
+
+    def _next_sequence(self):
+        self._sequence += 1
+        return self._sequence
+
+
+#: Which form of the stop message the connector sends. "library": the printer library's own,
+#: `{"print": {"command": "stop"}}`, believed to stop the H2S (the spec's table "What is not
+#: yet seen from the H2S"). "orca": Orca's, which adds `param` and `sequence_id` and goes at
+#: QoS 1; used only when the log shows the plain form ignored. Changing the form is this
+#: constant and `stop_message`, nothing else.
+STOP_FORM = 'library'
+#: The most seconds the connector waits for the stop message to leave.
+STOP_PUBLISH_LIMIT_S = 5.0
+
+
+def stop_message(form, sequence):
+    """The stop message of each form."""
+    if form == 'orca':
+        return {'print': {'command': 'stop', 'param': '', 'sequence_id': str(sequence)}}
+    return {'print': {'command': 'stop'}}
 
 
 def _carries_main_state(message):

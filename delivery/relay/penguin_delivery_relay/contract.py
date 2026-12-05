@@ -132,6 +132,11 @@ class RelaySettings:
     #: marked stale (deliveries.STALE_AFTER_SECONDS). Shorter only for a joined run whose
     #: connector syncs a running print more often than its ten seconds.
     stale_after_s: float = STALE_AFTER_SECONDS
+    #: A print stop the connector has not said it sent lapses this long after it was asked;
+    #: one it sent is not_stopped when the print still goes this long after the sending
+    #: (README-details.md, "The print stop"). Shorter only for a joined run.
+    print_stop_lapse_s: float = 60.0
+    printer_not_stopped_s: float = 30.0
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

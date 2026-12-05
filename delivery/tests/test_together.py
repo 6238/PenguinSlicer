@@ -261,8 +261,13 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     b.sync()
     report = b.progress(delivery)
     assert (report['state'], report['stage']) == ('running', 'printing')
-    assert report['printer_stage'] == 'cleaning_nozzle'     # stg_cur 14
-    assert report['total_layers'] == 50
+    # The connector passes on the printer's report and the relay reads its stage there:
+    # stg_cur 14 is the relay's `cleaning_nozzle` (printer_reading.STAGES).
+    assert report['printer_stage'] == 'cleaning_nozzle'
+    assert report['printer_stages_seen'] == ['cleaning_nozzle']
+    # At 0 percent and layer 0 nothing yet shows the figures are this print's, so none is
+    # given (the rule of only this print's figures).
+    assert 'total_layers' not in report and 'percent' not in report
     assert b.printer_object()['state'] == 'printing'
     assert holder['bambu'].started['filename'] == holder['bambu'].uploaded[0]
 
@@ -296,8 +301,8 @@ def test_the_connectors_snapshot_is_what_the_relay_reads():
     relay.store_status(CONNECTOR, snapshot)
     ok, reason, _ = relay.claim_job(CONNECTOR, job_id='j1', download_path='/d',
                                     filename='f', group_number=None)
-    # The H2S reports the subtask name, without the extension.
-    assert (ok, reason) == (False, 'Paused, sample_part')
+    # A print this relay did not send: the printer's own name for it is not shown.
+    assert (ok, reason) == (False, 'Paused')
 
 
 # --- the pieces of the together run ------------------------------------------------------

@@ -61,13 +61,15 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-sending.json](printer-sending.json) | The `200` answer to `GET /api/printer`: another user's plate on its way, 40 percent of it uploaded (`current.sent_percent`) | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
-| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: another user's print paused for filament | 5 |
+| [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
+| [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
-| [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51 | 5 |
+| [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51, with the printer's fault | 5 |
+| [printer-free-after-stop.json](printer-free-after-stop.json) | The `200` answer to `GET /api/printer`: free, after another user's print was stopped at the printer's screen | 5 |
 | [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
 | [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, and to a `POST /api/printer/deliveries` that repeats a live send, counted with them, sent with `Retry-After: 12` | 5 |
-| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel` and `POST …/stop-following` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
+| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
 | [printer-pairing-request.json](printer-pairing-request.json) | The body of `POST /api/printer/pairing` | 5 |
 | [printer-paired.json](printer-paired.json) | The `201` answer to `POST /api/printer/pairing` | 5 |
 | [printer-pairing-code-unknown.json](printer-pairing-code-unknown.json) | The `404` answer to `POST /api/printer/pairing`: a wrong code | 5 |
@@ -76,7 +78,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-pairing-bad-request.json](printer-pairing-bad-request.json) | The `400` answer to `POST /api/printer/pairing` whose body has no `code` that is a string; the front server's own report | 5 |
 | [printer-unpaired.json](printer-unpaired.json) | The `200` answer to `DELETE /api/printer/pairing` | 5 |
 | [printer-unpair-while-printing.json](printer-unpair-while-printing.json) | The `409` answer to `DELETE /api/printer/pairing` while a print is followed | 5 |
-| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel` and `POST …/stop-following` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
+| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
 | [printer-send-request.json](printer-send-request.json) | The body of `POST /api/printer/deliveries` | 5 |
 | [printer-send-accepted.json](printer-send-accepted.json) | The `202` answer to `POST /api/printer/deliveries` | 5 |
 | [printer-send-expired.json](printer-send-expired.json) | The `410` answer to `POST /api/printer/deliveries`: the sliced file has expired | 5 |
@@ -92,11 +94,16 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-refused-busy.json](printer-send-refused-busy.json) | The `409` answer to `POST /api/printer/deliveries`: the printer is busy | 5 |
 | [printer-send-refused-paused.json](printer-send-refused-paused.json) | The `409` answer to `POST /api/printer/deliveries`: the printer has a paused print | 5 |
 | [printer-send-job-in-flight.json](printer-send-job-in-flight.json) | The `409` answer to `POST /api/printer/deliveries`: another delivery job of the group has not ended | 5 |
-| [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing | 5 |
+| [printer-delivery-printing.json](printer-delivery-printing.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: printing, its figures this print's and the printer's stages seen | 5 |
+| [printer-delivery-waiting.json](printer-delivery-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print waiting for a person, with the printer's fault, its figures not yet this print's | 5 |
 | [printer-delivery-done.json](printer-delivery-done.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: done, with `sliced_file_kept` | 5 |
-| [printer-delivery-failed.json](printer-delivery-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at layer 51 on a fault the printer reported, with `failure_details` and `sliced_file_kept` | 5 |
+| [printer-delivery-failed.json](printer-delivery-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at layer 51 on the printer's fault, a code its table does not hold, with `sliced_file_kept` | 5 |
+| [printer-delivery-ended-while-waiting.json](printer-delivery-ended-while-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print ended while it waited for a person, with no sign of a stop | 5 |
+| [printer-delivery-stopped-at-printer.json](printer-delivery-stopped-at-printer.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped at the printer's screen, `cancelled` with `stopped_by` | 5 |
+| [printer-delivery-stopped-by-user.json](printer-delivery-stopped-by-user.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped by another user of the group from PenguinSlicer, `cancelled` with `stopped_by` | 5 |
+| [printer-delivery-upload-failed.json](printer-delivery-upload-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at the upload, its sentence saying the printer's storage may be full | 5 |
 | [printer-delivery-rate-limited.json](printer-delivery-rate-limited.json) | The `429` answer to `GET /api/printer/deliveries/<delivery>` past its 120 a minute, sent with `Retry-After: 45` | 5 |
-| [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel` and `POST …/stop-following` naming a delivery job not the user's; the front server's own report | 5 |
+| [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` naming a delivery job of another group, or one not known; the front server's own report | 5 |
 | [printer-delivery-too-many-streams.json](printer-delivery-too-many-streams.json) | The `429` answer to `GET …/events` when the user already holds four progress streams, sent with no `Retry-After`; the front server's own report | 5 |
 | [printer-delivery-events.txt](printer-delivery-events.txt) | `GET /api/printer/deliveries/<delivery>/events`: the `version` event, reports from the send to the end (some skipped), a comment line and the final `done` | 5 |
 | [printer-cancel-cancelled.json](printer-cancel-cancelled.json) | The `200` answer to `POST …/cancel`: cancelled before the connector collected it | 5 |
@@ -107,9 +114,16 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-stop-following.json](printer-stop-following.json) | The `200` answer to `POST …/stop-following` | 5 |
 | [printer-stop-following-refused.json](printer-stop-following-refused.json) | The `409` answer to `POST …/stop-following` while the printer still reports the print | 5 |
 | [printer-stop-following-start-not-shown-yet.json](printer-stop-following-start-not-shown-yet.json) | The `409` answer to `POST …/stop-following` past the start, while the printer answers and has not shown the print | 5 |
-| [printer-stop-following-not-started.json](printer-stop-following-not-started.json) | The `409` answer to `POST …/stop-following` before the start was allowed, with its `action` `cancel` | 5 |
+| [printer-stop-following-not-started.json](printer-stop-following-not-started.json) | The `409` answer to `POST …/stop-following` and `POST /api/printer/print-stop` before the start was allowed, with its `action` `cancel` | 5 |
 | [printer-mine.json](printer-mine.json) | The `200` answer to `GET /api/printer/mine`: a live delivery job printing, and the last one, done, whose sliced file is no longer kept | 5 |
 | [printer-mine-nothing.json](printer-mine-nothing.json) | The `200` answer to `GET /api/printer/mine` for a user with no delivery job | 5 |
+| [printer-print-stop-accepted.json](printer-print-stop-accepted.json) | The `202` answer to `POST /api/printer/print-stop`: the print stop asked, by the signed-in user, of another user's print | 5 |
+| [printer-print-stop-bad-request.json](printer-print-stop-bad-request.json) | The `400` answer to `POST /api/printer/print-stop` whose body has no `print` that is a string; the front server's own report | 5 |
+| [printer-print-stop-already-finished.json](printer-print-stop-already-finished.json) | The `409` answer to `POST /api/printer/print-stop` naming a delivery job that has ended | 5 |
+| [printer-print-stop-nothing-printing.json](printer-print-stop-nothing-printing.json) | The `409` answer to `POST /api/printer/print-stop` naming a watch the relay does not hold: nothing is printing | 5 |
+| [printer-print-stop-unavailable.json](printer-print-stop-unavailable.json) | The `409` answer to `POST /api/printer/print-stop` when the connector did not list the ability to stop a print | 5 |
+| [printer-print-stop-lapsed.json](printer-print-stop-lapsed.json) | The `200` answer to `GET /api/printer`: a print stop that did not reach the printer within its minute, with its error report | 5 |
+| [printer-print-stop-not-stopped.json](printer-print-stop-not-stopped.json) | The `200` answer to `GET /api/printer`: a print started at the printer, told to stop, still printing thirty seconds later | 5 |
 
 The printer's files break no rule of the contract. They are moments of one group, 6238
 (Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a

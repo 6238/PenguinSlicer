@@ -1676,9 +1676,9 @@ same words over an empty bar.
 | State | What the user sees and can do |
 |---|---|
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
-| Printing | The figures. Pausing or stopping a print is done at the printer's screen; the panel offers neither, because a stop from a browser that the printer never received would be worse than no button |
-| Waiting for a person | An amber message says what to do at the printer, in printer delivery's sentences, of this kind: "Filament ran out. Load new filament, then resume the print on the printer's screen." It is a stage, never an end |
-| Failed | The card says so, in printer delivery's sentences, of this kind: "The print stopped at layer 51 of 134 (38%): the printer reported a filament tangle or a clogged nozzle. Clear the plate and check the filament path at the printer, then send the plate again from here. The sliced file is still here." Details, when the printer itself reported the failure: the printer's own error code and that its screen shows the fault with its own help for it. What to check is left to that help, since printer delivery does not know it |
+| From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it at the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
+| Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or the code alone when the printer's table holds no sentence for it; then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
+| Ended, other than finished | No card and no red box: one line where the note of a finished print stands, saying how it ended and when, in the browser's time: "The print failed at 8:50 pm.", followed by the printer's own sentence for its fault; "The print ended at 8:50 pm while the printer waited.", with the same; "Stopped at the printer at 8:50 pm."; "Stopped by Alex Chen at 8:50 pm." or "Stopped by you at 8:50 pm."; and for a send that failed before the print, printer delivery's own sentences. Under it, folded under Details, the layer reached, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | No card. One line takes its place at the top of the step: "Your print finished at 11:25 am." ([The user's last print](#the-users-last-print)) |
 
 What a printer really reports while it waits and when it fails is unknown until the
@@ -1696,9 +1696,9 @@ estimate".
 
 | The printer | What the step shows |
 |---|---|
-| Busy with another user's plate | A **busy card**: "Shop H2S is busy: printing for Alex Chen." ("receiving a plate from Alex Chen." while it is on its way, "waiting for a person, printing for Alex Chen." while it waits, as the mockup words them, with what to do at the printer in amber), what it is ("8 instances of Gusset Plate"), how far (percent, layer), the time left and the expected finish, each figure left out while the printer has not reported it. One line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready |
-| Busy with the user's own other plate, sent from another tab or browser | The busy card in the user's own words: "Shop H2S is busy: printing your other plate." ("receiving your other plate." while it is on its way, "waiting for a person, printing your other plate." while it waits, with what to do at the printer in amber), what it is, how far, the time left and the expected finish, and the same line: "Send comes back when the printer is free; nothing queues." Send is off and this sliced plate stays ready. The print card is not shown here: it belongs to the tab that sent the plate, and the printer details show the print with "(you)". A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never called "your other plate": Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the busy card comes back within about ten seconds |
-| Busy with a print nobody sent from PenguinSlicer | The busy card with what the printer itself reports: "Shop H2S is busy: printing something that was started at the printer, not from PenguinSlicer.", with the percent, layer, time left and expected finish, and no sender or description, since there is none. The same line about nothing queuing |
+| Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish ("not known yet" for a figure the printer has not given for this print), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
+| Busy with the user's own other plate, sent from another tab or browser | The same print card, "…, sent by you", and the same line. Send is off and this sliced plate stays ready. A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never shown as another plate: Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the card comes back within about ten seconds |
+| Busy with a print nobody sent from PenguinSlicer | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of what it is and who sent it, with what the printer itself reports, no Cancel sending, and Stop print once the printer connector is watching that print, asking "Stop the print that was started at the printer? This cannot be undone.". The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
 | Out of the connector's reach | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
 | A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
@@ -1731,22 +1731,22 @@ minutes without news the printer-status icon turns to Offline. "Gone quiet" is a
 print, from 40 seconds; "Offline" is about the printer, from two minutes. When both hold,
 which is whenever a followed print's connector has been silent for more than two minutes,
 the print's rows win: the icon says Offline, and the Send step and the printer details go
-on showing the print card or the busy card with its greyed figures, not the Offline
+on showing the print card with its greyed figures, not the Offline
 message, which says nothing of the print.
 
 A print that has gone quiet holds the printer for everyone, since nobody can know that it
-ended. So once a print that had started has gone quiet, a link appears for the sender of
-the print, and for nobody else, on the print card and in the printer details: **Stop
+ended. So once a print that had started has gone quiet, a link appears for every user of
+the group, on the print card and in the printer details: **Stop
 following**. It asks in a confirmation: "Stop following this print? PenguinSlicer will no
-longer show its progress and cannot say how it ended. The print itself is not stopped;
-that is done at the printer's screen." with **Stop following** and Keep following. After
+longer show its progress and cannot say how it ended. The print itself goes on." with
+**Stop following** and Keep following. After
 it, the card goes, a notification says "Stopped following your print on Shop H2S. How it
 ended is not known.", and Send comes back once the connector answers again and the printer
 is free. If the printer starts reporting the print again before the user confirms,
-stopping is refused and the card simply shows the fresh figures. The wizard only
-withholds the link from other users; that a request to stop following really comes from
-the sender is checked by printer delivery
-([its guide](../delivery/README.md#stop-following)). If the sender is away, the print
+stopping is refused and the card simply shows the fresh figures. There are no permissions
+inside a group, so any user of the group may stop following any of its prints; that the
+request comes from the group is checked by printer delivery
+([its guide](../delivery/README.md#stop-following)). If nobody acts, the print
 holds the printer until the connector reports again or until the relay gives the print up
 by its own rule, after a day without word. A plate that the relay had not yet allowed to
 start needs none of this: Cancel sending is still offered.
@@ -1970,8 +1970,11 @@ printer unpaired: a print belongs to the pairing it was made under, so after a n
 neither the note nor the printer details describe a print of the earlier one. The page that
 saw the unpairing drops them at once; for a page opened only after a new pairing, printer
 delivery leaves the earlier pairing's print out of what it reports, and does so with no printer
-paired too. A print that failed is not a line: it is the failure on the print card, on the
-Send step, where the returning page opens while the pairing it was sent under holds.
+paired too. A print that ended in any other way, failed, stopped, or ended while the printer
+waited, is one line in the same place, saying how it ended, as [After Send](#after-send) shows,
+with the same twelve hours; the returning page opens on the Send step for it while the pairing it
+was sent under holds. The printer details say "Last print stopped" after a stopped print, as they
+say "Last print finished" after a finished one.
 
 ## What the browser keeps, and why it is the record
 
@@ -2420,10 +2423,10 @@ to.
 | The printer's own name, sent by the connector when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
-| Who sent a print, a one-line description of the plate, when the last print ended and who sent it, the layer of a failure | Printer delivery, phase 5 | The printer details, the busy card, the last-print note |
+| Who sent a print, a one-line description of the plate, when the last print ended and who sent it, the layer of a failure | Printer delivery, phase 5 | The printer details, the print card of another user's print, the last-print note |
 | The signed-in user's own running print and last print | Printer delivery, phase 5 | A page coming back |
 | The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "Not heard from for 7 minutes." |
-| A print started at the printer reported as a print with no sender | Printer delivery, phase 5 | The busy card |
+| A print started at the printer reported as a print with no sender | Printer delivery, phase 5 | The print card of a print started at the printer |
 
 ## How well it must do it
 
@@ -3108,8 +3111,7 @@ joined suite runs it over the real chain (the last item below). Built:
   the printer too often, the page waits as long as it is told and asks again, showing nothing.
 - Two gaps between the mockup and what can be known remain
   ([the record of the batch that closed the rest](../docs/orchestration/printer/records/printer-join-2-wizard-browser.md#decisions-made)):
-  while a plate is on its way to the printer, the icon, the details, the busy card and the print
-  card all show the share of the file the printer has received, with its bar, but no time left or
+  while a plate is on its way to the printer, the icon, the details and the print card all show the share of the file the printer has received, with its bar, but no time left or
   expected finish, and no layer, until the printer itself reports them, where the mockup showed
   figures from the slice's own estimate from the start; and a failed print's folded Details say
   what the printer reported (its own error code, and that its screen shows the fault with its own
@@ -3131,15 +3133,16 @@ joined suite runs it over the real chain (the last item below). Built:
 - **Built: the printer connector's one name.** Every sentence the wizard shows, and the page
   on how to pair a printer, say "the printer connector" and "the computer the printer
   connector runs on", never the connector's names of before its rename.
-- **Not built: printer delivery after the first prints at the H2S**
+- **Printer delivery after the first prints at the H2S**
   ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
-  [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)),
-  whose shapes are written in the contract and none of whose code is: the page asking every
-  second after a pairing until it is done; the print card's ticks for the stages the printer
-  was seen in, a figure shown only once it is this print's, and a print waiting for a person
-  in the printer's own words; the card for a user of the group who did not send the print,
-  and one line for how a print ended; Stop print on the card; Send turned off for a plate
-  sliced for another nozzle; and "Print from", the filament source chosen on the Send step.
+  [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)).
+  Built against the wizard's stand-in of the front server, fed the shapes the contract fixes: the
+  page asking every second after a pairing until it is done; the print card's ticks for the
+  stages the printer was seen in, "not known yet" for a figure until it is this print's, and a
+  print waiting for a person in the printer's own words; the card for a user of the group who
+  did not send the print, and one line for how a print ended; and Stop print on the card, with
+  its question and its refusals. Not built: Send turned off for a plate sliced for another nozzle; and "Print from", the filament source
+  chosen on the Send step.
 
 What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and
@@ -3153,7 +3156,7 @@ and has not been tried at a real printer; its links lead to it on GitHub.
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
-| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card, the busy card, Cancel sending, Stop following; the last-print note; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
+| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the last-print note and the line for how a print ended; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
 
 ## What is undecided or unmeasured
 
@@ -3303,8 +3306,8 @@ failure is not known.
 ("8 instances of Gusset Plate") is written either by the page, with its send, or by the
 front server, from the plate configuration.
 
-**What is known.** The description is shown on other users' panels, in the busy card and
-the printer details.
+**What is known.** The description is shown on other users' panels, on the print card of
+another user's print and in the printer details.
 
 | Option | What a user sees | What it costs |
 |---|---|---|

@@ -13,6 +13,7 @@
       "sent_at": "2026-11-28T18:12:30Z",
       "ended_at": "2026-11-28T18:58:12Z",
       "ended": "stopped_following",
+      "stopped_by": null,
       "error": {
         "code": "delivery.outcome_unknown",
         "message": "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.",
@@ -21,6 +22,7 @@
         "detail": "the sender stopped following it; last stage printing; no fresh word for 712 s",
         "where": {"stage": "printing"}
       },
+      "printer_fault": null,
       "layer": 122,
       "total_layers": 200
     },

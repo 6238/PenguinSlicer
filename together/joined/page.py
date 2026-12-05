@@ -154,6 +154,15 @@ class Page:
     def send(self, slice_id):
         return self._printer("POST", "/api/printer/deliveries", {"slice": slice_id})
 
+    def printer(self):
+        return self._printer("GET", "/api/printer")
+
+    def stop_print(self, print_id):
+        return self._printer("POST", "/api/printer/print-stop", {"print": print_id})
+
+    def stop_following(self, delivery_id):
+        return self._printer("POST", f"/api/printer/deliveries/{delivery_id}/stop-following")
+
     def delivery_stream(self, delivery_id):
         """A delivery job's progress stream, opened now, read as a slice job's is."""
         return Stream(self, delivery_id,

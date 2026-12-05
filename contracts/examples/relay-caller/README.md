@@ -8,8 +8,11 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | File | What it is |
 |---|---|
 | [paired-printer-record.json](paired-printer-record.json) | A paired-printer record, the token collected and the connector online |
+| [paired-printer-print-stop.json](paired-printer-print-stop.json) | A paired-printer record holding a print stop, sent to the printer by the connector |
 | [delivery-record.json](delivery-record.json) | A delivery job's record while its print goes on, the start allowed and sent |
-| [delivery-record-ended.json](delivery-record-ended.json) | A delivery job's record after its print finished, with its final report |
+| [delivery-record-printing.json](delivery-record-printing.json) | A delivery job's record while printing, with the stages seen and the marks of this print's figures (`printer_stages_seen`, `figures_first`, `figures_given`), its first figures the ones a previous print left |
+| [delivery-record-stopped.json](delivery-record-stopped.json) | A delivery job's record of a print stopped at the printer's screen: `ended` `"cancelled"` with `stopped_by` `{"kind": "printer"}`, never a new value of `ended`, so that a relay of the previous deploy reads it |
+| [delivery-record-ended.json](delivery-record-ended.json) | A delivery job's record after its print finished, with its final report and the marks of what was seen of the print |
 | [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
 | [log-line-telemetry.json](log-line-telemetry.json) | The same for one connector telemetry report, a failed attempt to connect to the printer |
 | [log-line-printer-message.json](log-line-printer-message.json) | The same for one printer message, which the front server keeps in its log files and does not print |

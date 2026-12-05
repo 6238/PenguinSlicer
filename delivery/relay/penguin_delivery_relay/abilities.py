@@ -12,7 +12,11 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The relay's own abilities, listed on every answer. Each pull request that builds one adds its
 #: name here.
-RELAYS: tuple[str, ...] = ('printer_messages',)
+RELAYS: tuple[str, ...] = ('fault_codes', 'print_stop', 'printer_messages')
+
+#: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
+#: print stop only to a connector that can act on it).
+HEARD: frozenset[str] = frozenset(RELAYS)
 
 #: The most characters of the header that are read: a connector's list of every name the
 #: contract fixes is under a hundred, and a longer header is someone else's.
@@ -20,12 +24,12 @@ MAX_HEADER_CHARS = 512
 
 
 def parse(header: str | None) -> frozenset[str]:
-    """The abilities a header lists that the relay knows; names it does not know are dropped,
-    and only the first `MAX_HEADER_CHARS` characters are read."""
+    """The abilities a header lists that the relay knows (HEARD); names it does not know are
+    dropped, and only the first `MAX_HEADER_CHARS` characters are read."""
     if not isinstance(header, str):
         return frozenset()
     names = (name.strip() for name in header[:MAX_HEADER_CHARS].split(','))
-    return frozenset(name for name in names if name in RELAYS)
+    return frozenset(name for name in names if name in HEARD)
 
 
 def write(names) -> str:

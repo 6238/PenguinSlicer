@@ -92,7 +92,7 @@
      "setup": {"printer": "printer-printing-yours.json"},
      "requests": [{"method": "POST", "path": "/api/printer/deliveries", "body": "printer-send-request.json", "status": 409, "file": "printer-send-refused-busy.json"}]},
     {"name": "send: another delivery job of the group printing by the connector's word, before the printer's own report shows the print (the relay's reading: in flight, not busy)",
-     "setup": {"printer": "printer-printing-yours.json", "printer_with": {"current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "percent": null, "sent_percent": null, "layer": null, "total_layers": null, "remaining_min": null, "waiting_label": null, "at_the_printer": null, "stale": false, "stale_age_s": null}}},
+     "setup": {"printer": "printer-printing-yours.json", "printer_with": {"current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "percent": null, "sent_percent": null, "layer": null, "total_layers": null, "remaining_min": null, "printer_stages_seen": [], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}}},
      "requests": [{"method": "POST", "path": "/api/printer/deliveries", "body": "printer-send-request.json", "status": 409, "file": "printer-send-job-in-flight.json"}]},
     {"name": "send: the connector has synced and the printer's status is not yet known",
      "setup": {"printer": "printer-free.json", "printer_with": {"state": "not_heard_from"}},
@@ -149,7 +149,7 @@
      "requests": [{"method": "POST", "path": "/api/printer/deliveries/j5b20e7c4/stop-following", "status": 409, "file": "printer-stop-following-refused.json"}]},
     {"name": "stop following: accepted for a stale printing delivery job, which ends failed with delivery.outcome_unknown and its sliced file kept, and a repeat is answered alike",
      "setup": {"deliveries": {"j5b20e7c4": {
-       "report": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "fraction": 0.755, "elapsed_s": 2741.2, "expected_s": 3629.0, "sequence": 87, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "percent": 61, "layer": 122, "total_layers": 200, "remaining_min": 21, "stale": true, "stale_age_s": 712},
+       "report": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "fraction": 0.755, "elapsed_s": 2741.2, "expected_s": 3629.0, "sequence": 87, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "printing", "printer_stage_label": "Printing", "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "percent": 61, "layer": 122, "total_layers": 200, "remaining_min": 21, "stale": true, "stale_age_s": 712},
        "slice": "5e2b8c19", "kept": {"slice": "5e2b8c19", "expires_at": "2026-11-28T20:58:12Z", "expires_in_s": 7200}}}},
      "requests": [
        {"method": "POST", "path": "/api/printer/deliveries/j5b20e7c4/stop-following", "status": 200, "file": "printer-stop-following.json"},
@@ -166,6 +166,30 @@
      "setup": {"deliveries": {"j5b20e7c4": {
        "report": {"job": "j5b20e7c4", "state": "running", "stage": "start_not_shown", "stage_label": "The printer has the file and has not shown the print yet", "fraction": 0.08, "elapsed_s": 131.0, "sequence": 14, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "waited_s": 66},
        "slice": "5e2b8c19"}}},
-     "requests": [{"method": "POST", "path": "/api/printer/deliveries/j5b20e7c4/stop-following", "status": 409, "file": "printer-stop-following-start-not-shown-yet.json"}]}
+     "requests": [{"method": "POST", "path": "/api/printer/deliveries/j5b20e7c4/stop-following", "status": 409, "file": "printer-stop-following-start-not-shown-yet.json"}]},
+    {"name": "print stop: accepted for the print going on, the same one answered to a second press, and the delivery job's report carries it",
+     "setup": {"printer": "printer-printing-yours.json",
+               "deliveries": {"j5b20e7c4": {"report": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "sequence": 57}, "slice": "5e2b8c19"}}},
+     "requests": [
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 202,
+        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}}}},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 202,
+        "body_json": {"printer": {"state": "printing", "name": "Shop H2S", "pairing": "complete", "silent_for_s": null, "silent_at_least": null, "current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "print": "j5b20e7c4", "stop_offered": true, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}, "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["heating_bed", "leveling_bed", "heating_nozzle", "printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null}, "last_print": {"sender": {"name": "Sam Rivera", "you": false}, "description": "4 instances of L Bracket", "delivery": "j2c8e5a17", "sent_at": "2026-11-28T16:31:10Z", "ended_at": "2026-11-28T17:25:00Z", "ended": "done", "stopped_by": null, "error": null, "printer_fault": null, "layer": 134, "total_layers": 134}, "connector": {"version": "1.1.0", "outdated": false}}}},
+       {"method": "GET", "path": "/api/printer/deliveries/j5b20e7c4", "status": 200,
+        "body_json": {"progress": {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "sequence": 58, "print_stop": {"state": "asked", "by": {"name": "Alex Chen", "you": true}, "asked_at": "2026-11-28T18:40:02Z", "error": null}}}}]},
+    {"name": "print stop: refused in the contract's order: a body without print, a delivery job not known, one that ended, nothing printing, a watch the relay does not hold",
+     "setup": {"printer": "printer-free.json", "deliveries": {"j19a3f6b0": "printer-delivery-done.json"}},
+     "requests": [
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"delivery": "j19a3f6b0"}, "status": 400, "code": "front.bad_request"},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": ["j19a3f6b0"], "status": 400, "code": "front.bad_request"},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j0000dead"}, "status": 404, "code": "front.delivery_unknown"},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j19a3f6b0"}, "status": 409, "code": "delivery.already_finished"},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "w2b7e40c9d1a85f36"}, "status": 409, "code": "delivery.nothing_printing"}]},
+    {"name": "print stop: refused for a delivery job whose start is not allowed, and for a connector that cannot stop a print",
+     "setup": {"printer": "printer-printing-yours.json", "printer_with": {"current": {"from_penguinslicer": true, "sender": {"name": "Alex Chen", "you": true}, "description": "8 instances of Gusset Plate", "delivery": "j5b20e7c4", "sent_at": "2026-11-28T18:12:30Z", "percent": 38, "sent_percent": null, "layer": 76, "total_layers": 200, "remaining_min": 33, "printer_stages_seen": ["printing"], "printer_fault": null, "at_the_printer": null, "stale": false, "stale_age_s": null, "print": "j5b20e7c4", "stop_offered": false, "print_stop": null}},
+               "deliveries": {"j5b20e7c4": "printer-delivery-printing.json", "j7d03a9e5": "printer-cancel-marked.json"}},
+     "requests": [
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j5b20e7c4"}, "status": 409, "code": "delivery.print_stop_unavailable"},
+       {"method": "POST", "path": "/api/printer/print-stop", "send_json": {"print": "j7d03a9e5"}, "status": 409, "code": "delivery.not_started"}]}
   ]
 }

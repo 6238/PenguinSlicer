@@ -30,6 +30,13 @@ from connector_fakes import (
 )
 
 
+#: A print that failed with a health report, as the printer reported it, and the numbers
+#: the connector names for it (T9.1b: what they mean is the relay's to read).
+FAILED_HMS = {'gcode_state': 'FAILED', 'print_error': 0,
+              'hms': [{'attr': 0x03000100, 'code': 0x00010004}]}
+HMS_NUMBERS = 'hms [{"attr": 50331904, "code": 65540}]'
+
+
 class RunLoopTestCase(unittest.TestCase):
     def setUp(self):
         self.clock = FakeClock()
@@ -352,13 +359,11 @@ class TestJobHandling(RunLoopTestCase):
 
         def sleep(seconds):
             self.clock.sleep(seconds)
-            self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED,
-                                  error='HMS_0300_0100_0001_0004'))
+            self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED, printer_report=FAILED_HMS))
 
         loop.sleep = sleep
         self.deliver(loop)
-        self.assertEqual(self.relay.acks, [('j8f3a2c1', False,
-                                            'printer error: HMS_0300_0100_0001_0004')])
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', False, f'printer error: {HMS_NUMBERS}')])
 
     def test_an_error_without_a_code_says_unknown(self):
         loop = self.make_paired()
@@ -661,12 +666,10 @@ class TestConnectorRestartsMidJob(RunLoopTestCase):
         self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
 
     def test_the_printer_errored_on_the_job_is_acknowledged_with_the_code_not_as_a_success(self):
-        self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED,
-                              error='HMS_0300_0100_0001_0004'))
+        self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED, printer_report=FAILED_HMS))
         loop = self.fresh_loop()
         self.deliver(loop, dict(JOB, start_granted=True, start_granted_age_s=600))
-        self.assertEqual(self.relay.acks, [('j8f3a2c1', False,
-                                            'printer error: HMS_0300_0100_0001_0004')])
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', False, f'printer error: {HMS_NUMBERS}')])
         self.assertEqual(self.printer.uploads, [])
         self.assertEqual(self.lines('already has'), [])
 
@@ -693,7 +696,7 @@ class TestConnectorRestartsMidJob(RunLoopTestCase):
         self.assertEqual(self.relay.acks[-1], ('j8f3a2c1', True, None))
 
 
-class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
+class RealPrinterLinkTestCase(RunLoopTestCase):
     """The run loop against the real PrinterLink, its library replaced by FakeBambuPrinter
     reporting what the H2S actually reported on 2026-10-09 (fixtures/h2s_status.json,
     `running_as_reported_by_h2s`)."""
@@ -717,6 +720,8 @@ class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
         report['subtask_name'] = remote_name[:-len('.gcode.3mf')]
         return report
 
+
+class KnownFaultsWithTheRealPrinterReport(RealPrinterLinkTestCase):
     def test_the_start_check_matches_the_h2s_report(self):
         """Known fault 1, fixed: the uploaded name without .gcode.3mf is matched against
         the H2S's `subtask_name`, so the print that started is acknowledged at once."""
@@ -758,6 +763,62 @@ class KnownFaultsWithTheRealPrinterReport(RunLoopTestCase):
         self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
         self.assertFalse([line for line in self.logged
                           if 'Failed to execute' in line or 'error' in line.lower()])
+
+
+class TestEveryRuleReadsTheMainStateAlone(RealPrinterLinkTestCase):
+    """T9.1b: the connector's three rules (the start gate, the hold and free for a send) take
+    the class the printer's main state alone gives, through the real PrinterLink. A fault of
+    any weight is the relay's to read and moves none of them."""
+
+    FAULTS = {'hms': [{'attr': 0x05008000, 'code': 0x00018061}], 'print_error': 0x05008061}
+
+    def test_an_idle_printer_with_faults_on_its_screen_is_free_for_a_send(self):
+        self.bambu.report = dict(H2S['idle'], **self.FAULTS)
+        self.assertEqual(self.printer.snapshot()['state'], pr.IDLE)
+
+    def test_the_start_gate_starts_on_an_idle_printer_with_faults_on_its_screen(self):
+        self.bambu.report = dict(H2S['idle'], **self.FAULTS)
+        self.bambu.report_after_start = self.as_the_h2s_reports
+        loop = self.make_paired()
+        self.deliver(loop)
+        self.assertEqual(self.bambu.started['filename'], SUFFIXED)
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
+
+    def test_the_start_gate_refuses_a_going_print_with_faults_on_its_screen(self):
+        self.bambu.report = dict(H2S['running'], subtask_name='someone_else', **self.FAULTS)
+        loop = self.make_paired()
+        self.deliver(loop)
+        self.assertIsNone(self.bambu.started)
+        self.assertEqual(self.relay.ack_codes, ['delivery.printer_busy_at_start'])
+
+    def test_the_hold_sees_our_print_going_with_a_fault_set(self):
+        def going_with_a_fault(remote_name):
+            return dict(self.as_the_h2s_reports(remote_name), **self.FAULTS)
+
+        self.bambu.report_after_start = going_with_a_fault
+        loop = self.make_paired()
+        self.deliver(loop)
+        self.assertEqual(self.relay.acks, [('j8f3a2c1', True, None)])
+
+    def test_the_hold_takes_an_idle_printer_naming_our_print_with_a_fault_set_as_no_print(self):
+        """Before T9.1b an idle printer with a fault set read as an end of the print, so a
+        start was acknowledged at once as a printer error; now it is idle, and the hold
+        counts it towards its settle time like any picture without our print going."""
+        class StaysIdleWithAFault(FakePrinter):
+            """The printer's word, fresh at every look, as map_status reads it."""
+
+            def start(printer, remote_name):
+                printer.starts.append(remote_name)
+                printer.set(pr.map_status(dict(
+                    H2S['idle'], subtask_name=remote_name[:-len('.gcode.3mf')],
+                    **self.FAULTS)))
+                return True
+
+        self.printer = StaysIdleWithAFault(pr.map_status(H2S['idle']))
+        loop = self.make_paired()
+        self.deliver(loop)
+        self.assertEqual(self.printer.starts, [SUFFIXED])
+        self.assertEqual(self.relay.ack_codes, ['delivery.start_timeout'])
 
 
 class TestPreflightAndRunForever(RunLoopTestCase):
@@ -926,12 +987,13 @@ class TestFailureFigures(RunLoopTestCase):
             self.clock.sleep(seconds)
             if self.printer.starts:
                 self.printer.set(dict(IDLE, state=pr.ERROR, file=SUFFIXED,
-                                      error='PRINT_ERROR_07008011'))
+                                      printer_report={'gcode_state': 'FAILED',
+                                                      'print_error': 0x07008011, 'hms': []}))
 
         loop.sleep = sleep
         self.deliver(loop)
         self.assertEqual(self.relay.ack_codes, ['delivery.printer_error_at_start'])
-        self.assertEqual(self.relay.ack_fields, [{'error': 'PRINT_ERROR_07008011'}])
+        self.assertEqual(self.relay.ack_fields, [{'error': 'print_error 117473297'}])
 
     def test_a_printer_left_in_its_failed_state_takes_the_next_print(self):
         """Round 3, defect 4: the error left over from the last print does not refuse."""

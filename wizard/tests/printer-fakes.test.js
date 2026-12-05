@@ -70,6 +70,7 @@ const OF_KIND = {
   events: { method: 'GET', path: '/api/printer/deliveries/j5b20e7c4/events' },
   cancel: { method: 'POST', path: '/api/printer/deliveries/j5b20e7c4/cancel' },
   stop_following: { method: 'POST', path: '/api/printer/deliveries/j5b20e7c4/stop-following' },
+  print_stop: { method: 'POST', path: '/api/printer/print-stop', send_json: { print: 'j5b20e7c4' } },
 };
 
 for (const entry of PRINTER_CODES.examples) {

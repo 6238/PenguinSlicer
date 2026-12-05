@@ -43,8 +43,8 @@ def seven_answers(listed=None):
                          chunks=[b'3mf'])]
 
 
-def test_the_connectors_own_list_is_printer_messages():
-    assert abilities.OURS == ('printer_messages',)
+def test_the_connectors_own_list_is_fault_codes_print_stop_and_printer_messages():
+    assert abilities.OURS == ('fault_codes', 'print_stop', 'printer_messages')
     assert abilities.HEADER == 'X-PenguinSlicer-Abilities'
 
 
@@ -57,13 +57,14 @@ def test_every_request_carries_the_connectors_abilities(tmp_path):
         'download']
     assert len(session.calls) == 7
     for method, url, kwargs in session.calls:
-        assert kwargs['headers'][abilities.HEADER] == 'printer_messages', (method, url)
+        assert kwargs['headers'][abilities.HEADER] == 'fault_codes,print_stop,printer_messages', \
+            (method, url)
 
 
 def test_the_header_is_written_in_alphabetical_order_joined_by_commas():
     assert abilities.write(['remove_files', 'fault_codes', 'printer_messages']) == \
         'fault_codes,printer_messages,remove_files'
-    assert abilities.write(abilities.OURS) == 'printer_messages'
+    assert abilities.write(abilities.OURS) == 'fault_codes,print_stop,printer_messages'
 
 
 def test_the_relays_abilities_are_read_from_each_answer_and_replace_the_last():
@@ -100,7 +101,7 @@ def test_a_name_the_connector_does_not_know_is_ignored_and_a_long_header_is_cut(
     assert abilities.parse('PRINTER_MESSAGES') == frozenset()     # names are exact
 
 
-@pytest.mark.parametrize('listed', [None, '', 'teleport,fault_codes'])
+@pytest.mark.parametrize('listed', [None, '', 'teleport,remove_files'])
 def test_a_relay_that_lists_none_is_asked_for_nothing_new(listed, tmp_path):
     session = FakeSession(*seven_answers(listed))
     client = RelayClient('https://relay.test', token='t', session=session)
@@ -109,6 +110,8 @@ def test_a_relay_that_lists_none_is_asked_for_nothing_new(listed, tmp_path):
         assert client.relay_can(name) is False
     # What the connector sends is the as-built request: no key of a new thing in any body.
     for _method, _url, kwargs in session.calls:
-        assert 'printer_messages' not in (kwargs.get('json') or {})
+        for key in ('printer_messages', 'watching', 'print_stops_sent'):
+            assert key not in (kwargs.get('json') or {})
     # And the connector still says what it can do itself.
-    assert session.calls[-1][2]['headers'][abilities.HEADER] == 'printer_messages'
+    assert session.calls[-1][2]['headers'][abilities.HEADER] == \
+        'fault_codes,print_stop,printer_messages'

@@ -474,7 +474,7 @@ other site and no real cookie to protect.
   let another site's page add that mark or disguise where a request came from. This
   covers uploading a part, submitting a plate configuration, writing the configuration,
   signing out, the wizard's reports about itself, and from phase 5 pairing, sending,
-  cancelling a print, giving up on following one, and unpairing. A request that fails
+  cancelling a print, stopping one, giving up on following one, and unpairing. A request that fails
   either test is refused and logged.
 - **No other site's page is allowed to read the front server's answers.** The front
   server never tells a browser that another site may.
@@ -895,9 +895,11 @@ and goes to the connector it names. So the chain that protects a printer runs th
 front server: Onshape says who the user is, the cookie carries their groups, the
 current group must be one of them, and only that group's record names the connector.
 
-Two rules of the relay's rest on being told who is asking. A request to stop following a
-print is accepted from the sender of that print only; the relay makes that check
-([printer delivery's guide](../delivery/README.md#stop-following)). And the printer's
+Two rules of the relay's rest on being told who is asking. A print belongs to its group:
+any user of the current group may follow it, cancel its send, stop it or stop following it,
+whoever sent it, and a print of another group is answered as one not known; the relay makes
+that check, and names in each answer whether the user who asked is the one who sent the
+print or stopped it ([printer delivery's guide](../delivery/README.md#who-may-send-and-the-accepted-risk)). And the printer's
 name that pages show is the one the printer itself reports, which the connector sends when
 it is paired ([printer delivery's guide](../delivery/README.md#how-a-group-and-a-connector-are-paired));
 nobody types it, and the front server passes it on unchanged.
@@ -1533,7 +1535,8 @@ These are the front server's own.
 
 **Cancelling.** A slice cannot be cancelled by hand; a changed plate's new slice job
 replaces that plate's earlier unfinished one, and the slice service stops Orca for it.
-From phase 5 a cancel of a print is passed to the relay. The front server has no long
+From phase 5 a cancel of a print, and once its start is allowed a stop of the print, is
+passed to the relay, which writes a stop down before it answers. The front server has no long
 work of its own to cancel.
 
 **A page that goes away.** Nothing is cancelled. The slice runs to its end, bounded by

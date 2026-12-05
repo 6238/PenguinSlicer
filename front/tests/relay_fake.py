@@ -58,9 +58,11 @@ REQUESTS = {
     "stop_following": {("POST", "/api/printer/deliveries/<delivery>/stop-following")},
     "mine": {("GET", "/api/printer/mine")},
     "subscribe": {("GET", "/api/printer/deliveries/<delivery>/events")},
+    "stop_print": {("POST", "/api/printer/print-stop")},
 }
-#: The calls that name a delivery job, the only ones that raise `UnknownDelivery`.
-NAMING_A_DELIVERY = {"delivery", "cancel", "stop_following", "subscribe"}
+#: The calls that name a delivery job (or, for `stop_print`, a print), the only ones that
+#: raise `UnknownDelivery`.
+NAMING_A_DELIVERY = {"delivery", "cancel", "stop_following", "subscribe", "stop_print"}
 #: The states of a final report.
 FINAL = {"done", "failed", "cancelled"}
 #: The shortest secret key the relay takes.
@@ -387,6 +389,9 @@ class Relay:
 
     def mine(self, asker):
         return self._answer("mine", {"asker": asker})
+
+    def stop_print(self, asker, print_id):
+        return self._answer("stop_print", {"asker": asker, "print_id": print_id})
 
     def subscribe(self, asker, delivery_id, listener):
         self._run("subscribe", {"asker": asker, "delivery_id": delivery_id,

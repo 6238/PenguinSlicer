@@ -384,6 +384,12 @@ class CountingPrinter(StandInPrinter):
             raise OSError('the connection dropped after the command reached the printer')
         return accepted
 
+    def stop(self):
+        """The stop message: nothing reaches a printer that is off (False)."""
+        if self.off:
+            return False
+        return super().stop()
+
 
 #: How each snapshot `state` of the stand-in reads as the H2S's own `gcode_state`.
 _GCODE_STATE = {'idle': 'IDLE', 'running': 'RUNNING', 'paused': 'PAUSE',
@@ -529,6 +535,9 @@ class LinkedPrinter:
 
     def start(self, remote_name):
         return self.inner.start(remote_name)
+
+    def stop(self):
+        return self.inner.stop()
 
 
 class Shop:
@@ -857,7 +866,8 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
         if report['state'] == 'done':
             assert name in shown or exempt_done, ('done, never shown', report)
         if code in ('delivery.printer_error_at_start', 'delivery.print_failed',
-                    'delivery.print_stopped'):
+                    'delivery.print_ended_while_waiting') \
+                or report.get('stopped_by') == {'kind': 'printer'}:
             assert exempt_end, ('a printer error that never happened', report)
         if code in ('delivery.start_timeout', 'delivery.start_other_file'):
             assert name not in shown or slow, ('"did not start", but it printed', report)

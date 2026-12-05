@@ -470,8 +470,8 @@ gone by not hearing from it, and the two limits are set by the rhythms above.
 A healthy idle connector is never silent for much more than a minute, so two minutes means
 it has missed two rounds. A printing connector syncs every 10 seconds, so 40 seconds means
 it has missed four, and that is how long a connector that died during a print goes
-unnoticed. Silence never ends a delivery job; what the sender can do about a stale one
-is in [Stop following](#stop-following).
+unnoticed. Silence never ends a delivery job; what a user of the group can do about a
+stale one is in [Stop following](#stop-following).
 
 **A printer not yet heard from.** A paired connector from which the relay has had no sync
 at all is neither online nor offline: the relay knows nothing of its printer. That is so
@@ -613,8 +613,8 @@ are each tried three times. These figures are set out with their origins in
 | Uploading | The connector uploads the file to the printer, then checks the size the printer lists for it | Yes: the upload stops between blocks and the partial file is removed from the printer |
 | Starting | The connector asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
 | Start not shown yet | The start command went a minute ago and the printer has the file but has not shown the print | No |
-| Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped at the printer's screen |
-| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report says what to do at the printer. It is never an end: when the print resumes, the stage is Printing again | No |
+| Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped, from PenguinSlicer or at the printer's screen ([Cancelling](#cancelling)) |
+| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there, or to stop the print. It shows no expected finish. It is never an end: when the print resumes, the stage is Printing again | No: as Printing |
 
 The Send step shows these on the print card's track (Sending, Starting, Heating, Printing, Done), with
 percent, layer of total, time left and the expected finish; the printer-status icon shows
@@ -630,14 +630,36 @@ reads "Sending 40%"; before the upload begins and once it has ended there is no 
 and nothing guesses how long the rest of the upload, or the print, will take before the
 printer itself says.
 
-A delivery job that runs its course ends in one of three ways. **Done**: the printer reported the print
-finished. **Failed**: it ended without a finished print, with an error report that says
-which of many things happened (never collected, never started, the printer refused the
-start, the print ended badly with the printer's code and its meaning where known, the
-print was stopped at the printer, or the outcome is unknown). When the printer itself
-reported the print failed, the report also carries a few words for the user to read
-under the print card's folded Details: the printer's own error code, written as a person
-reads it, and that the printer's screen shows the fault with its own help for it. Printer
+**Only this print's figures.** At the start of a print the printer still reports what the
+previous print left: its layer, layer count, percent and minutes. So the relay notes the
+first figures it reads once the start is allowed, and shows the figures only once the
+percent has risen above zero and changed, or the layer is at least 1, below the layer count
+and changed; until then each reads "not known yet". A stage is ticked only once the printer
+has shown this print in it, and a stage the relay's table does not know shows no words and
+goes to the log. What the printer's report means (its stages, which of its fields carries the
+fault, which levels of a health message are serious, which figures are this print's) is read
+from Orca's source and is believed until the printer's own messages in the log have shown it,
+so each reading is a table in the relay that a reading of the log corrects, never code in
+the connector. These marks are kept with the delivery job, so a restart of the server loses
+none.
+
+A delivery job that runs its course ends in one of four ways. **Done**: the printer reported the print
+finished. **Stopped**: the print ended with the printer's sign of a stop at its screen
+(one of the two codes the printer's own tables word as a cancelling); a stop is told as a
+stop, never as a failure, the printer reads free afterwards, and the record of it keeps
+the form of a cancel, so a server of the previous version that reads it during a deploy
+reads a cancel and refuses no group. That a stop at the printer's screen sets such a code
+is believed from Orca's tables and not yet seen from the H2S; the codes are a table the
+relay holds, corrected from the log if the printer shows otherwise. **Failed**: it ended
+without a finished print, with an error report that says which of many things happened
+(never collected, never started, the printer refused the start, the file could not be
+sent, which may mean the printer's storage is full, the print failed, the print ended
+while the printer was waiting for someone, or the outcome is unknown). A print that ended
+while the printer waited for someone with a fault, and with no sign of a stop, is told so
+in words that say neither "stopped" nor "failed". When the printer itself reported the print failed with a fault, the report also
+carries that fault: its code, written as the printer's screen writes it, and the printer's
+own words for it where the relay's tables hold them. No sentence names a print by the name
+the printer gives it unless PenguinSlicer sent it. Printer
 delivery says nothing there that it does not know: it has no list of what to check for
 each fault, so it never guesses one. **Cancelled**: the user cancelled it and it was never
 started. A delivery job nobody can hear any more past the start gate has two endings of
@@ -663,39 +685,71 @@ minutes after the connector collected the delivery job.
 
 From the moment the relay says yes, a cancel is refused, and the refusal is exact about
 what is known. Until the connector reports that the start command went, the user is told
-that the connector may already have sent it: stop the print on the printer's screen if it
-starts, otherwise wait for the delivery job to end before sending again. After that, the
+that the connector may already have sent it: stop the print, from PenguinSlicer or at the printer's
+screen, if it starts, otherwise wait for the delivery job to end before sending again. After that, the
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
 
-Stopping or pausing a running print is not offered. It is done at the printer's screen,
-where the person stopping it can see the printer.
+Any user of the group may cancel a send, whoever sent it, and every user of the group sees
+the same print card for it.
+
+**Stopping a print from PenguinSlicer.** Once a print's start has been allowed, a cancel
+gives way to a stop: any user of the group may ask to stop the print the printer is
+running, whoever sent it and wherever it was started, and the page asks first, since a
+stop cannot be undone. Pausing a print is not offered; it is done at the printer's screen,
+as a stop still can be. The
+relay writes the request down before it answers, with who asked and when, so that a deploy
+or a restart loses nothing. Two users pressing at once make one request. The relay hands the
+request to the connector at each check-in, and only to a connector that says it can act on
+it; the connector tells the printer once, and says so at each check-in after. If the
+connector has not said so within a minute of the asking (it was off, it restarted, or the
+printer did not answer), the page says the print could not be stopped from here and to stop
+it at the printer's screen. If the printer is still printing thirty seconds after it was
+told, the page says the printer did not stop. Either way the user may ask again. A print
+that ends after the printer was told ends as stopped by the user who asked, and the printer
+then reads free; once the printer has been found not to stop, the request no longer counts,
+so a print that fails later ends as failed with the printer's fault, and one stopped at the
+printer's screen ends as stopped at the printer. A print begun again at the printer's screen
+from a file PenguinSlicer sent earlier is stopped like any print begun there; a print that finishes first ends as finished, and the request is dropped.
+Each step is a line in the log with the user. Whether the H2S ends a stopped print in its
+failed state or simply goes idle is not yet seen; both end the print as stopped. The
+connector tells the printer only when it is watching the very print the stop was asked
+for, so a stop never reaches a print begun after it. One window remains: a print begun at
+the printer's screen between the connector's last look and the printer reading the stop
+would be stopped, since the printer's stop names no print. How the printer stops on the
+message the connector sends is believed from the printer library and not yet seen from the
+H2S; it is one message in one place of the connector, checked against the library.
 
 ### What the printer's status documents mean
 
 The printer reports its state in status documents, small messages it sends whenever
-something changes. The connector reads four things in them: the printer's main state, a
-stage code, an error code, and the severity of each health message. One table in the
-connector says what every known value means for a print, and sorts each into one of six
-classes: going, waiting for a person, ended well, ended badly, no print, and
-unrecognised.
+something changes. **The connector reads one thing in them: the printer's main state**,
+for its own rules (whether a print is going when a delivery job arrives, what became of
+its start command, and whether the printer is free). One table in the connector sorts
+each known main state into one of six classes: going, paused, ended well, ended badly, no
+print, and unrecognised. Nothing else moves the class: an idle printer is idle whatever
+stage code or fault it still shows, and a paused print is paused whatever paused it. What
+the stage is called, whether a print waits for a person, what a fault weighs and every
+word about the printer are meaning, and the relay holds the meaning, reading it from the
+printer's report below; that way a wrong reading of the printer is corrected on the
+server alone, with no connector to change.
 
-The rule that orders them: **the main state decides whether a print is going on; the
-stage code only describes what a going print is doing.** An idle printer is idle whatever
-stage code it still shows from its last print. Under a going state, a stage that waits
-for a person, an error code or a serious health message makes the print "waiting for a
-person", with what to do at the printer ("Load new filament, then resume the print on the
-printer's screen"); it does not end the delivery job.
+The connector also passes on, at each word to the relay, everything the printer has reported
+since the connector last connected to it, merged from its messages as the printer sent
+them, so that the relay can read in it what the connector does not. The connector keeps
+that merge itself, because the printer library's own loses the list of material units
+when a message carries only part of it. A report larger than 48 kilobytes, which no
+printer is yet known to send, is cut to a fixed list of the fields that matter, and the
+cut is reported to the server.
 
 A value the table does not know is never guessed at. An unknown main state refuses every
 send and never ends a print that is being followed: the progress report keeps its last
-figures, is marked stale, and names the value for the log. An unknown stage code under a
-going state is "going, unrecognised stage". No sentence built from the printer's figures
-ever shows a figure that is missing.
+figures, is marked stale, and names the value for the log. No sentence built from the
+printer's figures ever shows a figure that is missing.
 
 **Only evidence ends a delivery job; silence never does.** A delivery job reaches its end
-on the printer's own status document saying that the print ended (finished, failed,
-stopped, or idle with an error code), on two minutes of status documents showing the
+on the printer's own status document saying that the print ended (finished, or
+failed, which is also how a stop is believed to show), on two minutes of status documents showing the
 print no longer under way without a finish, on the connector's word that it was never
 started, or because the relay never gave permission to start before its deadline. A link
 or a printer that seems down and then recovers gives a stale progress report and a
@@ -885,13 +939,13 @@ delivery job up from what the relay and the printer say.
 A delivery job past the start gate cannot be cancelled and cannot be ended by silence.
 If the connector's computer dies during a ten-hour print, the delivery job would otherwise
 hold the printer in PenguinSlicer's eyes until someone revived that computer. **Stop
-following** is the way out: the sender of the print gives up a delivery job that nobody
+following** is the way out: any user of the group gives up a delivery job that nobody
 can hear.
 
-- It is offered to, and accepted from, the sender of the print only. The wizard shows
-  the link to nobody else, and the relay checks that the request comes from the user who
-  sent that delivery job, whom its record names; a request from any other user of the
-  group is refused.
+- It is accepted from any user of the group, as cancelling and following a delivery job
+  are: a delivery job is its group's, and there are no permissions inside a group. A
+  request from a user of another group is answered as one for a print the server does not
+  know.
 - It is offered only for a delivery job past the start gate whose progress report is
   stale.
 - The delivery job ends as **stopped following**, never as failed, with one honest
@@ -911,9 +965,9 @@ can hear.
   unknown, never that the print failed. Any fresh progress report in between starts the
   day again.
 
-So when the sender is away, a stale print holds the printer for the whole group until
-the connector reports again or the relay gives the print up after its day without word.
-That is the price of letting nobody but the sender declare a print lost.
+So a stale print holds the printer for the whole group until the connector reports
+again, a user of the group stops following it, or the relay gives the print up after its
+day without word.
 
 The relay reports these two endings apart from a failure at the printer, so that the
 printer-status icon and the printer details say that how the print ended is not known and
@@ -921,8 +975,9 @@ never that it failed. That is the recommendation of an item the wizard's guide h
 to the owner
 ([What the wizard's guide asks of printer delivery](#what-the-wizards-guide-asks-of-printer-delivery)).
 
-Built, with the stale limit of 40 seconds and the check of the sender: any other user of
-the group is told, as for a print they never sent, that there is no such delivery job.
+Built, with the stale limit of 40 seconds and the check of the group: a user of another
+group is told, as for a print the server does not know, that there is no such delivery
+job.
 
 ## What the relay keeps, and where
 
@@ -994,8 +1049,8 @@ reports go on counting from the last one written. A record written by a newer ve
 one that cannot be read, is refused with a line in the log, and the request that needed
 it is answered as when the store cannot be reached, which the page tries again quietly.
 
-The sender in the record is also what Stop following is checked against
-([Stop following](#stop-following)).
+The group in the record is what every request that names a delivery job is checked
+against ([Stop following](#stop-following)).
 
 Four of these serve the wizard, whose [guide](../wizard/README.md) requires them, and
 the relay gives each:
@@ -1203,8 +1258,8 @@ of its pairing code.
 **What the relay trusts, and what its caller must do.** The relay trusts its caller for
 two things it cannot check. The first is who is asking: the signed-in user and the
 current group. Three of the relay's rules rest on it: a send goes to the current group's
-printer, pairing and unpairing act on the current group, and Stop following is accepted
-from the sender of the print only. The second is whose a sliced file is. The relay
+printer, pairing and unpairing act on the current group, and a request that names a
+delivery job is answered only for one of the current group. The second is whose a sliced file is. The relay
 cannot tell that, so its caller must refuse a send that names a sliced file the
 signed-in user may not use. That check is the front server's, by user key (the signed-in
 user's Onshape id) and by the group the plate was sliced under: it is the front server,
@@ -1259,7 +1314,10 @@ taken out of the texts a user reads (a line break or a right-to-left mark could 
 the sentence around them), and accepts numbers only when plain and finite. An
 error code it does not know, from a newer connector, is reported as a general failure with
 the code kept for the log. Everything the printer sends reaches the user only through the
-connector's table of known values.
+relay's tables (its reading of the printer's report and the printer's own words for each
+fault code, taken from Orca's tables), or as one of a few short fields the relay cuts and
+cleans as above. A name the printer gives a print reaches no sentence unless PenguinSlicer
+sent that print.
 
 **No secret in a sentence or a log.** No error report, progress report or log line holds
 a pairing code, a token or the printer's access code. The log names a printer by its
@@ -1299,8 +1357,8 @@ say.
 
 A print is started only by a signed-in user whose current group has a
 paired-printer record. Inside a group there is no further limit: any user of the group
-may send, pair and unpair. One act alone belongs to a single user, Stop following, which
-is the sender's. Two consequences are accepted on purpose:
+may send, pair and unpair, and follow, cancel, stop or stop following any print of the
+group, whoever sent it, and a print started at the printer's screen too. Two consequences are accepted on purpose:
 
 - **Any user of a group can start a print from anywhere.** They need not be near the
   printer, or in the building.
@@ -1643,8 +1701,14 @@ status documents and receives commands, and the encrypted file upload. It is scr
 scenario files, each a sequence of status documents: a whole print; uploads that are cut
 off, come up short or are refused; a start command that is ignored; another file started
 instead; an error that ends a print; a pause, a resume and a stop at the printer; an
-error that appears and clears; filament running out; the cover opened; a printer that
-shows the print 90 seconds late; the previous print's end under the new file's name. A
+error that appears and clears; filament running out; the front door opened; the plate not
+in place; a printer that shows the print 90 seconds late; the previous print's end under
+the new file's name; a print started from a finished one whose first report still carries
+that print's figures. The fault codes they carry are believed, taken from Orca's table for
+the H2S, and each scenario says what was seen and what is believed; what a code means is
+read by the relay, never written into a scenario. It takes a stop, in the printer library's
+form or in Orca's, and either ends the print or, as a printer that ignores it, plays on; and
+a print can be started at its screen, as someone at the printer would. A
 scenario also says whether each status document goes out whole or, as the H2S is believed
 to do, whole only once at each connection and as the changed values after that; and a test
 can have it send any message at all, one that is not a status document or not readable
@@ -1834,7 +1898,7 @@ offline and cleared at its next sync
 relay's half of: the delivery job's record with the start gate's answer in it, read back
 after a restart; the sliced file read through the front server at the connector's fetch,
 with no copy of the relay's own ([The sliced file](#the-sliced-file)); Stop following
-accepted from the sender only; the sender, the plate's description, the end time and the
+accepted from any user of the group; the sender, the plate's description, the end time and the
 failed layer; a page finding its user's delivery job. And, on both halves: the
 replacement of the relay's secret key, a connector on the previous key given a new token that
 it saves, with a line in the log at each use of the previous key
@@ -1872,6 +1936,17 @@ everything else in the log file and the server's log; and a stretch of the print
 messages from the server's log cut into a scenario of the simulated printer, which plays
 whole messages.
 
+**Built: while a print is going.** The next part of the same design: the printer's own
+words for its faults, read from tables taken from Orca's repository and kept in this
+repository; the connector reading only the printer's main state and passing on everything
+else the printer reported, and the relay reading stages, faults, the wait for a person and
+this print's figures from it, each reading a table the log can correct; the print card for
+every user of the group, and how a print ended, with a stop at the printer's screen told as
+a stop; and stopping a print from the page, from any user of the group, after its start is
+allowed. Every reading of the printer these rest on is believed and not yet seen from the
+H2S: the log of the copy the owner's connector talks to held none of the printer's messages
+when they were built.
+
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
 real connector and the simulated printer, each by its own command, and drives them over HTTP
@@ -1901,12 +1976,9 @@ last-print note are built and walked over that chain ([the wizard's guide](../wi
 - The session at the H2S, and the printer's real messages in place of invented scenarios.
 - The rest of the work of [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
   whose contracts are written and whose code is not (its first parts, the printer's own
-  messages kept in the log, and setting up, the screen and from the log to a test, are
-  built): the printer's own words for its faults,
-  read from tables taken from Orca; the relay reading stages, faults and this print's
-  figures from the printer's report; the print card for every user of the group, and how a
-  print ended; stopping a print from the page; printed files removed from the printer;
-  what the plate needs against the printer's nozzle; and choosing the filament source.
+  messages kept in the log, setting up, the screen and from the log to a test, and while a
+  print is going, are built): printed files removed from the printer; what the plate needs
+  against the printer's nozzle; and choosing the filament source.
   [Its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)
   builds them in that order, and the details' "To be built" names each pull request.
 
@@ -1917,7 +1989,7 @@ connector telemetry sent from another computer, or about a real printer's connec
 joined suite's connector sends its reports from the same machine, about the simulated
 printer.
 
-**Not handled, by design.** Stopping or pausing a running print. More than one printer
+**Not handled, by design.** Pausing a running print, or resuming one, from PenguinSlicer. More than one printer
 for a group. A queue of prints. Checking the printer's certificate. Starting the connector
 at boot.
 
@@ -1968,7 +2040,7 @@ matters because a second page or an old page can ask for what the wizard withhol
 - **The relay refuses to unpair while a delivery job of that group has not ended.** A
   user who gets past the wizard is told that the printer is printing and to unpair when
   the print has ended. The cost: a group whose connector's computer died during a print
-  cannot unpair until the sender of the print has used
+  cannot unpair until a user of the group has used
   [Stop following](#stop-following), or until the relay gives the print up after a day.
 - **The relay allows it and ends the delivery job** as failed, saying that the printer
   was unpaired and the print may still be running. The print goes on at the printer
@@ -2123,9 +2195,9 @@ redirect, and over a plain address it is fetched unencrypted
 
 To be decided: whether any Bambu Lab printer other than the H2S is supported. It matters
 because a group with another model will try to pair it. Everything known is one H2S.
-The printer library is written for Bambu's printers in general, the connector's table of
-status values is written from Bambu's published tables and one recorded status document
-of the H2S, and the plate's size and the profiles come from the configuration and not
+The printer library is written for Bambu's printers in general, the relay's reading of the
+printer's report is written from Orca's source and one recorded status document of the H2S,
+the printer's own words for faults are kept for seven models, and the plate's size and the profiles come from the configuration and not
 from printer delivery. So another Bambu model may work, and nothing shows that it does.
 The options: say that
 only the H2S is supported and have the pair command warn when it meets another model

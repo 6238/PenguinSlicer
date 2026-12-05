@@ -9,6 +9,8 @@ to each (`delivery/tests/test_connector_relay_contract.py`).
 |---|---|
 | [offer.json](offer.json) | The body of an offer of a pairing code, the connector id and the printer's name and model beside it |
 | [sync-body.json](sync-body.json) | The body of a sync just after the start command went: the printer's snapshot, and the connector's word on the delivery job it holds (`job_progress`) |
+| [sync-body-report.json](sync-body-report.json) | The body of a sync from a connector of this version, which lists `fault_codes` and `print_stop`: the snapshot without the fields the relay reads from the printer's report, the printer's report itself (`printer_report`, `printer_report_cut`), the print the connector watches (`watching`) and the print stops it sent (`print_stops_sent`); `sync-body.json` above is the body of the version before |
+| [sync-answer-print-stop.json](sync-answer-print-stop.json) | The relay's answer to a sync that gives the connector a print stop (`print_stop`) |
 | [sync-answer-job.json](sync-answer-job.json) | The relay's answer to a sync that hands the connector a delivery job, before the start gate's yes; the connector listed `printer_messages`, so the answer says whether to send them |
 | [sync-answer-idle.json](sync-answer-idle.json) | The relay's answer to a sync with no delivery job to act on, to the same connector |
 | [ack.json](ack.json) | The body of the acknowledgement that the print started |

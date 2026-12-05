@@ -1,6 +1,6 @@
 {
   "code": "delivery.not_started",
-  "message": "This print has not been started on the printer yet, so there is nothing to stop following.",
+  "message": "This print has not been started on the printer yet, so it can still be cancelled.",
   "remedy": "Cancel the print instead if it should not go ahead.",
   "action": "cancel",
   "retryable": false,

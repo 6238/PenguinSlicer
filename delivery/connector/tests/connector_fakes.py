@@ -431,6 +431,11 @@ class FakePrinter:
         self.start_error = None
         self.starts_running = starts_running
         self.snapshot_calls = 0
+        #: Every stop message the connector sent, and what the printer does with the next:
+        #: 'obeyed' (the print ends FAILED), 'ignored', 'not_connected' (False, nothing
+        #: changes) or an exception, raised.
+        self.stops = 0
+        self.stop_outcome = 'obeyed'
 
     def set(self, snapshot):
         self._snapshot = snapshot
@@ -467,6 +472,18 @@ class FakePrinter:
             self.set(running(remote_name))
         return self.start_result
 
+    def stop(self):
+        """PrinterLink.stop: True when the stop message was published."""
+        outcome = self.stop_outcome
+        if isinstance(outcome, BaseException):
+            raise outcome
+        if outcome == 'not_connected':
+            return False
+        self.stops += 1
+        if outcome == 'obeyed' and self._snapshot.get('state') in (pr.RUNNING, pr.PAUSED):
+            self.set(dict(self._snapshot, state=pr.ERROR))
+        return True
+
 
 class FakeReasonCode:
     """paho's ReasonCode as far as PrinterLink reads it: `value`, `is_failure`, its words."""
@@ -497,6 +514,27 @@ class FakePaho:
         self._reconnect_min_delay = 1
         self._reconnect_max_delay = 120
         self.tls_version = 'TLSv1.2'
+        #: (topic, payload, qos) of each publish, and whether the next completes:
+        #: 'published', 'never' (the wait ends at its limit, unpublished) or an exception.
+        self.published = []
+        self.publish_outcome = 'published'
+        self.publish_waits = []
+
+    def publish(self, topic, payload=None, qos=0, retain=False):
+        outcome = self.publish_outcome
+        if isinstance(outcome, BaseException):
+            raise outcome
+        self.published.append((topic, payload, qos))
+        paho = self
+
+        class Info:
+            def wait_for_publish(self, timeout=None):
+                paho.publish_waits.append(timeout)
+
+            def is_published(self):
+                return outcome == 'published'
+
+        return Info()
 
     def socket(self):
         version = self.tls_version
@@ -513,6 +551,7 @@ class FakeMqtt:
 
     def __init__(self):
         self._client = FakePaho()
+        self.command_topic = 'device/SERIAL0001/request'
         self.on_connect_handler = None
         self.on_message_handler = None
         self.on_disconnect_handler = None

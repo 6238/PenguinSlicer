@@ -10,6 +10,7 @@ Free of Flask imports, so it unit-tests without an app.
 """
 
 import copy
+import json
 import re
 import secrets
 import threading
@@ -19,6 +20,7 @@ from collections import namedtuple, deque
 
 from . import deliveries as dl
 from . import errors
+from . import printer_reading as pr
 
 # Crockford base32 without I, L, O and U, so no two symbols look alike when a user reads
 # the code off the connector's console and types it in.
@@ -48,6 +50,9 @@ SNAPSHOT_NUMBERS = ('percent', 'remaining_min', 'layer', 'layers', 'stage_code',
 SNAPSHOT_PRINTER = ('model', 'name', 'serial')
 MAX_SNAPSHOT_TEXT = 200
 MAX_SNAPSHOT_NUMBER = 10 ** 9
+#: The largest printer's report a connector sends (contracts/connector-relay.md), and so the
+#: largest the relay keeps of a snapshot's `printer_report`.
+MAX_PRINTER_REPORT_BYTES = 49_152
 #: The connector process's name at the start gate, as stored.
 MAX_INSTANCE_CHARS = 64
 #: The printer states in which a new send may go ahead: no print, or the last print ended,
@@ -93,11 +98,31 @@ def bounded_snapshot(snapshot):
         kept['printer'] = {key: snapshot_text(printer[key])
                            if isinstance(printer.get(key), str) else None
                            for key in SNAPSHOT_PRINTER}
+    if 'printer_report' in snapshot:
+        kept['printer_report'] = bounded_report(snapshot.get('printer_report'))
+        kept['printer_report_cut'] = snapshot.get('printer_report_cut') is True
     return kept
 
 
+def bounded_report(report):
+    """The printer's report as the relay keeps it: an object of at most
+    MAX_PRINTER_REPORT_BYTES as compact JSON in UTF-8, else None. It is read by the relay's
+    tables (printer_reading.py) and never shown or logged as it is."""
+    if not isinstance(report, dict):
+        return None
+    try:
+        size = len(json.dumps(report, separators=(',', ':'), ensure_ascii=False,
+                              allow_nan=False).encode('utf-8'))
+    except (TypeError, ValueError):
+        return None
+    return report if size <= MAX_PRINTER_REPORT_BYTES else None
+
+
 # Emitted on every change of a delivery job's state or stage, for the log.
-Transition = namedtuple('Transition', 'code job_id group_number state stage error_code')
+#: `printer_codes`: the printer's codes at its last report, so that every line of a print
+#: waiting, stopping or failing holds them.
+Transition = namedtuple('Transition',
+                        'code job_id group_number state stage error_code printer_codes')
 
 
 def normalize_code(value):
@@ -128,6 +153,8 @@ def normalize_code(value):
 # The H2S reports the name without its extension (`subtask_name`), so a suffix at the very
 # end is a suffix too.
 _JOB_SUFFIX_RE = re.compile(r'-j[0-9a-fA-F]{7,8}(?=(\.gcode\.3mf)?$)')
+#: A delivery job's id inside a name the printer reports.
+_JOB_IDS_RE = re.compile(r'(?<=-)j[0-9a-f]{7,8}(?![0-9a-f])')
 
 
 def strip_job_suffix(name):
@@ -152,12 +179,19 @@ class _Record:
     PrinterRelay's single lock."""
 
     __slots__ = ('connector_seen_at', 'status', 'status_received_at', 'job', 'touched_at',
-                 'latest_delivery', 'last_grant')
+                 'latest_delivery', 'last_grant', 'reading', 'at_printer', 'at_printer_print')
 
     def __init__(self, now):
         self.connector_seen_at = None
         self.status = None
         self.status_received_at = None
+        #: The relay's reading of the printer's report at the last sync, or None for a
+        #: connector that passes on no report.
+        self.reading = None
+        #: The marks of a print going on at the printer (printer_reading.Seen), and which
+        #: print they are of; in memory only, begun again after a restart.
+        self.at_printer = None
+        self.at_printer_print = None
         self.job = None                 # {'id','download_path','filename','created_at',
                                         #  'state','group_number','handed_out_at'}
         self.touched_at = now
@@ -280,7 +314,7 @@ class PrinterRelay:
             error_code = (delivery.error or {}).get('code') if state == dl.FAILED else None
             self._transitions.append(Transition(delivery.code, delivery.job_id,
                                                 delivery.group_number, state, stage,
-                                                error_code))
+                                                error_code, list(delivery.printer_codes)))
         delivery.transitions.clear()
         self._touched.add(delivery.job_id)
 
@@ -347,13 +381,14 @@ class PrinterRelay:
         state = status.get('state')
         if state == 'running':
             percent = status.get('percent')
-            name = strip_job_suffix(status.get('file')) or 'a file'
+            name = self._own_print_name(record, status)
+            text = f'Printer busy, printing {name}' if name else 'Printer busy'
             if isinstance(percent, int) and not isinstance(percent, bool):
-                return f'Printer busy, printing {name} at {percent} percent'
-            return f'Printer busy, printing {name}'
+                return f'{text} at {percent} percent'
+            return text
         if state == 'paused':
-            paused_name = strip_job_suffix(status.get('file')) or 'a file'
-            return f'Paused, {paused_name}'
+            name = self._own_print_name(record, status)
+            return f'Paused, {name}' if name else 'Paused'
         if state == 'unreachable':
             return "Printer unreachable from the connector's computer"
         if state not in FREE_STATES:
@@ -365,6 +400,20 @@ class PrinterRelay:
         # still starts the file only on a fresh report that shows no print going on.
         if record.job is not None:
             return 'A job is already on its way to the printer'
+        return None
+
+    def _own_print_name(self, record, status):
+        """The name of the print the printer reports, when it is a print this relay sent it:
+        its file name carries the id of a delivery job of this printer. None for a print the
+        printer was not sent from PenguinSlicer, whose name (the printer's own) is never
+        shown. Caller holds the lock."""
+        named = status.get('file') or status.get('job_name')
+        if not isinstance(named, str) or not named:
+            return None
+        for job_id in _JOB_IDS_RE.findall(named):
+            delivery = self._deliveries.get(job_id)
+            if delivery is not None and record is self._records.get(delivery.code):
+                return strip_job_suffix(named)
         return None
 
     def claim_job(self, code, *, job_id, download_path, filename, group_number, size=None,
@@ -402,13 +451,14 @@ class PrinterRelay:
             self._touch(record)
             return True, None, dict(job)
 
-    def store_status(self, code, snapshot, progress=None):
+    def store_status(self, code, snapshot, progress=None, reading=None):
         """Store a sync's snapshot and hand out the job, if any.
 
         `progress` is the connector's word on the job it holds: {id, stage, bytes_sent,
-        bytes_total}. Returns the job the connector should act on -- a pending job promoted to
-        handed_out, or the handed_out job again for a connector that restarted mid-job -- else
-        None."""
+        bytes_total}. `reading` is the relay's reading of the printer's report the sync
+        carried (printer_reading.read), None for a connector that passes on none. Returns the
+        job the connector should act on -- a pending job promoted to handed_out, or the
+        handed_out job again for a connector that restarted mid-job -- else None."""
         code = self._key(code)
         if code is None:
             return None
@@ -417,10 +467,36 @@ class PrinterRelay:
             now = self._clock()
             record.status = bounded_snapshot(snapshot)
             record.status_received_at = now
+            record.reading = reading
             self._touch(record)
             status = record.status or {}
-            self._follow_prints(code, status, progress, now)
+            self._mark_at_printer(record, status, reading)
+            self._follow_prints(code, status, progress, now, reading)
             return self._offer_job(record, now)
+
+    @staticmethod
+    def _mark_at_printer(record, status, reading):
+        """The marks of the print going on at the printer, begun when it is first seen (a
+        new print: the printer going after it was not, or another file). Caller holds the
+        lock."""
+        if reading is None or status.get('state') not in ('running', 'paused'):
+            record.at_printer = record.at_printer_print = None
+            return
+        which = status.get('file') or status.get('job_name') or reading.name
+        if record.at_printer is None or record.at_printer_print != which:
+            record.at_printer = pr.Seen()
+            record.at_printer_print = which
+        record.at_printer.take(reading)
+
+    def printer_reading(self, code):
+        """(the reading of the printer's report at the last sync or None, a copy of the
+        marks of the print going on at the printer or None)."""
+        code = self._key(code)
+        with self._lock:
+            record = self._get(code)
+            if record is None:
+                return None, None
+            return record.reading, copy.deepcopy(record.at_printer)
 
     def hand_out(self, code):
         """The job a sync answers with, as `store_status` would hand it out, without
@@ -464,13 +540,14 @@ class PrinterRelay:
                 offered['previous_start']['ended'] = True
         return offered
 
-    def _follow_prints(self, code, status, progress, now):
+    def _follow_prints(self, code, status, progress, now, reading=None):
         """Every live delivery job of this printer hears the sync. Caller holds the lock."""
         for delivery in list(self._deliveries.values()):
             if delivery.code != code or delivery.final:
                 continue
             delivery.heard(now)
             delivery.printer_word(status)
+            delivery.figures_read(reading)
             if (isinstance(progress, dict) and progress.get('id') == delivery.job_id):
                 delivery.connector_progress(progress, now)
             if delivery.stage in dl.STARTING and delivery.printer_shows_it_going(status):
@@ -480,7 +557,7 @@ class PrinterRelay:
                 # naming the file is not: it may be the previous print's, left over, and
                 # only the connector can tell (see "How a start is decided").
                 delivery.started(now)
-            delivery.print_report(status, now)
+            delivery.print_report(status, now, reading)
             delivery.refresh(now)
             self._note(delivery)
 
@@ -719,6 +796,28 @@ class PrinterRelay:
             self._transitions.clear()
             self._transitions.extend(kept)
 
+    def print_stop_sent(self, job_id, stopped_by):
+        """The connector told the printer to stop this delivery job's print, for the user in
+        `stopped_by` (`{"kind": "user", "user_key", "name"}`): a print that then ends other
+        than finished ends stopped by that user. Returns whether the job is held."""
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None or delivery.final:
+                return False
+            delivery.print_stop_by = dict(stopped_by)
+            return True
+
+    def print_stop_withdrawn(self, job_id):
+        """The reverse of `print_stop_sent`: the print stop sent for this delivery job did not
+        stop the print (the printer went on) or was replaced, so its end is again decided by
+        the ordinary rule. Returns whether the job is held."""
+        with self._lock:
+            delivery = self._deliveries.get(job_id)
+            if delivery is None or delivery.final:
+                return False
+            delivery.print_stop_by = None
+            return True
+
     def peek_start(self, code, job_id, instance):
         """What `grant_start` would answer now, changing nothing: 'start' (and whether it
         would be the first yes), 'cancelled', 'refused', 'unknown' or 'no_instance'.
@@ -763,6 +862,8 @@ class PrinterRelay:
                 'finished_at': delivery.finished_at,
                 'sequence': delivery.sequence,
                 'report': copy.deepcopy(delivery.report),
+                'marks': delivery.seen.as_record(),
+                'printer_codes': list(delivery.printer_codes),
             }
 
     def printer_status(self, code):
@@ -773,7 +874,11 @@ class PrinterRelay:
             record = self._get(code)
             if record is None:
                 return None, None
-            return copy.deepcopy(record.status), record.status_received_at
+            # The printer's report is read through `printer_reading`, never by a caller:
+            # it is not copied out at every status answer.
+            status = None if record.status is None else {
+                key: value for key, value in record.status.items() if key != 'printer_report'}
+            return copy.deepcopy(status), record.status_received_at
 
     def refusal_for(self, code):
         """Why a send to this printer cannot go ahead now, as `claim_job` would say it, or
@@ -787,8 +892,10 @@ class PrinterRelay:
 
     def restore(self, code, *, job_id, filename, size, sha256, download_path, sent_at,
                 collected_at, cancel_asked, start_allowed_to, start_allowed_at, start_sent,
-                sequence):
+                sequence, marks=None):
         """Rebuild a delivery job that has not ended from its record, after a restart.
+        `marks`: the record itself, or anything holding its marks of what has been seen of
+        the print (printer_reading.Seen.from_record).
 
         Its slot is held again while the start command has not been said sent, with the
         deadlines counted from `sent_at` and `collected_at`; its report goes on from the
@@ -817,6 +924,8 @@ class PrinterRelay:
                 # The printer may not have shown it yet: it has its five minutes.
                 delivery.vanish_after_s = dl.RESTORED_VANISH_SECONDS
             delivery.sequence = int(sequence)
+            if marks is not None:
+                delivery.seen = pr.Seen.from_record(marks)
             delivery.transitions.clear()
             delivery._emit(now)
             delivery.transitions.clear()

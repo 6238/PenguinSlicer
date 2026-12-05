@@ -45,7 +45,7 @@ def connector_object(bench):
 
 def test_the_header_and_the_relays_first_ability_are_the_contracts():
     assert abilities.HEADER == HEADER
-    assert abilities.RELAYS == ('printer_messages',)
+    assert abilities.RELAYS == ('fault_codes', 'print_stop', 'printer_messages')
 
 
 def test_the_header_is_written_in_alphabetical_order_joined_by_commas():
@@ -150,8 +150,10 @@ def test_the_header_is_read_on_the_offer_that_collects_the_token_and_on_telemetr
 def test_a_name_the_relay_does_not_know_is_ignored_and_a_long_header_is_cut():
     assert abilities.parse(None) == frozenset()
     assert abilities.parse('') == frozenset()
-    assert abilities.parse('fault_codes, printer_messages ,teleport') == {'printer_messages'}
+    assert abilities.parse('fault_codes, printer_messages ,teleport') == {
+        'fault_codes', 'printer_messages'}
     assert abilities.parse('PRINTER_MESSAGES') == frozenset()
+    assert abilities.parse('print_stop,teleport') == {'print_stop'}
     assert abilities.parse('printer_messages,' + 'x' * 600) == {'printer_messages'}
     # At most 512 characters are read: a name past them is not seen, one cut by them is not
     # a name.

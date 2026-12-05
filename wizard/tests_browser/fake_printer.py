@@ -26,6 +26,16 @@ PRINT_FIGURES = ("percent", "layer", "total_layers", "remaining_min", "expected_
 PRINTER_WORD = ("printer_stage", "printer_stage_label", "waiting_for", "waiting_label",
                 "at_the_printer", "printer_error", "printer_error_meaning", "unrecognised")
 OFFERED_CODE = "B6MQDN77"
+# A print stop: the id of a watch of a print started at the printer, the states in which a press
+# answers the same print stop, who asks (me.json's user) and when the fake's n-th was asked.
+WATCH = re.compile(r"w[0-9a-f]{16}")
+LIVE_STOP = {"asked", "given", "sent"}
+ASKER = "Alex Chen"
+
+
+def asked_at(n):
+    return f"2026-11-28T18:40:{1 + n:02d}Z"
+
 BY_STATE = {
     "no_printer": "delivery.not_paired",
     "offline": "delivery.connector_silent",
@@ -54,7 +64,9 @@ def printer_kind(method, route):
         return {"POST": "pair", "DELETE": "unpair"}.get(method)
     if route == "/api/printer/deliveries":
         return "send" if method == "POST" else None
-    m = re.fullmatch(r"/api/printer/deliveries/[\w-]+(/events|/cancel|/stop-following)?", route)
+    if route == "/api/printer/print-stop":
+        return "print_stop" if method == "POST" else None
+    m =re.fullmatch(r"/api/printer/deliveries/[\w-]+(/events|/cancel|/stop-following)?", route)
     if not m:
         return None
     if not m.group(1):
@@ -118,6 +130,7 @@ class FakePrinter:
         self.offered = {OFFERED_CODE}
         self.paired_code = None
         self.accepted = 0
+        self.print_stops = 0
         self.on_report = None
 
     def live(self):
@@ -168,7 +181,39 @@ class FakePrinter:
             return ("stream", delivery_id)
         if kind == "cancel":
             return self.cancel(delivery_id, delivery, ok, refuse)
+        if kind == "print_stop":
+            return self.print_stop(parse(body), ok, refuse)
         return self.stop_following(delivery_id, delivery, ok, refuse)
+
+    def print_stop(self, body, ok, refuse):
+        """POST /api/printer/print-stop, as tests/fakes/printer.js's printStop answers it."""
+        if body is None or not isinstance(body.get("print"), str):
+            return refuse("front.bad_request")
+        print_id = body["print"]
+        delivery = self.deliveries.get(print_id)
+        if not WATCH.fullmatch(print_id) and not delivery:
+            return refuse("front.delivery_unknown")
+        if delivery and delivery["report"]["state"] in FINAL:
+            return refuse("delivery.already_finished")
+        printer = self.printer["printer"]
+        current = printer.get("current")
+        if not current or (not delivery and current.get("print") != print_id):
+            return refuse("delivery.nothing_printing")
+        if delivery and (delivery["report"]["state"] == "queued" or delivery["report"]["stage"] in NOT_STARTED):
+            return refuse("delivery.not_started")
+        if current.get("print") != print_id:
+            return refuse("delivery.nothing_printing")
+        if current.get("stop_offered") is not True:
+            return refuse("delivery.print_stop_unavailable")
+        if (current.get("print_stop") or {}).get("state") in LIVE_STOP:
+            return ok(202, self.printer)
+        self.print_stops += 1
+        print_stop = {"state": "asked", "by": {"name": ASKER, "you": True}, "asked_at": asked_at(self.print_stops), "error": None}
+        self.printer = {"printer": {**printer, "current": {**current, "print_stop": print_stop}}}
+        if delivery:
+            report = delivery["report"]
+            self.feed(print_id, {**report, "print_stop": print_stop, "sequence": report["sequence"] + 1})
+        return ok(202, self.printer)
 
     def pair(self, body, ok, refuse):
         if body is None or not isinstance(body.get("code"), str):
@@ -232,7 +277,7 @@ class FakePrinter:
         if report["state"] == "queued":
             final = {"job": delivery_id, "state": "cancelled", "stage": report["stage"], "stage_label": report["stage_label"],
                      "elapsed_s": report["elapsed_s"], "sequence": report["sequence"] + 1, "file": report["file"],
-                     "sliced_file_kept": kept_of(delivery)}
+                     "printer_fault": None, "sliced_file_kept": kept_of(delivery)}
             self.feed(delivery_id, final)
             return ok(200, {"progress": final})
         if report["stage"] in NOT_STARTED:
@@ -253,7 +298,9 @@ class FakePrinter:
             return refuse("delivery.still_reporting" if report["stage"] in ("printing", "waiting_for_person") else "delivery.start_not_shown_yet")
         outcome = example("printer-stop-following.json")["progress"]["error"]
         rest = {k: v for k, v in report.items() if k not in ("stale", "stale_age_s", "cancel_requested", "fraction", "expected_s")}
-        final = {**rest, "state": "failed", "sequence": report["sequence"] + 1, "error": outcome, "sliced_file_kept": kept_of(delivery)}
+        # Every final report carries `printer_fault` (None: the printer's word stopped before any).
+        final = {**rest, "state": "failed", "sequence": report["sequence"] + 1, "printer_fault": rest.get("printer_fault"),
+                 "error": outcome, "sliced_file_kept": kept_of(delivery)}
         self.feed(delivery_id, final)
         return ok(200, {"progress": final})
 

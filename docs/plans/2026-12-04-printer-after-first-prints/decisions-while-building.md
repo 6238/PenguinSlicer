@@ -1172,3 +1172,343 @@ to the copy, so it is kept. Two tests of the connection check against the simula
 printer waited one to two seconds for a first message that the test had arranged never to
 come; they now give that wait no time and wait on the simulated printer's own record of
 the subscription and the request instead.
+
+**T8.1 (PR-8): the command takes Orca's tables from `OrcaSlicer/OrcaSlicer`, checks every
+entry, and writes nothing unless all of it is good.** Orca's repository moved from
+`SoftFever/OrcaSlicer` (GitHub redirects the old name); the command names the new one and
+builds each file's address itself from the tag and a name matching `hms_en_<3
+characters>.json`, rather than following the listing's `download_url`. A code that is not 8
+(`device_error`) or 16 (`device_hms`) hexadecimal digits, a message that is not text, or a
+file not in Orca's shape stops the command naming the file, and since every file is fetched
+and checked before any is written the tables of the run before stand; a table no longer
+listed is removed. The other way, passing over a bad entry, would let a change of Orca's
+shape go unseen into the relay. At `v2.5.3` it writes seven tables (`093`, `094`, `20P`,
+`22E`, `239`, `26A`, `31B`; 4.4 MB): `093` holds 5,222 entries (630 errors of the print,
+4,592 health codes), 61 of them with an empty message, as the spec expected.
+
+**T8.3 (PR-8): the lookup reads a printer's error of the print as 32 bits, signed or not,
+and takes a health report as the printer's object `{"attr", "code"}`.** `print_error_key`
+reads a negative value from −2³¹ as its unsigned form and gives `None` beyond 32 bits;
+`health_key` and `most_serious` take only integers from 0 to 2³²−1 (never `bool`), and an
+entry of `hms` that is not an object with both is passed over. A serial's first three
+characters are taken in capitals and must be letters or digits before any file is opened.
+The other way, reading an `hms` entry also as a pair `[attr, code]`, was left out: no message
+seen or believed has that form, and the table-driven reader of PR-9 is where a second form
+would be added.
+
+**T9.2 (PR-9): every reading of the printer's report is believed, since the log held none.**
+The running copy's log folder (`/var/tmp/penguin-copy-2026-12-04/log`) held no
+`printer_message` line, so T9.0's cases could not be read and the reader is built from the
+spec's table "What is not yet seen from the H2S": `printer_reading.py` holds the stages, the
+waiting stages, the main states, `FAULT_FIELDS`, `SERIOUS_LEVELS` and the figures' fields as
+tables, reads one form of each (no second form is believed for any of them: figures and
+`stg_cur` as integers, `hms` as a list of `{attr, code}`), and logs every value or form it
+does not know as `printer_report_unread`, once an hour for each printer and path. The
+other way, also reading numbers written as text, would guess at a form nothing shows.
+
+**T9.3 (PR-9): the relay reads a sync's report when the sync carries the key
+`printer_report`, not when the connector lists `fault_codes`.** The contract has a connector
+that lists `fault_codes` always send the key (`null` before the printer's first message), and
+has the connector change what it sends without the relay listing the ability, so the key is
+the evidence of what the body is; a body without it is a connector of the previous version,
+shown as it reports. Because of this the relay's own `fault_codes` in `abilities.RELAYS` is not
+added in this step: `delivery/tests/test_abilities_together.py` holds the relay's list equal
+to the connector's, so the name lands with the connector's T9.1a, in the same change. The
+other way, keying the reading on the ability, would read the bench's and every older test
+connector's plain snapshots as a report of nothing.
+
+**T9.3 (PR-9): the first figures are those of the first reading after the start was allowed
+that holds a percent or a layer.** The connector's merge starts again at each connection, so a
+first message after a reconnection may carry no figure; taking its `null`s as the first figures
+would make the previous print's left-over percent "changed" at the next message and show it.
+The other way, the plan's words alone (the first reading, whatever it holds), was left for that
+reason. A stage is marked seen only once the printer shows this print (the relay follows it),
+and waiting stages and idle are never marked, so the ticks are steps of the print.
+
+**T9.3 (PR-9): `failure_details` goes now, and a failed print's final report carries
+`printer_fault` when the printer set one.** The plan removes `failure_details` and the
+meanings in T9.3; the contract dates the end of `failure_details` and the final report's
+`printer_fault` to PR-10, which this same batch builds. Carrying the fault on the failed
+report now keeps the printer's code before a user between the two. The relay's shape tests
+read the as-built examples through `service_fakes.as_of_pr9`, which applies the contract's
+"To be built" changes, until T9.5 moves the examples; the two as-built examples whose
+message named a meaning (`printer-delivery-failed.json`, `printer-failed.json`) now say "The
+print failed partway through." The other way, keeping `failure_details` until PR-10, would
+keep the meanings table the plan removes.
+
+**T9.4 (PR-9): a print is named in a sentence only when the printer's file name carries the
+id of a delivery job of this printer.** A refused send names our own print (its name with the
+id taken out) and names no other; `delivery.printer_busy_at_start` and
+`delivery.start_other_file` name no print at all, since the connector's `name` field cannot be
+told apart. The connector's `detail` is evidence for support and may still hold the printer's
+name; the sentences a user reads never do. The other way, naming no print in any refusal, would
+lose the name of a print a user of the group sent.
+
+**T10.0 and T10.1 (PR-10): nothing seen, and the relay's half of "a delivery job is its
+group's" only.** The running copy's log folder held no `printer_message` line on Fri 2026-12-04,
+so the stop at the printer's screen is built as believed (a cancelling code in
+`faults.STOP_KEYS`, `FAILED` after it) and `STOP_KEYS` is unchanged. The relay answers any
+user of the group for `delivery`, `cancel`, `stop_following` and `subscribe`, and gives the id
+in `current.delivery` and `last_print.delivery` to every user of the group; `mine` stays the
+user's own. The front server's detail words for `front.delivery_unknown` ("no delivery job
+`<id>` in group `<group>`") were left to the front server's step, since its test reads the
+as-built example that T10.3 moves. The other way, changing the front server here, would edit
+another track's files and its example ahead of T10.3.
+
+**T10.2 (PR-10): `ending(finished, fault, was_waiting, print_stop)` takes the printer's
+fault, not the whole reading.** A connector of the previous version passes on no report, only
+an error text, so the rule takes the one thing both give, the fault (from the reading, or
+`fault_from_text`), and whether the printer reported the print finished. A cancelling code
+counts only as an error of the print, not as a health report's key. Every final report now
+carries `printer_fault` (null when none), as the contract says, and a cancel of a print
+stopped at the printer is `delivery.already_finished`, not a `200` cancel, since the user did
+not cancel it. With no print going, a printer whose main state is `error` or `idle` with a
+cancelling code standing reads `free`, whoever started the print. The as-built examples'
+sentences that changed (`printer-failed.json`, `printer-delivery-failed.json`,
+`printer-cancel-too-late.json`, `printer-cancel-start-being-sent.json`) were rewritten in
+place, since `delivery/tests/test_words.py` holds them to the codes; their shapes are left for
+T10.3. The relay's shape tests read the as-built examples through `service_fakes.as_of_pr10`
+(was `as_of_pr9`), which adds the final report's `printer_fault` and `last_print`'s
+`stopped_by` and `printer_fault`. The other way, the reading whole as the plan writes it,
+would make the rule build a reading for a connector that sends none.
+
+**T11.4 (PR-11): the relay hears `print_stop` without listing it, reads a sync's sent ids
+before its snapshot, and ends a stopped print at once.** `abilities.parse` now keeps the names
+in `abilities.HEARD` (`RELAYS` and `print_stop`), so the relay gives a print stop only to a
+connector that lists it while `RELAYS` stays equal to this tree's connector's list, which
+`tests/test_abilities_together.py` holds; `print_stop` joins `RELAYS` with the connector's
+half (T11.3). A sync's `print_stops_sent` and `watching` are read before its snapshot, so a
+print that ended in the same report, or after a restart of the relay, ends stopped by the user
+who asked; and once the stop was sent, a print the printer shows no more ends stopped at
+once, not after the two minutes of `delivery.print_vanished`, since whether the H2S ends a
+stopped print `FAILED` or `IDLE` is not seen. A print stop is not given while the connector
+watches a print other than the watch it names, the relay's own half of "never a second
+print". The minute and the thirty seconds are settings (`print_stop_lapse_s`,
+`printer_not_stopped_s`). The page's `stopped_by` and `print_stop` carry `you`, decided at
+each answer from the record's user key, a stream's included. The other ways: listing
+`print_stop` in `RELAYS` now would break the joined abilities test until T11.3; reading the
+sent ids after the snapshot would end such a print `delivery.print_failed`; waiting for the
+vanish rule would leave a stopped print looking "no news" for two minutes.
+
+**T9.1a (PR-9): a cut that still does not fit leaves out the kept key that will not fit,
+and the cut is said once until a report fits again.** The contract says only that a report
+past 49,152 bytes keeps the keep list. A kept key whose value alone takes the cut past the
+bound (a very long `hms`, say), or that cannot be written as JSON (nested too deep), is
+left out, taking the keep list in its order, so the sync body stays under the relay's
+65,536 and the sync always goes. The size is measured as the relay client sends the body
+(JSON with its default spaces, every character outside ASCII escaped), and NaN and the
+infinities, which a JSON parser takes and the relay cannot, are kept as `null`. The
+telemetry event `printer_report_cut` (`warning`, sendable before pairing, field `bytes`)
+is sent when a snapshot first has to cut, and again only after one has fitted, since the
+snapshot is taken every second. The connector's merge feeds the snapshot's
+`printer_report` only; the main state the connector classifies still comes from the
+library's report, which carries the same `gcode_state` (a top-level key both merges
+replace), so that this task moves no class. The other ways: cutting the keep list's
+values themselves (a change to what the printer reported, against "as reported"), or
+refusing the sync (a printer that grows its report would go offline).
+
+**T9.1a (PR-9): two shared tests follow the connector's change rather than the relay's
+list.** `test_connector_relay_contract.py` allows the sync body's two new keys (and, from
+T9.1b, the six fields it no longer sends) until T9.5 moves `sync-body-report.json` over
+the as-built example; and `test_abilities_together.py` compares the connector's header with
+the connector's own list, since each side adds `fault_codes` in the task that builds it and
+the two lists differ in between. The other way, moving the example here, is T9.5's.
+
+**T9.7 (PR-9): the simulated printer's suite asserts what the printer sends, not what it
+means, and was built beside T9.1 to T9.5, not after them.** The log of the running copy
+(`/var/tmp/penguin-copy-2026-12-04/log`) held no printer message, so every new scenario is
+built as believed and says so in its description. Its codes are taken from Orca 2.4.2's
+table for the H2S (`hms_en_093.json`), which showed 0x0500400E to be "Printing was
+cancelled." (a stop, not an open door): `cover_open` now carries 0x03008042, "Task paused
+because the door or top cover is open.". The suite's tests that read the connector's
+`stage`, `error` and `waiting_for`, and the relay's `printer_error`, `at_the_printer` and
+fault words, now read the connector's merged report (`raw_report()`, each field as the
+printer sent it), the connector's class from the main state, and the end the relay
+follows (`waiting_for_person` at a `PAUSE`, then `done` or `failed`): these hold both on the
+code this track was cut from and once T9.1b and T9.3 land, since the meaning of a stage or
+a code is the relay's reading, tested once in the relay's suite (T9.2, T9.3) on these
+scenarios' values. `error_clears` (an error code while `RUNNING`) no longer asserts a wait,
+which T9.2's rule makes the relay's to decide. The other way was to call the relay's
+`printer_reading.read` from this suite, which does not exist in this track's tree and would
+have tested the reading twice. `delivery/tests/test_together.py`, `test_link_faults.py` and
+`link_faults.py` (`h2s_document` gaining `hms`), named in T9.7, are outside this track's
+files and are left to the step that has the connector's and the relay's halves together
+(T9.8).
+
+**T11.7 (PR-11): the simulated printer records every `print` command and keeps its stops
+apart.** `commands` now holds every `print` command in order (a start that is ignored or
+names a file the printer lacks included, as before); `stops` holds each stop as
+`(command, qos, ended_a_print)`, so a test reads which form came and at which QoS without
+parsing commands. A stop is obeyed only while the main state is `PREPARE`, `SLICING`,
+`RUNNING` or `PAUSE`; with nothing going it is recorded and ends nothing. A scenario that
+says nothing of `stopped` ends a stopped print with the believed `FAILED` and 0x0300400C,
+so every scenario can take a stop; `stop_obeyed` writes that ending out. QoS 1 is
+acknowledged before the command is acted on, so a client's wait for its publish ends first;
+QoS 2 is not answered, since neither form uses it. `start_at_screen(name)` appends to
+`started` (a print of that file) and records no command. The other way, a separate list of
+all commands beside `commands` kept for starts, would have left two lists that differ only
+by a stop.
+
+**T9.5, T10.3 and T11.5 (front track): the contracts moved in three steps, each whole, and
+every as-built example brought to the shape its pull request builds.** Each step moved its
+pull request's examples, its contract text and its rows of the examples' keys, and added
+its new fields to every as-built example that carries the same object (`current`,
+`last_print`, a progress report, a delivery job's record), since the contract says a pull
+request whose tests hold the as-built examples adds its own fields to them; so
+`printer-sending.json`, `printer-printing-yours.json`, `printer-gone-quiet.json`, the events
+stream, `printer-mine.json` and the rest changed too, and the events stream's first
+`printing` report, at 0 percent, now carries no figures, no `fraction` and no `expected_s`.
+`delivery-record-printing.json` (a PR-9 row that T9.5 did not list) moved with the PR-9 set,
+and `delivery-record-ended.json` gained the marks. A new example,
+`printer-print-stop-bad-request.json`, is the print stop's `400`, which the contract lists and
+the examples' check requires. Left in "To be built" for the tasks that build them: the
+connector-relay shapes of PR-11 (`watching`, the sync answer's `print_stop`,
+`print_stops_sent`, the ability `print_stop`), the paired-printer record's `print_stop` and
+`stopped_by` of a user in a delivery job's record. The other way was to move each example
+only when its own component's code was built at the join, which leaves the stand-ins on the
+old shapes while the other tracks build the new. The wizard's fakes, `delivery/together/caller.py`
+and `together/joined/page.py` that T9.5 and T11.5 name are other tracks' files and were not
+touched; the real-relay test `test_a_print_stop_survives_the_application_built_again_on_the_same_state`
+waits for the relay track's `stop_print` and belongs to the join.
+
+**T10.4 (PR-10): every print the page does not follow is the print card, drawn by the page's
+printing module.** Another user's print, the user's own other plate and a print started at the
+printer all show the print card from `current` (`currentCard`), drawn into the same place as the
+sender's card by the same code, with "…, sent by Alex Chen", "…, sent by you" or "Started at the
+printer, not from PenguinSlicer." in place of the plate's words; the Send step keeps only the line
+that nothing queues. One card for every print means one set of figures, ticks and waiting words,
+which is what "the same figures as the sender's" needs, and its figures change in place so that
+Cancel sending is never replaced under the pointer at each status answer. The other way, a card
+built in the Send step's own drawing, would have redrawn its buttons at every answer and kept a
+second copy of the card's rules. Stop following on that card, and in the printer details, is
+offered to any user the delivery job is named to, as the contract's "A delivery job is its
+group's" says; the details no longer check `sender.you`.
+
+**T10.5 (PR-10): no ending keeps a card.** A failed print's red card went with the rest: every
+ending the sender sees is the one line where the last-print note stands, a send that failed
+before the print included (its error report's own sentences there), with Slice again in the line
+when the error's `action` is `slice_again`, and the expired message's Slice again when the sliced
+file is gone. A finish stays the note as it was, its tick and no Details, since its layer reached
+is the layer count and tells nothing; every other ending is the ink colour with no tick. The
+stages under Details are the relay's stable names with their underscores read as spaces
+("heating bed"): the page has no words of its own for the printer's stages and the contract
+gives none, so this is *proposed* until the relay's stage words reach the report. The other way,
+keeping the failed card until the plate changed, contradicts the plan's "no red box, no visible
+track".
+
+**T9.6 (PR-9): "not known yet" from Starting on.** A figure the report leaves out reads "not
+known yet" once the plate has reached the printer (Starting, Heating, Printing, waiting), and a
+negative `remaining_min` too; while the plate is on its way the card says nothing of the print's
+figures, as before, since nothing could be known then. The joined test of T9.8 asks for "not known
+yet" at Starting under `left_over_figures`. The other way, from the first report, would put three
+"not known yet" cells under "Sending to Shop H2S" for every send.
+
+**T9.6: `make -C wizard look-print-card` reaches its last picture again.** It stopped at the
+returning page because the script gave `GET /api/printer/mine`'s live delivery job a new id while
+leaving its progress report naming the example's job; since the page takes a report only when its
+`job` is the delivery job's id, coming back found no live print of the plate and opened on the
+Preview step. The script now gives the report the same id, and the status the same delivery job.
+`look-preview-step` and `look-final-fixes` were not looked at here.
+
+**T11.6 (PR-11): Stop print stands off between the report and the status.** On the sender's
+card, the start allowed is seen first in the delivery job's report, while `stop_offered` comes only
+with the next `GET /api/printer`, asked every ten seconds; the card would offer neither button in
+between. So the page asks the status at once when the report leaves the stages before the start,
+and until that answer shows the print past `sending` it draws Stop print off when the status's
+`connector.outdated` is false (the connector lists every ability the relay lists, the print stop
+among them); with a connector that is out of date it draws nothing. The other way, Cancel sending
+kept until the status catches up, would offer a cancel the relay can only answer "too late".
+
+**T11.6: the card's new fields are `printStop` and `stopNote`, not `stop`.** The plan names the
+card's new field `stop`, which already holds Stop following; renaming that one would have touched
+the printer details and every test of Stop following for no gain. Stop print's sentences (a
+lapsed or not-stopped print stop, and its own refusals) are `stopNote`, apart from `refusal`,
+which stays Cancel sending's and Stop following's, so that one press never hides the other's
+sentence. The question's words beyond the contract's own ("Stop your print of …", "Stop this
+print?" for a sender the status does not name, and Keep printing) are *proposed*.
+
+**T11.6: the fakes answer the print stop without its example files.** Its examples sit under
+`contracts/examples/to-be-built/` until T11.5 moves them, so both fake front servers answer
+`POST /api/printer/print-stop` from a small model (the contract's order of answers; a print stop
+asked becomes `current.print_stop` and rides on the delivery job's next report) with their own
+error reports, and `printer-cases.json` holds the shapes inline. When T11.5 lands, the
+`print_stop` kind can be added to the example rows of `printer-codes.json`.
+
+**T9.1b (PR-9): a print that ends badly at its start is acknowledged with the printer's
+fault fields as numbers, and an idle printer with a fault is no longer an end of a start.**
+The plan says `_settled` and `_snapshot_detail` "name the numbers": the acknowledgement's
+reason is `printer error: print_error <n>; hms [<the entries as JSON>]` (each part only
+when set, `unknown` when neither is), and the same text is its field `error`, read from
+the printer's report the snapshot carries; the relay's present pattern
+`printer error: (?P<error>.*)` still takes it. The hold now ends `ended` only on the
+printer's own `FINISH` or `FAILED`: an idle printer naming our print with a fault set
+counts towards the settle time like any picture without our print going, and ends
+`delivery.start_timeout` where it ended `delivery.printer_error_at_start` at once. Three
+start tests and one job-flow test changed for that reason only: their pictures carried the
+`error` text the connector no longer sends, and they now carry the printer's report and
+assert its numbers. The other way, the connector naming the code in the `HMS_` form, is a
+reading of the report, which is the relay's.
+
+**T9.0, T10.0, T11.0 (the join of PR-8 to PR-11): built as believed, not stopped.** Rule 1
+of this batch's tasks says a `.0` task whose cases are missing from the log stops and tells
+the owner. The log of the running copy (`/var/tmp/penguin-copy-2026-12-04/log`, Fri
+2026-12-04 11:34 to Sat 2026-12-05 01:01 Pacific) held no `printer_message` line at all, but
+the owner asked for the whole design to be built without questions, so every reading was
+built as believed and marked so, and
+[what the H2S sends](../../orchestration/printer/h2s-messages.md) lists the cases still to be
+made and every printer behaviour the batch rests on. The other way, stopping PR-8 to PR-11
+until the owner made the cases at the printer, would have left the batch unbuilt for data
+that, by the batch's design, corrects tables and not code.
+
+**T9.8, T10.6, T11.8 (the join): no new joined test.** The plan's joined changes are each
+shown lower: "not known yet" under left-over figures by the relay's `TestOnlyThisPrintsFigures`
+and the wizard's Node tests of the card; the printer's quoted message by the relay's fault
+tests and the wizard's browser test of a message holding a tag; the other user's card,
+Stop following by another user and a cancel by another user by the relay's service tests and
+the front server's real-relay tests; the print stop across a restart of either half, a second
+print of the same file, and the stop obeyed or ignored by
+`delivery/tests/test_print_stop_together.py` on the real run loop and relay over the fault
+link; and the one thing a fake cannot show, the connector's stop message leaving the paho
+client and arriving as the printer's command, by the simulated printer's suite over loopback
+sockets. The joined suite stays at eleven tests. The other way, the plan's six joined
+additions, would each have repeated a fast test at the cost of seconds of real processes.
+
+**T10.6: `stopped_at_printer.json` keeps one cancelling code.** The plan asks the scenario
+for both codes Orca's table words as a cancelling; a scenario plays one sequence, and both
+codes are held at the level that reads them, the relay's ending rule
+(`TestTheEndingRule`, parametrised over `0300400C` and `0500400E`) and the service's
+record and final report. The other way, a second scenario differing by one integer, would
+test the simulated printer's playback twice and the reading not at all.
+
+**The join: the connector's half of the print stop is documented in the details.** T11.1 to
+T11.3 were built at the join (commit 8e546e0) without their text; "The print stop" in
+printer delivery's details now holds the connector's part, the two telemetry events are in
+its table, and the guide's "Cancelling" says the window that remains (a print begun at the
+printer's screen between the connector's last look and the printer reading the stop). The
+`To be built` section of the progress report's contract went whole, since both its rules are
+built; the error report's keeps only PR-13's and PR-14's codes.
+
+**Left for a later batch.** The cases of [what the H2S sends](../../orchestration/printer/h2s-messages.md)
+are to be made at the printer with the connector running against a copy whose log is read
+(the plan's list "After PR-3 is deployed"); each reading then moves from believed to seen,
+or its table is corrected, and a scenario is cut from the log with `scenario-from-log` for
+each case, the owner reading its output first. The README-details "Before trusting it at the
+H2S" rows for the stop codes and the stop message carry the same list.
+
+**PR-8 to PR-11 review: a print stop the printer did not obey is withdrawn from the engine,
+not kept until the end.** The review found a `not_stopped` print stop still deciding, hours
+later, that any end but a finish was "stopped by" its user, and only until a restart (which
+restores only a `sent` one). The engine now forgets it (`print_stop_withdrawn`) wherever the
+paired-printer record is read as `not_stopped` (each step, each sync's word, so every front
+server process agrees) and when another print's stop replaces it; the ordinary rule then
+decides. The other way, keeping the user's stop as the cause of any later stop, would credit a
+stop at the screen to the user and drop a real fault. In the same review: a print stop asked
+by watch id keeps the watch's `job` only while that delivery job of the current pairing has
+not ended, so a reprint at the screen of a file sent earlier is stopped like any print begun
+there (the other way, refusing Stop print for such a print, would hide a stop the connector
+can make safely by watch); `figures_first` takes each figure the first time it is read and
+compares only a figure whose first value is known (the other way, waiting for a reading that
+holds both before marking either, would leave a printer that never reports one figure with no
+figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
+and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
+since the loop's sync and the held sync may be answered with the same print stop at once.

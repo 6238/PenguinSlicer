@@ -85,31 +85,45 @@ CODES = {
     'delivery.cancel_too_late': Code(
         'The start command for this print has already been sent to the printer, so it can '
         'no longer be cancelled from here.',
-        'Stop the print on the printer\'s own screen if it should not go on.', False,
-        'starting'),
+        'Press Stop print, or stop the print at the printer\'s screen, if it should not go '
+        'on.', False, 'starting'),
     'delivery.start_being_sent': Code(
         'The computer the printer connector runs on has been told to start this print and '
         'may already have sent the start command, so it can no longer be cancelled from '
         'here.',
-        'Look at the printer: if this print starts, stop it on the printer\'s own screen; if '
-        'it does not, wait for this print\'s report to end before sending it again.', False,
-        'starting'),
+        'Look at the printer: if this print starts, press Stop print or stop it at the '
+        'printer\'s screen; if it does not, wait for this print\'s report to end before '
+        'sending it again.', False, 'starting'),
     'delivery.start_not_shown_yet': Code(
         'The printer is still answering and has not yet shown whether this print started, '
         'so PenguinSlicer is still following it.',
         'Wait for the printer to show the print, or look at the printer\'s screen.', False,
         'starting'),
     'delivery.already_finished': Code(
-        'This print has already ended, so there is nothing to cancel or stop following.',
+        'This print has already ended, so there is nothing to cancel, stop or stop '
+        'following.',
         'Look at the print\'s last report to see how it ended.', False),
+    # -- the print stop (PR-11) ------------------------------------------------------------
+    'delivery.nothing_printing': Code(
+        'Nothing is printing now, so there is nothing to stop.',
+        'Look at the printer\'s status at the top of the panel.', False),
+    'delivery.print_stop_unavailable': Code(
+        'This printer connector cannot stop a print from here.',
+        'Stop the print at the printer\'s screen. Starting the printer connector again '
+        'brings it up to date, so that later prints can be stopped from here.', False),
+    'delivery.print_stop_lapsed': Code(
+        'The print could not be stopped from here.',
+        'Stop it at the printer\'s screen.', True),
+    'delivery.printer_did_not_stop': Code(
+        'The printer did not stop.',
+        'Stop the print at the printer\'s screen.', True),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',
         'Stop the print on the printer\'s own screen if it should not go on.', False,
         'printing'),
     'delivery.not_started': Code(
-        'This print has not been started on the printer yet, so there is nothing to stop '
-        'following.',
+        'This print has not been started on the printer yet, so it can still be cancelled.',
         'Cancel the print instead if it should not go ahead.', False, None, 'cancel'),
     'delivery.start_without_instance': Code(
         'The computer the printer connector runs on asked to start a print without naming '
@@ -149,8 +163,8 @@ CODES = {
         'Check that the printer is switched on and on its network, then send the print '
         'again.', True, 'waiting_for_printer'),
     'delivery.printer_busy_at_start': Code(
-        'The printer was busy with another print[, {name}][, {percent} percent done], when '
-        'this one arrived.',
+        'The printer was busy with another print[, {percent} percent done], when this one '
+        'arrived.',
         'Wait for that print to finish, then send this one.', True, 'waiting_for_printer'),
     'delivery.printer_state_unrecognised_at_start': Code(
         'The printer reported something this version of PenguinSlicer does not know '
@@ -170,7 +184,7 @@ CODES = {
         'runs on has space and the printer connector\'s folder can be written, then send the '
         'print again.', True, 'starting'),
     'delivery.printer_error_at_start': Code(
-        'The printer showed an error when the print was sent{meaning}.',
+        'The printer showed an error when the print was sent.',
         'Ask someone at the printer to clear the error on its screen, then send the print '
         'again.', True, 'starting'),
     'delivery.download_failed': Code(
@@ -182,9 +196,9 @@ CODES = {
         'Send the print again, and ask an administrator to check the network of the computer '
         'the printer connector runs on if it fails twice.', True, 'downloading'),
     'delivery.upload_failed': Code(
-        'The file could not be sent to the printer.',
-        'Check that the printer is switched on and on its network, then send the print '
-        'again.', True, 'uploading'),
+        'The file could not be sent to the printer; the printer\'s storage may be full.',
+        'Check that the printer is switched on and on its network and that its storage has '
+        'room, then send the print again.', True, 'uploading'),
     'delivery.start_refused': Code(
         'The printer refused to start the print.',
         'Check the printer screen for a message, then send the print again.', True,
@@ -195,7 +209,7 @@ CODES = {
         'Look at the printer before sending again, because the part may be printing '
         'already.', False, 'starting'),
     'delivery.start_other_file': Code(
-        'The printer started a different file[, {name},] instead of this print.',
+        'The printer started a different file instead of this print.',
         'Look at the printer: stop the other print if nobody meant to start it, then send '
         'this one again.', False, 'starting'),
     'delivery.job_failed': Code(
@@ -205,12 +219,13 @@ CODES = {
         'connector runs on if it fails twice.', True),
     # -- a print that started -----------------------------------------------------------
     'delivery.print_failed': Code(
-        'The print failed partway through{meaning}.',
+        'The print failed.',
         'Look at the printer and clear its screen, then send the print again.', True,
         'printing'),
-    'delivery.print_stopped': Code(
-        'The print was stopped at the printer.',
-        'Send the print again if it should be printed after all.', True, 'printing'),
+    'delivery.print_ended_while_waiting': Code(
+        'The print ended while the printer was waiting for someone.',
+        'Look at the printer and clear its screen, then send the print again.', True,
+        'waiting_for_person'),
     'delivery.print_vanished': Code(
         'The printer stopped reporting this print without saying it finished.',
         'Look at the printer to see whether the part is complete.', False, 'printing'),
@@ -233,8 +248,8 @@ RULES = (
     ('delivery.no_printer_status', r'No printer reporting yet; try again in a moment\.'),
     ('delivery.connector_silent', r'Printer offline, last seen (?P<minutes>\d+) min ago'),
     ('delivery.printer_busy',
-     r'Printer busy, printing (?P<name>.*?)(?: at (?P<percent>\d+) percent)?'),
-    ('delivery.printer_paused', r'Paused, (?P<name>.*)'),
+     r'Printer busy(?:, printing (?P<name>.*?))?(?: at (?P<percent>\d+) percent)?'),
+    ('delivery.printer_paused', r'Paused(?:, (?P<name>.*))?'),
     ('delivery.printer_unreachable', r"Printer unreachable from the connector's computer"),
     ('delivery.printer_state_unrecognised', r'Printer state not recognised: (?P<value>.*)'),
     ('delivery.job_in_flight', r'A job is already on its way to the printer'),
@@ -249,25 +264,12 @@ FALLBACK = 'delivery.job_failed'
 
 _COMPILED = tuple((code, re.compile(pattern)) for code, pattern in RULES)
 
-#: What a printer's error code means, where the meaning is known. PROVISIONAL: taken from
-#: the HMS and print-error tables Bambu publishes on its wiki, not from the H2S itself; an
-#: unknown code still gives a truthful report with the code in `detail`.
-PRINTER_ERROR_MEANINGS = {
-    'PRINT_ERROR_0300400C': 'the print was cancelled',
-    'PRINT_ERROR_07008011': 'the filament ran out',
-    'PRINT_ERROR_07FF8011': 'the filament ran out',
-    'PRINT_ERROR_03008001': 'the printer paused for a user command',
-    'PRINT_ERROR_0300800A': 'a problem was detected on the first layer',
-    'PRINT_ERROR_03004002': 'the nozzle may be clogged',
-    'PRINT_ERROR_0500400E': 'the front door or the top cover is open',
-    'HMS_0300_0100_0001_0007': 'the heated bed is not heating properly',
-    'HMS_0300_0D00_0001_0003': 'the build plate is not placed properly',
-    'HMS_0700_2000_0002_0001': 'the filament ran out',
-    'HMS_0C00_0300_0003_0008': 'spaghetti-like failure was detected',
-}
-
-#: The printer error codes that mean someone stopped the print at the printer.
-PRINTER_STOP_CODES = frozenset({'PRINT_ERROR_0300400C'})
+#: What to do at the printer while a print waits for a person: the relay's one fixed
+#: sentence (contracts/wizard-front-server.md, `at_the_printer`), with the sentence that offers
+#: Stop print when the print's `stop_offered` is true.
+AT_THE_PRINTER = ("Fix the error showing on the printer's screen, then resume the print from "
+                  "the printer's screen.")
+AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + ' To stop the print instead, press Stop print.'
 
 
 #: The most characters of evidence an error report's `detail` carries, and of a connector's
@@ -331,51 +333,10 @@ def exception_text(error):
     return redact(text[:200])
 
 
-_PRINT_ERROR_RE = re.compile(r'PRINT_ERROR_([0-9A-F]{4})([0-9A-F]{4})')
-_HMS_RE = re.compile(r'HMS_([0-9A-F]{4})_([0-9A-F]{4})_([0-9A-F]{4})_([0-9A-F]{4})')
-#: Where a user looks for more of a fault the printer reported: the one thing printer
-#: delivery can truthfully say of every such fault, since what to check is the printer's own
-#: help, shown on its screen, and printer delivery knows no fault's remedy of its own.
-LOOK_AT_THE_SCREEN = "The printer's screen shows the fault and its own help for it."
-
-
-def printer_code_shown(printer_error):
-    """A printer's error code as a person reads it: `PRINT_ERROR_03004002` as `0300 4002`,
-    `HMS_0300_0100_0001_0007` as `0300-0100-0001-0007`, any other as given. PROVISIONAL:
-    Bambu's wiki writes them so; how the H2S's own screen writes them is for the session at
-    the H2S."""
-    text = str(printer_error)[:MAX_FIELD_CHARS]
-    match = _PRINT_ERROR_RE.fullmatch(text)
-    if match:
-        return ' '.join(match.groups())
-    match = _HMS_RE.fullmatch(text)
-    if match:
-        return '-'.join(match.groups())
-    return text
-
-
-def failure_details(printer_error):
-    """`failure_details` of a print the printer reported failed (contracts/wizard-front-
-    server.md, "A delivery job's progress report"): the printer's own error code, as a
-    person reads it, and where to look for more. Only what the printer said: never a cause
-    or a remedy printer delivery does not know."""
-    if printer_error:
-        said = f'The printer reported error {redact(printer_code_shown(printer_error))}.'
-    else:
-        said = 'The printer reported the fault without an error code.'
-    return f'{said} {LOOK_AT_THE_SCREEN}'
-
-
-def meaning_of(printer_error):
-    """', which means <meaning>' for a known printer error code, else ''."""
-    meaning = PRINTER_ERROR_MEANINGS.get(printer_error or '')
-    return f': {meaning}' if meaning else ''
-
-
 #: `[text with {figures}|otherwise]` in a message: the text when every figure in it is
 #: known, else `otherwise` (or nothing). A missing figure never reaches a sentence as
-#: "None" or "unknown": every figure in CODES sits inside such a part (`meaning` aside,
-#: which is always set), and a test renders every message with none of them.
+#: "None" or "unknown": every figure in CODES sits inside such a part, and a test renders
+#: every message with none of them.
 _OPTIONAL_RE = re.compile(r'\[([^\[\]|]*)(?:\|([^\[\]]*))?\]')
 _FIELD_RE = re.compile(r'\{(\w+)\}')
 
@@ -403,7 +364,6 @@ def report_for_code(code, *, detail='', **fields):
         detail = f'code {code!r} from the connector; {detail}' if code else detail
         code, definition = FALLBACK, CODES[FALLBACK]
     values = {k: v for k, v in fields.items() if v is not None}
-    values.setdefault('meaning', '')
     if not isinstance(detail, str):
         detail = reason_text(detail, MAX_DETAIL_CHARS) or ''
     report = {
@@ -442,11 +402,7 @@ def error_report(text, *, code=None, detail=None, fields=None):
         text = reason_text(text) or ''
     if code:
         values = connector_fields(fields)
-        if 'error' in values:
-            values['meaning'] = meaning_of(values['error'])
         return report_for_code(code, detail=detail if detail else text, **values)
     matched, match = rule_for(text)
     fields = match.groupdict() if match else {}
-    if matched == 'delivery.printer_error_at_start':
-        fields['meaning'] = meaning_of(fields.get('error'))
     return report_for_code(matched, detail=text, **fields)

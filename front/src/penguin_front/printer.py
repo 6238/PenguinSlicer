@@ -69,6 +69,8 @@ def register(app):
     app.add_url_rule("/api/printer/deliveries/<delivery>/stop-following",
                      "printer_stop_following", stop_following, methods=["POST"])
     app.add_url_rule("/api/printer/mine", "printer_mine", mine, methods=["GET"])
+    app.add_url_rule("/api/printer/print-stop", "printer_print_stop", print_stop,
+                     methods=["POST"])
 
 
 # Asking the relay.
@@ -89,9 +91,10 @@ def call(name, who, *arguments, delivery_id=None):
     try:
         return getattr(ctx["relay"], name)(who, *arguments)
     except package.UnknownDelivery:
+        # A delivery job is its group's: one of another group and one not known are alike.
         raise FrontError("front.delivery_unknown",
-                         f"no delivery job {str(delivery_id)[:_ID_CHARS]} sent by this user "
-                         f"in group {who.group}") from None
+                         f"no delivery job {str(delivery_id)[:_ID_CHARS]} in group "
+                         f"{who.group}") from None
     except package.StoreUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable",
                          f"the relay's {name}: {type(exc).__name__}: {exc}") from None
@@ -164,6 +167,16 @@ def stop_following(delivery):
 def mine():
     """`GET /api/printer/mine`."""
     return answered(call("mine", asker()))
+
+
+@acts_for_group
+def print_stop():
+    """`POST /api/printer/print-stop`: the print the page names (`current.print`, a delivery
+    job's id or a watch's id, opaque here) to the relay's `stop_print`, which any user of the
+    group may ask."""
+    who = asker()
+    print_id = _object_with("print")
+    return answered(call("stop_print", who, print_id, delivery_id=print_id))
 
 
 @acts_for_group

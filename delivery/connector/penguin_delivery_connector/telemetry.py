@@ -94,6 +94,7 @@ EVENTS = {
     'connector_late': ('warning', True, ('asked_s', 'took_s', 'doing')),
     'reports_dropped': ('warning', True, ('count', 'why', 'since')),
     'printer_messages_dropped': ('warning', True, ('count', 'bytes', 'reason')),
+    'printer_report_cut': ('warning', True, ('bytes',)),
     'connection_checked': ('warning', True,
                            ('step', 'outcome', 'reason', 'took_ms', 'system', 'command')),
     'job_received': ('info', False, ('delivery', 'size_bytes')),
@@ -107,6 +108,8 @@ EVENTS = {
                                  ('delivery', 'after_ms', 'printer_state', 'shows_print',
                                   'stage_code')),
     'job_ended': ('info', False, ('delivery', 'ok', 'code', 'stage')),
+    'print_stop_sent': ('info', False, ('print_stop', 'watch', 'delivery', 'published')),
+    'print_stop_held': ('info', False, ('print_stop', 'why', 'delivery')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }

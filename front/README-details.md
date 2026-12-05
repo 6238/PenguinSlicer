@@ -2787,8 +2787,9 @@ and then printer delivery's real one):
   client before the relay's own refusal over 65,536 bytes; every body the relay may take, and
   every body up to the bound, reaches the relay whole (`tests/test_connector_routes.py`, through
   `server.serve`).
-- **The page's requests** (`penguin_front.printer`): the nine requests of the contract's
-  table, registered only when the application has a relay, so that without one each is `404`
+- **The page's requests** (`penguin_front.printer`): the ten requests of the contract's
+  table, the print stop (`POST /api/printer/print-stop`, the relay's `stop_print`) among
+  them, registered only when the application has a relay, so that without one each is `404`
   `front.no_such_request` as before. Each is marked as acting for a group, makes
   `Asker(user_key, user_name, group)` from the cookie and the checked group, and calls its
   call (`printer.call`); the `Answer` goes out as JSON with its status and its headers
@@ -2796,11 +2797,13 @@ and then printer delivery's real one):
   out through the application's handler for another component's report (`PassedReport`,
   which now carries headers), so that it writes the `error` line with its code and status.
   `UnknownDelivery` is `404` `front.delivery_unknown`, whose sentences are its example's and
-  whose `detail` is "no delivery job `<id>` sent by this user in group `<group>`";
+  whose `detail` is "no delivery job `<id>` in group `<group>`" (a delivery job is its
+  group's: one of another group and one not known are alike);
   `StoreUnavailable` is `503` `front.state_bucket_unreachable`; any other exception is `500`
-  `front.unexpected` with its trace. The pairing's `code` and the send's `slice` must be
-  strings in a JSON object, or `400` `front.bad_request` before any call; the code passes to
-  `pair` as the page typed it and is in no line. No limit of the front server's own applies.
+  `front.unexpected` with its trace. The pairing's `code`, the send's `slice` and the print
+  stop's `print` must be strings in a JSON object, or `400` `front.bad_request` before any
+  call; the print stop's `print` passes to `stop_print` as the page sent it, opaque; the code
+  passes to `pair` as the page typed it and is in no line. No limit of the front server's own applies.
 - **The one-line description** (`penguin_front.description`): `describe_bytes` of the body
   the submission passes to the slice service, by the contract's rule, at most 200
   characters; a body the front server cannot describe (not JSON, no instance, an instance
@@ -2954,8 +2957,8 @@ beside that request, a complete error report or answer, `Retry-After` beside eac
 `delivery.rate_limited`; the contract read without its sections headed "To be built", the
 requests of its as-built headings being the phase 5 rows of its table of requests, with no
 count written in the test; the stand-in reading only the examples' README rows whose file
-is in the as-built folder and whose request a call answers today; and a request still to
-be built, `POST /api/printer/print-stop`, answered `404` `front.no_such_request`),
+is in the as-built folder and whose request a call answers today, the print stop's
+`POST /api/printer/print-stop` among them),
 `tests/test_relay_store.py`,
 `tests/test_relay_start.py` (the two settings, the relay made, started before serving and
 stopped first, a start that fails and is never stopped), `tests/test_relay_log.py` (the
@@ -4006,10 +4009,14 @@ are built; the items after them are not built, each in the pull request named:
     with no sign-in, packed by printer delivery's real `pack_connector` at start
     (PR-4, T4.5; [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
     joined in `together/tests/test_connector_file.py` (T4.10).
-14. **The printer object's new fields and the stand-in that follows them**: the stages seen,
-    this print's figures, the printer's fault, and a delivery job of the group (PR-9, T9.5;
-    PR-10, T10.3). Not built.
-15. **`POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5). Not built.
+14. **Built: the printer object's new fields and the stand-in that follows them**: the
+    stages seen, this print's figures, the printer's fault, and a delivery job of the group,
+    `front.delivery_unknown`'s `detail` naming the group (PR-9, T9.5; PR-10, T10.3); the
+    stand-in relay reads the moved examples.
+15. **Built: `POST /api/printer/print-stop`**, the page's print stop (PR-11, T11.5), under
+    "The page's requests" of [Running the relay](#running-the-relay-from-phase-5); a print
+    stop surviving the application built again on the same state is held against the real
+    relay (`tests/test_real_relay.py`).
 16. **What the plate needs, passed from the sliced file's summary** to the send's checks
     (PR-13, T13.4). Not built.
 17. **The send's `print_from`**, carried to the relay and refused when malformed (PR-14, T14.3).

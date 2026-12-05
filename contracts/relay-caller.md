@@ -207,6 +207,17 @@ answers a status or a body other than those the page's contract lists for its re
 | `stop_following(asker, delivery_id: str)` | `POST /api/printer/deliveries/<delivery>/stop-following` | `200` `{"progress": …}`; `409` with its refusals; `429` |
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
+| `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
+
+**`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
+or the id of the connector's watch of a print not sent from PenguinSlicer. `409`
+`delivery.not_started` when `print_id` names a delivery job of the group whose start the
+relay has not yet allowed. A `print_id` that is a watch id (`w` and sixteen hexadecimal
+digits) other than the watch the relay holds for the asker's printer is answered `409`
+`delivery.nothing_printing`, never `UnknownDelivery`. Its `429` is counted in the user's
+limit of sends that are not repeats, cancels, stop-followings and unpairings. The print stop
+is written to the paired-printer record before the call answers; a store that fails raises
+`StoreUnavailable` and changes nothing.
 
 What each answer holds, field by field, and which refusal comes first, are the page's
 contract's ([The printer, from phase 5](wizard-front-server.md#the-printer-from-phase-5)).
@@ -216,10 +227,12 @@ progress streams for each user.
 
 **What a call raises.** Two exceptions, and nothing else in honest use:
 
-- `UnknownDelivery`, from `delivery`, `cancel`, `stop_following` and `subscribe`, when the
-  delivery job is not known, was sent by another user than `asker.user_key`, or belongs to
-  another group than `asker.group`, the three alike. The front server answers `404`
-  `front.delivery_unknown`.
+- `UnknownDelivery`, from `delivery`, `cancel`, `stop_following`, `subscribe` and
+  `stop_print`, only when the delivery job is not known or belongs to another group than
+  `asker.group`, the two alike. A delivery job of another user of the same group is answered
+  as the asker's own: every user of a group may follow, cancel, stop following and stop any of
+  its delivery jobs.
+  `mine` stays the asker's own. The front server answers `404` `front.delivery_unknown`.
 - `StoreUnavailable`, from any call, when a read or a write of the store failed, or a record
   the call needed is of a format the relay does not read ([The relay's records](#the-relays-records)).
   The front server answers `503` `front.state_bucket_unreachable`, which the page retries
@@ -273,13 +286,12 @@ is given them, are defined field by field by the page's contract:
   ([the printer object](wizard-front-server.md#the-printer-object),
   [printer-sending.json](examples/wizard-front/printer-sending.json)). The connector reports the
   bytes of the upload at least once a second while it uploads.
-- **`failure_details`** of a final `failed` progress report, a string of at most 300
-  characters, present only when the printer itself reported the print failed
-  (`delivery.print_failed`): the printer's error code from the connector's snapshot, as a person
-  reads it, and where to look for more, in printer delivery's words. It is kept in the
-  delivery job's record with the rest of `final_report`
-  ([a delivery job's progress report](wizard-front-server.md#a-delivery-jobs-progress-report),
-  [printer-delivery-failed.json](examples/wizard-front/printer-delivery-failed.json)).
+- **`printer_fault`** of `current` and of a delivery job's progress report, an object or
+  `null`: the fault the printer waits on, or that the print ended with, read from the
+  printer's report through the relay's tables, its `message` the printer's own sentence from
+  the relay's table for the printer's model ([a fault](wizard-front-server.md#a-fault)). On a
+  final report it is kept in the delivery job's record with the rest of `final_report`
+  ([printer-delivery-failed.json](examples/wizard-front/printer-delivery-failed.json)).
 
 The front server finds the sliced file among those the asker submitted under `asker.group`
 and refuses one of another group with `404` `front.slice_unknown` before it calls `send`, so a
@@ -402,6 +414,21 @@ the group unpairs. See
 | `token_collected_at` | string or null | When the connector collected its token; `null` until then. A record whose token is not collected within fifteen minutes of `paired_at` is removed |
 | `token_key` | string or null | Which of the two secret keys signed the token the connector is known to use: the first sixteen hexadecimal digits of the SHA-256 of the key; `null` until the token is collected. It is the key of the token collected at pairing, and moves to the current key at the connector's first request with a token under it, not when that token is issued, so that a connector handed a new token and lost it still shows the previous key ([printer delivery's details](../delivery/README-details.md#replacing-the-relays-secret-key)) |
 | `silent_since` | string or null | The time of the connector's last sync, written once when the connector goes offline; cleared to `null` at the connector's next sync, a failed clearing tried again at each following sync |
+| `print_stop` | object | The group's print stop, below; left out when the group has none. One print stop for a printer at a time ([paired-printer-print-stop.json](examples/relay-caller/paired-printer-print-stop.json)). `format` stays 1 |
+
+**The paired-printer record's `print_stop`.**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | The print stop's id: `s` and sixteen lowercase hexadecimal digits, the id the connector is given in the sync answer's `print_stop` |
+| `print` | string | The `print_id` the page named: the delivery job's id, or the watch's id |
+| `watch` | string or null | The id of the watch of that print the relay held when the print stop was asked; `null` when the connector reported none yet (a print stop pressed before the printer showed the print) |
+| `job` | string or null | The delivery job's id when the print was sent from PenguinSlicer, else `null` |
+| `asked_by` | object | `{"user_key", "name"}` of the user who asked |
+| `asked_at` | string | When it was asked; the minute after which it lapses counts from here, across a restart |
+| `given_at` | string or null | When it was first given to the connector in a sync answer |
+| `sent_at` | string or null | When the connector first said it sent the stop to the printer; the thirty seconds after which the printer did not stop count from here |
+| `state` | string | `asked`, `given`, `sent`, `lapsed` or `not_stopped` |
 
 ### A delivery job's record
 
@@ -410,7 +437,9 @@ a day after the delivery job ended. It is written when the delivery job is sent 
 only when one of the moments it holds is reached, a handful of writes for each delivery job;
 the live figures of a print stay in the relay's memory. See
 [examples/relay-caller/delivery-record.json](examples/relay-caller/delivery-record.json) (a
-print going on) and
+print going on, from a relay before the marks of what was seen of the print),
+[examples/relay-caller/delivery-record-printing.json](examples/relay-caller/delivery-record-printing.json)
+(a print going on, with the marks) and
 [examples/relay-caller/delivery-record-ended.json](examples/relay-caller/delivery-record-ended.json)
 (one that ended).
 
@@ -433,8 +462,17 @@ print going on) and
 | `download` | string | The unguessable part of the address the connector fetches the sliced file from, 32 lowercase hexadecimal digits |
 | `sequence` | integer | The `sequence` of the delivery job's last report when the record was written; after a restart the relay's reports go on from one more |
 | `ended_at` | string or null | When it ended |
-| `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract; `null` while it has not |
+| `ended` | string or null | How it ended: `done`, `failed`, `cancelled`, `stopped_following` or `given_up`, as `last_print.ended` of the page's contract but for a stopped print, which is `cancelled` with `stopped_by` here and `stopped` there; `null` while it has not |
 | `final_report` | object or null | Its final progress report, without `sliced_file_kept`, which is added afresh whenever it is handed out; `null` while it has not ended |
+| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed, in the order first seen; left out until the first |
+| `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first value of each read after the start was allowed, each taken when it is first read (`null` until then); left out until either is read |
+| `figures_given` | `true` | Present once the figures are this print's, and from then on for the rest of the print; left out before |
+| `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
+
+The marks of what has been seen of the print (`printer_stages_seen`, `figures_first`,
+`figures_given`) are left out when unset, so that a relay of the previous deploy reads the
+record; `format` stays 1. They are in the record so that a restart of the relay loses none:
+a figure already held to be this print's stays so, and no stage seen is lost.
 
 Nothing in either record is enough to start a print or to pose as a connector: the paired-printer
 record holds a hash of the pairing code only until the connector has its token, and no record
@@ -488,7 +526,8 @@ code. A line names a printer by its connector id and group.
 - **Printer delivery** tests the relay through these calls alone, with `FolderStore` and a fake
   store, fake sliced files, a fake clock and a list as its log: each call's answers equal the
   example files of the page's contract in shape; `UnknownDelivery` for a delivery job of
-  another user and of another group and one not known, alike; `StoreUnavailable` from every
+  another group and one not known, alike, and a delivery job of another user of the group
+  answered as the asker's own; `StoreUnavailable` from every
   call on a failing store, with nothing changed; every final report carrying `sliced_file_kept`;
   the listener's order, its `None` at a stop, and its silence after a final report; a record
   of an unknown `format` refused with its line; the records written equal the example files
@@ -515,29 +554,12 @@ and no component's test reads these examples, which are under
 
 | Name | Shape | Built in |
 |---|---|---|
-| `UnknownDelivery` | Raised by `delivery`, `cancel`, `stop_following`, `subscribe` and `stop_print` only for a delivery job of another group than `asker.group` or one not known. A delivery job of another user of the same group is answered as the asker's own: every user of a group may follow, cancel and stop any of its delivery jobs. `mine` stays the asker's own | PR-10 |
-| `stop_print(asker, print_id: str) -> Answer` | For `POST /api/printer/print-stop`. `print_id` is the printer object's `current.print`: a delivery job's id, or the id of the watch of a print not sent from PenguinSlicer. `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`: `print_id` names a delivery job of the group whose start the relay has not yet allowed), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited`, counted in the user's limit of sends that are not repeats, cancels, stop-followings and unpairings. A `print_id` that is a watch id (`w` and sixteen hexadecimal digits) other than the watch the relay holds for the asker's printer is answered `409` `delivery.nothing_printing`, never `UnknownDelivery`. The print stop is written to the paired-printer record before the call answers; a store that fails raises `StoreUnavailable` and changes nothing | PR-11 |
-| The paired-printer record's `print_stop` | `{"id", "print", "watch", "job", "asked_by": {"user_key", "name"}, "asked_at", "given_at", "sent_at", "state"}`, or left out when the group has no print stop ([example](examples/to-be-built/relay-caller/paired-printer-print-stop.json)); the fields are below. One print stop for a printer at a time. `format` stays 1 | PR-11 |
-| A delivery job's record | New fields, each left out when unset, so that a relay of the previous deploy reads the record; `format` stays 1: `print_from`, `needs`, `stopped_by` (`{"kind": "user", "user_key", "name"}` or `{"kind": "printer"}`), `printer_file`, `file_removed_at`, and the marks of what has been seen of this print, `printer_stages_seen`, `figures_first` and `figures_given`; the fields are below. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it. Examples: [delivery-record-printing.json](examples/to-be-built/relay-caller/delivery-record-printing.json), [delivery-record-stopped.json](examples/to-be-built/relay-caller/delivery-record-stopped.json), [delivery-record-print-from.json](examples/to-be-built/relay-caller/delivery-record-print-from.json) | PR-9 (the marks), PR-10 (`stopped_by` from the printer), PR-11 (`stopped_by` a user), PR-12 (`printer_file`, `file_removed_at`), PR-14 (`print_from`, `needs`) |
+| A delivery job's record | New fields, each left out when unset, so that a relay of the previous deploy reads the record; `format` stays 1: `print_from`, `needs`, `printer_file` and `file_removed_at`; the fields are below. Example: [delivery-record-print-from.json](examples/to-be-built/relay-caller/delivery-record-print-from.json) | PR-12 (`printer_file`, `file_removed_at`), PR-14 (`print_from`, `needs`) |
 | `PlateNeeds` | `PlateNeeds(material: str \| None, nozzle_diameter_mm: float \| None, nozzle_flow: str \| None)`, what a plate needs of the printer, the three fields of the sliced file's summary ([the sliced file](sliced-file.md#to-be-built-printer-delivery-after-the-first-prints)); `nozzle_flow` is `"standard"`, `"high_flow"` or `None`. `SlicedFile` gains `needs: PlateNeeds \| None`, `None` for a sliced file whose summary carries none of the three; the front server passes a field of the wrong type as `None` | PR-13 |
 | `printer(asker, plate: PlateNeeds \| None = None)` | With a plate, the printer object carries `for_plate`, the relay's verdict on sending that plate to the printer ([the page's contract](wizard-front-server.md#the-printer-from-phase-5)); without one, `for_plate` is `null` | PR-13 |
 | `send(asker, sliced_file, print_from: dict \| None = None)` | `print_from` is the filament source's place, `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`, as the page sent it; `None` is the external spool | PR-14 |
 
 The names the front server imports gain `PlateNeeds`.
-
-**The paired-printer record's `print_stop`.**
-
-| Field | Type | Meaning |
-|---|---|---|
-| `id` | string | The print stop's id: `s` and sixteen lowercase hexadecimal digits, the id the connector is given in the sync answer's `print_stop` |
-| `print` | string | The `print_id` the page named: the delivery job's id, or the watch's id |
-| `watch` | string or null | The id of the watch of that print the relay held when the print stop was asked; `null` when the connector reported none yet (a print stop pressed before the printer showed the print) |
-| `job` | string or null | The delivery job's id when the print was sent from PenguinSlicer, else `null` |
-| `asked_by` | object | `{"user_key", "name"}` of the user who asked |
-| `asked_at` | string | When it was asked; the minute after which it lapses counts from here, across a restart |
-| `given_at` | string or null | When it was first given to the connector in a sync answer |
-| `sent_at` | string or null | When the connector first said it sent the stop to the printer; the thirty seconds after which the printer did not stop count from here |
-| `state` | string | `asked`, `given`, `sent`, `lapsed` or `not_stopped` |
 
 **A delivery job's record, its new fields.**
 
@@ -545,12 +567,8 @@ The names the front server imports gain `PlateNeeds`.
 |---|---|---|
 | `print_from` | object | The filament source the send named, `{"kind": "external"}` or `{"kind": "ams", "unit", "slot"}`; left out for the external spool named by no choice |
 | `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it; left out when the sliced file carried no needs |
-| `stopped_by` | object | Who stopped the print: `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer, `{"kind": "printer"}` for a stop at the printer's screen; only with `ended` `"cancelled"` |
 | `printer_file` | string | The name the connector wrote on the printer, as its acknowledgement gave it |
 | `file_removed_at` | string | When the connector said the file was removed or not found on the printer |
-| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed, in the order first seen |
-| `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first values read after the start was allowed |
-| `figures_given` | `true` | Present once the figures are this print's, and from then on for the rest of the print |
 
 ### The examples' keys
 
@@ -561,7 +579,4 @@ here.
 
 | Example | Keys |
 |---|---|
-| `relay-caller/delivery-record-printing.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |
-| `relay-caller/delivery-record-stopped.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `stopped_by`, `stopped_by.kind`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |
 | `relay-caller/delivery-record-print-from.json` | `format`, `id`, `group`, `connector`, `slice`, `file`, `size_bytes`, `sha256`, `sender`, `description`, `sent_at`, `collected_at`, `cancel_asked_at`, `start_allowed_at`, `start_allowed_to`, `start_sent_at`, `download`, `sequence`, `ended_at`, `ended`, `final_report`, `print_from`, `print_from.kind`, `print_from.unit`, `print_from.slot`, `needs`, `needs.material`, `needs.nozzle_diameter_mm`, `needs.nozzle_flow`, `printer_file`, `file_removed_at`, `printer_stages_seen`, `figures_first`, `figures_first.percent`, `figures_first.layer`, `figures_given` |
-| `relay-caller/paired-printer-print-stop.json` | `format`, `group`, `connector`, `printer_name`, `printer_model`, `paired_by`, `paired_at`, `code_hash`, `token_collected_at`, `token_key`, `silent_since`, `print_stop`, `print_stop.id`, `print_stop.print`, `print_stop.watch`, `print_stop.job`, `print_stop.asked_by`, `print_stop.asked_by.user_key`, `print_stop.asked_by.name`, `print_stop.asked_at`, `print_stop.given_at`, `print_stop.sent_at`, `print_stop.state` |
