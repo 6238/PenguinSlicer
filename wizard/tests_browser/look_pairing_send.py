@@ -6,8 +6,9 @@ server answering the printer's requests, set to the same states with the mockup'
 480, 520 and 680 px, on the Send step with a sliced plate: a free printer, with the caret's menu
 open; another user's print; another user's print waiting for a person; offline; no printer paired.
 Then the screens the mockup never drew, the built page's alone: a printer not heard from yet, out
-of the connector's reach, a state not understood, a print started at the printer, a send refused, the
-pairing form in the printer details (empty, and after a wrong code), and Unpair this printer with
+of the connector's reach, a state not understood, a print started at the printer, a plate sliced
+for another nozzle, "Print from" (with the relay's preselection, and with a warning), a send
+refused, the pairing form in the printer details (empty, and after a wrong code), and Unpair this printer with
 its confirmation and while a followed print goes on. Written in pairs to
 docs/orchestration/printer/look/wizard-p2-pairing-send/, with index.html, which shows each pair side
 by side.
@@ -18,8 +19,10 @@ clock, moved by the script; every wait is for an event.
 
 Usage: make -C wizard look-pairing-send (builds first).
 """
+import copy
 import datetime
 import html
+import json
 import sys
 from pathlib import Path
 
@@ -33,6 +36,8 @@ from tests_browser.fake_front_server import FakeFrontServer  # noqa: E402
 from tests_browser.look_printer import body_of, example  # noqa: E402
 from tests_browser.look_result_send import mockup_sliced, wizard_sliced  # noqa: E402
 
+# The printer objects with a verdict on a plate (PR-13, PR-14), as the browser tests hold them.
+PLATE = json.loads((WIZARD / "tests" / "fakes" / "printer-for-plate.json").read_text(encoding="utf-8"))
 OUT = WIZARD.parent / "docs" / "orchestration" / "printer" / "look" / "wizard-p2-pairing-send"
 WIDTHS = [320, 480, 520, 680]
 MOCKUP_STATES = [
@@ -53,6 +58,9 @@ BUILT_ONLY = [
     ("unpair", "The printer details of a free printer: Unpair this printer"),
     ("unpair-confirm", "Unpair's confirmation"),
     ("unpair-off", "Unpair off while a followed print goes on, with its line"),
+    ("nozzle", "The plate sliced for another nozzle than the printer reports: the relay's sentence, Send off"),
+    ("print-from", "Print from: the printer's filament sources, the relay's preselection checked, an empty slot"),
+    ("print-from-warning", "Print from with a spool of another material chosen: its warning, Send on"),
     # last: a refusal stands until the printer can take a plate again
     ("refused", "A send refused (the printer became busy): printer delivery's sentence above the busy card"),
 ]
@@ -134,6 +142,13 @@ def wizard_pictures(browser, server, width):
                 w.page.keyboard.press("Escape")
             w.page.click("#pstat-pop .pp-close")
             w.page.wait_for_selector("#pstat-pop", state="hidden")
+        elif kind in ("nozzle", "print-from", "print-from-warning"):
+            # the status is asked with the plate on this step, so the verdict comes with it
+            show(copy.deepcopy(PLATE["nozzle_refused" if kind == "nozzle" else "for_plate"]))
+            if kind == "print-from-warning":
+                w.page.locator("#send-printer label.source").nth(2).click()
+                w.page.mouse.move(1, 1)
+            shoot(w.page, name)
         else:
             # the mockup's names, and its waiting line, from look-printer's states
             show(body_of(kind, {kind: {"notes": [], "grid": {"Done": "30%", "Time left": "1 h 42 min"}}}, now))

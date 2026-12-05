@@ -1616,6 +1616,26 @@ cannot see from the panel: "⚠ Check that the plate is clear and PETG is loaded
 starts the print at once." The printer can report that a print ended but not that a
 person has taken it off the plate, so the check is the user's.
 
+**Print from** stands above the plate-clear line when the printer reports its filament
+sources: one line for each, the external spool and each slot of the AMS, with the spool's
+colour, its material and its name, and "empty" for a slot that holds no spool. One is chosen
+already, the one printer delivery preselects: the spool in the nozzle if it is the plate's
+material, else the first slot of the AMS that is, else the external spool if it is; when none
+is, Send waits for the user to choose. Choosing a spool of another material, or one the printer
+has not identified, shows a warning naming both materials, and Send stays on, since many spools
+carry nothing a printer can read. An empty slot cannot be chosen, nor can a spool in a unit the
+printer connector cannot start a print from; such a line says why. The plate-clear line then
+leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
+the printer reports no filament sources, the step is as above, and the print is from the
+external spool. A choice stays across the printer's status answers; when its spool goes, the
+preselected one is chosen instead.
+
+**A plate sliced for another nozzle** than the one the printer reports turns Send off, with
+printer delivery's sentence naming both ("This plate was sliced for a 0.6 mm high-flow nozzle;
+the printer reports a 0.6 mm standard nozzle.") and what to do. Whatever of the nozzle the
+printer does not report is not checked. Download stays in the caret's menu. The wizard decides
+none of this: it asks the printer's status for the plate on the step and shows the verdict.
+
 **The Send button** is the wizard's final action, a wide blue button labelled with the
 printer's name ("Send to Shop H2S") with a caret. The caret's menu offers **Download the
 sliced file** instead. Choosing from the menu changes what the button does; it does not
@@ -3141,8 +3161,13 @@ joined suite runs it over the real chain (the last item below). Built:
   stages the printer was seen in, "not known yet" for a figure until it is this print's, and a
   print waiting for a person in the printer's own words; the card for a user of the group who
   did not send the print, and one line for how a print ended; and Stop print on the card, with
-  its question and its refusals. Not built: Send turned off for a plate sliced for another nozzle; and "Print from", the filament source
-  chosen on the Send step.
+  its question and its refusals; Send turned off for a plate sliced for another nozzle, with the
+  sentence naming both nozzles; and "Print from", the filament source chosen on the Send step,
+  one line for each source the printer reports with its colour, material and name, the source the
+  relay preselects already chosen, a warning naming both materials for a spool that may not be the
+  plate's, an empty slot that cannot be chosen, and the step as before when the printer reports no
+  filament sources. What the printer reports of its nozzle and its spools is read as believed until
+  it is seen from the H2S; the page only shows the verdict it is given.
 
 What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and

@@ -600,3 +600,60 @@ test('a hostile name or description is kept as text, never markup', () => {
   assert.equal(d.title, '<img src=x onerror=alert(1)>');
   assert.equal(d.rows[0].grid[0][1], '<b>x</b>');
 });
+
+// ---- the nozzle, the filament sources and the verdict on a plate (PR-13, PR-14)
+
+const PLATE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'printer-for-plate.json'), 'utf8'));
+
+test('the status is asked with the plate\'s slice job only on the Send step with a sliced plate, and at once when that plate arrives there', async () => {
+  const clock = new FakeClock();
+  const server = new FakeFrontServer();
+  server.setPrinter(PLATE.for_plate);
+  const store = createStore();
+  store.set({ group: 'g', step: 'preview' });
+  let sliced = null;
+  const plateSlice = () => (store.get().step === 'send' ? sliced : null);
+  const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
+  const status = createPrinterStatus({ api, clock, store, plateSlice });
+  const paths = () => server.made('GET', '/api/printer').map((r) => r.path);
+  status.start();
+  await clock.advance(0);
+  assert.deepEqual(paths(), ['/api/printer']);
+  assert.equal(store.get().printerStatus.printer.for_plate, null, 'asked without a plate: no verdict');
+  assert.equal('slice' in store.get().printerStatus, false);
+  // a sliced plate on the Preview step asks nothing
+  sliced = '5e2b8c19';
+  store.set({ sliced: true });
+  await clock.advance(0);
+  assert.equal(paths().length, 1);
+  // the Send step with it: asked at once, for that plate, and the answer says which
+  store.set({ step: 'send' });
+  await clock.advance(0);
+  assert.deepEqual(paths(), ['/api/printer', '/api/printer?slice=5e2b8c19']);
+  assert.equal(store.get().printerStatus.slice, '5e2b8c19');
+  assert.deepEqual(store.get().printerStatus.printer.for_plate, PLATE.for_plate.printer.for_plate);
+  // and every PRINTER_POLL_S after, still for that plate; a change of the store asks nothing more
+  store.set({ expired: false });
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.deepEqual(paths().slice(2), ['/api/printer?slice=5e2b8c19']);
+  // back on the Preview step: the regular asking, without a plate
+  store.set({ step: 'preview' });
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(paths().at(-1), '/api/printer');
+  assert.equal('slice' in store.get().printerStatus, false);
+});
+
+test('a malformed nozzle, list of filament sources or verdict leaves the icon and the details as they were', () => {
+  const free = printerOf('printer-free.json');
+  for (const bad of [
+    { nozzle: 'big' }, { nozzle: { diameter_mm: 'x' } }, { filament_sources: 'all' }, { filament_sources: [{ place: 1 }] },
+    { for_plate: 7 }, { for_plate: { send_allowed: false, refusal: null } },
+  ]) {
+    const printer = { ...free, ...bad };
+    assert.equal(isPrinter(printer), true, JSON.stringify(bad));
+    assert.deepEqual(iconOf(printer), iconOf(free));
+    assert.deepEqual(details(printer), details(free));
+  }
+  assert.equal(isPrinter(PLATE.for_plate.printer), true);
+  assert.equal(isPrinter(PLATE.nozzle_refused.printer), true);
+});

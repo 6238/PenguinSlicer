@@ -29,7 +29,11 @@
     "delivery.start_not_shown_yet": {"status": 409, "retryable": false},
     "delivery.not_started": {"status": 409, "retryable": false, "action": "cancel"},
     "delivery.nothing_printing": {"status": 409, "retryable": false},
-    "delivery.print_stop_unavailable": {"status": 409, "retryable": false}
+    "delivery.print_stop_unavailable": {"status": 409, "retryable": false},
+    "delivery.nozzle_mismatch": {"status": 409, "retryable": false},
+    "delivery.filament_source_gone": {"status": 409, "retryable": false},
+    "delivery.filament_source_empty": {"status": 409, "retryable": true},
+    "delivery.filament_source_unnamable": {"status": 409, "retryable": false}
   },
   "examples": [
     {"code": "delivery.rate_limited", "kinds": ["status", "mine"], "file": "printer-rate-limited.json", "retry_after": 12},

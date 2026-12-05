@@ -106,6 +106,17 @@ def wait_sentence(wait):
     return "Wait a minute, then try again."
 
 
+def is_place(p):
+    """A place as the front server takes it in a send: exactly {"kind": "external"}, or exactly
+    kind "ams" with whole numbers `unit` and `slot` (never a boolean)."""
+    if not isinstance(p, dict):
+        return False
+    if p.get("kind") == "external":
+        return len(p) == 1
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool)  # noqa: E731
+    return p.get("kind") == "ams" and whole(p.get("unit")) and whole(p.get("slot")) and len(p) == 3
+
+
 def parse(body):
     try:
         value = json.loads(body) if body else None
@@ -162,7 +173,7 @@ class FakePrinter:
         if delivery_id and not delivery:
             return refuse("front.delivery_unknown")
         if kind == "status":
-            return ok(200, self.printer)
+            return ok(200, self.status(query))
         if kind == "mine":
             return ok(200, self.mine)
         if kind == "pair":
@@ -230,8 +241,37 @@ class FakePrinter:
         self.printer = example("printer-paired.json")
         return ok(201, self.printer)
 
+    def status(self, query):
+        """GET /api/printer, with or without `slice` (PR-13), as tests/fakes/printer.js's status."""
+        printer = self.printer["printer"]
+        if "for_plate" not in printer:
+            return self.printer
+        sliced = urllib.parse.parse_qs(query).get("slice")
+        return {"printer": {**printer, "for_plate": printer["for_plate"] if sliced else None}}
+
+    def plate_refusal(self, body, refuse):
+        """The four refusals after the present ones, as tests/fakes/printer.js's plateRefusal."""
+        printer = self.printer["printer"]
+        for_plate = printer.get("for_plate")
+        if isinstance(for_plate, dict) and isinstance(for_plate.get("refusal"), dict):
+            return ("answer", 409, for_plate["refusal"], {})
+        chosen = body.get("print_from")
+        sources = printer.get("filament_sources")
+        if chosen is None or not isinstance(sources, list):
+            return None
+        source = next((s for s in sources if s["place"] == chosen), None)
+        if source is None:
+            return refuse("delivery.filament_source_gone")
+        if source["empty"]:
+            return refuse("delivery.filament_source_empty")
+        if not source["choosable"]:
+            return refuse("delivery.filament_source_unnamable")
+        return None
+
     def send(self, body, ok, refuse):
         if body is None or not isinstance(body.get("slice"), str):
+            return refuse("front.bad_request")
+        if "print_from" in body and not is_place(body["print_from"]):
             return refuse("front.bad_request")
         live = self.live()
         if live and live[1]["slice"] == body["slice"]:
@@ -253,7 +293,10 @@ class FakePrinter:
             return refuse(BY_STATE[state])
         if live:
             return refuse("delivery.job_in_flight")
-        accepted = example("printer-send-accepted.json")["delivery"]
+        plate = self.plate_refusal(body, refuse)
+        if plate:
+            return plate
+        accepted =example("printer-send-accepted.json")["delivery"]
         self.accepted += 1
         if self.accepted == 1 and accepted["id"] not in self.deliveries:
             delivery_id = accepted["id"]
