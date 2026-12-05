@@ -17,10 +17,12 @@ CONNECTOR = 'd3f8a61c09b27e450'
 
 
 def entry(seq, at, message=None, *, connector=CONNECTOR, boot='b71c0e2a', size=None,
-          raw=None, found=False):
+          raw=None, found=False, left_out=None):
     fields = {'time': at, 'component': 'connector', 'event': 'printer_message',
               'connector': connector, 'group': '61a9c0d2e4b7f80012345678', 'boot': boot,
               'seq': seq, 'connector_time': at}
+    if left_out is not None:
+        fields['unchanged_left_out'] = left_out
     if raw is not None:
         fields['raw_base64'] = base64.b64encode(raw).decode('ascii')
         fields['bytes'] = size if size is not None else len(raw)
@@ -76,6 +78,18 @@ def test_the_summary_lists_each_key_path_once_with_its_count(tmp_path):
     _, out, _ = run(['summary', str(tmp_path)])
     example = [line for line in out.splitlines() if 'print.subtask_name ' in line][0]
     assert json.dumps(long)[:60] in example and json.dumps(long)[:61] not in example
+
+
+def test_the_summary_gives_the_total_the_connector_left_out_as_unchanged(tmp_path):
+    write_log(str(tmp_path), '2026/12/05/194700-0a1b2c3d.jsonl', [
+        entry(1, '2026-12-05T19:47:50.000Z', {'print': {'gcode_state': 'FINISH'}}),
+        entry(2, '2026-12-05T19:48:50.000Z', {'print': {'gcode_state': 'FINISH'}},
+              left_out=59),
+        entry(3, '2026-12-05T19:48:51.000Z', {'print': {'gcode_state': 'IDLE'}}, left_out=1),
+    ])
+    code, out, err = run(['summary', str(tmp_path)])
+    assert code == 0, err
+    assert '  left out as unchanged by the connector: 60 printer messages\n' in out
 
 
 def test_the_summary_gives_each_hours_bytes_idle_and_printing_apart_and_the_peak_rate(tmp_path):

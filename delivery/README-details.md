@@ -924,7 +924,8 @@ print. Its progress reports follow
 
 `printer_stage` is the printer's `stg_cur` read by the relay's table (`STAGES` in
 `relay/penguin_delivery_relay/printer_reading.py`, [The relay's reading of the printer's
-report](#the-relays-reading-of-the-printers-report)); a stage the table lacks gives no
+report](#the-relays-reading-of-the-printers-report)); a value of `NO_STAGE` (-1, seen from
+the idle H2S) gives no `printer_stage` and no line, and a stage neither table holds gives no
 `printer_stage` and a `printer_report_unread` line. A connector that passes on no printer's
 report (one of the previous version) is shown as it reports: its figures, no stage, and its
 `error` text as a code alone. `fraction` is for the whole delivery job: the stages
@@ -1484,13 +1485,16 @@ A sync that carries `printer_report` (a connector that lists `fault_codes` alway
 previous version, shown as it reports. The relay keeps the report up to 49,152 bytes as compact
 JSON (`MAX_PRINTER_REPORT_BYTES`), never shows it and never logs it.
 
-**Every reading is a table in that one module, and every row is believed** (the spec's table
-"What is not yet seen from the H2S"; the log of the H2S held no printer message when this was
-built), so a calibration from the log corrects data, not code:
+**Every reading is a table in that one module, and every row is believed but those marked
+seen** (the spec's table "What is not yet seen from the H2S"; the log of the H2S held no
+printer message when this was built, and the first idle log, of Sat 2026-12-05, showed the
+rows marked seen), so a calibration from the log corrects data, not code:
 
 | Table | Reads | Believed from |
 |---|---|---|
 | `STAGES`, `WAITING_STAGES`, `NOT_A_STEP`, `HEATING_STAGES` | `stg_cur`: a stable name and words, whether the printer waits for a person in it, whether it is a step of the print | the printer library's stage table, the connector's table before PR-9 word for word (a guard test holds them equal) |
+| `NO_STAGE` | `stg_cur` values that are no stage: -1 | seen Sat 2026-12-05, every idle report of the H2S (`gcode_state` `FINISH`) |
+| `UNCHANGED_IGNORED`, `PASS_ON_EVERY_S` | not a reading of a report but the connector's filter of the printer's messages ([Printer messages](#printer-messages)): the paths whose change alone leaves a message out, and the interval | seven temperatures seen Sat 2026-12-05; `print.wifi_signal` believed |
 | `MAIN_STATES`, `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | Orca's source |
 | `FAULT_FIELDS` | the fields looked up as an error of the print: `print_error` | Orca's source |
 | `SERIOUS_LEVELS` | the levels of a health report (`hms`, `{attr, code}`) that count: 1 and 2 | the connector's levels before PR-9 |
@@ -1667,6 +1671,7 @@ standard library only, tested in `tests/test_printer_messages_tool.py`.
 `make printer-messages LOG=<folder> [CONNECTOR=<id>] [FROM=<time>] [TO=<time>]` prints, per
 connector, the count, first and last time and bytes, every key path seen
 (`print.ams.ams[].tray[].tray_type`) with its count and an example cut to 60 characters,
+the total the connector left out as unchanged (the sum of the lines' `unchanged_left_out`),
 every distinct value of the fields in its table `WATCHED` (`print.gcode_state`,
 `print.stg_cur`, `print.print_error`), the messages and bytes of each UTC hour (an hour is
 idle when the last known `print.gcode_state` was `IDLE` or `FINISH` at every message in it,
@@ -3951,7 +3956,8 @@ The guide's text is under [Connector telemetry](README.md#connector-telemetry), 
 printer's own messages". Every message the printer sends the connector travels to the
 relay in the telemetry request's second list and becomes one line of the front server's
 log, so that what a real printer says is read from the server, with nothing saved on the
-connector's computer. The shapes are fixed by
+connector's computer; but for the messages the relay's filter has the connector leave out
+as unchanged ("Leaving out what has not changed", below). The shapes are fixed by
 [the connector and the relay](../contracts/connector-relay.md#post-printerconnectortelemetry)
 and [the relay and its caller](../contracts/relay-caller.md#the-log-1), with
 [the request](../contracts/examples/connector-relay/telemetry-printer-messages.json),
@@ -3987,7 +3993,41 @@ set by each sync answer's `printer_messages` (`told`, called by the run loop): n
 connector holds as one not yet told does. **Why this is the connector's and not the
 relay's:** the store is where the messages are while the server cannot be reached, and the
 access code is known only on the connector's computer. The connector reads nothing in a
-message and decides nothing by one; whether to send is the relay's word.
+message and decides nothing by one of its own accord; whether to send, and which to leave
+out as unchanged, is the relay's word.
+
+**Leaving out what has not changed.** The H2S sends its whole status report about once a
+second, idle or not; of its idle reports of Sat 2026-12-05, four in five were identical to
+the one before and the rest differed only in a temperature moving a degree
+([what the H2S sends](../docs/orchestration/printer/h2s-messages.md#the-idle-report-read-on-sat-2026-12-05)).
+So the sync answer that says yes also carries `printer_messages_filter`: the paths to leave
+out of a comparison and an interval, both data from the relay's table
+`printer_reading.UNCHANGED_IGNORED` and `printer_reading.PASS_ON_EVERY_S` (60), each row
+marked seen or believed beside the relay's other readings of the printer, built by
+`printer_reading.message_filter()` and given in `connector_app.py` only with
+`printer_messages` `true`. The rows: `print.nozzle_temper`,
+`print.device.extruder.info[].temp`, `print.info.temp`, `print.device.ctc.info.temp`,
+`print.device.bed.info.temp`, `print.bed_temper` and `print.device.bed_temp`, seen moving a
+degree while idle on Sat 2026-12-05; and `print.wifi_signal`, believed to jitter (constant
+in that log). The connector holds no list of its own. `told(yes, message_filter)` reads it
+(`read_filter`: at most 64 paths (`MAX_IGNORED_PATHS`), each at most 200 characters
+(`MAX_IGNORED_PATH_CHARS`), each key one or more characters with no `.`, `[` or `]` and
+`[]` after it for each list it goes into, the interval a number from 1 to 3,600 s
+(`MIN_PASS_ON_EVERY_S`, `MAX_PASS_ON_EVERY_S`)); a filter not of that shape is no filter,
+and `told` returns what is wrong only when the filter given differs from the last one given,
+which the run loop says once as the `note` of kind `printer_messages_filter_unread` with
+`reason`. A filter that differs from the last starts the comparisons again, as does an
+entry dropped for `memory`, and a no forgets the count. At most 64 kinds are remembered
+(`MAX_KINDS`); a message of a further kind is always passed on. In `arrived`, a message that is a JSON object is compared by its kind
+(its top-level keys, each with its `command`) with the last of that kind passed on: the
+canonical JSON (sorted keys, so `true` is not `1`) of a copy with the ignored paths
+removed. Equal, and passed on less than the interval ago by the connector's clock (the
+store's `clock`, the run's own; read only when a filter compares), it is left out and
+counted; otherwise it takes the next `seq` and its entry carries the count as
+`unchanged_left_out` (left out when 0). An entry dropped as too large carries its count on
+to the next. A message that is not a JSON object is always passed on. Left-out messages are
+not dropped: no `printer_messages_dropped` counts them. The link's own reading of the main
+state (`PrinterLink`) sees every message, as before.
 
 **Sending them.** Telemetry's request carries the list only when the relay's last answer
 listed the ability `printer_messages`, the connector has a token it may use, and the store
@@ -4026,7 +4066,8 @@ the connector sends what it was not told was taken, and an entry whose answer wa
 the restart is written twice; a reader tells the two by `boot` and `seq`.
 
 **The line.** `log("connector", "printer_message", fields)` with `connector`, `group`,
-`boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, then `message` or
+`boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, `unchanged_left_out` when the
+entry gives a whole number from 1 to 10¹² (any other value is left off), then `message` or
 `raw_base64`, and `access_code_found` when set: neither cut nor cleaned by the relay. What
 the front server's log does with it (kept for its files, not printed, and what it
 withholds inside `message`) is
@@ -4035,24 +4076,35 @@ withholds inside `message`) is
 **Whether to send.** The sync answer carries `printer_messages`
 (`RelaySettings.printer_messages`, true unless the front server's setting turns it off)
 only to a connector whose sync lists the ability, read from that request's own header in
-`connector_app.py`.
+`connector_app.py`, and with a yes `printer_messages_filter`. The filter needs no ability
+of its own (the contract's "Old and new together").
 
 *Tests:* the relay's, in `relay/tests/test_relay_telemetry.py` (the sizes with and without
 a token, each fault of the list's shape, the mark and a repeat, an unverified request's
 entries written nowhere, the setting off with its one line a minute, the day's ceiling and
-its line, reports held back holding back no message, the contract's example line) and
-`test_relay_abilities.py` (the sync answer's word to a connector that lists the ability,
-to one that does not, and with the setting off); the per-route 65,536 bytes in
+its line, reports held back holding back no message, the contract's example line, the
+count left out written only as a whole number from 1) and
+`test_relay_abilities.py` (the sync answer's word and filter to a connector that lists the
+ability, to one that does not, and with the setting off; the filter's table, its seen rows
+and its believed one); the per-route 65,536 bytes in
 `test_relay_deliveries.py`. The connector's, in
 `connector/tests/test_connector_printer_messages.py` (the entry's shape from the contract's
 example, the three states, the pairing, each outcome of a request forgetting none or only
 through the mark, twenty messages a second for a minute with none dropped, the largest
 entry and one byte more, a long silence dropping the oldest and saying so, the access code
-in a text, a key, a number and raw bytes, the two sizes of a request) and
+in a text, a key, a number and raw bytes, the two sizes of a request; and the filter: a
+message changed only at an ignored path left out and counted on the next, a change elsewhere
+passed on, another kind in between hiding no repeat, one of each kind at least every
+interval on the fake clock, no filter passing on everything, a new filter or a no starting
+afresh, `true` not `1`, lists of lists, the count carried past an entry too large, a
+memory drop starting afresh, kinds past 64 passed on, a filter at its bounds, each malformed filter as no
+filter named once and said once as a `note`, the relay client handing the filter on) and
 `test_connector_printer.py` (the hook hears what the library cannot read, and a hook that
 raises harms nothing). Both halves together, in `tests/test_telemetry_together.py`:
 telemetry reports and printer messages made in one interleaved order arrive whole, each in
-its own order, none twice, some heard before the pairing and with a `429` in the middle.
+its own order, none twice, some heard before the pairing and with a `429` in the middle;
+and the real relay's filter, given at a real sync, leaving out the real connector's
+unchanged messages, with the count on the next line.
 The suite's guard (`tests/secret_guard.py`) reads every printer message offered for
 sending, raw bytes decoded, for the access code. Across a restart of the front server,
 `tests/test_telemetry_together.py::test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept_twice`:
@@ -4551,7 +4603,8 @@ collected (`make hardware-smoke`).
 
 Every printer sequence here is invented from one recorded document. A session at the real
 H2S, with a paired connector running so that every message the printer sends reaches the
-front server's log folder ([Printer messages](#printer-messages)), settles these. The
+front server's log folder but those left out as unchanged
+([Printer messages](#printer-messages)), settles these. The
 owner's side of it is the checklist [The session at the H2S](../docs/guides/session-at-the-h2s.md);
 this list is what an agent reads from the log folder afterwards, each a calibration run:
 
@@ -4576,7 +4629,8 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
       printing. The connector reads either as waiting for a person, never as an end; if the
       H2S instead goes to `FAILED` for something a person can clear, the job ends `failed`.
 - [ ] **What an idle H2S reports for `stg_cur`** (255, -1, or the last print's stage) at
-      power-on, after a finished print and after a stopped one, and what it reports in the
+      power-on and after a stopped print (after a finished one it was -1, with `FINISH`,
+      seen Sat 2026-12-05, read as no stage), and what it reports in the
       first seconds after a start command (the port read `IDLE` with a heating stage as a
       print beginning; now `IDLE` is no print whatever the stage, so the start wait simply
       goes on until `PREPARE` or `RUNNING` arrives). Any `gcode_state` it sends that the

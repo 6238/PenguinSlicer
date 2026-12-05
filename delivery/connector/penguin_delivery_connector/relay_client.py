@@ -274,7 +274,7 @@ class RelayClient:
 
     def sync_answer(self, snapshot, job_progress=None, *, hold=False):
         """The sync's whole answer: {"job", "holds", "stopping", "printer_messages",
-        "print_stop", "print_stop_dropped", "remove", "token"}. With `hold`, the
+        "printer_messages_filter", "print_stop", "print_stop_dropped", "remove", "token"}. With `hold`, the
         sync asks to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its
         answer. `token` is a new token when the relay hands one, else None.
         `holds` is true when the relay says it holds an idle sync (the older relay says
@@ -303,11 +303,13 @@ class RelayClient:
         # another shape is dropped (`print_stop_dropped`), never acted on.
         stop, dropped = print_stop.read(payload.get('print_stop'))
         # `printer_messages`: whether to send the printer's messages; left out is no.
+        # `printer_messages_filter`: as sent; the store reads it (printer_messages.py).
         # `remove`: the files to remove from the printer, its first texts; the run loop
         # checks each for itself (file_removal.py).
         return {'job': job, 'holds': payload.get('holds') is True,
                 'stopping': payload.get('stopping') is True,
                 'printer_messages': payload.get('printer_messages') is True,
+                'printer_messages_filter': payload.get('printer_messages_filter'),
                 'print_stop': stop, 'print_stop_dropped': dropped,
                 'remove': read_remove(payload.get('remove')),
                 'token': token if isinstance(token, str) and token else None}

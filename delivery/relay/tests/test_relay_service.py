@@ -15,6 +15,7 @@ from penguin_delivery_relay import (Answer, Asker, FolderStore, PlateNeeds, Rela
                                     RelaySettings, SecretKeys, SliceUse, StoreUnavailable,
                                     Subscription, UnknownDelivery)
 from penguin_delivery_relay import errors
+from penguin_delivery_relay import printer_reading
 from penguin_delivery_relay import records as rec
 from penguin_delivery_relay.testing import store_tests
 
@@ -301,7 +302,7 @@ def test_a_send_goes_to_the_connector_the_record_names_and_no_other(bench):
     job = bench.send()
     assert bench.sync(token=other_token).get_json() == {'job': None, 'holds': True,
                                                         'stopping': False,
-                                                        'printer_messages': True}
+                                                        'printer_messages': True, **FILTER}
     assert bench.sync().get_json()['job']['id'] == job
 
 
@@ -557,6 +558,8 @@ def test_a_busy_printer_is_refused_as_the_example(bench):
 #: A plate sliced for the H2S's stock 0.6 mm high-flow nozzle.
 HIGH_0_6 = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow')
 EMPTY = 'This slot is empty.'
+#: The filter every sync answer with `printer_messages` true carries.
+FILTER = {'printer_messages_filter': printer_reading.message_filter()}
 
 
 def with_nozzle(diameter=0.6, kind='HS01', **more):
@@ -1805,7 +1808,7 @@ def test_a_listener_is_told_none_once_when_the_delivery_jobs_record_has_gone(ben
     assert bench.log.events('record_gone')
     # The connector's repeat is handed nothing, and the printer takes a new send.
     assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                       'printer_messages': True}
+                                       'printer_messages': True, **FILTER}
     bench.relay.tick()
     assert heard == [None]
     with pytest.raises(UnknownDelivery):
@@ -1824,7 +1827,7 @@ def test_an_ack_whose_write_finds_the_record_gone_is_not_answered_written(bench)
     # Its repeat names a delivery job the relay no longer knows.
     assert bench.ack(job).status_code == 404
     assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                       'printer_messages': True}
+                                       'printer_messages': True, **FILTER}
 
 
 def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(bench):
@@ -1840,7 +1843,7 @@ def test_a_stop_following_whose_write_finds_the_record_gone_is_no_final_report(b
     with pytest.raises(UnknownDelivery):
         bench.relay.stop_following(ALEX, job)
     assert bench.sync().get_json() == {'job': None, 'holds': True, 'stopping': False,
-                                       'printer_messages': True}
+                                       'printer_messages': True, **FILTER}
     assert bench.send() != job
 
 

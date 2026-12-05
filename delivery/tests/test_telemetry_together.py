@@ -92,6 +92,8 @@ class Story:
                       'runtime': 'CPython 3.12.7'},
             homes=(self.home,), folders=(self.downloads,), printer_messages=printer_messages)
         hook = None if printer_messages is None else printer_messages.arrived
+        if printer_messages is not None:
+            printer_messages.clock = self.mono     # as `run` gives it the connector's clock
         self.link = pr.PrinterLink('192.168.1.40', '01P00A', '40917253',
                                    printer_factory=factory, clock=self.mono,
                                    on_printer_message=hook, wall_clock=self.wall.now)
@@ -361,3 +363,28 @@ def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept
     assert [f['seq'] for f in by_seq] == list(range(1, len(sent) + 1))
     assert [f['message'] for f in by_seq] == [json.loads(p) for p in sent]
     assert story.telemetry.printer_messages.held_bytes() == 0
+
+
+def test_the_relays_filter_reaches_the_connector_and_its_count_reaches_the_log(tmp_path):
+    """The two halves agree on the filter's names: the real relay's table, sent at the sync,
+    makes the real connector leave out a message changed only in a temperature, and the
+    count of it is on the next `printer_message` line."""
+    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
+    story.link.connect()
+    story.mqtt.attempt_connects()
+    story.mqtt._client.suppress_exceptions = True
+    story.tick()
+    assert story.relay.pair(ALEX, 'B6MQ-DN77').status == 201
+    story.ticks(31)                               # paired, and told yes with the filter
+    for temper, state in ((20.0, 'FINISH'), (21.0, 'FINISH'), (22.0, 'FINISH'),
+                          (22.0, 'IDLE')):
+        story.mqtt.delivers(json.dumps({'print': {'command': 'push_status',
+                                                  'gcode_state': state,
+                                                  'nozzle_temper': temper}}).encode())
+        story.tick()
+    story.ticks(12)
+    kept = [f for c, e, f in story.bench.log if (c, e) == ('connector', 'printer_message')
+            and f['message'].get('print', {}).get('command') == 'push_status'
+            and 'nozzle_temper' in f['message']['print']]
+    assert [(f['message']['print']['gcode_state'], f.get('unchanged_left_out'))
+            for f in kept] == [('FINISH', None), ('IDLE', 2)]

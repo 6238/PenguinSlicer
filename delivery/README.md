@@ -1243,7 +1243,8 @@ size is a measurement.
 | A pairing code, fifteen minutes, used once (built) | How long a code on a screen is worth anything | The design |
 | The previous secret key, one week (the procedure for replacing it) | How long a connector may be off across a planned key replacement | The design |
 | 64 kilobytes (65,536 bytes) for any request the relay reads but telemetry; for a telemetry request, one megabyte (1,048,576 bytes) from a paired connector and 32 kilobytes (32,768 bytes) from anyone else, decided before the request is read (built) | Memory a single request can take | A proposal; the megabyte is the design of printer delivery after the first prints |
-| A printer message of at most 256 kilobytes (262,144 bytes); eight megabytes (8,388,608 bytes) of them waiting in a connector's memory; one gigabyte (1,073,741,824 bytes) of them kept from one connector in one day (built) | What one printer can add to a request, to a connector's memory and to the log | The design of printer delivery after the first prints; no real printer's messages have been measured yet |
+| A printer message of at most 256 kilobytes (262,144 bytes); eight megabytes (8,388,608 bytes) of them waiting in a connector's memory; one gigabyte (1,073,741,824 bytes) of them kept from one connector in one day (built) | What one printer can add to a request, to a connector's memory and to the log | The design of printer delivery after the first prints; the idle H2S's status, measured on Sat 2026-12-05, is about 14 kilobytes as sent and 7 as a line of the log |
+| A printer message that only repeats the last of its kind, but for a temperature or the wireless signal, left out; one of each kind passed on at least every minute (built) | How much of the log an idle printer fills | Measured on the idle H2S on Sat 2026-12-05: four in five of its messages repeated the one before, and the rest differed only in a temperature |
 | Text from a connector or the printer cut to fixed lengths: an error's evidence to 2,000 characters, a log value to 200 (built) | Nothing in a progress report, an answer or a log line grows with what a connector or a caller sends | A proposal |
 | A sliced file of 0.08 to 14.1 MB on the plates measured ([the architecture](../docs/architecture.md#the-sliced-file)) | The usual size of a fetch and an upload | Measured on the slice service's target plates |
 
@@ -1631,10 +1632,11 @@ gives the reports their order. The one exception is the report that says reports
 dropped: it takes the number of the first report it counts, so that it stands where that
 report stood, and so it may carry a later time than the report after it.
 
-**The printer's own messages.** Built, and joined against the simulated printer; no real
-printer's messages have been kept yet. Beside its reports about itself, a paired connector
-passes on every message the printer sends it, whole and unread: the status documents, and
-anything else the printer says. They travel in the same request as the reports, in a list
+**The printer's own messages.** Built, and joined against the simulated printer; the first
+real printer's messages were kept on Sat 2026-12-05, half an hour of an idle H2S. Beside its
+reports about itself, a paired connector passes on the printer's messages, each whole and
+unread: the status documents, and anything else the printer says, but for those that only
+repeat the last one (below). They travel in the same request as the reports, in a list
 of their own, and the front server writes each as one line of the log, marked with the
 connector, its group, the run of the connector and a count that rises with each message of
 that run, so that a reader can tell that none is missing and which came first. The purpose
@@ -1648,6 +1650,28 @@ connector told no keeps none and sends none. The connector decides nothing from 
 and changes nothing in it but one thing, which only it can do because only it knows the
 secret: wherever the printer's access code stands in a message, it is replaced by a mark,
 and the message says that it was. The relay neither shortens nor cleans a message.
+
+**Leaving out what only repeats.** The H2S sends its whole status, about fourteen kilobytes
+as it sends it and seven as a line of the log, almost once a second, idle or not. In the
+first half hour kept from an idle H2S, four messages in five were the same as the one
+before, and every other differed only in a temperature that had moved by a degree: so nearly all of what reached the log said nothing new. The connector
+therefore leaves out a message that is the same as the last one of its kind it passed on,
+once a short list of fields is set aside in the comparison: the nozzle's, the bed's and the
+chamber's temperatures, seen moving while nothing else did, and the strength of the
+printer's wireless signal, which is believed to move the same way. Whatever else changes in
+a message, the message is passed on whole, temperatures and all. At least one message of
+each kind is still passed on every minute, so that the log shows the printer still talking
+and keeps a sample of the temperatures. Each message passed on after some were left out
+says how many were, so that the log still tells how often the printer spoke. That list of
+fields and the minute are the relay's, sent with its yes: the connector keeps no list of
+its own and does what it is told, and with no list it passes on everything, as a connector
+or a relay of before this change does. A list the connector cannot read counts as none,
+and the connector says so once in its reports. Left-out messages are not lost messages:
+they are never counted as dropped. The connector's own reading of the printer's state still
+sees every message. On that half hour, the filter would have passed on about one message in
+forty, nearly all of them the once-a-minute sample; on the same log with the start of a
+print after it, about one in ten (the figures are in
+[what the H2S sends](../docs/orchestration/printer/h2s-messages.md)).
 
 A connector holds the messages it has not been told were taken, so that nothing is lost
 while the server cannot be reached or restarts: up to eight megabytes, past which the
@@ -1825,8 +1849,8 @@ and from Bambu's published tables: every sequence of status documents, the meani
 every error code, and every timing.
 
 The session at the H2S settles it, by keeping what the printer really sends: a paired
-connector passes every message of the printer's on to the server, where each is a line of
-the log ([Connector telemetry](#connector-telemetry), "The printer's own messages"), so
+connector passes every message of the printer's on to the server but those that only repeat
+the last one, where each is a line of the log ([Connector telemetry](#connector-telemetry), "The printer's own messages"), so
 nothing is saved by hand at the printer. All of it needs a relay that the connector's
 computer can reach:
 the hosted front server (the plan's phase 3), or a front server started by hand. No connector
@@ -1925,7 +1949,8 @@ with no secret in any of them
 ([The log, and connector telemetry](#the-log-and-connector-telemetry)); connector telemetry, each
 connector's short reports about itself proven by its token, kept within their limits and
 written in the log as the connector's ([Connector telemetry](#connector-telemetry)); the
-printer's own messages passed on whole by a paired connector when the relay says to, held
+printer's own messages passed on whole by a paired connector when the relay says to, but
+those that only repeat the last one as the relay's filter says, held
 while the server is away, the access code replaced in them, and kept within a size for
 each message, for each request and for a day; the log files the running connector writes
 on its own computer; no command that saves the printer's status there; and every

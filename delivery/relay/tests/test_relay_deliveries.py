@@ -1245,14 +1245,14 @@ class TestOnlyThisPrintsFigures:
         shop.sync(shop.reported(job_id, stg_cur=2))
         assert shop.report(job_id)['printer_stages_seen'] == ['homing', 'heating_bed']
 
-    def test_stage_minus_one_gives_no_words_and_its_number_is_in_the_log(self, shop):
+    def test_an_unlisted_stage_gives_no_words_and_its_number_is_in_the_log(self, shop):
         job_id = shop.through_to_printing()
-        shop.sync(shop.reported(job_id, stg_cur=-1))
+        shop.sync(shop.reported(job_id, stg_cur=-2))
         report = shop.report(job_id)
         assert 'printer_stage' not in report and 'printer_stage_label' not in report
         assert report['printer_stages_seen'] == []
         lines = shop.bench.log.events('printer_report_unread')
-        assert [(line['path'], line['value']) for line in lines] == [('print.stg_cur', '-1')]
+        assert [(line['path'], line['value']) for line in lines] == [('print.stg_cur', '-2')]
         assert lines[0]['connector'] == CONNECTOR and lines[0]['group'] == GROUP
 
     def test_a_waiting_print_carries_the_printers_message_and_code_and_no_expected_finish(

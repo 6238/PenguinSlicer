@@ -68,7 +68,9 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
 
 1. Run a connector paired with the printer and send a print (or start one on the
    printer's screen). Every message the printer sends reaches the front server's log
-   folder whole, as a printer message. `make -C delivery printer-messages LOG=<folder>`
+   folder whole, as a printer message, but those the connector left out as repeating the
+   last one (at least one a minute of each kind still arrives; a scenario cut from the log
+   plays the messages kept, at their own times). `make -C delivery printer-messages LOG=<folder>`
    says which connector, and from when to when.
 2. Cut the stretch into a scenario:
 
