@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitControls.js';
 
+import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
 import { createDrawing } from '../preview/drawing.js';
 import { createFrameStats } from '../preview/frame-stats.js';
@@ -80,7 +81,6 @@ export function createLayerPreview(element, {
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
-  const ratio = software ? 1 : Math.min(2, globalThis.devicePixelRatio || 1);
   let width = 1, height = 1;
   let data = null;          // the prepared sliced file, kept for drawing again after a lost context
   let drawing = null;
@@ -144,7 +144,10 @@ export function createLayerPreview(element, {
     };
   }
 
+  // The drawing buffer follows the view's size and the screen's pixel ratio of the moment (a zoom,
+  // or the window moved to a screen of another density), as the Layout view's does.
   function resize() {
+    const ratio = drawingRatio(software);
     const w = Math.max(1, Math.round(element.clientWidth * ratio)), h = Math.max(1, Math.round(element.clientHeight * ratio));
     if (w === width && h === height) return;
     width = w; height = h;
@@ -156,6 +159,7 @@ export function createLayerPreview(element, {
   }
   const observer = new ResizeObserver(resize);
   observer.observe(element);
+  const stopWatchingRatio = watchPixelRatio(resize);
 
   controls.addEventListener('change', invalidate);
   controls.addEventListener('start', () => { moving = true; invalidate(); });
@@ -414,6 +418,7 @@ export function createLayerPreview(element, {
       frame = null;
       if (holds) holds.stop();
       observer.disconnect();
+      stopWatchingRatio();
       controls.dispose();
       letGo();
       canvas.remove(); bar.remove();

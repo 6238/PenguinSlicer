@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.conftest import Wizard
+from tests_browser.conftest import DRAWING_BUFFER, Wizard, zoom
 from tests_browser.test_parts_step import choose, no_sideways_scroll
 
 PARTS = Path(__file__).resolve().parent.parent.parent / "contracts" / "examples" / "parts"
@@ -480,6 +480,17 @@ def test_the_step_has_no_sideways_scroll_and_its_view_is_square_then_4_by_3(page
     ratio = box["width"] / box["height"]
     panel = w.run("return document.getElementById('wizard').getBoundingClientRect().width;")
     assert abs(ratio - (4 / 3 if panel >= 520 else 1)) < 0.02, (panel, ratio)
+
+
+def test_the_views_drawing_buffer_follows_the_browsers_zoom(page, front_server):
+    # Only a browser shows it: the drawing buffer against the screen's pixel ratio after a zoom.
+    w = open_layout(page, front_server, [spacer()], width=680)
+    canvas = "#layout-view canvas.gl-canvas"
+    assert w.run(DRAWING_BUFFER, [canvas, 1])
+    for factor in (2, 1):
+        zoom(page, factor, 680, 720)
+        w.until(DRAWING_BUFFER, [canvas, factor])
+    assert w.problems == []
 
 
 def test_the_help_opens_with_the_list_of_gestures_and_closes_on_escape(page, front_server):

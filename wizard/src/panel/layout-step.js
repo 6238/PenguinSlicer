@@ -10,8 +10,14 @@ import { el, message } from './telling.js';
 
 // createLayoutStep(section, {layout, parts, geometry, frames, store, createView, reportDrawing}):
 // `createView` makes the 3D view (createLayoutView), and is left out where there is no WebGL;
-// `reportDrawing(summary)` sends the view's drawing summary when the user leaves the step.
-export function createLayoutStep(section, { layout, parts, geometry, frames, store, createView, reportDrawing = () => {} }) {
+// `reportDrawing(summary)` sends the view's drawing summary when the user leaves the step;
+// `observeSize(element, onChange)` calls `onChange` when the element's size changes (a
+// ResizeObserver; nothing where the browser has none).
+const resizeObserved = (element, onChange) => {
+  if (typeof globalThis.ResizeObserver === 'function') new globalThis.ResizeObserver(onChange).observe(element);
+};
+
+export function createLayoutStep(section, { layout, parts, geometry, frames, store, createView, reportDrawing = () => {}, observeSize = resizeObserved }) {
   const $ = (selector) => section.querySelector(selector);
   const doc = section.ownerDocument;
   let view = null;
@@ -82,6 +88,20 @@ export function createLayoutStep(section, { layout, parts, geometry, frames, sto
     floor = 0;
     section.style.minHeight = '';
   }
+  // The view's height follows the panel's width, so a panel made narrower (a window out of full
+  // screen) shortens the step by far more than any message: the kept height is measured afresh
+  // then, or the step would keep the wide view's height as empty room, and a panel scrolled down
+  // would show nothing but that room.
+  const viewBox = $('#layout-view');
+  let viewHeight = null;
+  observeSize(viewBox, () => {
+    const h = viewBox.offsetHeight;
+    if (h === viewHeight) return;
+    viewHeight = h;
+    if (store.get().step !== 'layout') return;
+    freeHeight();
+    keepHeight();
+  });
 
   // A part's colour on the plate is its colour on the Parts step: by its place in the list.
   const colourOf = (key) => {

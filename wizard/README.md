@@ -1043,7 +1043,9 @@ open.
 The step is for placing every instance on the plate, lying the way it should print. It is
 a 3D view of the plate that the user works in directly: there are no modes and no tools to
 pick up. The view fills the panel's width and grows as the panel is widened, square at
-narrow widths and 4:3 from 520 px, with no cap on its height.
+narrow widths and 4:3 from 520 px, with no cap on its height. It is drawn at the screen's
+own sharpness, and stays so when the browser is zoomed or the window moves to a screen of
+another density; the layer preview does the same.
 
 The step does not change the list of parts. There is no duplicate, delete, undo or redo
 here, and their usual keys do nothing; how many of a part there are is the Parts step's
@@ -1109,7 +1111,10 @@ The view never moves on the page by itself: nothing above it changes height (the
 when a tab is held or the server is slow, is drawn over the top of the step), and the step
 never grows shorter while the user is on it (what the messages give back is kept as empty
 room at the end of the step until the user next comes to it), so the browser never pulls the
-page down when messages go. A part stays where the pointer left it at the end of a drag or a
+page down when messages go. The one exception is a change of the panel's width, which changes
+the view's own height: then the step takes its new height at once, so a panel made narrower
+after being wide (a window brought out of full screen) leaves no empty room where the wide view
+was. A part stays where the pointer left it at the end of a drag or a
 turn, at any width of the panel.
 
 ### Moving, turning and looking
