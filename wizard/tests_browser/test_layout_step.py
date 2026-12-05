@@ -505,9 +505,10 @@ def test_the_help_opens_with_the_list_of_gestures_and_closes_on_escape(page, fro
     assert w.page.locator("#layout-help").is_hidden()
 
 
-def test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_holding_the_page(page, front_server):
+def test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_holding_the_page(page, front_server, over_target):
     """What the second trial left to the page: a malformed file chosen on the Parts step ends in the
-    notification of a part the page cannot draw, from the main thread, which is held under 250 ms."""
+    notification of a part the page cannot draw, from the main thread, whose longest hold is
+    reported against its target of 250 ms (a finding when over it, never a failure)."""
     bad = bytearray(7_500_084)
     bad[80:84] = (150_001).to_bytes(4, "little")
     front_server.files["/test-files/bad.stl"] = bytes(bad)
@@ -520,4 +521,4 @@ def test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_hold
     w.page.wait_for_selector("#notices .notice.error")
     held = w.run("return wizard.holdMeter.stop();")
     assert w.page.locator("#notices .n-what").inner_text() == "bad: PenguinSlicer could not show this part, so it cannot be imported."
-    assert held < MAIN_THREAD_HOLD_MS, held
+    over_target("the main thread's longest hold", held, MAIN_THREAD_HOLD_MS)

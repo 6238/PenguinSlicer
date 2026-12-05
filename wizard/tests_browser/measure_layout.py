@@ -157,7 +157,7 @@ def measure(browser, server, name, parts):
     w.page.check("#upload-units input[value=mm]")
     files = [{"name": f, "mimeType": "application/octet-stream", "buffer": file_bytes(f, folder)} for f, folder, _ in parts]
     w.page.set_input_files("#f-upload", files)
-    w.until(f"return wizard.parts.rows().length === {len(parts)} && wizard.parts.rows().every((r) => !r.arriving && r.drawn);", tries=100_000)
+    w.until(f"return wizard.parts.rows().length === {len(parts)} && wizard.parts.rows().every((r) => !r.arriving && r.drawn);", hang_guard_s=600)
     for n, (_, _, qty) in enumerate(parts):
         w.run("wizard.parts.setQuantity(wizard.parts.rows()[arg[0]].key, arg[1]);", [n, qty])
     w.page.click("#stepbar li[data-step=layout]")

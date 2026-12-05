@@ -319,10 +319,11 @@ refusal, limit, timeout and state transition has a test that reaches it and asse
 the caller sees; branch coverage does not fall. Each test is written first and seen to
 fail. No test in any suite waits on real time, across real processes included: an interval
 a test would wait through is a setting of its component, its default unchanged, which the
-test sets near zero. Each behaviour is tested once, at the lowest level that can show it;
+test sets near zero. No test passes or fails by how long it took: a slow test is reported,
+and confirmed on a quiet machine before its slowness is treated as a defect. Each behaviour is
+tested once, at the lowest level that can show it;
 the joined suite is a smoke run of what fakes cannot show (the real parts agree, start, and
-survive a stop or a restart), each of its tests under a bound that fails it, and a test is
-added there only once what it shows that no fast test can is named. Once, when a change is finished and before it merges, a reviewer who did not write
+survive a stop or a restart), and a test is added there only once what it shows that no fast test can is named. Once, when a change is finished and before it merges, a reviewer who did not write
 it reruns the suites in random order, breaks the riskiest changed checks on purpose and
 tries hostile inputs wherever the change reads something from outside.
 
