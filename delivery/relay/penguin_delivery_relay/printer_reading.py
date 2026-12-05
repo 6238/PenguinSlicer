@@ -149,8 +149,13 @@ class Fault:
     level: Optional[int] = None
 
     def as_object(self):
-        """The contract's `printer_fault`."""
-        return {'code': self.code_shown, 'message': self.message, 'kind': self.kind}
+        """The contract's `printer_fault`, with PenguinSlicer's own `hint` beside the
+        printer's sentence when the relay's table of hints holds one for its key."""
+        found = {'code': self.code_shown, 'message': self.message, 'kind': self.kind}
+        hint = faults.hint(self.key)
+        if hint is not None:
+            found['hint'] = hint
+        return found
 
 
 @dataclass(frozen=True)

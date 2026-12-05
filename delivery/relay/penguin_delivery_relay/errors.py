@@ -133,6 +133,9 @@ CODES = {
     'delivery.printer_did_not_stop': Code(
         'The printer did not stop.',
         'Stop the print at the printer\'s screen.', True),
+    'delivery.printer_refused_stop': Code(
+        'The printer refused to stop the print.',
+        'The print can be stopped at the printer\'s screen.', True),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',

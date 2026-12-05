@@ -241,6 +241,8 @@ def make_connector_app(relay):
         # The print the connector watches and the print stops it sent, before the snapshot:
         # a print that ended after the connector told the printer to stop it ends stopped.
         relay.print_stop_heard(printer, body)
+        # The printer's answer to the stop message, at once: a refusal ends the print stop.
+        relay.print_stop_answered(printer, body)
         reading = relay.read_report(printer, body)
         job = relay.engine.store_status(printer, body, progress, reading=reading)
         # A print going from another source than the one its send named: one line.

@@ -207,13 +207,15 @@ class PrinterRelay:
     injected clock -- which is what makes the deadlines testable without sleeping.
     """
 
-    def __init__(self, clock=time.time, key=normalize_code, stale_after_s=dl.STALE_AFTER_SECONDS):
+    def __init__(self, clock=time.time, key=normalize_code, stale_after_s=dl.STALE_AFTER_SECONDS,
+                 end_settle_s=dl.END_SETTLE_SECONDS):
         """`key` turns what a caller names a printer by into the key of its record, or
         None: the contract's `Relay` (service.py) gives the connector id's check.
-        `stale_after_s`: each delivery job's `stale_after_s` (the relay's setting)."""
+        `stale_after_s` and `end_settle_s`: each delivery job's (the relay's settings)."""
         self._clock = clock
         self._key = key
         self._stale_after_s = stale_after_s
+        self._end_settle_s = end_settle_s
         self._lock = threading.RLock()
         #: The ids of the delivery jobs that changed since the last `drain_touched`.
         self._touched = set()
@@ -448,7 +450,8 @@ class PrinterRelay:
             record.job = job
             record.latest_delivery = job_id
             delivery = dl.Delivery(job_id, code, filename=filename, group_number=group_number,
-                                   now=now, stale_after_s=self._stale_after_s)
+                                   now=now, stale_after_s=self._stale_after_s,
+                                   end_settle_s=self._end_settle_s)
             self._deliveries[job_id] = delivery
             self._note(delivery)
             self._touch(record)
@@ -911,7 +914,8 @@ class PrinterRelay:
             record = self._get(code, create=True)
             now = self._clock()
             delivery = dl.Delivery(job_id, code, filename=filename, group_number=None, now=now,
-                                   stale_after_s=self._stale_after_s)
+                                   stale_after_s=self._stale_after_s,
+                                   end_settle_s=self._end_settle_s)
             if collected_at is not None:
                 delivery.state = dl.RUNNING
                 delivery.running_since = collected_at

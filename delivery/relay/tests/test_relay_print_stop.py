@@ -16,7 +16,7 @@ import pytest
 from penguin_delivery_relay import RelaySettings, StoreUnavailable, UnknownDelivery, errors
 from penguin_delivery_relay import records as rec
 
-from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, NO_STOP_AGENT, SAM, Bench,
+from service_fakes import (AGENT, ALEX, ALEX_ELSEWHERE, IDLE, NO_STOP_AGENT, SAM, Bench, example,
                            running)
 
 #: The connector of this version, which can stop a print.
@@ -39,12 +39,13 @@ def file_of(job):
     return f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
 
 
-def sync(bench, snapshot=IDLE, *, watch=None, job=None, sent=(), progress=None):
-    """One sync of the connector: its snapshot, the print it watches and the print stops it
-    has sent. Returns the answer's body."""
+def sync(bench, snapshot=IDLE, *, watch=None, job=None, sent=(), progress=None, answers=None):
+    """One sync of the connector: its snapshot, the print it watches, the print stops it
+    has sent and the printer's answers to its stop message. Returns the answer's body."""
     body = dict(snapshot)
     body['watching'] = None if watch is None else {'id': watch, 'job': job}
     body['print_stops_sent'] = list(sent)
+    body['print_stop_answers'] = answers
     answer = bench.sync(body, progress)
     assert answer.status_code == 200, answer.get_json()
     return answer.get_json()
@@ -158,6 +159,118 @@ def test_the_printer_did_not_stop_at_thirty_seconds_after_sent(bench):
     again = stop_record(bench)
     assert (again['state'], again['asked_by']['name']) == ('asked', 'Alex Chen')
     assert again['id'] != stop_id
+
+
+#: The H2S's answer to the plain stop it refused on Sat 2026-12-05, and its echo of a stop it
+#: took (seen of a stop at its screen, with its own `sequence_id`).
+REFUSED = {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'is_from_mqtt': True}
+SEQUENCE = '123456789'
+
+
+def answered(stop_id, *answers, sequence=SEQUENCE):
+    return {'id': stop_id, 'sequence_id': sequence, 'answers': list(answers)}
+
+
+def test_a_refusal_by_the_printer_ends_the_print_stop_at_once_with_its_reason(bench):
+    job = printing(bench)
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    # Sent and refused in one sync, no time passing: the thirty seconds are not waited out.
+    after = going(bench, job, sent=[stop_id], answers=answered(stop_id, REFUSED, sequence=None))
+    assert 'print_stop' not in after
+    stop = stop_record(bench)
+    assert (stop['state'], stop['refused']['result'], stop['refused']['reason']) == (
+        'not_stopped', 'FAIL', 'ERROR COMMAND')
+    error = current(bench, SAM)['print_stop']['error']
+    assert (error['code'], error['message'], error['remedy'], error['retryable']) == (
+        'delivery.printer_refused_stop', 'The printer refused to stop the print.',
+        "The print can be stopped at the printer's screen.", True)
+    assert "'ERROR COMMAND'" in error['detail']
+    lines = [f for _c, event, f in bench.log if event == 'print_stop_refused']
+    assert [(f['print_stop'], f['result'], f['reason']) for f in lines] == [
+        (stop_id, 'FAIL', 'ERROR COMMAND')]
+    # The answer repeated at the next sync changes nothing and says nothing again.
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, REFUSED, sequence=None))
+    assert len([1 for _c, event, _f in bench.log if event == 'print_stop_refused']) == 1
+    # The stop no longer decides the end: a stop at the screen is the printer's.
+    sync(bench, dict(ended(job), printer_report={'gcode_state': 'FAILED',
+                                                  'print_error': 0x0300400C}))
+    assert bench.record(job)['stopped_by'] == {'kind': 'printer'}
+
+
+def test_the_contracts_example_of_a_refusal_is_read_as_one():
+    from penguin_delivery_relay import service
+    body = example('connector-relay/sync-body-stop-answered.json')
+    stop_id, sequence, answers = service.read_stop_answers(body['print_stop_answers'])
+    assert stop_id in body['print_stops_sent']
+    assert [service.answers_our_stop(a, sequence) for a in answers] == [True]
+    assert answers[0]['result'] == 'FAIL'
+
+
+@pytest.mark.parametrize('answer, sequence, ours', [
+    ({'result': 'FAIL', 'sequence_id': SEQUENCE}, SEQUENCE, True),
+    ({'result': 'FAIL', 'sequence_id': '285'}, SEQUENCE, False),       # the screen's own stop
+    ({'result': 'FAIL', 'is_from_mqtt': True}, None, True),            # as seen, no sequence
+    ({'result': 'FAIL', 'is_from_mqtt': True}, SEQUENCE, True),
+    ({'result': 'FAIL'}, None, False),
+    ({'result': 'FAIL', 'is_from_mqtt': False}, None, False),
+    ({'result': 'FAIL', 'sequence_id': '285'}, None, False),
+])
+def test_an_answer_is_to_the_connectors_stop_by_its_sequence_id_or_over_mqtt_with_none(
+        answer, sequence, ours):
+    from penguin_delivery_relay import service
+    assert service.answers_our_stop(answer, sequence) is ours
+
+
+def test_an_answer_not_to_the_connectors_stop_or_to_another_print_stop_changes_nothing(bench):
+    job = printing(bench)
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    screen = {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'sequence_id': '285'}
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, screen))
+    going(bench, job, sent=[stop_id], answers=answered('s' + '9' * 16, REFUSED))
+    assert stop_record(bench)['state'] == 'sent'
+
+
+def test_a_success_is_a_line_once_and_the_print_ends_stopped_by_that_user(bench):
+    job = printing(bench)
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    echo = {'result': 'SUCCESS', 'reason': 'SUCCESS', 'sequence_id': SEQUENCE,
+            'is_from_mqtt': True}
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, echo))
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, echo))
+    stop = stop_record(bench)
+    assert (stop['state'], stop['accepted_at']) == ('sent', rec.stamp(bench.clock.now()))
+    lines = [f for _c, event, f in bench.log if event == 'print_stop_accepted']
+    assert [(f['print_stop'], f['result']) for f in lines] == [(stop_id, 'SUCCESS')]
+    sync(bench, ended(job), sent=[stop_id], answers=answered(stop_id, echo))
+    assert bench.record(job)['stopped_by']['kind'] == 'user'
+
+
+@pytest.mark.parametrize('value', [
+    None, [], 'FAIL', {'id': 'nope', 'sequence_id': None, 'answers': [REFUSED]},
+    {'id': 's' + '4' * 16, 'sequence_id': 7, 'answers': [REFUSED]},
+    {'id': 's' + '4' * 16, 'sequence_id': None, 'answers': {'result': 'FAIL'}},
+    {'id': 's' + '4' * 16, 'sequence_id': None, 'answers': [{'result': 3}, 'x', None]},
+])
+def test_answers_of_another_shape_are_read_as_none(value):
+    from penguin_delivery_relay import service
+    read = service.read_stop_answers(value)
+    assert read is None or read[2] == []
+
+
+def test_only_the_first_five_answers_are_read_and_their_texts_are_cut():
+    from penguin_delivery_relay import service
+    many = [{'result': 'fail', 'reason': 'r' * 500}] * 9
+    stop_id, sequence, read = service.read_stop_answers(
+        {'id': 's' + '4' * 16, 'sequence_id': 'x' * 500, 'answers': many})
+    assert len(read) == service.MAX_STOP_ANSWERS
+    assert read[0] == {'result': 'FAIL', 'reason': 'r' * service.MAX_ANSWER_TEXT}
+    assert len(sequence) == service.MAX_ANSWER_TEXT
 
 
 def test_it_lapses_at_sixty_seconds_and_not_at_fifty_nine(bench):

@@ -14,6 +14,7 @@
   "job_progress": {"id": "j5b20e7c4", "stage": "starting", "start_sent": true},
   "watching": {"id": "w91c3e07a5b2d84f6", "job": "j5b20e7c4"},
   "print_stops_sent": [],
+  "print_stop_answers": null,
   "printer_report": {
     "command": "push_status",
     "gcode_state": "RUNNING",

@@ -148,3 +148,20 @@ def test_the_stop_keys_are_the_codes_the_h2s_table_words_as_a_cancelling():
     assert faults.STOP_KEYS == frozenset({'0300400C', '0500400E'})
     for key in faults.STOP_KEYS:
         assert 'cancel' in faults.message(H2S, key).lower()
+
+
+# --- PenguinSlicer's own hints ---
+
+def test_each_hint_is_ours_dated_and_for_a_key_the_tables_hold():
+    from penguin_delivery_relay import printer_reading as pr
+    assert set(faults.HINTS) == {'05008086'}
+    for key, (words, seen) in faults.HINTS.items():
+        assert faults.hint(key) == words and words.endswith('.')
+        assert seen.startswith(('Mon ', 'Tue ', 'Wed ', 'Thu ', 'Fri ', 'Sat ', 'Sun '))
+        assert faults.message(H2S, key) and words not in faults.message(H2S, key)
+    fault = pr.Fault(key='05008086', kind='print_error', code_shown='0500-8086',
+                     message=faults.message(H2S, '05008086'))
+    assert fault.as_object()['hint'] == 'This can also mean that something is still on the plate.'
+    plain = pr.Fault(key='05008061', kind='print_error', code_shown='0500-8061', message=None)
+    assert 'hint' not in plain.as_object()
+    assert faults.hint(None) is None and faults.hint('05008061') is None

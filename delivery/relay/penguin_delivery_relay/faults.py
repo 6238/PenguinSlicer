@@ -16,6 +16,15 @@ from importlib import resources
 # cancelled."): the sign of a stop, not a fault.
 STOP_KEYS = frozenset({'0300400C', '0500400E'})
 
+#: PenguinSlicer's own words beside a fault, by its key: what the printer's sentence does not
+#: say, and what was seen to be the case. Each is ours, never the printer's (the page shows it
+#: apart from the printer's sentence), and each row names when it was seen.
+#: - 05008086: on Sat 2026-12-05 the H2S paused with "Toolhead Camera is dirty..." while a
+#:   part from the print before was still on the plate.
+HINTS = {
+    '05008086': ('This can also mean that something is still on the plate.', 'Sat 2026-12-05'),
+}
+
 MESSAGE_LIMIT = 400
 _PREFIX = re.compile(r'[0-9A-Z]{3}')
 _LINE_BREAK = re.compile(r'\r\n|\r|\n')
@@ -101,6 +110,12 @@ def forget_tables():
     """Drop the tables read so far (for the tests)."""
     with _lock:
         _tables.clear()
+
+
+def hint(key):
+    """PenguinSlicer's own words beside a fault's key (HINTS), or None."""
+    found = HINTS.get(key) if isinstance(key, str) else None
+    return found[0] if found else None
 
 
 def message(serial, key):

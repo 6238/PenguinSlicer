@@ -178,6 +178,50 @@ def read_sent_ids(value):
                      if isinstance(item, str) and PRINT_STOP_ID_RE.fullmatch(item))
 
 
+#: The most answers of a sync's `print_stop_answers` the relay reads (the connector keeps five).
+MAX_STOP_ANSWERS = 5
+#: The most characters of an answer's `reason` and `sequence_id` the relay keeps.
+MAX_ANSWER_TEXT = 80
+
+
+def read_stop_answers(value):
+    """A sync's `print_stop_answers` as `(print stop id, sequence_id sent, [answer, ...])`, or
+    None when it is not of the contract's form. Each answer keeps `result` (upper case),
+    `reason`, `sequence_id` and `is_from_mqtt` when each is plain; one with no text `result`
+    is passed over."""
+    if not isinstance(value, dict):
+        return None
+    stop_id, sequence, answers = value.get('id'), value.get('sequence_id'), value.get('answers')
+    if not (isinstance(stop_id, str) and PRINT_STOP_ID_RE.fullmatch(stop_id)):
+        return None
+    if sequence is not None and not isinstance(sequence, str):
+        return None
+    if not isinstance(answers, list):
+        return None
+    read = []
+    for answer in answers[:MAX_STOP_ANSWERS]:
+        if not isinstance(answer, dict) or not isinstance(answer.get('result'), str):
+            continue
+        kept = {'result': answer['result'][:MAX_ANSWER_TEXT].upper()}
+        for key in ('reason', 'sequence_id'):
+            if isinstance(answer.get(key), str):
+                kept[key] = answer[key][:MAX_ANSWER_TEXT]
+        if isinstance(answer.get('is_from_mqtt'), bool):
+            kept['is_from_mqtt'] = answer['is_from_mqtt']
+        read.append(kept)
+    return stop_id, (sequence[:MAX_ANSWER_TEXT] if sequence else None), read
+
+
+def answers_our_stop(answer, sequence):
+    """Is this answer of the printer to the stop message the connector sent? The rule, in one
+    place: it carries the `sequence_id` that message carried; or it carries none and says it
+    came over MQTT, as the H2S's answer to a stop sent with no `sequence_id` did on Sat
+    2026-12-05. A stop at the printer's screen is echoed with a `sequence_id` of its own."""
+    if answer.get('sequence_id') is not None:
+        return sequence is not None and answer['sequence_id'] == sequence
+    return answer.get('is_from_mqtt') is True
+
+
 def _stop_user(stop):
     """A print stop's `stopped_by` for the delivery job's record."""
     asked_by = stop.get('asked_by') or {}
@@ -374,7 +418,8 @@ class Relay:
         self._keys = secret_keys
         self.settings = settings if settings is not None else RelaySettings()
         self.engine = PrinterRelay(clock=clock.now, key=printer_key,
-                                   stale_after_s=self.settings.stale_after_s)
+                                   stale_after_s=self.settings.stale_after_s,
+                                   end_settle_s=self.settings.end_settle_s)
         self.limiter = RateLimiter(clock.now)
         #: The `printer_report_unread` lines, at most once an hour for each printer and path.
         self._unread = pr.Unread(lambda **fields: self.log('printer_report_unread', **fields),
@@ -1504,6 +1549,13 @@ class Relay:
                 detail=f'print stop {stop.get("id")} of {what} asked at {stop.get("asked_at")} '
                        f'{given} and was not sent to the printer within '
                        f'{self.settings.print_stop_lapse_s:g} s')
+        elif state == 'not_stopped' and isinstance(stop.get('refused'), dict):
+            refused = stop['refused']
+            error = errors.report_for_code(
+                'delivery.printer_refused_stop',
+                detail=f'print stop {stop.get("id")} of {what} was sent to the printer at '
+                       f'{stop.get("sent_at")}; the printer answered {refused.get("result")!r} '
+                       f'with the reason {refused.get("reason")!r}')
         elif state == 'not_stopped':
             error = errors.report_for_code(
                 'delivery.printer_did_not_stop',
@@ -1682,6 +1734,65 @@ class Relay:
             self.engine.print_stop_sent(stop['job'], _stop_user(stop))
         if made:
             self._stop_line('print_stop_sent', group_id, connector, stop)
+
+    def print_stop_answered(self, printer, body):
+        """A sync's `print_stop_answers`: the printer's answers to a stop, heard by the
+        connector after it sent the stop message of the print stop they name. Read after
+        `print_stop_heard`, so that a print stop sent and answered in one sync is known sent.
+        The first answer to this connector's own message (answers_our_stop) decides: a
+        `result` other than `SUCCESS` ends the print stop at once as not stopped, refused by
+        the printer, with the printer's `reason` kept (`print_stop_refused`); a `SUCCESS` is
+        a line (`print_stop_accepted`), and the print's end decides the rest. Each once: a
+        repeat of the answer at a later sync changes nothing."""
+        read = read_stop_answers(body.get('print_stop_answers'))
+        if read is None:
+            return
+        stop_id, sequence, answers = read
+        ours = next((a for a in answers if answers_our_stop(a, sequence)), None)
+        if ours is None:
+            return
+        group_id, connector = printer
+        refused = ours['result'] != 'SUCCESS'
+        now = self.clock.now()
+        made = []
+
+        def change(record):
+            made.clear()
+            current = record.get('print_stop')
+            if (record.get('connector') != connector or not isinstance(current, dict)
+                    or current.get('id') != stop_id
+                    or current.get('state') not in ('asked', 'given', 'sent', 'lapsed')):
+                return None
+            if refused:
+                current['state'] = 'not_stopped'
+                current['refused'] = {'result': ours['result'],
+                                      'reason': ours.get('reason'),
+                                      'at': rec.stamp(now)}
+            elif current.get('accepted_at') is None:
+                current['accepted_at'] = rec.stamp(now)
+            else:
+                return None
+            made.append(copy.deepcopy(current))
+            return record
+
+        try:
+            written = self._update_paired(group_id, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            # The connector names the answers again at the next sync.
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='print stop answered', error=str(error))
+            return
+        if not made:
+            return
+        if refused:
+            self._stop_line('print_stop_refused', group_id, connector, made[0],
+                            result=ours['result'], reason=ours.get('reason'))
+            self._withdraw_if_not_stopped(written.get('print_stop'))
+        else:
+            self._stop_line('print_stop_accepted', group_id, connector, made[0],
+                            result=ours['result'], reason=ours.get('reason'))
 
     def print_stop_for_sync(self, printer, can_stop):
         """The sync answer's `print_stop` for this connector, or None: the group's print stop

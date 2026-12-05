@@ -1,0 +1,38 @@
+{
+  "state": "paused",
+  "unrecognised": null,
+  "file": "Gusset_Plate-20261128-1205-j5b20e7c4",
+  "job_name": "Gusset_Plate-20261128-1205-j5b20e7c4",
+  "stage_code": 13,
+  "percent": 0,
+  "remaining_min": 18,
+  "layer": 0,
+  "layers": 48,
+  "whole": true,
+  "printer": {"model": "H2S", "name": "Shop H2S", "serial": "09300A"},
+  "report_age_s": 0,
+  "watching": {"id": "w91c3e07a5b2d84f6", "job": "j5b20e7c4"},
+  "print_stops_sent": ["s4e0b9c27d1f6a385"],
+  "print_stop_answers": {
+    "id": "s4e0b9c27d1f6a385",
+    "sequence_id": "153820471",
+    "answers": [
+      {"result": "FAIL", "reason": "ERROR COMMAND", "is_from_mqtt": true,
+       "sequence_id": "153820471"}
+    ]
+  },
+  "printer_report": {
+    "command": "push_status",
+    "gcode_state": "PAUSE",
+    "stg_cur": 13,
+    "mc_percent": 0,
+    "mc_remaining_time": 18,
+    "layer_num": 0,
+    "total_layer_num": 48,
+    "subtask_name": "Gusset_Plate-20261128-1205-j5b20e7c4",
+    "print_error": 83918988,
+    "hms": []
+  },
+  "printer_report_cut": false,
+  "removed": []
+}
