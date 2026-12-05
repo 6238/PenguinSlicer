@@ -518,8 +518,10 @@ code. A line names a printer by its connector id and group.
   [examples/relay-caller/log-line-telemetry.json](examples/relay-caller/log-line-telemetry.json).
 - **A printer message:** `log("connector", "printer_message", fields)`, one line for each
   printer message the relay takes from a paired connector, with `connector`, `group`,
-  `boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, `message` (an object) or
-  `raw_base64`, and `access_code_found` when the entry sets it
+  `boot`, `seq`, `connector_time` (the entry's `at`), `bytes`, `unchanged_left_out` when
+  the entry gives a whole number from 1 to 10¹² (how many messages the connector left out as
+  unchanged before it, [the filter](connector-relay.md#the-filter-of-the-printers-messages)),
+  `message` (an object) or `raw_base64`, and `access_code_found` when the entry sets it
   ([example](examples/relay-caller/log-line-printer-message.json)). A printer message is
   known by its group, connector, `boot` and `seq`. The relay neither cuts nor cleans it.
   Inside `message` the caller's log withholds only a key named `access_code`, at any depth;

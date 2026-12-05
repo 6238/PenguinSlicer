@@ -23,6 +23,9 @@ const TABLE = example('settings-table.json');
 const DEFAULT = example('configuration-default.json');
 const HAND = example('configuration-hand-written.json');
 const ME = example('wizard-front/me.json');
+// The built-in default with every profile's supports left at its process's own value, off.
+const SUPPORTS_OFF = structuredClone(DEFAULT);
+for (const f of SUPPORTS_OFF.filaments) for (const p of f.profiles) delete p.overrides?.enable_support;
 const entry = (name) => TABLE.settings.find((s) => s.name === name);
 
 function browser() {
@@ -133,7 +136,8 @@ test('the quick changes\' menus offer the owner\'s values, each written as Orca 
 test('a menu shows the profile\'s value with no change, and the user\'s change once there is one', async () => {
   const page = await openPage(undefined, { profile: 'Structural' });
   const chosen = () => Object.fromEntries(page.settings.quick().map((q) => [q.id, q.chosen]));
-  assert.deepEqual(chosen(), { infill: '40%', walls: '4', supports: '0', brim: 'auto_brim' });
+  // every profile of the built-in default turns supports on, so Supports starts at On
+  assert.deepEqual(chosen(), { infill: '40%', walls: '4', supports: '1', brim: 'auto_brim' });
   page.settings.setQuick('infill', '50%');
   assert.equal(chosen().infill, '50%');
   assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '50%' }]);
@@ -166,13 +170,13 @@ test('choosing the profile\'s own value on a menu removes the change', async () 
 test('Supports On writes enable_support and support_type tree(auto), whatever the profile\'s type; Off writes nothing for support_type', async () => {
   const table = structuredClone(TABLE);
   for (const v of Object.values(table.process_values)) v.support_type = 'normal(auto)';
-  const page = await openPage(undefined, { table });
+  const page = await openPage(undefined, { configuration: SUPPORTS_OFF, table });
   page.settings.setQuick('supports', '1');
   assert.deepEqual(page.settings.changes(), [{ name: 'enable_support', value: '1' }, { name: 'support_type', value: 'tree(auto)' }]);
   page.settings.setQuick('supports', '0');
   assert.deepEqual(page.settings.changes(), [{ name: 'support_type', value: 'tree(auto)' }]);
   // with the profile's own tree(auto), On is one change
-  const plain = await openPage();
+  const plain = await openPage(undefined, { configuration: SUPPORTS_OFF });
   plain.settings.setQuick('supports', '1');
   assert.deepEqual(plain.settings.changes(), [{ name: 'enable_support', value: '1' }]);
 });
@@ -193,7 +197,7 @@ test('a quick change takes only a value its menu offers', async () => {
 });
 
 test('Supports shows On when enable_support is "1", whatever support_type is', async () => {
-  const page = await openPage();
+  const page = await openPage(undefined, { configuration: SUPPORTS_OFF });
   assert.equal(page.settings.set('enable_support', '1').ok, true);
   assert.equal(page.settings.set('support_type', 'normal(manual)').ok, true);
   assert.equal(page.settings.quick().find((q) => q.id === 'supports').chosen, '1');
@@ -440,12 +444,12 @@ test('each change has its line, a setting with a quick change in the quick chang
   page.settings.setQuick('brim', 'no_brim');
   page.settings.set('layer_height', '0.2');
   page.settings.set('sparse_infill_pattern', 'gyroid');
-  page.settings.setQuick('supports', '1');
+  page.settings.setQuick('supports', '0');
   assert.deepEqual(page.store.get().plate.changes, [
     { name: 'brim_type', section: 'Others', label: 'Brim', value: 'Off', profile: 'Auto' },
     { name: 'layer_height', section: 'Quality', label: 'Layer height', value: '0.2 mm', profile: '0.24 mm' },
     { name: 'sparse_infill_pattern', section: 'Strength', label: 'Sparse infill pattern', value: 'Gyroid', profile: 'Cross Hatch' },
-    { name: 'enable_support', section: 'Support', label: 'Supports', value: 'On (tree, auto)', profile: 'Off' },
+    { name: 'enable_support', section: 'Support', label: 'Supports', value: 'Off', profile: 'On (tree, auto)' },
   ]);
   assert.equal(page.settings.boxTitle(), '4 settings changed from Standard');
   page.settings.resetAll();

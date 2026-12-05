@@ -22,6 +22,8 @@ MAIN_THREAD_HOLD_MS = 250
 
 def open_layout(page, server, files, width=320, quantities=None):
     w = Wizard(page, server, width=width, fake_clock=False)
+    # The built-in default turns supports on; these tests are written at the 5 mm of supports off.
+    w.run("wizard.settings.setQuick('supports', '0');")
     w.page.check("#upload-units input[value=mm]")       # the contract's parts are in millimetres
     choose(w, *files)
     w.until(f"return wizard.parts.rows().length === {len(files)} && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")

@@ -35,7 +35,7 @@ test('entering the Preview step submits the plate configuration, with the plate\
     { ref: 'p1', orientation: '+z', angle: 90, x: 150, y: 80 },
     { ref: 'p2', orientation: '+z', angle: 0, x: 240, y: 200 },
   ]);
-  assert.deepEqual(sent.overrides, { wall_loops: '4', sparse_infill_density: '40%' });
+  assert.deepEqual(sent.overrides, { enable_support: '1', wall_loops: '4', sparse_infill_density: '40%' });
   assert.equal(sent.local_time.length, 13);
   const request = page.server.made('POST', '/api/slices')[0];
   assert.equal(request.headers['x-penguinslicer-wizard'], '1');
@@ -52,7 +52,7 @@ test('entering the Preview step submits the plate configuration, with the plate\
 test('the user\'s changes ride on the profile\'s own overrides', async () => {
   const page = await openPage({ changes: { wall_loops: '6', layer_height: '0.16' } });
   await page.enter();
-  assert.deepEqual(page.submissions()[0].overrides, { wall_loops: '6', sparse_infill_density: '40%', layer_height: '0.16' });
+  assert.deepEqual(page.submissions()[0].overrides, { enable_support: '1', wall_loops: '6', sparse_infill_density: '40%', layer_height: '0.16' });
 });
 
 test('a submission whose answer was lost is repeated with the same value, and one slice job is followed', async () => {

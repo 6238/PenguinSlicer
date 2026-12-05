@@ -1800,3 +1800,29 @@ the reasons `address_not_set` and `another_address`, `same_address` in the front
 the joined suite's double start `FrontServer(with_its_address=True)`. The strict form now
 also refuses a port above 65535. The hosted profile's further settings (what else a hosted
 front server refuses or requires once it serves only HTTPS) are left to the hosting phase.
+
+**Sat 2026-12-05, the owner: the connector leaves out the printer's messages that only
+repeat, by a filter the relay sends.** The owner: "take a look at what the idle state
+messages are and find appropriate filtering to apply at the connector (to only keep the
+messages that might be potentially interesting to further development)". The first log of
+the H2S, paired that day, showed why
+([what the H2S sends](../../orchestration/printer/h2s-messages.md#the-idle-report-read-on-sat-2026-12-05)):
+idle, it sends its whole status report (`print.command` `push_status`, 14,084 bytes as sent,
+a 6,951-byte line of the log) 0.86 times a second; of 1,882 such reports in 36.5 minutes,
+1,507 were identical to the one before and the other 374 differed only in seven
+temperatures moving a degree. So the connector passes a message on only when it differs from
+the last one of its kind it passed on (its top-level keys with their `command`), the
+relay's ignored paths set aside, and passes one of each kind on at least every 60 s by its
+own clock; the next entry passed on carries `unchanged_left_out`, which the front server
+writes on the `printer_message` line and `make printer-messages` totals. The paths (the
+seven temperatures, seen, and `print.wifi_signal`, believed) and the interval are data from
+the relay's table beside its other readings, `printer_reading.UNCHANGED_IGNORED`, sent with
+the sync answer's yes as `printer_messages_filter`; the connector holds no list of its own,
+by the owner's rule that the connector does as little as possible and the server sends it
+data, never behaviour. No ability is added: the filter rides on `printer_messages`, a
+connector of before ignores it and a relay of before sends none, which is no filter. A
+filter the connector cannot read is no filter, said once in a `note`. A left-out message
+takes no `seq`, so a gap in `seq` still means a message dropped. Replayed through the filter,
+the 1,891 messages of that idle stretch would have been 46 lines. In the same change the
+idle H2S's `print.stg_cur` `-1`, which wrote a `printer_report_unread` line, is read as no
+stage (`printer_reading.NO_STAGE`, seen).

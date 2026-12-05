@@ -3,5 +3,12 @@
   "holds": true,
   "stopping": false,
   "printer_messages": true,
+  "printer_messages_filter": {
+    "ignored_paths": ["print.nozzle_temper", "print.device.extruder.info[].temp",
+                      "print.info.temp", "print.device.ctc.info.temp",
+                      "print.device.bed.info.temp", "print.bed_temper",
+                      "print.device.bed_temp", "print.wifi_signal"],
+    "pass_on_every_s": 60
+  },
   "remove": ["Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf"]
 }

@@ -80,9 +80,17 @@ def test_a_listed_stage_gives_its_name_and_words(lines):
 
 
 def test_an_unlisted_stage_gives_no_words_and_one_line(lines):
-    reading = read({'gcode_state': 'RUNNING', 'stg_cur': -1}, lines)
+    reading = read({'gcode_state': 'RUNNING', 'stg_cur': -2}, lines)
     assert reading.stage is None
-    assert lines == [('print.stg_cur', -1)]
+    assert lines == [('print.stg_cur', -2)]
+
+
+def test_the_idle_h2ss_stage_minus_one_is_no_stage_and_no_line(lines):
+    """Seen Sat 2026-12-05: every idle report of the H2S, `gcode_state` `FINISH`."""
+    reading = read({'gcode_state': 'FINISH', 'stg_cur': -1}, lines)
+    assert reading.stage is None and reading.stage_number is None
+    assert not reading.waiting and lines == []
+    assert pr.NO_STAGE[-1].startswith('seen Sat 2026-12-05')
 
 
 def test_a_waiting_stage_or_a_paused_main_state_is_a_wait(lines):

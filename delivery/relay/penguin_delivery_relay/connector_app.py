@@ -33,6 +33,7 @@ from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from . import abilities
+from . import printer_reading
 from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
@@ -272,8 +273,12 @@ def make_connector_app(relay):
                   'stopping': relay.stopping}
         # `printer_messages`: whether the connector is to send the printer's messages, said only
         # to a connector whose request lists the ability (left out means false).
+        # With a yes, `printer_messages_filter`: which of them the connector leaves out as
+        # unchanged, data from the relay's table (printer_reading.UNCHANGED_IGNORED).
         if 'printer_messages' in theirs():
             answer['printer_messages'] = settings.printer_messages
+            if settings.printer_messages:
+                answer['printer_messages_filter'] = printer_reading.message_filter()
         # `print_stop`: the group's print stop, given only to a connector that lists the
         # ability, at each sync until the print ends, it lapses or the printer did not stop.
         try:

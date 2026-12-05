@@ -594,6 +594,11 @@ class Intake:
             fields = {'connector': key.connector, 'group': group, 'boot': key.boot, 'seq': seq,
                       'connector_time': ascii_text(entry.get('at'), MAX_STAMP_CHARS),
                       'bytes': entry['bytes']}
+            # How many messages the connector left out as unchanged before this one: written
+            # only when a whole number from 1 to 10**12; any other value is left off.
+            left_out = _plain_number(entry.get('unchanged_left_out'), True)
+            if left_out is not None and left_out > 0:
+                fields['unchanged_left_out'] = left_out
             if 'message' in entry:
                 fields['message'] = entry['message']
             else:

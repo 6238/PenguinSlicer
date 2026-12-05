@@ -1348,7 +1348,10 @@ Each is written into the changes as Orca writes it:
 A menu shows the value the plate will be sliced with: the user's change when there is one,
 else the profile's value, with no "Default (…)" entry (the mockup's menus start with one; the
 guide's menu is the list itself). Supports shows On when `enable_support` is `"1"`, whatever
-`support_type` is. Choosing the profile's own value removes the change, since a change put
+`support_type` is. Every profile of the built-in default overrides `enable_support` to `"1"`
+([The built-in default](../contracts/configuration.md#the-built-in-default)), so with it
+Supports starts at On, Off is a change, and the Layout step's spacing starts at
+`SPACING_SUPPORTS_MM` (12 mm). Choosing the profile's own value removes the change, since a change put
 back to the profile's value is no change; Supports Off writes `enable_support` and leaves any
 change of `support_type` as it stands. Values are compared as numbers where the setting is a
 number (`"40.0%"` is the list's `"40%"`; a percentage is never a plain number). A value off a

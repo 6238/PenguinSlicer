@@ -14,6 +14,36 @@ reading of the log corrects data, not code. A row below marked **believed** is b
 [the design's table "What is not yet seen from the H2S"](../../specs/2026-12-03-printer-after-first-prints-design.md#what-is-not-yet-seen-from-the-h2s)
 and Orca's source; a row marked **seen** names where in the log it was seen.
 
+## The idle report, read on Sat 2026-12-05
+
+The first printer messages of the H2S reached the log of the running copy
+(`/var/tmp/penguin-copy-2026-12-04/log`) on Sat 2026-12-05, from one connector paired with
+the H2S, under one `boot`. Read from 11:47:50 to 12:24:20 Pacific, the stretch before the
+first `gcode_state` other than `FINISH` (a print was started after it):
+
+| What | Seen |
+|---|---|
+| The idle report | `print.command` `push_status`, the whole status every time: 1,882 of them in 36.5 minutes, 0.86 a second |
+| Its size | 14,084 bytes as the printer sent it (`bytes`), 5,976 as compact JSON, each `printer_message` line of the log 6,951 bytes: 13 MB of log in that half hour |
+| Its sameness | 1,507 (80 %) identical to the one before; the other 374 differed only in one or more of `print.nozzle_temper`, `print.device.extruder.info[].temp`, `print.info.temp`, `print.device.ctc.info.temp`, `print.device.bed.info.temp`, `print.bed_temper` and `print.device.bed_temp`, each a degree at a time; none differed in anything else |
+| `print.wifi_signal` | `-60dBm` throughout |
+| `print.gcode_state`, `print.stg_cur` | `FINISH` and `-1` in every report |
+| Other messages in the stretch | nine: one `print.command` `project_file`, six `gcode_line` and two `system` messages |
+
+So the relay's table `printer_reading.UNCHANGED_IGNORED` has the connector leave out a
+message equal to the last one of its kind once those seven temperatures are set aside (each
+row **seen**), and `print.wifi_signal` too (**believed**: a signal strength is believed to
+jitter, though constant here), passing one of each kind on at least every 60 s
+(`printer_reading.PASS_ON_EVERY_S`; [the connector and the relay](../../../contracts/connector-relay.md#the-filter-of-the-printers-messages)).
+Replayed through the connector's filter, the stretch's 1,891 messages would have been 46
+lines of the log (37 of them status reports, about one a minute); the whole log as it stood
+at 12:28:49 Pacific, the stretch and the first four minutes of the print after it, 2,165
+messages, would have been 210.
+
+| What | Reading | Mark |
+|---|---|---|
+| `print.stg_cur` `-1` | no stage, with no `printer_report_unread` line (`printer_reading.NO_STAGE`); before, it was read as not known with that line, while `gcode_state` was `FINISH` | **seen** Sat 2026-12-05: every idle report, and also a few reports in `PREPARE` and `RUNNING` at the start of the print after it |
+
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
 **The log held no printer message.** The log folder of the running copy,
