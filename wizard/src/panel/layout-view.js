@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitControls.js';
 
+import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
 import * as W from '../layout-sentences.js';
 import { BAD, SELECTED, SELECTED_BAD, bodyColours } from './layout-colours.js';
@@ -132,7 +133,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   canvas.setAttribute('aria-label', 'The plate');
   container.prepend(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(drawingRatio());
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COL.background);
   const camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
@@ -222,9 +223,13 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   const holds = clock ? createHoldMeter(clock) : null;
   let using = false;
 
+  // The drawing buffer follows the view's size and the screen's pixel ratio of the moment: a zoom,
+  // or the window moved to a screen of another density, draws at the new ratio, not the one the
+  // page opened at.
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
+    renderer.setPixelRatio(drawingRatio());
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -232,6 +237,7 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
     invalidate();
   }
   new ResizeObserver(resize).observe(container);
+  watchPixelRatio(resize);
 
   // ---- the meshes follow the model
   function geometryOf(key) {

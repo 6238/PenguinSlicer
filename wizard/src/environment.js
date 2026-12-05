@@ -60,6 +60,29 @@ export function osOf(navigator) {
   return 'unknown';
 }
 
+// The pixel ratio a 3D view draws at: the screen's, up to 2 (past that the drawing costs more and
+// shows no more), or 1 where the browser draws 3D in software.
+export function drawingRatio(software = false, win = globalThis) {
+  return software ? 1 : Math.min(2, win.devicePixelRatio || 1);
+}
+
+// Calls `onChange` each time the screen's pixel ratio changes: the browser zoomed in or out, or the
+// window moved to a screen of another density. Moving to another screen changes no element's size
+// in CSS pixels, so no ResizeObserver hears of it; the media query for the ratio of the moment
+// does, and is asked afresh for the new ratio at each change. Returns a function that stops it.
+export function watchPixelRatio(onChange, win = globalThis) {
+  if (typeof win.matchMedia !== 'function') return () => {};
+  let query = null;
+  const changed = () => { arm(); onChange(); };
+  function arm() {
+    if (query) query.removeEventListener('change', changed);
+    query = win.matchMedia(`(resolution: ${win.devicePixelRatio || 1}dppx)`);
+    query.addEventListener('change', changed);
+  }
+  arm();
+  return () => { query.removeEventListener('change', changed); };
+}
+
 const UNMASKED_RENDERER = 0x9246;
 const RENDERER = 0x1f01;
 

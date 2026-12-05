@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.conftest import Wizard
+from tests_browser.conftest import DRAWING_BUFFER, Wizard, zoom
 
 WIZARD = Path(__file__).resolve().parent.parent
 SLICED = WIZARD / "tests" / "sliced"
@@ -59,7 +59,7 @@ OPEN = """
     };
     const view = window.__preview = m['layer-preview'].createLayerPreview(host, {
         frames: m.frames.realFrames, clock: m.clock.realClock, startWorker,
-        software: true,
+        software: arg.software ?? true,
         report: (what, fields) => { seen.reports.push([what, fields.detail]); wizard.reports.failure(what, fields); },
         onFailure: (error) => seen.failures.push(error),
         onProgress: (p) => seen.progress.push(p.stage), onLayer: (l) => seen.layers.push(l.index) });
@@ -317,6 +317,18 @@ def test_a_file_that_is_not_a_sliced_file_ends_in_the_wizards_report_and_one_rep
     assert "not a zip archive" in body["detail"]
     assert page.locator("#test-preview .layer-slider").is_hidden()
     assert [what for what, _ in w.run("return window.__seen.reports;")] == ["page_failed"], "reported once, not twice"
+    assert w.problems == []
+
+
+def test_the_drawing_buffer_follows_the_browsers_zoom_where_3d_is_drawn_by_a_graphics_card(page, front_server):
+    # Only a browser shows it: the drawing buffer against the screen's pixel ratio after a zoom.
+    w = Wizard(page, front_server, width=680, height=900, fake_clock=False)
+    w.run(OPEN, {"modules": modules(), "sliced": None, "plate": None, "software": False})
+    canvas = "#test-preview canvas"
+    w.until(DRAWING_BUFFER, [canvas, 1])
+    for factor in (2, 1):
+        zoom(page, factor, 680, 900)
+        w.until(DRAWING_BUFFER, [canvas, factor])
     assert w.problems == []
 
 
