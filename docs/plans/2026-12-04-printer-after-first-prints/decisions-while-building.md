@@ -1512,3 +1512,26 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T13.5, T14.4 (PR-13, PR-14): the wizard reads a verdict only for the plate it was asked for,
+and its fakes hold the contract's shapes inline.** The status asked with `slice` keeps that id
+in the store, and the Send step reads `for_plate` only from an answer for its own sliced plate;
+a change that puts a new sliced plate on the step asks at once, so the verdict is never a
+regular interval late. The other way, reading `for_plate` from whichever answer came last, would
+show one plate's nozzle refusal or preselection over another for up to ten seconds. The three
+printer-object examples are still under `contracts/examples/to-be-built/` in this tree (T13.7 and
+T14.7 move them), so the wizard's tests read the same values from
+`wizard/tests/fakes/printer-for-plate.json`, as T11.6 did for the print stop; when the move
+lands, the fakes can read the moved files and that file go.
+
+**T14.4: an empty slot says "empty" alone, the nozzle's message offers no Download, and a pick
+whose source goes is forgotten.** An empty slot's line is "AMS 1, slot 4 empty", without the
+relay's reason "This slot is empty." beside it, which would say it twice; any other source that
+cannot be chosen shows the relay's reason. The nozzle's amber message has no Download action,
+unlike the amber messages of a printer that cannot take a plate now, since the plate is the wrong
+one for this printer rather than one waiting for it; Download stays in the caret's menu. A pick
+whose source an answer no longer lists as choosable is dropped, and the preselection stands even
+if the spool comes back, so the choice never moves by itself under a user who has moved on. The
+words for where a source is ("External spool", "AMS 1, slot 3", "AMS HT 1") are *proposed*, the
+contract giving places only. The other ways were the reason on every line, Download in the
+nozzle's message as in the others, and a pick that returns with its spool.

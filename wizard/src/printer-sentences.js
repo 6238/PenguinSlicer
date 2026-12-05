@@ -83,6 +83,19 @@ export const PRINTER_ROW = 'Printer';
 export const CHOOSE_ACTION = 'Choose action';
 export const CLEAR_PLATE = 'Check that the plate is clear';
 export const CLEAR_PLATE_REST = (filament) => ` and ${filament || 'the filament'} is loaded. Send starts the print at once.`;
+// The plate-clear line while "Print from" names the filament source (PR-14): without the filament.
+export const CLEAR_PLATE_REST_SOURCES = '. Send starts the print at once.';
+// "Print from" (PR-14): the filament sources the printer reports, one line each. Where each is
+// (*proposed*: the contract gives places, not words), and "empty" for a slot that holds no spool.
+export const PRINT_FROM = 'Print from';
+export const EXTERNAL_SPOOL = 'External spool';
+export const PLACE_OF = (place) => {
+  if (place.kind === 'external') return EXTERNAL_SPOOL;
+  if (place.unit >= 128) return `AMS HT ${place.unit - 127}`;
+  return `AMS ${place.unit + 1}, slot ${place.slot + 1}`;
+};
+export const EMPTY_SLOT = 'empty';
+export const NOT_REPORTED = 'not reported';
 export const MINE_BUTTON = {
   sending: 'Sending…',
   heating: 'Heating…',

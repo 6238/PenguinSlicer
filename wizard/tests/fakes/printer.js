@@ -120,7 +120,7 @@ export class FakePrinter {
     const delivery = id ? this.deliveries.get(id) : null;
     if (id && !delivery) return refuse('front.delivery_unknown');
     switch (kind) {
-      case 'status': return ok(200, this.printer);
+      case 'status': return ok(200, this.status(query));
       case 'mine': return ok(200, this.mine);
       case 'pair': return this.pair(parse(body), ok, refuse);
       case 'unpair':
@@ -150,8 +150,35 @@ export class FakePrinter {
     return ok(201, this.printer);
   }
 
+  // GET /api/printer, with or without `slice` (PR-13): a printer object the test set with a
+  // `for_plate` carries it only when asked with a slice, else null; one set without it is answered
+  // as set.
+  status(query) {
+    const p = this.printer.printer;
+    if (!('for_plate' in p)) return this.printer;
+    const slice = new URLSearchParams(query).get('slice');
+    return { printer: { ...p, for_plate: slice ? p.for_plate : null } };
+  }
+
+  // The four refusals after the present ones (PR-13, PR-14), in the contract's order: the nozzle
+  // (the relay's refusal the test set in `for_plate`, the same report), then the source `print_from`
+  // names: not listed, empty, not choosable. Null when the send passes them.
+  plateRefusal(body, refuse) {
+    const p = this.printer.printer;
+    if (isObject(p.for_plate) && isObject(p.for_plate.refusal)) return ['answer', 409, p.for_plate.refusal, {}];
+    const from = body.print_from;
+    if (from === undefined || !Array.isArray(p.filament_sources)) return null;
+    const same = (a, b) => a.kind === b.kind && a.unit === b.unit && a.slot === b.slot;
+    const source = p.filament_sources.find((s) => same(s.place, from));
+    if (!source) return refuse('delivery.filament_source_gone');
+    if (source.empty) return refuse('delivery.filament_source_empty');
+    if (!source.choosable) return refuse('delivery.filament_source_unnamable');
+    return null;
+  }
+
   send(body, ok, refuse) {
     if (!isObject(body) || typeof body.slice !== 'string') return refuse('front.bad_request');
+    if ('print_from' in body && !isPlace(body.print_from)) return refuse('front.bad_request');
     const live = this.live();
     if (live && live[1].slice === body.slice) return ok(202, { delivery: this.object(live[0], live[1]) });
     const { state, pairing, connector } = this.printer.printer;
@@ -180,6 +207,8 @@ export class FakePrinter {
     };
     if (byState[state]) return refuse(byState[state]);
     if (live) return refuse('delivery.job_in_flight');
+    const plate = this.plateRefusal(body, refuse);
+    if (plate) return plate;
     const accepted = this.example('wizard-front/printer-send-accepted.json');
     this.accepted += 1;
     const id = this.accepted === 1 && !this.deliveries.has(accepted.delivery.id) ? accepted.delivery.id
@@ -283,6 +312,14 @@ function keptOf(delivery) {
 
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// A place as the front server takes it in a send (the contract's "The send names its filament
+// source"): exactly {"kind": "external"}, or exactly kind "ams" with whole numbers `unit` and `slot`.
+function isPlace(p) {
+  if (!isObject(p)) return false;
+  if (p.kind === 'external') return Object.keys(p).length === 1;
+  return p.kind === 'ams' && Number.isInteger(p.unit) && Number.isInteger(p.slot) && Object.keys(p).length === 3;
 }
 
 function parse(body) {
