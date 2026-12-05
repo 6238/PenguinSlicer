@@ -16,6 +16,17 @@ import requests
 
 from penguin_delivery_connector import USER_AGENT, abilities, print_stop
 
+#: The most names of a sync answer's `remove` that are read (the relay names at most 20).
+MAX_REMOVE = 20
+
+
+def read_remove(value):
+    """The sync answer's `remove`: its first MAX_REMOVE texts; anything but a list is none.
+    Each name is checked by the run loop (file_removal.py), never here."""
+    if not isinstance(value, list):
+        return []
+    return [name for name in value[:MAX_REMOVE] if isinstance(name, str)]
+
 
 class RelayError(Exception):
     """Any failure talking to the backend. The run loop logs it and backs off."""
@@ -263,7 +274,7 @@ class RelayClient:
 
     def sync_answer(self, snapshot, job_progress=None, *, hold=False):
         """The sync's whole answer: {"job", "holds", "stopping", "printer_messages",
-        "token"}. With `hold`, the
+        "print_stop", "print_stop_dropped", "remove", "token"}. With `hold`, the
         sync asks to be held (`"hold": true`) and waits up to HELD_SYNC_TIMEOUT for its
         answer. `token` is a new token when the relay hands one, else None.
         `holds` is true when the relay says it holds an idle sync (the older relay says
@@ -292,18 +303,25 @@ class RelayClient:
         # another shape is dropped (`print_stop_dropped`), never acted on.
         stop, dropped = print_stop.read(payload.get('print_stop'))
         # `printer_messages`: whether to send the printer's messages; left out is no.
+        # `remove`: the files to remove from the printer, its first texts; the run loop
+        # checks each for itself (file_removal.py).
         return {'job': job, 'holds': payload.get('holds') is True,
                 'stopping': payload.get('stopping') is True,
                 'printer_messages': payload.get('printer_messages') is True,
                 'print_stop': stop, 'print_stop_dropped': dropped,
+                'remove': read_remove(payload.get('remove')),
                 'token': token if isinstance(token, str) and token else None}
 
-    def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None):
+    def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
+            printer_file=None):
         """Report a job's outcome, with the failure's code, evidence and the figures that
-        fill its sentence. False means the relay no longer holds it: final."""
+        fill its sentence, and `printer_file`, the name the file was written under on the
+        printer, once it was uploaded. False means the relay no longer holds it: final."""
         body = {'ok': bool(ok), 'error': error, 'code': code, 'detail': detail}
         if fields:
             body['fields'] = fields
+        if printer_file:
+            body['printer_file'] = printer_file
         response = self._request('POST', f'/printer/connector/jobs/{job_id}/ack', json=body)
         self._refused(response, 'ack')
         self._check(response, 'ack', handled=(404,))

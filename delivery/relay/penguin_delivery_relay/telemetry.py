@@ -181,6 +181,10 @@ EVENTS = {
                             why=frozenset({'not_known', 'no_print', 'another_watch',
                                            'not_started_here'}),
                             delivery=DELIVERY),
+    'file_removed': _row('info', False, delivery=DELIVERY,
+                         outcome=frozenset({'removed', 'not_on_printer', 'unconfirmed',
+                                            'refused_name'}),
+                         detail=DETAIL),
     'error': _row('error', True, doing=DOINGS, kind=TEXT, message=TEXT, where=TEXT,
                   trace=TRACE, delivery=DELIVERY),
     # A line of the connector's log file with no event of its own: its kind, and the line's

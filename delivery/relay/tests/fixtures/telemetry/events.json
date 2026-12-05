@@ -55,6 +55,8 @@
      "fields": {"print_stop": "s4e0b9c27d1f6a385", "watch": "w91c3e07a5b2d84f6", "delivery": "j5b20e7c4", "published": true}},
     {"event": "print_stop_held", "level": "info", "before_pairing": false,
      "fields": {"print_stop": "s4e0b9c27d1f6a385", "why": "no_print", "delivery": "j5b20e7c4"}},
+    {"event": "file_removed", "level": "info", "before_pairing": false,
+     "fields": {"delivery": "j5b20e7c4", "outcome": "removed", "detail": "250 Delete operation successful."}},
     {"event": "error", "level": "error", "before_pairing": true,
      "fields": {"doing": "uploading", "kind": "OSError", "message": "[Errno 28] No space left on device", "where": "penguin_delivery_connector.run_loop:_upload:1355", "trace": "penguin_delivery_connector.run_loop:handle_job:944 > penguin_delivery_connector.run_loop:_run_job:1055 > penguin_delivery_connector.run_loop:_upload:1355", "delivery": "j8f3a2c10"}},
     {"event": "note", "level": "info", "before_pairing": true, "open": true,

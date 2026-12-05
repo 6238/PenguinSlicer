@@ -110,6 +110,85 @@ _EXTENSIONS = ('.gcode.3mf', '.3mf', '.gcode')
 #: meet.
 PLATE_NUMBER = 1
 
+#: The places a start can name, the contract's `filament-source-places.json` (read by a test
+#: here, as by one of the relay's): the external spool; an AMS unit 0 to 3 with its slots 0 to
+#: 3, `ams_mapping` `unit * 4 + slot`; an AMS HT unit 128 to 135 with its one slot, 0, the
+#: unit's own number. Believed, not yet seen at the H2S: that the printer draws from the slot
+#: the start command names.
+EXTERNAL = {'kind': 'external'}
+AMS_UNITS = range(0, 4)
+AMS_SLOTS = range(0, 4)
+AMS_HT_UNITS = range(128, 136)
+
+
+class Unnamable(ValueError):
+    """A job's `print_from` names no place the start command can name."""
+
+
+def _plain_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def start_fields(source):
+    """The start command's `use_ams` and `ams_mapping` for a job's `print_from`, exactly
+    `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`. Raises
+    Unnamable for any other shape or number."""
+    if source == EXTERNAL and isinstance(source, dict):
+        # The one form that has run on the H2S.
+        return {'use_ams': False, 'ams_mapping': [0]}
+    if not (isinstance(source, dict) and set(source) == {'kind', 'unit', 'slot'}
+            and source['kind'] == 'ams'
+            and _plain_int(source['unit']) and _plain_int(source['slot'])):
+        raise Unnamable(f'not a filament source the start command can name: {source!r:.120}')
+    unit, slot = source['unit'], source['slot']
+    if unit in AMS_UNITS and slot in AMS_SLOTS:
+        return {'use_ams': True, 'ams_mapping': [unit * 4 + slot]}
+    if unit in AMS_HT_UNITS and slot == 0:
+        return {'use_ams': True, 'ams_mapping': [unit]}
+    raise Unnamable(f'no AMS unit {unit} slot {slot} the start command can name')
+
+
+#: The one look after the start gate (`slot_look`): the chosen slot holds a spool, holds
+#: none, or is not known.
+SLOT_HOLDS = 'holds'
+SLOT_EMPTY = 'empty'
+SLOT_NOT_KNOWN = 'not_known'
+
+
+def _same_id(value, number):
+    if isinstance(value, bool):
+        return False
+    if _plain_int(value):
+        return value == number
+    return isinstance(value, str) and value.strip() == str(number)
+
+
+def slot_look(printer_report, source):
+    """What the merged printer's report says of the AMS slot `source` names, by one path
+    only, `ams.ams[].tray[]`, units and trays matched by their `id`: (SLOT_HOLDS, None) when
+    its tray has a `tray_type`, (SLOT_EMPTY, None) when the tray is there with none, else
+    (SLOT_NOT_KNOWN, why): `no_units` (no list of units there: a merge after a reconnection,
+    or sources in a form the connector does not know), `unit_not_listed` or `slot_not_listed`.
+    No presence bit and no material is read: a third form the relay's tables learn needs no
+    change here, only this look is then not made. Believed, not yet seen at the H2S: that an
+    empty slot's tray carries no `tray_type`."""
+    ams = printer_report.get('ams') if isinstance(printer_report, dict) else None
+    units = ams.get('ams') if isinstance(ams, dict) else None
+    if not isinstance(units, list):
+        return SLOT_NOT_KNOWN, 'no_units'
+    unit = next((u for u in units if isinstance(u, dict)
+                 and _same_id(u.get('id'), source['unit'])), None)
+    if unit is None:
+        return SLOT_NOT_KNOWN, 'unit_not_listed'
+    trays = unit.get('tray')
+    tray = next((t for t in trays if isinstance(t, dict)
+                 and _same_id(t.get('id'), source['slot'])), None) \
+        if isinstance(trays, list) else None
+    if tray is None:
+        return SLOT_NOT_KNOWN, 'slot_not_listed'
+    return (SLOT_EMPTY, None) if tray.get('tray_type') in (None, '') else (SLOT_HOLDS, None)
+
+
 #: The three outcomes of PrinterLink.delete, each decided by the printer's answer to the
 #: delete and never by a listing: REMOVED when it confirmed the delete; NOT_ON_PRINTER when
 #: it answered that there is no such file (an upload that never reached it), so there was
@@ -833,25 +912,22 @@ class PrinterLink:
             return UNCONFIRMED, f'no answer: {answer or "the connection dropped"}'
         return (NOT_ON_PRINTER if _NO_SUCH_FILE_RE.match(answer) else UNCONFIRMED), answer
 
-    def start(self, remote_name):
-        """Start the uploaded file. Plate 1 is what the slicer writes.
+    def start(self, remote_name, source=EXTERNAL):
+        """Start the uploaded file from the filament source `source` (a job's `print_from`;
+        the external spool by default). Plate 1 is what the slicer writes.
 
-        use_ams is False: the slice is single-material, and an AMS mapping the group has not
-        asked for would be a surprising default. Revisit if the shop prints from an
-        AMS.
+        `start_fields` makes the command's `use_ams` and `ams_mapping` from it: the external
+        spool is `use_ams` false and `[0]`, the one form that has run on the H2S; an AMS
+        slot is `use_ams` true and the slot's number. The slice holds one filament, so the
+        mapping has one entry. Raises Unnamable for a source it cannot name (the run loop
+        checks it before the upload, so this never happens after one).
 
-        That choice puts the EXTERNAL SPOOL in charge of the material, and the printer
-        checks the spool it has against the filament the slice asks for. The fixed profile
-        set slices Generic PETG for a 0.6 mm High Flow nozzle on the Textured PEI Plate
-        (the slice service's profiles), so an external spool the printer still
-        believes is PLA makes the start fail or the print come out wrong. Nothing here can
-        detect that: the connector reports whatever the printer reports.
-
-        Nothing in this call names the plate or the material. Both travel inside the 3MF,
-        which is why a profile change upstream needs no change here."""
+        Nothing in this call names the plate's material. It travels inside the 3MF, which
+        is why a profile change upstream needs no change here."""
+        fields = start_fields(source)
         return self._require_printer().start_print(
-            remote_name, PLATE_NUMBER, use_ams=False, ams_mapping=[0],
-            flow_calibration=True)
+            remote_name, PLATE_NUMBER, use_ams=fields['use_ams'],
+            ams_mapping=fields['ams_mapping'], flow_calibration=True)
 
     def stop(self):
         """Send the printer the one message that stops a print (`stop_message`), on the

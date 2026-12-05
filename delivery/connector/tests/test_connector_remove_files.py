@@ -1,0 +1,331 @@
+"""Printed files removed from the printer, the connector's side (file_removal.py, run_loop.py,
+relay_client.py): a file the relay named is removed only at a free moment, one a tick, and
+named back in `removed` while the relay still names it; a name not of the connector's own
+form is refused and said; nothing is removed that no sync answer named; and the
+acknowledgement names the file exactly as it was written on the printer.
+
+Why this is the connector's and not the relay's: "a file is never removed while it prints" is
+one of the three rules the design keeps in the connector. The relay chooses the names; only the
+connector sees the printer this moment, and only it wrote the name, so it checks both itself.
+Believed, not yet seen at the H2S: that the printer lets a file be removed just after its
+print and loses nothing by it."""
+
+import os
+import shutil
+import tempfile
+import unittest
+
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from penguin_delivery_connector import file_removal as fr
+from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import run_loop as rl
+from penguin_delivery_connector import start_record
+from penguin_delivery_connector.config import ConnectorConfig
+from penguin_delivery_connector.relay_client import DownloadCorrupt, RelayClient, read_remove
+
+from connector_fakes import IDLE, JOB, SUFFIXED, FakeClock, FakePrinter, FakeRelay, running
+from test_connector_relay_client import FakeResponse, FakeSession
+
+OLD = 'gusset_plate-j5b20e7c4.gcode.3mf'
+OLDER = 'bracket-j0a1b2c3d.gcode.3mf'
+FINISHED = dict(running(OLD), state=pr.FINISHED, percent=100, remaining_min=0)
+
+
+class RemovingRelay(FakeRelay):
+    """A relay that lists `remove_files` and names the files a test sets (`remove`) in every
+    sync answer; the sync bodies are kept."""
+
+    def __init__(self, abilities=('remove_files',)):
+        super().__init__(token='signed')
+        self.remove = []
+        self.bodies = []
+        self.ack_printer_files = []
+        self.relays_abilities = frozenset(abilities)
+
+    def relay_can(self, ability):
+        return ability in self.relays_abilities
+
+    def sync_answer(self, snapshot, progress=None, *, hold=False):
+        self.bodies.append(dict(snapshot))
+        job, self.sync_job = self.sync_job, None
+        return {'job': job, 'holds': False, 'stopping': False, 'printer_messages': False,
+                'print_stop': None, 'print_stop_dropped': False, 'token': None,
+                'remove': read_remove(self.remove)}
+
+    def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,
+            printer_file=None):
+        self.ack_printer_files.append(printer_file)
+        return super().ack(job_id, ok, error, code=code, detail=detail, fields=fields)
+
+
+class DeletingPrinter(FakePrinter):
+    """A printer whose answers to the deletes are set in turn (`answers`); none left:
+    removed."""
+
+    def __init__(self, snapshot=None, **kwargs):
+        super().__init__(snapshot=snapshot, **kwargs)
+        self.answers = []
+
+    def delete(self, remote_name):
+        self.deleted.append(remote_name)
+        if self.answers:
+            return self.answers.pop(0)
+        return pr.REMOVED, '250 Delete operation successful.'
+
+
+class RemovalCase(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.logged = []
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.relay = RemovingRelay()
+        self.printer = DeletingPrinter(dict(FINISHED))
+        self.loop = self.make()
+
+    def make(self, **overrides):
+        config = ConnectorConfig(backend_url='https://example.test', printer_ip='10.0.0.42',
+                                 printer_serial='01P00A', access_code='12345678',
+                                 pairing_code='', token='signed',
+                                 path=os.path.join(self.tmp, 'config.toml'))
+        kwargs = dict(clock=self.clock, sleep=self.clock.sleep,
+                      log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
+                      executor=rl.InlineExecutor(), download_dir=self.tmp,
+                      rand=lambda: 0.0, instance='connector-test',
+                      save_token=lambda token, path: None)
+        kwargs.update(overrides)
+        return rl.RunLoop(config, self.relay, self.printer, **kwargs)
+
+    def tick(self, snapshot=None):
+        """One picture of the printer and the tick it makes, a sync due."""
+        if snapshot is not None:
+            self.printer.set(snapshot)
+        self.clock.advance(rl.SYNC_INTERVAL)
+        self.loop.tick()
+
+    def said(self, outcome):
+        return [line for line in self.logged if outcome in line]
+
+
+class TestAFreeMoment(RemovalCase):
+    def test_a_named_file_is_removed_and_named_back_while_the_relay_names_it(self):
+        self.relay.remove = [OLD]
+        self.tick()
+        assert self.printer.deleted == [OLD]
+        self.tick()
+        self.tick()
+        assert self.printer.deleted == [OLD]                # once
+        assert self.relay.bodies[-1]['removed'] == [OLD]    # at each sync while named
+        assert self.relay.bodies[-2]['removed'] == [OLD]
+        self.relay.remove = []
+        self.tick()
+        self.tick()
+        assert self.relay.bodies[-1]['removed'] == []
+
+    def test_a_file_not_on_the_printer_is_named_back_too(self):
+        self.printer.answers = [(pr.NOT_ON_PRINTER, '550 No such file.')]
+        self.relay.remove = [OLD]
+        self.tick()
+        self.tick()
+        assert self.relay.bodies[-1]['removed'] == [OLD]
+        assert self.said(f'{OLD} was not on the printer')
+
+    def test_not_removed_while_a_print_goes_or_waits(self):
+        self.relay.remove = [OLD]
+        for snapshot in (running(OLDER), dict(running(OLDER), state=pr.PAUSED),
+                         dict(IDLE, state=pr.UNRECOGNISED_STATE)):
+            self.tick(snapshot)
+            self.tick()
+        assert self.printer.deleted == []
+        self.tick(dict(FINISHED))
+        assert self.printer.deleted == [OLD]
+
+    def test_not_removed_when_what_is_known_is_not_whole_or_not_fresh(self):
+        self.relay.remove = [OLD]
+        self.tick(dict(FINISHED, whole=False))
+        self.tick(dict(FINISHED, report_age_s=rl.FRESH_REPORT_SECONDS + 1))
+        self.tick(dict(IDLE, state=pr.UNREACHABLE))
+        assert self.printer.deleted == []
+
+    def test_not_removed_while_a_start_is_unsettled(self):
+        path = os.path.join(self.tmp, 'start.json')
+        start_record.save(path, job_id='j11111111', remote_name='x-j11111111.gcode.3mf',
+                          printer='01P00A', phase=start_record.SENT)
+        self.loop = self.make(start_record_path=path)
+        assert self.loop.hold is not None
+        self.relay.remove = [OLD]
+        self.tick()
+        self.tick()
+        assert self.printer.deleted == []
+
+    def test_not_removed_while_a_delivery_job_runs(self):
+        self.relay.remove = [OLD]
+        self.loop.running_job_id = 'j22222222'
+        self.tick()
+        self.tick()
+        assert self.printer.deleted == []
+        self.loop.running_job_id = None
+        self.tick()
+        assert self.printer.deleted == [OLD]
+
+    def test_not_the_file_the_note_of_a_start_names(self):
+        path = os.path.join(self.tmp, 'start.json')
+        start_record.save(path, job_id='j5b20e7c4', remote_name=OLD, printer='01P00A',
+                          phase=start_record.SENT)
+        self.loop = self.make(start_record_path=path)
+        self.loop.hold = None                   # settled, but the note could not be removed
+        self.relay.remove = [OLDER, OLD]
+        for _ in range(4):
+            self.tick()
+        assert self.printer.deleted == [OLDER]
+
+    def test_one_removal_a_tick(self):
+        self.relay.remove = [OLD, OLDER]
+        self.tick()
+        assert self.printer.deleted == [OLD]
+        self.tick()
+        assert self.printer.deleted == [OLD, OLDER]
+
+    def test_an_unconfirmed_removal_is_tried_again_at_the_next_free_moment(self):
+        self.printer.answers = [(pr.UNCONFIRMED, 'no answer: timed out')]
+        self.relay.remove = [OLD]
+        self.tick()
+        assert self.relay.bodies[-1].get('removed') == []
+        self.tick(running(OLDER))               # the printer busy: not tried
+        assert self.printer.deleted == [OLD]
+        self.tick(dict(FINISHED))
+        assert self.printer.deleted == [OLD, OLD]
+        self.tick()
+        assert self.relay.bodies[-1]['removed'] == [OLD]
+        assert self.said(f'could not confirm that {OLD} was removed')
+
+    def test_nothing_is_removed_that_no_sync_answer_named(self):
+        for _ in range(5):
+            self.tick()
+        assert self.printer.deleted == []
+        assert self.relay.bodies[-1]['removed'] == []
+
+
+class TestTheName(RemovalCase):
+    def test_a_name_with_a_folder_or_not_of_the_connectors_form_is_refused_and_said(self):
+        refused = ['../etc/passwd', 'cache/part-j5b20e7c4.gcode.3mf',
+                   'cache\\part-j5b20e7c4.gcode.3mf', 'part.gcode.3mf', 'part-jzzzzzzzz.gcode.3mf',
+                   'part-j5b20e7c4.3mf', 'pa:rt-j5b20e7c4.gcode.3mf', '']
+        self.relay.remove = refused
+        for _ in range(len(refused) + 2):
+            self.tick()
+        assert self.printer.deleted == []
+        assert len(self.said('not a name this connector writes')) == len(refused)  # once each
+        assert self.relay.bodies[-1]['removed'] == []
+
+    def test_the_names_the_connector_writes_are_its_own(self):
+        for filename in ('sample_part.gcode.3mf', 'x' * 200 + '.gcode.3mf',
+                         'Gusset Plate (2).gcode.3mf', 'CON.gcode.3mf'):
+            name = pr.suffixed_name(pr.safe_file_name(filename), 'j5b20e7c4')
+            assert fr.own_name(name), name
+
+    @settings(max_examples=200, deadline=None)
+    @given(st.text(max_size=150))
+    def test_any_name_the_connector_writes_is_its_own(self, filename):
+        assert fr.own_name(pr.suffixed_name(pr.safe_file_name(filename + '.gcode.3mf'),
+                                            'j0a1b2c3d'))
+
+    def test_the_rule_holds_each_condition_alone(self):
+        free = dict(FINISHED)
+        ok = dict(name=OLD, snapshot=free, whole=True, fresh=True, hold=None,
+                  running_job=None, start_note=None)
+        assert fr.may_remove(**ok)
+        for change in ({'name': 'x/' + OLD}, {'snapshot': running(OLDER)},
+                       {'whole': False}, {'fresh': False}, {'hold': object()},
+                       {'running_job': 'j22222222'}, {'start_note': OLD},
+                       {'start_note': fr.UNREADABLE_NOTE}):
+            assert not fr.may_remove(**dict(ok, **change)), change
+
+    def test_a_damaged_note_of_a_start_removes_nothing(self):
+        path = os.path.join(self.tmp, 'start.json')
+        with open(path, 'w') as fh:
+            fh.write('{not json')
+        self.loop = self.make(start_record_path=path)
+        self.loop.hold = None
+        self.relay.remove = [OLD]
+        self.tick()
+        assert self.printer.deleted == []
+
+
+class TestTheReport(RemovalCase):
+    def test_each_removal_and_refusal_is_a_file_removed_report_with_its_outcome(self):
+        reports = []
+        note = self.loop.telling.note
+        self.loop.telling.note = lambda kind, text, /, **fields: (
+            reports.append((kind, fields)), note(kind, text, **fields))
+        self.printer.answers = [(pr.UNCONFIRMED, '550 Permission denied.'),
+                                (pr.NOT_ON_PRINTER, '550 No such file.')]
+        self.relay.remove = [OLD, 'x/' + OLD, OLDER]
+        for _ in range(4):
+            self.tick()
+        assert [f for kind, f in reports if kind == 'file_removed'] == [
+            {'delivery': 'j5b20e7c4', 'outcome': 'unconfirmed',
+             'detail': '550 Permission denied.'},
+            {'delivery': 'j5b20e7c4', 'outcome': 'not_on_printer',    # after the next sync
+             'detail': '550 No such file.'},
+            {'delivery': 'j5b20e7c4', 'outcome': fr.REFUSED_NAME},
+            {'delivery': 'j0a1b2c3d', 'outcome': 'removed',
+             'detail': '250 Delete operation successful.'}]
+
+
+class TestTheRelaysAbility(RemovalCase):
+    def test_to_a_relay_without_the_ability_no_removed_is_sent(self):
+        self.relay.relays_abilities = frozenset()
+        self.tick()
+        assert 'removed' not in self.relay.bodies[-1]
+
+
+class TestTheAcknowledgement(RemovalCase):
+    def run_job(self, job=None):
+        self.printer = DeletingPrinter(starts_running=True)
+        self.loop = self.make()
+        self.relay.sync_job = dict(job or JOB)
+        self.tick()
+
+    def test_it_names_the_file_exactly_as_it_was_written_on_the_printer(self):
+        self.run_job()
+        [(written, _data)] = self.printer.uploads
+        assert written == SUFFIXED
+        assert self.relay.acks[0][1] is True
+        assert self.relay.ack_printer_files == [written]
+
+    def test_a_job_that_ended_before_its_upload_names_no_file(self):
+        self.relay.download_error = DownloadCorrupt("the download's checksum does not match")
+        self.run_job()
+        assert self.printer.uploads == []
+        assert self.relay.ack_printer_files == [None]
+
+    def test_to_a_relay_without_the_ability_no_file_is_named(self):
+        self.relay.relays_abilities = frozenset()
+        self.run_job()
+        assert self.relay.acks[0][1] is True
+        assert self.relay.ack_printer_files == [None]
+
+
+class TestTheRelayClient(unittest.TestCase):
+    def client(self, *responses):
+        session = FakeSession(*responses)
+        return RelayClient('https://example.test', token='t', session=session), session
+
+    def test_the_sync_answer_reads_the_first_twenty_texts_of_remove(self):
+        names = [f'p{i}-j5b20e7c4.gcode.3mf' for i in range(25)]
+        for given_, read in (([*names[:3], 7, None], names[:3]), (names, names[:20]),
+                             ('p-j5b20e7c4.gcode.3mf', []), (None, [])):
+            payload = {'job': None, 'holds': True, 'stopping': False, 'remove': given_}
+            client, _ = self.client(FakeResponse(200, payload))
+            assert client.sync_answer({'state': 'idle'})['remove'] == read
+
+    def test_the_acknowledgement_carries_printer_file_only_when_given(self):
+        client, session = self.client(FakeResponse(200, {'ok': True}),
+                                      FakeResponse(200, {'ok': True}))
+        client.ack(JOB['id'], True, printer_file=SUFFIXED)
+        client.ack(JOB['id'], True)
+        assert session.calls[0][2]['json']['printer_file'] == SUFFIXED
+        assert 'printer_file' not in session.calls[1][2]['json']
