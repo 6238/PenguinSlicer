@@ -90,7 +90,10 @@ relay.stop()                      # when the front server is asked to stop
   when the front server's settings give them, for a joined run on one machine that waits on
   no real time: `held_wait_s` (`PENGUIN_RELAY_HELD_WAIT_S`) and `stale_after_s`, the
   connector's silence before a running print's report is stale, 40 seconds by default
-  (`PENGUIN_RELAY_STALE_AFTER_S`). The relay's counts of requests a minute (the fields whose
+  (`PENGUIN_RELAY_STALE_AFTER_S`). A third, `end_settle_s` (15 seconds by default), how long
+  a print the printer's report shows ended other than finished, with no sign yet of a stop,
+  is held before the relay decides how it ended, the front server does not set: a joined test
+  waits on it only if it ends a print that way. The relay's counts of requests a minute (the fields whose
   names end in `_per_minute`) are set likewise only when its setting
   `PENGUIN_RELAY_RATE_LIMITS` names them, since such a run makes more requests a minute than
   production does; a name the relay's settings do not hold stops the front server's start. It
@@ -441,6 +444,8 @@ the group unpairs. See
 | `given_at` | string or null | When it was first given to the connector in a sync answer |
 | `sent_at` | string or null | When the connector first said it sent the stop to the printer; the thirty seconds after which the printer did not stop count from here |
 | `state` | string | `asked`, `given`, `sent`, `lapsed` or `not_stopped` |
+| `refused` | object, optional | Only when the printer answered the stop message with a refusal (a `result` other than `SUCCESS`, the state then `not_stopped` at once): `{"result", "reason", "at"}`, the printer's `result` and `reason` as the connector passed them on (each at most 80 characters, `reason` `null` when it gave none) and when the relay read it. A record of before the field holds none, which means no refusal was heard |
+| `accepted_at` | string, optional | When the relay first read the printer's `SUCCESS` to the stop message; left out until then. The print's end still decides how it ended |
 
 ### A delivery job's record
 

@@ -108,7 +108,7 @@ export function createPrintCard(root, { printing, store, confirm }) {
     box.append(grid);
     if (c.stale) box.append(el('div', 'pc-note pp-late pc-quiet', c.stale));
     if (c.refusal) box.append(message({ kind: c.refusal.kind, what: c.refusal.what, todo: c.refusal.todo }));
-    if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, todo: c.waiting.todo }));
+    if (c.waiting) box.append(message({ kind: 'warn', what: c.waiting.what, hint: c.waiting.hint, todo: c.waiting.todo }));
     if (c.stopNote) box.append(message({ kind: c.stopNote.kind, what: c.stopNote.what, todo: c.stopNote.todo }));
     if (c.cancel.offered || c.printStop.offered || c.stop.offered) {
       const acts = el('div', 'pc-acts');

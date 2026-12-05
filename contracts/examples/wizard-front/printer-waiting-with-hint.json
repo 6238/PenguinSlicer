@@ -1,0 +1,39 @@
+{
+  "printer": {
+    "state": "waiting_for_person",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": {
+      "from_penguinslicer": true,
+      "sender": {"name": "Sam Rivera", "you": false},
+      "description": "12 instances: Gusset Plate and L Bracket",
+      "delivery": "j8c03a5f1",
+      "sent_at": "2026-11-28T18:02:45Z",
+      "print": "j8c03a5f1",
+      "stop_offered": true,
+      "print_stop": null,
+      "percent": null,
+      "sent_percent": null,
+      "layer": null,
+      "total_layers": null,
+      "remaining_min": null,
+      "printer_stages_seen": [],
+      "printer_fault": {
+        "code": "0500-8086",
+        "message": "Toolhead Camera is dirty, which affects the AI function; please clean the lens surface.",
+        "kind": "print_error",
+        "hint": "This can also mean that something is still on the plate."
+      },
+      "at_the_printer": "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.",
+      "stale": false,
+      "stale_age_s": null
+    },
+    "last_print": null,
+    "connector": {"version": "1.1.0", "outdated": false},
+    "nozzle": null,
+    "filament_sources": null,
+    "for_plate": null
+  }
+}

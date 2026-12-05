@@ -17,7 +17,7 @@
 // from its error report or its progress report's stage_label, shown as they are.
 import { followJob } from './following.js';
 import { LAST_PRINT_NOTE_H, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
-import { faultLine, hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
+import { faultLine, hintLine, hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { STILL_HERE_NOTICE } from './slicing.js';
 
@@ -92,14 +92,16 @@ function trackSteps(at, mark, seen) {
   });
 }
 
-// The amber message of a print waiting for a person: the printer's sentence for the fault, then
-// what to do at the printer (`at_the_printer`); without a fault, `at_the_printer` alone; without
-// either, `fallback` (a report's stage_label) with a full stop.
+// The amber message of a print waiting for a person: the printer's sentence for the fault, our
+// hint beside it when the relay gives one (`hint`, left out when none), then what to do at the
+// printer (`at_the_printer`); without a fault, `at_the_printer` alone; without either, `fallback`
+// (a report's stage_label) with a full stop.
 function waitingMessage(fault, atThePrinter, fallback) {
   const words = (v) => (typeof v === 'string' && v ? v : null);
   const said = faultLine(fault);
   const there = words(atThePrinter);
-  if (said) return { what: said, todo: there };
+  const hint = hintLine(fault);
+  if (said) return hint ? { what: said, hint, todo: there } : { what: said, todo: there };
   if (there) return { what: there, todo: null };
   const f = words(fallback);
   return f ? { what: /[.!?]$/.test(f) ? f : `${f}.`, todo: null } : null;

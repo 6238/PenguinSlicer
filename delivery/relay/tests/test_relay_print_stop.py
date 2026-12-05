@@ -182,11 +182,17 @@ def test_a_refusal_by_the_printer_ends_the_print_stop_at_once_with_its_reason(be
     stop = stop_record(bench)
     assert (stop['state'], stop['refused']['result'], stop['refused']['reason']) == (
         'not_stopped', 'FAIL', 'ERROR COMMAND')
-    error = current(bench, SAM)['print_stop']['error']
+    shown = current(bench, SAM)['print_stop']
+    error = shown['error']
     assert (error['code'], error['message'], error['remedy'], error['retryable']) == (
         'delivery.printer_refused_stop', 'The printer refused to stop the print.',
         "The print can be stopped at the printer's screen.", True)
     assert "'ERROR COMMAND'" in error['detail']
+    # The contract's example, but for its ids and times.
+    told = example('wizard-front/printer-print-stop-refused.json')['printer']['current']
+    assert set(shown) == set(told['print_stop'])
+    assert {k: v for k, v in error.items() if k != 'detail'} == {
+        k: v for k, v in told['print_stop']['error'].items() if k != 'detail'}
     lines = [f for _c, event, f in bench.log if event == 'print_stop_refused']
     assert [(f['print_stop'], f['result'], f['reason']) for f in lines] == [
         (stop_id, 'FAIL', 'ERROR COMMAND')]

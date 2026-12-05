@@ -65,6 +65,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
 | [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, its figures not yet this print's | 5 |
+| [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The same for a print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence | 5 |
 | [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
@@ -132,6 +133,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-print-stop-unavailable.json](printer-print-stop-unavailable.json) | The `409` answer to `POST /api/printer/print-stop` when the connector did not list the ability to stop a print | 5 |
 | [printer-print-stop-lapsed.json](printer-print-stop-lapsed.json) | The `200` answer to `GET /api/printer`: a print stop that did not reach the printer within its minute, with its error report | 5 |
 | [printer-print-stop-not-stopped.json](printer-print-stop-not-stopped.json) | The `200` answer to `GET /api/printer`: a print started at the printer, told to stop, still printing thirty seconds later | 5 |
+| [printer-print-stop-refused.json](printer-print-stop-refused.json) | The `200` answer to `GET /api/printer`: a print waiting for a person, told to stop, whose printer answered the stop message with a refusal (`delivery.printer_refused_stop`) | 5 |
 
 The printer's files break no rule of the contract. They are moments of one group, 6238
 (Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a

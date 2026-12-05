@@ -142,12 +142,19 @@ const known = (value) => value !== null && value !== undefined;
 // sentence for it; null for a fault the page cannot read. The relay's text, set as text.
 export function faultLine(fault) {
   if (!isObject(fault) || typeof fault.code !== 'string' || !fault.code) return null;
-  return typeof fault.message === 'string' && fault.message ? T.PRINTER_SAYS(fault.message, fault.code) : T.PRINTER_REPORTS(fault.code);
+  return typeof fault.message === 'string' && fault.message.trim() ? T.PRINTER_SAYS(fault.message, fault.code) : T.PRINTER_REPORTS(fault.code);
 }
-// The amber line of a wait in the details: the printer's sentence, then what to do at the printer.
+// hintLine(fault): PenguinSlicer's own hint beside a fault the page can read (`printer_fault.hint`),
+// marked as ours; null when there is none. The relay's text, set as text.
+export function hintLine(fault) {
+  if (faultLine(fault) === null || typeof fault.hint !== 'string' || !fault.hint.trim()) return null;
+  return T.OUR_HINT(fault.hint);
+}
+// The amber line of a wait in the details: the printer's sentence, our hint, then what to do at the
+// printer.
 const sentence = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 function waitLine(c) {
-  const parts = [faultLine(c.printer_fault), typeof c.at_the_printer === 'string' && c.at_the_printer ? c.at_the_printer : null].filter(Boolean);
+  const parts = [faultLine(c.printer_fault), hintLine(c.printer_fault), typeof c.at_the_printer === 'string' && c.at_the_printer ? c.at_the_printer : null].filter(Boolean);
   return parts.length ? parts.map(sentence).join(' ') : null;
 }
 
