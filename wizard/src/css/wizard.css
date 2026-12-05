@@ -261,3 +261,66 @@ body { background: #f6f8fa; }
 #wizard .print-from .where { font-weight: 600; }
 #wizard .print-from .why { display: block; font-size: 12px; }
 #wizard .print-from + div .msg { margin-bottom: 12px; }
+
+/* ==== The Send step as the owner asked after his testing (Sat 2026-12-05), departing from the
+   mockup's two columns, its filled yellow plate-clear box and its last-print line. Listed in the
+   guide's and the details file's account of departures. ==== */
+
+/* One column at every width, at most 480 px wide and held at the left, as the Parts and Settings
+   steps are: the same reading order at 320 px and at 900 px, nothing stranded beside it. */
+#wizard section.step[data-step="send"] { max-width: 480px; }
+#wizard .send-cols { display: block; }
+
+/* One family of message on the step: a white box with a hairline edge, its kind told only by the
+   4 px bar at its left (amber a caution, red a failure, blue a fact, green a success); the words
+   are ink, the first sentence semi-bold. The plate-clear line, the source's warning, a refusal, the
+   printer's own sentence on the card and the quiet line are all this one shape. */
+#wizard section.step[data-step="send"] .msg { margin: 0 0 8px; border-color: var(--line); background: var(--panel); }
+#wizard section.step[data-step="send"] .msg.warn { border-left-color: var(--warn-line); }
+#wizard section.step[data-step="send"] .msg.error { border-left-color: var(--danger); }
+#wizard section.step[data-step="send"] .msg.info { border-left-color: var(--accent); }
+#wizard section.step[data-step="send"] .msg.ok { border-left-color: var(--ok); }
+#wizard section.step[data-step="send"] .msg .what { color: var(--ink); }
+#wizard section.step[data-step="send"] .print-card .msg { margin: 10px 0 0; }
+#wizard section.step[data-step="send"] .msg + .msg { margin-top: 8px; }
+#wizard .source-warning:empty { display: none; }
+
+/* Print from is the summary card's last row: its name in the card's grey, as the other rows'. */
+#wizard .send-sum fieldset.print-from { margin: 0; }
+#wizard .send-sum .print-from .source { padding: 0 0 4px; font-size: inherit; }
+#wizard .send-sum .print-from .source:last-child { padding-bottom: 0; }
+#wizard .send-sum .print-from .source input, #wizard .send-sum .print-from .swatch { margin-top: 4px; }
+
+/* The print card's figures sit in as many columns of at least 120 px as the column holds: two at
+   320 px, three at 480 px; none is ever a row of placeholders. */
+#wizard section.step[data-step="send"] .print-card .pc-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 12px; }
+#wizard section.step[data-step="send"] .print-card .pc-grid:empty { display: none; }
+
+/* The card of the user's last print: the first thing on the step after a print, in the print
+   card's shape. A round mark (a tick on green, a cross on red, a square on grey) and the head in
+   16 px; for a finish a full green bar and a pale green edge, for a failure a pale red edge. */
+#wizard .print-card.ended .pc-head { gap: 10px; }
+#wizard .print-card.ended .pc-state { font-size: 16px; line-height: 1.3; }
+#wizard .print-card.ended .pc-mark { flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%; background: var(--muted); color: #ffffff; font-size: 13px; font-weight: 700; line-height: 1; }
+#wizard .print-card.ended.done { border-color: #aceebb; }
+#wizard .print-card.ended.done .pc-mark { background: var(--ok); }
+#wizard .print-card.ended.failed { border-color: #ffcecb; }
+#wizard .print-card.ended.failed .pc-mark { background: var(--danger); }
+#wizard .print-card.ended.stopped .pc-mark { font-size: 10px; }
+#wizard .print-card.ended .pc-file { margin: 4px 0 0 34px; }
+#wizard .print-card.ended .pc-bar { margin: 10px 0 8px; }
+#wizard .print-card.ended .pc-file + .pc-grid { margin-top: 10px; }
+#wizard .print-card.ended .pc-todo { margin-top: 10px; font-size: 13px; }
+#wizard .print-card.ended details { margin-top: 8px; color: var(--muted); font-size: 12px; }
+#wizard .print-card.ended details summary { cursor: pointer; }
+#wizard .print-card.ended details div { margin-top: 2px; color: var(--ink); }
+#wizard #send-ended:empty, #wizard #send-live:empty { display: none; }
+
+/* After a print, sending again is under a small heading and the footer's button is drawn as a
+   secondary button (white, blue edge and words): still one press away, never the loudest thing. */
+#wizard .send-again { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#wizard .send-again[hidden] { display: none; }
+#wizard.print-ended #final-action .btn.primary { background: var(--panel); color: var(--accent); border-color: var(--accent); }
+#wizard.print-ended #final-action .btn.primary:hover:not(:disabled) { background: #ddf4ff; }
+#wizard.print-ended #final-action .split-caret { border-left: 1px solid var(--accent) !important; }

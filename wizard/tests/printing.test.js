@@ -220,7 +220,7 @@ test('the figures kept through a restart are the last the printer gave: a card t
   c = card(t);
   assert.equal(c.kind, 'starting');
   assert.equal(c.pct, '');
-  assert.deepEqual(c.cells.map((x) => x[0]), ['not known yet', 'not known yet', 'not known yet', '6:12 pm']);
+  assert.deepEqual(c.cells.map((x) => x[0]), ['not known yet', '6:12 pm']);
 });
 
 test('figures kept from a print that had gone quiet are as of its last news: the expected finish after a restart is reckoned from then, never from their arrival', async () => {
@@ -272,7 +272,7 @@ test('the kept figures are never another report\'s: a report that carries the pr
   await feed(t, report(57));
   await feed(t, report(58, { percent: 0, layer: undefined, total_layers: undefined, remaining_min: undefined }));
   assert.equal(card(t).pct, '0%');
-  assert.deepEqual(card(t).cells.map((x) => x[0]), ['not known yet', 'not known yet', 'not known yet', '6:12 pm'], 'no layer or time the report does not carry');
+  assert.deepEqual(card(t).cells.map((x) => x[0]), ['not known yet', '6:12 pm'], 'no layer or time the report does not carry');
   await feed(t, failedReport(60, { layer: undefined, total_layers: undefined, percent: undefined }));
   assert.equal(card(t), null);
   assert.equal(t.printing.model().ended.details.find((x) => x[0] === 'Layer reached'), undefined);
@@ -425,12 +425,12 @@ test('a waiting card shows no expected finish, keeps the time left, and its line
   assert.equal(c.stage, 'The printer is waiting for someone');
 });
 
-test('a figure the relay has not given for this print shows "not known yet" on the card, from the start to the print', async () => {
+test('a figure the relay has not given for this print is left out, never a row of placeholders: with no estimate, "not known yet" once, as the time left', async () => {
   const t = await setUp();
   await sent(t);
   // the start: no figure is this print's yet
   await feed(t, stage(9, 'starting'));
-  const notKnown = [['not known yet', 'layer'], ['not known yet', 'time left'], ['not known yet', 'expected finish'], ['6:12 pm', 'sent at']];
+  const notKnown = [['not known yet', 'time left'], ['6:12 pm', 'sent at']];
   assert.deepEqual(card(t).cells, notKnown);
   // the printer reports, its figures withheld (a previous print's left over)
   await feed(t, stage(11, 'printing', { stage_label: 'Printing', printer_stage: 'printing', printer_stage_label: 'Printing', printer_stages_seen: ['printing'] }));
@@ -439,14 +439,38 @@ test('a figure the relay has not given for this print shows "not known yet" on t
   assert.deepEqual(card(t).cells, notKnown);
   // the layer given, the time not yet
   await feed(t, stage(12, 'printing', { stage_label: 'Printing', printer_stage: 'printing', percent: 1, layer: 1, total_layers: 200 }));
-  assert.deepEqual(card(t).cells, [['1 of 200', 'layer'], ['not known yet', 'time left'], ['not known yet', 'expected finish'], ['6:12 pm', 'sent at']]);
+  assert.deepEqual(card(t).cells, [['1 of 200', 'layer'], ['not known yet', 'time left'], ['6:12 pm', 'sent at']]);
   // a negative remaining_min is not a time either
   await feed(t, report(57, { remaining_min: -5 }));
-  assert.deepEqual(card(t).cells.slice(1, 3), [['not known yet', 'time left'], ['not known yet', 'expected finish']]);
+  assert.deepEqual(card(t).cells.slice(1), notKnown);
   // while the plate is on its way nothing is said of the print's figures
   const u = await setUp();
   await sent(u);
   assert.deepEqual(card(u).cells, [['6:12 pm', 'sent at']]);
+});
+
+test('while the printer gives no time left, the card estimates it from the sliced plate\'s own print time, marked as an estimate; the printer\'s own figure replaces it', async () => {
+  const t = await setUp();
+  // the plate on the step was sliced to print in 2 hours; it was sent at 6:12:30 pm and it is 8:00 pm
+  t.slicing.set({ ...t.slicing.model(), details: { summary: { print_time_s: 7200 } } });
+  await sent(t);
+  await feed(t, stage(9, 'starting'));
+  assert.deepEqual(card(t).cells, [['about 13 min', 'time left, estimated'], ['about 8:12 pm', 'expected finish, estimated'], ['6:12 pm', 'sent at']]);
+  // the estimate counts down on the page's clock; once its moment is past, only the finish is said
+  await t.clock.advance(12 * 60_000);
+  assert.deepEqual(card(t).cells, [['about 8:12 pm', 'expected finish, estimated'], ['6:12 pm', 'sent at']]);
+  // the printer's own time left, and layer, replace the estimate
+  await feed(t, stage(12, 'printing', { stage_label: 'Printing', printer_stage: 'printing', percent: 0, layer: 0, total_layers: 74, remaining_min: 18 }));
+  assert.deepEqual(card(t).cells, [['0 of 74', 'layer'], ['18 min', 'time left'], ['8:30 pm', 'expected finish'], ['6:12 pm', 'sent at']]);
+  // a wait for a person has no estimate: only what the printer gives
+  await feed(t, waitingReport(13, { remaining_min: undefined, layer: undefined, total_layers: undefined }));
+  assert.deepEqual(card(t).cells, [['6:12 pm', 'sent at']]);
+  // another plate on the step than the one sent: no estimate from it
+  const u = await setUp();
+  await sent(u);
+  u.slicing.set({ kind: 'done', slice: 'another', body: { instances: [{}], parts: {} }, details: { summary: { print_time_s: 7200 } } });
+  await feed(u, stage(9, 'starting'));
+  assert.deepEqual(card(u).cells, [['not known yet', 'time left'], ['6:12 pm', 'sent at']]);
 });
 
 test('kept figures through a restart never fill a figure the relay withheld', async () => {
@@ -458,7 +482,7 @@ test('kept figures through a restart never fill a figure the relay withheld', as
   await t.clock.advance(0);
   const c = card(t);
   assert.equal(c.pct, '5%');
-  assert.deepEqual(c.cells.slice(0, 3), [['not known yet', 'layer'], ['not known yet', 'time left'], ['not known yet', 'expected finish']]);
+  assert.deepEqual(c.cells.slice(0, 2), [['not known yet', 'time left'], ['6:12 pm', 'sent at']]);
 });
 
 test('a step of the printer is ticked only once a stage of it was seen and the print has moved past it', async () => {
@@ -1178,11 +1202,13 @@ test('coming back to a print that ended: finished, the last-print note; failed, 
   await t.printing.resume(await t.printing.find(SLICE), { quiet: false });
   assert.equal(card(t), null);
   assert.equal(ended(t).line, 'The print failed at 3:58 pm.');
-  assert.equal(t.printing.model().noteShown, true);
+  // on the Send step it is the card of the last print, not the line
+  assert.equal(t.printing.model().noteShown, false);
+  assert.equal(t.printing.model().outcome.head, 'Print failed');
   assert.equal(t.panel.notices.length, 0);
 });
 
-test('at the opening, the user\'s last print that finished is the note on whichever step opens, until the user leaves that step; on the Send step it stays', async () => {
+test('at the opening, the user\'s last print that finished is the note on whichever step opens, until the user leaves that step; on the Send step it is the card of the last print', async () => {
   const t = await setUp({ start: false });
   t.store.set({ step: 'parts' });
   t.server.setMine({ live: null, last_print: file('printer-mine.json').last_print });
@@ -1198,7 +1224,62 @@ test('at the opening, the user\'s last print that finished is the note on whiche
   t.store.set({ step: 'parts' });
   assert.equal(t.printing.model().noteShown, false, 'gone once the user left the step it opened on');
   t.store.set({ step: 'send' });
-  assert.equal(t.printing.model().noteShown, true);
+  assert.equal(t.printing.model().noteShown, false);
+  assert.equal(t.printing.model().outcome.head, 'Print finished');
+});
+
+// ---- the Send step's card of the user's last print (the owner's testing, Sat 2026-12-05)
+
+test('the card of the last print, from the followed delivery job: how it ended as its head, what was printed, when, how long from the send, and sent at; a full bar for a finish', async () => {
+  const t = await setUp();
+  await sent(t);
+  await t.clock.advance(25 * 60_000);
+  await feed(t, doneReport(141));
+  const o = t.printing.model().outcome;
+  assert.equal(card(t), null);
+  assert.deepEqual({ kind: o.kind, head: o.head, what: o.what, bar: o.bar, cells: o.cells, fault: o.fault, details: o.details, samePlate: o.samePlate },
+    { kind: 'done', head: 'Print finished', what: '2 instances, on Shop H2S', bar: 1,
+      cells: [['8:25 pm', 'finished at'], ['2 h 13 min', 'took'], ['6:12 pm', 'sent at']], fault: null, details: [], samePlate: true });
+});
+
+test('the card of the last print says each ending in its head: failed with the printer\'s sentence and the layer reached, stopped by whom, stopped at the printer', async () => {
+  let t = await setUp();
+  await sent(t);
+  await feed(t, failedReport(60, { printer_fault: FAULT }));
+  let o = t.printing.model().outcome;
+  assert.equal(o.kind, 'failed');
+  assert.equal(o.head, 'Print failed');
+  assert.equal(o.bar, null);
+  assert.equal(o.fault, 'The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)');
+  assert.deepEqual(o.cells.map((x) => x[1]), ['ended at', 'took', 'layer reached', 'sent at']);
+  assert.deepEqual(o.cells[2], ['51 of 134', 'layer reached']);
+  assert.deepEqual(o.details.map((x) => x[0]), ['Stages', 'Code'], 'the layer is a figure of the card, not under Details');
+  for (const [by, head] of [[{ kind: 'user', you: true }, 'Stopped by you'], [{ kind: 'user', name: 'Sam Rivera', you: false }, 'Stopped by Sam Rivera'], [{ kind: 'printer' }, 'Stopped at the printer']]) {
+    t = await setUp();
+    await sent(t);
+    await feed(t, { ...report(80), state: 'cancelled', stopped_by: by, sliced_file_kept: KEPT });
+    o = t.printing.model().outcome;
+    assert.equal(o.kind, 'stopped');
+    assert.equal(o.head, head);
+  }
+});
+
+test('across a reload, the card of the last print is built from GET /api/printer/mine and the status: the description, when it was sent and how long it took; another plate on the step says so', async () => {
+  const t = await setUp({ start: false });
+  t.slicing.set({ kind: 'done', slice: 'another', body: { instances: [{}], parts: {} }, details: {} });
+  const mine = file('printer-mine.json');
+  t.server.setMine({ live: null, last_print: mine.last_print });
+  const free = file('printer-free.json');
+  t.server.setPrinter({ printer: { ...free.printer, last_print: { ...free.printer.last_print, sender: { name: 'Alex Chen', you: true },
+    delivery: mine.last_print.id, description: '2 instances of Spacer', sent_at: mine.last_print.sent_at, ended_at: mine.last_print.ended_at } } });
+  t.printerStatus.start();
+  await t.printing.start();
+  await t.clock.advance(0);
+  const o = t.printing.model().outcome;
+  assert.equal(o.head, 'Print finished');
+  assert.equal(o.what, '2 instances of Spacer, on Shop H2S');
+  assert.deepEqual(o.cells, [['3:58 pm', 'finished at'], ['37 min', 'took'], ['3:20 pm', 'sent at']]);
+  assert.equal(o.samePlate, false);
 });
 
 test('at the opening, a live delivery job of the user\'s hides the note of the print before it', async () => {
@@ -1282,13 +1363,17 @@ test('another user\'s card shows the same figures as the sender\'s: where the bu
   t.server.setPrinter(anothers('printing', { percent: 40, layer: 80 }));
   await t.printerStatus.refresh();
   assert.equal(card(t).pct, '40%');
-  // waiting: the printer's own words, not known yet for what the relay withholds
+  // waiting: the printer's own words; a figure the relay withholds is left out
   t.server.setPrinter(anothers('waiting_for_person', { printer_fault: FAULT, at_the_printer: AT_THE_PRINTER, layer: null, total_layers: null }));
   await t.printerStatus.refresh();
   assert.equal(card(t).head, 'Waiting for a person');
   assert.deepEqual(card(t).waiting, { what: `The printer says: "${FAULT.message}" (0500-8061)`, todo: AT_THE_PRINTER });
-  assert.deepEqual(card(t).cells.map((x) => x[1]), ['layer', 'time left', 'sent at']);
-  assert.equal(card(t).cells[0][0], 'not known yet');
+  assert.deepEqual(card(t).cells.map((x) => x[1]), ['time left', 'sent at']);
+  // printing with nothing given and no sliced plate of its own to estimate from: "not known yet" once
+  t.server.setPrinter(anothers('printing', { layer: null, total_layers: null, remaining_min: null, percent: null }));
+  await t.printerStatus.refresh();
+  assert.deepEqual(card(t).cells.map((x) => x[0]), ['not known yet', card(t).cells[1][0]]);
+  assert.equal(card(t).cells.length, 2);
 });
 
 test('Cancel sending from another user cancels: offered while current.state is sending, the delivery job\'s cancel sent, the status asked', async () => {

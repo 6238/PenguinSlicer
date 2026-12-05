@@ -1,5 +1,5 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
-	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
+	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-send-step look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
 	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
 
 UV ?= uv
@@ -130,6 +130,14 @@ look-pairing-send: build
 # docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/.
 look-print-card: build
 	$(PY) $(CURDIR)/tests_browser/look_print_card.py
+
+# Pictures of every state of the Send step as the owner asked after his testing (Sat 2026-12-05):
+# before sending, each kind of message, the print card at each stage with the printer's figures and
+# with only the estimate, each ending just after it ended and on coming back later, at 320 and
+# 900 px, with index.html, into OUT (by default docs/orchestration/printer/look/send-step-redesign/).
+OUT ?= $(CURDIR)/../docs/orchestration/printer/look/send-step-redesign
+look-send-step: build
+	$(PY) $(CURDIR)/tests_browser/look_send_step.py $(OUT)
 
 # Pictures of the screens the final review's fixes changed beside the mockup's nearest, at 320 and
 # 680 px, into docs/orchestration/printer/look/final-fixes/.

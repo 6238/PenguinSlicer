@@ -1,14 +1,17 @@
 // The Send step (wizard/README-details.md, "The Send step", "When Send is not offered"), into the
-// mockup's markup of the step: the card of what will be printed (#send-summary: from phase 5 the
-// printer by name, the instances by part, the print time and the grams), the printer's part beside
-// it (#send-printer: the plate-clear line, the amber messages, the line of a printer not heard from
-// or busy, the message of no printer paired, a refusal of a send; and the expired message in
-// place of Send), a refusal shown where the button is (#send-errors); and the footer's button
+// mockup's markup of the step, as one column read from the top (the owner's testing, Sat
+// 2026-12-05): the card of what will be printed (#send-summary: from phase 5 the printer by name,
+// the instances by part, the print time, the grams and Print from), the step's messages under it
+// (#send-printer: a refusal of a send, the amber messages, the line of a printer not heard from or
+// busy, the message of no printer paired, the warning of the source chosen, and the plate-clear
+// check last; and the expired message in place of Send), a refusal shown where the button is
+// (#send-errors); and the footer's button
 // (#btn-do) with, while a printer is paired, its caret and menu, built here as the mockup's
 // #btn-do-caret and #do-menu. Choosing from the menu changes what the button does and never acts.
 // With no printer paired, or none known (a front server of phase 2, or before the first answer),
 // the step is as phase 2 built it: Download the sliced file alone, and nothing names a printer.
-// The print card (#send-live) above them is panel/print-card.js's. Every sentence is set as text.
+// The print card (#send-live), the card of the last print (#send-ended) and the heading over sending
+// again (#send-again) above them are panel/print-card.js's. Every sentence is set as text.
 import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
@@ -91,41 +94,62 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     grid.append(dd);
   }
 
-  function drawCard(c, name) {
+  // The card of what will be printed, the one card of the step before a send: the printer by name,
+  // the instances by part, the print time, the grams, and, when the printer reports its filament
+  // sources, Print from as its last row (the owner's testing, Sat 2026-12-05: one card, no heading of
+  // its own). Drawn afresh only when what it shows changes, so that a radio under the pointer or the
+  // keyboard's focus is never replaced; a choice only moves the check (setChoice).
+  let summaryKey = null;
+  function drawCard(c, name, sources) {
+    const k = JSON.stringify([c, name, sources]);
+    if (k === summaryKey) return;
+    summaryKey = k;
+    fromRadios = null;
     const box = el('div', 'card');
     const grid = el('dl', 'send-sum');
-    // the printer by name only, while one is paired: its state is the icon's and the part beside
+    // the printer by name only, while one is paired: its state is the icon's and the messages'
     if (name) dl(grid, T.PRINTER_ROW, section.ownerDocument.createTextNode(name));
     const list = el('ul');
     list.append(...c.parts.map((p) => el('li', null, p)));
     dl(grid, R.SEND_INSTANCES, el('div', 'big', c.count), list);
     if (c.printTime) dl(grid, R.PRINT_TIME, el('span', 'big', c.printTime));
     if (c.grams) dl(grid, R.FILAMENT, el('span', 'big', c.grams), section.ownerDocument.createTextNode(c.filament));
+    if (sources) {
+      grid.append(el('dt', 'print-from-term', T.PRINT_FROM));
+      const dd = el('dd');
+      dd.append(printFrom(sources));
+      grid.append(dd);
+    }
     box.append(grid);
     summary.replaceChildren(box);
   }
+  function clearCard() {
+    summaryKey = null;
+    fromRadios = null;
+    summary.replaceChildren();
+  }
 
-  // The plate-clear line (decision 35), the mockup's .clear-plate.
+  // The plate-clear line (decision 35), a message of the step's one family, the last thing above
+  // the button: "Check that the plate is clear." in bold, then "Send starts the print at once."
   function clearLine(c) {
-    const box = el('div', 'clear-plate');
-    box.append(el('span', null, '⚠'));
-    const text = el('div');
-    text.append(el('strong', null, c.strong), section.ownerDocument.createTextNode(c.rest));
-    box.append(text);
+    const at = c.rest.indexOf('. ');
+    const what = `${c.strong}${at >= 0 ? c.rest.slice(0, at + 1) : c.rest}`;
+    const box = message({ kind: 'warn', what, todo: at >= 0 ? c.rest.slice(at + 2) : null });
+    box.classList.add('plate-clear-line');
     return box;
   }
 
   // "Print from" (PR-14): a radio group of the printer's filament sources, one line each: a colour
   // swatch (only a #RRGGBB colour reaches its style), where it is, its material and name as text,
   // "empty" for a slot with no spool, and the relay's reason for any other that cannot be chosen.
-  // Under it the warning of the source chosen. Drawn afresh only when the sources change; a choice
-  // only moves the check and the warning (setChoice), so that the radio under the pointer or the
-  // keyboard's focus is never replaced.
-  let fromGroup = null;         // {radios: Map key → input, warning: element}
+  // The warning of the source chosen is a message under the card, in `warningBox`.
+  let fromRadios = null;        // Map key → input, while Print from is in the card
+  let warningBox = null;        // the place of the chosen source's warning, while the printer's part holds one
   function printFrom(sources) {
     const doc = section.ownerDocument;
     const box = el('fieldset', 'print-from');
-    box.append(el('legend', null, T.PRINT_FROM));
+    // (named by the card's row, "Print from", for a screen reader too)
+    box.setAttribute('aria-label', T.PRINT_FROM);
     const radios = new Map();
     for (const s of sources) {
       const line = el('label', `source${s.choosable ? '' : ' off'}`);
@@ -146,14 +170,12 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       line.append(input, swatch, text);
       box.append(line);
     }
-    const warning = el('div');
-    fromGroup = { radios, warning };
-    return [box, warning];
+    fromRadios = radios;
+    return box;
   }
   function setChoice(s) {
-    if (!fromGroup) return;
-    for (const [key, input] of fromGroup.radios) input.checked = key === s.choice;
-    fromGroup.warning.replaceChildren(...(s.warning ? [message({ kind: 'warn', what: s.warning })] : []));
+    if (fromRadios) for (const [key, input] of fromRadios) input.checked = key === s.choice;
+    if (warningBox) warningBox.replaceChildren(...(s.warning ? [message({ kind: 'warn', what: s.warning })] : []));
   }
 
   // An amber message of a printer that cannot take a plate now, or of no printer paired, whose
@@ -225,31 +247,38 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const model = result.send();
       if (model) card = { slice: m.slice, model };
     } else if (m.kind !== 'expired') card = null;
-    if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null); else summary.replaceChildren();
+    // "Print from" and the plate-clear line ask for a check before a press: gone while the plate is
+    // on its way
+    const away = Boolean(s && (s.sent || s.following));
+    const sources = s && m.kind === 'done' && s.view.sources && !away ? s.view.sources : null;
+    if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null, sources); else clearCard();
     // the printer's part is drawn afresh only when what it says changes, so that no button is
     // replaced under the pointer at each answer of GET /api/printer
     const key = JSON.stringify([m.kind, m.kind === 'expired' ? [m.what, m.todo] : null, s && m.kind === 'done' ? [s.view, s.refusalReport, Boolean(s.sent), Boolean(s.following)] : null]);
     if (key === printerKey) { /* unchanged */ } else if (m.kind === 'expired') {
-      fromGroup = null;
+      warningBox = null;
       printer.replaceChildren(message({
         kind: 'info', what: m.what, todo: m.todo,
         actions: m.actions.map((a) => ({ label: a.label, primary: a.primary, onClick: () => a.run() })),
       }));
     } else if (m.kind === 'done' && s) {
+      // the step's messages, one family, in one order: a refused send, what keeps the printer from
+      // taking a plate now, the line of a busy printer, the warning of the source chosen, and the
+      // plate-clear line last, right above the button
       const nodes = [];
-      fromGroup = null;
+      warningBox = null;
       if (s.refusalReport) nodes.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
       const v = s.view;
-      const away = s.sent || s.following;
-      // "Print from" and the plate-clear line ask for a check before a press: gone while the plate
-      // is on its way
-      if (v.sources && !away) nodes.push(...printFrom(v.sources));
-      if (v.clearLine && !away) nodes.push(clearLine(v.clearLine));
       // the relay's sentence on the nozzle once, when a refused send already said it
       if (v.message && !(s.refusalReport && s.refusalReport.message === v.message.what)) nodes.push(stateMessage(v.message));
       if (v.line) nodes.push(el('p', 'hint', v.line));
+      if (v.sources && !away) {
+        warningBox = el('div', 'source-warning');
+        nodes.push(warningBox);
+      }
+      if (v.clearLine && !away) nodes.push(clearLine(v.clearLine));
       printer.replaceChildren(...nodes);
-    } else { fromGroup = null; printer.replaceChildren(); }
+    } else { warningBox = null; printer.replaceChildren(); }
     printerKey = key;
     if (s && m.kind === 'done') setChoice(s);
     // the message of a refused Download stays until the plate is no longer this sliced plate: a

@@ -10,7 +10,7 @@ with Download as its one button, coming back to running work, the page reloading
 a new version and the wizard's reports about itself: phase 2 is built. Of phase 5, the
 printer-status icon with the printer details, pairing and unpairing, the Send step with
 a printer, the print card after Send with Cancel sending, a print that has gone quiet with Stop
-following, the last-print note, and coming back to the Send step to a print are built, with the
+following, the card of the last print and the last-print note, and coming back to the Send step to a print are built, with the
 page's following of a print's progress underneath them, and joined with the real front server,
 relay and connector against a simulated printer on one machine; none of it has met a real printer.
 One item of phase 5 is not built: the Layout step's line of figures still names the printer
@@ -243,6 +243,16 @@ list gathers them.
 - **No part is coloured near that blue.** Three of the mockup's part colours, a slate blue, a
   lavender and a sky blue, are replaced by a sage, a mauve and a peach, on the Parts step's
   pictures as in the 3D view.
+- **The Send step is one column, with one style of message, and a print's outcome comes
+  first** (the owner's testing of Sat 2026-12-05). The mockup put the card of what will be
+  printed beside the printer's part from 680 pixels, drew the plate-clear line as a filled
+  yellow box with a warning sign beside white messages with amber words, said how the user's
+  print ended in one small green line, and showed three "not known yet" figures while a print
+  had given none. The step is now one column at most 480 pixels wide, held at the left, read
+  from the top; every message on it has one shape; after a print, a card of how it ended is the
+  first thing on the step and sending again is below it, secondary; and while the printer gives
+  no time left, the card estimates it from the slice's own print time
+  ([The Send step](#the-send-step), [After Send](#after-send)).
 
 ## Where to look first
 
@@ -1613,23 +1623,41 @@ and shows this message ([Coming back to running work](#coming-back-to-running-wo
 
 The step is for one decision: send this sliced plate to the printer now, or download it.
 
-**What will be printed** is a card: the printer by name, the instances by part ("16 on one
-plate", then "8 × Gusset Plate", "4 × L Bracket"…), the print time and the grams of
-filament. The printer's state is not repeated here; the printer-status icon and the card
-or message beside the button say it.
+**One column, read from the top, at every width.** The step is one column at most 480 pixels
+wide, held at the left, as the Parts and Settings steps are, so that a user reads it in the
+same order in a narrow panel and a wide one and nothing stands alone beside it. From the top:
+the card of how the user's last print ended, when there is one (below); the print card of a
+print under way ([After Send](#after-send)); the card of what will be printed; then the
+step's messages, the plate-clear line last, right above the button. This departs from the
+mockup, which put the card beside the printer's part in a wide panel, on the owner's word
+after his testing.
 
-**The plate-clear line** stands above the button, because Send has a consequence the user
-cannot see from the panel: "⚠ Check that the plate is clear and PETG is loaded. Send
-starts the print at once." The printer can report that a print ended but not that a
-person has taken it off the plate, so the check is the user's.
+**One style of message.** Every message on the step, the plate-clear line, a spool's
+warning, a refused send, the printer being offline, the printer's own sentence on the print
+card, has one shape: a white box with a thin grey edge and a coloured bar down its left side,
+its words in black, the first sentence in bold. The bar's colour alone says what kind it is:
+amber for a caution, red for a failure, blue for a fact. A line that only informs, such as
+"Send comes back when the printer is free; nothing queues.", is plain grey text.
 
-**Print from** stands above the plate-clear line when the printer reports its filament
+**What will be printed** is a card, the one card of the step before a send: the printer by
+name, the instances by part ("16 on one plate", then "8 × Gusset Plate", "4 × L Bracket"…),
+the print time, the grams of filament and, when the printer reports its filament sources,
+Print from as its last row. The printer's state is not repeated here; the printer-status icon
+and the messages under the card say it.
+
+**The plate-clear line** is the last message above the button, because Send has a
+consequence the user cannot see from the panel: "Check that the plate is clear and PETG is
+loaded." in bold, then "Send starts the print at once." The printer can report that a print
+ended but not that a person has taken it off the plate, so the check is the user's.
+
+**Print from** is the card's last row when the printer reports its filament
 sources: one line for each, the external spool and each slot of the AMS, with the spool's
 colour, its material and its name, and "empty" for a slot that holds no spool. One is chosen
 already, the one printer delivery preselects: the spool in the nozzle if it is the plate's
 material, else the first slot of the AMS that is, else the external spool if it is; when none
 is, Send waits for the user to choose. Choosing a spool of another material, or one the printer
-has not identified, shows a warning naming both materials, and Send stays on, since many spools
+has not identified, shows a warning naming both materials, a message under the card above the
+plate-clear line, and Send stays on, since many spools
 carry nothing a printer can read. An empty slot cannot be chosen, nor can a spool in a unit the
 printer connector cannot start a print from; such a line says why. The plate-clear line then
 leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
@@ -1676,7 +1704,17 @@ printer-status icon and everything below.
 
 The step shows the **print card** at its top: the plate in words ("16 instances, on Shop
 H2S"), its stage on a track (Sending, Starting, Heating, Printing, Done), and its
-figures: percent, layer of total, time left, expected finish and when it was sent. The
+figures: percent, layer of total, time left, expected finish and when it was sent.
+
+**A figure the printer has not given is left out**, never shown as a placeholder: a card
+five minutes into a print never shows a row of "not known yet". While the printer gives no
+time left, the card estimates it from the sliced plate's own print time, counted from the
+moment the plate was sent, and marks it so: "about 1 h 40 min", time left, estimated, and
+"about 10:53 pm", expected finish, estimated. Once that moment has passed only the estimated
+finish stays. The printer's own time left replaces the estimate as soon as it comes. While
+the printer waits for a person there is no estimate, since nobody knows how long the wait
+will last. With no estimate either (another user's print, whose plate the page did not
+slice), the time left reads "not known yet", once. The
 button is off and follows the stage ("Sending…", "Heating…", "Printing…", "Waiting for a
 person…"). Under the track the card gives the stage in the words of printer delivery's
 progress report, whose nine stages are in
@@ -1705,8 +1743,16 @@ same words over an empty bar.
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
 | From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it at the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or the code alone when the printer's table holds no sentence for it; then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
-| Ended, other than finished | No card and no red box: one line where the note of a finished print stands, saying how it ended and when, in the browser's time: "The print failed at 8:50 pm.", followed by the printer's own sentence for its fault; "The print ended at 8:50 pm while the printer waited.", with the same; "Stopped at the printer at 8:50 pm."; "Stopped by Alex Chen at 8:50 pm." or "Stopped by you at 8:50 pm."; and for a send that failed before the print, printer delivery's own sentences. Under it, folded under Details, the layer reached, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
-| Finished | No card. One line takes its place at the top of the step: "Your print finished at 11:25 am." ([The user's last print](#the-users-last-print)) |
+| Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print printer delivery's own sentences; what was printed; when it ended, in the browser's time, how long it took from the send, the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
+| Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |
+
+**After a print, its outcome comes first.** A user coming back to the Send step after a print
+is mostly looking for whether it succeeded, when, and how it went; printing the same plate
+again is the less likely next act. So the card of the last print is the first thing under the
+step's title, and everything for sending again stands below it under a small heading, "Print
+it again" when the plate on the step is the one printed and "Next print" otherwise, with the
+footer's Send drawn as a secondary button, white with blue words, still one press away. This
+holds for every way a print ends, and across a reload of the page.
 
 What a printer really reports while it waits and when it fails is unknown until the
 session at the H2S has recorded it: printer delivery's sentences are written from Bambu's
@@ -1723,7 +1769,7 @@ estimate".
 
 | The printer | What the step shows |
 |---|---|
-| Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish ("not known yet" for a figure the printer has not given for this print), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
+| Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish (a figure the printer has not given for this print left out, and the time left "not known yet", once, since the page has no slice of that plate to estimate from), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
 | Busy with the user's own other plate, sent from another tab or browser | The same print card, "…, sent by you", and the same line. Send is off and this sliced plate stays ready. A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never shown as another plate: Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of what it is and who sent it, with what the printer itself reports, no Cancel sending, and Stop print once the printer connector is watching that print, asking "Stop the print that was started at the printer? This cannot be undone.". The same line about nothing queuing |
 | Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
@@ -1918,7 +1964,7 @@ the first row that applies decides.
 
 | What the page finds | Where it opens, and what it says |
 |---|---|
-| The plate has a print, running, or ended and sent under the pairing that holds now (phase 5), and its sliced file is still kept | On the Send step. While it runs: "Back where you were. You had sent your plate to Shop H2S before you left; its progress is below.", which goes when the print ends. After it finished: the last-print note. After it failed: the failure on the print card. Send is enabled again for the same sliced plate while its sliced file is kept |
+| The plate has a print, running, or ended and sent under the pairing that holds now (phase 5), and its sliced file is still kept | On the Send step. While it runs: "Back where you were. You had sent your plate to Shop H2S before you left; its progress is below.", which goes when the print ends. After it ended, however it ended: the card of the last print, first on the step. Send is enabled again for the same sliced plate while its sliced file is kept |
 | Parts, and no slice yet | On the step the user was on (Parts, Settings or Layout), with the plate as it was. Nothing is said |
 | The slice is waiting or running | On the Preview step, with its progress. A notification: "Back where you were. Your plate was still slicing when you left; see below." |
 | The slice finished | On the Preview step, with the result: "Back where you were. Your plate was sliced and ready to send when you left." |
@@ -1987,18 +2033,20 @@ working, and it is why the list of things kept only in memory must stay short.
 
 ### The user's last print
 
-When the user's own print finishes, one line says so, "Your print finished at 11:25 am.":
-the **last-print note**. It is a line and not a card because a finished print asks
-nothing of the user. It shows at the top of the Send step, above the Send of the same plate or of a new one, and, when the user comes back to
-the wizard, on whichever step opens, until the user leaves that step. It goes, with the
+When the user's own print ends, the page says how. On the Send step it is the **card of the
+last print**, the first thing on the step, above the Send of the same plate or of a new one
+([After Send](#after-send)), since how the print went is what a user coming back to the step
+looks for first. When the user comes back to the wizard on another step, one line says it on
+whichever step opens, until the user leaves that step: "Your print finished at 11:25 am.", the
+**last-print note**. Both go, with the
 printer details' "Last print finished…" line, when the user sends another plate or 12
-hours after the print finished, whichever comes first. It also goes when the page sees the
+hours after the print finished, whichever comes first. They also go when the page sees the
 printer unpaired: a print belongs to the pairing it was made under, so after a new pairing
-neither the note nor the printer details describe a print of the earlier one. The page that
+neither the card, the note nor the printer details describe a print of the earlier one. The page that
 saw the unpairing drops them at once; for a page opened only after a new pairing, printer
 delivery leaves the earlier pairing's print out of what it reports, and does so with no printer
 paired too. A print that ended in any other way, failed, stopped, or ended while the printer
-waited, is one line in the same place, saying how it ended, as [After Send](#after-send) shows,
+waited, is the same card, or the same one line, saying how it ended, as [After Send](#after-send) shows,
 with the same twelve hours; the returning page opens on the Send step for it while the pairing it
 was sent under holds. The printer details say "Last print stopped" after a stopped print, as they
 say "Last print finished" after a finished one.
@@ -2805,6 +2853,7 @@ row, which belongs to an item that is still open.
 | A confirmation, the box in which the panel asks once more | [How the panel tells the user something](#how-the-panel-tells-the-user-something) |
 | A part the slice service accepts and the page cannot draw | [A part that cannot be used](#a-part-that-cannot-be-used) |
 | A part the browser refuses to store | [What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record) |
+| The Send step in one column with one style of message, the card of the last print with sending again below it, and the estimate of a print's time left (the owner's testing of Sat 2026-12-05) | [The Send step](#the-send-step), [After Send](#after-send) |
 | Still open to the owner, with its recommendation built: the printer-status icon and the printer details after a print is no longer followed | [After a print is no longer followed](#after-a-print-is-no-longer-followed) |
 
 The screens designed here follow the decisions recorded in the body.
@@ -3098,10 +3147,10 @@ joined suite runs it over the real chain (the last item below). Built:
   and the plate-clear line is gone while the plate is on its way. Cancel sending is offered until
   printer delivery allows the start; cancelled, the card goes and a notification says nothing will
   print; a cancel that comes too late shows printer delivery's sentence on the card, which goes on
-  following the print. Waiting for a person is an amber message on the card; a failure is the card
-  in red with printer delivery's sentences, Send back under the plate-clear line for the same sliced
-  plate, and Slice again when printer delivery says the plate must be sliced again; a finished
-  print leaves no card, only the last-print note. Each end moves the moment the sliced file
+  following the print. Waiting for a person is an amber message on the card; every ending is the
+  card of the last print at the top of the step, a failure with printer delivery's sentences and
+  Slice again when printer delivery says the plate must be sliced again, and Send back below it
+  under the plate-clear line for the same sliced plate. Each end moves the moment the sliced file
   expires, and while a print goes on the page does not count down to it. Only the figures change
   between reports, so a button is never replaced under the pointer.
 - **A print that has gone quiet**, as [A print that has gone quiet](#a-print-that-has-gone-quiet)
@@ -3116,9 +3165,9 @@ joined suite runs it over the real chain (the last item below). Built:
   nothing. Neither is ever shown as a failed or a
   finished print.
 - **The last-print note and coming back**, as [The user's last print](#the-users-last-print) and the
-  first row of [Coming back to running work](#coming-back-to-running-work) describe them: "Your
-  print finished at 11:25 am." at the top of the Send step, and on the step a returning page opens
-  until the user leaves it, gone 12 hours after the print finished or when the user sends again. A
+  first row of [Coming back to running work](#coming-back-to-running-work) describe them: the card
+  of the last print at the top of the Send step, and "Your print finished at 11:25 am." on another
+  step a returning page opens until the user leaves it, gone 12 hours after the print finished or when the user sends again. A
   returning page whose plate has a print, running or ended with its sliced file still kept, opens on
   the Send step, whatever the slicer says of the slice: running, the card and "Back where you were.
   You had sent your plate to Shop H2S before you left; its progress is below."; finished, the note;
@@ -3165,7 +3214,7 @@ joined suite runs it over the real chain (the last item below). Built:
   [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)).
   Built against the wizard's stand-in of the front server, fed the shapes the contract fixes: the
   page asking every second after a pairing until it is done; the print card's ticks for the
-  stages the printer was seen in, "not known yet" for a figure until it is this print's, and a
+  stages the printer was seen in, no figure until it is this print's, and a
   print waiting for a person in the printer's own words; the card for a user of the group who
   did not send the print, and one line for how a print ended; and Stop print on the card, with
   its question and its refusals; Send turned off for a plate sliced for another nozzle, with the
@@ -3188,7 +3237,7 @@ and has not been tried at a real printer; its links lead to it on GitHub.
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
 | 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
-| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the last-print note and the line for how a print ended; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
+| 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the card of the last print on the Send step and the last-print note elsewhere; the estimate of a print's time left; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
 
 ## What is undecided or unmeasured
 

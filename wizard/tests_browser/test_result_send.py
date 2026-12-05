@@ -248,7 +248,7 @@ def test_the_send_step_has_the_card_and_one_button_and_nothing_that_names_a_prin
     assert w.page.locator("#final-action button").all_inner_texts() == ["Download the sliced file"]
     assert not w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#btn-do-caret").count() == 0
-    assert w.page.locator(".clear-plate").count() == 0
+    assert w.page.locator(".plate-clear-line").count() == 0
     text = w.page.locator("#wizard").inner_text().lower()
     for word in ("printer", "pair", "send to"):
         assert word not in text
