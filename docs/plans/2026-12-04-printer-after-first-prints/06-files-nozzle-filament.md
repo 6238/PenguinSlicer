@@ -45,7 +45,7 @@ the ability is given none; a `removed` name the relay did not name changes nothi
 name sent in `remove` is the very text the acknowledgement gave; a job acknowledged with
 no `printer_file`, or with one holding a folder, is never named.
 
-- [ ] Tests seen to fail; built; `make -C delivery test` passes; committed
+- [x] Tests seen to fail; built; `make -C delivery test` passes; committed
 
 ### T12.2 The connector removes a named file at a free moment (parallel)
 

@@ -1512,3 +1512,21 @@ holds both before marking either, would leave a printer that never reports one f
 figures at all); a `gcode_state` of any type but text is logged as unread, never looked up;
 and the connector claims a print stop in one step under `Acted`'s lock before it publishes,
 since the loop's sync and the held sync may be answered with the same print stop at once.
+
+**T12.1 (PR-12): the relay hears `remove_files` before it lists it; `remove` is left out when
+empty.** The relay's half is built and gives `remove` to a connector that lists
+`remove_files`, but the name stays out of `RELAYS` (it is in `abilities.BUILT_NOT_LISTED`,
+and so in `HEARD`) until T12.3 joins the halves: a relay that lists it calls every connector
+out of date that does not, and the connector's track adds it in its own tree, so listing it
+here alone would break the two tests across the halves in `delivery/tests/test_abilities_together.py`
+until the merge. T12.3 moves it into `RELAYS`. The other way, listing it now, commits a tree
+whose fast suite fails. The sync answer leaves `remove` out when there is nothing to name,
+as it does `print_stop`, so the as-built idle example holds (the other way, `"remove": []`
+on every sync, changes the as-built sync answer for nothing). A name reported in `removed`
+is matched against every file the relay names to that connector, not only the 20 of the last
+answer, since a connector reports only names it was given. The acknowledgement's
+`printer_file` is written with the acknowledgement's moment, so an acknowledgement answered
+`503` and repeated keeps it; one refused (not a text, empty, over 255 characters, a `/`, a
+`\` or a control character) writes `printer_file_refused` with why, never the text; each
+removal written is `printer_file_removed`, and one the store does not take is
+`record_write_failed` (`what` `file removed`), taken again at the next sync's `removed`.

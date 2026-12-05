@@ -55,6 +55,9 @@ PRINT_STOP_ID_RE = re.compile(r's[0-9a-f]{16}')
 LIVE_STOP = frozenset({'asked', 'given', 'sent'})
 #: The most ids of a sync's `print_stops_sent` the relay reads (the connector names one).
 MAX_SENT_IDS = 20
+#: The most names of files to remove one sync answer gives (contracts/connector-relay.md,
+#: `remove`).
+MAX_FILES_TO_REMOVE = 20
 #: The token's salt, apart from the code as built's (whose tokens carry a pairing code).
 TOKEN_SALT = 'penguinslicer-connector-token'
 #: The most characters of an id a page sent that a line of the log carries.
@@ -237,6 +240,9 @@ class _Delivery:
     #: Whether its last report was stale ("No news from the printer since …"): each change
     #: writes a line of its own, `delivery_quiet` or `delivery_heard_again`.
     quiet: bool = False
+    #: The name the connector's acknowledgement gave its file on the printer, until it is
+    #: written to the record as `printer_file` with the acknowledgement's moment.
+    printer_file: Optional[str] = None
 
     @property
     def id(self):
@@ -1017,6 +1023,9 @@ class Relay:
                 changed = True
             if facts['start_sent'] and record.get('start_sent_at') is None:
                 record['start_sent_at'] = rec.stamp(now)
+                changed = True
+            if delivery.printer_file is not None and record.get('printer_file') is None:
+                record['printer_file'] = delivery.printer_file
                 changed = True
             # The marks of what has been seen of the print, each left out when unset, so
             # that a restart loses none.
@@ -2705,6 +2714,70 @@ class Relay:
                 else None
             return (delivery_id in self._acks_unwritten and delivery is not None
                     and delivery.printer == printer)
+
+    # -- files on the printer (contracts/connector-relay.md, `printer_file`, `remove`) ------
+
+    def keep_printer_file(self, printer, delivery_id, name):
+        """The acknowledgement of this printer's (`(group, connector)`) delivery job gave
+        `name`, already checked as a plain name, for its file on the printer: it is written to
+        the record with the acknowledgement's moment (`_write_moments`), as given. The relay
+        holds no copy of the rule that makes the name."""
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id)
+            if delivery is not None and delivery.printer == printer:
+                delivery.printer_file = name
+
+    def _files_named(self, printer):
+        """This pairing's delivery jobs whose file the connector is to remove, oldest end
+        first: ended, sent to this connector under the group's pairing that holds now, with a
+        `printer_file` and no `file_removed_at`. A record is removed a day after its delivery
+        job ended, so a file not reported removed within that day is never named again."""
+        group_id, connector = printer
+        group = self._group(group_id)
+        with self._lock:
+            paired = group.paired
+        if paired is None or paired.get('connector') != connector:
+            return []
+        named = [d for d in self._under_pairing(group, self._of_group(group_id))
+                 if d.connector == connector and d.ended is not None
+                 and isinstance(d.record.get('printer_file'), str)
+                 and d.record.get('file_removed_at') is None]
+        return sorted(named, key=lambda d: (rec.seconds_of(d.record.get('ended_at')) or 0.0,
+                                            d.id))
+
+    def files_to_remove(self, printer):
+        """The sync answer's `remove`: at most MAX_FILES_TO_REMOVE names, oldest first."""
+        return [d.record['printer_file'] for d in self._files_named(printer)[:MAX_FILES_TO_REMOVE]]
+
+    def files_removed(self, printer, removed):
+        """The sync body's `removed`: each name of a file the relay names that the connector
+        reports removed, or not on the printer, gets `file_removed_at`. Any other name, and any
+        item that is not a text, changes nothing. A write the store does not take is a line;
+        the connector reports the name again at each sync while the relay names it."""
+        if not isinstance(removed, list) or not removed:
+            return
+        names = {name for name in removed if isinstance(name, str)}
+        now = self.clock.now()
+
+        def change(record):
+            if record.get('file_removed_at') is not None:
+                return None
+            record['file_removed_at'] = rec.stamp(now)
+            return record
+
+        for delivery in self._files_named(printer):
+            if delivery.record['printer_file'] not in names:
+                continue
+            try:
+                self._update(delivery, change)
+            except RecordGone:
+                continue
+            except StoreUnavailable as error:
+                self.log('record_write_failed', group=delivery.group, delivery=delivery.id,
+                         what='file removed', error=str(error))
+                continue
+            self.log('printer_file_removed', group=delivery.group,
+                     connector=delivery.connector, delivery=delivery.id)
 
     def note_ack_unwritten(self, delivery_id, *, written):
         with self._lock:

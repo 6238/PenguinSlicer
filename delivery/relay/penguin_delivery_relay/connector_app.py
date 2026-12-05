@@ -27,6 +27,7 @@ connector's own; no connector is refused for its version or its abilities.
 
 import json
 import math
+import unicodedata
 
 from flask import Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
@@ -45,6 +46,25 @@ from .service import trace_text, version_from_agent
 MAX_REQUEST_BYTES = 65_536
 #: The most characters of a failure code a connector's acknowledgement may carry.
 MAX_CODE_CHARS = 80
+#: The most characters of the name a connector's acknowledgement gives its file on the printer.
+MAX_PRINTER_FILE_CHARS = 255
+
+
+def printer_file_refusal(value):
+    """Why the acknowledgement's `printer_file` is not kept, or None when it is a plain name:
+    a text of 1 to MAX_PRINTER_FILE_CHARS characters with no `/`, `\\` or control character.
+    The relay checks nothing more: the rule that makes the name is the connector's alone."""
+    if not isinstance(value, str):
+        return 'not a text'
+    if not value:
+        return 'empty'
+    if len(value) > MAX_PRINTER_FILE_CHARS:
+        return 'too long'
+    if '/' in value or '\\' in value:
+        return 'holds a folder'
+    if any(unicodedata.category(ch) == 'Cc' for ch in value):
+        return 'holds a control character'
+    return None
 
 
 def wire_job(job):
@@ -254,6 +274,18 @@ def make_connector_app(relay):
             return unavailable('sync', error, connector=connector, group=group)
         if print_stop is not None:
             answer['print_stop'] = print_stop
+        # `removed` and `remove`, read and given only with the connector's `remove_files`: the
+        # files it reports removed (or not on the printer) are marked, then the files of this
+        # pairing's ended delivery jobs still to remove are named, at most 20, oldest first;
+        # left out when there is none, as `print_stop` is.
+        if 'remove_files' in theirs():
+            try:
+                relay.files_removed(printer, body.get('removed'))
+                remove = relay.files_to_remove(printer)
+            except StoreUnavailable as error:
+                return unavailable('sync', error, connector=connector, group=group)
+            if remove:
+                answer['remove'] = remove
         if g.get('new_token'):
             answer['token'] = g.new_token
         return jsonify(answer)
@@ -296,6 +328,16 @@ def make_connector_app(relay):
         # A repeat of an acknowledgement answered 503: the engine took it the first time and
         # holds the job no more; its moment is written now.
         repeat = not found and relay.ack_unwritten(printer, job_id)
+        # `printer_file`: the name the connector wrote on the printer, kept as given when it
+        # is a plain name, written with the acknowledgement's moment; any other is dropped.
+        printer_file = body.get('printer_file')
+        if (found or repeat) and printer_file is not None:
+            why = printer_file_refusal(printer_file)
+            if why is None:
+                relay.keep_printer_file(printer, job_id, printer_file)
+            else:
+                relay.log('printer_file_refused', connector=connector, group=group,
+                          delivery=job_id, why=why)
         try:
             relay._settle([job_id] if found or repeat else (), strict=found or repeat)
         except StoreUnavailable as error:
