@@ -187,8 +187,8 @@ MAX_ANSWER_TEXT = 80
 def read_stop_answers(value):
     """A sync's `print_stop_answers` as `(print stop id, sequence_id sent, [answer, ...])`, or
     None when it is not of the contract's form. Each answer keeps `result` (upper case),
-    `reason`, `sequence_id` and `is_from_mqtt` when each is plain; one with no text `result`
-    is passed over."""
+    `reason` when a text, `sequence_id` as text whenever it is given, and `is_from_mqtt`
+    when a yes or no; one with no text `result` is passed over."""
     if not isinstance(value, dict):
         return None
     stop_id, sequence, answers = value.get('id'), value.get('sequence_id'), value.get('answers')
@@ -203,9 +203,12 @@ def read_stop_answers(value):
         if not isinstance(answer, dict) or not isinstance(answer.get('result'), str):
             continue
         kept = {'result': answer['result'][:MAX_ANSWER_TEXT].upper()}
-        for key in ('reason', 'sequence_id'):
-            if isinstance(answer.get(key), str):
-                kept[key] = answer[key][:MAX_ANSWER_TEXT]
+        if isinstance(answer.get('reason'), str):
+            kept['reason'] = answer['reason'][:MAX_ANSWER_TEXT]
+        # Any `sequence_id` the answer carries is kept, as text: one of another form (a
+        # number) is still an answer to a command that carried it, never one with none.
+        if answer.get('sequence_id') is not None:
+            kept['sequence_id'] = str(answer['sequence_id'])[:MAX_ANSWER_TEXT]
         if isinstance(answer.get('is_from_mqtt'), bool):
             kept['is_from_mqtt'] = answer['is_from_mqtt']
         read.append(kept)
@@ -1762,6 +1765,10 @@ class Relay:
             if (record.get('connector') != connector or not isinstance(current, dict)
                     or current.get('id') != stop_id
                     or current.get('state') not in ('asked', 'given', 'sent', 'lapsed')):
+                return None
+            if refused and current.get('accepted_at') is not None:
+                # The printer took the stop already: a refusal read later (its success
+                # left the connector's last five answers) changes nothing.
                 return None
             if refused:
                 current['state'] = 'not_stopped'

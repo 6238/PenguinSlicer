@@ -237,7 +237,35 @@ def test_an_answer_not_to_the_connectors_stop_or_to_another_print_stop_changes_n
     screen = {'result': 'FAIL', 'reason': 'ERROR COMMAND', 'sequence_id': '285'}
     going(bench, job, sent=[stop_id], answers=answered(stop_id, screen))
     going(bench, job, sent=[stop_id], answers=answered('s' + '9' * 16, REFUSED))
+    # A `sequence_id` of another form is still a sequence id, never the case of none.
+    numbered = {'result': 'FAIL', 'sequence_id': 285, 'is_from_mqtt': True}
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, numbered))
     assert stop_record(bench)['state'] == 'sent'
+
+
+@pytest.mark.parametrize('result', ['ERROR', 'fail', '', 'ok'])
+def test_any_result_but_success_is_a_refusal(bench, result):
+    job = printing(bench)
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    going(bench, job, sent=[stop_id],
+          answers=answered(stop_id, {'result': result, 'sequence_id': SEQUENCE}))
+    assert stop_record(bench)['refused']['result'] == result.upper()
+
+
+def test_a_refusal_read_after_the_printer_took_the_stop_changes_nothing(bench):
+    job = printing(bench)
+    bench.relay.stop_print(SAM, job)
+    stop_id = stop_record(bench)['id']
+    going(bench, job)
+    echo = {'result': 'SUCCESS', 'sequence_id': SEQUENCE}
+    going(bench, job, sent=[stop_id], answers=answered(stop_id, echo))
+    # The success left the connector's last five; a refusal to the same message is read.
+    going(bench, job, sent=[stop_id],
+          answers=answered(stop_id, {'result': 'FAIL', 'sequence_id': SEQUENCE}))
+    stop = stop_record(bench)
+    assert stop['state'] == 'sent' and 'refused' not in stop
 
 
 def test_a_success_is_a_line_once_and_the_print_ends_stopped_by_that_user(bench):

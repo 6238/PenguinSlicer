@@ -1840,7 +1840,10 @@ is `delivery.already_finished`, not a cancel.
 went `FAILED` with `print_error` 0 and the stage unchanged, the stage -1 a second later, and
 `0300400C` came 4.6 s after `FAILED`. So an end other than finished with no sign of a stop
 (the rule's verdict `failed`) is held: `Delivery.held_end` keeps when it was first shown and
-the rule's verdict then, and the delivery job stays as it stood (its stage, its fault)
+the rule's verdict, taken again from a later report that says more of the fault (a fault
+where there was none, an error of the print where there was a health report alone,
+`_says_more`), so a fault that comes after the end is kept and one that clears is not lost;
+the delivery job stays as it stood (its stage, its fault)
 until a cancelling code arrives, which ends it stopped at the printer, or until
 `end_settle_s` (`RelaySettings`, `deliveries.END_SETTLE_SECONDS`, 15 s) have passed, when the
 held verdict stands, at the next report or round (`refresh`). A report that shows the print
@@ -1923,8 +1926,9 @@ which makes a new print stop.
 the printer's answers to the stop message, passed on by the connector as heard) is read by
 `Relay.print_stop_answered` just after `print_stop_heard`, so that a stop sent and answered
 in one sync is known sent. `read_stop_answers` keeps the first five answers (`MAX_STOP_ANSWERS`),
-each `result` upper-cased, `reason` and `sequence_id` cut to 80 characters
-(`MAX_ANSWER_TEXT`), `is_from_mqtt` when a yes or no. `answers_our_stop(answer, sequence)` is
+each `result` upper-cased, `reason` cut to 80 characters (`MAX_ANSWER_TEXT`), any
+`sequence_id` given kept as text and cut the same (one of another form is still a sequence
+id, never the case of none), `is_from_mqtt` when a yes or no. `answers_our_stop(answer, sequence)` is
 the one rule for which answer is to the connector's own message: it carries that message's
 `sequence_id`, or carries none and `is_from_mqtt` `true` (the H2S's answer to the plain form
 on Sat 2026-12-05); a stop at the printer's screen is echoed with a `sequence_id` of its own
@@ -1935,8 +1939,9 @@ it `not_stopped` at once with `refused` `{"result", "reason", "at"}` in the reco
 page shows `delivery.printer_refused_stop`, "The printer refused to stop the print." and "The
 print can be stopped at the printer's screen.", with the printer's `result` and `reason` in
 `detail`, and offers Stop print again. A `SUCCESS` writes `accepted_at` and the line
-`print_stop_accepted`; the print's end decides the rest. An answer repeated at a later sync
-changes nothing; an answer not ours, or naming another print stop, changes nothing.
+`print_stop_accepted`; the print's end decides the rest, and a refusal read after it (the
+success having left the connector's last five answers) changes nothing. An answer repeated
+at a later sync changes nothing; an answer not ours, or naming another print stop, changes nothing.
 *Tests* (`relay/tests/test_relay_print_stop.py`):
 `test_a_refusal_by_the_printer_ends_the_print_stop_at_once_with_its_reason`,
 `test_an_answer_is_to_the_connectors_stop_by_its_sequence_id_or_over_mqtt_with_none`,

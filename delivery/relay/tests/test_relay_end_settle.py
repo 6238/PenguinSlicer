@@ -166,3 +166,18 @@ def test_a_finished_print_is_never_held(bench):
     job = bench.printing(percent=0)
     report(bench, job, 'finished', gcode_state='FINISH', stg_cur=-1, mc_percent=100)
     assert progress(bench, job)['state'] == 'done'
+
+
+def test_a_fault_that_comes_after_the_end_is_kept_and_one_that_clears_is_not_lost(bench):
+    job = bench.printing(percent=0)
+    report(bench, job, 'error', gcode_state='FAILED', print_error=0, hms=[])
+    bench.clock.advance(1)
+    report(bench, job, 'error', gcode_state='FAILED', print_error=0x07008011, hms=[])
+    bench.clock.advance(1)
+    report(bench, job, 'error', gcode_state='FAILED', print_error=0, hms=STANDING)
+    bench.clock.advance(SETTLE - 2)                  # 15 s after the first FAILED
+    bench.relay.tick()
+    final = progress(bench, job)
+    assert (final['state'], final['error']['code'], final['printer_fault']['code']) == (
+        'failed', 'delivery.print_failed', '0700-8011')
+    assert '0700-8011' in final['error']['detail']

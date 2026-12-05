@@ -888,7 +888,9 @@ class FollowedByTheRelay(SimTestCase):
     printer's report, tested once in the relay's own suite on these scenarios' values."""
 
     def follow(self):
-        relay = PrinterRelay(clock=FakeClock())
+        # An end is read at once: its hold for a late cancelling code is the relay's own
+        # suite's (test_relay_end_settle.py).
+        relay = PrinterRelay(clock=FakeClock(), end_settle_s=0)
         code = '7K3MQ9XW'
         relay.note_connector(code)
         relay.store_status(code, self.link.snapshot())

@@ -858,7 +858,9 @@ class RunLoop:
         if self.quiet_until is not None:
             # The random wait after a deploy holds back every sync but one: a change of the
             # printer's state is synced at once, whatever else is going on, and ends it.
-            if self.clock() < self.quiet_until and not state_changed:
+            # So is the printer's answer to a stop.
+            if self.clock() < self.quiet_until and not state_changed \
+                    and not self._answer_unsynced():
                 return
             self.quiet_until = None
             self.last_sync_at = None            # the wait is over: a sync is due now

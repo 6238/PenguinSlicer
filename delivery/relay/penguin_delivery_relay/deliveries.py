@@ -79,6 +79,17 @@ def ending(finished, fault, was_waiting, print_stop=None) -> Ending:
         return Ending(FAILED, code='delivery.print_ended_while_waiting', fault=fault)
     return Ending(FAILED, code='delivery.print_failed', fault=fault)
 
+def _says_more(new, held):
+    """Does the fault `new` of a later report, while an end is held, say more than the
+    `held` one: a fault where there was none, or an error of the print where there was only
+    a health report?"""
+    if new is None:
+        return False
+    if held is None:
+        return True
+    return new.kind == 'print_error' and held.kind != 'print_error'
+
+
 STAGES = (
     ('waiting_for_connector', 'Waiting for the printer connector'),
     ('waiting_for_printer', 'Waiting for the printer to answer'),
@@ -504,15 +515,20 @@ class Delivery:
                 self.held_end = None
                 self._ended(now, end, extras)
                 return
+            codes = ', '.join(self.printer_codes) or 'with no code'
+            waited = ' while it waited for a person, with no cancelling code' \
+                if was_waiting else ''
+            detail = (f"printer error {codes}{waited}; stage "
+                      f"{snapshot.get('stage_code')!r}; {snapshot.get('percent')!r} percent")
+            # No sign of a stop yet: held, until a cancelling code arrives or `end_settle_s`
+            # has passed since the end was first shown (here, or at `refresh`). The verdict
+            # is the latest report's when it says more of the fault (an error of the print
+            # where there was none, or a fault where there was none), so that a fault that
+            # comes after the end is kept and one that clears is not lost.
             if self.held_end is None:
-                codes = ', '.join(self.printer_codes) or 'with no code'
-                waited = ' while it waited for a person, with no cancelling code' \
-                    if was_waiting else ''
-                detail = (f"printer error {codes}{waited}; stage "
-                          f"{snapshot.get('stage_code')!r}; {snapshot.get('percent')!r} percent")
-                # No sign of a stop yet: held as the rule decides it now, until a cancelling
-                # code arrives or `end_settle_s` has passed (here, or at `refresh`).
                 self.held_end = (now, end, dict(extras), detail)
+            elif _says_more(end.fault, self.held_end[1].fault):
+                self.held_end = (self.held_end[0], end, dict(extras), detail)
             self._end_settled(now)
             return
         # Going, or waiting for a person: an end held is no end.

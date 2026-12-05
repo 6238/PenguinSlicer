@@ -277,6 +277,33 @@ class TestTheRule(PrintStopCase):
         self.loop.tick()                             # synced: due no more
         assert len(self.relay.bodies) == syncs + 1
 
+    def test_the_answers_of_an_earlier_stop_are_never_passed_on_for_a_print_stop_held_back(self):
+        self.sync(running(OURS))
+        self.give(watch=self.watch().id, job=JOB_ID)
+        self.printer.stop_outcome = 'refused'
+        self.sync()                                  # sent and refused
+        assert self.relay.bodies[-1]['print_stop_answers'] is None   # sent after this body
+        self.sync()
+        assert self.relay.bodies[-1]['print_stop_answers']['id'] == STOP_ID
+        # A new print stop for another watch: held back, so the earlier answers are not its.
+        self.give(watch='w' + '9' * 16, job=JOB_ID, stop_id=OTHER_STOP)
+        self.sync()
+        self.sync()
+        assert self.printer.stops == 1
+        assert self.relay.bodies[-1]['print_stop_answers'] is None
+
+    def test_an_answer_is_synced_during_the_quiet_wait_after_a_deploy(self):
+        self.sync(running(OURS))
+        self.give(watch=self.watch().id, job=JOB_ID)
+        self.sync()
+        syncs = len(self.relay.bodies)
+        self.loop.quiet_until = self.clock() + 60
+        self.loop.tick()
+        assert len(self.relay.bodies) == syncs       # quiet: nothing due
+        self.printer.answer_stop({'result': 'FAIL', 'reason': 'ERROR COMMAND'})
+        self.loop.tick()
+        assert len(self.relay.bodies) == syncs + 1
+
     def test_the_watch_is_named_in_the_sync_body(self):
         self.sync(running(OURS))
         assert self.relay.bodies[-1]['watching'] == {'id': self.watch().id, 'job': JOB_ID}
