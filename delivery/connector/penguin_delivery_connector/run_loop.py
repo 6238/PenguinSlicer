@@ -1086,13 +1086,17 @@ class RunLoop:
                        "printer, which is not a name this connector writes; not removed",
                        delivery=delivery, outcome=file_removal.REFUSED_NAME)
             return
-        snapshot = self.printer.snapshot()
-        whole = (snapshot.get('whole') is not False
-                 and snapshot.get('state') != printer_module.UNREACHABLE)
-        if not file_removal.may_remove(name, snapshot, whole, self._fresh(snapshot), self.hold,
-                                       self.running_job_id, self._start_note_name()):
-            return
-        outcome, answer = delete(name)
+        # Held from the check through the delete: a held sync's answer hands a job on from its
+        # own thread, and the job's upload shares the printer library's one file connection.
+        with self._hand_lock:
+            snapshot = self.printer.snapshot()
+            whole = (snapshot.get('whole') is not False
+                     and snapshot.get('state') != printer_module.UNREACHABLE)
+            if not file_removal.may_remove(name, snapshot, whole, self._fresh(snapshot),
+                                           self.hold, self.running_job_id,
+                                           self._start_note_name()):
+                return
+            outcome, answer = delete(name)
         self.named_files.tried(name, outcome)
         if outcome == printer_module.REMOVED:
             text = f"removed {name} from the printer, as PenguinSlicer asked"

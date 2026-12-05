@@ -141,6 +141,16 @@ def test_no_sources_reported_gives_no_choice_and_a_send_as_today():
     assert send(bench, None).status == 202
 
 
+def test_an_offline_connector_offers_no_source_for_a_plate(bench):
+    """The reading still holds the sources of the last report; the printer object shows none,
+    so none is preselected or warned about."""
+    bench.clock.advance(154)
+    printer = verdict(bench)
+    assert printer['state'] == 'offline'
+    assert printer['filament_sources'] is None
+    assert (printer['for_plate']['print_from'], printer['for_plate']['warnings']) == (None, [])
+
+
 def test_a_connector_without_the_ability():
     """It lists `fault_codes` but not `filament_sources`, with an AMS reported: its slots
     are not choosable with the reason, a slot of the plate's material loaded is not

@@ -13,6 +13,7 @@ print and loses nothing by it."""
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 
 from hypothesis import given, settings
@@ -23,7 +24,8 @@ from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import DownloadCorrupt, RelayClient, read_remove
+from penguin_delivery_connector.relay_client import (DownloadCorrupt, RelayClient, RelayError,
+                                                     read_remove)
 
 from connector_fakes import IDLE, JOB, SUFFIXED, FakeClock, FakePrinter, FakeRelay, running
 from test_connector_relay_client import FakeResponse, FakeSession
@@ -208,6 +210,67 @@ class TestAFreeMoment(RemovalCase):
         assert self.relay.bodies[-1]['removed'] == []
 
 
+class _WatchedLock:
+    """The run loop's hand-on lock, watched on one thread: `attempted` is set when that thread
+    comes to it, and `waited` says whether it found the lock held."""
+
+    def __init__(self, inner, thread_name):
+        self.inner, self.thread_name = inner, thread_name
+        self.attempted = threading.Event()
+        self.waited = False
+
+    def __enter__(self):
+        if threading.current_thread().name == self.thread_name:
+            self.attempted.set()
+            if not self.inner.acquire(blocking=False):
+                self.waited = True
+                self.inner.acquire()
+        else:
+            self.inner.acquire()
+        return self
+
+    def __exit__(self, *exc):
+        self.inner.release()
+
+
+class TestNoJobHandedOnDuringARemoval(RemovalCase):
+    """Two real threads, since the hazard is one: the printer library has one file connection,
+    and a held sync's answer hands a job on from its own thread."""
+
+    def test_a_job_handed_on_by_a_held_answer_waits_for_the_delete(self):
+        bound = 5                                           # a bound, never a wait
+        watched = _WatchedLock(self.loop._hand_lock, 'held-answer')
+        self.loop._hand_lock = watched
+        operations, deleting = [], threading.Event()
+        printer, upload = self.printer, self.printer.upload
+
+        def delete(remote_name):
+            operations.append('delete begins')
+            deleting.set()
+            watched.attempted.wait(bound)                   # the held answer is at the lock
+            operations.append('delete ends')
+            return pr.REMOVED, '250 Delete operation successful.'
+
+        def upload_noted(*args, **kwargs):
+            operations.append('upload')
+            return upload(*args, **kwargs)
+
+        printer.delete, printer.upload = delete, upload_noted
+        self.relay.remove = [OLD]
+        self.clock.advance(rl.SYNC_INTERVAL)
+        loop_thread = threading.Thread(target=self.loop.tick, name='loop')
+        held = threading.Thread(target=self.loop._maybe_start_job, args=(dict(JOB),),
+                                name='held-answer')
+        loop_thread.start()
+        assert deleting.wait(bound)
+        held.start()
+        held.join(bound)
+        loop_thread.join(bound)
+        assert not held.is_alive() and not loop_thread.is_alive()
+        assert watched.waited
+        assert operations[:3] == ['delete begins', 'delete ends', 'upload']
+
+
 class TestTheName(RemovalCase):
     def test_a_name_with_a_folder_or_not_of_the_connectors_form_is_refused_and_said(self):
         refused = ['../etc/passwd', 'cache/part-j5b20e7c4.gcode.3mf',
@@ -295,6 +358,17 @@ class TestTheAcknowledgement(RemovalCase):
         assert written == SUFFIXED
         assert self.relay.acks[0][1] is True
         assert self.relay.ack_printer_files == [written]
+
+    def test_an_acknowledgement_sent_again_still_names_the_file(self):
+        """By the time it is sent again the job has ended, so the queued acknowledgement is the
+        only place the name lives; without it the file stays on the printer."""
+        self.relay.ack_error = RelayError('reset')
+        self.run_job()
+        assert self.loop.running_job_id is None
+        self.clock.advance(self.loop.retry_seconds)
+        self.tick()
+        assert [job for job, _ok, _e in self.relay.acks] == [JOB['id'], JOB['id']]
+        assert self.relay.ack_printer_files == [SUFFIXED, SUFFIXED]
 
     def test_a_job_that_ended_before_its_upload_names_no_file(self):
         self.relay.download_error = DownloadCorrupt("the download's checksum does not match")

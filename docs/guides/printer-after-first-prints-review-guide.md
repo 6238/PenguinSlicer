@@ -79,8 +79,10 @@ that turn what is believed into what is seen.
    prints. The print stops, the card reads that you stopped it, and the icon reads Free.
 6. **A second send.** After the first print has ended, look at the printer's storage from its
    screen: the first print's file is gone, and nothing else was removed.
-7. **The nozzle.** With the 0.4 mm high-flow nozzle, every plate of the catalog is allowed. A
-   standard nozzle fitted turns Send off, with a sentence naming both nozzles.
+7. **The nozzle.** With the 0.6 mm high-flow nozzle fitted, a plate sliced for the 0.6 mm
+   printer profile (the default) is allowed; a plate sliced for a profile of another
+   diameter is refused with the sentence naming both; if a standard nozzle is fitted, Send
+   is off for every plate.
 8. **A plate from a chosen slot.** Choose an AMS slot holding the plate's material and send:
    the printer draws from that slot. Choose a slot of another material: a warning names both
    materials and Send stays on. Choose a slot, send, and pull that spool out before the print
@@ -164,6 +166,17 @@ and the plan's [decisions](../plans/2026-12-04-printer-after-first-prints-plan.m
 - **When the printer draws from another source than the one chosen**, the print goes on and
   only the log says so, once for each print. The design's fallback (the Send step saying
   which source will be used) waits for a calibration run to show the H2S ignores the slot.
+- **A connector that stops being able to start from a chosen source between a send and the
+  handing on of its delivery job** (one of an older version started in its place) is given
+  the job without the source, so a plate sent for an AMS slot prints from the external
+  spool, with no error report. This is the one stated choice where the print draws from a
+  source the user did not choose. The other way: the server ends the delivery job with the
+  refusal that the source cannot be named, instead of handing it on without the source.
+- **The status and the send give different reasons for one slot.** When a slot is both
+  empty and of a unit a start cannot name (or the connector cannot start from a chosen
+  source), the printer's status says the printer connector cannot start from it, while a
+  send naming it is refused as an empty slot. The other way: check the two in the same
+  order in both places.
 - **The joined tests.** The plan named five more tests of the whole chain of real programs;
   each behaviour is instead tested once at the lowest level that shows it, both halves of
   printer delivery together on a fake clock, and the existing test of a whole print now also
@@ -223,6 +236,9 @@ condition of done.
 
 - **The session at the H2S.** Only the owner can do it; its checklist is
   [the session at the H2S](session-at-the-h2s.md). Every believed row above waits for it.
+- **The real-Orca check of the summary's material and nozzle.** The slice service's suite
+  against the real Orca Slicer was not run for the three new fields of the sliced file's
+  summary; one sliced file written by the pinned Orca was read instead.
 - **The nozzle's material.** The design lists it among what the printer reports; nothing
   decides on it, so it is not yet read or shown.
 - **Profiles for a standard nozzle.** Outside this design; until then such a printer is

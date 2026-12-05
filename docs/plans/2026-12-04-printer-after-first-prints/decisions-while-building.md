@@ -1751,6 +1751,23 @@ read against the code and the living documents instead, and the result is writte
 row by row. The other way, rewriting the rows' "As built" column, would make the design say
 what was built rather than what was asked.
 
+**The review of the batch: a removal holds the hand-on lock, and the status and the send keep
+their two orders for a slot.** The connector's removal of a printed file now holds the lock
+under which a job is handed on, from the check that the moment is free through the delete, so
+a held sync's answer on its own thread cannot start a job's upload over the printer library's
+one file connection while the delete is on it; the held thread waits at most one delete. The
+other way, a lock around every use of the file connection in `PrinterLink`, would also cover
+the job thread's own uses but adds a lock to the code every upload runs through. A slot that is
+both empty and of a unit the start cannot name is still given "cannot start" by the printer's
+status (`_why_not`, the unit first) and refused as empty by a send (`source_refusal`, in the
+contract's order gone, empty, unnamable); it is written in the guide for the owner's review
+rather than changed, since either order is right and the send's is the contract's. The other
+way is to check the unit first in both. A connector that loses `filament_sources` between a
+send and its hand-on still prints from the external spool with no error report, as T2.9 built
+it; the review guide now names this among the choices. Not changed: the connector's other
+`isdigit()` tests (the access code, a typed pairing code, a typed port), which read only what
+the person at the connector typed, not what the relay or the printer sends.
+
 **Left for a later batch.** The calibration run at the H2S (every believed row,
 [the session at the H2S](../../guides/session-at-the-h2s.md)); the nozzle's material, which
 the design lists among what the printer reports of its nozzle and which the relay does not yet

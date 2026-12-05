@@ -339,10 +339,11 @@ def _flow(kind, flag3, path, log):
 
 
 def _number(value):
-    """A whole number from a JSON integer or a text of decimal digits, else None."""
+    """A whole number from a JSON integer or a text of ASCII decimal digits, else None
+    (`'²'.isdigit()` is true, and `int('²')` raises)."""
     if _int(value):
         return value
-    if isinstance(value, str) and value.isdigit() and len(value) <= 6:
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 6:
         return int(value)
     return None
 

@@ -64,8 +64,9 @@ In the order of the design's "What it is for".
       the printed file is gone within about a minute, and nothing else was removed. Note
       anything the printer said.
 - [ ] **The nozzle**: on the Send step, the printer's nozzle is the one fitted. With the
-      0.4 mm high-flow nozzle every plate is allowed; if a standard nozzle is fitted, Send
-      is off and the sentence names both nozzles.
+      0.6 mm high-flow nozzle fitted, a plate sliced for the 0.6 mm printer profile (the
+      default) is allowed; a plate sliced for a profile of another diameter is refused with
+      the sentence naming both; if a standard nozzle is fitted, Send is off for every plate.
 - [ ] **The filament source**: the Send step lists the external spool and each AMS slot
       with the material, colour and name the printer shows, an empty slot marked empty.
       Choose a slot of the plate's material and send: the printer draws from that slot.

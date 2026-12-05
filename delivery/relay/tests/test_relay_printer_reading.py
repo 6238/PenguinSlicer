@@ -611,6 +611,33 @@ def test_a_tray_now_not_known_marks_none_loaded_with_a_line(lines, tray_now):
     assert lines[0][0] == 'print.ams.tray_now'
 
 
+def _two_nozzles(**extruder):
+    report = new_form(nozzles=[{'id': 0, 'type': 'HS01', 'diameter': 0.4},
+                               {'id': 1, 'type': 'HH01', 'diameter': 0.6}])
+    report['device']['extruder'] = {'state': 0, 'info': [dict({'id': 0, 'hnow': 0}, **extruder)]}
+    return report
+
+
+#: A text of digits that are not ASCII: `str.isdigit()` is true of '²', `int()` refuses it.
+NOT_ASCII = '²'
+
+
+@pytest.mark.parametrize('report, path', [
+    (ams([unit(0, [tray(0)]), {'id': NOT_ASCII, 'tray': [tray(0)]}]), 'print.ams.ams[]'),
+    (ams([unit(0, [tray(0), tray(NOT_ASCII)])]), 'print.ams.ams[].tray[]'),
+    (ams([unit(0, [tray(0)])], tray_now=NOT_ASCII), 'print.ams.tray_now'),
+    (_two_nozzles(hnow=NOT_ASCII), 'print.device.nozzle'),
+    (_two_nozzles(id=NOT_ASCII), 'print.device.nozzle'),
+], ids=['unit id', 'slot id', 'tray_now', 'hnow', 'extruder id'])
+def test_a_number_of_digits_that_are_not_ascii_is_not_known_with_a_line(lines, report, path):
+    reading = read(report, lines)
+    assert path in [p for p, _v in lines]
+    assert reading.nozzle is None
+    assert not any(s.loaded for s in reading.sources or ())
+    assert [s.place for s in reading.sources or ()] in (
+        [], [{'kind': 'ams', 'unit': 0, 'slot': 0}])
+
+
 def test_without_tray_now_the_extruders_snow_names_the_loaded_source(lines):
     report = ams([unit(0, [tray(0), tray(1)])])
     del report['ams']['tray_now']
