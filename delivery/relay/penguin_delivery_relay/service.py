@@ -1280,7 +1280,10 @@ class Relay:
         can_stop = heard is not None and 'print_stop' in heard.abilities
         stop = paired.get('print_stop') if isinstance(paired.get('print_stop'), dict) else None
         live = self._live(asker.group)
-        printer = dict(empty, name=paired['printer_name'],
+        # Named by the model the connector's last sync named, in whatever state (offline
+        # included), from the snapshot this process holds.
+        last_snapshot, _at = self.engine.printer_status((asker.group, connector))
+        printer = dict(empty, name=self._shown_name(paired['printer_name'], last_snapshot),
                        pairing='complete' if paired.get('token_collected_at')
                        else 'awaiting_connector',
                        last_print=self._last_print(asker, group, now))
@@ -1328,7 +1331,6 @@ class Relay:
             printer['nozzle'] = plate_fit.nozzle_object(reading.nozzle)
             printer['filament_sources'] = plate_fit.source_objects(
                 reading.sources, can_choose='filament_sources' in heard.abilities)
-        printer['name'] = self._shown_name(paired['printer_name'], snapshot)
         if live is not None:
             stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
             printer['state'] = STAGE_STATES.get(stage, 'sending')

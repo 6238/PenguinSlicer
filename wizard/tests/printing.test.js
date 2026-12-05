@@ -15,7 +15,7 @@ import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createPrinting, printCard, trackOf } from '../src/printing.js';
+import { createPrinting, currentCard, printCard, trackOf } from '../src/printing.js';
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
@@ -354,6 +354,30 @@ test('the H2S\'s first real print on the card: Preparing lit through the stages 
   assert.equal(card(t).kind, 'printing');
   assert.deepEqual(card(t).track.map((s) => s.state), ['done', 'done', 'done', 'now', '']);
   assert.equal(card(t).pct, '27%');
+});
+
+test('a card that has shown Preparing keeps its place and its figures through a report with none of the printer\'s word, and a wait then stands under Preparing', async () => {
+  const t = await setUp();
+  await sent(t);
+  await feed(t, stage(11, 'preparing', { stage_label: 'Preparing', printer_stage: 'homing', printer_stage_label: 'Homing', layer: 0, total_layers: 74, remaining_min: 18, percent: 0 }));
+  // the first report after a restart: `preparing`, no printer_stage, no figure
+  await feed(t, stage(12, 'preparing', { stage_label: 'Preparing' }));
+  assert.equal(card(t).kind, 'preparing');
+  assert.deepEqual(card(t).cells.slice(0, 2), [['0 of 74', 'layer'], ['18 min', 'time left']], 'the kept figures');
+  // a front server of before `preparing` restarted: `printing` with none of the printer's word
+  await feed(t, stage(13, 'printing', { stage_label: 'Printing' }));
+  assert.equal(card(t).track[2].state, 'now', 'where the printer\'s word last put the card');
+  // a pause during the preparation: amber under Preparing
+  await feed(t, waitingReport(14, { printer_stages_seen: ['homing'], layer: 0, total_layers: 74 }));
+  assert.equal(card(t).track[2].state, 'wait');
+});
+
+test('another user\'s print against a front server of before `preparing`: its `heating` is a Preparing card', () => {
+  const p = file('printer-printing-anothers.json').printer;
+  const c = currentCard({ ...p, state: 'heating' }, { answeredAt: 0, offsetMin: UTC });
+  assert.equal(c.kind, 'preparing');
+  assert.equal(c.head, 'Preparing to print');
+  assert.equal(c.track[2].state, 'now');
 });
 
 // ---- after Send: the print card

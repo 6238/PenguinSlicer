@@ -1532,7 +1532,8 @@ report of level 1 or 2); a send is never refused for it.
 **Only this print's figures.** The relay keeps the first percent and layer it reads after the
 start was allowed (`figures_first`, each at the first reading that holds it, so a report still
 being merged that holds only one leaves the other to come), and gives the figures once the
-printer, showing this print, reports a stage of the class `preparing` (`Seen.take`: the print
+printer, showing this print, reports a stage of the class `preparing` at layer 0 or none (a
+layer above 0 beside it may be the previous print's) (`Seen.take`: the print
 file's `M73 P0 R<minutes>` stands at its head, before the start instructions claim a stage;
 seen Sat 2026-12-05, where the figures were the print's own 8 s before its first stage), or
 once the percent is above zero and differs from its first value, or the layer is at least 1,

@@ -272,6 +272,17 @@ def test_a_stage_of_the_preparation_gives_the_figures_and_printing_begins_at_the
         assert seen.printing_begun(later)         # for the rest of the print
 
 
+@pytest.mark.parametrize('first, left_over', [
+    (figures(34, 20, 59), figures(34, 20, 59, stage=4)),
+    (figures(100, 68, 68), figures(0, 68, 74, stage=13))])
+def test_a_stage_of_the_preparation_beside_a_layer_above_0_gives_no_figures(first, left_over):
+    """A previous print's layer may stand beside a stage (seen in PREPARE: 68 of the new 74)."""
+    seen = pr.Seen()
+    seen.take(first)
+    seen.take(left_over)
+    assert not seen.figures_given
+
+
 def test_steps_false_marks_no_stage_and_gives_no_figures():
     seen = pr.Seen()
     seen.take(figures(0, 0, 74, stage=13), steps=False)
@@ -738,6 +749,7 @@ def test_the_extruders_snow_names_the_loaded_source_before_tray_now(lines):
 
 @pytest.mark.parametrize('model, serial, name', [
     ('O1S', None, 'H2S'), ('o1s ', None, 'H2S'), ('BL-P001', '093X', 'X1 Carbon'),
+    ('H2S', '094X', 'H2S'), ('h2d pro', None, 'H2D Pro'),
     ('', '0930000A0000001', 'H2S'), (None, '094ABC', 'H2D'), ('Z9', '999', None),
     (None, None, None), (7, ['093'], None)])
 def test_the_model_is_named_from_its_id_else_its_serial(model, serial, name):

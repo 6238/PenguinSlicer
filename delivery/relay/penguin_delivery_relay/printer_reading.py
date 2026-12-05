@@ -274,11 +274,14 @@ SERIAL_PREFIXES: dict[str, tuple[str, str]] = {
 
 
 def model_name(model, serial) -> Optional[str]:
-    """The printer's model as a person knows it ("H2S"): from its model id when the table
-    lists it, else from its serial number's first three characters; None when neither
-    names one."""
+    """The printer's model as a person knows it ("H2S"): from its model id, or the model's
+    own name, when the table lists it, else from its serial number's first three characters;
+    None when neither names one."""
     if isinstance(model, str) and model.strip().upper() in MODEL_IDS:
         return MODEL_IDS[model.strip().upper()][0]
+    names = {name.upper(): name for name, _mark in MODEL_IDS.values()}
+    if isinstance(model, str) and model.strip().upper() in names:
+        return names[model.strip().upper()]          # a model given by its name ("H2S")
     if isinstance(serial, str) and serial[:3].upper() in SERIAL_PREFIXES:
         return SERIAL_PREFIXES[serial[:3].upper()][0]
     return None
@@ -876,10 +879,15 @@ class Seen:
                     first[name] = getattr(reading, name)
             self.figures_first = first
         kind = stage_class(reading.stage_number) if reading.stage is not None else None
-        if steps and kind == PREPARING:
+        if steps and kind == PREPARING and not reading.layer:
             # The print file's start instructions are running: its first `M73 P0 R<minutes>`,
-            # at the file's head, came before them, so the figures are this print's own.
+            # at the file's head, came before them, so the figures are this print's own. Only
+            # at layer 0 (or none): a layer above 0 beside a stage of the preparation may be
+            # the previous print's, left over (seen in PREPARE: 68 of the new 74).
             self.figures_given = True
+        # A stage is the printer's step now, claimed by the file it runs (the H2S reports -1
+        # in PREPARE and after FINISH), unlike the figures, which stay until the new file's
+        # first M73: so a stage seen while the printer shows this print is this print's.
         if steps and kind in (PREPARING, PRINTING) and reading.stage[0] not in self.stages:
             self.stages = self.stages + [reading.stage[0]]
 

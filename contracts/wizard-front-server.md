@@ -1043,7 +1043,7 @@ the answer.
 | Field | Type | Meaning |
 |---|---|---|
 | `state` | string | One of the twelve states below |
-| `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"; a printer paired by its address, whose record names no model, is named "Bambu Lab printer" until a sync names a model the relay's tables know, by the model id or the first three characters of the serial number, and then by that model). `null` only with `no_printer` |
+| `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"; a printer paired by its address, whose record names no model, is named "Bambu Lab printer" until a sync names a model the relay's tables know, by the model id, the model's name or the first three characters of the serial number, and then by that model in every state, offline included; the relay keeps the sync in memory only, so after a restart of the front server the name is "Bambu Lab printer" again until the connector's first sync). `null` only with `no_printer` |
 | `pairing` | string or null | `awaiting_connector` from the moment the code is typed until the connector has collected its token, then `complete`. `null` only with `no_printer` |
 | `silent_for_s` | integer or null | With `offline` only: the seconds since the connector's last sync, or, with `silent_at_least` true, since the front server started. `null` in every other state |
 | `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the connector's last sync (the connector went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
@@ -1121,8 +1121,9 @@ server restarted). It is `null` otherwise.
 **This print's figures.** The relay keeps the first percent and layer it reads after the
 start was allowed (for a print not sent from PenguinSlicer, when it first sees the print),
 and holds the figures to be this print's once the printer, showing this print, reports a
-stage of its preparation (the print file's first percent and minutes, `M73 P0 R<minutes>`,
-stand at its head, before the start instructions that claim the stages); or once the percent
+stage of its preparation at layer 0 (the print file's first percent and minutes,
+`M73 P0 R<minutes>`, stand at its head, before the start instructions that claim the
+stages; a layer above 0 beside such a stage may still be the previous print's); or once the percent
 is above zero and differs from that first percent, or the layer is at least 1, below the
 layer count and differs from that first layer; then for the rest of the print. Until then
 `percent`, `layer`, `total_layers` and `remaining_min` are each `null`, so the layer, layer
@@ -1477,7 +1478,7 @@ returns from `waiting_for_person` to `preparing` or `printing`:
 | `starting` | Starting the print | `running` | The start was allowed; the start command and the wait for the printer to show the print | No |
 | `start_not_shown` | The printer has the file and has not shown the print yet | `running` | The start command went a minute ago and the printer has not shown the print | No |
 | `preparing` | Preparing | `running`, then `failed` or `cancelled` when the print ended before its layers | The start acknowledged; the printer prepares the print: it reports a stage of the class preparing in the relay's table (homing, levelling, changing filament, calibrating, cleaning the nozzle, preparing the chamber and the rest), or no stage, in whatever order the stages come | No |
-| `printing` | Printing | `running`, then `done`, `failed`, or `cancelled` when the print was stopped | The printer says it prints: it reported the stage `printing`, or a layer of at least 1 among figures that are this print's; from then on for the rest of the print, a stage of the preparation between layers (a filament change) included. A connector that passes on no report (one of the previous version) goes here from its first report | No |
+| `printing` | Printing | `running`, then `done`, `failed`, or `cancelled` when the print was stopped | The printer says it prints: it reported the stage `printing` while showing this print (a stage is the step the printer runs now; the H2S reports none in `PREPARE` and after `FINISH`), or a layer of at least 1 among figures that are this print's; from then on for the rest of the print, a stage of the preparation between layers (a filament change) included. A connector that passes on no report (one of the previous version) goes here from its first report | No |
 | `waiting_for_person` | The printer is waiting for someone | `running` | The print is under way and waits for someone at the printer; never an end | No |
 
 The labels are printer delivery's words from phase 5; a stage is never renamed once released,

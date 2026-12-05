@@ -424,6 +424,18 @@ def test_a_printer_paired_by_its_address_is_named_by_the_model_its_syncs_name(pr
     assert bench.relay.printer(ALEX).body['printer']['name'] == name
 
 
+def test_the_model_named_by_a_sync_stays_while_the_connector_is_silent():
+    bench = Bench()
+    bench.offer(name=None, model=None)
+    bench.relay.pair(ALEX, CODE)
+    bench.offer(name=None, model=None)
+    bench.reports = False
+    bench.sync(dict(IDLE, printer={'model': '', 'name': '', 'serial': '0930000A0000001'}))
+    bench.clock.advance(10 * 60)
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['name']) == ('offline', 'Bambu Lab H2S')
+
+
 def test_a_named_printer_keeps_its_name_whatever_its_serial(bench):
     bench.paired()
     bench.sync(dict(IDLE, printer={'model': 'H2S', 'name': 'Shop H2S', 'serial': '094X'}))
@@ -1409,8 +1421,9 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
     (running('a.gcode.3mf', 0, layer=0, stage='heating_bed'), 'preparing'),
     (running('a.gcode.3mf', 0, layer=0, stage='homing'), 'preparing'),
     (running('a.gcode.3mf', 0, layer=0), 'printing'),
-    # a stage of the preparation at layer 76: the print began before the printer was seen
-    (running('a.gcode.3mf', stage='changing_filament'), 'printing'),
+    # a stage of the preparation at layer 76, first seen: the layer may be a previous print's,
+    # so preparing until the figures move (the next layer)
+    (running('a.gcode.3mf', stage='changing_filament'), 'preparing'),
     (dict(running('a.gcode.3mf'), state='paused'), 'waiting_for_person'),
 ])
 def test_each_state_of_the_printers_own_report(bench, snapshot, state):

@@ -1456,6 +1456,9 @@ class TestTheFirstRealPrint:
             assert figures_of(report) == (
                 NONE if shown is None else dict(zip(FIGURES, shown))), at
             assert ('expected_s' in report) == (shown is not None), at
+            if stage == 'preparing':
+                # the print's start, whatever the printer's percent of its preparation says
+                assert report['fraction'] == pytest.approx(0.10), at
             printer = shop.printer()
             assert printer['state'] == stage, at
             assert figures_of(printer['current']) == figures_of(report), at
@@ -1468,6 +1471,28 @@ class TestTheFirstRealPrint:
             'preparing_chamber', 'homing', 'changing_filament', 'calibrating_extrusion',
             'cleaning_nozzle', 'leveling_bed', 'sweeping', 'printing']
         assert shop.bench.log.events('printer_report_unread') == []
+
+    @pytest.mark.parametrize('through, stage', [(5, 'preparing'), (11, 'printing')])
+    def test_a_restart_takes_the_job_up_preparing_or_printing_by_its_marks(self, shop,
+                                                                          through, stage):
+        """The relay restarted during the preparation, or after the stage `printing`: its
+        record's marks decide, before the connector's next sync brings the printer's word."""
+        job_id = shop.to_the_start(self.as_reported(shop, None, FIRST_PRINT_BEFORE,
+                                                    file='old_print'))
+        for values, _shown in FIRST_PRINT[:through]:
+            shop.sync(self.as_reported(shop, job_id, values))
+        TestAfterARestart().taken_up(shop, job_id)
+        assert shop.report(job_id)['stage'] == stage
+
+    @pytest.mark.parametrize('marks, stage', [
+        ({}, 'preparing'), ({'printer_stages_seen': ['homing']}, 'preparing'),
+        ({'printer_stages_seen': ['homing', 'printing'], 'figures_given': True}, 'printing')])
+    def test_a_report_from_the_record_alone_is_preparing_or_printing_by_its_marks(
+            self, shop, marks, stage):
+        record = dict({'start_sent_at': '2026-12-05T20:24:21Z', 'collected_at': 'x',
+                       'sequence': 3, 'file': JOB_FILE}, **marks)
+        delivery = dataclasses.make_dataclass('D', ['id', 'record'])('j1', record)
+        assert shop.relay._report_from_record(delivery)['stage'] == stage
 
 
 # --- stop following (defect 3, round 2) -------------------------------------------------------
