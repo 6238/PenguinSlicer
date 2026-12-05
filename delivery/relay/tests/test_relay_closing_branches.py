@@ -96,7 +96,7 @@ def test_a_cancel_after_the_start_was_acknowledged_is_too_late(engine):
     """The acknowledgement frees the job slot; the delivery job follows the print."""
     job = started(engine)
     assert engine.cancel(PRINTER, job) == 'too_late'
-    assert engine.delivery_report(PRINTER, job)['stage'] == 'printing'
+    assert engine.delivery_report(PRINTER, job)['stage'] == 'preparing'
 
 
 def test_a_cancel_of_a_delivery_job_that_has_ended_is_final(engine):

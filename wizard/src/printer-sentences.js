@@ -6,7 +6,7 @@
 export const ICON = {
   idle: 'Free',
   sending: 'Sending',
-  heating: 'Heating',
+  preparing: 'Preparing',
   printing: 'Printing',
   waiting: 'Waiting',
   failed: 'Failed',
@@ -20,7 +20,7 @@ export const ICON = {
 export const HEARD = {
   free: (name) => `${name} is free`,
   sending: (name) => `Sending to ${name}`,
-  heating: (name) => `${name} is getting ready to print`,
+  preparing: (name) => `${name} is getting ready to print`,
   printing: (name) => `${name} is printing`,
   waiting: (name) => `${name} is waiting for a person`,
   failed: (name) => `The last print on ${name} failed`,
@@ -98,7 +98,7 @@ export const EMPTY_SLOT = 'empty';
 export const NOT_REPORTED = 'not reported';
 export const MINE_BUTTON = {
   sending: 'Sending…',
-  heating: 'Heating…',
+  preparing: 'Preparing…',
   printing: 'Printing…',
   waiting: 'Waiting for a person…',
 };
@@ -117,13 +117,15 @@ export const NO_PRINTER_LINK = 'Follow these instructions to pair a printer with
 
 // After Send (wizard/README.md, "After Send", "A print that has gone quiet", "The user's last
 // print"): the print card of the user's own plate, its track, its figures, Cancel sending, Stop
-// following, and the last-print note. The words of the card's head and figures are the mockup's.
-export const TRACK = ['Sending', 'Starting', 'Heating', 'Printing', 'Done'];
+// following, and the last-print note. The words of the card's head and figures are the mockup's,
+// but Preparing, which takes the place of the mockup's Heating: the printer's preparation is more
+// than heating (homing, levelling, changing filament), and the H2S reports no heating stage.
+export const TRACK = ['Sending', 'Starting', 'Preparing', 'Printing', 'Done'];
 export const THE_PRINTER = 'the printer';
 export const CARD_HEAD = {
   sending: (name) => `Sending to ${name}`,
   starting: 'Starting the print',
-  heating: 'Heating the bed and nozzle',
+  preparing: 'Preparing to print',
   printing: 'Printing',
   waiting: 'Waiting for a person',
   failed: 'Print stopped',
@@ -196,5 +198,5 @@ export const LABEL = {
   stopped: 'Stopped',
 };
 export const DONE_SENDING = (percent) => `sending ${percent}%`;
-export const DONE_HEATING = 'heating';
+export const DONE_PREPARING = 'preparing';
 export const STOPPED_AT = (time, layer, total) => (layer !== null && layer !== undefined && total ? `${time}, layer ${layer} of ${total}` : time);

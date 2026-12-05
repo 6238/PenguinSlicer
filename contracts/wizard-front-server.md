@@ -1043,7 +1043,7 @@ the answer.
 | Field | Type | Meaning |
 |---|---|---|
 | `state` | string | One of the twelve states below |
-| `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"). `null` only with `no_printer` |
+| `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"; a printer paired by its address, whose record names no model, is named "Bambu Lab printer" until a sync names a model the relay's tables know, by the model id or the first three characters of the serial number, and then by that model). `null` only with `no_printer` |
 | `pairing` | string or null | `awaiting_connector` from the moment the code is typed until the connector has collected its token, then `complete`. `null` only with `no_printer` |
 | `silent_for_s` | integer or null | With `offline` only: the seconds since the connector's last sync, or, with `silent_at_least` true, since the front server started. `null` in every other state |
 | `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the connector's last sync (the connector went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
@@ -1060,10 +1060,10 @@ the answer.
 | 2 | `not_heard_from` | A code was typed and the connector has not yet collected its token (`pairing` `awaiting_connector`); a record whose token is not collected within fifteen minutes of the typing is removed, and the state is then `no_printer` | The grey dot and "…" |
 | 3 | `offline` | The connector's last sync is more than two minutes old; or the connector has not synced since the later of two moments, the collection of its token and the start of the front server, and that moment is more than two minutes ago | Offline |
 | 4 | `not_heard_from` | The relay does not yet know the printer's status: the connector has not synced since that moment, or has synced without a status of the printer | The grey dot and "…" |
-| 5 | `sending`, `starting`, `heating`, `printing` or `waiting_for_person` | A delivery job of the group has not ended: its stage decides, by the table below | Sending, Heating, Printing or Waiting |
+| 5 | `sending`, `starting`, `preparing`, `printing` or `waiting_for_person` | A delivery job of the group has not ended: its stage decides, by the table below | Sending, Preparing, Printing or Waiting |
 | 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Offline |
 | 7 | `not_understood` | The connector reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
-| 8 | `printing`, `heating` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `heating` while its stage is heating the bed or the nozzle, `printing` otherwise | Heating, Printing or Waiting |
+| 8 | `preparing`, `printing` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `preparing` until the printer says it prints, by the rule of [the delivery job's stage `preparing`](#a-delivery-jobs-progress-report), `printing` after | Preparing, Printing or Waiting |
 | 9 | `failed` | The printer reports that its last print ended badly and nothing has started since. A print that was stopped, from PenguinSlicer or at the printer's screen, does not hold here: after it the state is `free`, as after a print that finished | Failed |
 | 10 | `free` | The printer reports no print, or that its last print finished | Free |
 
@@ -1073,9 +1073,19 @@ A delivery job's stage gives the state of rule 5:
 |---|---|
 | `waiting_for_connector`, `waiting_for_printer`, `waiting_for_earlier_print`, `downloading`, `uploading` | `sending` |
 | `starting`, `start_not_shown` | `starting` |
-| `printing`, with `printer_stage` `heating_bed` or `heating_nozzle` | `heating` |
-| `printing`, otherwise | `printing` |
+| `preparing` | `preparing` |
+| `printing` | `printing` |
 | `waiting_for_person` | `waiting_for_person` |
+
+A front server of before the stage `preparing` sent `heating` where this one sends `preparing`
+(for a delivery job's `printing` while the printer's stage was `heating_bed` or
+`heating_nozzle`, and for a print at the printer in those stages), and never sends `preparing`.
+A page reads `heating` as `preparing`. Example:
+[printer-preparing-yours.json](examples/wizard-front/printer-preparing-yours.json). A page of
+before `preparing` meets a state it does not
+know and shows the grey dot until it reloads for the new version ([Old and new versions
+together](../docs/architecture.md#old-and-new-versions-together)); a page of this version
+against a front server of before shows Preparing where that one said `heating`.
 
 A printer whose state is `failed` is free for a send: the printer cannot tell whether a person
 has cleared the plate, and the Send step's reminder asks the user to look. A delivery job that
@@ -1102,7 +1112,7 @@ server restarted). It is `null` otherwise.
 | `sent_percent` | integer or null | With `sending` only, the share of the plate on its way: of the sliced file's bytes, the share the connector has uploaded to the printer so far, in whole percent rounded down, 0 to 100, from the bytes its delivery job's report names (`bytes_sent`, `bytes_total`) while it uploads. `null` while the delivery job waits or the connector fetches the file (nothing has reached the printer yet), from the start on, for a print started at the printer, and whenever the connector has not reported both figures. The same for every user of the group. No time is given for the rest of the upload, since nothing measures it |
 | `layer`, `total_layers` | integer or null | The layer printing now and the layers in all, as the printer reports them; `null` when not reported, and until the relay holds the print's figures to be this print's |
 | `remaining_min` | integer or null | The printer's own minutes left; `null` when not reported, and until the relay holds the print's figures to be this print's. It stays while the print waits for a person |
-| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`heating_bed`, `leveling_bed`, `heating_nozzle`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list is never in it. Empty before the first. The same for every user of the group |
+| `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed (`preparing_chamber`, `homing`, `leveling_bed`, `printing` and the rest of the relay's table), in the order first seen; a stage the relay's table does not list, and a stage in which the printer waits for a person, is never in it. Every name but `printing` is a stage of the printer's preparation. Empty before the first. The same for every user of the group |
 | `printer_fault` | object or null | With `waiting_for_person`, the fault the printer waits on ([a fault](#a-fault), below); `null` otherwise |
 | `at_the_printer` | string or null | With `waiting_for_person`, the relay's one fixed sentence: "Fix the error showing on the printer's screen, then resume the print from the printer's screen. To stop the print instead, press Stop print.", without its last sentence when `stop_offered` is `false`; `null` otherwise. The wait is said by `printer_fault`, and is never joined to a stage's name |
 | `stale` | boolean | `true` when nothing fresh has been heard of the print for more than 40 seconds (at exactly 40 it is still fresh), and at once when the printer cannot be reached or its own reports no longer show a print they showed (the figures then being from the last report that showed it): the print has gone quiet ([A print that has gone quiet](../wizard/README.md#a-print-that-has-gone-quiet)). Always `false` for a print started at the printer |
@@ -1110,11 +1120,16 @@ server restarted). It is `null` otherwise.
 
 **This print's figures.** The relay keeps the first percent and layer it reads after the
 start was allowed (for a print not sent from PenguinSlicer, when it first sees the print),
-and holds the figures to be this print's once the percent is above zero and differs from
-that first percent, or the layer is at least 1, below the layer count and differs from that
-first layer; then for the rest of the print. Until then `percent`, `layer`, `total_layers`
-and `remaining_min` are each `null`, so the layer, layer count, percent and minutes a
-previous print left on the printer are never shown as this print's.
+and holds the figures to be this print's once the printer, showing this print, reports a
+stage of its preparation (the print file's first percent and minutes, `M73 P0 R<minutes>`,
+stand at its head, before the start instructions that claim the stages); or once the percent
+is above zero and differs from that first percent, or the layer is at least 1, below the
+layer count and differs from that first layer; then for the rest of the print. Until then
+`percent`, `layer`, `total_layers` and `remaining_min` are each `null`, so the layer, layer
+count, percent and minutes a previous print left on the printer are never shown as this
+print's. From then on every figure the printer sends is given, 0 included: the H2S's first
+real print gave 0 percent, layer 0 of 74 and 18 minutes from its first stage, six minutes
+before its percent moved.
 
 #### A fault
 
@@ -1427,18 +1442,18 @@ contract's. A field the report does not carry is left out, never `null`.
 |---|---|---|
 | `job` | always | The delivery job's id |
 | `state` | always | `queued` (the connector has not collected it), `running`, or one of the final `done`, `failed`, `cancelled` |
-| `stage` | always | One of the nine stages below; a final report keeps the stage it ended in |
+| `stage` | always | One of the ten stages below; a final report keeps the stage it ended in (`printing` for a print that finished) |
 | `stage_label` | always | The stage in words, printer delivery's own; the page shows it under the print card's track and never acts on it |
-| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, while `printing` while `percent` is left out (it is never computed from a percent not yet this print's), and on `failed` and `cancelled` |
+| `fraction` | when known | How far through the whole delivery job, 0 to 1: the stages before the print take its first tenth (fetching 0 to 0.02, uploading 0.02 to 0.08, `starting` and `start_not_shown` 0.08 throughout, `preparing` 0.10 throughout, and `printing` at 0 percent 0.10) and the print's percent the rest; `1.0` on `done`; left out while waiting, while `printing` while `percent` is left out (it is never computed from a percent not yet this print's), and on `failed` and `cancelled`. While `preparing` the printer's percent is not used: it is the slicer's estimate of the time behind the printer, the preparation included (27 percent at layer 0 on the H2S) |
 | `elapsed_s` | always | Seconds, to one decimal place, since the connector collected it; `0.0` while `queued` |
-| `expected_s` | while `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place; left out while `remaining_min` is, and while `waiting_for_person` |
+| `expected_s` | while `preparing` or `printing` with `remaining_min` | `elapsed_s` plus the printer's minutes left, to one decimal place; left out while `remaining_min` is, and while `waiting_for_person` |
 | `sequence` | always | Rises by one with every report of the delivery job, within one front server process (see the stream's rule below) |
 | `file` | always | The sliced file's name |
 | `cancel_requested` | while a cancel is marked and has not taken effect | `true` |
 | `bytes_sent`, `bytes_total` | while `downloading` or `uploading` | The bytes moved so far and in all |
 | `waited_s` | while `start_not_shown` | Seconds since the start command, or since the start was allowed for a connector restarted since |
-| `printer_stage`, `printer_stage_label` | while `printing` or `waiting_for_person`, and kept on the final report | What the printer reports it is doing, as a stable name (`heating_bed`, `heating_nozzle`, `leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest of the relay's table) and in words; left out for a stage the relay's table does not list, whose number goes to the log |
-| `printer_stages_seen` | while `printing` or `waiting_for_person`, kept on the final report | As `current.printer_stages_seen` of [the printer object](#the-printer-object) |
+| `printer_stage`, `printer_stage_label` | while `preparing`, `printing` or `waiting_for_person`, and kept on the final report | What the printer reports it is doing, as a stable name (`preparing_chamber`, `homing`, `leveling_bed`, `cleaning_nozzle`, `printing`, `paused_by_user` and the rest of the relay's table) and in words ("Homing"); left out while the printer reports no stage, and for a stage the relay's table does not list, whose number goes to the log |
+| `printer_stages_seen` | while `preparing`, `printing` or `waiting_for_person`, kept on the final report | As `current.printer_stages_seen` of [the printer object](#the-printer-object) |
 | `percent`, `layer`, `total_layers`, `remaining_min` | each once the relay holds it to be this print's, as `current`'s are, kept on the final report | The printer's own figures, passed as reported, never smoothed; left out before |
 | `at_the_printer` | while `waiting_for_person` | The relay's fixed sentence, as in `current` |
 | `unrecognised` | when the printer reported a value printer delivery does not know | The value, for the log; the page never shows it |
@@ -1449,8 +1464,8 @@ contract's. A field the report does not carry is left out, never `null`.
 | `print_stop` | while the group's print stop names this delivery job | The print stop, as in `current` ([Stopping a print](#stopping-a-print)) |
 | `sliced_file_kept` | on a final report only, always present there | Named apart from a slice job's `sliced_file`, which is the sliced file's details and a different shape. Put in by printer delivery, from the front server's reckoning of the sliced file's keeping (the relay asks it through `sliced_files.expiry` of [the relay and its caller](relay-caller.md#the-sliced-files)), so the front server passes it on unchanged. `{"slice", "expires_at", "expires_in_s"}`: the slice job's id, the sliced file's new moment of expiry (two hours after this delivery job ended, or two hours after the slice ended if that is later) and the seconds from this answer to it, which the page counts on its own clock; `null` when the sliced file is no longer kept |
 
-The nine stages, in the order a delivery job meets them; a delivery job may skip a stage, and
-returns from `waiting_for_person` to `printing`:
+The ten stages, in the order a delivery job meets them; a delivery job may skip a stage, and
+returns from `waiting_for_person` to `preparing` or `printing`:
 
 | `stage` | `stage_label` | `state` | What is happening | Cancel |
 |---|---|---|---|---|
@@ -1461,14 +1476,27 @@ returns from `waiting_for_person` to `printing`:
 | `uploading` | Sending the file to the printer | `running` | The connector uploads it to the printer | Yes |
 | `starting` | Starting the print | `running` | The start was allowed; the start command and the wait for the printer to show the print | No |
 | `start_not_shown` | The printer has the file and has not shown the print yet | `running` | The start command went a minute ago and the printer has not shown the print | No |
-| `printing` | Printing | `running`, then `done`, `failed`, or `cancelled` when the print was stopped | The printer's own reports | No |
+| `preparing` | Preparing | `running`, then `failed` or `cancelled` when the print ended before its layers | The start acknowledged; the printer prepares the print: it reports a stage of the class preparing in the relay's table (homing, levelling, changing filament, calibrating, cleaning the nozzle, preparing the chamber and the rest), or no stage, in whatever order the stages come | No |
+| `printing` | Printing | `running`, then `done`, `failed`, or `cancelled` when the print was stopped | The printer says it prints: it reported the stage `printing`, or a layer of at least 1 among figures that are this print's; from then on for the rest of the print, a stage of the preparation between layers (a filament change) included. A connector that passes on no report (one of the previous version) goes here from its first report | No |
 | `waiting_for_person` | The printer is waiting for someone | `running` | The print is under way and waits for someone at the printer; never an end | No |
 
 The labels are printer delivery's words from phase 5; a stage is never renamed once released,
 from the first release, and a new one is added to this table in the commit that makes printer delivery send it. A
 stage a page does not know is shown by its `stage_label` alone, under Sending.
 
-Examples: [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)
+The stage `preparing` was added on Sat 2026-12-05: on the H2S the printer's main state is
+`RUNNING` from the start, through six minutes of homing, levelling and calibrating, so only
+its stage tells the preparation from the layers. Which stages come, and in what order, is the
+print file's own start instructions', and changes with the printer's profile, the filament and
+the print; the relay reads no order. A page of before `preparing` shows the stage under
+Sending, by its `stage_label` and the printer's stage ("Preparing: Homing"), with the layer
+and the time left the report carries, until it reloads for the new version; a page of this
+version against a front server of before meets no `preparing`, and shows that front server's
+`printing` with a heating stage under Preparing and any other under Printing.
+
+Examples: [printer-delivery-preparing.json](examples/wizard-front/printer-delivery-preparing.json)
+(preparing, the printer calibrating extrusion, its figures given at 0 percent and layer 0 of
+74), [printer-delivery-printing.json](examples/wizard-front/printer-delivery-printing.json)
 (printing, at layer 76 of 200, its figures this print's),
 [printer-delivery-waiting.json](examples/wizard-front/printer-delivery-waiting.json)
 (waiting for a person, its figures not yet this print's),

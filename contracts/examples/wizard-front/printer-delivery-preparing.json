@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j5b20e7c4",
+    "state": "running",
+    "stage": "preparing",
+    "stage_label": "Preparing",
+    "fraction": 0.1,
+    "elapsed_s": 152.4,
+    "expected_s": 1232.4,
+    "sequence": 14,
+    "file": "Gusset_Plate-20261128-1205.gcode.3mf",
+    "printer_stage": "calibrating_extrusion",
+    "printer_stage_label": "Calibrating extrusion",
+    "printer_stages_seen": ["preparing_chamber", "homing", "changing_filament", "calibrating_extrusion"],
+    "percent": 0,
+    "layer": 0,
+    "total_layers": 74,
+    "remaining_min": 18
+  }
+}

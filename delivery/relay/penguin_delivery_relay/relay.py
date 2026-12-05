@@ -921,14 +921,17 @@ class PrinterRelay:
                 delivery.start_granted_to = start_allowed_to
                 delivery.state = dl.RUNNING
                 delivery.stage = 'starting'
+            if marks is not None:
+                delivery.seen = pr.Seen.from_record(marks)
             if start_sent:
                 delivery.start_sent = True
-                delivery.stage = 'printing'
+                # Printing once a stage of the class printing was marked, else preparing,
+                # until the connector's next sync brings the printer's word.
+                delivery.stage = ('printing' if delivery.seen.printing_begun(pr.NOTHING)
+                                  else 'preparing')
                 # The printer may not have shown it yet: it has its five minutes.
                 delivery.vanish_after_s = dl.RESTORED_VANISH_SECONDS
             delivery.sequence = int(sequence)
-            if marks is not None:
-                delivery.seen = pr.Seen.from_record(marks)
             delivery.transitions.clear()
             delivery._emit(now)
             delivery.transitions.clear()

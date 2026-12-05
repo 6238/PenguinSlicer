@@ -201,6 +201,7 @@ export class FakePrinter {
       not_understood: 'delivery.printer_state_unrecognised',
       sending: 'delivery.job_in_flight',
       starting: 'delivery.job_in_flight',
+      preparing: 'delivery.printer_busy',
       heating: 'delivery.printer_busy',
       printing: reportShowsNoPrint ? 'delivery.job_in_flight' : 'delivery.printer_busy',
       waiting_for_person: 'delivery.printer_paused',

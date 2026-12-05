@@ -1,9 +1,9 @@
 {
   "source": "invented",
   "base": "whole_print",
-  "description": "The whole print by a printer with an AMS unit 0 and an AMS HT unit (id 128, one slot holding PETG). The HT unit's presence is in bit 4 of ams_exist_bits, and its slot has no bit of tray_exist_bits, which holds only unit 0's four. A start naming unit 128 (ams_mapping [128]) moves tray_now to 128. The nozzle in the plain fields, 0.6 mm high flow. BELIEVED, from Orca's source: every field name here, the AMS HT's ids and bits; no printer message of the H2S was in the log (T13.0).",
+  "description": "The whole print by a printer with an AMS unit 0 and an AMS HT unit (id 128, one slot holding PETG). The HT unit itself is bit 4 of ams_exist_bits, and its slot is bit 16 of tray_exist_bits, beside unit 0's four from bit 0. A start naming unit 128 (ams_mapping [128]) moves tray_now to 128. The nozzle in the plain fields, 0.6 mm high flow. BELIEVED, from Orca's source: every field name here, the AMS HT's ids and bits; no printer message of the H2S was in the log (T13.0).",
   "believed": [
-    "an AMS HT unit has an id from 128 to 135, one slot, its kind 4 in the low hexadecimal digit of its info, and its presence in ams_exist_bits from bit 4, never in tray_exist_bits",
+    "an AMS HT unit has an id from 128 to 135, one slot, its kind 4 in the low hexadecimal digit of its info, the unit's presence in ams_exist_bits from bit 4, and its slot's in tray_exist_bits from bit 16 (Orca's DevFilaSystem.cpp, v2.4.2 and main)",
     "a print starts from the AMS HT unit when the start command's ams_mapping names its id",
     "the AMS under ams.ams with tray_now; the external spool under vt_tray",
     "the nozzle in nozzle_diameter and nozzle_type, the flow in flag3 bits 10 to 12"
@@ -19,6 +19,6 @@
                      {"id": "3"}]},
                    {"id": "128", "info": "1004", "humidity": "2", "temp": "45.0", "tray": [
                      {"id": "0", "tray_type": "PETG", "tray_sub_brands": "PETG HF", "tray_color": "F2C200FF", "tray_info_idx": "GFG02", "tag_uid": "5A1C3E7700000001"}]}],
-                   "tray_exist_bits": "3", "ams_exist_bits": "11", "tray_now": "0"},
+                   "tray_exist_bits": "10003", "ams_exist_bits": "11", "tray_now": "0"},
            "vt_tray": {"id": "254", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "000000FF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"}}
 }

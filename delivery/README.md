@@ -593,7 +593,7 @@ item still open to the owner
 
 ### The stages, what a user sees, and what can be cancelled
 
-A delivery job passes through nine stages, in three groups. In the first group it
+A delivery job passes through ten stages, in three groups. In the first group it
 **waits**: for the connector to collect it, for the printer to answer, or for an earlier
 start to settle. In the second the connector **takes the file**: it fetches the sliced
 file, uploads it to the printer and starts it. In the third **the print** runs, or
@@ -616,10 +616,23 @@ are each tried three times. These figures are set out with their origins in
 | Uploading | The connector uploads the file to the printer, then checks the size the printer lists for it | Yes: the upload stops between blocks and the partial file is removed from the printer |
 | Starting | The connector asks the relay whether it may start, sends the start command, and waits for the printer to show the print | Refused from the moment the relay says yes |
 | Start not shown yet | The start command went a minute ago and the printer has the file but has not shown the print | No |
-| Printing | What the printer's status documents say: what it is doing (heating the bed, levelling, cleaning the nozzle, printing), percent, layer of total layers, minutes left | No: a running print is stopped, from PenguinSlicer or at the printer's screen ([Cancelling](#cancelling)) |
-| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there, or to stop the print. It shows no expected finish. It is never an end: when the print resumes, the stage is Printing again | No: as Printing |
+| Preparing | The printer has started the print and prepares it before its first layer: homing, changing filament, calibrating, cleaning the nozzle, levelling the bed, in whatever order and with whichever steps the print's own instructions ask for. The progress report names the printer's step in its own words, with layer of total layers and minutes left from the first step on | No: as Printing |
+| Printing | What the printer's status documents say once it prints the layers: percent, layer of total layers, minutes left, and what it is doing when it stops between layers (a filament change, say) | No: a running print is stopped, from PenguinSlicer or at the printer's screen ([Cancelling](#cancelling)) |
+| Waiting for a person | The print is under way but the printer waits for someone: paused, door open, filament run out, a fault. The progress report quotes the printer's own words for the fault with its code, and says to fix the error on the printer's screen and resume the print there, or to stop the print. It shows no expected finish. It is never an end: when the print resumes, the stage is Preparing or Printing again | No: as Printing |
 
-The Send step shows these on the print card's track (Sending, Starting, Heating, Printing, Done), with
+**Preparing or printing comes from the printer's step, never from its main state.** The H2S
+reports one main state, "running", from a second after the start to the end, through about
+six minutes of preparation and then the layers alike; only the number of the step it is on
+tells the two apart. Each step the printer can report has a class in the relay's table:
+preparing, printing or waiting for a person. The delivery job is preparing from the start
+until the printer reports the step "printing" (or, for a printer that names no steps, its
+first layer), and printing from then to the end, even when the printer stops between layers
+to change filament. The steps and their order are not fixed: they come from the print file's
+own start instructions, so they change with the filament, the printer's profile and the
+print, and nothing reads an order from them. The H2S reports no heating step at all: it
+heats inside its other steps.
+
+The Send step shows these on the print card's track (Sending, Starting, Preparing, Printing, Done), with
 percent, layer of total, time left and the expected finish; the printer-status icon shows
 the same state on every step and to every user of the group. Which stage shows under
 which word of the track, how the three waits are shown, and how each stage is worded on
@@ -634,10 +647,18 @@ and nothing guesses how long the rest of the upload, or the print, will take bef
 printer itself says.
 
 **Only this print's figures.** At the start of a print the printer still reports what the
-previous print left: its layer, layer count, percent and minutes. So the relay notes the
-first figures it reads once the start is allowed, and shows the figures only once the
-percent has risen above zero and changed, or the layer is at least 1, below the layer count
-and changed; until then each reads "not known yet". A stage is ticked only once the printer
+previous print left: its layer, layer count, percent and minutes (seen on the H2S for its
+first second, before it moves on). So the relay notes the first figures it reads once the
+start is allowed, and shows the figures once the printer reports a step of this print's
+preparation, or, failing that, once the percent has risen above zero and changed, or the
+layer is at least 1, below the layer count and changed; until then each reads "not known
+yet". A step of the preparation is enough because the print file sets its own figures (0
+percent and the whole estimated time) at its very head, before the instructions that name
+the steps. From then on every figure is shown as the printer sends it, 0 included: on the
+H2S's first print, 0 of 74 layers and 18 minutes from the first step, six minutes before the
+percent moved. The printer's percent is the slicer's estimate of the time behind it, the
+preparation included (27 percent at layer 0 on that print), so it is not shown as the
+print's progress while the printer prepares. A stage is ticked only once the printer
 has shown this print in it, and a stage the relay's table does not know shows no words and
 goes to the log. What the printer's report means (its stages, which of its fields carries the
 fault, which levels of a health message are serious, which figures are this print's) is read
@@ -1997,6 +2018,20 @@ plate's or the printer has not identified the spool; and the printer connector s
 print from that source, and starts nothing if the chosen slot is found empty just before.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
+
+**Built: the first calibration run, from the H2S's first real print (Sat 2026-12-05).** The
+print showed the main state, the steps of the preparation and their order, the figures and
+how a finished print ends, now marked seen in the relay's tables
+([what the H2S sends](../docs/orchestration/printer/h2s-messages.md)). It also showed two
+faults on the card, put right in the same change: the card followed the main state, which
+reads "running" through the preparation, so it showed Printing while the printer homed and
+never lit Heating; and it said "not known yet" for the layer and the time for six minutes
+while the printer sent them. The delivery job now has the stage Preparing, read from the
+class of the printer's step, and the figures are this print's from its first step. With
+them: the table of steps completed from the sources, the loaded spool read from the
+extruder's own field (the H2S with no AMS reported the AMS's first slot in the older one),
+an AMS HT slot's presence read from the field Orca reads, and a printer paired by its
+address named by its model.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the

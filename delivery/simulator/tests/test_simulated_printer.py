@@ -175,7 +175,7 @@ class TestWholePrint(SimTestCase):
         snapshot = self.link.snapshot()
         self.assertEqual(snapshot['state'], pr.FINISHED)
         self.assertEqual(snapshot['job_name'], SUFFIXED[:-len('.gcode.3mf')])
-        self.assertEqual(stages, [2, 1, 14, 0, 0, 0, 255])
+        self.assertEqual(stages, [-1, -1, 29, 13, 14, 1, 0, 0, 0, -1])
 
     def test_the_relay_follows_the_print_to_done_from_the_connectors_snapshots(self):
         relay = PrinterRelay(clock=FakeClock())
@@ -343,18 +343,19 @@ class TestAWholeDeliveryThroughTheContractsRelay(SimTestCase):
                                       ('running', 'uploading'),
                                       ('running', 'starting')])
         self.assertEqual(stages[-1][0], 'done')
-        # Each of the scenario's printer stages and figures reached the page in order.
-        # A report before the figures are this print's carries none (only this print's
-        # figures), so a percent may be missing in the stages before printing.
-        printing = [(r['printer_stage'], r.get('percent')) for r in reports
-                    if r is not None and r['state'] == 'running' and r['stage'] == 'printing'
-                    and r.get('printer_stage')]
-        # (The first document, heating the bed, is the answer to the start command, read
-        # while the delivery job is `starting`.)
-        self.assertEqual([stage for stage, _ in printing][:3],
-                         ['leveling_bed', 'cleaning_nozzle', 'printing'])
-        self.assertEqual([percent for stage, percent in printing if stage == 'printing'],
-                         [25, 50, 75])
+        # Each of the scenario's printer stages and figures reached the page in order: the
+        # stages of the preparation under the delivery job's stage `preparing`, with the
+        # figures from the first of them (0 percent at first), then `printing`.
+        followed = [(r['stage'], r['printer_stage'], r.get('percent')) for r in reports
+                    if r is not None and r['state'] == 'running'
+                    and r['stage'] in ('preparing', 'printing') and r.get('printer_stage')]
+        self.assertEqual([(stage, printer_stage) for stage, printer_stage, _ in followed][:5],
+                         [('preparing', 'preparing_chamber'), ('preparing', 'homing'),
+                          ('preparing', 'cleaning_nozzle'), ('preparing', 'leveling_bed'),
+                          ('printing', 'printing')])
+        self.assertEqual(followed[0][2], 0)
+        self.assertEqual([percent for stage, _, percent in followed if stage == 'printing'],
+                         [27, 50, 75])
         final = relay.delivery(USER, delivery).body['progress']
         self.assertEqual((final['state'], final['percent']), ('done', 100))
         self.assertEqual(final['sliced_file_kept']['slice'], SLICE)

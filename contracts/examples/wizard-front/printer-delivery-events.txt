@@ -19,7 +19,7 @@ data: {"job": "j5b20e7c4", "state": "running", "stage": "starting", "stage_label
 
 event: progress
 id: 11
-data: {"job": "j5b20e7c4", "state": "running", "stage": "printing", "stage_label": "Printing", "elapsed_s": 21.9, "sequence": 11, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "heating_bed", "printer_stage_label": "Heating the bed", "printer_stages_seen": ["heating_bed"]}
+data: {"job": "j5b20e7c4", "state": "running", "stage": "preparing", "stage_label": "Preparing", "fraction": 0.1, "elapsed_s": 21.9, "expected_s": 3621.9, "sequence": 11, "file": "Gusset_Plate-20261128-1205.gcode.3mf", "printer_stage": "homing", "printer_stage_label": "Homing", "printer_stages_seen": ["preparing_chamber", "homing"], "percent": 0, "layer": 0, "total_layers": 200, "remaining_min": 60}
 
 : keep-alive
 

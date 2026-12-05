@@ -17,8 +17,9 @@ three final. Stages, in order:
 | `uploading` | running | the connector sending it to the printer, `fraction` from bytes sent |
 | `starting` | running | the start gate passed; the start command and the wait for the printer to report it |
 | `start_not_shown` | running | the connector: the printer has the file and has not shown the print yet; `waited_s` beside it |
-| `printing` | running | the printer's reports; `printer_stage`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min` beside it |
-| `waiting_for_person` | running | the printer's reports: the print is under way, but the printer waits for someone (a pause, a waiting stage); `printer_fault` and `at_the_printer` beside it. Back to `printing` when it resumes |
+| `preparing` | running | the start acknowledged, and the printer's reports until it says it prints (a stage of the class printing, or a layer of this print's): any stage of the class preparing, or no stage, in whatever order; `printer_stage`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min` beside it |
+| `printing` | running | the printer's reports once it says it prints, for the rest of the print; the same fields beside it. A connector that passes on no report goes here from its first report |
+| `waiting_for_person` | running | the printer's reports: the print is under way, but the printer waits for someone (a pause, a waiting stage); `printer_fault` and `at_the_printer` beside it. Back to `preparing` or `printing` when it resumes |
 
 The printer's report is read by the relay's tables (printer_reading.py); a connector that
 passes on no report (one of the previous version) is shown as it reports: its figures as it
@@ -88,6 +89,7 @@ STAGES = (
     ('uploading', 'Sending the file to the printer'),
     ('starting', 'Starting the print'),
     ('start_not_shown', 'The printer has the file and has not shown the print yet'),
+    ('preparing', 'Preparing'),
     ('printing', 'Printing'),
     ('waiting_for_person', 'The printer is waiting for someone'),
 )
@@ -98,7 +100,9 @@ CONNECTOR_STAGES = frozenset({'waiting_for_printer', 'waiting_for_earlier_print'
 #: Past the start gate, before the printer's report shows the print.
 STARTING = frozenset({'starting', 'start_not_shown'})
 #: The stages in which the relay follows the print through the printer's own reports.
-FOLLOWING = frozenset({'printing', 'waiting_for_person'})
+FOLLOWING = frozenset({'preparing', 'printing', 'waiting_for_person'})
+#: The stages in which the printer's minutes left give an expected finish.
+UNDER_WAY = frozenset({'preparing', 'printing'})
 #: Past the start gate, this long with no fresh word (the connector silent, or the printer
 #: unreachable or quiet) and the relay stops following the delivery job by itself: it ends
 #: `failed` with `delivery.outcome_unknown`, which says the outcome is not known. The one
@@ -115,6 +119,7 @@ STAGE_SPAN = {
     'uploading': (0.02, 0.08),
     'starting': (0.08, 0.10),
     'start_not_shown': (0.08, 0.10),
+    'preparing': (0.10, 0.10),
     'printing': (0.10, 1.0),
     'waiting_for_person': (0.10, 1.0),
 }
@@ -252,7 +257,7 @@ class Delivery:
         if fraction is not None:
             report['fraction'] = fraction
         remaining = self.extras.get('remaining_min')
-        if self.stage == 'printing' and remaining is not None and self.state == RUNNING:
+        if self.stage in UNDER_WAY and remaining is not None and self.state == RUNNING:
             report['expected_s'] = round(report['elapsed_s'] + 60 * remaining, 1)
         for key in _EXTRAS:
             if self.extras.get(key) is not None:
@@ -369,7 +374,9 @@ class Delivery:
         if self.running_since is None:
             self.running_since = now
         self.not_seen_since = None
-        self._change(now, state=RUNNING, stage='printing', stage_fraction=0.0)
+        # Preparing until the printer says it prints (print_report): a printer starts every
+        # print with its preparation, and only its own word moves the job on.
+        self._change(now, state=RUNNING, stage='preparing', stage_fraction=0.0)
 
     def fail(self, now, report):
         self.error = report
@@ -459,6 +466,7 @@ class Delivery:
             fault = reading.fault
             self.printer_codes = reading.all_codes
             waiting = state == 'paused' or reading.waiting
+            under_way = 'printing' if self.seen.printing_begun(reading) else 'preparing'
         else:
             # A connector of the previous version: its figures as it reports them, no
             # stage, and its error text as a code alone.
@@ -472,6 +480,7 @@ class Delivery:
             fault = pr.fault_from_text(snapshot.get('error'))
             self.printer_codes = (fault.code_shown,) if fault else ()
             waiting = state == 'paused'
+            under_way = 'printing'          # no stage to tell the preparation by
         if state in ('finished', 'error'):
             # An end is no wait: what the wait showed goes, and the rule decides how it ended.
             was_waiting = self.stage == 'waiting_for_person'
@@ -479,8 +488,9 @@ class Delivery:
             self.extras.pop('at_the_printer', None)
             end = ending(state == 'finished', fault, was_waiting, self.print_stop_by)
             if end.state == DONE:
+                # A finished print was printed, whatever stage the reports last showed.
                 self.extras.update(extras)
-                self._change(now, state=DONE, stage_fraction=1.0)
+                self._change(now, state=DONE, stage='printing', stage_fraction=1.0)
                 return
             # The figures of the print are kept on its final report: the layer at which it
             # stopped is what a user is told.
@@ -499,18 +509,23 @@ class Delivery:
                 self.extras['printer_fault'] = end.fault.as_object()
             self.fail(now, errors.report_for_code(end.code, detail=detail))
             return
-        # Running, or waiting for a person (a pause, or a stage the printer waits in).
-        # Never an end: the stage says so, with the printer's fault and what to do at the
-        # printer, and returns to printing when the print resumes.
+        # Preparing, printing, or waiting for a person (a pause, or a stage the printer
+        # waits in). Never an end: the stage says so, with the printer's fault and what to do
+        # at the printer, and returns to preparing or printing when the print resumes.
         extras.update({
             'printer_fault': fault.as_object() if waiting and fault else None,
             'at_the_printer': errors.AT_THE_PRINTER if waiting else None,
             'unrecognised': snapshot.get('unrecognised') or None,
         })
         percent = extras['percent']
-        self._change(now, stage='waiting_for_person' if waiting else 'printing',
-                     stage_fraction=None if percent is None else percent / 100.0,
-                     extras=extras)
+        stage = 'waiting_for_person' if waiting else under_way
+        if stage == 'preparing':
+            # The printer's percent during its preparation is the slicer's estimate of the
+            # time behind it, not of the print: the job stands at the print's start.
+            fraction = 0.0
+        else:
+            fraction = None if percent is None else percent / 100.0
+        self._change(now, stage=stage, stage_fraction=fraction, extras=extras)
 
     def _stale_age(self, now):
         """How old the last word is, when it is too old to show as fresh; else None.

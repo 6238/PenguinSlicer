@@ -44,6 +44,7 @@ BY_STATE = {
     # a delivery job of the group in flight while the printer is not (yet) printing
     "sending": "delivery.job_in_flight",
     "starting": "delivery.job_in_flight",
+    "preparing": "delivery.printer_busy",
     "heating": "delivery.printer_busy",
     "printing": "delivery.printer_busy",
     "waiting_for_person": "delivery.printer_paused",

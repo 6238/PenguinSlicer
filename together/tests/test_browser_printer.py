@@ -58,7 +58,10 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     close_details(w)
     name, said = pair_in_the_details(w, wizard_front, wizard_connector)
     assert PAIRED.match(said), said
-    assert name in said
+    # The connector, paired by the printer's address, offered no model, so the pairing names
+    # the printer as its record does; the status then names its model, which the relay reads
+    # from the serial number the connector's syncs carry.
+    assert "Bambu Lab printer" in said and name == "Bambu Lab H2S", (said, name)
     slice_service.pad_sliced_files(PADDED_BYTES)
     details = sliced_to_send(w, [CLAMP_PLATE, PULLEY])
     assert w.page.locator("#btn-do").inner_text().startswith(f"Send to {name}")
@@ -74,12 +77,11 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     shown = seen(w)
     # The card's kinds in order, from no card before the send to no card after the print, through
     # every stage of the delivery job: Sending, Starting (the start command sent, the printer not
-    # yet showing it), Heating (the simulated printer's first print step heats the bed) and
-    # Printing. The relay reports `printing` as soon as the connector acknowledges the start, before
-    # the printer's first report; the card keeps that moment under Starting, never lighting
-    # Printing before Heating.
+    # yet showing it), Preparing (from the connector's acknowledgement of the start, through the
+    # simulated printer's stages of its preparation) and Printing, once the printer's stage says
+    # it prints.
     shown_kinds = kinds(shown["card"])
-    assert shown_kinds == ["none", "sending", "starting", "heating", "printing", "none"], (shown_kinds, shown["card"])
+    assert shown_kinds == ["none", "sending", "starting", "preparing", "printing", "none"], (shown_kinds, shown["card"])
     # The icon, from before the pairing to after the print: No printer, the grey dot while the
     # pairing finishes, Free, then Sending (with its share), Printing, and Free again.
     icons = shown["icon"]
@@ -87,7 +89,7 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     sending = next(i for i, t in enumerate(icons) if t.startswith("Sending"))
     assert "Free" in icons[:sending], icons
     assert any(t.startswith("Sending ") and t.endswith("%") for t in icons[sending:]), icons
-    assert any(t.startswith("Printing") or t == "Heating" for t in icons[sending:]), icons
+    assert any(t.startswith("Printing") or t == "Preparing" for t in icons[sending:]), icons
     assert icons[-1] == "Free", icons
     # The printer received the plate's own bytes: those the front server stored for the slice,
     # fetched by the real connector through the real front server and uploaded.
@@ -123,10 +125,10 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     assert last_print_note(w).startswith("Your print finished at ")
     # The first report after the restart names the print with none of the printer's figures
     # (the relay has none until the connector's next sync): the card never goes back past a stage
-    # it has shown, so it stays on Printing, never back to Starting or Heating.
+    # it has shown, so it stays on Printing, never back to Starting or Preparing.
     cards = seen(w)["card"]
     shown_kinds = kinds(cards)
-    assert shown_kinds == ["none", "sending", "starting", "heating", "printing", "none"], (
+    assert shown_kinds == ["none", "sending", "starting", "preparing", "printing", "none"], (
         shown_kinds, cards)
     # And it keeps its figures across the restart: from the percent shown before the stop to the
     # end of the print, every Printing card the page drew has a percent, the kept one until the

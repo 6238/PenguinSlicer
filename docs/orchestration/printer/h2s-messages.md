@@ -44,6 +44,43 @@ messages, would have been 210.
 |---|---|---|
 | `print.stg_cur` `-1` | no stage, with no `printer_report_unread` line (`printer_reading.NO_STAGE`); before, it was read as not known with that line, while `gcode_state` was `FINISH` | **seen** Sat 2026-12-05: every idle report, and also a few reports in `PREPARE` and `RUNNING` at the start of the print after it |
 
+## The first real print, read on Sat 2026-12-05
+
+The H2S's first real print from PenguinSlicer: sent at 12:24 Pacific, finished at 12:44:51
+Pacific, a PETG plate of 74 layers from the external spool, with no AMS. Read from the same
+log with `make -C delivery printer-messages`, values only. The sources behind each believed
+row are in [the research of the same day](../../research/2026-12-05-bambu-printer-messages.md).
+
+| What | Seen |
+|---|---|
+| The main state, `print.gcode_state` | `FINISH` (the previous print) → `PREPARE` for 1 s (the file's download) → `RUNNING` from then to the end, through six minutes of preparation and the layers alike → `FINISH` |
+| The stage, `print.stg_cur` | `-1` in `PREPARE` and for the first 8 s of `RUNNING`; then 29, 13, 4, 8, 14, 1, 3 (the stages of the preparation, in that order); then 0 from about six and a half minutes after the start; `-1` again for one report in `RUNNING` just before `FINISH`, and in `FINISH` |
+| Where the stages come from | The print file's own start instructions, which claim each stage (`M1002 gcode_claim_action`); `print.stg` lists them ahead (`[29, 13, 4, 8, 14, 1, 3]`). Which stages come and their order change with the profile, the filament and the print |
+| `print.mc_percent`, `print.mc_remaining_time` | `0` and the previous print's `0` in `PREPARE`; `0` and `18` from the second report of `RUNNING`; unchanged until bed levelling (stage 1), then `27` and `13`; then the layers; `100` and `0` at `FINISH`. They are the slicer's time estimate from the file's `M73` lines, so 27 percent came at layer 0 |
+| `print.layer_num`, `print.total_layer_num` | In `PREPARE` the previous print's layer (68) under the new count (74); `0` of `74` from `RUNNING` on; `74` of `74` at the end |
+| A heating stage (2, 7) | None: the printer heats inside the stages of its preparation |
+| The end of a finished print | `FINISH`, `stg_cur` `-1`, `mc_percent` `100`, layer 74 of 74, `print_error` `0` |
+| The loaded spool | `print.device.extruder.info[0].snow` `0xFF00` (the external spool) beside `print.ams.tray_now` `"0"` with no AMS unit |
+| A model id | None: no `printer_type` in any report |
+
+What the relay made of it before this run, and what it does now:
+
+| What | Before | Now | Mark |
+|---|---|---|---|
+| The print card's step | Printing from the start ("Printing: Homing"), Heating never lit | Preparing while the printer is in a stage of the class preparing or in no stage, Printing from the stage `printing` (`printer_reading.STAGES`, each row's class; [the delivery job's stage `preparing`](../../../contracts/wizard-front-server.md#a-delivery-jobs-progress-report)) | **seen** |
+| Layer, time left and expected finish | "not known yet" for six minutes, until the percent left 0 | Given from the first stage of the preparation: 0 of 74, 18 minutes | **seen** |
+| `stg_cur` `-1` | No stage | No stage in every main state; `255` too (**believed**: the P1 and A1 when idle) | **seen** |
+| Stages 36 to 77 and 82 | Read as unknown, with a line | In the table, each of the class preparing | **believed** (Orca, Bambu Studio, ha-bambulab) |
+| Stage 29 | "Cooling the chamber" | "Preparing the chamber" | **seen** |
+| The loaded spool | The AMS's first slot, which is not there: no spool marked loaded | The external spool, by `snow` | **seen** |
+| An AMS HT slot's presence | `ams_exist_bits` from bit 4 | `tray_exist_bits` from bit 16 | **believed** (Orca) |
+| The printer's name, paired by its address | "Bambu Lab printer" | "Bambu Lab H2S", from the serial number's first three characters | **believed** (Orca's fault table for the H2S is under `093`) |
+
+Still **believed**: every stage not in the list above, the pause stages and `PAUSE`, a stopped
+print and a failed one, a print stopped at the printer, the stop command and the printer's
+answer to it, a file's removal, an AMS, heating the chamber (stage 49), and every other model
+([the checklist of the session at the H2S](../../guides/session-at-the-h2s.md)).
+
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
 **The log held no printer message.** The log folder of the running copy,

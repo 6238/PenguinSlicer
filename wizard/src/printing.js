@@ -27,7 +27,12 @@ const PRINT_STOP = '/api/printer/print-stop';
 const FINAL = new Set(['done', 'failed', 'cancelled']);
 // The stages before the relay allows the start: Cancel sending is offered while one of them holds.
 const BEFORE_START = new Set(['waiting_for_connector', 'waiting_for_printer', 'waiting_for_earlier_print', 'downloading', 'uploading']);
+// The printer's stages a front server of before the stage `preparing` reports under `printing`
+// while the printer prepares: shown under Preparing, as it then showed them under Heating.
 const HEATING = new Set(['heating_bed', 'heating_nozzle']);
+// The step of the printer's own the delivery job's stages stand under (Preparing 2, Printing 3).
+const PREPARING_AT = 2;
+const PRINTING_AT = 3;
 const OUTCOME_UNKNOWN = 'delivery.outcome_unknown';
 const START_REFUSALS = new Set(['delivery.start_being_sent', 'delivery.cancel_too_late']);
 const STOP_REFUSALS = new Set(['delivery.still_reporting', 'delivery.start_not_shown_yet', 'delivery.not_started', 'delivery.already_finished']);
@@ -49,23 +54,27 @@ const timeOf = (iso) => {
 };
 
 // trackOf(report): where the delivery job stands on the print card's track (Sending, Starting,
-// Heating, Printing, Done): {at, mark}, `at` the lit step's place and `mark` its look ('now', 'wait'
-// amber while waiting for a person, 'bad' red where a failed one stopped, 'done' when it finished).
-// The three waits, the fetch and the upload stand under Sending, and so does a stage the page does
-// not know; starting and "start not shown yet" under Starting; printing under Heating while the
-// printer heats its bed or nozzle, else under Printing, with waiting for a person. A running
-// `printing` that carries none of the printer's own word (no printer_stage, no percent) stays
-// where the printer's word last put the card, `printerAt` (Heating or Printing): that is the first
-// report after a restart of the front server, whose relay holds no figures until the connector's next
-// sync. With no such word yet (`printerAt` null: the connector has acknowledged the start, the printer
-// has not reported it), it stays under Starting.
+// Preparing, Printing, Done): {at, mark}, `at` the lit step's place and `mark` its look ('now',
+// 'wait' amber while waiting for a person, 'bad' red where a failed one stopped, 'done' when it
+// finished). The three waits, the fetch and the upload stand under Sending, and so does a stage the
+// page does not know; starting and "start not shown yet" under Starting; `preparing` under
+// Preparing, whatever stage of its preparation the printer names and in whatever order; `printing`
+// under Printing, with waiting for a person (under Preparing when the card last stood there). A
+// front server of before `preparing` reports the preparation as `printing`: under Preparing while
+// its printer stage is a heating one, as it then stood under Heating. A running `printing` that
+// carries none of the printer's own word (no printer_stage, no percent) stays where the printer's
+// word last put the card, `printerAt` (Preparing or Printing): that is the first report after a
+// restart of a front server of before `preparing`, whose relay holds no figures until the
+// connector's next sync. With no such word yet (`printerAt` null: the connector has acknowledged
+// the start, the printer has not reported it), it stays under Starting.
 const printerSaid = (r) => r.printer_stage != null || isNumber(r.percent);
 export function trackOf(r, printerAt = null) {
   let at = 0;
   if (r.stage === 'starting' || r.stage === 'start_not_shown') at = 1;
+  else if (r.stage === 'preparing') at = PREPARING_AT;
   else if (r.stage === 'printing' && r.state === 'running' && !printerSaid(r)) at = printerAt ?? 1;
-  else if (r.stage === 'printing') at = HEATING.has(r.printer_stage) ? 2 : 3;
-  else if (r.stage === 'waiting_for_person') at = 3;
+  else if (r.stage === 'printing') at = HEATING.has(r.printer_stage) ? PREPARING_AT : PRINTING_AT;
+  else if (r.stage === 'waiting_for_person') at = printerAt === PREPARING_AT ? PREPARING_AT : PRINTING_AT;
   if (r.state === 'done') return { at: 4, mark: 'done' };
   if (r.state === 'failed') return { at, mark: 'bad' };
   return { at, mark: r.stage === 'waiting_for_person' ? 'wait' : 'now' };
@@ -74,15 +83,15 @@ export function trackOf(r, printerAt = null) {
 function kindOf(r, printerAt = null) {
   if (r.state === 'failed') return 'failed';
   if (r.stage === 'waiting_for_person') return 'waiting';
-  return ['sending', 'starting', 'heating', 'printing'][trackOf(r, printerAt).at] ?? 'printing';
+  return ['sending', 'starting', 'preparing', 'printing'][trackOf(r, printerAt).at] ?? 'printing';
 }
 
 // The track's steps with their looks: a step before the present one is ticked ('done'), but a step
-// of the printer's own (Heating, Printing) only once a stage of it is among the stages the printer
-// was seen in (`printer_stages_seen`, the relay's stable names): a heating stage under Heating, any
-// other under Printing, as trackOf places them. `seen` not a list (a connector that does not pass on
-// the printer's report, or a relay before it): every step before the present one, as before.
-const stepOfStage = (name) => (HEATING.has(name) ? 2 : 3);
+// of the printer's own (Preparing, Printing) only once a stage of it is among the stages the printer
+// was seen in (`printer_stages_seen`, the relay's stable names, which never hold a stage of a wait):
+// `printing` under Printing, every other under Preparing. `seen` not a list (a connector that does
+// not pass on the printer's report, or a relay before it): every step before the present one.
+const stepOfStage = (name) => (name === 'printing' ? PRINTING_AT : PREPARING_AT);
 function trackSteps(at, mark, seen) {
   const stages = Array.isArray(seen) ? seen.filter((s) => typeof s === 'string') : null;
   return T.TRACK.map((label, i) => {
@@ -108,7 +117,7 @@ function waitingMessage(fault, atThePrinter, fallback) {
 // The card's cells of a print under way at the printer: layer of total, time left and expected
 // finish (none while waiting for a person), each "not known yet" while the relay has not given it
 // for this print (left out of the report, or null in `current`); then when it was sent.
-const PRINTER_KINDS = new Set(['starting', 'heating', 'printing', 'waiting']);
+const PRINTER_KINDS = new Set(['starting', 'preparing', 'printing', 'waiting']);
 function figureCells(f, kind, { asOf, time, sentAt }) {
   const cells = [];
   const atPrinter = PRINTER_KINDS.has(kind);
@@ -125,12 +134,13 @@ function figureCells(f, kind, { asOf, time, sentAt }) {
   return cells;
 }
 
-// Where the printer's own word puts a report on the track (Heating 2, Printing 3), else the place
-// it last gave, `before`: what a delivery job keeps as `printerAt`.
+// Where the printer's own word puts a report on the track (Preparing 2, Printing 3), else the
+// place it last gave, `before`: what a delivery job keeps as `printerAt`. A wait keeps the place
+// before it (a pause during the preparation stands under Preparing), Printing when there is none.
 function printerPlace(r, before) {
-  if ((r.stage === 'printing' || r.stage === 'waiting_for_person') && printerSaid(r)) {
-    return r.stage === 'printing' && HEATING.has(r.printer_stage) ? 2 : 3;
-  }
+  if (r.stage === 'preparing') return PREPARING_AT;
+  if (r.stage === 'printing' && printerSaid(r)) return HEATING.has(r.printer_stage) ? PREPARING_AT : PRINTING_AT;
+  if (r.stage === 'waiting_for_person' && printerSaid(r)) return before ?? PRINTING_AT;
   return before ?? null;
 }
 
@@ -142,15 +152,17 @@ function printerPlace(r, before) {
 // Only the figures: where the card stands on the track after a restart is `printerAt`'s, and the
 // printer's words of its stage are never shown again as if new.
 const FIGURES = ['percent', 'layer', 'total_layers', 'remaining_min'];
+const FOLLOWED = new Set(['preparing', 'printing', 'waiting_for_person']);
 function keptFigures(r, now, before) {
-  if (r.state !== 'running' || (r.stage !== 'printing' && r.stage !== 'waiting_for_person') || !printerSaid(r)) return before ?? null;
+  if (r.state !== 'running' || !FOLLOWED.has(r.stage) || !printerSaid(r)) return before ?? null;
   const values = {};
   for (const f of FIGURES) if (r[f] !== undefined && r[f] !== null) values[f] = r[f];
   return { values, at: r.stale === true && isNumber(r.stale_age_s) ? now - r.stale_age_s * 1000 : now };
 }
-// A running `printing` with none of the printer's word, after the printer has given some: the
-// first report after a restart of the front server, shown with the kept figures.
-const wantsKept = (r, figures) => figures && r.state === 'running' && r.stage === 'printing' && !printerSaid(r);
+// A running `preparing` or `printing` with none of the printer's word, after the printer has given
+// some: the first report after a restart of the front server, shown with the kept figures.
+const wantsKept = (r, figures) => figures && r.state === 'running'
+  && (r.stage === 'printing' || r.stage === 'preparing') && !printerSaid(r);
 
 // Whether a report shows the whole file uploaded to the printer (the connector may then wait for a
 // fresh report of the printer before it asks to start): what a delivery job keeps as `uploaded`
@@ -240,7 +252,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
   const kind = kindOf(r, printerAt);
   const { at, mark } = trackOf(r, printerAt);
   const head = {
-    sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, heating: T.CARD_HEAD.heating,
+    sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, preparing: T.CARD_HEAD.preparing,
     printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting, failed: T.CARD_HEAD.failed,
   }[kind];
   const afterUpload = job.uploaded === true && r.state === 'running' && WAITS.has(r.stage);
@@ -286,7 +298,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
     id: job.id,
     kind,
     head,
-    pct: kind === 'heating' || share === null ? '' : `${Math.floor(share * 100)}%`,
+    pct: kind === 'preparing' || share === null ? '' : `${Math.floor(share * 100)}%`,
     bar: share ?? 0,
     file: isNumber(job.instances) ? T.PLATE_ON(job.instances, name) : (name || ''),
     track: trackSteps(at, mark, Array.isArray(r.printer_stages_seen) ? r.printer_stages_seen : job.seen),
@@ -311,15 +323,15 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
 // follow (another user's, the user's own other plate, or one started at the printer), drawn from
 // the printer object's `current` at each status answer, where the busy card stood. `other` is the
 // page's state of its buttons for that delivery job: {busy, asked, cancelGone, refusal, limited}.
-const CURRENT_KIND = { sending: 'sending', starting: 'starting', heating: 'heating', printing: 'printing', waiting_for_person: 'waiting' };
-const CURRENT_AT = { sending: 0, starting: 1, heating: 2, printing: 3, waiting: 3 };
+const CURRENT_KIND = { sending: 'sending', starting: 'starting', preparing: 'preparing', heating: 'preparing', printing: 'printing', waiting_for_person: 'waiting' };
+const CURRENT_AT = { sending: 0, starting: 1, preparing: PREPARING_AT, printing: PRINTING_AT, waiting: PRINTING_AT };
 export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = false, halt = null } = {}) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const c = p.current;
   const kind = CURRENT_KIND[p.state] ?? 'printing';
   const printer = p.name || T.THE_PRINTER;
   const head = {
-    sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, heating: T.CARD_HEAD.heating,
+    sending: T.CARD_HEAD.sending(printer), starting: T.CARD_HEAD.starting, preparing: T.CARD_HEAD.preparing,
     printing: T.CARD_HEAD.printing, waiting: T.CARD_HEAD.waiting,
   }[kind];
   let share = null;
@@ -349,7 +361,7 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
     id,
     kind,
     head,
-    pct: kind === 'heating' || share === null ? '' : `${Math.floor(share * 100)}%`,
+    pct: kind === 'preparing' || share === null ? '' : `${Math.floor(share * 100)}%`,
     bar: share ?? 0,
     file,
     track: trackSteps(CURRENT_AT[kind], kind === 'waiting' ? 'wait' : 'now', c.printer_stages_seen),
@@ -1133,7 +1145,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 function buttonLabel(r, printerAt = null) {
   const kind = kindOf(r, printerAt);
   if (kind === 'sending' || kind === 'starting') return T.MINE_BUTTON.sending;
-  if (kind === 'heating') return T.MINE_BUTTON.heating;
+  if (kind === 'preparing') return T.MINE_BUTTON.preparing;
   if (kind === 'waiting') return T.MINE_BUTTON.waiting;
   return T.MINE_BUTTON.printing;
 }

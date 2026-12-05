@@ -84,7 +84,7 @@ STAGE_STATES = {
     'waiting_for_connector': 'sending', 'waiting_for_printer': 'sending',
     'waiting_for_earlier_print': 'sending', 'downloading': 'sending',
     'uploading': 'sending', 'starting': 'starting', 'start_not_shown': 'starting',
-    'printing': 'printing', 'waiting_for_person': 'waiting_for_person',
+    'preparing': 'preparing', 'printing': 'printing', 'waiting_for_person': 'waiting_for_person',
 }
 #: A delivery job record's marks of what has been seen of its print (printer_reading.Seen).
 MARKS = ('printer_stages_seen', 'figures_first', 'figures_given')
@@ -1221,7 +1221,8 @@ class Relay:
 
     def _report_from_record(self, delivery):
         record = delivery.record
-        stage = ('printing' if record.get('start_sent_at') else
+        begun = pr.Seen.from_record(record).printing_begun(pr.NOTHING)
+        stage = (('printing' if begun else 'preparing') if record.get('start_sent_at') else
                  'starting' if record.get('start_allowed_at') else 'waiting_for_connector')
         state = 'running' if record.get('collected_at') else 'queued'
         return {'job': delivery.id, 'state': state, 'stage': stage,
@@ -1327,12 +1328,10 @@ class Relay:
             printer['nozzle'] = plate_fit.nozzle_object(reading.nozzle)
             printer['filament_sources'] = plate_fit.source_objects(
                 reading.sources, can_choose='filament_sources' in heard.abilities)
+        printer['name'] = self._shown_name(paired['printer_name'], snapshot)
         if live is not None:
             stage = report['stage'] if report['state'] not in dl.FINAL else 'printing'
-            state = STAGE_STATES.get(stage, 'sending')
-            if state == 'printing' and report.get('printer_stage') in pr.HEATING_STAGES:
-                state = 'heating'
-            printer['state'] = state
+            printer['state'] = STAGE_STATES.get(stage, 'sending')
             return printer
         main = snapshot.get('state')
         if main == 'unreachable':
@@ -1344,9 +1343,8 @@ class Relay:
                 stop, asker)
             if current['at_the_printer'] is not None:           # waiting for a person
                 printer['state'] = 'waiting_for_person'
-            elif reading is not None and reading.stage \
-                    and reading.stage[0] in pr.HEATING_STAGES:
-                printer['state'] = 'heating'
+            elif reading is not None and seen is not None and not seen.printing_begun(reading):
+                printer['state'] = 'preparing'
             else:
                 printer['state'] = 'printing'
             printer['current'] = current
@@ -1367,6 +1365,20 @@ class Relay:
         else:
             printer['state'] = 'not_understood'
         return printer
+
+    @staticmethod
+    def _shown_name(stored, snapshot):
+        """The printer's name as the printer object gives it: the paired-printer record's,
+        but a record that names no model ("Bambu Lab printer", a printer paired by its
+        address) is named by the model the last sync's `printer` names, by its model id or its
+        serial number (printer_reading.model_name), when the relay's tables know it."""
+        if stored != UNNAMED_PRINTER:
+            return stored
+        named = snapshot.get('printer') if isinstance(snapshot, dict) else None
+        if not isinstance(named, dict):
+            return stored
+        model = pr.model_name(named.get('model'), named.get('serial'))
+        return f'Bambu Lab {model}' if model else stored
 
     @staticmethod
     def _outdated(listed):
@@ -2634,7 +2646,8 @@ class Relay:
         connector = connector_key(body.get('connector')) or connector_id_for_code(code)
         model = _printer_text(body.get('printer_model'))
         name = _printer_text(body.get('printer_name')) or (
-            f'Bambu Lab {model}'[:MAX_PRINTER_TEXT] if model else UNNAMED_PRINTER)
+            f'Bambu Lab {pr.model_name(model, None) or model}'[:MAX_PRINTER_TEXT] if model
+            else UNNAMED_PRINTER)
         hashed = rec.code_hash(code)
         now = self.clock.now()
         with self._lock:

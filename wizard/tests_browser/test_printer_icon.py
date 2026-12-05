@@ -63,7 +63,9 @@ STATES = [
     ("printer-no-printer.json", None, "s-none", "No printer"),
     (None, ("sending", {"percent": None}), "s-sending", "Sending"),
     (None, ("starting", {"percent": None}), "s-printing", "Printing"),
-    (None, ("heating", {"percent": 0}), "s-printing", "Heating"),
+    (None, ("preparing", {"percent": 0}), "s-printing", "Preparing"),
+    # a front server of before `preparing`
+    (None, ("heating", {"percent": 0}), "s-printing", "Preparing"),
     (None, ("unreachable", {}), "s-offline", "Offline"),
     (None, ("not_understood", {}), "s-unknown", "?"),
 ]

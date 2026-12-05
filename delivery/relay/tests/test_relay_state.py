@@ -275,7 +275,7 @@ class TestJobLifecycle(RelayTestCase):
         self.assertEqual(self.relay.finish_job(self.CODE, 'j8f3a2c1', ok=True, reason=None),
                          (True, 6238))
         self.assertIsNone(self.held())
-        self.assertEqual(self.relay.facts('j8f3a2c1')['stage'], 'printing')
+        self.assertEqual(self.relay.facts('j8f3a2c1')['stage'], 'preparing')
 
     def test_an_ack_before_the_hand_out_still_finishes_the_job(self):
         self.online()

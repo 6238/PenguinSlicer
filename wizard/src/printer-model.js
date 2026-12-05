@@ -7,11 +7,14 @@
 import { LAST_PRINT_NOTE_H } from './page-constants.js';
 import * as T from './printer-sentences.js';
 
-// The contract's twelve states.
+// The contract's states: its twelve, and `heating`, which only a front server of before
+// `preparing` sends and the page shows as `preparing`.
 export const PRINTER_STATES = new Set([
-  'no_printer', 'not_heard_from', 'offline', 'sending', 'starting', 'heating', 'printing',
-  'waiting_for_person', 'unreachable', 'not_understood', 'failed', 'free',
+  'no_printer', 'not_heard_from', 'offline', 'sending', 'starting', 'preparing', 'printing',
+  'waiting_for_person', 'unreachable', 'not_understood', 'failed', 'free', 'heating',
 ]);
+// A front server of before `preparing` says `heating` where the new one says `preparing`.
+export const stateOf = (printer) => (printer.state === 'heating' ? 'preparing' : printer.state);
 
 // Where "How to pair a printer" and "How to update it" lead: the page on how to pair a printer,
 // docs/guides/how-to-pair-a-printer.md, which nothing serves, read on GitHub; the second at its
@@ -156,14 +159,15 @@ function waitLine(c) {
 // show (a sign-in that could not be made among them): the grey dot and "…".
 export function iconOf(printer) {
   if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
-  const { state, name, current } = printer;
+  const { name, current } = printer;
+  const state = stateOf(printer);
   const percent = current && known(current.percent) ? Math.floor(current.percent) : null;
   const sent = current && known(current.sent_percent) ? Math.floor(current.sent_percent) : null;
   switch (state) {
     case 'free': return { key: 'idle', text: T.ICON.idle, sentence: T.HEARD.free(name) };
     case 'sending':
       return { key: 'sending', text: sent === null ? T.ICON.sending : `${T.ICON.sending} ${sent}%`, sentence: T.HEARD.sending(name) };
-    case 'heating': return { key: 'printing', text: T.ICON.heating, sentence: T.HEARD.heating(name) };
+    case 'preparing': return { key: 'printing', text: T.ICON.preparing, sentence: T.HEARD.preparing(name) };
     case 'starting':
     case 'printing':
       return { key: 'printing', text: percent === null ? T.ICON.printing : `${T.ICON.printing} ${percent}%`, sentence: T.HEARD.printing(name) };
@@ -225,10 +229,11 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
   return { title: name, rows };
 }
 
-// The rows of the print going on now: sending, printing or heating, waiting for a person, or a
+// The rows of the print going on now: sending, preparing or printing, waiting for a person, or a
 // print gone quiet (its last figures and when the last news came), whatever the printer's state.
 function printRows(printer, { time, answeredAt }) {
-  const { state, current: c } = printer;
+  const { current: c } = printer;
+  const state = stateOf(printer);
   const rows = [];
   // the figures are as of the last fresh word: the answer, or the last news of a print gone quiet
   const asOf = c.stale && known(c.stale_age_s) ? answeredAt - c.stale_age_s * 1000 : answeredAt;
@@ -249,7 +254,7 @@ function printRows(printer, { time, answeredAt }) {
     return rows;
   }
   if (who) grid.push([T.LABEL.sentBy, who]);
-  if (state === 'heating') grid.push([T.LABEL.done, T.DONE_HEATING]);
+  if (state === 'preparing') grid.push([T.LABEL.done, T.DONE_PREPARING]);
   else if (percent !== null) grid.push([T.LABEL.done, `${percent}%`]);
   if (state !== 'waiting_for_person') grid.push(...left);
   if (grid.length) rows.push({ grid });

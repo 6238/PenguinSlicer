@@ -1826,3 +1826,31 @@ takes no `seq`, so a gap in `seq` still means a message dropped. Replayed throug
 the 1,891 messages of that idle stretch would have been 46 lines. In the same change the
 idle H2S's `print.stg_cur` `-1`, which wrote a `printer_report_unread` line, is read as no
 stage (`printer_reading.NO_STAGE`, seen).
+
+**Sat 2026-12-05, the first real print: the card follows the printer's stage, and the
+figures the printer sends are shown.** The H2S's first print from PenguinSlicer
+([what it showed](../../orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05))
+went `PREPARE` for a second and then `RUNNING` for the rest, through six minutes of
+homing, levelling and calibrating before its first layer; so the card, which followed the
+main state, lit Printing ("Printing: Homing") from the start and never lit Heating, and no
+heating stage came at all. The owner: what the printer goes through changes with the
+filament and the print's instructions, so read nothing from one print's order; classify each
+stage and let the card follow whatever order comes. Each row of the relay's stage table
+(`printer_reading.STAGES`) now has a class, preparing, printing or waiting for a person, and
+a mark; the delivery job has a new stage `preparing`, from the start's acknowledgement until
+the printer says it prints (the stage `printing`, or a layer of this print's), and the
+printer object a state `preparing` in place of `heating`. On the card the Heating step is one
+step, Preparing, with the printer's own stage named beneath. Heating is not read from the
+temperatures. In the same print the card said "not known yet" for the layer, the time left
+and the expected finish for six minutes while the printer sent 0 of 74 and 18 minutes:
+`printer_reading.this_prints` held the figures to be this print's only once the percent was
+above 0 or a layer at least 1, so a print's own opening figures never counted. A stage of the
+preparation, seen while the printer shows this print, now makes the figures this print's (the
+print file's `M73 P0 R<minutes>` stands at its head, before the start instructions claim any
+stage), and from then on 0 is shown as 0. With it: the stage table completed from Orca,
+Bambu Studio and ha-bambulab (36 to 77 and 82, believed), 255 read as no stage, 29 worded
+"Preparing the chamber"; the loaded spool read from the extruder's `snow` before
+`ams.tray_now`, which the H2S sends as `"0"` with no AMS; an AMS HT slot's presence read from
+`tray_exist_bits` from bit 16; and a printer paired by its address named by its model from
+the serial number's first three characters. The research behind it is
+[the research of Sat 2026-12-05](../../research/2026-12-05-bambu-printer-messages.md).

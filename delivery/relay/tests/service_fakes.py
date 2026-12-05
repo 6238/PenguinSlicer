@@ -68,8 +68,8 @@ MAIN_STATES = {'idle': 'IDLE', 'running': 'RUNNING', 'paused': 'PAUSE', 'finishe
                'error': 'FAILED'}
 H2S_SERIAL = '0930000A0000001'
 _STAGE_NUMBERS = {}
-for _number, (_name, _words) in sorted(STAGES.items(), reverse=True):
-    _STAGE_NUMBERS[_name] = _number
+for _number, _row in sorted(STAGES.items(), reverse=True):
+    _STAGE_NUMBERS[_row.name] = _number
 
 
 def reported(snapshot):
