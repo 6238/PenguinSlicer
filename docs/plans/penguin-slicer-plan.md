@@ -25,9 +25,13 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   walking the phase's whole path in a browser over the two servers; only the tests that
   run a previous release's page and slice service against the new front server wait, for
   a second release. Whether phase 2 is done is the owner's to say. **Built for phase 5
-  against the simulated printer, and unproven at the H2S:** the front server running the
-  relay, the wizard's printer-status icon, pairing, Send and print card, joined on one
-  machine with the real connector; the phase is not done until the session at the H2S.
+  and first used at the H2S on Sat 2026-12-05:** the front server running the
+  relay, the wizard's printer-status icon, pairing, Send and print card, with the real
+  connector on another computer; three real prints were sent, one left to finish, one
+  stopped at the printer and one stopped from the page
+  ([the record](../orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md),
+  which lists what is still unseen: a print that fails by itself, a stop while the printer
+  prepares or waits for a person, an AMS). Whether phase 5 is done is the owner's to say.
   **Not started:** the
   Onshape integration. The wizard's mockup, version 8, which
   the owner accepted as the last version on Thu 2026-11-26, is kept as the reference for
@@ -346,7 +350,9 @@ As of Fri 2026-12-04:
   connector telemetry and its words included, and tested against the simulated printer and
   fakes only; from Sat 2026-11-28 the front server runs its relay, joined to the real connector
   and the simulated printer on one machine, and the wizard in Chromium over them. Phase 5 is
-  built and joined against the simulated printer and unproven at the H2S. Its state is in
+  built, joined against the simulated printer, and from Sat 2026-12-05 used at the real H2S
+  ([the record of the first prints](../orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md)).
+  Its state is in
   [its guide](../../delivery/README.md). The owner's first setup at the H2S
   ([its record](../orchestration/printer/first-setup-at-the-h2s.md)) led to
   [the design of printer delivery after the first prints](../specs/2026-12-03-printer-after-first-prints-design.md),
