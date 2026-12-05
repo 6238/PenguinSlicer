@@ -1623,3 +1623,18 @@ a refusal in the client would fail every sync instead of ending one job with its
 that names no source calls the printer's `start(remote_name)` exactly as built, so every
 stand-in printer of the other suites works unchanged; `print_from: null` is refused, being
 neither of the contract's two forms.
+**T12.3, T13.6, T14.5 (the simulated printer): believed forms as whole scenarios, a start's
+source said in a message of its own.** The log held no printer message on Sat 2026-12-05,
+so every nozzle and source form is a scenario of its own based on `whole_print` (eight, each
+listing what it believes under a new key `believed`, which a test requires of every invented
+scenario that reports them), rather than variants of `whole_print`'s idle, which every other
+test and the joined suite play unchanged. A start loads the named source by moving
+`ams.tray_now` (and the new form's `snow`, numbered unit * 256 + slot with 254 for the
+external spool, believed) in a separate message carrying only that part of `ams`, the form
+believed of the H2S, before the print's first document; it does so only for a printer whose
+status has `ams` and never in a scenario from the log, whose own messages are the printer's
+answer. The printer's status now merges a message's `print` part at every depth, so that
+part keeps the units. `refuse_while_printing` answers 450, which the connector reads as
+unconfirmed, not 550, which it may read as a file not on the printer. The other way,
+folding the forms into `whole_print`, would have changed what the joined suite's printer
+reports in the same pull request that teaches the relay to refuse a send for it.

@@ -1,0 +1,23 @@
+{
+  "source": "invented",
+  "base": "whole_print",
+  "description": "The whole print by a printer that reports a 0.6 mm standard nozzle (type HS01) in the new form, with the sources as nozzle_new_form reports them: a plate sliced for the 0.6 mm high-flow nozzle is refused it. BELIEVED, from Orca's source: every field name and form here; no printer message of the H2S was in the log (T13.0).",
+  "believed": [
+    "the nozzle under device.nozzle.info, its flow in the second character of a four-character type (S standard), the one in use named by the extruder's hnow",
+    "the loaded source in the extruder's snow as unit * 256 + slot, beside ams.tray_now",
+    "the AMS under ams.ams with tray_now, tray_exist_bits and ams_exist_bits",
+    "the external spool under vir_slot, a list"
+  ],
+  "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
+           "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
+           "print_error": 0, "hms": [],
+           "device": {"nozzle": {"exist": 1, "info": [{"id": 0, "diameter": 0.6, "type": "HS01", "wear": 0}]},
+                      "extruder": {"state": 1, "info": [{"id": 0, "hnow": 0, "htar": 0, "snow": 0, "spre": 65535, "star": 65535, "temp": 25}]}},
+           "ams": {"ams": [{"id": "0", "info": "1001", "humidity": "4", "temp": "24.5", "tray": [
+                     {"id": "0", "tray_type": "PETG", "tray_sub_brands": "PETG HF", "tray_color": "F2C200FF", "tray_info_idx": "GFG02", "tag_uid": "5A1C3E7700000001"},
+                     {"id": "1", "tray_type": "PLA", "tray_sub_brands": "PLA Basic", "tray_color": "FFFFFFFF", "tray_info_idx": "GFA00", "tag_uid": "5A1C3E7700000002"},
+                     {"id": "2", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "1F4E8CFF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"},
+                     {"id": "3"}]}],
+                   "tray_exist_bits": "7", "ams_exist_bits": "1", "tray_now": "0"},
+           "vir_slot": [{"id": "254", "tray_type": "PETG", "tray_sub_brands": "", "tray_color": "000000FF", "tray_info_idx": "GFG99", "tag_uid": "0000000000000000"}]}
+}
