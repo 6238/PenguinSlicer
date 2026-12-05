@@ -36,8 +36,10 @@ from tests_browser.fake_front_server import FakeFrontServer  # noqa: E402
 from tests_browser.look_printer import body_of, example  # noqa: E402
 from tests_browser.look_result_send import mockup_sliced, wizard_sliced  # noqa: E402
 
-# The printer objects with a verdict on a plate (PR-13, PR-14), as the browser tests hold them.
-PLATE = json.loads((WIZARD / "tests" / "fakes" / "printer-for-plate.json").read_text(encoding="utf-8"))
+# The printer objects with a verdict on a plate: the contract's examples.
+PLATE = {name: example(file) for name, file in (
+    ("for_plate", "printer-free-for-plate.json"),
+    ("nozzle_refused", "printer-free-for-plate-nozzle-refused.json"))}
 OUT = WIZARD.parent / "docs" / "orchestration" / "printer" / "look" / "wizard-p2-pairing-send"
 WIDTHS = [320, 480, 520, 680]
 MOCKUP_STATES = [

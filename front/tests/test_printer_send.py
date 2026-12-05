@@ -54,7 +54,10 @@ def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_
     [arguments] = calls(relay, "send")
     assert arguments["sliced_file"] == relay_fake.SlicedFile(
         slice=JOB, user_key=USER, file=SUMMARY["file"], size_bytes=1843207,
-        sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket")
+        sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket",
+        needs=relay_fake.PlateNeeds(material=SUMMARY["material"],
+                                    nozzle_diameter_mm=SUMMARY["nozzle_diameter_mm"],
+                                    nozzle_flow=SUMMARY["nozzle_flow"]))
     [line] = log.events("sliced_file_sent")
     assert (line["repeat"], line["stored_afresh"]) == (False, True)
 
@@ -145,6 +148,9 @@ def test_every_answer_of_the_contracts_send_table_has_its_example():
             "printer-send-no-printer-status.json", "printer-send-printer-unreachable.json",
             "printer-send-state-unrecognised.json", "printer-send-refused-busy.json",
             "printer-send-refused-paused.json", "printer-send-job-in-flight.json",
+            "printer-send-nozzle-mismatch.json", "printer-send-filament-source-gone.json",
+            "printer-send-filament-source-empty.json",
+            "printer-send-filament-source-unnamable.json",
             "printer-change-rate-limited.json", "printer-rate-limited.json"} == set(SEND_ANSWERS)
 
 
@@ -204,27 +210,17 @@ def test_a_malformed_print_from_is_refused_before_the_slice_is_looked_for(client
     assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
 
 
-def test_every_refusal_of_the_send_to_be_built_is_read_from_the_contract():
-    assert relay_fake.send_refusals_to_be_built() == {
-        "delivery.nozzle_mismatch": 409, "delivery.filament_source_gone": 409,
-        "delivery.filament_source_empty": 409, "delivery.filament_source_unnamable": 409}
-
-
-@pytest.mark.parametrize("code, retryable", [
-    ("delivery.nozzle_mismatch", False), ("delivery.filament_source_gone", False),
-    ("delivery.filament_source_empty", True), ("delivery.filament_source_unnamable", False)])
-def test_each_new_refusal_passes_unchanged(client, relay, bucket, log, code, retryable):
-    # Bodies of the contract's form, written here while their examples are under
-    # `to-be-built/`; the relay's sentences are its own and pass as they are.
-    report = {"code": code, "message": f"The relay's sentence for {code}.",
-              "remedy": "What the user does.", "retryable": retryable,
-              "detail": "The relay's detail."}
+@pytest.mark.parametrize("file", [
+    "printer-send-nozzle-mismatch.json", "printer-send-filament-source-gone.json",
+    "printer-send-filament-source-empty.json", "printer-send-filament-source-unnamable.json"])
+def test_each_refusal_for_the_plate_passes_unchanged_with_the_source_named(
+        client, relay, bucket, log, file):
     with_fields(bucket, sha256="ab" * 32, description="d")
-    relay.refuse("send", report)
+    relay.answer("send", file)
     answer = send(client, print_from={"kind": "ams", "unit": 0, "slot": 1})
-    assert (answer.status_code, answer.get_json()) == (409, report)
+    assert (answer.status_code, answer.get_json()) == (409, example(file))
     assert calls(relay, "send")[0]["print_from"] == {"kind": "ams", "unit": 0, "slot": 1}
-    [line] = [line for line in log.events("error") if line.get("code") == code]
+    [line] = [line for line in log.events("error") if line.get("code") == example(file)["code"]]
     assert line["status"] == 409
 
 

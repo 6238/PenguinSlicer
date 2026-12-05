@@ -177,6 +177,11 @@ never sent to a page: the codes of the connection check, `delivery.check_unreach
 `delivery.check_access_code`, `delivery.check_no_message` and `delivery.check_file_port`,
 one for each of its steps, shown with their sentences on the printer connector's own
 screen ([the connector and the relay](connector-relay.md#post-printerconnectortelemetry)).
+Among them, the codes of what the plate needs against the printer and of the filament
+source: `delivery.nozzle_mismatch`, `delivery.filament_source_gone`,
+`delivery.filament_source_empty`, `delivery.filament_source_unnamable` and
+`delivery.filament_source_empty_at_start`; the sentences of those a page meets, and when each
+is met, are in [the page's contract](wizard-front-server.md#the-printers-status-and-the-send-request).
 
 ### The wizard's own
 
@@ -290,21 +295,6 @@ itself, by these codes, so each is never renamed once released
   "PenguinSlicer's printer program", or that the computer is beside the printer).
   Printer delivery's fast suite runs the script's check over the repository's examples,
   and over a copy with one such word planted.
-
-## To be built: printer delivery after the first prints
-
-Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Each names the
-pull request of
-[the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests)
-that builds it, which moves its text into the body above.
-
-- **New codes of printer delivery,** each one the user can act on, as every `delivery.*` code
-  but `delivery.request_too_large` is: `delivery.nozzle_mismatch` (PR-13);
-  `delivery.filament_source_gone`, `delivery.filament_source_empty`,
-  `delivery.filament_source_unnamable` and `delivery.filament_source_empty_at_start` (PR-14).
-  The sentences of the codes a page meets, and when each is met, are in
-  [the page's contract](wizard-front-server.md#to-be-built-printer-delivery-after-the-first-prints).
 
 ## Examples
 

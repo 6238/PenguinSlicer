@@ -632,12 +632,14 @@ test('a send whose answer arrives after the plate changed takes nothing of it', 
   assert.equal(sending.model().sent, null);
 });
 
-// ---- the nozzle turns Send off (PR-13), and "Print from" (PR-14)
+// ---- the nozzle turns Send off, and "Print from"
 //
-// The printer objects of the contract's three examples to be built, held in
-// tests/fakes/printer-for-plate.json until their pull request moves them; the fake front servers
-// answer `for_plate` only to a status asked with a slice.
-const PLATE = JSON.parse(readFileSync(new URL('./fakes/printer-for-plate.json', import.meta.url), 'utf8'));
+// The printer objects of the contract's examples asked with a sliced plate; the fake front
+// servers answer `for_plate` only to a status asked with a slice.
+const PLATE = {
+  for_plate: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate.json', import.meta.url), 'utf8')),
+  nozzle_refused: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate-nozzle-refused.json', import.meta.url), 'utf8')),
+};
 const plate = (name, change = (p) => p) => {
   const body = structuredClone(PLATE[name]);
   change(body.printer);

@@ -10,9 +10,7 @@ in the slice service's details file). The Orca release is the one the slice serv
 
 The routes that carry the sliced file and its summary are those of
 [the slice service's HTTP interface](slice-http-interface.md#the-sliced-file), and need the
-user key. Everything in this file but its last section,
-[To be built](#to-be-built-printer-delivery-after-the-first-prints), is true of the code as
-built.
+user key. Everything in this file is true of the code as built.
 
 ## Name
 
@@ -108,19 +106,11 @@ plate of [examples/plate-configuration-before-phase-2.json](examples/plate-confi
 the same plate in the form before phase 2, from which this example was made. Sliced for the
 H2S with a 0.4 mm nozzle and PLA Basic, it needs `"PLA"`, `0.4` and `"high_flow"`.
 
-## To be built: printer delivery after the first prints
-
-Fixed by [the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
-and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). The pull request
-of [the plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md#the-pull-requests)
-that builds it, PR-13, moves this text into the body above and its examples over the
-as-built ones. Until then the body above holds, and no component's test reads these
-examples, which are under [examples/to-be-built/](examples/to-be-built/README.md).
-
-**What the plate needs, at the relay.** The slice service writes the summary's three fields
-of what the plate needs (built, in [Summary](#summary) above), and the front server passes
-the summary to the page unchanged, so the page's answers that carry it carry the three
-fields too ([wizard-front/slice-done.json](examples/wizard-front/slice-done.json),
+**What the plate needs, at the relay.** The front server passes the summary to the page
+unchanged, so the page's answers that carry it carry the three fields too
+([wizard-front/slice-done.json](examples/wizard-front/slice-done.json),
 [slice-summary.json](examples/wizard-front/slice-summary.json) and
-[slice-events.txt](examples/wizard-front/slice-events.txt), built). To be built: the front
-server keeps them with the sliced file's details to give to the relay with each send.
+[slice-events.txt](examples/wizard-front/slice-events.txt)). It keeps the summary with the
+sliced file's details and gives the three fields to the relay with each send, and with each
+ask of the printer's status that names the slice job
+([the relay and its caller](relay-caller.md)).

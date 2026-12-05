@@ -556,7 +556,7 @@ def test_a_busy_printer_is_refused_as_the_example(bench):
 
 #: A plate sliced for the H2S's stock 0.6 mm high-flow nozzle.
 HIGH_0_6 = PlateNeeds(material='PETG', nozzle_diameter_mm=0.6, nozzle_flow='high_flow')
-CANNOT = 'The printer connector cannot start a print from this unit.'
+EMPTY = 'This slot is empty.'
 
 
 def with_nozzle(diameter=0.6, kind='HS01', **more):
@@ -585,8 +585,8 @@ def test_the_status_holds_the_nozzle_and_the_filament_sources(bench):
     assert [(s['place'], s['material'], s['loaded'], s['empty'], s['choosable'], s['reason'])
             for s in printer['filament_sources']] == [
         ({'kind': 'external'}, 'PETG', True, False, True, None),
-        ({'kind': 'ams', 'unit': 0, 'slot': 0}, 'PETG', False, False, False, CANNOT),
-        ({'kind': 'ams', 'unit': 0, 'slot': 1}, None, False, True, False, CANNOT)]
+        ({'kind': 'ams', 'unit': 0, 'slot': 0}, 'PETG', False, False, True, None),
+        ({'kind': 'ams', 'unit': 0, 'slot': 1}, None, False, True, False, EMPTY)]
 
 
 def test_a_connector_that_passes_on_no_report_gives_no_nozzle_and_no_sources(bench):
@@ -616,13 +616,14 @@ def test_a_send_for_another_nozzle_is_refused_and_the_status_said_so(bench):
     assert (answer.status, answer.body['code']) == (409, 'delivery.nozzle_mismatch')
     assert answer.body['message'] == ('This plate was sliced for a 0.6 mm high-flow nozzle; '
                                       'the printer reports a 0.6 mm standard nozzle.')
-    # The external spool, PETG as the plate, is the one choosable source (the bench's
-    # connector does not list `filament_sources`); its tag was not read (PR-14).
+    # The external spool, PETG as the plate and loaded, is preselected; neither it nor the
+    # AMS slot of PETG was identified by its tag, so each choosable source is warned of.
+    unread = ('The printer has not identified this spool; the plate was sliced for PETG.')
     assert verdict == {'print_from': {'kind': 'external'}, 'send_allowed': False,
                        'refusal': answer.body,
-                       'warnings': [{'place': {'kind': 'external'},
-                                     'message': 'The printer has not identified this spool; '
-                                                'the plate was sliced for PETG.'}]}
+                       'warnings': [{'place': {'kind': 'external'}, 'message': unread},
+                                    {'place': {'kind': 'ams', 'unit': 0, 'slot': 0},
+                                     'message': unread}]}
     assert bench.log.events('send')[-1]['status'] == 409
     assert not bench.store.list(rec.deliveries_prefix(GROUP))
 

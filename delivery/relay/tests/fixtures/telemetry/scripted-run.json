@@ -1,5 +1,5 @@
 {
-  "about": "The reports of one scripted run of a connector (delivery/tests/test_telemetry_together.py): it starts after a run that was cut off, its printer refuses two connections and takes the third, a user pairs it, the printer goes away for 45 s and comes back, a delivery job arrives, its sliced file is fetched whole, and the upload fails with an exception inside the printer library. Each report as the relay writes it, its event and the fields of its row; the fields that measure time (took_ms, after_ms, for_s, connected_s, out_of_reach_s, next_try_s and the like) are not compared, and <delivery> stands for the delivery job's id, which each run draws anew. A connector in another language, put through the same steps, sends the same reports.",
+  "about": "The reports of one scripted run of a connector (delivery/tests/test_telemetry_together.py): it starts after a run that was cut off, its printer refuses two connections and takes the third, a user pairs it, the printer goes away for 45 s and comes back, a delivery job arrives, its sliced file is fetched whole, and the upload fails with an exception inside the printer library; the relay then names the file the broken upload may have left, and the connector finds it not on the printer. Each report as the relay writes it, its event and the fields of its row; the fields that measure time (took_ms, after_ms, for_s, connected_s, out_of_reach_s, next_try_s and the like) are not compared, and <delivery> stands for the delivery job's id, which each run draws anew. A connector in another language, put through the same steps, sends the same reports.",
   "reports": [
     {"event": "connector_started", "fields": {"paired": false, "previous_run": "cut_off", "relay_host": "relay.test", "printer_model": "H2S"}},
     {"event": "printer_connecting", "fields": {"attempt": 1, "printer_address": "192.168.1.40", "found_by": "typed"}},
@@ -16,6 +16,7 @@
     {"event": "job_received", "fields": {"delivery": "<delivery>", "size_bytes": 24}},
     {"event": "fetch_done", "fields": {"delivery": "<delivery>", "took_ms": 0, "bytes": 24, "attempts": 1}},
     {"event": "error", "fields": {"doing": "uploading", "kind": "TypeError", "message": "'NoneType' object is not subscriptable", "delivery": "<delivery>"}},
-    {"event": "job_ended", "fields": {"delivery": "<delivery>", "ok": false, "code": "delivery.job_failed", "stage": "uploading"}}
+    {"event": "job_ended", "fields": {"delivery": "<delivery>", "ok": false, "code": "delivery.job_failed", "stage": "uploading"}},
+    {"event": "file_removed", "fields": {"delivery": "<delivery>", "outcome": "not_on_printer", "detail": "550 No such file."}}
   ]
 }

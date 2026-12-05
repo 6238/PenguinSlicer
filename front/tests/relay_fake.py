@@ -16,9 +16,6 @@ What a test controls:
   scripted, so the stand-in never answers what the real relay could not
   (tests/test_relay_fake.py holds the mapping to the contract). By default each call answers
   its first success in the README.
-- `relay.refuse("send", report)`: a send answers one of the refusals the page's contract
-  lists under "To be built" (PR-13, PR-14), its body given by the test, since its example
-  still sits under `to-be-built/`.
 - `relay.fail(call, exception)`: the call raises it, until an answer is scripted again;
   `UnknownDelivery` only from the calls that name a delivery job.
 - `relay.uses[(group, slice)]`: what `slice_use` answers; `relay.firsts[delivery]`: a
@@ -273,21 +270,6 @@ def events_first():
 
 _ANSWERS = example_answers()
 
-#: The page's contract, whose "To be built" section names the send's refusals still to come.
-PAGE_CONTRACT = EXAMPLES.parents[1] / "wizard-front-server.md"
-
-
-def send_refusals_to_be_built(contract=PAGE_CONTRACT):
-    """{code: status} of each refusal of a send the page's contract lists under "To be built"
-    (its table after "The send names its filament source"), whose example files stay under
-    `to-be-built/` until the relay's half moves them. The stand-in answers one only with a
-    body the test gives (`Relay.refuse`), since no test reads those examples as built."""
-    section = contract.read_text().split("#### The send names its filament source", 1)[1]
-    section = section.split("\n#### ", 1)[0]
-    return {code: int(status) for status, code in
-            re.findall(r"^\| `(\d{3})` \| .+? \| `(delivery\.\w+)`", section, re.M)}
-
-
 def _default(call):
     for (c, file), (status, _headers) in _ANSWERS.items():
         if c == call and status < 300:
@@ -364,15 +346,6 @@ class Relay:
                                  else f"{file} is not an example of a relay call's answer")
         with self._lock:
             self._scripts[call] = file
-
-    def refuse(self, call, report):
-        """`send` answers `report`, an error report whose code is one of the send's refusals
-        the page's contract lists under "To be built", with that refusal's status."""
-        statuses = send_refusals_to_be_built()
-        assert call == "send" and report.get("code") in statuses, \
-            f"{report.get('code')} is not a refusal of {call} the contract lists to be built"
-        with self._lock:
-            self._scripts[call] = Answer(statuses[report["code"]], copy.deepcopy(report))
 
     def fail(self, call, exception):
         if isinstance(exception, UnknownDelivery):

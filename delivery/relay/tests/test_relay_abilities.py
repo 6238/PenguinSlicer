@@ -45,9 +45,9 @@ def connector_object(bench):
 
 def test_the_header_and_the_relays_first_ability_are_the_contracts():
     assert abilities.HEADER == HEADER
-    assert abilities.RELAYS == ('fault_codes', 'print_stop', 'printer_messages')
-    assert abilities.HEARD == {'fault_codes', 'filament_sources', 'print_stop',
-                               'printer_messages', 'remove_files'}
+    assert abilities.RELAYS == ('fault_codes', 'filament_sources', 'print_stop',
+                                'printer_messages', 'remove_files')
+    assert abilities.HEARD == set(abilities.RELAYS)
 
 
 def test_the_header_is_written_in_alphabetical_order_joined_by_commas():

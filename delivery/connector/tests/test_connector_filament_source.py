@@ -35,14 +35,10 @@ CONTRACTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
 
 
 def places():
-    """The contract's places a start can name, wherever the contract keeps the example now
-    (under to-be-built until PR-14's documents move it)."""
-    for folder in ('connector-relay', os.path.join('to-be-built', 'connector-relay')):
-        path = os.path.join(CONTRACTS, folder, 'filament-source-places.json')
-        if os.path.exists(path):
-            with open(path) as fh:
-                return json.load(fh)['places']
-    raise AssertionError('the contract has no filament-source-places.json')
+    """The contract's places a start can name."""
+    path = os.path.join(CONTRACTS, 'connector-relay', 'filament-source-places.json')
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)['places']
 
 
 def ams(*units):

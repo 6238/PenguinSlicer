@@ -601,9 +601,14 @@ test('a hostile name or description is kept as text, never markup', () => {
   assert.equal(d.rows[0].grid[0][1], '<b>x</b>');
 });
 
-// ---- the nozzle, the filament sources and the verdict on a plate (PR-13, PR-14)
-
-const PLATE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'printer-for-plate.json'), 'utf8'));
+// ---- the nozzle, the filament sources and the verdict on a plate
+//
+// The contract's two examples of the printer asked with a sliced plate.
+const EXAMPLE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'contracts', 'examples', 'wizard-front');
+const PLATE = {
+  for_plate: JSON.parse(readFileSync(join(EXAMPLE_DIR, 'printer-free-for-plate.json'), 'utf8')),
+  nozzle_refused: JSON.parse(readFileSync(join(EXAMPLE_DIR, 'printer-free-for-plate-nozzle-refused.json'), 'utf8')),
+};
 
 test('the status is asked with the plate\'s slice job only on the Send step with a sliced plate, and at once when that plate arrives there', async () => {
   const clock = new FakeClock();

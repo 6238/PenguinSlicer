@@ -13,7 +13,11 @@ to each (`delivery/tests/test_connector_relay_contract.py`).
 | [sync-answer-print-stop.json](sync-answer-print-stop.json) | The relay's answer to a sync that gives the connector a print stop (`print_stop`) |
 | [sync-answer-job.json](sync-answer-job.json) | The relay's answer to a sync that hands the connector a delivery job, before the start gate's yes; the connector listed `printer_messages`, so the answer says whether to send them |
 | [sync-answer-idle.json](sync-answer-idle.json) | The relay's answer to a sync with no delivery job to act on, to the same connector |
+| [sync-answer-remove.json](sync-answer-remove.json) | The relay's answer to a sync with no delivery job, naming an ended print's file to remove from the printer (`remove`) |
+| [job-print-from.json](job-print-from.json) | A delivery job handed to a connector that lists `filament_sources`, with its filament source (`print_from`) |
+| [filament-source-places.json](filament-source-places.json) | The places a start can name, and the start command's `use_ams` and `ams_mapping` for each; read by a test in the relay's suite and one in the connector's |
 | [ack.json](ack.json) | The body of the acknowledgement that the print started |
+| [ack-printer-file.json](ack-printer-file.json) | The same, from a connector that lists `remove_files`, naming the file it wrote on the printer (`printer_file`) |
 | [start-gate-answer.json](start-gate-answer.json) | The start gate's yes |
 | [telemetry-request.json](telemetry-request.json) | The body of a telemetry request carrying one telemetry report, a failed attempt to connect to the printer |
 | [telemetry-printer-messages.json](telemetry-printer-messages.json) | The body of a telemetry request holding both lists, `reports` and `printer_messages`: a message that is a JSON object, one that is not, and one in which the connector replaced its access code |

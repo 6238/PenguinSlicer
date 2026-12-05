@@ -18,13 +18,15 @@ from penguin_delivery_relay import records as rec
 
 from service_fakes import AGENT, ALEX, GROUP, IDLE, Bench, reported, running, sliced_file
 
-#: A connector that starts from a chosen source: every ability the relay lists, and
-#: `filament_sources`.
-CHOOSING_AGENT = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(sorted(
-    AGENT['X-PenguinSlicer-Abilities'].split(',') + ['filament_sources']))})
+#: A connector that starts from a chosen source: every ability the relay lists,
+#: `filament_sources` among them.
+CHOOSING_AGENT = dict(AGENT)
+assert 'filament_sources' in CHOOSING_AGENT['X-PenguinSlicer-Abilities'].split(',')
 #: A connector that passes on the printer's report but cannot start from a chosen source: one
 #: left running across this deploy.
-NOT_CHOOSING_AGENT = dict(AGENT)
+NOT_CHOOSING_AGENT = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
+    name for name in AGENT['X-PenguinSlicer-Abilities'].split(',')
+    if name != 'filament_sources')})
 
 PETG = PlateNeeds(material='PETG', nozzle_diameter_mm=None, nozzle_flow=None)
 EXTERNAL = {'kind': 'external'}

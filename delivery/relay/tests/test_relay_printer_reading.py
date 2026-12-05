@@ -677,14 +677,10 @@ def test_a_unit_listed_twice_is_read_once(lines):
 
 def test_the_kinds_a_start_can_name_are_the_contracts_places():
     """`UNIT_KINDS` says which units a start can name; the contract's
-    `filament-source-places.json` lists them (moved out of "To be built" by PR-14)."""
+    `filament-source-places.json` lists them."""
     import os
-    contracts = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..',
-                             'contracts', 'examples')
-    for folder in ('connector-relay', os.path.join('to-be-built', 'connector-relay')):
-        path = os.path.join(contracts, folder, 'filament-source-places.json')
-        if os.path.exists(path):
-            break
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..',
+                        'contracts', 'examples', 'connector-relay', 'filament-source-places.json')
     with open(path, encoding='utf-8') as handle:
         places = [p['print_from'] for p in json.load(handle)['places']]
     named = [{'kind': 'ams', 'unit': u, 'slot': s}

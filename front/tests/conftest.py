@@ -215,41 +215,6 @@ def _watch_the_real_relay(monkeypatch, watch):
     monkeypatch.setattr(relay_class, "download_path", staticmethod(download_path))
 
 
-@pytest.fixture(autouse=True)
-def _the_relays_plate_names_until_the_join(monkeypatch):
-    """A bridge while the relay's half of PR-13 and PR-14 is built in another tree: when the
-    real `penguin_delivery_relay` does not yet offer `PlateNeeds`, it is lent the stand-in's,
-    its `SlicedFile` a `needs` field, and its `printer` and `send` the contract's new
-    arguments, which the real relay of before cannot act on, so a test giving one a value
-    fails. Once the two halves are joined it does nothing, and is to be removed with the
-    join (decisions-while-building.md, T13.4 and T14.3)."""
-    import dataclasses
-
-    import penguin_delivery_relay as real
-
-    import relay_fake
-
-    if hasattr(real, "PlateNeeds"):
-        return
-    relay_class = real.Relay
-    real_printer, real_send = relay_class.printer, relay_class.send
-
-    def printer(self, asker, plate=None):
-        assert plate is None, "the real relay of before the join gives no verdict on a plate"
-        return real_printer(self, asker)
-
-    def send(self, asker, sliced_file, print_from=None):
-        assert print_from is None, "the real relay of before the join takes no print_from"
-        return real_send(self, asker, sliced_file)
-
-    monkeypatch.setattr(real, "PlateNeeds", relay_fake.PlateNeeds, raising=False)
-    monkeypatch.setattr(real, "SlicedFile", dataclasses.make_dataclass(
-        "SlicedFile", [("needs", object, dataclasses.field(default=None))],
-        bases=(real.SlicedFile,), frozen=True))
-    monkeypatch.setattr(relay_class, "printer", printer)
-    monkeypatch.setattr(relay_class, "send", send)
-
-
 class PartStored(AssertionError):
     """A part's bytes were found in a bucket: parts pass through and are never stored."""
 

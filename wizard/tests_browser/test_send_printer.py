@@ -440,12 +440,14 @@ def test_the_send_step_with_a_printer_fits_each_width(page, printer_server, widt
     assert "student" not in text and "mentor" not in text and "team" not in text
 
 
-# ---- the nozzle turns Send off (PR-13), and "Print from" (PR-14)
+# ---- the nozzle turns Send off, and "Print from"
 #
-# The printer objects of the contract's three examples to be built, held in
-# tests/fakes/printer-for-plate.json until their pull request moves them; the fake answers
+# The printer objects of the contract's examples asked with a sliced plate; the fake answers
 # `for_plate` only to the status asked with the plate's slice job, which the Send step asks.
-PLATE = json.loads((Path(__file__).resolve().parents[1] / "tests" / "fakes" / "printer-for-plate.json").read_text(encoding="utf-8"))
+_EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
+PLATE = {name: json.loads((_EXAMPLES / file).read_text(encoding="utf-8")) for name, file in (
+    ("for_plate", "printer-free-for-plate.json"),
+    ("nozzle_refused", "printer-free-for-plate-nozzle-refused.json"))}
 
 
 def plate(name):

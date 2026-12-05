@@ -30,12 +30,9 @@ def test_a_printer_reporting_another_flow_is_refused_in_the_specs_words():
 
 
 def test_the_example_refusal_is_the_relays():
-    """The contract's example, under "To be built" until T13.7 moves it."""
-    import os
-    from service_fakes import EXAMPLES, example
-    name = 'wizard-front/printer-send-nozzle-mismatch.json'
-    expected = example(name if os.path.exists(os.path.join(EXAMPLES, name))
-                       else 'to-be-built/' + name)
+    """The contract's example."""
+    from service_fakes import example
+    expected = example('wizard-front/printer-send-nozzle-mismatch.json')
     assert plate_fit.nozzle_refusal(
         PlateNeeds('PLA', 0.4, 'high_flow'), Nozzle(0.4, 'standard')) == expected
 
@@ -236,11 +233,8 @@ def test_no_sources_preselects_nothing_and_warns_of_nothing():
 def test_the_example_verdict_on_a_plate_is_the_relays():
     """The contract's printer-free-for-plate.json: its sources as the relay reads them give
     its `for_plate`."""
-    import os
-    from service_fakes import EXAMPLES, example
-    name = 'wizard-front/printer-free-for-plate.json'
-    printer = example(name if os.path.exists(os.path.join(EXAMPLES, name))
-                      else 'to-be-built/' + name)['printer']
+    from service_fakes import example
+    printer = example('wizard-front/printer-free-for-plate.json')['printer']
     sources = [Source(place=s['place'], material=s['material'], colour=s['colour'],
                       name=s['name'], identified=s['identified'], loaded=s['loaded'],
                       empty=s['empty'], unit_kind=None if s['place']['kind'] == 'external'
@@ -307,12 +301,10 @@ def test_what_is_not_refused(print_from, sources, can_choose):
 
 def test_the_refusals_are_the_contracts_examples():
     import os
-    from service_fakes import EXAMPLES, example
+    from service_fakes import example
 
     def expected(code):
-        name = f'wizard-front/printer-send-filament-source-{code}.json'
-        return example(name if os.path.exists(os.path.join(EXAMPLES, name))
-                       else 'to-be-built/' + name)
+        return example(f'wizard-front/printer-send-filament-source-{code}.json')
     assert refusal(slot(1, 0), [spool(slot(0, 0))]) == expected('gone')
     assert refusal(slot(0, 3), [spool(slot(0, 3), empty=True)]) == expected('empty')
     assert refusal(slot(4, 0), [spool(slot(4, 0), unit_kind=None)]) == expected('unnamable')
