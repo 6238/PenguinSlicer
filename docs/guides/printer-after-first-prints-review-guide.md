@@ -7,7 +7,9 @@ fifteen pull requests, the last four of them together. It says what a user can n
 to try each new thing, what the build believes of the H2S without having seen it, which
 choices were made where the design was silent, and what was left. Everything here was built
 and tested on one machine against the simulated printer; none of it has met the real H2S
-since the first evening's setup.
+since the first evening's setup. Every suite passed on the merged code on Sat 2026-12-05,
+the slice service's suite against the real Orca Slicer among them, which holds the sliced
+file's summary to the material and the nozzle Orca wrote.
 
 ## Contents
 
@@ -236,9 +238,6 @@ condition of done.
 
 - **The session at the H2S.** Only the owner can do it; its checklist is
   [the session at the H2S](session-at-the-h2s.md). Every believed row above waits for it.
-- **The real-Orca check of the summary's material and nozzle.** The slice service's suite
-  against the real Orca Slicer was not run for the three new fields of the sliced file's
-  summary; one sliced file written by the pinned Orca was read instead.
 - **The nozzle's material.** The design lists it among what the printer reports; nothing
   decides on it, so it is not yet read or shown.
 - **Profiles for a standard nozzle.** Outside this design; until then such a printer is
