@@ -765,5 +765,6 @@ anywhere fails it; an address is replaced; the output loads and plays in the sim
 ### T7.3 Documents
 
 `delivery/simulator/scenarios/README.md` ("Replacing an invented sequence with one from the
-log"), `delivery/README-details.md`, `CLAUDE.md` (the gotcha names the command and that the
-owner reads its output before it is committed), the `delivery/` row's targets.
+log"), `delivery/README-details.md`, `CLAUDE.md` (the gotcha names the command and that an
+agent who did not cut the scenario reads its output and the scenario before it is
+committed, the owner not a step), the `delivery/` row's targets.

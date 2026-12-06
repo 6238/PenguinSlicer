@@ -174,7 +174,7 @@ def stretch(tmp_path, *, with_start=True):
             gcode_state='FINISH', subtask_name=OLD, gcode_file=f'{OLD}.gcode.3mf',
             ams={'ams': [{'tray': [{'tag_uid': TAG, 'tray_uuid': TRAY, 'tray_type': 'PLA'},
                                    {'tag_uid': '0000000000000000', 'tray_type': 'PETG'}]}]},
-            net={'info': [{'ip': 671131840, 'mask': 16777215}]},
+            net={'info': [{'ip': 671131840, 'mask': 65535}]},
             upgrade_state={'sn': SERIAL, 'status': 'IDLE'},
             device={'nozzle': {'info': [{'sn': 'N/A', 'type': 'HH01'}]}},
             ipcam={'rtsp_url': 'rtsps://192.168.1.40/streaming/live/1'},
@@ -231,16 +231,15 @@ def test_the_serial_found_by_its_place_is_nowhere_and_each_unit_and_spool_gets_a
     assert trays[0]['tag_uid'] not in (TAG, '') and trays[0]['tray_uuid'] not in (TRAY, '')
     assert trays[1]['tag_uid'] == '0000000000000000'           # no tag: left as it was
     assert status['note'] == 'a {{brace}} and a dev {serial}'
-    # The owner reads what was replaced and what was left as it was.
+    # The reader sees what was replaced and what was left as it was.
     assert 'the printer\'s serial: 1 value at its places' in printed
     replaced = printed.split('replaced (')[1].split('left as it was')[0]
     for path in ('info.module[].sn', 'print.ams.ams[].tray[].tag_uid',
                  'print.ams.ams[].tray[].tray_uuid', 'print.subtask_name', 'print.note',
-                 'print.net.info[].ip', 'print.ipcam.rtsp_url', 'print.upgrade_state.sn'):
+                 'print.net.info[].ip', 'print.net.info[].mask', 'print.ipcam.rtsp_url',
+                 'print.upgrade_state.sn'):
         assert f'  {path}: ' in replaced
-    left = printed.split('left as it was')[1]
-    assert '  print.ams.ams[].tray[].tray_type: 2, 2 distinct\n    "PETG" x1\n    "PLA" x1\n' \
-        in left
+    left = printed.split('left as it was, to read')[1]
     assert '  info.module[].sw_ver: 2, 2 distinct\n' in left and '"01.02.00.00" x1' in left
 
 
@@ -345,7 +344,70 @@ def test_an_address_is_replaced(tmp_path):
     assert status['ipcam']['rtsp_url'] == 'rtsps://192.0.2.1/streaming/live/1'
     # The H2S is believed to give its own address as a number, low byte first.
     assert status['net']['info'][0]['ip'] == tool.ADDRESS_NUMBER == 0x010200C0
-    assert status['net']['info'][0]['mask'] == 16777215
+    assert status['net']['info'][0]['mask'] == tool.MASK_NUMBER == 0x00FFFFFF
+
+
+def test_dates_masks_hardware_addresses_e_mail_names_and_unknown_values_are_replaced(
+        tmp_path):
+    log = str(tmp_path / 'log')
+    video = '/media/usb0/timelapse/video_2026-11-27_19-02-33.mp4'
+    write_log(log, '2026/11/28/180000-0a1b2c3d.jsonl', [
+        entry(1, '2026-11-28T18:10:00.000Z', a_print(
+            device={'cam': {'timelapse_path': video}},
+            net={'info': [{'ip': 0, 'mask': 0, 'gw': 16885952, 'mac': 'A4:C1:38:9E:22:10'},
+                          {'mask': '255.255.240.0', 'note': 'a4-c1-38-9e-22-10'}]},
+            upgrade_state={'idx2': 1284503377}, care=[{'id': 'hr', 'info': '5A2B17'}],
+            note='mail pat.smith@school.example.org on 2026-11-27', dev_name="Pat's H2S",
+            user_id='3958121', wifi_signal='-60dBm')),
+        entry(2, '2026-11-28T18:10:01.000Z', a_print(device={'cam': {'timelapse_path': video}},
+                                                     upgrade_state={'idx2': 1284503377})),
+    ])
+    (code, printed, err), out = cut(tmp_path, log)
+    assert code == 0, err
+    text = read(out)
+    for real in ('2026-11-27', '19-02-33', '240', 'A4:C1', 'a4-c1', 'pat.smith', 'Pat',
+                 '1284503377', '5A2B17', '3958121', '16885952'):
+        assert real not in text and real not in printed, real
+    first, second = (m['message']['print'] for m in json.loads(text)['messages_before_start'])
+    # Each made-up value is well formed and the same for the same real one.
+    path = '/media/usb0/timelapse/video_2000-01-01_00-00-01.mp4'
+    assert first['device']['cam']['timelapse_path'] == second['device']['cam']['timelapse_path'] \
+        == path
+    assert first['note'] == 'mail someone@example.com on 2000-01-01'
+    net = first['net']['info']
+    assert (net[0]['ip'], net[0]['mask'], net[0]['gw']) == (tool.ADDRESS_NUMBER, 0,
+                                                            tool.ADDRESS_NUMBER)
+    assert net[0]['mac'] == '02:00:00:00:00:01' and net[1]['note'] == '02-00-00-00-00-01'
+    assert net[1]['mask'] == '255.255.255.0'
+    idx2 = first['upgrade_state']['idx2']
+    assert idx2 == second['upgrade_state']['idx2'] and len(str(idx2)) == 10
+    assert first['care'][0] == {'id': 'hr', 'info': '000001'}
+    assert (first['dev_name'], first['user_id']) == ('Printer', '0000001')
+    assert first['wifi_signal'] == '-60dBm'             # no date, address or name: left
+
+
+def test_values_left_are_listed_but_known_harmless_figures_and_small_numbers(tmp_path):
+    log = str(tmp_path / 'log')
+    write_log(log, '2026/11/28/180000-0a1b2c3d.jsonl', [
+        entry(seq, f'2026-11-28T18:10:{seq:02d}.000Z', a_print(
+            nozzle_temper=200.0 + seq, mc_percent=seq, stg_cur=seq % 3, big_fan1_speed='9',
+            home_flag=-1066969700 - seq, aux='2001004', queue=0, ver='', odd=1000 + seq))
+        for seq in range(1, 15)])
+    (code, printed, err), _ = cut(tmp_path, log)
+    assert code == 0, err
+    counted, listed = printed.split('left as it was, to read')
+    assert ('left as it was, not listed: 6 key paths of known harmless figures (HARMLESS), '
+            '1 whose every value is empty or a whole number from -1 to 255') in counted
+    for hidden in ('nozzle_temper', 'mc_percent', 'stg_cur', 'big_fan1_speed', 'queue', 'ver'):
+        assert f'print.{hidden}:' not in listed
+    assert '  print.aux: 14, 1 distinct\n    "2001004" x14\n' in listed
+    assert '  print.home_flag: 14, 14 distinct\n    numbers from -1066969714 to -1066969701\n' \
+        in listed
+    assert '  print.command: ' not in listed               # harmless: the kind of message
+    assert '  print.odd: 14, 14 distinct\n    numbers from 1001 to 1014\n' in listed
+    # Every pattern has its reason.
+    assert all(pattern and reason for pattern, reason in tool.HARMLESS)
+    assert all(reason for reason in tool.UNSURE_PATHS.values())
 
 
 def test_the_scenario_loads_and_plays_in_the_simulator(tmp_path, monkeypatch):

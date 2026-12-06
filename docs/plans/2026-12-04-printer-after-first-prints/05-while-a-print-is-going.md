@@ -25,8 +25,8 @@ lists as believed. Three rules hold for every task below:
    of the printer's report only the main state, for its own three rules, and at a start
    whether the chosen slot's tray names a material (T14.2).
 3. **Scenarios from the log replace invented ones** as soon as the log holds the case
-   (`make -C delivery scenario-from-log`); the owner reads the output before it is
-   committed.
+   (`make -C delivery scenario-from-log`); an agent who did not cut the scenario reads the
+   output and the scenario before it is committed, the owner not a step.
 
 ---
 

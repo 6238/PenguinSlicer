@@ -625,7 +625,7 @@ and each of those pull requests gets a security review of its diff beside the or
 | The log folder, which now holds serials and file names, is readable by other accounts of the machine | No mechanism. The front server's guide says, under "The log", who can read the folder on one machine and that where it is put is the owner's choice (T3.15) |
 | Printer messages from a connector with no token are kept | T3.4: `test_a_printer_message_without_a_token_is_dropped`; T3.7; T3.14 |
 | A printer message's own `time` field collides with the line's | It travels inside `message`; the report's time is `connector_time` (T3.10) |
-| What a message holds (serials, file names, perhaps an address) reaches the public repository | Only through `scenario-from-log`, which cleans and prints what it replaced and what it left; the owner reads it first (T7.2) |
+| What a message holds (serials, file names, perhaps an address) reaches the public repository | Only through `scenario-from-log`, which cleans and prints what it replaced and what it left; an agent who did not cut the scenario reads that and the scenario first, the owner not a step (T7.2) |
 | Turning them off does not stop them | T3.5, T3.7, T3.14; a connector that sends them anyway has them dropped by the relay (T3.4: `test_with_the_setting_off_a_printer_message_sent_anyway_is_dropped`) |
 
 ### Any address accepted

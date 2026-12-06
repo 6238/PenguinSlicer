@@ -1,7 +1,7 @@
 # Scenarios for the simulated printer
 
 Each file scripts one run of the simulated printer (`../printer.py`). Every sequence here
-is **invented**: only one real status document of the H2S was recorded when they were
+but `first_print_at_the_h2s` (below) is **invented**: only one real status document of the H2S was recorded when they were
 written (its fields are in `connector/tests/fixtures/h2s_status.json`,
 `running_as_reported_by_h2s`), and the rest follows the first hardware test's notes and what
 the printer library reads. Since the H2S's first real print of Sat 2026-12-05, the ordinary
@@ -10,6 +10,17 @@ stage, then `RUNNING` through stages of the preparation with the percent and min
 then the layers, then `FINISH` with no stage), and `left_over_finish.json` pairs `FINISH`
 with no stage, `-1`; their numbers are still invented
 ([what the H2S sends](../../../docs/orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05)).
+
+One scenario is cut from the log, every message seen: `first_print_at_the_h2s`, the first
+real print at the H2S on Sat 2026-12-05, sent from PenguinSlicer (1,187 messages over 22
+minutes, about 11 MB). Before the start, 17 messages of the print before it, `FINISH` with
+stage -1. After the start: the printer's echo of the start and of its own instructions, a
+moment of `PREPARE` with no stage, then `RUNNING` for about six and a half minutes through
+the preparing stages (29, 13, 4, 8, 14, then 1 and 3), the percent at 0 and the minutes left
+at 18 frozen until the last two, then the layers at stage 0, 74 of them over about fourteen
+minutes, then `FINISH` with stage -1 for the last minute. The light control's answers are in it too, one
+of them a refusal for a light this printer does not have. A test plays it to its end with
+no real wait.
 
 Each description says what in it was **seen** (and where: on the printer's screen, or in the
 hardware walk of Thu 2026-12-03) and what is **believed**, as the spec's table "What is not
@@ -92,8 +103,9 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
 
    It splits the messages at the connector's `start_sent` report, writes `source: from the
    log`, and replaces by their place in the message the serial by `{serial}`, the print's
-   name by `{subtask}` and `{file}` (another print's by `{other}`), unit and spool numbers
-   and print ids by made-up ones, and every address by `192.0.2.1`
+   name by `{subtask}` and `{file}` (another print's by `{other}`), unit and spool numbers,
+   print and account ids, names someone gave, network masks, hardware and e-mail addresses,
+   dates and values of unknown meaning by made-up ones, and every address by `192.0.2.1`
    ([its rules](../../README-details.md#supportable-from-the-server)). Left with the real
    print's name, the simulated printer would report a print of the real file, the
    connector would never see its own, and the delivery job would fail after five minutes
@@ -101,13 +113,27 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
    printer-h2s-session-walk). It needs no access code: the connector replaced the code in
    every message before it reached the log, and the command says which messages carry the
    connector's flag or mark.
-3. **Read what it printed before the file is committed:** every key path whose value it
-   replaced and every text value it left as it was. A value that names a person, a place or
-   a secret the tables do not know of is replaced by hand, and the table at the top of
-   `delivery/scripts/printer_messages.py` gains its key.
-4. Run `make -C delivery test-sim`, which checks that every scenario loads; then play the
-   scenario once by hand (`python -m simulator --scenario <name>`, then pair, run and send
-   as in [Try it on one machine](../../README-details.md#try-it-on-one-machine)) and see
-   the delivery job end `done`. Where the connector reads the real sequence differently from
-   the invented one, the delivery job's end says so; a test of the simulated printer's
-   suite written for the scenario then pins it.
+3. **Before the file is committed, an agent who did not cut it reads what the command
+   printed and the scenario itself**, and confirms three things:
+   - nothing identifies a person: no name, account or user id, e-mail address, cloud
+     account or project id, nor anything someone typed, such as a print's or a file's name;
+   - nothing says anything about the network: no address in any form (packed into a whole
+     number included), mask, gateway, name server, Wi-Fi name, hardware (MAC) address, host
+     name, or port particular to this network;
+   - nothing identifies one of the owner's machines: no serial of the printer or of any other
+     device, module or board, no other id of a device, no computer's name or system details,
+     and no path from a computer's file system.
+
+   The printer's model, its firmware versions and its ordinary status values are fine. The
+   reader also takes the real serial, addresses and file names from the log folder and
+   searches the scenario for each, writing none of them anywhere. The command lists every
+   value it left but known harmless figures (the table `HARMLESS` at the top of
+   `delivery/scripts/printer_messages.py`, a reason with each) and small whole numbers, so
+   that list is what to read. Where the reader is unsure whether a value identifies, it is
+   replaced: a table at the top of the script gains its key and the stretch is cut again,
+   never edited by hand. The owner is not a step.
+4. Run `make -C delivery test-sim`, which checks that every scenario loads; a scenario kept
+   for a print the simulated printer should play to its end gets a test that plays it, with
+   no real waits (`first_print_at_the_h2s` has one). Where the connector reads the real
+   sequence differently from the invented one, a test of the simulated printer's suite
+   written for the scenario pins it.
