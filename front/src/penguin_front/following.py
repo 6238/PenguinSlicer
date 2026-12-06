@@ -46,6 +46,7 @@ from . import sliced
 from .buckets import CHUNK_BYTES, BucketUnavailable, ConditionFailed, NotFound
 from .errors import error_report
 from .keeping import NO_USE, Keeping
+from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
 
@@ -137,9 +138,11 @@ class Subscription:
 
 class Follower:
     def __init__(self, *, clock, slice_client, bucket, log,
-                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES, keeping=None):
+                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES, keeping=None, newest=ALWAYS):
         #: The relay's word on a stored sliced file's prints, for its details (phase 5).
         self._keeping = keeping if keeping is not None else Keeping(None, None, log)
+        #: Asked before each new following whether this front server is still the newest.
+        self._newest = newest
         self._clock = clock
         self._slice = slice_client
         self._bucket = bucket
@@ -171,15 +174,14 @@ class Follower:
         they count from when the following hears that it is done. `description`, the plate's
         one-line description written at the submission, goes into the stored record; without
         one, the `submitted` record's is taken when the sliced file is stored. Gives whether
-        a following started now."""
+        a following started now: never once this front server has stopped being the newest
+        (`newest.Newest`), which it reads before each new following."""
+        if not self._note_followed(job, ended_at):
+            return False
+        if not self._newest.may_work("following"):
+            return False
         with self._lock:
-            existing = self._jobs.get(job)
-            if existing is not None and ended_at is not None:
-                # Followed already, started by a page's asking with no end time: the slice
-                # service's own end time (the collector's) is the one the record keeps, if it
-                # is not yet written.
-                existing.ended_at = ended_at
-            if existing is not None or self._halted.is_set():
+            if not self._note_followed_locked(job, ended_at):
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at,
                                  description=description)
@@ -190,6 +192,21 @@ class Follower:
         thread.start()
         self._count_changed()
         return True
+
+    def _note_followed(self, job, ended_at):
+        with self._lock:
+            return self._note_followed_locked(job, ended_at)
+
+    def _note_followed_locked(self, job, ended_at):
+        """Caller holds the lock. Whether a new following of `job` may start: not when it is
+        followed already, or no following starts any more."""
+        existing = self._jobs.get(job)
+        if existing is not None and ended_at is not None:
+            # Followed already, started by a page's asking with no end time: the slice
+            # service's own end time (the collector's) is the one the record keeps, if it is
+            # not yet written.
+            existing.ended_at = ended_at
+        return existing is None and not self._halted.is_set()
 
     def _count_changed(self):
         with self._count_lock:

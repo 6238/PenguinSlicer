@@ -26,6 +26,7 @@ from penguin_front.app import create_app
 from penguin_front.buckets import FolderBucket
 from penguin_front.gathering import CURSOR, CURSOR_KIND
 from penguin_front.log import Log
+from penguin_front.newest import NAME as NEWEST
 from penguin_front.records import FORMATS, read_record
 from penguin_front.settings import Settings
 from sliced_helpers import ENDED, at
@@ -34,7 +35,8 @@ KEPT = Path(__file__).resolve().parent / "previous_release" / "state"
 #: Each kind of record the front server writes, and the record of it kept.
 RECORDS = {"configuration": "config/dev-group.json",
            "sliced_file": "sliced/dev-user/3f9a1c2b.json",
-           "log_cursor": CURSOR}
+           "log_cursor": CURSOR,
+           "newest_front_server": NEWEST}
 JOB = "3f9a1c2b"
 
 
@@ -95,3 +97,9 @@ def test_the_kept_cursor_is_where_the_gathering_goes_on_from(app, standin):
     asked = [r.query for r in standin.requests if r.path == "/log"]
     assert asked[0] == "after=120"
     assert CURSOR_KIND in FORMATS
+
+
+def test_the_kept_newest_record_is_replaced_by_a_front_server_starting(app):
+    newest = app.extensions["penguin_front"]["newest"]
+    assert newest.claim()
+    assert newest.may_work("gathering") and not newest.stood_down

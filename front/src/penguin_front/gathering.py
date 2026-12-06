@@ -40,6 +40,7 @@ from collections import OrderedDict
 from . import sliced
 from .buckets import BadName, BucketUnavailable, ConditionFailed, NotFound
 from .every import Every
+from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object
 
@@ -68,8 +69,12 @@ class _NotTheLog(Exception):
 
 
 class Gatherer:
-    def __init__(self, *, clock, slice_client, bucket, follower, log, every_s=LOG_GATHER_S):
-        """`every_s`: the seconds between two gatherings (the setting PENGUIN_LOG_GATHER_S)."""
+    def __init__(self, *, clock, slice_client, bucket, follower, log, every_s=LOG_GATHER_S,
+                 newest=ALWAYS):
+        """`every_s`: the seconds between two gatherings (the setting PENGUIN_LOG_GATHER_S);
+        `newest`, asked before each gathering whether this front server is still the
+        newest."""
+        self._newest = newest
         self._slice = slice_client
         self._bucket = bucket
         self._follower = follower
@@ -110,6 +115,8 @@ class Gatherer:
         position refused because another front server moved it throws them away, since that
         one has them (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front
         service")."""
+        if not self._newest.may_work("gathering"):
+            return                  # a newer front server gathers
         with self._lock:
             if not self._read_cursor():
                 return

@@ -480,6 +480,36 @@ def test_a_sliced_file_gone_from_the_slice_service_ends_the_following(standin, f
                                        "slice_ended_at": sliced.utc(START)}
 
 
+def test_a_following_started_while_the_newest_record_is_read_is_not_started_twice(
+        standin, app, clock, log):
+    """The record of the newest front server is read outside the following's lock: a page's
+    asking that starts the same slice job's following meanwhile leaves the first one out."""
+    ctx = app.extensions["penguin_front"]
+    standin.add_job("j1", USER, "plate-1", "submission-j1", queued("j1"), file=FILE,
+                    summary=SUMMARY)
+
+    class Meanwhile:
+        def __init__(self):
+            self.inner = None
+
+        def may_work(self, _work):
+            if self.inner is None:
+                self.inner = "asking"
+                self.inner = follower.follow(USER, "j1", GROUP)
+            return True
+
+    follower = Follower(clock=clock, slice_client=ctx["slice"], bucket=ctx["state_bucket"],
+                        log=log, newest=Meanwhile())
+    try:
+        assert follower.follow(USER, "j1", GROUP, ended_at="2026-11-27T22:31:47Z") is False
+        assert follower._newest.inner is True and follower.followed() == {"j1"}
+        assert follower._jobs["j1"].ended_at == "2026-11-27T22:31:47Z"
+    finally:
+        follower.stop()
+        standin.close_streams("j1")
+        follower.join()
+
+
 class StoredMeanwhile(Watched):
     """The folder form, in which another front server (a deploy's old one or new one) writes
     the slice job's `stored` record at the `when`-th read of that record by this one: 1, just
@@ -581,6 +611,29 @@ def test_a_record_changing_under_every_lost_write_is_tried_again_after_a_wait(
     assert log.events("sliced_file_retry")[-1]["why"].startswith(
         f"it changed {following.LOST_WRITE_TRIES} times")
     assert refusals == [{"if_absent": True}] * following.LOST_WRITE_TRIES
+    clock.advance(1)
+    page.wait(lambda p: p.closed, "the following ending")
+    assert record_of(bucket, "j1")["state"] == "lost"
+
+
+def test_a_record_that_cannot_be_read_before_lost_is_written_is_tried_again(
+        standin, follower, bucket, clock, log):
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.jobs["j1"].file = None
+    real_get, reads = bucket.get, []
+
+    def failing_second(name):
+        if name == sliced.record_name(USER, "j1"):
+            reads.append(name)
+            if len(reads) == 2:             # the read before `lost`; the check was the first
+                raise BucketUnavailable("the state bucket refuses a read, by the test")
+        return real_get(name)
+
+    bucket.get = failing_second
+    standin.report("j1", done("j1", 2))
+    clock.next_wait()
+    assert log.events("sliced_file_retry")[-1]["step"] == "writing the record"
     clock.advance(1)
     page.wait(lambda p: p.closed, "the following ending")
     assert record_of(bucket, "j1")["state"] == "lost"

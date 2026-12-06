@@ -17,8 +17,9 @@ import threading
 import pytest
 
 import penguin_delivery_relay as real
+import relay_fake
 from front_fakes import BACKSTOP_S
-from front_helpers import Lines, environ, shut, sign_in
+from front_helpers import DEV_GROUP, Lines, environ, shut, sign_in
 from penguin_front import gathering, sliced
 from penguin_front.app import create_app
 from penguin_front.buckets import FolderBucket
@@ -29,6 +30,7 @@ from penguin_front.slice_client import SliceClient
 from sliced_helpers import FILE, GROUP, JOB, SUMMARY, USER
 from test_gathering import Followed, Kept
 from test_real_relay import Connector, paired, page, stored
+from test_slices import PARTS, PLATE
 
 VERSION = "20261127T221405Z-ab12cd3"
 
@@ -211,3 +213,86 @@ def test_a_delivery_jobs_permission_to_start_is_given_by_one_front_server_only(
     [name] = [entry.name for entry in bucket.list(f"printer/deliveries/{GROUP}/")]
     record = json.loads(bucket.get(name)[0])
     assert record["start_allowed_to"] == "shop-pc-4182-2"
+
+
+def started(app):
+    """The front server's start, as far as the buckets go: its record of the newest written."""
+    ctx = app.extensions["penguin_front"]
+    assert ctx["newest"].claim()
+    return ctx
+
+
+def test_only_the_newest_front_server_does_background_work(tmp_path, clock, standin, bucket):
+    """The old front server, not yet told to stop, finds the new one's record at its next
+    round, stands down at once (no gathering, no sweep, no collecting, no new following, the
+    relay told) and goes on answering requests; the new one works."""
+    old = app_on(tmp_path, clock, standin, bucket, "old", relay_package=relay_fake)
+    new = app_on(tmp_path, clock, standin, bucket, "new", relay_package=relay_fake)
+    try:
+        octx = started(old)
+        assert octx["newest"].may_work("gathering")
+        clock.advance(1)
+        nctx = started(new)
+        asked = len(standin.requests)
+        octx["collector"].run()                     # its next round: ends at once
+        assert octx["newest"].stood_down
+        assert not octx["collector"].collected.is_set()
+        [line] = octx["log"].events("front_server_stood_down")
+        assert (line["newer_boot"], line["work"]) == (nctx["newest"].boot, "collecting")
+        assert octx["relay"].stood_down and not nctx["relay"].stood_down
+        assert octx["sweeper"].sweep() is None
+        octx["gatherer"].gather_once()
+        standin.add_job("j9", USER, "plate-9", "submission-j9", queued("j9"))
+        assert octx["follower"].follow(USER, "j9", GROUP) is False
+        assert len(standin.requests) == asked                # it asked the slice service nothing
+        page_at_old = old.test_client()
+        sign_in(page_at_old)
+        assert page_at_old.get("/api/configuration", headers=DEV_GROUP).status_code == 200
+        assert nctx["newest"].may_work("gathering")
+        assert nctx["sweeper"].sweep() is not None
+        assert nctx["follower"].follow(USER, "j9", GROUP) is True
+    finally:
+        shut(old, standin)
+        shut(new, standin)
+
+
+def test_a_slice_job_submitted_through_the_old_one_is_followed_by_the_new_one_when_asked(
+        tmp_path, clock, standin, bucket):
+    """Spec review S13: the new front server collected before the slice job existed; the
+    page submitted it through the old one, which follows nothing more. Its progress stream
+    there closes at once, the page asks again and reaches the new one, which follows the
+    slice job from that asking and stores its sliced file."""
+    old = app_on(tmp_path, clock, standin, bucket, "old")
+    new = app_on(tmp_path, clock, standin, bucket, "new")
+    try:
+        octx = started(old)
+        clock.advance(1)
+        nctx = started(new)
+        nctx["collector"].run()
+        assert nctx["collector"].collected.is_set()
+        page_at_old = old.test_client()
+        sign_in(page_at_old)
+        for body in PARTS.values():
+            assert page_at_old.post("/api/parts?units=mm", data=body,
+                                    headers=DEV_GROUP).status_code == 201
+        submitted = page_at_old.post("/api/slices", data=json.dumps(PLATE).encode(),
+                                     content_type="application/json", headers=DEV_GROUP)
+        assert submitted.status_code == 202, submitted.get_json()
+        job = submitted.get_json()["slice"]["id"]
+        assert job not in octx["follower"].followed()        # it stood down at its read
+        assert octx["newest"].stood_down
+        page_at_new = new.test_client()
+        sign_in(page_at_new)
+        asked = page_at_new.get(f"/api/slices/{job}", headers=DEV_GROUP)
+        assert asked.status_code == 200
+        assert job in nctx["follower"].followed()
+        standin.changes.wait_for(lambda: standin.open_streams(job) == 1, "the new one's stream")
+        standin.jobs[job].file, standin.jobs[job].summary = FILE, SUMMARY
+        standin.report(job, done(job, 2))
+        nctx["follower"].join()
+    finally:
+        shut(old, standin)
+        shut(new, standin)
+    record, _ = read_record(bucket, sliced.record_name(USER, job), sliced.KIND, Lines())
+    assert record["state"] == "stored" and record["group"] == GROUP
+    assert bucket.get(sliced.file_name(USER, job))[0] == FILE

@@ -332,3 +332,18 @@ def test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep
         assert len(standin.requests) == asked
         assert ctx["collector"]._stopping.is_set()
         let_go.set()
+
+
+def test_the_start_writes_the_newest_record_before_any_background_work(
+        tmp_path, clock, monkeypatch, standin):
+    """README-details.md, "Two front servers at once": written at the start, so that a front
+    server still alive from before stands down at its next round."""
+    with running_server(tmp_path, clock, monkeypatch,
+                        PENGUIN_SLICE_URL=standin.url) as (_port, app, stop, lines):
+        ctx = app.extensions["penguin_front"]
+        ctx["gatherer"].loop.wait_for_runs(1)
+        record = json.loads(ctx["state_bucket"].get("front-servers/newest.json")[0])
+        assert record["boot"] == ctx["newest"].boot and record["version"] == VERSION
+        events = [line["event"] for line in lines()]
+        assert events.index("front_server_newest") < events.index("slice_log_resumed")
+        stop()
