@@ -112,7 +112,10 @@ flowchart TB
     dm --> pr["printer"]
 ```
 
-One address serves everything: `https://penguinslicer.popcornpenguins.com/`. The wizard's
+One address serves everything: `https://penguinslicer.popcornpenguins.com/`, the one hosted
+environment (the Railway project's `production`; there is no staging environment, and a
+release goes straight to it, as [the hosting design](specs/2026-12-05-phase-3-hosting-design.md)
+says). The wizard's
 pages, the address a connector is given for the relay and the redirect address of the
 Onshape app are all on it. The domain's DNS is at Cloudflare, whose proxy hides the
 host's address and turns away floods of requests; it holds no logic of PenguinSlicer's.
@@ -135,12 +138,15 @@ nothing but the front server; the front server is everything behind that address
 **The buckets are at Cloudflare R2.** The design needs three things of its object store,
 and R2 has them: a credential that only reads one bucket, deleting files after a set
 number of days, and writing a file only if it has not changed. R2 is storage only, so
-Cloudflare still runs no logic. The front server holds the one credential that writes to
-the buckets; beyond it, only the owner can, through Cloudflare's own console.
+Cloudflare still runs no logic. The front server holds the one credential of PenguinSlicer's
+that writes to the buckets; beyond it, the owner can, through Cloudflare's own console, and
+so can the agents' Cloudflare token, which can change any bucket of the account
+([Security](#security)).
 
-**Size.** The slice container is allowed 8 GB, the most one container gets on Railway's
-Hobby plan. Both containers stay running: nothing is started on demand, so a slice never
-waits for a container to start.
+**Size.** A container in the Railway project has 8 GB of memory and 8 processors, seen on
+Sat 2026-12-05 (Railway's plan table says more; 8 GB is what was seen). Both containers
+stay running: nothing is started on demand, so a slice never waits for a container to
+start.
 
 **Leaving Railway.** The design needs two things of its host besides running containers:
 a private network between the two, and a view of recent log lines. On AWS that is one EC2
@@ -561,10 +567,11 @@ Beyond what the two tables show, a crash of either container loses a slice whose
 file the front server had not yet stored, which runs again, and log lines from the log
 bucket, which stay only in Railway's log view: up to the last minute of every component's
 at a crash of the front server, and up to the last 5 seconds of the slice service's at a
-crash of the slice container. A deploy of either container loses no log line: a stopping
+crash of the slice container. A deploy of the front server loses no log line: a stopping
 front server writes what it has gathered, and its replacement gathers the slice service's
-lines from where the last one stopped; a stopping slice service waits until its lines are
-gathered ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)).
+lines from where the last one stopped. At a deploy of the slice container the old process's
+last lines, that it is stopping and has stopped, stay in Railway's log view
+([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)).
 
 ### What makes a deploy cheap
 
@@ -573,12 +580,21 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
 - **Only the container that changed is deployed.** Each of the two is built from its own
   folders of the repository, so a change to the wizard does not restart the slice
   container, nor the reverse.
-- **A container asked to stop finishes what it is doing.** The slice container finishes
-  the slice it is running and waits for the front server to fetch the sliced file. The
-  front server finishes the uploads and downloads in progress, and closes its progress
-  streams and answers its held syncs, so that pages and connectors reconnect to its
-  replacement. Each
-  has the time Railway allows a stopping container. A slice still waiting when the slice
+- **The new container starts before the old one stops.** Railway starts the new container
+  while the old one serves, moves the service's name and traffic to it once it answers its
+  health check, and only then tells the old one to stop, killing it at the end of the
+  service's draining time (seen Sat 2026-12-05). A new container that cannot start never
+  takes over. So for the draining time two containers of one service are alive
+  ([the hosting design](specs/2026-12-05-phase-3-hosting-design.md#what-a-deploy-does)).
+- **The front server asked to stop finishes what it is doing.** It finishes the uploads and
+  downloads in progress, and closes its progress streams and answers its held syncs, so
+  that pages and connectors reconnect to its replacement, within its own bound of 30
+  seconds and a draining time of 45. Only the newest front server does background work, so
+  the old one and the new one never both follow, gather or sweep.
+- **The slice container asked to stop is given 30 seconds.** Nothing reaches the old slice
+  service process once the name has moved, so it waits for nothing: a slice it is running
+  is ended at its own bound of 20 seconds and runs again in the new container, submitted by
+  its page. A slice still waiting when the slice
   container stops is ended early, with the reason that the slice service was asked to
   stop, and is submitted again by its page. A plate submitted while the slice service
   stops is answered with the slice service's own answer, never "busy". The front server
@@ -599,45 +615,35 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
 
 ### The slice service's lines at a deploy
 
-A deploy of the slice container loses none of the slice service's lines from the log
-bucket, and a crash of it loses at most the last 5 seconds of them. Those are the lines
-support reads to learn what happened around a deploy: the transitions of the last slice
-jobs, the slice service's lines saying it is stopping and has stopped, and any refusal.
+Every line the slice service's new process writes reaches the log bucket, and a crash of the
+slice container loses at most the last 5 seconds of its lines. The old process's last lines
+at a deploy (that it is stopping, that it stopped, and a slice it ended at its bound) are
+gathered only while the front server still holds a connection to it, and otherwise stay in
+Railway's log view, which keeps seven days.
 
 - **The front server gathers every 5 seconds.** It asks the slice service for its new lines
   when it starts and then every 5 seconds, over the private network: 17,280 requests a day,
   each answer a few hundred bytes when nothing is new. It asks again at once when an answer
   says more lines remain, or says the slice service is stopping and carries lines.
-- **The slice service waits, at a stop, until its lines are gathered.** Asked to stop, it
-  finishes the slice it is running and waits until the front server has collected every
-  sliced file; then it writes its last line and goes on answering until the
-  front server has asked for its lines past the last one it wrote, which tells it they
-  were received. Meanwhile it answers every request as while stopping: a new plate with
-  the stopping answer, which the page submits again by itself, everything else as usual,
-  so a user sees nothing of the wait. It waits at most 10 seconds, the gathering's 5
-  seconds and a margin of 5 for one late gathering; past that it says so on its standard
-  error and exits. With the front server asking again at once, the wait adds at most about
-  5 seconds to each deploy of the slice container, inside the time Railway allows a
-  stopping container, which phase 3 measures
-  ([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
+- **Hosted, the slice service waits for nothing at a stop.** Railway moves the slice
+  service's name to the new process before the old one is told to stop, so nothing can count
+  on reaching the old one. Asked to stop, it refuses new plates with its stopping answer,
+  ends a running slice at its own bound of 20 seconds, writes its last lines and exits,
+  inside the service's draining time of 30 seconds. On one machine, with no bound set, it
+  finishes the slice it is running, waits until the front server has collected every sliced
+  file, and goes on answering until the front server has received its last line, for at most
+  10 seconds
+  ([the slice service's HTTP interface](../contracts/slice-http-interface.md#gathered-before-it-exits)).
 - **At a crash** of the slice container, the lines written since the last gathering, at
   most 5 seconds of them, stay only in Railway's log view, for seven days. A crash of the
   front server loses up to a minute of every component's lines, since it writes its file
   to the log bucket once a minute.
 
-A new slice service process numbers its lines afresh, and the front server starts from the
-first of them. How the slice service knows its lines were received, and what it answers
-while it waits, is in
-[the slice service's HTTP interface](../contracts/slice-http-interface.md#gathered-before-it-exits).
-The receipt needs the front server to reach the stopping slice service process, as
-collecting its sliced files already does: the design takes it that Railway stops the old
-container before the new one takes its private address. If phase 3 finds that Railway starts the new container first
-and moves the private address to it, the old process waits its full 10 seconds and its last
-lines reach only Railway's log view; phase 3 learns which Railway does
-([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
-Tests on the hosted service, in phase 3, show that a deploy updating both the front server
-and the slice service loses no log line in practice
-([the plan](plans/penguin-slicer-plan.md#phase-3-the-same-hosted)).
+A new slice service process numbers its lines afresh and marks them as its own; the front
+server follows one process at a time by that mark and starts from the first line of a
+process it has not met. The deploy check shows, after each deploy, that the new processes'
+lines reach the log bucket: it looks there for a line of the slice service at the commit it
+should be running.
 
 ### Old and new versions together
 
@@ -696,8 +702,12 @@ delivery's suite and through the front server, and a joined test against the rea
 server is not built
 ([the design of Thu 2026-12-03](specs/2026-12-03-printer-after-first-prints-design.md),
 "Old and new together"). After each deploy, a
-short scripted check runs against the hosted service; when it fails it tells the owner,
-who puts the previous version back by hand. Something outside the host that watches the
+short scripted check runs against the hosted service, the deploy check of
+[the hosting guide](guides/hosting.md); when it fails, the failure is worked from the
+records (the check's report, the log bucket, Railway's log view): where a fake and the real
+service differ, the fake is corrected with a test made from the evidence and the code then
+fixed, and the previous version is put back by hand first when users are harmed. There is
+no staging environment: the suites, kept true this way, are what stands before production. Something outside the host that watches the
 service comes later, once users rely on it.
 
 ## Security
@@ -710,10 +720,11 @@ time, the log shows who slices, and that is accepted. The part store is bounded 
 limit on the disk it may take in all, and the front server limits how fast one user may
 upload parts, so one user cannot fill the slice container's disk. Limits on the rate of
 requests are counted for the signed-in user or the connector. The one request that has neither, a connector without a
-token offering its pairing code, is counted for the address Cloudflare reports it came
-from (as built on one machine, the connection's own address; reading Cloudflare's is the
-front server's work in phase 3), as well as for the whole relay, so one stranger cannot use up the offers of
-everyone.
+token offering its pairing code, is counted for the address Railway's edge reports it came
+from (on one machine, the connection's own address), as well as for the whole relay, so one
+stranger cannot use up the offers of everyone. Cloudflare's header is never read: Railway
+serves the hosted address to anyone who goes around Cloudflare, and on that path the header
+can be forged, so no limit lives in Cloudflare alone.
 
 **Users' models.** Outside the browser, a part exists only in the slice container, for
 two hours after its last use. A sliced file is in the state bucket at Cloudflare R2 until two
@@ -751,8 +762,10 @@ the same sign-in as anyone else.
   configuration included, does once read: a paired-printer record holds a hash of the code only until
   its connector has its token (see [How a group and a connector are paired](../delivery/README.md#how-a-group-and-a-connector-are-paired)). The two keys in the list of secrets
   below could forge a sign-in or a connector's token, which is why they are secrets. Someone who
-  could write to the state bucket could plant a record of a delivery job, which is why
-  only the front server's credential and the owner can write to it.
+  could write to the state bucket could plant a record of a delivery job. Those who can
+  write to it are the front server's credential, the owner, the agents' Cloudflare token
+  (which can change any bucket of the account, by the owner's grant of Sat 2026-12-05) and,
+  through the front service's variables, every member of the Railway project.
 - **The connector opens no port.** It only calls out to the relay, so nothing on the
   internet can call the connector's computer.
 
@@ -771,7 +784,9 @@ needs them.
 5. The credential that only reads the log bucket.
 6. The owner's own sign-in to Cloudflare, which reaches both buckets.
 
-The first four are environment variables of the front server, set in Railway. The fifth
+They are the one hosted environment's; the Onshape app also serves the development copy.
+The first four are environment variables of the front server, set in Railway, where every
+member of the Railway project can read them. The fifth
 is kept with the owner's other secrets and reaches a coding agent as environment
 variables. The sixth is the owner's alone. None is in the repository, a bucket, a log line or a page.
 
@@ -802,37 +817,20 @@ In an emergency, when a key has leaked, it is replaced and is not kept as the pr
 key. Every user
 then signs in again, or every printer is paired again. That cost is accepted.
 
-The steps are written down in the repository as a procedure, and a test covers each
+The steps are written down in [the hosting guide](guides/hosting.md#replacing-a-secret), and a test covers each
 replacement: a cookie and a token made with the previous key are accepted and renewed.
 
 ## To confirm before building on it
 
 Each of these is believed and not yet checked.
 
-- **What Railway does at a deploy.** Whether it deploys one of two services without the
-  other when only that one's folders changed, whether it starts the new container before
-  stopping the old one, how long it lets a stopping container finish, and how long a
-  replacement takes to start. Until tried, the design assumes the worst case, a plain
-  stop and start, which [What a restart does](#what-a-restart-does) covers. A stopping
-  slice service and its replacement's start must together stay under the 300 seconds
-  for which a page submits again.
-- **Orca on Railway's machines, up to the memory ceiling.** Every measurement of memory
-  and time so far is from aarch64 Linux and from plates under 2,600 MB. Plates of rising
-  weight up to the starting ceiling of 6,000 MB are sliced on the slice container, each measured
-  for memory and time, before users rely on it. The memory ceiling, the time limit and
-  the estimates are set from those runs. The same runs show how many processors the
-  slice container has and what Orca makes of them.
-- **Railway's limit on a request body.** Its documents state none. A 7.5 MB part going
-  up and a sliced file of up to 50 MB coming down should pass; real transfers settle it.
-- **Railway's 8 GB for one container on its Hobby plan, and x86_64 machines.** Both are
-  inferred from Railway's pages and staff posts, not stated outright.
+- **Orca on Railway's machines, up to the memory ceiling.** Eleven plates were sliced in the
+  slice container at Railway, peaking between 317 and 2,562 MB; no plate between 2,600 and
+  6,000 MB has been sliced anywhere, so the ceiling stays a starting figure until heavier
+  plates are measured there.
 - **Onshape's allowance.** Which allowance the owner's account has; whether the
   development Onshape app and the hosted one draw on the same allowance, as two apps of
   one account; and whether renewing a token counts as a call, which matters from phase 4.
-- **Progress streams through Cloudflare and Railway.** Neither promises to pass
-  server-sent events on without holding them back. If one does hold them, the page asks
-  for the latest progress report every second or two instead, with the same request a
-  returning page uses.
 - **What Onshape tells a panel,** in phase 4. Onshape is known to give the panel the
   document and the element. Whether it also gives the user and the company is not known.
   Without the company, finding the group of the document open costs a call to Onshape
@@ -848,8 +846,9 @@ Each of these is believed and not yet checked.
   make a new secret for an app. Whether the old secret stops working at that moment,
   which would fail sign-ins until the front server has the new one, and whether, from
   phase 4, tokens issued under the old secret can still be renewed, were not checked.
-- **A connector through Cloudflare.** Whether Cloudflare's protection against automated
-  clients ever challenges a connector's requests was not checked.
+- **A connector through Cloudflare.** A script that names itself was never challenged in
+  five minutes of requests, and one sending Python's default user agent was refused; whether
+  the zone's Bot Fight Mode is on cannot be read with the agents' token.
 - **The cookie's size.** A browser cookie holds about 4 kB, and it must carry the user's
   identity, groups and both Onshape tokens, encrypted. The front server keeps a user's
   groups, in Onshape's order, for as long as the cookie stays under 3,800 bytes and drops
