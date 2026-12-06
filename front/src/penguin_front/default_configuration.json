@@ -8,36 +8,36 @@
       "colour": "#3a7bd5",
       "profiles": [
         {
-          "name": "Standard",
-          "purpose": "everyday parts",
-          "printer": "Bambu Lab H2S 0.6 nozzle",
-          "filament": "Generic PETG @BBL H2S",
-          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
-          "overrides": {"enable_support": "1"}
-        },
-        {
           "name": "Structural",
-          "purpose": "strong brackets and plates",
+          "purpose": "bearing blocks, brackets and other parts that carry load",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
           "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
-          "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "40%"}
+          "overrides": {"enable_support": "1", "wall_loops": "6", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}
         },
         {
-          "name": "Draft",
-          "purpose": "fit checks and test prints",
-          "printer": "Bambu Lab H2S 0.6 nozzle",
-          "filament": "Generic PETG @BBL H2S",
-          "process": "0.30mm Standard @BBL H2S 0.6 nozzle",
-          "overrides": {"enable_support": "1"}
-        },
-        {
-          "name": "Fine",
-          "purpose": "small or detailed parts",
+          "name": "Pulley",
+          "purpose": "pulleys, gears and sprockets, where the teeth must be true",
           "printer": "Bambu Lab H2S 0.6 nozzle",
           "filament": "Generic PETG @BBL H2S",
           "process": "0.18mm Balanced Quality @BBL H2S 0.6 nozzle",
-          "overrides": {"enable_support": "1"}
+          "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "wall_sequence": "inner-outer-inner wall", "precise_outer_wall": "0", "outer_wall_speed": "60", "support_object_xy_distance": "0.5"}
+        },
+        {
+          "name": "Mount",
+          "purpose": "camera and electronics mounts, stiff, with room for inserts",
+          "printer": "Bambu Lab H2S 0.6 nozzle",
+          "filament": "Generic PETG @BBL H2S",
+          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1", "wall_loops": "4", "sparse_infill_density": "30%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}
+        },
+        {
+          "name": "Draft",
+          "purpose": "a quick check of shape and fit, with the least filament",
+          "printer": "Bambu Lab H2S 0.6 nozzle",
+          "filament": "Generic PETG @BBL H2S",
+          "process": "0.30mm Standard @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1", "sparse_infill_density": "10%", "sparse_infill_pattern": "lightning", "bottom_shell_layers": "2", "support_threshold_angle": "25", "support_interface_bottom_layers": "0"}
         }
       ]
     },

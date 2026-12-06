@@ -209,7 +209,7 @@ def test_the_reload_glyph_reads_the_configuration_again_and_says_which_choice_we
     a.page.wait_for_selector("#notices .notice.warn")
     assert len([p for p in front_server.requests if p == "/api/configuration"]) == asked + 1
     assert a.page.locator("#notices .n-what").inner_text() == "Black PETG is no longer in the configuration."
-    assert a.page.locator("#notices .n-todo").inner_text() == "The plate now uses PETG · Standard."
+    assert a.page.locator("#notices .n-todo").inner_text() == "The plate now uses PETG · Structural."
     assert a.page.locator("#config-name").inner_text() == "PenguinSlicer default"
-    assert a.page.locator("#wiz-summary .sum-text").inner_text() == "PETG · Standard"
+    assert a.page.locator("#wiz-summary .sum-text").inner_text() == "PETG · Structural"
     assert a.problems == []

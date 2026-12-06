@@ -14,7 +14,7 @@ const HAND = example('configuration-hand-written.json');
 const TABLE = example('settings-table.json');
 
 test('a new plate starts with the first filament and its first profile', () => {
-  assert.deepEqual(firstChoice(DEFAULT), { filament: 'PETG', profile: 'Standard' });
+  assert.deepEqual(firstChoice(DEFAULT), { filament: 'PETG', profile: 'Structural' });
   assert.deepEqual(firstChoice(HAND), { filament: 'Black PETG', profile: 'Structural' });
 });
 
@@ -24,13 +24,13 @@ test('a choice whose names are still in the configuration is kept, compared exac
 });
 
 test('no choice yet is the first filament and its first profile, and nothing is gone', () => {
-  assert.deepEqual(settleChoice(DEFAULT, null), { filament: 'PETG', profile: 'Standard', gone: null });
-  assert.deepEqual(settleChoice(DEFAULT, { filament: null, profile: null }), { filament: 'PETG', profile: 'Standard', gone: null });
+  assert.deepEqual(settleChoice(DEFAULT, null), { filament: 'PETG', profile: 'Structural', gone: null });
+  assert.deepEqual(settleChoice(DEFAULT, { filament: null, profile: null }), { filament: 'PETG', profile: 'Structural', gone: null });
 });
 
 test('a filament gone from the configuration gives the first filament and its first profile, and says which', () => {
   assert.deepEqual(settleChoice(DEFAULT, { filament: 'PETG-CF', profile: 'Stiff bracket' }),
-    { filament: 'PETG', profile: 'Standard', gone: { filament: 'PETG-CF' } });
+    { filament: 'PETG', profile: 'Structural', gone: { filament: 'PETG-CF' } });
   // compared exactly: case counts
   assert.deepEqual(settleChoice(DEFAULT, { filament: 'petg', profile: 'Standard' }).gone, { filament: 'petg' });
 });

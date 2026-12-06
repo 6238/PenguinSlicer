@@ -101,11 +101,12 @@ test('the overrides are the profile\'s own, with the user\'s changes on top', ()
   assert.deepEqual(configuration.overrides, { sparse_infill_density: '20%', wall_loops: '5', layer_height: '0.16' });
 });
 
-test('a profile with no overrides and no change sends empty overrides; the built-in default\'s sends its supports on', () => {
-  const plate = { ...EXAMPLE_PLATE, settings: { filament: 'PETG', profile: 'Standard', changes: {} } };
+test('a profile with no overrides and no change sends empty overrides; the built-in default\'s sends its own', () => {
+  const plate = { ...EXAMPLE_PLATE, settings: { filament: 'PETG', profile: 'Structural', changes: {} } };
   const builtIn = example('configuration-default.json');
   const sent = plateConfiguration({ plate, configuration: builtIn, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
-  assert.deepEqual(sent.configuration.overrides, { enable_support: '1' });
+  assert.deepEqual(sent.configuration.overrides, builtIn.filaments[0].profiles[0].overrides);
+  assert.equal(sent.configuration.overrides.enable_support, '1');
   delete builtIn.filaments[0].profiles[0].overrides;
   const { configuration } = plateConfiguration({ plate, configuration: builtIn, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT });
   assert.deepEqual(configuration.overrides, {});
@@ -179,8 +180,11 @@ test('there are twenty-one shared plates', () => {
 for (const name of SHARED) {
   test(`the page gives back the instances of the shared plate ${name}`, () => {
     const plate = JSON.parse(readFileSync(join(PLACEMENT, name), 'utf8')).plate_configuration;
-    const stored = { ...storedFrom(plate), settings: { filament: 'PETG', profile: 'Standard', changes: plate.overrides } };
-    const { configuration } = plateConfiguration({ plate: stored, configuration: example('configuration-default.json'), plateId: plate.plate_id, submissionId: plate.submission_id, now: AT });
+    // A profile of the default set's three Orca profiles with no overrides of its own, so that
+    // the plate's overrides are sent as they are.
+    const stored = { ...storedFrom(plate), settings: { filament: 'PLA', profile: 'Standard', changes: plate.overrides } };
+    const plain = configurationWith({ printer: 'Bambu Lab H2S 0.6 nozzle', filament: 'Generic PETG @BBL H2S', process: '0.24mm Balanced Quality @BBL H2S 0.6 nozzle' });
+    const { configuration } = plateConfiguration({ plate: stored, configuration: plain, plateId: plate.plate_id, submissionId: plate.submission_id, now: AT });
     assert.equal(configuration.instances.length, plate.instances.length);
     configuration.instances.forEach((mine, n) => {
       const theirs = plate.instances[n];

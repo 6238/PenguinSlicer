@@ -53,7 +53,7 @@ function browser() {
 // As in the page, the modules are made before the opening sets the store, the stored step with it,
 // and the stored plate's parts and instances are taken up after the rest of the opening, which
 // `opening` stands for (in the page, the stored plate's changes read from the browser's storage).
-async function openPage(b = browser(), { profile = 'Standard', opening = null } = {}) {
+async function openPage(b = browser(), { profile = 'Structural', opening = null } = {}) {
   const store = createStore();
   const api = createApi({ transport: b.server.transport, clock: b.clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const report = () => Promise.resolve(true);
@@ -136,13 +136,13 @@ test('supports are on by the user\'s change, else the profile\'s own override, e
   }
   const configuration = supportsOff(example('configuration-default.json'));
   configuration.filaments[0].profiles[1].overrides.enable_support = '1';
-  const state = { configuration, settingsTable: TABLE, plate: { filament: 'PETG', profile: 'Standard' } };
+  const state = { configuration, settingsTable: TABLE, plate: { filament: 'PETG', profile: 'Structural' } };
   assert.equal(supportsFor(state), false);
   assert.equal(supportsFor(state, { enable_support: '1' }), true);
   // only '1' is on, as the slice service and the worker's check read it
   for (const other of ['', 'true', '2', 1]) assert.equal(supportsFor(state, { enable_support: other }), false);
-  assert.equal(supportsFor({ ...state, plate: { filament: 'PETG', profile: 'Structural' } }), true);
-  assert.equal(supportsFor({ ...state, plate: { filament: 'PETG', profile: 'Structural' } }, { enable_support: '0' }), false);
+  assert.equal(supportsFor({ ...state, plate: { filament: 'PETG', profile: 'Pulley' } }), true);
+  assert.equal(supportsFor({ ...state, plate: { filament: 'PETG', profile: 'Pulley' } }, { enable_support: '0' }), false);
   const table = structuredClone(TABLE);
   table.process_values['0.24mm Balanced Quality @BBL H2S 0.6 nozzle'].enable_support = '1';
   assert.equal(supportsFor({ ...state, settingsTable: table }), true);
@@ -233,7 +233,7 @@ test('with the server unreachable past 300 s of retrying, the Layout step works 
   const page = await openPage();
   await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
   page.parts.setQuantity(page.parts.rows()[0].key, 2);
-  const settings = { filament: 'PETG', profile: 'Standard', changes: { wall_loops: '4' } };
+  const settings = { filament: 'PETG', profile: 'Structural', changes: { wall_loops: '4' } };
   await page.storage.update({ settings });
   await enterLayout(page);
   // from here no request is answered: a second part's upload retries until the page gives up

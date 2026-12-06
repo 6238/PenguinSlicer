@@ -79,8 +79,8 @@ test('picking a filament picks its first profile and clears every change', async
 
 test('picking another profile clears every change; picking the same one keeps them', async () => {
   const page = await openPage();
-  page.settings.setQuick('walls', '6');
-  page.settings.chooseProfile('Standard');
+  page.settings.setQuick('walls', '3');
+  page.settings.chooseProfile('Structural');
   assert.equal(page.settings.changes().length, 1);
   page.settings.chooseProfile('Draft');
   assert.equal(page.store.get().plate.profile, 'Draft');
@@ -99,7 +99,7 @@ test('a profile the configuration read again no longer has clears the changes, w
 test('the caution counts the changes, singular and plural, and says nothing without one', async () => {
   const page = await openPage();
   assert.equal(page.settings.caution(), null);
-  page.settings.setQuick('walls', '6');
+  page.settings.setQuick('walls', '3');
   assert.equal(page.settings.caution(), 'Changing the filament or the profile clears your change.');
   page.settings.setQuick('brim', 'no_brim');
   assert.equal(page.settings.caution(), 'Changing the filament or the profile clears your 2 changes.');
@@ -111,10 +111,10 @@ test('the caution counts the changes, singular and plural, and says nothing with
 
 test('the profile\'s value is the configuration profile\'s override when it has one, and otherwise the process value', async () => {
   const page = await openPage(undefined, { profile: 'Structural' });
-  assert.equal(page.settings.profileValue('wall_loops'), '4');
+  assert.equal(page.settings.profileValue('wall_loops'), '6');
   assert.equal(page.settings.profileValue('sparse_infill_density'), '40%');
   assert.equal(page.settings.profileValue('layer_height'), '0.24');
-  const values = profileValues(TABLE, DEFAULT.filaments[0].profiles[2]);
+  const values = profileValues(TABLE, DEFAULT.filaments[0].profiles.find((p) => p.name === 'Draft'));
   assert.equal(values.layer_height, '0.3');
   assert.equal(values.outer_wall_speed, '500');
 });
@@ -137,7 +137,7 @@ test('a menu shows the profile\'s value with no change, and the user\'s change o
   const page = await openPage(undefined, { profile: 'Structural' });
   const chosen = () => Object.fromEntries(page.settings.quick().map((q) => [q.id, q.chosen]));
   // every profile of the built-in default turns supports on, so Supports starts at On
-  assert.deepEqual(chosen(), { infill: '40%', walls: '4', supports: '1', brim: 'auto_brim' });
+  assert.deepEqual(chosen(), { infill: '40%', walls: '6', supports: '1', brim: 'auto_brim' });
   page.settings.setQuick('infill', '50%');
   assert.equal(chosen().infill, '50%');
   assert.deepEqual(page.settings.changes(), [{ name: 'sparse_infill_density', value: '50%' }]);
@@ -162,8 +162,8 @@ test('a quick change\'s tooltip names its setting in advanced settings, never "a
 
 test('choosing the profile\'s own value on a menu removes the change', async () => {
   const page = await openPage(undefined, { profile: 'Structural' });
-  page.settings.setQuick('walls', '6');
   page.settings.setQuick('walls', '4');
+  page.settings.setQuick('walls', '6');
   assert.deepEqual(page.settings.changes(), []);
 });
 
@@ -429,7 +429,7 @@ test('the sections and setting groups are the table\'s, in its order', () => {
 
 test('the changed counts are by section and by setting group', async () => {
   const page = await openPage();
-  page.settings.set('sparse_infill_pattern', 'gyroid');
+  page.settings.set('sparse_infill_pattern', 'cubic');
   page.settings.set('wall_loops', '5');
   page.settings.set('layer_height', '0.2');
   assert.equal(page.settings.changedIn((s) => s.section === 'Strength'), 2);
@@ -443,18 +443,18 @@ test('each change has its line, a setting with a quick change in the quick chang
   const page = await openPage();
   page.settings.setQuick('brim', 'no_brim');
   page.settings.set('layer_height', '0.2');
-  page.settings.set('sparse_infill_pattern', 'gyroid');
+  page.settings.set('sparse_infill_pattern', 'cubic');
   page.settings.setQuick('supports', '0');
   assert.deepEqual(page.store.get().plate.changes, [
     { name: 'brim_type', section: 'Others', label: 'Brim', value: 'Off', profile: 'Auto' },
     { name: 'layer_height', section: 'Quality', label: 'Layer height', value: '0.2 mm', profile: '0.24 mm' },
-    { name: 'sparse_infill_pattern', section: 'Strength', label: 'Sparse infill pattern', value: 'Gyroid', profile: 'Cross Hatch' },
+    { name: 'sparse_infill_pattern', section: 'Strength', label: 'Sparse infill pattern', value: 'Cubic', profile: 'Gyroid' },
     { name: 'enable_support', section: 'Support', label: 'Supports', value: 'Off', profile: 'On (tree, auto)' },
   ]);
-  assert.equal(page.settings.boxTitle(), '4 settings changed from Standard');
+  assert.equal(page.settings.boxTitle(), '4 settings changed from Structural');
   page.settings.resetAll();
   page.settings.set('wall_loops', '5');
-  assert.equal(page.settings.boxTitle(), '1 setting changed from Standard');
+  assert.equal(page.settings.boxTitle(), '1 setting changed from Structural');
 });
 
 // ---- kept in the browser's storage
