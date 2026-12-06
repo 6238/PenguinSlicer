@@ -1,14 +1,18 @@
 // The page's reports about itself (wizard/README-details.md, "What the wizard reports about
 // itself"; contracts/wizard-front-server.md, "The page's reports about itself"): one module that
 // holds the page to REPORTS_PER_MIN, sends each report once, and drops a report that cannot be
-// sent or is refused (front.too_many_reports), never retrying it, so a report can never loop.
+// sent or is refused (front.too_many_reports), never retrying it, so a report can never loop;
+// but a loop guard's trip, which passes the limit and is sent again until taken (sendTrip).
 // Two kinds: the failures in the browser, POST /api/reports/failure, and the drawing summaries,
 // POST /api/reports/drawing, one for each use of the Layout view and of the Preview step; and the
 // handler that reports every uncaught error and rejected promise as page_failed (watchUncaught).
+// A loop guard's trip is the one report sent again until taken (sendTrip).
+import { retryWaitS } from './retry.js';
+
 export const REPORTS_PER_MIN = 4;
 
 // The failures the contract lists.
-const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed']);
+const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped']);
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
 const DETAIL_CHARS = 1000;
@@ -50,10 +54,23 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
     return answer.ok === true;
   }
 
+  // A loop guard's trip (one a kind, so few) passes the limit a minute, goes past the guard
+  // (`unguarded`), which could otherwise have stopped the reports' own path, and is sent again on
+  // the retry policy's waits until it is taken, for as long as the page lives, so that a deploy's
+  // gap does not lose it (at most once a minute once the waits reach their ceiling).
+  async function sendTrip(path, body) {
+    for (let index = 0; ; index += 1) {
+      const answer = await api.post(path, { json: body, once: true, unguarded: true });
+      if (answer.ok === true) return true;
+      await new Promise((resolve) => { clock.after(retryWaitS(index, Math.random) * 1000, resolve); });
+    }
+  }
+
   return {
     async failure(what, { part_sha256: sha256, detail } = {}) {
       if (!WHAT.has(what)) throw new Error(`${JSON.stringify(what)} is not a failure the contract lists`);
-      if (!signedIn() || !take()) return false;
+      const trip = what === 'loop_guard_tripped';
+      if (!signedIn() || (!trip && !take())) return false;
       const body = {
         page, what, step: step(),
         browser: text(environment.browser, BROWSER_CHARS),
@@ -62,7 +79,7 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       };
       if (sha256) body.part_sha256 = sha256;
       if (detail !== undefined) body.detail = text(detail, DETAIL_CHARS);
-      return send('/api/reports/failure', body);
+      return trip ? sendTrip('/api/reports/failure', body) : send('/api/reports/failure', body);
     },
 
     async drawing(summary) {

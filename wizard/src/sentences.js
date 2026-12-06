@@ -18,6 +18,12 @@ export const TRY_NOW = 'Try now';
 export const STOP = 'Stop';
 export const SERVER_UNREACHABLE = 'The server could not be reached.';
 export const TRY_AGAIN = 'Try again';
+// The loop guard stopped something the page kept repeating (loop-guard.js).
+export const LOOP_STOPPED = {
+  what: 'PenguinSlicer stopped something that was repeating.',
+  todo: 'Reload the page to go on. Your plate is kept.',
+};
+export const RELOAD = 'Reload';
 
 // A part's row while its upload is retried, from ROW_SLOW_S.
 export const ROW_SLOW = 'Taking longer than usual; still trying…';

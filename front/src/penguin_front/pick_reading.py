@@ -37,10 +37,13 @@ PATH_ROWS = ("occurrencePath", "occurrence.path", "path")
 #: A part id (the prototype's set, with no `/`): 1 to 100 letters, digits, `_`, `:`, `+`,
 #: `=` and `-`.
 PART_ID = re.compile(r"[A-Za-z0-9_:+=-]{1,100}")
-#: An instance id of an occurrence path: the part id's form, then at most one `/` and more of
-#: it (SEEN Sun 2026-12-06, of the form `MQx7Kp2Lr9vB4sT/3`, in a click and in the bill of materials'
-#: `relatedOccurrences`). An instance id never enters an address; it is only compared.
-INSTANCE_ID = re.compile(r"[A-Za-z0-9_:+=-]{1,100}(?:/[A-Za-z0-9_:+=-]{1,100})?")
+#: An instance id of an occurrence path is any text of 1 to `MAX_INSTANCE_ID` characters:
+#: nothing about its characters is assumed, since an instance id never enters an address and
+#: is only compared. SEEN Sun 2026-12-06: ids of 17 characters with a slash after the first
+#: letter, with a slash and a plus, beginning with `I`,
+#: and of the form `MQx7Kp2Lr9vB4sT/3`, in clicks and in the bill of materials'
+#: `relatedOccurrences`.
+MAX_INSTANCE_ID = 200
 #: The longest occurrence path read (*proposed*): far past any real nesting.
 MAX_PATH = 32
 #: The kinds of element a pick is resolved in, as the list of elements names them
@@ -75,8 +78,8 @@ def _found(entry, name):
 
 def read_pick(pick):
     """(part id, the row that found it, occurrence path, the row that found it), each pair
-    None when no row finds one. An occurrence path is a list of 1 to `MAX_PATH` instance ids
-    of `INSTANCE_ID`'s form."""
+    None when no row finds one. An occurrence path is a list of 1 to `MAX_PATH` instance ids,
+    each text of 1 to `MAX_INSTANCE_ID` characters."""
     part_id = part_from = path = path_from = None
     for row in PART_ID_ROWS:
         value = _found(pick, row)
@@ -86,7 +89,7 @@ def read_pick(pick):
     for row in PATH_ROWS:
         value = _found(pick, row)
         if isinstance(value, list) and 1 <= len(value) <= MAX_PATH and all(
-                isinstance(item, str) and INSTANCE_ID.fullmatch(item) for item in value):
+                isinstance(item, str) and 1 <= len(item) <= MAX_INSTANCE_ID for item in value):
             path, path_from = list(value), row
             break
     return part_id, part_from, path, path_from
@@ -145,19 +148,82 @@ def walk(definition, path):
     subs = definition.get("subAssemblies") or []
     if not isinstance(instances, list) or not isinstance(subs, list):
         raise Unusable("the assembly's definition holds no list of instances")
+    return _walked(definition, path)[0]
+
+
+def _level_patterns(level):
+    patterns = level.get("patterns") if isinstance(level, dict) else None
+    return [p for p in patterns if isinstance(p, dict)] if isinstance(patterns, list) else []
+
+
+def _instance_at(level, instance_id):
+    """The instance `instance_id` names at one level (`rootAssembly` or an entry of
+    `subAssemblies`): one of its `instances`, else, for an instance a pattern made, its
+    seed's instance (BELIEVED: Onshape's assembly definition lists a level's patterns under
+    `patterns`, each `seedToPatternInstances` mapping a seed instance's id to the ids of the
+    instances the pattern made, which are not among `instances`; SEEN Sun 2026-12-06: paths
+    holding ids beginning with I, which the instances of the definition did not hold)."""
+    instances = [i for i in level.get("instances") or [] if isinstance(i, dict)]
+    found = next((i for i in instances if i.get("id") == instance_id), None)
+    if found is not None:
+        return found
+    for pattern in _level_patterns(level):
+        seeds = pattern.get("seedToPatternInstances")
+        if not isinstance(seeds, dict):
+            continue
+        for seed, made in seeds.items():
+            if isinstance(made, list) and instance_id in made:
+                return next((i for i in instances if i.get("id") == seed), None)
+    return None
+
+
+def _walked(definition, path):
+    """(the instance the path names or None, the instances matched in order, the level where
+    the walk stopped)."""
+    level = definition["rootAssembly"]
+    subs = definition.get("subAssemblies") or []
+    matched = []
     for depth, instance_id in enumerate(path):
-        instance = next((i for i in instances if isinstance(i, dict)
-                         and i.get("id") == instance_id), None)
+        instance = _instance_at(level, instance_id)
         if instance is None:
-            return None
+            return None, matched, level
+        matched.append(instance)
         if depth == len(path) - 1:
-            return instance
+            return instance, matched, level
         sub = next((s for s in subs if isinstance(s, dict) and _same_definition(instance, s)),
                    None)
         if sub is None or not isinstance(sub.get("instances"), list):
-            return None
-        instances = sub["instances"]
-    return None
+            return None, matched, None
+        level = sub
+    return None, matched, level
+
+
+def walk_trace(definition, path):
+    """Where the walk of `path` stopped, for the pick's line when the path names no part:
+    how many leading ids matched, the `type` of the instance at each matched step, how many
+    occurrences the definition lists, whether any occurrence's path holds the first id not
+    matched, that id's first letter, and at the level where it stopped the first letters of
+    its instances' ids counted by letter and the number of its patterns. Holds no id."""
+    _found, matched, level = _walked(definition, path)
+    occurrences = definition["rootAssembly"].get("occurrences")
+    occurrences = [o for o in occurrences if isinstance(o, dict)] \
+        if isinstance(occurrences, list) else []
+    unmatched = path[len(matched)] if len(matched) < len(path) else None
+    letters = {}
+    for instance in (level or {}).get("instances") or []:
+        if isinstance(instance, dict) and isinstance(instance.get("id"), str) \
+                and instance["id"]:
+            letters[instance["id"][0]] = letters.get(instance["id"][0], 0) + 1
+    return {
+        "matched": len(matched),
+        "types": [str(i.get("type"))[:40] for i in matched],
+        "occurrences": len(occurrences),
+        "unmatched_in_occurrences": unmatched is not None and any(
+            isinstance(o.get("path"), list) and unmatched in o["path"] for o in occurrences),
+        "level_letters": dict(sorted(letters.items())[:20]),
+        "level_patterns": len(_level_patterns(level)),
+        "unmatched_letter": unmatched[0] if unmatched else None,
+    }
 
 
 def body_type_in_definition(definition, instance):

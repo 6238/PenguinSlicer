@@ -22,7 +22,14 @@
 //   - a click's entry {selectionType: 'BODY', selectionId: <the part's id>,
 //     workspaceMicroversionId}, and in an Assembly occurrencePath, the instance ids from the top
 //     level down to the part (an id may hold a slash)                       SEEN Sun 2026-12-06
-//   - SUCCESS and the answer's messageId                     BELIEVED (the prototype's made-up messages)
+//   - SUCCESS and the answer's messageId, the request's own                SEEN Sun 2026-12-06
+//   - CANCELLED: {messageName: REQUESTED_SELECTION, messageId, status: {statusCode: CANCELLED}},
+//     no selections and none of the three ids, for a request a newer one replaced, the page's own
+//     or one an earlier page in the same panel left open                     SEEN Sun 2026-12-06
+//   - a second requestSelection while one is open cancels the open one        BELIEVED (the order
+//     of the lines that day); so the page keeps one request open at most, reads an ended answer
+//     only for its open request, and asks again after one that brought no click only on the retry
+//     policy's waits, so that no answer of Onshape's page can make it send in a tight loop
 //   - every message carrying documentId, workspaceId and elementId as they arrived, the
 //     unfilled text included (Onshape's page refuses an empty workspace id)                SEEN
 //   - workspaceMicroversionId changes whenever the part changes                BELIEVED (the design
@@ -33,16 +40,25 @@ import { messageText } from './open/open-lines.js';
 import { NOT_ANSWERED } from './open/open-sentences.js';
 
 export const PICK_PATH = '/api/onshape/parts';
-// One attempt of a pick, from sending until the answer's headers arrive: longer than the front
-// server's own bound of 60 seconds on a pick's calls, so that the page never gives up a pick the
-// front server is still making.
-export const PICK_ATTEMPT_TIMEOUT_S = 90;
+// One attempt of a pick, from sending until the answer's headers arrive: longer than the 90
+// seconds within which the front server answers every request of a pick (the part, the refusal,
+// or onshape.still_reading, after which the api sends it again and the repeat joins the read).
+export const PICK_ATTEMPT_TIMEOUT_S = 120;
+// A pick still being made this long after it was sent: its row says it is still waiting for
+// Onshape, whether or not an attempt failed.
+export const PICK_WAITING_S = 5;
+// The most ended picks kept for Try again.
+const KEPT_FOR_AGAIN = 20;
 const MESSAGE_ID_CHARS = 64;
 const STATUS_CHARS = 40;
 const SELECTION_ANSWER = 'REQUESTED_SELECTION';
 // The statuses of a selection answer that bring no pick and ask Onshape's page nothing again:
 // nothing picked yet, and the answer to a stop.
 const NO_PICK = new Set(['PENDING', 'STOPPED']);
+// The status of an answer that brings the user's click. Any other status but NO_PICK's ends the
+// request without a click (CANCELLED, SEEN Sun 2026-12-06 when a newer request replaced it; any
+// status not yet seen): the request is asked again only on the retry policy's waits.
+const CLICKED = 'SUCCESS';
 
 const cut = (value, max) => (typeof value === 'string' ? Array.from(value).slice(0, max).join('') : undefined);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -96,15 +112,26 @@ function plainBadAnswer(detail) {
 //   badAnswer(path, status, text)  the wizard's report for an answer it cannot use (optional)
 //   repeat(click)  the wizard's memory of clicks (optional): given a click's memory (clickOf), true
 //                  when it raised the part that click brought before, so that nothing is sent
-export function createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer = null, repeat = null }) {
+//   retry     the page's retry policy (optional): {waitS(index), opensAt(times, now)}, the wizard's
+//             retryWaitS and windowOpensAt; without it a request that ended with no click is asked
+//             again only when the Parts step is entered again
+//   atOnce    how many picks are sent at once (the wizard's PICKS_AT_ONCE; 1 when not given). The
+//             parts they bring are told in the order the picks were heard, whatever order their
+//             answers come in, so that the list stays in the order of the clicks
+export function createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer = null, repeat = null, retry = null, atOnce = 1 }) {
   const listeners = new Set();
   const queue = [];               // picks heard and not yet sent: {number, pick, messageId, heardAt}
   const open = new Map();         // number: the pick, until it ends
+  const held = new Map();         // number: a part's event made, waiting for the picks heard before it
+  const ended = new Map();        // number: an ended pick refused, for Try again (the newest KEPT_FOR_AGAIN)
+  let inFlight = 0;               // picks being sent now
   let requests = 0;               // the selection requests made, for their message ids
   let openRequest = null;         // the message id of the request Onshape's page holds open
+  let failures = 0;               // requests in a row that ended with no click
+  const askedAgainAt = [];        // the moments of the requests made again after one ended so
+  let againTimer = null;          // the wait before asking again, while it runs
   let active = false;
   let picks = 0;
-  let sending = false;
   let left = false;
   let idleWaiters = [];
 
@@ -117,8 +144,9 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
     lines.add('message_sent', { target_origin: context.target.origin, ...messageText(whole) });
   }
 
+  // One request open at most: none is sent while one is open or a wait to ask again runs.
   function requestSelection() {
-    if (!active || !context.usable) return;
+    if (!active || !context.usable || openRequest !== null || againTimer !== null) return;
     requests += 1;
     openRequest = `penguinslicer-${requests}`;
     send({
@@ -127,12 +155,56 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
     });
   }
 
+  function stopOpen() {
+    if (openRequest) send({ messageName: 'stopRequest', messageId: openRequest });
+    openRequest = null;
+  }
+
+  function cancelAgain() {
+    if (againTimer !== null) clock.cancel(againTimer);
+    againTimer = null;
+  }
+
+  // The open request ended with no click: asked again after the retry policy's next wait, and
+  // never sooner than its window allows (at most so many attempts in any minute).
+  function askAgainLater() {
+    if (!retry || !active) return;
+    const waitMs = Math.round(retry.waitS(failures) * 1000);
+    failures += 1;
+    const at = Math.max(clock.now() + waitMs, retry.opensAt(askedAgainAt, clock.now() + waitMs));
+    againTimer = clock.after(at - clock.now(), () => {
+      againTimer = null;
+      askedAgainAt.push(clock.now());
+      if (askedAgainAt.length > 64) askedAgainAt.shift();
+      requestSelection();
+    });
+  }
+
+  // A pick's end: a refusal or a stop is told at once; a part is held until every pick heard
+  // before it has ended, so that the parts join the list in the order of the clicks.
   function end(number, event, line) {
     const entry = open.get(number);
+    if (!entry || entry.done) return;
+    entry.done = { event, line };
+    if (event.type !== 'part') finish(number);
+    for (const [n, e] of [...open]) {
+      if (!e.done) break;
+      finish(n);
+    }
+  }
+
+  function finish(number, override = null) {
+    const entry = open.get(number);
     if (!entry) return;
+    const { event, line } = override ?? entry.done;
     open.delete(number);
     lines.add('pick_ended', { pick_number: number, ...line, ms: Math.max(0, Math.round(clock.now() - entry.heardAt)) });
-    tell({ ...event, pick: number });
+    if (event.type === 'refused') {
+      ended.set(number, entry);
+      if (ended.size > KEPT_FOR_AGAIN) ended.delete(ended.keys().next().value);
+    }
+    // a refusal carries its click's memory, by which the wizard keys its red line
+    tell({ ...event, pick: number, ...(event.type === 'refused' ? { click: entry.click ?? null } : {}) });
     if (open.size === 0) {
       const waiters = idleWaiters;
       idleWaiters = [];
@@ -159,6 +231,18 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
   }
 
   async function make(entry) {
+    // still being made after PICK_WAITING_S: its row says it is waiting for Onshape
+    const waiting = clock.after(PICK_WAITING_S * 1000, () => {
+      if (!left && open.has(entry.number) && !open.get(entry.number).done) tell({ type: 'waiting', pick: entry.number });
+    });
+    try {
+      await makeOnce(entry);
+    } finally {
+      clock.cancel(waiting);
+    }
+  }
+
+  async function makeOnce(entry) {
     const body = { context: context.request, pick: entry.pick, pick_number: entry.number };
     if (entry.messageId !== undefined) body.message_id = entry.messageId;
     let mismatch = null;
@@ -190,15 +274,21 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
     end(entry.number, { type: 'refused', report: bad }, { outcome: 'refused', code: bad.code });
   }
 
-  // Sends the picks heard one at a time, in the order heard.
-  async function drain() {
-    if (sending) return;
-    sending = true;
-    try {
-      while (queue.length && !left) await make(queue.shift());
-    } finally {
-      sending = false;
+  // Sends the picks heard, at most `atOnce` at a time, in the order heard.
+  function drain() {
+    while (queue.length && !left && inFlight < atOnce) {
+      inFlight += 1;
+      make(queue.shift()).finally(() => { inFlight -= 1; drain(); });
     }
+  }
+
+  function queued(pick, click, messageId) {
+    picks += 1;
+    const entry = { number: picks, pick, click, messageId, heardAt: clock.now() };
+    open.set(entry.number, entry);
+    queue.push(entry);
+    tell({ type: 'heard', pick: entry.number });
+    return entry;
   }
 
   function heard({ data, origin, fromParent }) {
@@ -220,21 +310,35 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
     // off the Parts step a stray answer is no pick; a pending one leaves the request open, and the
     // answer to a stop brings nothing (the request it answers is no longer the open one)
     if (!active || NO_PICK.has(status)) return;
-    openRequest = null;
+    // an answer that ends the open request (one with no messageId is taken for the open one); an
+    // ended answer for any other request asks nothing again
+    const ownsRequest = openRequest !== null && (typeof data.messageId !== 'string' || data.messageId === openRequest);
+    const clicked = status === CLICKED && selections.some(isObject);
+    if (!clicked) {
+      if (ownsRequest) { openRequest = null; askAgainLater(); }
+      return;
+    }
+    if (ownsRequest) { openRequest = null; failures = 0; }
     for (const pick of selections) {
       if (!isObject(pick)) continue;
-      picks += 1;
       const click = clickOf(context, pick);
+      // a click that says what a click still being fetched said: that pick's row is raised, and
+      // nothing more is sent
+      const fetching = click === null ? null : [...open.values()].find((e) => e.click === click && !(e.done && e.done.event.type !== 'part'));
+      if (fetching) {
+        picks += 1;
+        lines.add('pick_repeat', { pick_number: picks, of_pick: fetching.number });
+        tell({ type: 'repeat_arriving', pick: fetching.number });
+        continue;
+      }
       // a click that says what an earlier one said: the wizard raised its part, nothing is sent
       if (click !== null && repeat && repeat(click)) {
+        picks += 1;
         lines.add('pick_repeat', { pick_number: picks });
         tell({ type: 'repeat', pick: picks });
         continue;
       }
-      const entry = { number: picks, pick, click, messageId: typeof data.messageId === 'string' ? cut(data.messageId, MESSAGE_ID_CHARS) : undefined, heardAt: clock.now() };
-      open.set(entry.number, entry);
-      queue.push(entry);
-      tell({ type: 'heard', pick: entry.number });
+      queued(pick, click, typeof data.messageId === 'string' ? cut(data.messageId, MESSAGE_ID_CHARS) : undefined);
     }
     requestSelection();
     drain();
@@ -252,18 +356,33 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
     leaveParts() {
       if (!active) return;
       active = false;
-      if (openRequest) send({ messageName: 'stopRequest', messageId: openRequest });
-      openRequest = null;
+      cancelAgain();
+      stopOpen();
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     pending: () => open.size,
+    // Try again on a refused pick's notification: the same click sent again as a new pick (its
+    // row arriving again); null when that pick is not one kept for it.
+    tryAgain(number) {
+      const entry = ended.get(number);
+      if (!entry || left) return null;
+      ended.delete(number);
+      const again = queued(entry.pick, entry.click, entry.messageId);
+      drain();
+      return again.number;
+    },
     idle: () => (open.size === 0 ? Promise.resolve() : new Promise((resolve) => idleWaiters.push(resolve))),
     // The page is being left (hidden for good or unloaded): every pick not yet ended ends as
     // stopped, and nothing more is sent.
+    // Its open request is stopped, so that Onshape's page does not hold it for the next page in the
+    // same panel (a reload for a new version), which would be told it was cancelled.
     pageLeft() {
       left = true;
+      active = false;
+      cancelAgain();
+      stopOpen();
       queue.length = 0;
-      for (const number of [...open.keys()]) end(number, { type: 'stopped' }, { outcome: 'stopped' });
+      for (const number of [...open.keys()]) finish(number, { event: { type: 'stopped' }, line: { outcome: 'stopped' } });
     },
   };
 }

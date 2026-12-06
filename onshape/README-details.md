@@ -70,10 +70,25 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
 
 - `start()` sends `applicationInit`. `enterParts()` sends `requestSelection`
   (`messageId` `penguinslicer-<n>`, `filterType` `simple`, `entityTypeSpecifier` `['BODY']`,
-  `bodyTypeSpecifier` `['SOLID']`, `requiredSelectionCount` 1) when the context is usable, and
-  again after every answer that is not pending, empty ones included. `leaveParts()` sends
-  `stopRequest` with the open request's `messageId`. Every message carries `messageIds`, is
-  posted to `target.origin`, and is a line `message_sent`.
+  `bodyTypeSpecifier` `['SOLID']`, `requiredSelectionCount` 1) when the context is usable.
+  **One request is open at most:** none is sent while one is open or a wait to ask again runs,
+  so entering the Parts step twice sends one. An answer ends the open request only when its
+  `messageId` is the open one's (or it has none); an answer for any other request (an earlier
+  one of this page, or one an earlier page in the same panel left open) asks nothing again,
+  whatever its status. A `SUCCESS` with at least one entry is a click: the next request goes
+  at once, and the count of failures goes back to 0. Any other ending (`CANCELLED`, an empty
+  `SUCCESS`, a status not yet seen) is no click: the request is asked again only after the
+  retry policy's next wait (`retry.waitS(failures)`: 1 s growing by 1.414 to 60 s), never
+  sooner than `retry.opensAt` allows (at most `RETRY_WINDOW_ATTEMPTS` 12 in any
+  `RETRY_WINDOW_S` 60 s). `retry` is handed in by `main.js` from the wizard's `retry.js`; without
+  it such a request is asked again only when the Parts step is entered again. `leaveParts()`
+  and `pageLeft()` cancel the wait and send `stopRequest` with the open request's `messageId`,
+  so that a page reloaded in the same panel inherits no open request. Every message carries
+  `messageIds`, is posted to `target.origin`, and is a line `message_sent`. Why: on Sun
+  2026-12-06 a page reloaded for a new version was told `CANCELLED` for the request the page
+  before it had left open, and answering every `CANCELLED` with a new request at once, which
+  cancelled its own request before it, sent about 60 requests a second
+  (`tests/onshape-selection-loop.test.js` replays it).
 - A message heard is a line `message_heard`, `accepted` only `fromParent` at an origin that
   passes `isOnshapeOrigin(origin, context.extraOrigin)` and holding an object (`why_not`
   `not_parent`, `origin`, `not_an_object`, checked in that order). An accepted
@@ -90,9 +105,21 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   pick is queued, `repeat(click)` (the wizard's `parts.repeatClick`) is asked; true, the
   wizard raised the part, and the pick is a line `pick_repeat` (`pick_number`), told
   `{ type: 'repeat', pick }`, and sent nowhere. A `part`'s event carries its `click`.
-- Picks go one at a time, in the order heard (`drain`): `POST /api/onshape/parts` with
+- Picks go up to `atOnce` at a time (the wizard's `PICKS_AT_ONCE`, 3; 1 when not handed in),
+  in the order heard, a further one queued (`drain`). A click whose memory equals that of a
+  pick still open (being fetched, or a part held for an earlier pick) is a line
+  `pick_repeat` (`pick_number`, `of_pick`), told `{ type: 'repeat_arriving', pick }` with the
+  open pick's number, and sent nowhere. A part is told only once every pick heard before it
+  has ended (`end`, `finish`), so that the parts join the list in the order of the clicks; a
+  refusal or a stop is told at once. A pick still being made `PICK_WAITING_S` (5) after it
+  was sent is told `{ type: 'waiting', pick }`. A refused pick is kept (the newest 20) for
+  `tryAgain(pick)`, which queues the same click again under a new number. Each pick:
+  `POST /api/onshape/parts` with
   `{ context: context.request, pick, pick_number, message_id }`, `expect: 'bytes'`,
-  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (90), each attempt a line `pick_sent` (the api's
+  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (120, above the 90 s within which the front server
+  answers every request of a pick; `onshape.still_reading` is the api's quiet retry, not one of
+  the three tries, and the same body sent again joins the pick's read), each attempt a line
+  `pick_sent` (the api's
   `onAttempt`). The answer's `X-PenguinSlicer-Part-Name` is `decodeURIComponent`-ed, its
   `X-PenguinSlicer-Part-Units` must be `in` or `mm`, and `hash(bytes)` must be
   `X-PenguinSlicer-Part-Sha256`; a difference sends the pick once more, a second is
@@ -192,11 +219,17 @@ non-empty `documentId`, `workspaceId` or `elementId` (an `<li>` of `#fake-refusa
 nothing before `applicationInit`, keeps the open `requestSelection`'s `messageId`, and closes it
 on an answer or on its `stopRequest`, which it answers with the two messages of a stop, posted
 back to the panel: `REQUESTED_SELECTION` with `status.statusCode` `STOPPED` and no
-`selections`, then `STOPPED_REQUEST` with `stoppedRequestId` and status `SUCCESS`.
+`selections`, then `STOPPED_REQUEST` with `stoppedRequestId` and status `SUCCESS`. A
+`requestSelection` while another is open cancels the open one, answered
+`REQUESTED_SELECTION` with that one's `messageId` and status `CANCELLED`, nothing else
+(`selection-answer-cancelled.json`).
 `button[data-fake-pick=<name>]` plays each pick: `part` and `assembly-part` (equal to
 `contracts/examples/onshape-front/selection-answer-*.json`: `{selectionType: 'BODY',
 selectionId: 'JHD', workspaceMicroversionId}`, and in the Assembly `occurrencePath`),
-`part-changed` (the same with another microversion), `pending` (equal to
+`part-changed` (the same with another microversion), `assembly-pattern-copy` (a path through
+an instance a pattern made, its id beginning with `I`, which the fake interface follows to its
+seed), `assembly-slash-id` (an id with a slash after its first letter and a plus, then one
+beginning with `I`, which no definition of the fake's holds), `pending` (equal to
 `selection-answer-pending.json`), `no-part-id`, `part-id-partId`, `part-id-bodyId`,
 `part-id-entityId`, `path-occurrence.path`, `path-path`, and `other-origin`, posted through
 `iframe#stranger` (sandboxed, an opaque origin, not the panel's parent). Every message heard is
@@ -216,7 +249,12 @@ Onshape's interface knows, not those of the owner's documents.
 | `PENDING` with `selections` empty while nothing is picked | SEEN; SEEN Sun 2026-12-06 | The CNC panel; the owner's use |
 | A stop answered by `REQUESTED_SELECTION` `STOPPED` with no selections, then `STOPPED_REQUEST` `SUCCESS` with `stoppedRequestId` | SEEN Sun 2026-12-06 | The owner's use |
 | The panel's address carries the user and the company | SEEN Sun 2026-12-06 | The owner's use |
-| `SUCCESS`, the answer's `messageId` and three ids | BELIEVED | The prototype's made-up messages (`testbed/host/onshape_shapes.js`) |
+| `SUCCESS` and the answer's `messageId`, the request's own | SEEN Sun 2026-12-06 | The owner's second use, that afternoon |
+| The three ids on a `SUCCESS` answer | BELIEVED | The prototype's made-up messages (`testbed/host/onshape_shapes.js`) |
+| A cancelled request answered `REQUESTED_SELECTION` with its `messageId` and `status.statusCode` `CANCELLED`, no `selections` and no ids | SEEN Sun 2026-12-06 | The owner's second use: a page reloaded for a new version |
+| A second `requestSelection` while one is open cancels the open one | BELIEVED | The order of that day's lines: each `CANCELLED` came right after the panel's next request |
+| Instance ids of any characters: a slash after the first letter, a slash and a plus, ids beginning with `I` (`assembly-slash-id`, `assembly-pattern-copy`, made-up ids) | SEEN Sun 2026-12-06 | A tester's clicks in an ordinary Assembly |
+| An id beginning with `I` is an instance a pattern made, followed to its seed | BELIEVED | Onshape's assembly definition's `patterns`; the definition's instances did not hold such ids |
 | The microversion changes when the part changes (`part-changed`) | BELIEVED | The design of Sun 2026-12-06, "What is believed still" |
 | An entry naming its part as `partId`, `bodyId` or `entityId` in place of `selectionId` | BELIEVED | The CNC panel reads `partId` else `bodyId`; the prototype's `_SELECTION_ID_KEYS` |
 | An Assembly's path as `occurrence.path` or `path` | BELIEVED | The prototype (`print/static/print_onshape.js`) |
@@ -231,7 +269,7 @@ Tests: `tests/onshape-fake.test.js`; in Chromium, the wizard's
 | The address's parameters and their forms (24 hexadecimal characters; unfilled `{$…}`) | `open/open-context.js`, `PARAMETERS` |
 | `location.ancestorOrigins[0]` is Onshape's page's origin, when the browser gives it | `open/open-context.js`, `readPanelContext`'s `target` |
 | Onshape's page is at an `https` host under `onshape.com` with no port | `open/open-context.js`, `isOnshapeOrigin` |
-| The messages' names and fields (`applicationInit`, `requestSelection` for `BODY`, `stopRequest`, `REQUESTED_SELECTION`, `PENDING`, `STOPPED`, `STOPPED_REQUEST`), the seen ones marked with their date | `onshape-panel.js`, its opening comment, each marked; `NO_PICK` |
+| The messages' names and fields (`applicationInit`, `requestSelection` for `BODY`, `stopRequest`, `REQUESTED_SELECTION`, `PENDING`, `STOPPED`, `CANCELLED`, `STOPPED_REQUEST`), the seen ones marked with their date | `onshape-panel.js`, its opening comment, each marked; `NO_PICK`, `CLICKED` |
 | An entry of `selections` is one pick, sent whole; its reading is the front server's table | `onshape-panel.js`, `heard` |
 | A click's memory is its document, place, element, configuration, `selectionId`, `occurrencePath` and `workspaceMicroversionId`; the microversion changes whenever the part changes (BELIEVED) | `onshape-panel.js`, `clickOf` |
 

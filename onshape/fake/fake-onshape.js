@@ -33,6 +33,13 @@
 //     stoppedRequestId                                                          SEEN Sun 2026-12-06
 //   - the panel's address carries the user (userId) and the company (companyId)
 //                                                                               SEEN Sun 2026-12-06
+//   - a request cancelled is answered REQUESTED_SELECTION with its messageId and status
+//     CANCELLED, no `selections` and none of the three ids                        SEEN Sun 2026-12-06
+//     (the second use: a page reloaded for a new version, docs/specs/2026-12-06-phase-4-after-
+//     first-use-design.md, "What is believed still")
+//   - a second requestSelection while one is open cancels the open one: the fake answers
+//     CANCELLED for it                                    BELIEVED (the order of the lines that day:
+//     each CANCELLED came right after the panel's next request)
 
 export const IDS = ['documentId', 'workspaceId', 'elementId'];
 
@@ -71,6 +78,11 @@ const withoutPartId = () => { const { selectionId, ...rest } = ENTRY(); return r
 export const PICKS = {
   part: () => ENTRY(),
   'assembly-part': () => ({ ...ENTRY(), occurrencePath: PATH }),
+  // SEEN Sun 2026-12-06, made-up ids: an instance a pattern made, its id beginning with I (the
+  // fake Onshape's interface follows it to its seed, BELIEVED), and an id with a slash after
+  // its first letter and a plus, which no definition of the fake's holds
+  'assembly-pattern-copy': () => ({ ...ENTRY(), selectionId: 'JHH', occurrencePath: [PATH[0], 'IGussetCopy00000001'] }),
+  'assembly-slash-id': () => ({ ...ENTRY(), occurrencePath: ['M/Qp+7rX2nR1sV6wC', 'IBp7Lm2Qx9Rt4Vz8K'] }),
   // the same part after a change: its microversion is another (BELIEVED)
   'part-changed': () => ({ ...ENTRY(), workspaceMicroversionId: CHANGED_MICROVERSION }),
   // no name the reader's table knows: the front server answers onshape.pick_unreadable
@@ -106,8 +118,15 @@ export function createFakeOnshape() {
       if (missing.length) return { refused: `${message.messageName ?? 'a message'} without ${missing.join(', ')}` };
       ids = Object.fromEntries(IDS.map((id) => [id, message[id]]));
       if (message.messageName === 'applicationInit') initialised = true;
-      else if (message.messageName === 'requestSelection' && initialised) open = message.messageId;
-      else if (message.messageName === 'stopRequest' && message.messageId === open) {
+      else if (message.messageName === 'requestSelection' && initialised) {
+        const before = open;
+        open = message.messageId;
+        // a second request while one is open cancels the open one (BELIEVED, from the order of
+        // the lines of Sun 2026-12-06; the CANCELLED answer's shape is SEEN)
+        if (before !== null && before !== open) {
+          return { answers: [{ messageName: 'REQUESTED_SELECTION', messageId: before, status: { statusCode: 'CANCELLED' } }] };
+        }
+      } else if (message.messageName === 'stopRequest' && message.messageId === open) {
         open = null;
         const head = { messageId: message.messageId, ...ids };
         return {
@@ -121,7 +140,7 @@ export function createFakeOnshape() {
     },
     answer(name) {
       if (!initialised || open === null) return null;
-      const element = name === 'assembly-part' || name.startsWith('path-') ? ELEMENTS.assembly : ELEMENTS.partstudio;
+      const element = name.startsWith('assembly-') || name.startsWith('path-') ? ELEMENTS.assembly : ELEMENTS.partstudio;
       const head = { messageName: 'REQUESTED_SELECTION', messageId: open, documentId: ids.documentId, workspaceId: ids.workspaceId, elementId: element };
       if (name === 'pending') return { ...head, selections: [], status: { statusCode: 'PENDING' } };
       const make = PICKS[name === 'other-origin' ? 'part' : name];

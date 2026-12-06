@@ -35,7 +35,7 @@ import { createParts, sha256Hex } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
-import { retryFirstWaitOf, setRetryFirstWaitS } from './retry.js';
+import { retryFirstWaitOf, retryWaitS, setRetryFirstWaitS, windowOpensAt } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
 import { goTo, pageAddress, reloadPage } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
@@ -51,7 +51,8 @@ import { panelHeaders } from './panel-headers.js';
 import { createPanelGroup } from './panel-group.js';
 import { joinPicks } from './panel-picks.js';
 import { createUserGuard } from './panel-user-guard.js';
-import { badAnswer } from './sentences.js';
+import { LOOP_STOPPED, RELOAD, TRY_AGAIN, badAnswer } from './sentences.js';
+import { ceilingsOf, createLoopGuard } from './loop-guard.js';
 import { message } from './panel/telling.js';
 // The Onshape integration's browser half (onshape/src/, taken into the page by the wizard's build):
 // the panel context, the page's lines, the exchange with Onshape's page and its sentences, and the
@@ -59,7 +60,8 @@ import { message } from './panel/telling.js';
 import { readPanelContext } from '../../onshape/src/onshape-context.js';
 import { createLines, everySecondsOf } from '../../onshape/src/onshape-lines.js';
 import { createOnshapePanel } from '../../onshape/src/onshape-panel.js';
-import { ARRIVING, CLICK_A_PART, NO_DOCUMENT } from '../../onshape/src/onshape-sentences.js';
+import { ARRIVING, CLICK_A_PART, NO_DOCUMENT, WAITING } from '../../onshape/src/onshape-sentences.js';
+import { PICKS_AT_ONCE } from './page-constants.js';
 import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from '../../onshape/src/open/connect-trip.js';
 import { createWidthLine, faultText, openedFields, pageIdOf } from '../../onshape/src/open/open-page.js';
 import { fetchTransport } from './seams/transport.js';
@@ -91,6 +93,25 @@ let panel = null;
 let api = null;
 const lazyApi = { get: (path, options) => api.get(path, options), post: (path, options) => api.post(path, options) };
 
+// The loop guard (loop-guard.js) at the page's three primitives that send: the requests, the
+// messages to Onshape's page and the page's lines. A trip is reported once for its kind, past the
+// guard, and the panel shows in place of the step that PenguinSlicer stopped something that was
+// repeating, with Reload.
+let reportTrip = () => {};
+const loopGuard = createLoopGuard({
+  clock: steadyClock,
+  ceilings: ceilingsOf(document.querySelector('meta[name="penguinslicer-loop-guard-times"]')?.content ?? null),
+  onTrip: (trip) => {
+    reportTrip(trip);
+    if (panel) {
+      panel.showInPlace(message({
+        kind: 'error', what: LOOP_STOPPED.what, todo: LOOP_STOPPED.todo,
+        actions: [{ label: RELOAD, primary: true, onClick: () => reloadPage() }],
+      }));
+    }
+  },
+});
+
 // Inside Onshape's panel: the panel context read and checked from the page's address, the page id
 // the front server wrote into the page (one of the page's own when none), the page's lines sent in
 // batches, the loop guard on the user, the group that follows the document, and the trip by Connect.
@@ -103,7 +124,9 @@ if (inOnshape) {
     extraOrigin: metaOf('penguinslicer-onshape-extra-origin'),
   });
   const pageId = pageIdOf(metaOf('penguinslicer-page-id'), () => randomId());
-  const lines = createLines({ api: lazyApi, clock: steadyClock, pageId, everyS: everySecondsOf(metaOf('penguinslicer-panel-lines-s')), startedAt: 0 });
+  const allLines = createLines({ api: lazyApi, clock: steadyClock, pageId, everyS: everySecondsOf(metaOf('penguinslicer-panel-lines-s')), startedAt: 0 });
+  // every line queued passes the loop guard, by its kind
+  const lines = { ...allLines, add: (kind, fields) => { if (loopGuard.allow('line', kind)) allLines.add(kind, fields); } };
   const record = (kind, fields) => lines.add(kind, fields);
   const guard = createUserGuard({ keep: browserKeep, clock: realClock, panelUser: context.headers.user, record });
   const group = createPanelGroup({
@@ -155,6 +178,7 @@ api = createApi({
   transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn,
   groupRefused: { refused: (report) => groupChoice.refused(report) },
   extraHeaders: onshape ? onshape.extraHeaders : null,
+  guard: loopGuard,
 });
 panel = createPanel(document.getElementById('wizard'), { api, clock: realClock, store });
 const reports = createReports({
@@ -164,6 +188,11 @@ const reports = createReports({
 });
 // Every error the page's code did not catch and every rejected promise nobody handled.
 watchUncaught(window, reports);
+reportTrip = (trip) => {
+  reports.failure('loop_guard_tripped', {
+    detail: `${trip.primitive} ${trip.kind}: ${trip.count} in ${trip.window_s} s; ${trip.stack}`,
+  }).catch(() => {});
+};
 const reportDrawing = (summary) => { reports.drawing(summary).catch(() => {}); };
 const storage = createStorage({
   openRecords: () => openIndexedDb(), locks: webLocks(), tab: sessionTab, clock: realClock, newId: () => randomId(),
@@ -189,7 +218,7 @@ const signOut = createSignOut({ api, storage, go: (address) => goTo(address), no
 createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), {
   parts, geometry, panel, window,
-  onshape: onshape ? { prompt: CLICK_A_PART, arriving: ARRIVING, noDocument: onshape.context.usable ? null : NO_DOCUMENT } : null,
+  onshape: onshape ? { prompt: CLICK_A_PART, arriving: ARRIVING, waiting: WAITING, noDocument: onshape.context.usable ? null : NO_DOCUMENT } : null,
 });
 const layout = createLayout({ geometry, storage, store, parts, panel });
 const layoutStep = createLayoutStep(document.querySelector('section.step[data-step="layout"]'), {
@@ -303,12 +332,18 @@ if (onshape) {
   const { context, lines, record } = onshape;
   onshapePanel = createOnshapePanel({
     context, api, clock: realClock, lines, hash: sha256Hex, badAnswer,
-    post: (data, targetOrigin) => window.parent.postMessage(data, targetOrigin),
+    // every message to Onshape's page passes the loop guard, by its name
+    post: (data, targetOrigin) => {
+      if (loopGuard.allow('message', String(data?.messageName))) window.parent.postMessage(data, targetOrigin);
+    },
     listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, fromParent: event.source === window.parent })),
     // a click that says what an earlier one said raises its part, and nothing is sent
     repeat: (click) => parts.repeatClick(click),
+    // a selection request that ended with no click is asked again on the one retry policy's waits
+    retry: { waitS: (index) => retryWaitS(index, Math.random), opensAt: windowOpensAt },
+    atOnce: PICKS_AT_ONCE,
   });
-  joinPicks({ onshapePanel, parts, panel });
+  joinPicks({ onshapePanel, parts, panel, tryAgainLabel: TRY_AGAIN });
   onshapePanel.start();
   // The sign-in checked at opening: Onshape's page is asked for a click only once the opening's
   // GET /api/me has answered 200 (the front server renews the tokens then when their hour is near

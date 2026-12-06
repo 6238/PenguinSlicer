@@ -79,6 +79,13 @@ def test_the_pages_first_wait_of_retrying_is_the_pages_own_unless_given():
         .retry_first_wait_s == 0.05
 
 
+def test_the_pages_loop_guard_ceilings_are_its_own_unless_a_joined_run_raises_them():
+    assert Settings.from_environ(DEV).loop_guard_times is None
+    assert Settings.from_environ(dict(DEV, PENGUIN_LOOP_GUARD_TIMES="20")).loop_guard_times == 20
+    with pytest.raises(SettingError):
+        Settings.from_environ(dict(DEV, PENGUIN_LOOP_GUARD_TIMES="0"))
+
+
 def test_the_relays_rate_limits_are_its_own_unless_given():
     # A joined run whose intervals are near zero makes more requests a minute than the relay's
     # counts allow; it raises those counts (PENGUIN_RELAY_RATE_LIMITS) rather than wait.

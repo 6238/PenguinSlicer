@@ -228,6 +228,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `RETRY_WINDOW_ATTEMPTS`, `RETRY_WINDOW_S` | 12, 60 | The most attempts one failing request makes in any 60 seconds, whatever wakes it | The policy, rule 8 |
 | `RETRY_LONG_WAIT_S` | 15 | While the wait before the next attempt is longer than this, the amber line offers Try now and Stop | The policy, rule 9 |
 | `ONSHAPE_TRIES` | 3 | The tries of a request that spends a call to Onshape: every attempt the front server received, but a `front.too_many_requests` | The policy, rule 5 |
+| `PICKS_AT_ONCE` | 3 | Inside Onshape's panel, the most picks sent to the front server at once (`onshape-panel.js`'s `atOnce`); a further click waits its turn | The fixes after the second use, Sun 2026-12-06 |
 | `ATTEMPT_TIMEOUT_S`, `UPLOAD_ATTEMPT_TIMEOUT_S` | 15, 60 | An attempt whose headers do not arrive in this time from sending, or whose body then brings no bytes for this time, counts as failed ("the time the builder sets" in the contract) | This file |
 | `STREAM_REOPEN_FAIL_S` | 20 | A progress stream failing to reopen this long counts as a failed request | The guide |
 | `STREAM_SILENT_S` | 45 | An open progress stream carrying nothing, not even a comment line, this long counts as failed | The guide; three times the front server's 15 seconds |
@@ -1087,6 +1088,34 @@ and made again only by the button, the home's trip and group choice), and in Chr
 which shows what Node cannot: a real navigation keeping the tab's note, and the style sheet hiding
 the step (the fake front server's `withhold_cookie`, every `/api/` request refused while the page
 loads).
+
+### The loop guard
+
+A fail-safe below the retry policy, so that a fault higher up (as on Sun 2026-12-06, when the
+page answered each `CANCELLED` of Onshape's with a new selection request, 60 a second) cannot
+make the page send without bound. `loop-guard.js`'s `createLoopGuard({clock, onTrip})` is asked
+`allow(primitive, kind)` by the page's three primitives that send: the api's `request`
+(`request`, kind the method and the path without its query; options `unguarded`), the post seam
+of `onshape-panel.js` that main.js hands in (`message`, kind the `messageName`) and the page's
+lines' `add` (`line`, kind the line's kind). Past `LOOP_GUARD_CEILINGS` (`request` 300,
+`message` 60, `line` 300; times the page's tag `penguinslicer-loop-guard-times` when a joined
+run's front server writes it, `ceilingsOf`) in any `LOOP_GUARD_WINDOW_S` (60) for one kind, that kind trips: every
+later call of it is refused at the primitive, unsent, for as long as the page lives (a request
+resolves to `{ok: false, stopped: true, guarded: true}`), and `onTrip` is called once for it with
+`{primitive, kind, count, window_s, stack}` (the first six frames). main.js sends that as a
+failure report `loop_guard_tripped` through the api with `unguarded`, which the guard cannot
+block, outside the reports' `REPORTS_PER_MIN` and sent again on the retry policy's waits until it
+is taken, for as long as the page lives (`reports.js`, `sendTrip`), and shows in place of the step "PenguinSlicer stopped something that was repeating."
+with Reload. The ceilings are about five times the honest peak of 60 a minute (the printer's
+status every second after a pairing, a slice asked every 2 s, the lines every 2 s, a message
+to Onshape's page at most once a click); the joined suite, polling every 50 ms, raises them
+twenty times. A caller never asks again at once on a guarded answer (the printer's status,
+a plate's submission). **What it cannot catch:** a loop that never
+yields (a synchronous `while (true)` in the page's code) holds the page's only thread, so no code
+inside the page, the guard's included, runs again; the browser's own "page unresponsive" is all
+there is. Tests: `tests/loop-guard.test.js` (a runaway caller of each primitive stopped at its
+ceiling with one trip; honest rates for ten minutes never trip; a tripped path refused unsent by
+the api and the guard's own report passed).
 
 ### Sign-out
 

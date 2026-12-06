@@ -124,6 +124,10 @@ class Settings:
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
     retry_first_wait_s: float | None = None
+    #: How many times the page's loop guard's ceilings are raised (PENGUIN_LOOP_GUARD_TIMES, a
+    #: whole number from 1 to 1,000); None, the page's own. Only a joined run, whose intervals are
+    #: near zero, gives it; the front server writes it into the page it serves (pages.py).
+    loop_guard_times: int | None = None
     #: The R2 form's endpoint, credential and buckets; None when both buckets are folders.
     r2: R2 | None = None
     #: Whether the front server is reached through Railway's edge (PENGUIN_BEHIND_RAILWAY_EDGE,
@@ -244,6 +248,7 @@ class Settings:
             relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
             retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
+            loop_guard_times=_whole(env, "PENGUIN_LOOP_GUARD_TIMES", None, 1, 1000),
             cookie_key_previous=cookie_key_previous,
             onshape_client_id=onshape_id,
             onshape_client_secret=onshape_secret,

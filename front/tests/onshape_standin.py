@@ -298,8 +298,8 @@ class OnshapeStandIn:
         @app.get(base + "/assemblies/d/<d>/<wvm>/<wvm_id>/e/<e>")
         def definition(d, wvm, wvm_id, e):
             # The linked sub-assembly of the bill of materials has a definition of its own
-            # (BELIEVED: that a sub-assembly's definition answers where the whole assembly's
-            # does not, and holds its lower levels).
+            # (SEEN Sun 2026-12-06, the owner's second use: a sub-assembly's definition
+            # answered where the whole assembly's did not, and held its lower levels).
             if e == SUB_ELEMENT:
                 return standin._answer("sub_definition",
                                        lambda: (200, standin.sub_definition))

@@ -374,9 +374,21 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       if (!row) return Promise.resolve();
       rows = rows.filter((r) => r !== row);
       publish();
-      const adding = partSet ? addPartSet(partSet, click) : Promise.resolve();
+      // the arriving row raised by clicks while it was fetched: the part comes that many times
+      const brought = partSet && row.quantity > 1
+        ? { ...partSet, parts: partSet.parts.map((p) => ({ ...p, quantity: row.quantity })) } : partSet;
+      const adding = brought ? addPartSet(brought, click) : Promise.resolve();
       adding.finally(() => row.ended()).catch(() => {});
       return adding;
+    },
+    // The same part clicked again while its pick is still being fetched: its arriving row is
+    // raised and flashes, and the part comes with that quantity.
+    pickRepeated(number) {
+      const row = rows.find((r) => r.pick === number);
+      if (!row) return;
+      row.quantity = clampQuantity(row.quantity + 1);
+      row.flashes += 1;
+      publish();
     },
     // The pick's request is being retried: its row says so, as a part being uploaded does.
     pickWaiting(number) {

@@ -40,9 +40,9 @@ import threading
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
-from flask import Response, request
+from flask import Response, current_app, g, request
 
-from . import onshape, pick_reading
+from . import onshape, pick_reading, retrying
 from .context import context
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
@@ -64,6 +64,22 @@ PICK_BOUND_S = 60
 #: `onshape.took_too_long`.
 CALL_TIMEOUT_S = 10
 EXPORT_TIMEOUT_S = 45
+#: The second route's own waits for one call: the bill of materials was seen to give no
+#: answer in 10 s once and 1.3 s the next time (Sun 2026-12-06), so it waits 60 s, and a
+#: sub-assembly's definition 30 s.
+BOM_TIMEOUT_S = 60
+SUB_DEFINITION_TIMEOUT_S = 30
+#: All the calls of a pick that took the second route together, from the pick's start: the
+#: policy's bound on a request to an outside service, room for the bill of materials'
+#: `retrying.BOM_TRIES` tries.
+SECOND_ROUTE_BOUND_S = 300
+#: A pick's request answers within this, under Cloudflare's 100 s on a request that has sent
+#: no byte (past which it answers 524): the part, the refusal, or `onshape.still_reading`.
+PICK_ANSWER_WITHIN_S = 90
+#: A read that ended while no request waited is kept this long for the page's repeat, and at
+#: most this many reads are held.
+READ_KEPT_S = 600
+READS_KEPT = 1024
 #: Picks a user may send in any minute.
 PICKS_PER_MINUTE = 30
 #: The largest STL read: 7.5 MB, the wizard's largest part.
@@ -74,6 +90,14 @@ MAX_REDIRECTS = 3
 KEPT_S = 600
 #: The most entries of each kind kept, the oldest dropped first.
 KEPT_ENTRIES = 256
+#: The tables kept as long as the front server runs (within `KEPT_ENTRIES`): an element's
+#: kind, and that an assembly's definition answered `5xx` at a microversion or a version,
+#: which does not change (`definition_fails`); without either it is kept `KEPT_S`
+#: (`definition_fails_recent`).
+KEPT_WHILE_RUNNING = ("kind", "definition_fails")
+#: How long a pick waits, at most, for another pick's call of the same answer: a hang guard,
+#: longer than any pick.
+SHARED_WAIT_S = 330
 #: The most bytes of answers kept of each kind, the oldest dropped first (*proposed*: 32 MiB,
 #: four of the largest answers read, `onshape.MAX_JSON_BYTES`).
 KEPT_BYTES = 32 * 1024 * 1024
@@ -110,6 +134,17 @@ UNITS_HEADER = "X-PenguinSlicer-Part-Units"
 SHA_HEADER = "X-PenguinSlicer-Part-Sha256"
 
 
+class _Fetch:
+    """One fetch of a kept answer under way: its end, its answer or its failure, and how many
+    picks wait on it."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.value = None
+        self.error = None
+        self.waiters = 0
+
+
 class Memory:
     """What the front server keeps of Onshape's answers about elements, in its memory only:
     `kind` for as long as it runs, the rest for `KEPT_S`; of each kind at most
@@ -122,9 +157,58 @@ class Memory:
         self._tables = {}
         self._bytes = {}
         self._lock = threading.Lock()
+        self._fetching = {}
+        self._changed = threading.Condition()
 
     def _expired(self, table, at, now):
-        return table != "kind" and now - at >= KEPT_S
+        return table not in KEPT_WHILE_RUNNING and now - at >= KEPT_S
+
+    def shared(self, table, key, fetch):
+        """(the value kept for `key`, whether it was kept): when none is, `fetch()` makes it
+        (and puts it); while one thread fetches a key, another asking for the same key waits
+        for it and then reads what it kept, so that picks at once never spend the same call
+        to Onshape twice. A fetch that fails leaves nothing kept, and the next to ask
+        fetches."""
+        while True:
+            with self._changed:
+                fetching = self._fetching.get((table, key))
+                if fetching is None:
+                    mine = self._fetching[(table, key)] = _Fetch()
+                else:
+                    fetching.waiters += 1
+                    self._changed.notify_all()
+            if fetching is not None:
+                # bounded by the calls' own time-outs; this is a hang guard only
+                fetching.done.wait(SHARED_WAIT_S)
+                if not fetching.done.is_set():
+                    continue
+                # the fetcher's failure is its waiters' too, and its answer theirs, whether or not
+                # it was kept: the tries of one answer are made once for picks at once
+                if fetching.error is not None:
+                    raise fetching.error
+                return fetching.value, True
+            try:
+                found = self.get(table, key)
+                if found is not None:
+                    mine.value = found
+                    return found, True
+                mine.value = fetch()
+                return mine.value, False
+            except BaseException as exc:
+                mine.error = exc
+                raise
+            finally:
+                with self._changed:
+                    self._fetching.pop((table, key))
+                mine.done.set()
+
+    def waiting(self, table, key, count, timeout_s):
+        """Whether `count` picks came to wait on the fetch of `key` within `timeout_s` (for the
+        tests, which wait on this event rather than a duration)."""
+        with self._changed:
+            return self._changed.wait_for(
+                lambda: (f := self._fetching.get((table, key))) is not None
+                and f.waiters >= count, timeout_s)
 
     def _drop(self, table, key):
         _value, _at, size = self._tables[table].pop(key)
@@ -170,6 +254,9 @@ def register(app):
     ctx = app.extensions["penguin_front"]
     ctx["picks"] = RateLimit(ctx["clock"], PICKS_PER_MINUTE)
     ctx["onshape_memory"] = Memory(ctx["clock"])
+    ctx["pick_reads"] = Reads(ctx["clock"])
+    # the wait between two tries of the bill of materials (a test passes it on its clock)
+    ctx["onshape_pause"] = lambda seconds: ctx["clock"].sleep(seconds)
     app.add_url_rule(PATH, "onshape_parts", pick_route, methods=["POST"])
 
 
@@ -271,25 +358,106 @@ def place_of(context_):
     return None
 
 
+class _Read:
+    """One pick being read, however many requests carry it: its end, and then its answer (the
+    bytes and headers) or its failure; the identity its renewal made, if any; whether a request
+    took its end."""
+
+    def __init__(self, started):
+        self.done = threading.Event()
+        self.started = started
+        self.answer = None
+        self.error = None
+        self.renewed = None
+        self.taken = False
+
+
+class Reads:
+    """The picks being read, by (user, page id, message id, pick number): a request of a pick
+    already being read joins it, and a read that ended while no request waited is kept for the
+    next repeat, at most `READ_KEPT_S` and `READS_KEPT` of them, until one takes it."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._reads = {}
+        self._lock = threading.Lock()
+
+    def join_or_start(self, key, start):
+        """(the read of `key`, whether this call started it): `start(read)` begins a new one."""
+        now = self._clock.now()
+        with self._lock:
+            for old in [k for k, r in self._reads.items()
+                        if r.taken or (r.done.is_set() and now - r.started >= READ_KEPT_S)]:
+                del self._reads[old]
+            read = self._reads.get(key)
+            if read is not None:
+                return read, False
+            read = self._reads[key] = _Read(now)
+            while len(self._reads) > READS_KEPT:
+                del self._reads[next(iter(self._reads))]
+        start(read)
+        return read, True
+
+
 @acts_for_group
 def pick_route():
+    """A pick's request: it starts the pick's read, or joins the read of the same pick under
+    way, and answers within `PICK_ANSWER_WITHIN_S`: the part, the refusal, or, the read going
+    on, `onshape.still_reading`, after which the page sends the same pick again."""
     ctx = context()
     identity = signed_in()
     group = current_group(identity)
     from .answers import body_up_to, json_body
     raw = body_up_to(MAX_PICK_REQUEST_BYTES, f"POST {PATH}")
     form = checked_form(json_body(raw), ctx["settings"].onshape_extra_origin)
-    pick = Pick(ctx, identity, group, form, request_page_id(request.headers))
-    try:
-        response = pick.make()
-    except FrontError as exc:
-        pick.end(exc.code)
-        raise
-    except Exception:
-        pick.end("front.unexpected")
-        raise
-    pick.end("part")
+    page_id = request_page_id(request.headers)
+    app = current_app._get_current_object()
+    key = (identity.user_id, page_id, form["message_id"], form["pick_number"])
+
+    def start(read):
+        pick = Pick(ctx, identity, group, form, page_id)
+        threading.Thread(target=_read_pick, args=(app, pick, identity, read), daemon=True,
+                         name="pick-read").start()
+
+    read, _started = ctx["pick_reads"].join_or_start(key, start)
+    finished = read.done.is_set() or ctx["clock"].sleep(PICK_ANSWER_WITHIN_S, read.done)
+    if read.renewed is not None:
+        # the answer sets the cookie with the new pair (identity.extend_cookie)
+        g.penguin_identity = read.renewed
+        g.penguin_extend = read.renewed
+    if not finished:
+        raise FrontError("onshape.still_reading",
+                         f"pick {form['pick_number']}: still being read after "
+                         f"{PICK_ANSWER_WITHIN_S} s; the page sends it again to wait for it",
+                         headers={"Retry-After": "1"})
+    read.taken = True
+    if read.error is not None:
+        raise read.error
+    data, headers = read.answer
+    response = Response(data, 200, content_type="application/octet-stream")
+    response.headers.update(headers)
     return response
+
+
+def _read_pick(app, pick, identity, read):
+    """The read of one pick, in a thread of its own, ending its line whatever its end."""
+    with app.app_context():
+        try:
+            response = pick.make()
+            read.answer = (response.get_data(), {name: response.headers[name] for name in
+                                                 (NAME_HEADER, UNITS_HEADER, SHA_HEADER)})
+            pick.end("part")
+        except FrontError as exc:
+            read.error = exc
+            pick.end(exc.code)
+        except Exception as exc:  # noqa: BLE001 - raised again in the request that takes it
+            read.error = exc
+            pick.end("front.unexpected")
+        finally:
+            if pick.calls.identity is not identity:
+                read.renewed = pick.calls.identity
+            read.done.set()
+            pick.ctx["clock"].wake()
 
 
 class Pick:
@@ -444,32 +612,64 @@ class Pick:
 
     def element_kind(self):
         key = self._key(self.element_id)
-        kind = self.ctx["onshape_memory"].get("kind", key)
-        if kind is not None:
-            self.kept.append("kind")
-        else:
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
             body, _size = self.json_call(
                 "kind", f"/documents/d/{self.document_id}/{self.wvm}/{self.wvm_id}/elements",
                 {"elementId": self.element_id})
             try:
-                kind = pick_reading.element_kind(body, self.element_id)
+                found = pick_reading.element_kind(body, self.element_id)
             except Unusable as exc:
                 self.refuse("onshape.pick_unreadable", str(exc))
-            if kind is None:
+            if found is None:
                 self.refuse("onshape.pick_unreadable",
                             f"the list of elements does not name element {self.element_id}")
-            self.ctx["onshape_memory"].put("kind", key, kind)
+            memory.put("kind", key, found)
+            return found
+
+        kind, kept = memory.shared("kind", key, fetch)
+        if kept:
+            self.kept.append("kind")
         self.line["element_kind"] = kind[:40]
         return kind
 
     def _kept_or_asked(self, table, key, step, path, query):
-        """(the answer, whether it came from memory)."""
-        found = self.ctx["onshape_memory"].get(table, key)
-        if found is not None:
-            return found, True
-        body, size = self.json_call(step, path, query)
-        self.ctx["onshape_memory"].put(table, key, body, size)
-        return body, False
+        """(the answer, whether it came from memory); one call for picks asking at once."""
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
+            if step == "definition":
+                self._definition_known_failing()
+            body, size = self.json_call(step, path, query)
+            memory.put(table, key, body, size)
+            return body
+
+        return memory.shared(table, key, fetch)
+
+    # An assembly's definition that answered `5xx`, remembered: for the element at the
+    # click's workspace microversion (or the version the panel is at) as long as the front
+    # server runs, else for `KEPT_S`.
+
+    def _definition_fails_key(self):
+        microversion = self.form["pick"].get("workspaceMicroversionId")
+        if self.wvm == "w" and not (isinstance(microversion, str) and microversion):
+            return "definition_fails_recent", self._key(self.element_id, self.configuration)
+        return "definition_fails", self._key(self.element_id, self.configuration,
+                                             microversion if self.wvm == "w" else None)
+
+    def _definition_known_failing(self):
+        """Raises `_DefinitionUnanswered` when the definition is remembered failing."""
+        table, key = self._definition_fails_key()
+        status = self.ctx["onshape_memory"].get(table, key)
+        if status is not None:
+            self.kept.append("definition_fails")
+            raise _DefinitionUnanswered(status)
+
+    def _remember_definition_fails(self, status):
+        if "definition_fails" not in self.kept:
+            table, key = self._definition_fails_key()
+            self.ctx["onshape_memory"].put(table, key, status)
 
     def _found_in(self, table, key, path, query, read):
         """(the answer, what `read` found in it): a kept answer in which `read` finds nothing
@@ -518,13 +718,21 @@ class Pick:
             definition, instance = self._found_in("definition", key, api, query,
                                                   lambda body: pick_reading.walk(body, path))
         except _DefinitionUnanswered as exc:
+            self._remember_definition_fails(exc.status)
             return self.by_bill_of_materials(path, exc.status)
         if instance is None or not isinstance(instance.get("partId"), str):
-            self.refuse("onshape.pick_unreadable",
-                        f"the occurrence path {' > '.join(path)} names no instance of a part "
-                        "in the assembly's definition")
+            self.path_not_followed(definition, path, "the assembly's definition")
         return self.of_instance(definition, instance, path,
                                 (self.document_id, self.wvm, self.wvm_id))
+
+    def path_not_followed(self, definition, path, where):
+        """The refusal of a path the definition does not lead to a part along: clicking again
+        cannot help, so its own code; the line's `walk` says where the walk stopped."""
+        trace = pick_reading.walk_trace(definition, path)
+        self.line["walk"] = trace
+        self.refuse("onshape.path_not_followed",
+                    f"the occurrence path {' > '.join(path)} names no instance of a part in "
+                    f"{where}; the walk stopped after {trace['matched']} of {len(path)} ids")
 
     def of_instance(self, definition, instance, path, home):
         """The source of the part of `instance`, found in `definition` by `path`; `home` is
@@ -557,8 +765,9 @@ class Pick:
         (`sub_definition`). Every failure of either step is `onshape.pick_unreadable` naming
         the step; the pick's time bound and the sign-in are as for any call."""
         route = self.line["second_route"] = {"definition_status": status, "row": None,
-                                             "failed_step": None}
+                                             "failed_step": None, "bom_tries": 0}
         self.definition_status = status
+        self.deadline = self.started + SECOND_ROUTE_BOUND_S
         api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
         query = self._configured(dict(BOM_QUERY), self.configuration)
         _bom, row = self._route_found("bom", self._key(self.element_id, self.configuration),
@@ -595,9 +804,8 @@ class Pick:
             "sub_definition", sub_key, sub_api, sub_query,
             lambda body: pick_reading.walk(body, path[1:]))
         if instance is None or not isinstance(instance.get("partId"), str):
-            self.route_failed("sub_definition",
-                              f"the occurrence path {' > '.join(path[1:])} names no instance "
-                              "of a part in the sub-assembly's definition")
+            self.line["second_route"]["failed_step"] = "sub_definition"
+            self.path_not_followed(definition, path[1:], "the sub-assembly's definition")
         try:
             return self.of_instance(definition, instance, path,
                                     (place["document_id"], place["wvm"], place["wvm_id"]))
@@ -638,25 +846,59 @@ class Pick:
             except Unusable as exc:
                 self.route_failed(step, str(exc))
 
-        body = memory.get(step, key)
-        kept = body is not None
-        body = body if kept else asked()
+        body, kept = memory.shared(step, key, asked)
         found = found_in(body)
         if found is None and kept:
-            body, kept = asked(), False
+            memory.put(step, key, None)
+            body, kept = memory.shared(step, key, asked)
             found = found_in(body)
         if kept:
             self.kept.append(step)
         return body, found
 
     def _route_call(self, step, path, query):
-        """(the JSON, its bytes) of one call of the second route, or `route_failed`."""
-        try:
-            answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
-        except FrontError as exc:
-            if exc.code not in ("onshape.unreachable", "onshape.export_failed"):
-                raise
-            self.route_failed(step, "no answer from Onshape")
+        """(the JSON, its bytes) of one call of the second route. The bill of materials is
+        tried `retrying.BOM_TRIES` times on the policy's waits while it gives no answer or
+        answers `5xx`, within the route's bound; its tries spent are `onshape.took_too_long`,
+        which the page does not try again. A sub-assembly's definition that gives no answer
+        is `onshape.unreachable`, which the page tries again (the bill of materials kept).
+        Any other failure is `route_failed`."""
+        tries = retrying.BOM_TRIES if step == "bom" else 1
+        timeout_s = BOM_TIMEOUT_S if step == "bom" else SUB_DEFINITION_TIMEOUT_S
+        waits = retrying.Waits()
+        for attempt in range(1, tries + 1):
+            if step == "bom":
+                self.line["second_route"]["bom_tries"] = attempt
+            try:
+                answer = self.ask(step, path, query=query, timeout_s=timeout_s)
+                why = None if answer.status < 500 else f"it answered {answer.status}"
+            except FrontError as exc:
+                if exc.code == "onshape.took_too_long":
+                    self.line["second_route"]["failed_step"] = step
+                    raise
+                if exc.code not in ("onshape.unreachable", "onshape.export_failed"):
+                    raise
+                why = "no answer from Onshape"
+            if why is None:
+                break
+            if attempt == tries:
+                self.line["second_route"]["failed_step"] = step
+                if step == "bom":
+                    self.refuse("onshape.took_too_long",
+                                f"the definition answered {self.definition_status}, and the "
+                                f"bill of materials gave no usable answer in {tries} tries, "
+                                f"each waiting {BOM_TIMEOUT_S} s: {why}")
+                if why == "no answer from Onshape":
+                    self.refuse("onshape.unreachable",
+                                f"the definition answered {self.definition_status}, and the "
+                                f"second route's {step} call gave no answer in "
+                                f"{timeout_s} s")
+                self.route_failed(step, why)
+            wait = waits.take()
+            if self.ctx["clock"].now() + wait >= self.deadline:
+                self.line["second_route"]["failed_step"] = step
+                self.too_long(f"waiting to try the {step} call again")
+            self.ctx["onshape_pause"](wait)
         if not 200 <= answer.status < 300:
             self.route_failed(step, f"it answered {answer.status}")
         body = None if answer.too_large else answer.json()
@@ -668,11 +910,9 @@ class Pick:
     def units(self):
         """The document's units; any failure but `402` gives millimetres, with the reason."""
         key = self._key()
-        found = self.ctx["onshape_memory"].get("units", key)
-        if found is not None:
-            self.kept.append("units")
-            units, why = found
-        else:
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
             try:
                 answer = self.ask("units", f"/documents/d/{self.document_id}/{self.wvm}/"
                                            f"{self.wvm_id}/unitinfo", timeout_s=CALL_TIMEOUT_S)
@@ -683,10 +923,15 @@ class Pick:
             if answer is not None and answer.status == 402:
                 self.refuse_status("units", answer)
             if answer is None or not 200 <= answer.status < 300:
-                units, why = "mm", "failed"
-            else:
-                units, why = pick_reading.units_of(answer.json())
-                self.ctx["onshape_memory"].put("units", key, (units, why))
+                return "mm", "failed"
+            found = pick_reading.units_of(answer.json())
+            memory.put("units", key, found)
+            return found
+
+        # shared with picks at once, a failed read's millimetres included
+        (units, why), kept = memory.shared("units", key, fetch)
+        if kept:
+            self.kept.append("units")
         self.line["units"], self.line["units_why"] = units, why
         return units
 

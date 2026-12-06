@@ -41,7 +41,7 @@ test('the three ids travel as they arrived, unfilled text included, and messages
   assert.deepEqual(win.sent[0], { message: { messageName: 'applicationInit', documentId: IDS.documentId, workspaceId: '{$workspaceId}', elementId: IDS.elementId }, targetOrigin: '*' });
 });
 
-test('the Parts step asks for one solid body, numbering its requests, and asks again after every answer', async () => {
+test('the Parts step asks for one solid body, numbering its requests, and asks again at once after a click', async () => {
   const { panel, win } = make();
   panel.start();
   panel.enterParts();
@@ -53,8 +53,8 @@ test('the Parts step asks for one solid body, numbering its requests, and asks a
   await settle();
   assert.equal(win.sent[2].message.messageName, 'requestSelection');
   assert.equal(win.sent[2].message.messageId, 'penguinslicer-2');
-  win.hear({ ...PART_STUDIO, selections: [] });
-  assert.equal(win.sent[3].message.messageId, 'penguinslicer-3', 'an empty answer asks again too');
+  win.hear({ ...PART_STUDIO, messageId: 'penguinslicer-2', selections: [] });
+  assert.equal(win.sent.length, 3, 'an answer with no click asks nothing again at once (onshape-selection-loop.test.js)');
 });
 
 test('a pending answer is no pick and leaves the request open', async () => {

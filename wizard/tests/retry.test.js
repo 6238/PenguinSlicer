@@ -790,6 +790,17 @@ for (const [code, status] of [['onshape.unreachable', 503], ['onshape.asked_too_
   });
 }
 
+test('a pick answered onshape.still_reading is sent again quietly, never counted among its three tries', async () => {
+  const { clock, server, api } = setUp();
+  const reading = errorReport('onshape.still_reading', { retryable: true });
+  server.script('POST', '/api/onshape/parts', ...Array.from({ length: 5 }, () => steps.report(reading, { status: 503, retryAfter: 1 })),
+    steps.answer(200, {}));
+  const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(120 * S);
+  assert.equal((await answer).ok, true);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 6);
+});
+
 test('a pick\'s attempts with no answer do not count toward its three tries', async () => {
   const { clock, server, api } = setUp();
   server.script('POST', '/api/onshape/parts', steps.drop(), steps.drop(), steps.report(errorReport('onshape.unreachable'), { status: 503 }),

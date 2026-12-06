@@ -30,7 +30,8 @@ const SEARCH = '?in=onshape&documentId=5f0c2a9e1b7d4c3a8e6f0001&workspaceId=5f0c
 function fakePanel() {
   return {
     notices: [],
-    notify(notice) { this.notices.push(notice); },
+    // as the panel's: a notification with the key of one shown replaces it
+    notify(notice) { this.notices = [...this.notices.filter((n) => n.key !== notice.key), notice]; },
     dropNotice() {},
     tell: { confirm: async () => false },
   };
@@ -63,6 +64,9 @@ async function openPage({ records = new FakeRecords(), tab = new FakeTab() } = {
   return { clock, server, store, storage, records, tab, parts, panel, onshape, click, lines };
 }
 
+// the notifications, each its action's label; the key (the refusal's code and the click's memory)
+// is the panel's own business
+const noticesOf = (panel) => panel.notices.map(({ action, key, ...n }) => ({ ...n, action: action?.label }));
 const rowsOf = (parts) => parts.rows().map((r) => ({ name: r.name, quantity: r.quantity, arriving: r.arriving, pick: r.pick ?? null }));
 
 test('the arriving row is shown the moment a pick is heard, counted as arriving, and never stored', async () => {
@@ -185,9 +189,57 @@ test('a pick whose three tries are spent removes its row and names the part in t
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
   assert.equal(page.server.made('POST', '/api/onshape/parts').length, 3);
-  assert.deepEqual(page.panel.notices, [{
-    kind: 'error', what: 'Onshape did not answer about Shooter Hood Rib, so it was not added.', todo: 'Click the part again later.', key: 'pick:1',
+  const what = 'Onshape did not answer about Shooter Hood Rib, so it was not added.';
+  assert.deepEqual(noticesOf(page.panel), [{
+    kind: 'error', what, todo: 'Click the part again later.', action: 'Try again',
   }]);
+});
+
+// a refusal that may be tried again and names no part (took_too_long before a name was found)
+const TOO_LONG = errorReport('onshape.took_too_long', { retryable: true });
+
+test('the same refusal of the same click again replaces its red line, and Try again sends the click again', async () => {
+  const page = await openPage();
+  page.server.script('POST', '/api/onshape/parts', steps.report(TOO_LONG, { status: 504 }), steps.report(TOO_LONG, { status: 504 }), steps.hold());
+  page.click();
+  await settle();
+  await page.parts.idle();
+  page.click();
+  await settle();
+  await page.parts.idle();
+  assert.equal(page.panel.notices.length, 1, 'one red line for the same failure');
+  page.panel.notices[0].action.onClick();
+  await settle();
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 3);
+  assert.deepEqual(rowsOf(page.parts), [{ name: '', quantity: 1, arriving: true, pick: 3 }]);
+});
+
+test('two parts refused with the same code and no part named each keep their own red line and Try again', async () => {
+  const page = await openPage();
+  page.server.script('POST', '/api/onshape/parts', steps.report(TOO_LONG, { status: 504 }), steps.report(TOO_LONG, { status: 504 }), steps.hold());
+  page.click();
+  await settle();
+  await page.parts.idle();
+  page.click({ ...ANSWER, selections: [{ ...ANSWER.selections[0], selectionId: 'JKD' }] });
+  await settle();
+  await page.parts.idle();
+  assert.equal(page.panel.notices.length, 2);
+  page.panel.notices[0].action.onClick();
+  await settle();
+  const sentAgain = page.server.made('POST', '/api/onshape/parts')[2];
+  assert.equal(JSON.parse(sentAgain.body).pick.selectionId, ANSWER.selections[0].selectionId, 'the first part, not the last');
+});
+
+test('a refusal that cannot be tried again offers no Try again', async () => {
+  const page = await openPage();
+  for (const name of ['pick-path-not-followed.json', 'pick-not-a-solid.json']) {
+    const report = example(`onshape-front/${name}`);
+    page.server.script('POST', '/api/onshape/parts', steps.report(report, { status: 422 }));
+    page.click();
+    await settle();
+    await page.parts.idle();
+    assert.equal(page.panel.notices.at(-1).action, undefined, name);
+  }
 });
 
 test('a refusal removes the row and shows its notification, the report\'s sentences as they are', async () => {
@@ -198,7 +250,7 @@ test('a refusal removes the row and shows its notification, the report\'s senten
   await settle();
   await page.parts.idle();
   assert.deepEqual(page.parts.rows(), []);
-  assert.deepEqual(page.panel.notices, [{ kind: 'error', what: report.message, todo: report.remedy, key: 'pick:1' }]);
+  assert.deepEqual(noticesOf(page.panel), [{ kind: 'error', what: report.message, todo: report.remedy, action: undefined }]);
   assert.equal(page.store.get().plate.arriving, 0);
 });
 

@@ -36,6 +36,20 @@ export const RETRY_LONG_WAIT_S = 15;
 // A request that spends a call to Onshape is tried at most this many times for the codes of
 // Onshape or the sign-in not answering, then fails.
 export const ONSHAPE_TRIES = 3;
+// Inside Onshape's panel: the most picks sent to the front server at once; a further click
+// waits for one of them to end. The front server shares one call of the same answer between
+// picks made at once, so that none is spent twice.
+export const PICKS_AT_ONCE = 3;
+
+// The loop guard (loop-guard.js): the most calls of one kind each primitive makes in any
+// LOOP_GUARD_WINDOW_S before that kind is stopped. Honest peak: about 60 requests of one path a
+// minute (the printer's status every second for 30 s after a pairing; a slice asked every 2 s;
+// the page's lines posted every 2 s), a message to Onshape's page at most once a click. The fault
+// of Sun 2026-12-06 sent 60 messages a second (3,600 a minute) and three lines with each. A joined
+// run, whose intervals are near zero, raises them by the page's tag
+// `penguinslicer-loop-guard-times` (the front server's PENGUIN_LOOP_GUARD_TIMES), never here.
+export const LOOP_GUARD_WINDOW_S = 60;
+export const LOOP_GUARD_CEILINGS = { request: 300, message: 60, line: 300 };
 export const ATTEMPT_TIMEOUT_S = 15;
 export const UPLOAD_ATTEMPT_TIMEOUT_S = 60;
 

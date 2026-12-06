@@ -5,6 +5,8 @@
 
 export const CLICK_A_PART = 'Click a part in Onshape.';
 export const ARRIVING = 'Arriving from Onshape…';
+// An arriving row whose pick is still being made after a few seconds, or retried.
+export const WAITING = 'Still waiting for Onshape…';
 export const NO_DOCUMENT = {
   message: 'PenguinSlicer was opened without a document.',
   remedy: 'Close this panel and open it from a Part Studio or an Assembly in Onshape.',

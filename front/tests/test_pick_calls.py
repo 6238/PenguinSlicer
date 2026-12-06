@@ -66,7 +66,7 @@ def test_a_path_not_in_a_kept_definition_asks_for_it_again_once(client, onshape)
     onshape.requests.clear()
     body = assembly()
     body["pick"]["occurrencePath"] = ["MNewInstance"]
-    assert post_pick(client, body).get_json()["code"] == "onshape.pick_unreadable"
+    assert post_pick(client, body).get_json()["code"] == "onshape.path_not_followed"
     assert steps(onshape) == ["definition"]
 
 
@@ -87,6 +87,110 @@ def test_at_most_256_answers_of_a_kind_are_kept_the_oldest_dropped(clock):
         memory.put("parts", n, [n])
     assert memory.get("parts", 0) is None and memory.get("parts", 1) == [1]
     assert memory.get("parts", KEPT_ENTRIES) == [KEPT_ENTRIES]
+
+
+def test_picks_at_once_share_one_call_of_the_same_answer(clock):
+    # Parts fetched several at a time: while one pick asks Onshape for an answer, another
+    # asking for the same answer waits and reads what the first kept; a failed fetch leaves
+    # nothing kept, and the next to ask fetches.
+    import threading
+
+    from penguin_front.picks import Memory
+
+    memory = Memory(clock)
+    calls, release, started = [], threading.Event(), threading.Event()
+
+    def fetch():
+        calls.append(1)
+        started.set()
+        release.wait(30)  # hang guard only: the test releases it
+        memory.put("bom", "k", {"rows": []}, 10)
+        return {"rows": []}
+
+    results = []
+    first = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
+    first.start()
+    assert started.wait(30)
+    second = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
+    second.start()
+    release.set()
+    first.join(30)
+    second.join(30)
+    assert len(calls) == 1
+    assert sorted(kept for _value, kept in results) == [False, True]
+
+    def failing():
+        raise RuntimeError("no answer")
+    with pytest.raises(RuntimeError):
+        memory.shared("parts", "p", failing)
+    assert memory.shared("parts", "p", lambda: "asked again") == ("asked again", False)
+
+
+def test_a_shared_read_that_fails_fails_its_waiters_too_with_one_call(clock):
+    # three picks at once with a failing answer: its tries are counted once, not once a pick
+    import threading
+
+    from penguin_front.picks import Memory
+
+    memory = Memory(clock)
+    calls, release, started = [], threading.Event(), threading.Event()
+
+    def failing():
+        calls.append(1)
+        started.set()
+        release.wait(30)  # hang guard only: the test releases it
+        raise RuntimeError("the bill of materials gave no answer in 5 tries")
+
+    outcomes = []
+
+    def pick():
+        try:
+            outcomes.append(memory.shared("bom", "k", failing))
+        except RuntimeError as exc:
+            outcomes.append(str(exc))
+
+    first = threading.Thread(target=pick)
+    first.start()
+    assert started.wait(30)
+    waiters = [threading.Thread(target=pick) for _ in range(2)]
+    for waiter in waiters:
+        waiter.start()
+    assert memory.waiting("bom", "k", 2, 30)
+    release.set()
+    for thread in [first, *waiters]:
+        thread.join(30)
+    assert len(calls) == 1
+    assert outcomes == ["the bill of materials gave no answer in 5 tries"] * 3
+
+
+def test_a_shared_value_not_kept_is_handed_to_its_waiters(clock):
+    # the units: a failed read gives millimetres and keeps nothing, and a pick waiting on it
+    # takes the same answer rather than asking again
+    import threading
+
+    from penguin_front.picks import Memory
+
+    memory = Memory(clock)
+    calls, release, started = [], threading.Event(), threading.Event()
+
+    def units():
+        calls.append(1)
+        started.set()
+        release.wait(30)  # hang guard only
+        return ("mm", "failed")
+
+    outcomes = []
+    first = threading.Thread(target=lambda: outcomes.append(memory.shared("units", "k", units)))
+    first.start()
+    assert started.wait(30)
+    second = threading.Thread(target=lambda: outcomes.append(memory.shared("units", "k", units)))
+    second.start()
+    assert memory.waiting("units", "k", 1, 30)
+    release.set()
+    first.join(30)
+    second.join(30)
+    assert len(calls) == 1
+    assert sorted(outcomes) == [(("mm", "failed"), False), (("mm", "failed"), True)]
 
 
 def test_answers_past_their_ten_minutes_are_dropped_at_the_next_keeping(clock):

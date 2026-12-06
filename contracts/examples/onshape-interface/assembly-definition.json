@@ -116,6 +116,9 @@
           "fullConfiguration": "default",
           "isStandardContent": false
         }
+      ],
+      "patterns": [
+        {"id": "FGussetPattern01", "name": "Linear pattern 1", "suppressed": false, "seedToPatternInstances": {"MGussetInstance0000002": ["IGussetCopy00000001"]}}
       ]
     }
   ],

@@ -26,11 +26,13 @@ function button(label, className, onClick) {
 }
 
 // A notification: kind 'info', 'ok', 'warn' or 'error' (the colour of its left edge).
-export function notification({ kind = 'info', what, todo, onClose }) {
+export function notification({ kind = 'info', what, todo, onClose, action = null }) {
   const box = el('div', `notice ${kind}`);
   const body = el('div', 'n-body');
   body.append(el('div', 'n-what', what));
   if (todo) body.append(el('div', 'n-todo', todo));
+  // one action of its own (a refused pick's Try again), a link-like button under the sentences
+  if (action) body.append(button(action.label, 'n-action', action.onClick));
   const close = button('×', 'n-x', onClose);
   close.setAttribute('aria-label', CLOSE_NOTIFICATION);
   box.append(body, close);

@@ -1165,9 +1165,10 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    `entityId`; `PATH_ROWS`: `occurrencePath`, `occurrence.path`, `path`; `selectionId` and
    `occurrencePath` SEEN Sun 2026-12-06, the others BELIEVED, from PenguinCAM's CNC panel and
    print prototype) finds the part id (`PART_ID`: 1 to 100 of `[A-Za-z0-9_:+=-]`) and an
-   occurrence path (1 to 32 instance ids, `INSTANCE_ID`: the part id's form, then at most one
-   `/` and more of it, of the form seen, such as `MQx7Kp2Lr9vB4sT/3`; an instance id is only compared,
-   never put in an address). No part id is `onshape.pick_unreadable`, its `detail` naming
+   occurrence path (1 to 32 instance ids, each any text of 1 to `MAX_INSTANCE_ID` (200)
+   characters: an instance id is only compared, never put in an address, so nothing about
+   its characters is assumed; SEEN Sun 2026-12-06: a slash after the first letter, a slash
+   and a plus in one id, ids beginning with `I`). No part id is `onshape.pick_unreadable`, its `detail` naming
    the pick's keys and saying it is a fault.
 3. `kind`: `GET /documents/d/{d}/{wvm}/elements?elementId={e}`, `elementType`
    `PARTSTUDIO` or `ASSEMBLY`; anything else, or an element not listed, is
@@ -1177,13 +1178,20 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    `bodyType` is not `solid`. An Assembly: `definition`, `GET /assemblies/d/{d}/{wvm}/e/{e}`
    (with the panel's configuration), the path walked through `rootAssembly.instances` and
    the `subAssemblies` matched by document, element, microversion and configuration
-   (`pick_reading.walk`), the last instance a part's; `isStandardContent` is
+   (`pick_reading.walk`), the last instance a part's; an id not among a level's `instances`
+   but made by one of its `patterns` (`seedToPatternInstances`) names its seed's instance
+   (BELIEVED: what an id beginning with `I` is). A path not followed to a part is
+   `onshape.path_not_followed` (`Pick.path_not_followed`), the definition asked again once,
+   its line's `walk` from `pick_reading.walk_trace` (the leading ids matched, their
+   instances' `type`, the occurrences counted, whether an occurrence's path holds the first
+   id not matched, its first letter, the first letters of the ids at the level where the
+   walk stopped and that level's patterns; no id); `isStandardContent` is
    `onshape.standard_content`; a `bodyType` in the definition's `parts` other than `solid`
    is `onshape.not_a_solid`; the name is the instance's without ` <n>`; the source is the
    open document's place, else the instance's `documentVersion` (`v`), else its
    `documentMicroversion` (`m`), with the open document as `linkDocumentId`, and the
-   instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part or
-   path not in a kept list asks for the list again once; still missing, it is
+   instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part not
+   in a kept list asks for the list again once; still missing, it is
    `onshape.pick_unreadable`. A definition answered 500 or above takes the second route
    (below).
 5. `units`: `GET /documents/d/{d}/{wvm}/unitinfo`; `defaultUnits.units` with `key`
@@ -1220,25 +1228,60 @@ it (`pick_reading.walk`); the instance found goes through `Pick.of_instance` wit
 as home, and a part of another document than the open one gets the open document as
 `linkDocumentId`. Both answers are kept in the tables `bom` and `sub_definition`, keyed by
 the user and the place asked, and a row or path missing from a kept answer asks for it again
-once (`Pick._route_found`). Every failure of either step (`Pick._route_call`: a status that
-is not a success, no answer, an answer not JSON or past its limit; `Unusable`; no row; a
-part row with a longer path; a sub-assembly row with a one-id path; a path the sub-assembly
-does not hold) is `onshape.pick_unreadable` (`Pick.route_failed`), its `detail` naming the
-step; the pick's 60 seconds (`onshape.took_too_long`) and a second `401`
-(`front.not_signed_in`) are as for any call. The line's `second_route`: `definition_status`,
-`row`, `failed_step`.
+once (`Pick._route_found`). **Waits and tries** (`Pick._route_call`): `bom` waits
+`BOM_TIMEOUT_S` (60) and is tried `retrying.BOM_TRIES` (5) times while it gives no answer or
+answers `5xx`, the waits between tries `retrying.Waits` (1, 1.4, 2, 2.8 s) passed through
+`ctx["onshape_pause"]` (the clock's `sleep`; the suite's `panel_app` passes them on the fake
+clock); its tries spent are `onshape.took_too_long` ("Onshape took too long to answer about
+the part you clicked"), which the page never sends again, so the bill of materials is asked
+at most five times for one click. `sub_definition` waits `SUB_DEFINITION_TIMEOUT_S` (30); no
+answer is `onshape.unreachable`, which the page tries again within its three tries, `bom`
+kept. Taking the route moves the pick's bound to `SECOND_ROUTE_BOUND_S` (300) from its
+start; a wait that would pass it is `onshape.took_too_long`. Every other failure of either
+step (a status that is not a success, an answer not JSON or past its limit; `Unusable`; no
+row; a part row with a longer path; a sub-assembly row with a one-id path; a path the
+sub-assembly does not hold) is `onshape.pick_unreadable` (`Pick.route_failed`), its
+`detail` naming the step; a second `401` (`front.not_signed_in`) is as for any call. The
+line's `second_route`: `definition_status`, `row`, `failed_step`, `bom_tries`.
+**Remembered failing:** the definition's `5xx` is kept (`Pick._remember_definition_fails`)
+in the table `definition_fails`, keyed by the user, place, element, configuration and the
+click's `workspaceMicroversionId` (none in a version), as long as the front server runs, or,
+for a click in a workspace with no microversion, in `definition_fails_recent` for `KEPT_S`;
+a pick meeting it (`Pick._definition_known_failing`, before the definition's call) goes
+straight to the bill of materials, its `kept` holding `definition_fails`. The bill of
+materials itself is kept for `KEPT_S` per user and element, across pages.
 
 **Each call once.** A `5xx` to any other call of a pick is `onshape.unreachable`, the call
-made once in the request; the page's three tries are the page's. Tests:
-`tests/test_pick_calls.py` (one call counted for each step), `tests/test_pick_second_route.py`.
+made once in the request; the page's three tries are the page's. **Picks at once** share one
+call of the same answer (`Memory.shared`: while one pick fetches a key, another asking for it
+waits, at most `SHARED_WAIT_S` (330) as a hang guard, and takes the fetcher's answer, kept or
+not (the units' millimetres after a failed read), or its failure, raised again: the tries of one
+answer are made once for picks at once, so three picks of a failing bill of materials make its
+five tries once; a fetch that failed keeps nothing, and a pick that asks after it fetches
+again). The kind, a Part Studio's parts, a definition, the bill of materials, a sub-assembly's
+definition and the units are all read so; a pick's own state (`Pick`, its `UserCalls`, its
+line) is its own, and a user's renewals are one at a time (`Renewals`). Tests:
+`tests/test_pick_calls.py` (one call counted for each step; picks at once share one call),
+`tests/test_pick_second_route.py`, `tests/test_pick_second_route_waits.py`.
 
-**What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` for as long as the front
-server runs, `parts`, `definition`, `bom`, `sub_definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
+**What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` and `definition_fails` for as long as the front
+server runs, `parts`, `definition`, `bom`, `sub_definition`, `definition_fails_recent` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
 (256) of each and `KEPT_BYTES` (32 MiB, *proposed*) of the answers each was read from, the
 oldest dropped first, and every keeping drops the entries past their time; keyed by the
 user, document, place, element and configuration (*proposed*: by the user too, so that no
 answer of Onshape's reaches a user it was not given to). An answer that answers JSON past
 `onshape.MAX_JSON_BYTES` is `onshape.pick_unreadable`.
+**One read a pick** (`Reads`, `ctx["pick_reads"]`; the contract's "Still reading"): the
+route runs the pick (`Pick.make` and its line) in a thread of its own (`_read_pick`, in an app
+context), keyed by the user, page id, `message_id` and `pick_number`; a request of a pick
+already being read joins it. The request waits for the read's end at most
+`PICK_ANSWER_WITHIN_S` (90, under Cloudflare's 100 s on a silent request, past which the page
+would see `524` and send a new pick) on the clock (`clock.sleep(…, read.done)`; the read wakes
+the clock at its end), then answers the part or the refusal, or, the read going on,
+`onshape.still_reading` (`503`, `Retry-After` 1), which the report `errors` does not count. A
+renewal in the read sets the cookie of the request that answers. A read that ended while no
+request waited is kept `READ_KEPT_S` (600), at most `READS_KEPT` (1,024), until a repeat takes
+it once. `PICKS_PER_MINUTE` counts reads, not requests. Tests: `tests/test_pick_reads.py`.
 **Time:** the calls together have `PICK_BOUND_S` (60) on the front server's clock; before
 each call and after each the time left is checked, and a call's own time-out is the smaller
 of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *proposed*): a
@@ -1295,10 +1338,14 @@ whose own `dropped` is above 0, writes `panel_lines_dropped` (`by_page`, `by_use
 for each `page_id` in the span, a heading (its lines, its calls with status 200 to 399, the
 `download` hops apart, its users' keys or "not signed in", its page versions, the Connect
 page's load it followed by `after`, and "the page's code did not run" for a `panel_page`
-with no `panel_opened`), then its lines of both components in the order of `time`, the
+with no `panel_opened`), then, when the page has `panel_lines_dropped` lines, their totals
+(`page_dropped`, the lines the page itself dropped, and the sum of the front server's six
+limits) and, when the page dropped more than `PAGE_DROPPED_MANY` (1,000) of its own, a
+plain warning that it was probably repeating something, then its lines of both components in the order of `time`, the
 page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
-out). `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
+out). The report `errors` counts, below the error codes, the pages that dropped more than
+`PAGE_DROPPED_MANY` of their own lines. `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
 Every load of the page in Onshape's panel has a page id. The front server records the load
@@ -1971,8 +2018,28 @@ the reset, at most 12 attempts in any minute), and the waits of each loop in
 `tests/test_following.py` and `tests/test_collecting.py`.
 
 The calls a pick makes to Onshape are not retried by the front server: each is made once in
-a request, and the page's tries are the page's
+a request, and the page's tries are the page's, but for the bill of materials, tried
+`BOM_TRIES` (5) times on these waits
 ([A pick into a part](#a-pick-into-a-part)).
+
+### The loop guard
+
+A fail-safe below the retry policy at the one function that calls Onshape,
+`onshape.Onshape.ask` (`_guarded`, before anything is sent): `retrying.LoopGuard` counts the
+calls of one user (`GUARD_ONSHAPE_PER_USER`: 40 in any 10 s and 120 in any 60 s) and of one
+page (`GUARD_ONSHAPE_PER_PAGE`: 100 in any 60 s), figures set against an allowance of 2,500
+calls a year (honest peak: three first clicks at once, about 21 calls). The call past a ceiling
+trips its key, which latches: a user stays refused `GUARD_USER_LATCH_S` (600 s), a page until
+it reloads (a new page id), its refused calls neither made nor counted. A refused call is
+`onshape.asked_too_often` with a `detail` saying the loop guard stopped calls until when, and
+`Retry-After` the seconds left (at most 300); the call that trips writes one line
+`loop_guard_tripped` (`where` `onshape`, `scope` `user` or `page`, `step`, `count`, `until`, a
+UTC time or "the page reloads", `user_key`, `page_id`). There is no ceiling across users. The calls to the slice service and to the buckets have no
+one client function between them and are not guarded; printer delivery's connector is not
+guarded either (its calls are not made through one function). The report `errors` puts the
+trips first, in capitals, counting these lines and the page's failure reports
+`loop_guard_tripped`; the report `panel` says so under the page's heading. Tests:
+`tests/test_loop_guard.py`.
 
 ### The records of a sliced file
 
@@ -4576,6 +4643,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
 | `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
+| `PENGUIN_LOOP_GUARD_TIMES` (a whole number, 1 to 1,000; written into the page as `penguinslicer-loop-guard-times`, which multiplies the page's loop guard's ceilings; only a joined run gives it) | unset: the page's own ceilings | unset |
 | `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |
 | `PENGUIN_R2_ENDPOINT`, `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, `PENGUIN_STATE_BUCKET`, `PENGUIN_LOG_BUCKET` (phase 3) | unset: both buckets are folders | required: the account's endpoint, the credential that reads and writes both buckets, and the two buckets' names |
 | `PENGUIN_BEHIND_RAILWAY_EDGE` (phase 3) | unset: the client's address is the connection's | `1` |

@@ -114,3 +114,13 @@ def test_a_long_name_is_cut_to_200_characters_and_encoded_whole(client, onshape)
     assert unquote(header) == ("Ä/ " * 100)[:200]
     assert set(header) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
                               "0123456789-._~%")
+
+
+def test_a_path_through_an_instance_a_pattern_made_exports_its_seeds_part(client, onshape):
+    # BELIEVED: an id beginning with I is an instance a pattern made (SEEN Sun 2026-12-06: such
+    # ids in paths the definition's instances did not hold); the fake's definition has one
+    answer = post_pick(client, assembly_pick(["MSubAssembly1Instance00", "IGussetCopy00000001"],
+                                             part_id="JHH"))
+    assert answer.status_code == 200, answer.get_json()
+    assert unquote(answer.headers["X-PenguinSlicer-Part-Name"]) == "Gusset"
+    assert "/partid/JHH/" in onshape.stepped("export")[0]["path"]

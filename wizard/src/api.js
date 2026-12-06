@@ -177,7 +177,10 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //   heard(version): a version heard otherwise, as a progress stream's `version` event, told the same way.
 //   onSettled(listener): told each time the last pending request ends.
 //   board: the retry board, for the panel line.
-export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null, groupRefused = null, extraHeaders = null }) {
+//   guard: the loop guard (loop-guard.js), when given: a request whose method and path are past
+//     its ceiling resolves at once to {ok: false, stopped: true, guarded: true}, nothing sent;
+//     the option unguarded (the guard's own report) passes it.
+export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null, groupRefused = null, extraHeaders = null, guard = null }) {
   const board = createRetryBoard(clock);
   const versionListeners = new Set();
   const settledListeners = new Set();
@@ -229,6 +232,11 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     };
     const STOPPED = { ok: false, stopped: true };
     if (signal && signal.aborted) return STOPPED;
+    // The loop guard (loop-guard.js): a path called past its ceiling is refused here, unsent;
+    // `unguarded` is the guard's own report, which it cannot block.
+    if (guard && !options.unguarded && !guard.allow('request', `${method} ${path.split('?')[0]}`)) {
+      return { ok: false, stopped: true, guarded: true };
+    }
 
     pending += 1;
     let entry = null;

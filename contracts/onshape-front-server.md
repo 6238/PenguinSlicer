@@ -181,13 +181,43 @@ answer it makes this part set and hands it to the wizard:
 ```
 
 **Times.** The front server gives all the calls of one pick together 60 seconds
-(`PICK_BOUND_S`); past it, it stops and answers `onshape.took_too_long`. The page gives one
-attempt of this request 90 seconds (`PICK_ATTEMPT_TIMEOUT_S`) from sending until the
-answer's headers arrive, in place of the 15 seconds of other requests, so that it never
-gives up a pick the front server is still making.
+(`PICK_BOUND_S`), and 300 seconds from the pick's start once it takes
+[the second route](#the-second-route-for-an-assembly) (`SECOND_ROUTE_BOUND_S`); past it, it
+stops and answers `onshape.took_too_long`. Every request of a pick is answered within 90
+seconds (`PICK_ANSWER_WITHIN_S`), under Cloudflare's 100 seconds on a request that has sent no
+byte, past which it answers `524` ([Still reading](#still-reading)). The page gives one attempt
+of this request 120 seconds (`PICK_ATTEMPT_TIMEOUT_S`) from sending until the answer's
+headers arrive, in place of the 15 seconds of other requests, so that it never gives up an
+attempt the front server is still answering; a pick still being made after 5 seconds
+(`PICK_WAITING_S`) has its row say it is still waiting for Onshape.
 
-**One at a time.** The browser half sends one pick, waits for its answer and then sends the
-next, in the order heard.
+### Still reading
+
+A pick is one read, however many requests carry it. The front server keys a read by the
+user, the page id, `message_id` and `pick_number`. A request of a pick starts its read, or
+joins the read of the same pick under way, and waits for its end at most 90 seconds. A read
+still going on then is answered `onshape.still_reading` (`503`, `Retry-After` `1`), for
+example
+[pick-still-reading.json](examples/onshape-front/pick-still-reading.json):
+
+```json
+{"code": "onshape.still_reading", "message": "PenguinSlicer is still reading the part you clicked from Onshape.", "remedy": "It is asked for again by itself.", "retryable": true, "detail": "pick 2: still being read after 90 s; the page sends it again to wait for it"}
+```
+
+The page sends the same pick again (the same body) on the retry policy's waits, quietly,
+not counting it among the pick's three tries, and the repeat joins the read: the read's
+calls, and the bill of materials' five tries, are made once for the click. A read that ends
+while no request waits is kept, at most 600 seconds, for the next repeat, which takes its
+answer once; the pick's own bound (300 seconds at most) bounds it all. The read's line
+`pick` is written once, at its end.
+
+**Several at once.** The browser half sends up to three picks at once (the wizard's
+`PICKS_AT_ONCE`), in the order heard; a further click waits for one of them to end. The
+parts are told to the wizard in the order the picks were heard, whatever order their
+answers come in. A click that says what a click still being fetched said raises that pick's
+arriving row and sends nothing. The front server shares one call of the same answer (the
+kind, a Part Studio's parts, a definition, a bill of materials, a sub-assembly's definition,
+the units) between picks made at once, so that none is spent twice.
 
 ### Where a redirect is followed
 
@@ -223,11 +253,24 @@ part, or one of [the refusals](#the-refusals).
    `linkDocumentId` the open document; the rest of the path is walked in it as a whole path
    is walked in a definition. A part found in another document than the open one is
    exported through the open document (`linkDocumentId`).
-4. Every failure of either step (a status that is not a success, no answer, an answer the
+4. **Waits and tries.** The bill of materials waits 60 seconds for an answer
+   (`BOM_TIMEOUT_S`) and is tried up to five times (`BOM_TRIES`, the one exception to three
+   tries of a call to Onshape), on the retry policy's waits, while it gives no answer or
+   answers 500 or above; its tries spent are `onshape.took_too_long`, which the page does
+   not send again. A sub-assembly's definition waits 30 seconds (`SUB_DEFINITION_TIMEOUT_S`);
+   no answer is `onshape.unreachable`, which the page tries again within its three tries,
+   the bill of materials kept. The route's calls together end within 300 seconds of the
+   pick's start.
+5. Every other failure of either step (a status that is not a success, an answer the
    reader cannot use, no row for the first id, a part row with a longer path, a
    sub-assembly row with a path of one id, a path the sub-assembly's definition does not
    hold) is `onshape.pick_unreadable`, its `detail` and the pick's line naming the step.
-   The pick's 60 seconds and a second `401` are as for any call.
+   A second `401` is as for any call.
+6. **Remembered.** A definition that answered 500 or above is remembered for the element at
+   the click's workspace microversion (or at the version the panel is at) as long as the
+   front server runs, and for 600 seconds when the click names no microversion; a pick
+   meeting it goes straight to the bill of materials, and its line's `kept` holds
+   `definition_fails`.
 
 Both answers are kept as the others are, and a row or path not found in a kept answer asks
 for it again once. The route costs two calls more for the first pick in such an assembly;
@@ -263,11 +306,13 @@ name is used when it did not. `where.part` carries the name when there is one.
 | `onshape.export_failed` | `502` | Onshape refused or failed the export or a call before it with a status no other row names; or the export's redirects could not be followed (more than three, no address, an address that is neither `https` nor at [the origin of Onshape's interface](#where-a-redirect-is-followed), or one that cannot be followed: one the HTTP client cannot read, or holding a control character, a backslash or a user part); or the bytes are not a binary STL | false | "Onshape could not export `<name>`, so it was not added." Without a name: "Onshape could not export the part you clicked, so it was not added." | "Check in Onshape that it is one closed solid, not a surface and not several bodies, and that its Part Studio rebuilds with no red features." |
 | `onshape.not_a_solid` | `422` | The part the pick names is not a solid body | false | "`<name>` is not a solid part, so it was not added." Without a name: "What you clicked is not a solid part, so it was not added." | "Only a solid part can be printed. Click a solid part in Onshape." |
 | `onshape.standard_content` | `422` | The pick is an instance of Onshape's standard content | false | "`<name>` is from Onshape's standard content, so it was not added." Without a name: "What you clicked is from Onshape's standard content, so it was not added." | "Parts from Onshape's standard content cannot be added. Click a part of your own." |
-| `onshape.pick_unreadable` | `422` | The reader's table finds no part id (or, in an Assembly, no occurrence path) in the pick; or the id or path names nothing in Onshape's answer, asked again once; or the element is neither a Part Studio nor an Assembly; or an answer of Onshape's has a shape the reader cannot use, or is longer than 8 MiB, past which reading stops; or a step of [the second route](#the-second-route-for-an-assembly) failed | false | "PenguinSlicer could not tell which part was clicked in Onshape." | "Click the part again." |
+| `onshape.pick_unreadable` | `422` | The reader's table finds no part id (or, in an Assembly, no occurrence path) in the pick; or the part id names nothing in a Part Studio's list of parts, asked again once; or the element is neither a Part Studio nor an Assembly; or an answer of Onshape's has a shape the reader cannot use, or is longer than 8 MiB, past which reading stops; or a step of [the second route](#the-second-route-for-an-assembly) failed | false | "PenguinSlicer could not tell which part was clicked in Onshape." | "Click the part again." |
+| `onshape.path_not_followed` | `422` | The pick's occurrence path, read, does not lead to an instance of a part in an Assembly's definition (or, on [the second route](#the-second-route-for-an-assembly), in the sub-assembly's), the definition asked again once; an instance a pattern made is followed to its seed's. Clicking again cannot help. The pick's line `walk` says where the walk stopped: `matched` (the leading ids matched), `types` (each matched instance's `type`), `occurrences` (how many the definition lists), `unmatched_in_occurrences` (whether any occurrence's path holds the first id not matched), `unmatched_letter`, `level_letters` (the first letters of the ids at the level where it stopped, counted) and `level_patterns`; no id | false | "PenguinSlicer cannot yet read this kind of part in an assembly." | "Open the part's own Part Studio in Onshape and click the part there." |
 | `onshape.part_too_detailed` | `413` | The STL passed 7,864,320 bytes; the front server stopped reading | false | "`<name>` is too detailed to print here: it is larger than 7.5 MB, so it was not added." Without a name: "The part you clicked is too detailed to print here: it is larger than 7.5 MB, so it was not added." | "Simplify the part in Onshape, then click it again." |
 | `onshape.unreachable` | `503` | Onshape did not answer a call: no connection, a time-out of one call, or a status of 500 or above (but to an Assembly's definition, which takes [the second route](#the-second-route-for-an-assembly)) | true | "Onshape did not answer while exporting `<name>`." Without a name: "Onshape did not answer while PenguinSlicer looked up the part you clicked." | "Wait a moment, then click the part again." |
 | `onshape.asked_too_often` | `429` | Onshape answered `429`. The answer carries `Retry-After`: Onshape's own when it is 1 to 300 whole seconds, else `5` | true | "Onshape asked PenguinSlicer to wait before it exports more parts." | "The part is asked for again by itself in a moment." |
-| `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
+| `onshape.still_reading` | `503` | Not a failure: the pick is still being read after 90 seconds ([Still reading](#still-reading)); `Retry-After` `1`. The page sends the same pick again, quietly, never shows it and does not count it among its three tries | true | "PenguinSlicer is still reading the part you clicked from Onshape." | "It is asked for again by itself." |
+| `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds (300 on the second route), or the bill of materials' tries were spent | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
 | `onshape.document_not_readable` | `403` | Onshape answered `403`, or `404` to a call that reads the element (its kind, its parts, its definition) | false | "Onshape did not let PenguinSlicer read this document." | "Check that the document is shared with you in Onshape, then click the part again." |
 | `onshape.allowance_spent` | `503` | Onshape answered `402`: the year's allowance of calls is spent | false | The service's words | The service's words |
 
@@ -339,9 +384,9 @@ type, or off its list, is left out of the written line; a field not named here i
 | `message_sent` | Every message to Onshape's page | `target_origin`. `message`: as above. `cut` | yes (the Connect page's `applicationInit`) |
 | `user_guard` | The loop guard | `state`: `fired` (after Connect the signed-in user is still not the panel context's), `used` (a load that sent no user because of a kept finding), `cleared` (a kept finding dropped, a different user having signed in). `panel_user` and `user`: each id's [shape](#the-shape-of-a-value) | no |
 | `group_chosen` | Once the current group is chosen | `how`: `company` (the panel context's company is among the user's groups), `not_in_company` (it was named and is not), `remembered` (not named: the browser remembers the user is not in it), `no_company` (the panel context has none) | no |
-| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, or `STOPPED` for the answer to a stop). `picks`: how many entries its list held | no |
+| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, `STOPPED` for the answer to a stop, or `CANCELLED` for a request a newer one replaced). `picks`: how many entries its list held | no |
 | `pick_sent` | A pick's request sent, each attempt | `pick_number` | no |
-| `pick_repeat` | A click that says what an earlier click of a part on the plate said: the part's quantity raised, no request sent | `pick_number` | no |
+| `pick_repeat` | A click that says what an earlier click of a part on the plate said, or what the click of a pick still being fetched said: the part's (or the arriving row's) quantity raised, no request sent (SEEN working Sun 2026-12-06) | `pick_number`; `of_pick`, the pick still being fetched, when it is one | no |
 | `pick_ended` | A pick's end | `pick_number`. `outcome`: `part`, `refused` or `stopped` (the page left before the answer). `code`: with `refused`, at most 64 characters. `ms`: from heard to ended | no |
 | `width` | The page's width changed; at most once in 5 seconds | `width_px` | no |
 
@@ -600,10 +645,12 @@ What `createOnshapePanel` gives:
 | Member | Meaning |
 |---|---|
 | `start()` | Sends `applicationInit`. Called once, when the page's code starts |
-| `enterParts()` | The Parts step is shown: sends `requestSelection`, and again after every answer |
+| `enterParts()` | The Parts step is shown: sends `requestSelection`, one open at most. After a click (`SUCCESS` with an entry) for the open request it asks again at once; after any other ending of the open request (`CANCELLED`, an empty answer, a status not yet seen) only after the retry policy's next wait (`retry`, handed in by the wizard), at most 12 in any 60 s; an answer for a request that is not the open one asks nothing again |
 | `leaveParts()` | The Parts step is left: sends `stopRequest`. A pick already heard still ends |
-| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
+| `pageLeft()` | The page is hidden for good or unloaded: sends `stopRequest` for the open request, so that a page reloaded in the same panel inherits none, and every pick not ended ends as stopped |
+| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried or 5 seconds after it was sent, `{ type: 'repeat_arriving', pick }` for each click on the same part while it is fetched, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report, click }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
 | `pending()` | How many picks are heard and not ended |
+| `tryAgain(pick)` | A refused pick's Try again: the same click sent again as a new pick, whose number it gives; `null` for a pick not refused or no longer kept (the newest 20) |
 | `idle()` | A promise that resolves once none is |
 
 What the wizard does with it, in its home for Onshape's panel: adds the headers of
@@ -613,8 +660,11 @@ the arriving row, held in memory only and counted among the parts still arriving
 `waiting` gives that row the retry's words; on `part` removes that row and adds the part
 set as it adds any, keeping the click's memory with the part (the newest 20 for each part,
 in the stored plate); on `repeat` (its `repeat(click)` having found the click and raised
-the part's quantity) flashes the part's row; on `refused` removes the arriving row and
-shows the report as a notification; and counts `pending()` among the work the Preview step
+the part's quantity) flashes the part's row; on `repeat_arriving` raises the arriving row's
+quantity, which the part keeps when it comes; on `refused` removes the arriving row and
+shows the report as a notification keyed by its code and the click (the `refused` event's
+`click`, else the pick), the same click refused the same way again replacing the notification
+before it, with Try again (`tryAgain`) only when the report is `retryable`; and counts `pending()` among the work the Preview step
 waits for. It sends `requestSelection` (through `enterParts`) only once its opening
 `GET /api/me` has answered `200`; on `401` it shows Connect in place of the step at once.
 
@@ -635,6 +685,7 @@ of answers:
   frame as Onshape does and answers its messages in the shapes of
   [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`),
   answers a stop with the two messages seen (`REQUESTED_SELECTION` with status `STOPPED`,
-  then `STOPPED_REQUEST`), and carries a user and a company in the panel's address, as
+  then `STOPPED_REQUEST`), answers a second request while one is open with `CANCELLED` for
+  the open one (the shape seen, the cancelling believed), and carries a user and a company in the panel's address, as
   Onshape's page was seen to. It refuses a message without the three ids, saying so on its
   own page.

@@ -1,0 +1,7 @@
+{
+  "code": "onshape.path_not_followed",
+  "message": "PenguinSlicer cannot yet read this kind of part in an assembly.",
+  "remedy": "Open the part's own Part Studio in Onshape and click the part there.",
+  "retryable": false,
+  "detail": "pick 2: the occurrence path MSubAssembly1Instance00 > INoSuchInstance0001 names no instance of a part in the assembly's definition; the walk stopped after 1 of 2 ids"
+}

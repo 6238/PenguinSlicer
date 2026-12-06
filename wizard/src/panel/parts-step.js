@@ -209,7 +209,11 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
     dims.classList.toggle('slow', row.arriving && row.slow);
     if (row.arriving) {
       // a part from Onshape arrives from Onshape, its pick and then its upload alike
-      dims.textContent = row.slow ? ROW_SLOW : (row.source === 'onshape' && onshape ? onshape.arriving : UPLOADING);
+      // (a pick still being made says it is waiting for Onshape)
+      const fromOnshape = row.source === 'onshape' && onshape;
+      dims.textContent = row.slow
+        ? (fromOnshape && row.pick != null && onshape.waiting ? onshape.waiting : ROW_SLOW)
+        : (fromOnshape ? onshape.arriving : UPLOADING);
       dims.removeAttribute('title');
       delete dims.dataset.tip;          // the panel's own tooltip, which a title becomes
     } else {

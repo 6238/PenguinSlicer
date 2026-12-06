@@ -73,6 +73,19 @@ test('at REPORTS_PER_MIN reports in a minute, the next in that minute is dropped
   assert.deepEqual(sent(server).map((b) => b.detail), ['0', '1', '2', '3', 'sent']);
 });
 
+test('a loop guard\'s trip passes the limit a minute and is sent again on the policy\'s waits until it is taken', async () => {
+  const { clock, server, reports } = setUp();
+  for (let i = 0; i < REPORTS_PER_MIN; i += 1) await reports.failure('page_failed', { detail: `${i}` });
+  server.script('POST', '/api/reports/failure', steps.drop(), steps.drop(), steps.answer(200, {}));
+  const taken = reports.failure('loop_guard_tripped', { detail: 'request GET /x: 301 in 60 s' });
+  await clock.advance(10_000);
+  assert.equal(await taken, true);
+  const trips = sent(server).filter((b) => b.what === 'loop_guard_tripped');
+  assert.equal(trips.length, 3, 'two lost in a deploy\'s gap, the third taken');
+  await clock.advance(600_000);
+  assert.equal(sent(server).filter((b) => b.what === 'loop_guard_tripped').length, 3);
+});
+
 test('a report refused with front.too_many_reports is dropped and not sent again', async () => {
   const { clock, server, reports } = setUp();
   server.script('POST', '/api/reports/failure', steps.report(errorReport('front.too_many_reports')));

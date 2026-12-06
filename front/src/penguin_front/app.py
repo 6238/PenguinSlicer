@@ -86,6 +86,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "pages": pages.load_pages(settings.wizard_dist, version,
                                   printer_poll_s=settings.printer_poll_s,
                                   retry_first_wait_s=settings.retry_first_wait_s,
+                                  loop_guard_times=settings.loop_guard_times,
                                   require_open=settings.hosted),
         "state_bucket": state_bucket or hosting.state_bucket(settings, clock),
         "slice": slice_client or SliceClient(settings.slice_url),

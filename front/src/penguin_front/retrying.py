@@ -28,6 +28,78 @@ CEILING_S = 60.0
 SPREAD = 0.1
 #: The most attempts one failing request makes in any 60 seconds.
 MOST_ATTEMPTS_A_MINUTE = 12
+#: A request that spends a call to Onshape is tried at most three times (the page counts
+#: them, `ONSHAPE_TRIES` of its constants); the bill of materials of an assembly whose
+#: definition Onshape cannot give is the one exception, tried this many times by the front
+#: server within one pick, on the waits above, since it was seen to take long.
+BOM_TRIES = 5
+
+
+#: The loop guard's ceilings on calls to Onshape (`LoopGuard`, at `onshape.Onshape.ask`), as
+#: (the most calls, in any so many seconds), against an allowance of 2,500 calls a year. Honest
+#: peak: three first clicks at once cost about 21 calls. A user is held to 40 in 10 s and 120 in
+#: 60 s, a page to 100 in 60 s. A tripped user stays refused `GUARD_USER_LATCH_S`; a tripped
+#: page stays refused until it reloads (a reload is a new page id).
+GUARD_ONSHAPE_PER_USER = ((40, 10), (120, 60))
+GUARD_ONSHAPE_PER_PAGE = ((100, 60),)
+GUARD_USER_LATCH_S = 600
+
+
+class GuardCheck:
+    """One answer of `LoopGuard.check`: `allowed`; `first`, True only for the call that
+    tripped, so that the caller writes one line a trip; `count`, the calls in the window that
+    tripped; `until`, the moment the trip ends (None while it lasts for good)."""
+
+    __slots__ = ("allowed", "first", "count", "until")
+
+    def __init__(self, allowed, first=False, count=0, until=None):
+        self.allowed, self.first, self.count, self.until = allowed, first, count, until
+
+
+class LoopGuard:
+    """A fail-safe against a loop higher up: `check(key)` counts one call of `key` against each
+    of `limits`, (the most calls, in any so many seconds); the call past one trips the key,
+    which stays refused, unmade and uncounted, for `latch_s` (None: for as long as the front
+    server runs). At most `MAX_KEYS` keys are kept, the quietest dropped first."""
+
+    MAX_KEYS = 10_000
+
+    def __init__(self, clock, limits, latch_s=None):
+        import threading
+
+        self._clock = clock
+        self._limits = tuple(limits)
+        self._longest = max(window for _count, window in self._limits)
+        self._latch_s = latch_s
+        self._calls = {}
+        self._tripped = {}
+        self._lock = threading.Lock()
+
+    def check(self, key):
+        now = self._clock.now()
+        with self._lock:
+            if key in self._tripped:
+                until = self._tripped[key]
+                if until is None or now < until:
+                    return GuardCheck(False, until=until)
+                del self._tripped[key]
+            calls = [t for t in self._calls.get(key, []) if t > now - self._longest]
+            calls.append(now)
+            self._calls[key] = calls
+            for most, window in self._limits:
+                count = sum(1 for t in calls if t > now - window)
+                if count > most:
+                    until = None if self._latch_s is None else now + self._latch_s
+                    self._tripped[key] = until
+                    self._calls.pop(key, None)
+                    return GuardCheck(False, True, count, until)
+            if len(self._calls) > self.MAX_KEYS:
+                for old in sorted(self._calls, key=lambda k: self._calls[k][-1])[:self.MAX_KEYS // 2]:
+                    self._calls.pop(old, None)
+            if len(self._tripped) > self.MAX_KEYS:
+                for old in list(self._tripped)[:self.MAX_KEYS // 2]:
+                    self._tripped.pop(old, None)
+            return GuardCheck(True, count=len(calls))
 
 
 def unspread(n):

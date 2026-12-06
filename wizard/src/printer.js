@@ -92,6 +92,8 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     // an ask stopped, or answered for a group no longer current, answers none of its waiters:
     // they wait for the ask that follows
     const unanswered = () => { waitingNext = [...waitingThis, ...waitingNext]; waitingThis = []; };
+    // the loop guard refused the path: nothing is asked again, and every waiter is answered
+    if (answer.guarded) { tell(waitingThis.splice(0)); tell(waitingNext.splice(0)); return; }
     if (answer.stopped) { unanswered(); if (offered) ask(); else tell(waitingNext.splice(0)); return; }
     if (askedFor === store.get().group) {
       const answeredAt = clock.now();
