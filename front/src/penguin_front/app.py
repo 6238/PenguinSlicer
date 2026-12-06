@@ -25,8 +25,8 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_files, connector_routes, identity, pages,
-               parts, printer, reports, settings_table, slices, streams)
+from . import (asking, configuration, connector_files, connector_routes, hosting, identity,
+               pages, parts, printer, reports, settings_table, slices, streams)
 from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
@@ -78,7 +78,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "pages": pages.load_pages(settings.wizard_dist, version,
                                   printer_poll_s=settings.printer_poll_s,
                                   retry_first_wait_s=settings.retry_first_wait_s),
-        "state_bucket": state_bucket or FolderBucket(settings.state_dir, clock),
+        "state_bucket": state_bucket or hosting.state_bucket(settings, clock),
         "slice": slice_client or SliceClient(settings.slice_url),
         "part_uploads": RateLimit(clock, parts.PART_UPLOADS_PER_MINUTE),
         "part_uploads_per_minute": parts.PART_UPLOADS_PER_MINUTE,
@@ -116,7 +116,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
                                every_s=settings.log_gather_s)
     for part in (pages, identity, configuration, settings_table, parts, slices, asking,
-                 streams, reports, printer):
+                 streams, reports, printer, hosting):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)

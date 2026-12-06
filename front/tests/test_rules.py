@@ -27,7 +27,9 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/api/slices/<slice>"), ("GET", "/api/slices/<slice>/events"),
          ("GET", "/api/slices/<slice>/summary"),
          ("GET", "/api/slices/<slice>/file"), ("POST", "/api/reports/failure"),
-         ("POST", "/api/reports/drawing")}
+         ("POST", "/api/reports/drawing")} | {("GET", "/health")}
+#: The phase 3 requests built, of BUILT.
+BUILT_OF_PHASE_3 = {("GET", "/health")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`.
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
@@ -123,7 +125,9 @@ def assert_error_report(answer, code, status):
 def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     # 30 since the print stop was built (PR-11).
-    assert len(table) == 30 and table[("GET", "/api/me")] == "2"
+    # 31 since the health route was built (phase 3).
+    assert len(table) == 31 and table[("GET", "/api/me")] == "2"
+    assert table[("GET", "/health")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
     assert table[("GET", "/signin")] == "2 (development identity), 3"
@@ -151,7 +155,9 @@ def test_the_requests_offered_are_every_phase_2_request_of_the_contract(tmp_path
                              clock=clock, log=log, version=VERSION)
     phase_2 = {request for request, phase in contract_requests().items()
                if phase.startswith("2")}
-    assert offered(application) == BUILT == phase_2
+    phase_3 = {request for request, phase in contract_requests().items() if phase == "3"}
+    assert BUILT_OF_PHASE_3 <= phase_3
+    assert offered(application) == BUILT == phase_2 | BUILT_OF_PHASE_3
 
 
 @pytest.mark.parametrize("method, path", [

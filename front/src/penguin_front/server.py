@@ -3,13 +3,15 @@ application, served by waitress in one process with a fixed pool of threads
 (README-details.md, "Threads").
 
 A start writes the `start` line with the version; a stop (Ctrl-C, or `SIGTERM` as at every
-deploy) ends the serving, writes the `stop` line, and writes what the log has gathered.
-Finishing work in flight when asked to stop is phase 3's (README-details.md, "Stopping").
+deploy) takes no new connection or request, lets the work in flight finish within the stop's
+one bound (README-details.md, "Stopping"), writes the `stop` line, and writes what the log has
+gathered.
 """
 
 import ipaddress
 import json
 import signal
+import socket
 import threading
 import traceback
 
@@ -19,11 +21,10 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, connector_routes, parts, slices
+from . import configuration, connector_routes, hosting, parts, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report
 from .parts import MAX_PART_BYTES
-from .buckets import FolderBucket
 from .clock import RealClock
 from .every import Every
 from .load import LOAD_LINE_S, InFlight, Load
@@ -57,19 +58,23 @@ FINISH_STORING_S = 10
 #: let finish within it. Measured on one machine (tests/test_real_relay.py): fifty held
 #: syncs answered and sent in well under a second.
 CONNECTOR_ANSWERS_S = 5
+#: The longest a stop lets the uploads and downloads in progress finish and every answer be
+#: sent (*proposed*), or what is left of the stop's own bound when that is shorter: a sliced
+#: file of 50 MB passes in 30 s at about 14 Mbit/s. Past it what is left is cut, and the page
+#: tries again against the next start.
+FINISH_REQUESTS_S = 30
 #: How long one round of that wait waits for the web server's sockets; the round ends at
 #: once when a socket is ready.
 SEND_ROUND_S = 0.05
 
 
 def build(settings, *, clock, stdout, relay_package=None):
-    """The application and its log, on the folders that stand for the two buckets, with the
-    relay of `relay_package` when one is given (none until printer delivery's package joins
-    the front server, item 10 of the details' phase 5 list)."""
-    log = Log(clock, stdout, FolderBucket(settings.log_dir, clock))
+    """The application and its log, on the two buckets in the form the settings give (a
+    folder, or R2: `hosting`), with the relay of `relay_package` when one is given."""
+    log = Log(clock, stdout, hosting.log_bucket(settings, clock))
     version = settings.version or version_at(clock.now())
     app = create_app(settings, clock=clock, log=log, version=version,
-                     state_bucket=FolderBucket(settings.state_dir, clock),
+                     state_bucket=hosting.state_bucket(settings, clock),
                      relay_package=relay_package)
     return app, log
 
@@ -91,14 +96,17 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
     in_flight = InFlight(app, apart=connector_routes.is_connector_request)
+    # Hosted, every client reaches the public address over HTTPS (Cloudflare and Railway end
+    # the TLS), so the scheme the application sees is https whatever the last hop was.
     server = waitress.create_server(in_flight, host=args.host, port=args.port,
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
-                                    connection_limit=CONNECTION_LIMIT)
+                                    connection_limit=CONNECTION_LIMIT,
+                                    url_scheme="https" if settings.hosted else "http")
     server.stop_asked = threading.Event()
-    server.channel_class = _channel_refusing_large_bodies(
-        log, app.extensions[EXTENSION]["version"])
     stopping = threading.Event()
+    server.channel_class = _channel_refusing_large_bodies(
+        log, app.extensions[EXTENSION]["version"], stopping)
     tolerate_closed_wakeup(server, log, stopping)
     # Each following of a slice job runs on a thread of its own, counted among the
     # `threads`: while n slice jobs are followed, the web server serves with n fewer (at
@@ -154,7 +162,6 @@ def _send_connector_answers(server, in_flight, clock, log, bound):
     the web server's loop runs until each connector's request in flight has been answered and
     every answer waiting in a connection's buffer has been sent, for at most `bound` seconds
     on the clock; past it the line `stop_connector_answers_cut` (`bound_s`, `in_flight`)."""
-    wasyncore.dispatcher.close(server)       # the listening socket only
     end = clock.now() + bound
     while True:
         if not connector_answers_waiting(list(server._map.values()), in_flight):
@@ -164,6 +171,60 @@ def _send_connector_answers(server, in_flight, clock, log, bound):
                       in_flight=in_flight.count_apart())
             return
         wasyncore.poll(SEND_ROUND_S, server._map)
+
+
+def _finish_requests(server, in_flight, clock, log, bound):
+    """Once the progress streams are ended and the relay has answered its held syncs: the
+    web server's loop runs until every request in progress has been answered and its answer
+    sent, an upload whose body is still arriving and a download still being sent among them,
+    for at most `bound` seconds on the clock; past it the line `stop_requests_cut`
+    (`bound_s`, `in_flight`, `connections`), and what is left is cut when the connections
+    close. Each connection with nothing in progress is closed as it is seen, so a client
+    that kept one open meets a closed connection, not a request taken after the stop began
+    (`_channel_refusing_large_bodies` reads no new request once stopping)."""
+    end = clock.now() + bound
+    while True:
+        busy = []
+        for channel in list(server._map.values()):
+            if not isinstance(channel, HTTPChannel):
+                continue                     # the web server's wake-up pipe
+            if channel_busy(channel):
+                busy.append(channel)
+            else:
+                close_unread(channel)
+        if not busy and not in_flight.count():
+            return
+        if clock.now() >= end:
+            log.write("stop_requests_cut", bound_s=bound, in_flight=in_flight.count(),
+                      connections=len(busy))
+            # Closed now, not when the web server's threads are ended: a request thread
+            # waiting to hand an answer to a connection that will not take it is let go at
+            # once, its answer dropped, instead of holding the stop for the web server's own
+            # five seconds.
+            for channel in busy:
+                channel.handle_close()
+            return
+        wasyncore.poll(SEND_ROUND_S, server._map)
+
+
+def close_unread(channel):
+    """Close a connection with nothing in progress, first dropping whatever its client sent
+    that was not read (a request begun after the stop): a socket closed with bytes unread
+    is reset, and a reset can take from the client the end of an answer it has not yet
+    read."""
+    try:
+        while channel.socket.recv(65536, socket.MSG_DONTWAIT):
+            pass
+    except OSError:
+        pass                                 # nothing more to read now, or already closed
+    channel.handle_close()
+
+
+def channel_busy(channel):
+    """Whether a connection has a request in progress: one whose head or body is still
+    arriving, one queued or being served, or an answer not yet all sent."""
+    return channel.request is not None or bool(channel.requests) \
+        or bool(channel.total_outbufs_len)
 
 
 def connector_answers_waiting(channels, in_flight):
@@ -279,6 +340,9 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     # is closed as `stopping`, not as its following's end.
     follower.on_count = None
     deadline = StopDeadline(clock, settings.stop_s)
+    # No new connection is taken from here on: the listening socket only is closed, and the
+    # connections already open stay, so that what is in progress on them can finish.
+    wasyncore.dispatcher.close(server)
     # The relay first, while the web server still holds its connections: it answers its
     # held syncs at once and calls each delivery job's listener with None, so its progress
     # streams end with the pages' others below; then the connectors' answers are sent before
@@ -295,6 +359,8 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     bound = deadline.bound(FINISH_STORING_S)
     if not follower.finish_storing(bound):
         log.write("stop_storing_cut", bound_s=bound)
+    # Then the uploads and downloads in progress finish, and every answer is sent.
+    _finish_requests(server, in_flight, clock, log, deadline.bound(FINISH_REQUESTS_S))
     ctx["sweeper"].stop()
     ctx["gatherer"].stop()
     ctx["load_loop"].stop()
@@ -353,10 +419,14 @@ def large_body_refusal(method, path, length):
                              f"{MAX_BODY_BYTES:,} any request may hold; it was not read")
 
 
-def _channel_refusing_large_bodies(log, version):
+def _channel_refusing_large_bodies(log, version, stopping=None):
     """The web server's connection, whose refusal of a body too large to read is an error
     report with the front server's headers and its `error` line, not the web server's plain
-    text; every other refusal of the web server's is its own, as before."""
+    text; every other refusal of the web server's is its own, as before. Once `stopping` is
+    set, a connection reads no new request: the bytes of one begun after the stop began are
+    dropped unread, and the connection is closed once what it had in progress is sent
+    (`_finish_requests`); a request whose head or body was already arriving is read to its
+    end and answered."""
 
     class RefusingTask(ErrorTask):
         def execute(self):
@@ -385,6 +455,8 @@ def _channel_refusing_large_bodies(log, version):
         connector = False
 
         def received(self, data):
+            if stopping is not None and stopping.is_set() and self.request is None:
+                return bool(data)            # a request begun after the stop: not taken
             taken = super().received(data)
             if not self.connector:
                 with self.requests_lock:
