@@ -35,6 +35,49 @@ MOST_ATTEMPTS_A_MINUTE = 12
 BOM_TRIES = 5
 
 
+#: The loop guard's ceilings on calls to Onshape (`LoopGuard`, at `onshape.Onshape.ask`): the
+#: most in any `GUARD_WINDOW_S` for one user and for one page. Far above honest use: a user's
+#: `picks.PICKS_PER_MINUTE` (30) picks at about 8 calls each at most is 240 a minute.
+GUARD_WINDOW_S = 60
+GUARD_ONSHAPE_PER_USER = 1200
+GUARD_ONSHAPE_PER_PAGE = 600
+
+
+class LoopGuard:
+    """A fail-safe against a loop higher up: `allow(key)` counts one call of `key` in a sliding
+    window of `window_s` and is False past `ceiling`, until the window has room again. `tripped`
+    in the answer of `check` is True only for the first refusal of a run of refusals, so that
+    the caller writes one line a trip."""
+
+    def __init__(self, clock, ceiling, window_s=GUARD_WINDOW_S):
+        import threading
+
+        self._clock = clock
+        self._ceiling = ceiling
+        self._window_s = window_s
+        self._calls = {}
+        self._tripped = set()
+        self._lock = threading.Lock()
+
+    def check(self, key):
+        """(allowed, first refusal of this trip, the count in the window)."""
+        now = self._clock.now()
+        with self._lock:
+            calls = [t for t in self._calls.get(key, []) if t > now - self._window_s]
+            if len(calls) >= self._ceiling:
+                self._calls[key] = calls
+                first = key not in self._tripped
+                self._tripped.add(key)
+                return False, first, len(calls)
+            calls.append(now)
+            self._calls[key] = calls
+            self._tripped.discard(key)
+            if len(self._calls) > 10_000:  # bounded: the keys of the quietest go first
+                for old in sorted(self._calls, key=lambda k: self._calls[k][-1] if self._calls[k] else 0)[:5_000]:
+                    self._calls.pop(old, None)
+            return True, False, len(calls)
+
+
 def unspread(n):
     """The `n`-th wait (from 0) before its spread."""
     wait = FIRST_WAIT_S

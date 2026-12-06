@@ -242,6 +242,10 @@ class Onshape:
         self._log = log
         self.recorder = recorder
         self._timeout_s = timeout_s
+        from .retrying import GUARD_ONSHAPE_PER_PAGE, GUARD_ONSHAPE_PER_USER, LoopGuard
+        # the loop guard on the calls of one user and of one page (retrying.LoopGuard)
+        self._guards = {"user": LoopGuard(clock, GUARD_ONSHAPE_PER_USER),
+                        "page": LoopGuard(clock, GUARD_ONSHAPE_PER_PAGE)}
         # Made at the first request: making one reads the system's certificates (about 8 ms),
         # which a front server that never signs anyone in need not pay.
         self._http = None
@@ -339,6 +343,31 @@ class Onshape:
         parts = urlsplit(bare)
         return f"{parts.hostname or ''}{parts.path}"
 
+    def _guarded(self, step, user_key, page_id):
+        """The loop guard: past its ceiling for the user or the page, the call is refused,
+        unmade, `onshape.asked_too_often`, and the first refusal of a trip writes one
+        `loop_guard_tripped` line."""
+        from .errors import FrontError
+        from .retrying import GUARD_ONSHAPE_PER_PAGE, GUARD_ONSHAPE_PER_USER, GUARD_WINDOW_S
+
+        for scope, key, ceiling in (("user", user_key, GUARD_ONSHAPE_PER_USER),
+                                    ("page", page_id, GUARD_ONSHAPE_PER_PAGE)):
+            if not key:
+                continue
+            allowed, first, count = self._guards[scope].check(key)
+            if allowed:
+                continue
+            if first:
+                self._log.write("loop_guard_tripped", where="onshape", scope=scope,
+                                step=step, count=count, window_s=GUARD_WINDOW_S,
+                                ceiling=ceiling,
+                                **({"user_key": user_key} if user_key else {}),
+                                **({"page_id": page_id} if page_id else {}))
+            raise FrontError("onshape.asked_too_often",
+                             f"the loop guard stopped calls to Onshape: {count} from one "
+                             f"{scope} in {GUARD_WINDOW_S} s, past its {ceiling}",
+                             headers={"Retry-After": str(GUARD_WINDOW_S)})
+
     def ask(self, target, tokens, *, step, user_key=None, page_id=None, pick_number=None,
             query=None, hop=None, accept="application/json", keep_answer=False,
             authorised=True, timeout_s=None, max_bytes=JSON_LIMIT):
@@ -349,6 +378,7 @@ class Onshape:
         connection, a time-out). Writes one `onshape_call` line, which is how the year's
         calls are counted, and with `keep_answer` one `onshape_answer` line holding the answer
         (but an STL's bytes: a `200` of `export` or `download`)."""
+        self._guarded(step, user_key, page_id)
         url = target if "://" in target else self.api_url + target
         endpoint = self.endpoint_of(url)
         headers = {"Accept": accept}

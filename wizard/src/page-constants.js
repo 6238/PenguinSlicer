@@ -40,6 +40,15 @@ export const ONSHAPE_TRIES = 3;
 // waits for one of them to end. The front server shares one call of the same answer between
 // picks made at once, so that none is spent twice.
 export const PICKS_AT_ONCE = 3;
+
+// The loop guard (loop-guard.js): the most calls of one kind each primitive makes in any
+// LOOP_GUARD_WINDOW_S before that kind is stopped. Far above honest use: the busiest request
+// path is the printer's status every second for 30 s after a pairing, and in the joined suite
+// every 50 ms (1,200 a minute); a slice is followed by a stream or asked every 2 s; the page's
+// lines are posted every 2 s; a message to Onshape's page goes at most once a click. The fault of
+// Sun 2026-12-06 sent 60 messages a second (3,600 a minute) and three lines with each.
+export const LOOP_GUARD_WINDOW_S = 60;
+export const LOOP_GUARD_CEILINGS = { request: 3000, message: 300, line: 1500 };
 export const ATTEMPT_TIMEOUT_S = 15;
 export const UPLOAD_ATTEMPT_TIMEOUT_S = 60;
 

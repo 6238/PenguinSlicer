@@ -1149,7 +1149,7 @@ See [examples/wizard-front/report-failure-request.json](examples/wizard-front/re
 | Field | Required | Meaning |
 |---|---|---|
 | `page` | yes | The page's random id |
-| `what` | yes | What failed: `part_not_drawable` (a part the slice service accepted and the page cannot draw), `storage_refused`, `storage_cleared`, `drawing_context_lost`, `layout_failed` (the layout code failing on a part), `page_failed` (the page's own code failing) |
+| `what` | yes | What failed: `part_not_drawable` (a part the slice service accepted and the page cannot draw), `storage_refused`, `storage_cleared`, `drawing_context_lost`, `layout_failed` (the layout code failing on a part), `page_failed` (the page's own code failing), `loop_guard_tripped` (the page's loop guard stopped a request path, a message to Onshape's page or a kind of the page's lines that passed its ceiling; `detail` names the primitive, the kind, the count, the window and the first frames of the stack) |
 | `step` | yes | `parts`, `settings`, `advanced`, `layout`, `preview`, `send`, or `none` |
 | `browser`, `browser_version` | yes | As the browser gives them; at most 40 characters each |
 | `software_3d` | yes | Whether the browser draws 3D in software |

@@ -8,7 +8,7 @@
 export const REPORTS_PER_MIN = 4;
 
 // The failures the contract lists.
-const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed']);
+const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped']);
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
 const DETAIL_CHARS = 1000;
@@ -45,8 +45,10 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
     return true;
   }
 
+  // A loop guard's trip is sent past the guard (`unguarded`), which could otherwise have stopped
+  // the reports' own path.
   async function send(path, body) {
-    const answer = await api.post(path, { json: body, once: true });
+    const answer = await api.post(path, { json: body, once: true, unguarded: body.what === 'loop_guard_tripped' });
     return answer.ok === true;
   }
 

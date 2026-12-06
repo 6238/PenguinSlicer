@@ -303,7 +303,12 @@ another request's answer in a request's life; at most three tries of a request t
 a call to Onshape, but five of the bill of materials of an assembly whose definition Onshape
 cannot give, each waiting 60 seconds, within the 300 seconds a request to an outside service
 has; and, on the page, Try now and Stop while a wait is longer than 15
-seconds. The figures live in one place in each language. The policy, with its reasons, is
+seconds. The figures live in one place in each language. Below the policy, a loop guard
+stops at the lowest layer any kind of call the page or the front server repeats past a ceiling
+far above honest use (the page's requests, its messages to Onshape's page and its lines; the
+front server's calls to Onshape), records the trip once and shows it: the page says it
+stopped something that was repeating and offers Reload, and the log's reports put a trip first.
+A loop in the page's code that never yields cannot be caught from inside the page. The policy, with its reasons, is
 [the design of Sun 2026-12-06](../specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy).
 
 **Supportable from the server.** Every transition of a job writes one log line with enough

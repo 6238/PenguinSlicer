@@ -46,7 +46,7 @@ MAX_REPORT_BYTES = 16_384
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
-        "layout_failed", "page_failed")
+        "layout_failed", "page_failed", "loop_guard_tripped")
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
 DRAWING = ("graphics_card", "software")

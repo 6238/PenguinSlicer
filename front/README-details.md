@@ -2003,8 +2003,26 @@ the reset, at most 12 attempts in any minute), and the waits of each loop in
 `tests/test_following.py` and `tests/test_collecting.py`.
 
 The calls a pick makes to Onshape are not retried by the front server: each is made once in
-a request, and the page's tries are the page's
+a request, and the page's tries are the page's, but for the bill of materials, tried
+`BOM_TRIES` (5) times on these waits
 ([A pick into a part](#a-pick-into-a-part)).
+
+### The loop guard
+
+A fail-safe below the retry policy at the one function that calls Onshape,
+`onshape.Onshape.ask` (`_guarded`, before anything is sent): `retrying.LoopGuard` counts the
+calls of one user (`GUARD_ONSHAPE_PER_USER`, 1,200) and of one page (`GUARD_ONSHAPE_PER_PAGE`,
+600) in any `GUARD_WINDOW_S` (60); past either the call is refused unmade,
+`onshape.asked_too_often` with `Retry-After` 60 and a `detail` saying the loop guard stopped
+it, and the first refusal of each trip writes one line `loop_guard_tripped` (`where`
+`onshape`, `scope` `user` or `page`, `step`, `count`, `window_s`, `ceiling`, `user_key`,
+`page_id`). The keys reopen as the window empties. Honest use is far below: a user's 30 picks a
+minute at about 8 calls each is 240. The calls to the slice service and to the buckets have no
+one client function between them and are not guarded; printer delivery's connector is not
+guarded either (its calls are not made through one function). The report `errors` puts the
+trips first, in capitals, counting these lines and the page's failure reports
+`loop_guard_tripped`; the report `panel` says so under the page's heading. Tests:
+`tests/test_loop_guard.py`.
 
 ### The records of a sliced file
 

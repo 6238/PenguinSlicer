@@ -186,10 +186,16 @@ def report_errors(lines):
         elif isinstance(error, dict) and isinstance(error.get("code"), str):
             codes[error["code"]] += 1
     flooding = _flooding_pages(lines)
-    if not codes and not flooding:
+    trips = sum(1 for _m, line in lines if _is_trip(line))
+    if not codes and not flooding and not trips:
         return ["No error in this time."]
-    out = [f"{count:7d}  {code}" for code, count in
-           sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
+    out = []
+    if trips:
+        out.append(f"{trips:7d}  LOOP GUARD TRIPPED: something repeated without bound and was "
+                   "stopped (--event loop_guard_tripped, and failure reports of "
+                   "loop_guard_tripped)")
+    out += [f"{count:7d}  {code}" for code, count in
+            sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
     if flooding:
         out.append(f"{flooding:7d}  {_plural(flooding, 'page')} that dropped over "
                    f"{PAGE_DROPPED_MANY:,} of their own lines")
@@ -356,8 +362,11 @@ def report_panel(lines):
     `after` names the Connect page's load that came before."""
     pages = defaultdict(list)
     for moment, line in lines:
-        if isinstance(line.get("page_id"), str):
-            pages[line["page_id"]].append((moment, line))
+        if _page_of(line) is not None:
+            pages[_page_of(line)].append((moment, line))
+    # a failure report of a page that has no line of the panel's is not a page of the panel
+    pages = {page: held for page, held in pages.items()
+             if any(line.get("event") != "failure_report" for _m, line in held)}
     if not pages:
         return ["No page in Onshape's panel in this time."]
     out = []
@@ -387,6 +396,10 @@ def report_panel(lines):
         if "panel_page" in events and "panel_opened" not in events:
             heading += "; the page's code did not run (no panel_opened line)"
         out.append(heading)
+        trips = sum(1 for _m, line in held if _is_trip(line))
+        if trips:
+            out.append(f"  LOOP GUARD TRIPPED {trips} {_plural(trips, 'time')}: something on "
+                       "this page repeated without bound and was stopped")
         out.extend(_dropped_lines(held))
         out.extend(story_line(moment, line) for moment, line in held)
     return out
@@ -422,6 +435,22 @@ def _dropped_lines(held):
         out.append(f"  WARNING: this page dropped {page:,} of its own lines: it was probably "
                    "repeating something; read its first lines")
     return out
+
+
+def _is_trip(line):
+    """A loop guard's trip: the front server's line, or the page's failure report."""
+    return line.get("event") == "loop_guard_tripped" or (
+        line.get("event") == "failure_report" and line.get("what") == "loop_guard_tripped")
+
+
+def _page_of(line):
+    """The page a line belongs to: its `page_id`, or a failure report's `page`, which inside
+    Onshape's panel is the page id."""
+    if isinstance(line.get("page_id"), str):
+        return line["page_id"]
+    if line.get("event") == "failure_report" and isinstance(line.get("page"), str):
+        return line["page"]
+    return None
 
 
 def _flooding_pages(lines):

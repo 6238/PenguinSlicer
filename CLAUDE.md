@@ -252,6 +252,10 @@ file, nothing else.
   request, three tries of a request that spends a call to Onshape. Its figures live once per
   language: `wizard/src/page-constants.js`, `front/src/penguin_front/retrying.py` and
   `delivery/connector/penguin_delivery_connector/retrying.py`; a new retry takes them from there.
+  Below it, a loop guard at the page's three primitives that send (`wizard/src/loop-guard.js`)
+  and at the front server's one call to Onshape (`retrying.LoopGuard`) stops any kind of call
+  repeated past a ceiling far above honest use, writes `loop_guard_tripped` once a trip, and
+  the log's reports `errors` and `panel` put it first.
 - One interface per component is the default, not a hard rule. The slice service has one,
   its HTTP interface. The wizard may exist both inside Onshape and as a page reached
   directly from a browser, and the Onshape integration (the component that makes
