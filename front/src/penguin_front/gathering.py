@@ -75,6 +75,10 @@ class Gatherer:
         `newest`, asked before each gathering whether this front server is still the
         newest."""
         self._newest = newest
+        self._clock = clock
+        #: When the slice service's log was last read, and (its version, when) as its newest
+        #: line read says; None before (`_note_heard`).
+        self.last_gathered = self.slice_heard = None
         self._slice = slice_client
         self._bucket = bucket
         self._follower = follower
@@ -127,6 +131,19 @@ class Gatherer:
                 lines, self._pending = self._pending, []
                 if self._save_cursor(len(lines)):
                     self._log.gather(lines)
+                self._note_heard(lines)
+
+    def _note_heard(self, lines):
+        """For the report of the front server's joints (joints.py): when the slice service's
+        log was last read, and its version as its newest line read says, when read."""
+        if self._unavailable:
+            return
+        now = self._clock.now()
+        self.last_gathered = now
+        for line in reversed(lines):
+            if isinstance(line.get("version"), str):
+                self.slice_heard = (line["version"], now)
+                return
 
     def _gather(self):
         lookups, began = {}, self._after

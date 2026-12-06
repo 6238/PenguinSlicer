@@ -23,6 +23,7 @@ there is `NotFound`; a store that fails is `BucketUnavailable`, which the reques
 or write the state bucket answer `front.state_bucket_unreachable`.
 """
 
+import functools
 import hashlib
 import os
 import secrets
@@ -122,6 +123,31 @@ class Stored:
         self.close()
 
 
+def noting_writes(put):
+    """`put`, noting on the bucket its last write's outcome, `last_write`: (whether the
+    bucket answered it, the moment on the bucket's clock), and the moment of the last write
+    it answered, `last_answered_write`. A condition that did not hold is
+    an answer of the bucket, so a write that worked as a joint; only `BucketUnavailable` is a
+    failed one. The front server's report of its joints reads it (joints.py)."""
+
+    @functools.wraps(put)
+    def noted(self, name, data, **kwargs):
+        try:
+            result = put(self, name, data, **kwargs)
+        except BucketUnavailable:
+            self.last_write = (False, self.clock.now())
+            raise
+        except ConditionFailed:
+            self.last_write = (True, self.clock.now())
+            self.last_answered_write = self.last_write[1]
+            raise
+        self.last_write = (True, self.clock.now())
+        self.last_answered_write = self.last_write[1]
+        return result
+
+    return noted
+
+
 class FolderBucket:
     """The folder form: one folder stands for the bucket, a file's name is its path under it.
 
@@ -130,6 +156,9 @@ class FolderBucket:
     old file as it was. The marker is the SHA-256 of the contents. The store time is the
     file's modification time, set from the front server's clock. A lock makes each
     conditional write's check and rename one step: the front server is one process."""
+
+    #: The last write's outcome and the last write answered (`noting_writes`); None before.
+    last_write = last_answered_write = None
 
     def __init__(self, root, clock, chunk_bytes=CHUNK_BYTES):
         self.root = Path(root)
@@ -173,6 +202,7 @@ class FolderBucket:
         with self.open(name) as stored:
             return stored.read(), stored.marker
 
+    @noting_writes
     def put(self, name, data, *, if_marker=None, if_absent=False):
         path = self._path(name)
         temporary = path.with_name(f"{TEMPORARY}{secrets.token_hex(8)}")

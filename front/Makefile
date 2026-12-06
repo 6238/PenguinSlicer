@@ -60,12 +60,12 @@ test-r2:
 	$(PYTEST) -q -p no:randomly $(CURDIR)/calibration
 
 # The check after each deploy: URL=<the service's address> EXPECT=<the front service's commit
-# or version> EXPECT_SLICE=<the slice service's commit or version> [SINCE=<when the deploy
-# began>]; reads the log bucket with PENGUIN_LOG_READER_*. Exits 1 with a plain report when
-# not healthy, 2 for an argument or a setting refused.
+# or version> EXPECT_SLICE=<the slice service's commit or version>; asks only what needs no
+# sign-in, the report of the joints among it, and holds no credential. Exits 1 with a plain
+# report when not healthy, 2 for an argument refused.
 test-hosted:
 	$(PYTHON) -m penguin_front check-deploy --url "$(URL)" --expect "$(EXPECT)" \
-		--expect-slice "$(EXPECT_SLICE)" $(if $(SINCE),--since "$(SINCE)")
+		--expect-slice "$(EXPECT_SLICE)"
 
 # The command that reads the log bucket: ARGS="--report errors --since 7d", and the rest of
 # `python -m penguin_front log --help`.

@@ -1,31 +1,25 @@
 """The check that runs after each deploy (penguin_front/deploy_check.py): against a local front
-server on the folder form, as the hosted one is checked; and each failure it must report,
-against answers a test chooses."""
+server, as the hosted one is checked; and each failure it must report, against answers a test
+chooses. It reads no bucket and holds no credential: the front server's report of its joints
+(`GET /health/joints`) says what the check needs, on the front server's own clock."""
 
 import io
-import json
 import threading
-from datetime import datetime, timezone
 
 import httpx
 import pytest
 
 import relay_fake
-from front_fakes import START, FakeClock
 from front_helpers import VERSION, environ, nobody_listens
 from penguin_front import deploy_check
-from penguin_front.buckets import FolderBucket
 
 COMMIT = VERSION.rsplit("-", 1)[1]
 #: The slice service's version: of another commit, as after a release that changed one
 #: service only.
 SLICE_VERSION = "20261120T080000Z-5e6f7a8"
 SLICE_COMMIT = "5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f"
-#: The front server's version built before the deploy began: the front service untouched.
-OLD_VERSION = "20261120T090000Z-" + COMMIT
 #: httpx's client, kept before any test replaces it.
 CLIENT = httpx.Client
-SINCE = datetime.fromtimestamp(START - 60, timezone.utc).isoformat()
 
 
 def check(args, *, clock, client=None, wait=None, environ_=None):
@@ -35,10 +29,9 @@ def check(args, *, clock, client=None, wait=None, environ_=None):
     return status, out.getvalue().splitlines(), err.getvalue()
 
 
-# Against the local front server, on the folder form.
+# Against the local front server.
 
-def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, monkeypatch,
-                                                              standin):
+def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin):
     import penguin_front.server as server_module
     from penguin_front.__main__ import parse_args
 
@@ -68,23 +61,20 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
         relay_package=relay_fake)))
     thread.start()
     assert listening.wait(10)
-    app, log = built[0]
-    flushed = threading.Event()
-    log.on_flush = flushed.set
+    app, _log = built[0]
+    gatherer = app.extensions["penguin_front"]["gatherer"]
 
-    def a_minute_passes(_seconds):
-        # The front server writes the log folder once a minute on its clock.
-        flushed.clear()
-        clock.advance(60)
-        assert flushed.wait(10)
+    def a_round_passes(_seconds):
+        # The gathering's round, on the front server's clock: the slice service is heard.
+        runs = gatherer.loop.runs
+        clock.advance(deploy_check.GATHERED_RECENT_S / 4)
+        gatherer.loop.wait_for_runs(runs + 1)
 
     try:
-        app.extensions["penguin_front"]["gatherer"].loop.wait_for_runs(1)
         url = f"http://127.0.0.1:{int(servers[0].effective_port)}"
         status, report, _err = check(
-            ["--url", url, "--expect", COMMIT, "--since", SINCE, "--expect-slice", SLICE_COMMIT,
-             "--folder", str(tmp_path / "log"), "--wait-s", "600", "--round-s", "60"],
-            clock=clock, wait=a_minute_passes)
+            ["--url", url, "--expect", COMMIT, "--expect-slice", SLICE_COMMIT,
+             "--wait-s", "600", "--round-s", "15"], clock=clock, wait=a_round_passes)
     finally:
         server_module.stop_server(servers[0])
         thread.join(10)
@@ -92,19 +82,50 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
     assert status == 0, report
     assert [line.split(":")[0] for line in report[:-1]] == [
         "ok    health", "ok    page", "ok    file", "ok    file", "ok    mark",
-        "ok    signed-out", "ok    log"]
+        "ok    signed-out", "ok    joints"]
+    assert f"the slice service's {SLICE_VERSION} heard" in report[-2]
     assert report[-1] == f"The hosted service at {url} is healthy."
 
 
 # Each failure, against answers the test chooses.
 
-def answers(**overrides):
+NOW = "2026-12-06T02:01:10.000Z"
+
+
+def joints(**overrides):
+    """A healthy front server's report of its joints, started 30 s ago, but for `overrides`
+    (a key of a bucket or the slice service given as `state_bucket__last_write_ok`)."""
+    report = {"version": VERSION, "now": NOW, "started_at": "2026-12-06T02:00:40.000Z",
+              "background_work": True,
+              "state_bucket": {"last_write_ok": True, "last_write_at": "2026-12-06T02:01:05.000Z",
+                               "last_answered_write_at": "2026-12-06T02:01:05.000Z"},
+              "log_bucket": {"last_write_ok": None, "last_write_at": None,
+                             "last_answered_write_at": None},
+              "slice_service": {"version": SLICE_VERSION,
+                                "heard_at": "2026-12-06T02:01:05.000Z"},
+              "slice_log_gathered_at": "2026-12-06T02:01:05.000Z",
+              "log_file_written_at": None}
+    for key, value in overrides.items():
+        if "__" in key:
+            outer, inner = key.split("__")
+            report[outer] = dict(report[outer], **{inner: value})
+        else:
+            report[key] = value
+    return report
+
+
+def answers(report=None, **overrides):
     """A client whose answers are those of a healthy front server of VERSION, but for the
-    paths given: `path: (status, json or text, headers)`."""
+    paths given: `path: (status, json or text, headers)`; the report of the joints is
+    `report` (a healthy one unless given, or a list of them, one an asking)."""
+    reports = report if isinstance(report, list) else [report or joints()]
+
     def handle(request):
         path = request.url.path
         if path in overrides:
             status, body, headers = overrides[path]
+        elif path == "/health/joints":
+            status, body, headers = 200, reports.pop(0) if len(reports) > 1 else reports[0], {}
         elif path == "/health":
             status, body, headers = 200, {"version": VERSION}, {}
         elif path == "/":
@@ -123,41 +144,17 @@ def answers(**overrides):
     return CLIENT(transport=httpx.MockTransport(handle), follow_redirects=False)
 
 
-def log_step(report):
-    [line] = [line for line in report if line.split(":")[0].endswith(" log")]
+def joints_step(report):
+    [line] = [line for line in report if line.split(":")[0].endswith(" joints")]
     return line
 
 
-def log_file(folder, lines, *, stored_at=START, name="2026/11/27/221500-0a1b2c3d.jsonl"):
-    """A log file of `lines`, each given its time in turn unless it has one, stored by the
-    bucket at `stored_at`."""
-    stamped = [{"time": f"2026-11-27T22:14:{10 + n:02d}.000Z", **line}
-               for n, line in enumerate(lines)]
-    FolderBucket(folder, FakeClock(stored_at)).put(
-        name, "\n".join(map(json.dumps, stamped)).encode() or b"\n")
-    return folder
-
-
-FRONT_START = {"component": "front", "event": "start", "version": VERSION}
-SLICE_START = {"component": "slice", "event": "slice_service_started",
-               "version": SLICE_VERSION}
-SLICE_LOAD = {"component": "slice", "event": "slice_service_load", "version": SLICE_VERSION}
-
-
-@pytest.fixture
-def logged(tmp_path):
-    """A log folder holding the front server's start line of VERSION and the slice service's
-    start line of SLICE_VERSION."""
-    return log_file(tmp_path / "log", [FRONT_START, SLICE_START])
-
-
-def args(folder, *more):
+def args(*more):
     return ["--url", "https://penguinslicer.example", "--expect", COMMIT,
-            "--expect-slice", SLICE_COMMIT, "--since", SINCE, "--folder", str(folder),
-            "--wait-s", "0", *more]
+            "--expect-slice", SLICE_COMMIT, "--wait-s", "0", *more]
 
 
-def test_every_request_carries_the_checks_own_user_agent(logged, clock):
+def test_every_request_carries_the_checks_own_user_agent(clock):
     # Cloudflare refuses a script's default user agent (403, error 1010).
     agents = []
 
@@ -165,16 +162,16 @@ def test_every_request_carries_the_checks_own_user_agent(logged, clock):
         agents.append(request.headers.get("User-Agent"))
         return httpx.Response(503)
 
-    check(args(logged), clock=clock,
-          client=CLIENT(transport=httpx.MockTransport(handle)))
-    assert len(agents) == 6 and set(agents) == {"penguinslicer-check-deploy/1"}
+    check(args(), clock=clock, client=CLIENT(transport=httpx.MockTransport(handle)))
+    assert len(agents) == 7 and set(agents) == {"penguinslicer-check-deploy/1"}
 
 
-def test_a_healthy_service_is_status_0_with_every_step_ok(logged, clock):
-    status, report, _err = check(args(logged), clock=clock, client=answers())
+def test_a_healthy_service_is_status_0_with_every_step_ok(clock):
+    status, report, _err = check(args(), clock=clock, client=answers())
     assert status == 0 and all(line.startswith("ok") for line in report[:-1])
     assert len(report) == 8 and report[-1] == (
         "The hosted service at https://penguinslicer.example is healthy.")
+    assert "not yet due" not in report[-2] and "started 30 s ago" in report[-2]
 
 
 @pytest.mark.parametrize("expect", [COMMIT, VERSION])
@@ -185,9 +182,10 @@ def test_a_version_of_another_form_is_never_the_one_expected(expect):
         assert not check_.expected(other)
 
 
-def test_a_whole_version_may_be_expected(logged, clock):
-    assert check(args(logged)[:3] + [VERSION] + args(logged)[4:], clock=clock,
-                 client=answers())[0] == 0
+def test_a_whole_version_may_be_expected(clock):
+    given = args()
+    given[given.index("--expect") + 1] = VERSION
+    assert check(given, clock=clock, client=answers())[0] == 0
 
 
 @pytest.mark.parametrize("overrides, step", [
@@ -202,149 +200,115 @@ def test_a_whole_version_may_be_expected(logged, clock):
     ({"/api/parts": (401, {"code": "front.not_signed_in"}, {})}, "mark"),
     ({"/api/parts": (502, "<html>bad gateway", {})}, "mark"),
     ({"/api/me": (500, {"code": "front.unexpected"}, {})}, "signed-out"),
-    ({"/api/me": (200, ["not", "a", "report"], {})}, "signed-out")])
-def test_each_step_that_fails_is_said_and_the_status_is_1(logged, clock, overrides, step):
-    status, report, _err = check(args(logged), clock=clock, client=answers(**overrides))
+    ({"/api/me": (200, ["not", "a", "report"], {})}, "signed-out"),
+    ({"/health/joints": (404, {"code": "front.no_such_request"}, {})}, "joints"),
+    ({"/health/joints": (200, "<html>", {})}, "joints")])
+def test_each_step_that_fails_is_said_and_the_status_is_1(clock, overrides, step):
+    status, report, _err = check(args(), clock=clock, client=answers(**overrides))
     assert status == 1 and f"FAIL  {step}" in {line.split(":")[0] for line in report}
     assert report[-1].endswith(f"is not healthy: {step} failed.")
 
 
-def test_a_service_that_does_not_answer_fails_each_step_it_asks(logged, clock):
+def test_a_service_that_does_not_answer_fails_each_step_it_asks(clock):
     def refuse(request):
         raise httpx.ConnectError("refused", request=request)
 
     client = httpx.Client(transport=httpx.MockTransport(refuse))
-    status, report, _err = check(args(logged), clock=clock, client=client)
+    status, report, _err = check(args(), clock=clock, client=client)
     assert status == 1
     assert sum(line.startswith("FAIL") and "had no answer: ConnectError" in line
-               for line in report) == 6
+               for line in report) == 7
 
 
-def test_the_log_read_again_until_the_lines_arrive(tmp_path, clock, logged):
-    empty = tmp_path / "empty"
-    waits = []
-
-    def wait(seconds):
-        waits.append(seconds)
-        if len(waits) == 2:      # the front server's minute: its file arrives
-            (empty / "2026" / "11").mkdir(parents=True)
-            (logged / "2026" / "11" / "27").rename(empty / "2026" / "11" / "27")
-
-    status, report, _err = check(args(empty, "--wait-s", "30", "--round-s", "10"),
-                                 clock=clock, client=answers(), wait=wait)
-    assert status == 0 and waits == [10, 10] and log_step(report).startswith("ok    log: ")
-
-
-FRONT_MISSING = "the front server's start line of the version expected"
-SLICE_MISSING = "a line of the slice service of the version expected"
 OTHER = "20261127T221405Z-9999999"
 
 
-@pytest.mark.parametrize("lines, stored_at, said", [
-    ([], START, FRONT_MISSING),
-    ([], START, SLICE_MISSING),
-    ([{**FRONT_START, "version": OTHER}, SLICE_START], START, FRONT_MISSING),
-    # The front server's line under the slice service's name, or with no version.
-    ([{**FRONT_START, "component": "slice"}, SLICE_START], START, FRONT_MISSING),
-    ([{**FRONT_START, "version": None}, SLICE_START], START, FRONT_MISSING),
-    ([FRONT_START, {**SLICE_START, "version": OTHER}], START, SLICE_MISSING),
-    # One machine's slice service writes no version: it is never the one expected.
-    ([FRONT_START, {**SLICE_START, "version": None}], START, SLICE_MISSING),
-    ([FRONT_START, {**SLICE_LOAD, "version": OTHER}], START, SLICE_MISSING),
-    # A slice service's line of its version, but neither its start nor its minute.
-    ([FRONT_START, {**SLICE_START, "event": "slice_ended"}], START, SLICE_MISSING),
-    # Its once-a-minute line in a file the bucket stored more than five minutes ago.
-    ([FRONT_START, SLICE_LOAD], START - deploy_check.SLICE_RECENT_S - 1, SLICE_MISSING),
-    ([FRONT_START, SLICE_START], START, None)])
-def test_a_log_without_the_lines_fails_naming_what_is_missing(tmp_path, clock, lines,
-                                                              stored_at, said):
-    folder = log_file(tmp_path / "log", lines, stored_at=stored_at)
-    status, report, _err = check(args(folder, "--wait-s", "20", "--round-s", "10"),
-                                 clock=clock, client=answers(), wait=lambda s: None)
-    if said is None:
-        assert status == 0, report
-        return
-    assert status == 1 and log_step(report).startswith("FAIL  log: not in the log bucket since ")
-    assert said in log_step(report)
+@pytest.mark.parametrize("report, said", [
+    (joints(version=OTHER), f"the report is of version {OTHER!r}"),
+    (joints(background_work=False), "does not do the background work"),
+    (joints(background_work=None), "does not do the background work"),
+    # The front server cannot reach R2: its last write refused.
+    (joints(state_bucket__last_write_ok=False), "the state bucket refused the front "
+                                                "server's last write"),
+    (joints(log_bucket__last_write_ok=False), "the log bucket refused the front server's "
+                                              "last write"),
+    # No write answered since this process started.
+    (joints(state_bucket__last_answered_write_at=None), "no write to the state bucket"),
+    (joints(state_bucket__last_answered_write_at="2026-12-06T02:00:39.999Z"),
+     "no write to the state bucket"),
+    # No file of the log once one is due.
+    (joints(started_at="2026-12-06T01:58:40.000Z"), "no file of the log written in the 150 s"),
+    (joints(started_at="2026-12-06T01:58:40.000Z",
+            log_file_written_at="2026-12-06T01:58:39.000Z"), "no file of the log"),
+    # The slice service: not reached, or not the version expected, or not heard lately.
+    (joints(slice_log_gathered_at=None), "the slice service's log has not been read"),
+    (joints(slice_log_gathered_at="2026-12-06T02:00:09.999Z"), "has not been read"),
+    (joints(slice_service__version=OTHER), f"the slice service's version heard is {OTHER!r}"),
+    (joints(slice_service__version=None), "the slice service's version heard is None"),
+    (joints(slice_service__heard_at="2026-12-06T01:56:09.999Z"), "expected 5e6f7a8b"),
+    (joints(slice_service__heard_at=None), "the slice service's version heard"),
+    # A report that is not one, or with no moment to compare.
+    ([1, 2], "is not a report"),
+    (joints(now=None), "gives no moment"), (joints(started_at="soon"), "gives no moment"),
+    (joints(now="2026-12-06T02:01:10"), "gives no moment"),
+    (joints(state_bucket="x", slice_service="x"), "no write to the state bucket")])
+def test_each_broken_joint_is_named(clock, report, said):
+    status, lines, _err = check(args(), clock=clock, client=answers([report]))
+    assert status == 1 and joints_step(lines).startswith("FAIL  joints: ")
+    assert said in joints_step(lines)
 
 
-def test_a_slice_service_not_deployed_just_now_shows_by_its_recent_minute_line(tmp_path,
-                                                                               clock):
-    # Its start was long before the deploy began; its once-a-minute line, of its version,
-    # is in a file the bucket stored a moment ago by its own clock.
-    folder = log_file(tmp_path / "log", [FRONT_START, SLICE_LOAD],
-                      stored_at=START - deploy_check.SLICE_RECENT_S + 1)
-    status, report, _err = check(args(folder), clock=clock, client=answers())
-    assert status == 0, report
-    assert "the slice service's slice_service_load at " in log_step(report)
+@pytest.mark.parametrize("report", [
+    # On the edge of each bound: still healthy.
+    joints(started_at="2026-12-06T01:58:40.001Z"),       # the log's first file not yet due
+    joints(started_at="2026-12-06T01:58:40.000Z", log_file_written_at=NOW),
+    joints(slice_log_gathered_at="2026-12-06T02:00:10.000Z"),
+    joints(slice_service__heard_at="2026-12-06T01:56:10.000Z"),
+    joints(state_bucket__last_answered_write_at="2026-12-06T02:00:40.000Z",
+           state_bucket__last_write_ok=None)])
+def test_a_report_on_the_edge_of_each_bound_is_healthy(clock, report):
+    status, lines, _err = check(args(), clock=clock, client=answers(report))
+    assert status == 0, lines
 
 
-def test_a_slice_start_written_before_the_deploy_began_does_not_count(tmp_path, clock):
-    folder = log_file(tmp_path / "log", [FRONT_START, {**SLICE_START,
-                                                       "time": "2026-11-27T22:12:00.000Z"}])
-    status, report, _err = check(args(folder), clock=clock, client=answers())
-    assert status == 1 and SLICE_MISSING in log_step(report)
+def test_the_report_is_asked_again_until_the_joints_hold(clock):
+    # A fresh start: nothing written yet, the slice service not yet heard; then all of it.
+    fresh = joints(state_bucket__last_answered_write_at=None, slice_log_gathered_at=None)
+    waits = []
+    status, report, _err = check(args("--wait-s", "30", "--round-s", "10"), clock=clock,
+                                 client=answers([fresh, fresh, joints()]), wait=waits.append)
+    assert status == 0 and waits == [10, 10] and joints_step(report).startswith("ok    joints")
 
 
-def test_a_front_service_not_deployed_just_now_needs_no_start_line(tmp_path, clock):
-    # Its version on the health route was built before the deploy began: the release changed
-    # the slice service only, and the front server's start is long past.
-    folder = log_file(tmp_path / "log", [SLICE_START])
-    old = answers(**{"/health": (200, {"version": OLD_VERSION},
-                                 {"X-PenguinSlicer-Version": OLD_VERSION})})
-    status, report, _err = check(args(folder), clock=clock, client=old)
-    assert status == 0, report
-    assert "the front service not deployed since then" in log_step(report)
-    # The same front server answering a version built since the deploy began needs its line.
-    status, report, _err = check(args(folder), clock=clock, client=answers())
-    assert status == 1 and FRONT_MISSING in log_step(report)
-
-
-def test_a_front_service_whose_health_fails_still_needs_its_start_line(tmp_path, clock):
-    folder = log_file(tmp_path / "log", [SLICE_START])
-    status, report, _err = check(args(folder), clock=clock,
-                                 client=answers(**{"/health": (503, "not yet", {})}))
-    assert status == 1 and FRONT_MISSING in log_step(report)
-
-
-def test_lines_written_before_the_deploy_began_do_not_count(logged, clock):
-    given = args(logged)
-    given[given.index("--since") + 1] = "2026-11-27T22:16:00Z"
-    status, report, _err = check(given, clock=clock, client=answers())
-    assert status == 1 and log_step(report).startswith("FAIL  log")
-
-
-def test_a_log_bucket_that_cannot_be_read_fails_the_log_step(tmp_path, clock):
-    blocker = tmp_path / "not-a-folder"
-    blocker.write_bytes(b"")
-    status, report, _err = check(args(blocker), clock=clock, client=answers())
-    assert status == 1 and "which could not be read" in log_step(report)
+def test_joints_that_never_hold_fail_after_the_bounded_wait(clock):
+    waits = []
+    status, report, _err = check(args("--wait-s", "30", "--round-s", "10"), clock=clock,
+                                 client=answers(joints(slice_log_gathered_at=None)),
+                                 wait=waits.append)
+    assert status == 1 and waits == [10, 10, 10]
+    assert "does not reach the slice service" in joints_step(report)
 
 
 @pytest.mark.parametrize("bad, said", [
     (["--expect", "main"], "--expect 'main' is neither a version nor a commit"),
     (["--expect-slice", "abc"], "--expect-slice 'abc' is neither a version nor a commit"),
-    (["--url", "penguinslicer.example"], "is not an http or https address"),
-    (["--since", "yesterday"], "is not a date")])
-def test_an_argument_of_the_wrong_form_is_status_2(logged, clock, bad, said):
-    given = args(logged)
+    (["--url", "penguinslicer.example"], "is not an http or https address")])
+def test_an_argument_of_the_wrong_form_is_status_2(clock, bad, said):
+    given = args()
     given[given.index(bad[0]) + 1] = bad[1]
     status, report, err = check(given, clock=clock, client=answers())
     assert status == 2 and report == [] and said in err
 
 
-def test_without_a_folder_it_reads_with_keys_from_the_agents_token(clock):
-    status, report, err = check(["--url", "https://a.example", "--expect", COMMIT,
-                                 "--expect-slice", SLICE_COMMIT],
-                                clock=clock, client=answers())
-    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN is not set" in err
+def test_it_needs_no_credential_and_both_commits(clock):
+    # Nothing in the environment: it reads no bucket.
+    assert check(args(), clock=clock, client=answers(), environ_={})[0] == 0
     # Both commits are needed: a release may leave either service as it was.
-    assert check(["--url", "https://a.example", "--expect", COMMIT, "--folder", "x"],
-                 clock=clock)[0] == 2
+    assert check(["--url", "https://a.example", "--expect", COMMIT], clock=clock)[0] == 2
     assert check(["--url", "x"], clock=clock)[0] == 2 and check(["--help"], clock=clock)[0] == 0
 
 
-def test_the_front_servers_command_runs_it_with_its_own_client(logged, clock, monkeypatch):
+def test_the_front_servers_command_runs_it_with_its_own_client(clock, monkeypatch):
     from penguin_front.__main__ import main
 
     made = []
@@ -356,14 +320,13 @@ def test_the_front_servers_command_runs_it_with_its_own_client(logged, clock, mo
 
     monkeypatch.setattr(deploy_check.httpx, "Client", client)
     out = io.StringIO()
-    assert main(["check-deploy", *args(logged)], environ={}, stdout=out,
+    assert main(["check-deploy", *args()], environ={}, stdout=out,
                 stderr=io.StringIO(), clock=clock) == 0
     assert made == [{"follow_redirects": False, "timeout": deploy_check.REQUEST_TIMEOUT_S}]
     assert real is not client
 
 
-def test_the_default_wait_is_the_clocks(logged, clock, tmp_path):
-    clock.advance(0)
+def test_the_default_wait_is_the_clocks(clock):
     sleeps = []
 
     class Clock:
@@ -373,6 +336,6 @@ def test_the_default_wait_is_the_clocks(logged, clock, tmp_path):
         def sleep(self, seconds, stop=None):
             sleeps.append(seconds)
 
-    status, _report, _err = check(args(tmp_path / "none", "--wait-s", "10", "--round-s", "10"),
-                                  clock=Clock(), client=answers())
+    status, _report, _err = check(args("--wait-s", "10", "--round-s", "10"), clock=Clock(),
+                                  client=answers(joints(slice_log_gathered_at=None)))
     assert status == 1 and sleeps == [10]

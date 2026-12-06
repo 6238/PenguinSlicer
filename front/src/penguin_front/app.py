@@ -26,7 +26,8 @@ from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, configuration, connector_files, connector_routes, from_wizard,
-               hosting, identity, pages, parts, printer, reports, settings_table, signing_in,
+               hosting, identity, joints, pages, parts, printer, reports, settings_table,
+               signing_in,
                slices, streams)
 from .onshape import Onshape
 from .streams import Streams
@@ -77,6 +78,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         cookie_key = CookieKey(secrets.token_bytes(MADE_KEY_BYTES))
     app.extensions[EXTENSION] = {
         "settings": settings, "clock": clock, "log": log, "version": version,
+        # This process's start, for the report of its joints (joints.py).
+        "started_at": clock.now(),
         "cookie_key": cookie_key,
         "pages": pages.load_pages(settings.wizard_dist, version,
                                   printer_poll_s=settings.printer_poll_s,
@@ -139,7 +142,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     if ctx["relay"] is not None:
         newest.on_stand_down(ctx["relay"].stand_down)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
-                 asking, streams, reports, printer, hosting):
+                 asking, streams, reports, printer, hosting, joints):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)

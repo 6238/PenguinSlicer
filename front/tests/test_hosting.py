@@ -150,7 +150,9 @@ def test_the_health_route_reads_no_bucket_and_asks_nothing_of_the_slice_service(
 def test_the_health_route_collides_with_no_request_of_the_contract():
     from test_rules import contract_requests
 
-    paths = {path for _method, path in contract_requests()} - {hosting.HEALTH_PATH}
+    # The report of the joints is the health route's own neighbour (joints.py).
+    paths = {path for _method, path in contract_requests()} - {hosting.HEALTH_PATH,
+                                                                "/health/joints"}
     assert not any(hosting.HEALTH_PATH == path or path.startswith(hosting.HEALTH_PATH + "/")
                    for path in paths)
     assert not hosting.HEALTH_PATH.startswith(("/api/", "/assets/", "/printer/"))
