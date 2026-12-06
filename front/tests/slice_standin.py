@@ -291,10 +291,17 @@ class SliceStandIn:
         self.changes.announce()
 
     def repeat(self, job):
-        """The 15-second repeat of a quiet stream: the latest report, sent again."""
+        """The 15-second repeat of a quiet stream of a slice service of phase 2: the latest
+        report, sent again."""
         with self._lock:
             record = self.jobs[job]
             record.emissions.append(("repeat", record.progress))
+        self.changes.announce()
+
+    def keep_alive(self, job):
+        """The 15-second comment line of a quiet stream, from phase 3 (`: keep-alive`)."""
+        with self._lock:
+            self.jobs[job].emissions.append(("keep_alive", None))
         self.changes.announce()
 
     def close_streams(self, job):
@@ -553,6 +560,9 @@ class SliceStandIn:
                         seen += 1
                     if kind == "close":
                         return
+                    if kind == "keep_alive":
+                        yield ": keep-alive\n\n"
+                        continue
                     yield event(report)
                     if kind == "report" and report.get("state") in FINAL_STATES:
                         return

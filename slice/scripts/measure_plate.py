@@ -1,28 +1,41 @@
 #!/usr/bin/env python3
-"""Slice the reference plates with the real Orca and record time and peak memory, so the
-memory model in penguin_slice/limits.py can be refitted.
+"""Slice the reference plates with the real Orca and record Orca's peak memory, elapsed and
+processor time, so the memory ceiling, the time limit and the memory and time models in
+penguin_slice/limits.py can be set from them (slice/README-details.md, "Measuring on the
+slice container").
 
 Standard library, numpy and the slice service's package. One plate at a time, each run
 through the code that ships (plate_3mf.py writes the plate, slicer.slice_plate slices it,
-the name guard reads it back); the peak is the slice service's memory watchdog's reading of
-Orca's processes (the rows in slice/README-details.md before Fri 2026-11-20 used Orca's ru_maxrss from
-wait4; on the spacer plates of that day the two read the same), and the watchdog stops a slice that passes MEASURE_STOP_MB (3 GB).
+the name guard reads it back), as the slice service runs Orca (as its own Unix user when
+PENGUIN_SLICE_ORCA_USER is set); the peak is the slice service's memory watchdog's reading
+of Orca's processes (the rows in slice/README-details.md before Fri 2026-11-20 used Orca's
+ru_maxrss from wait4; on the spacer plates of that day the two read the same), and the
+watchdog stops a slice that passes MEASURE_STOP_MB (7,168 MB, above the hosted ceiling's
+starting 6,000 MB); a slice is stopped after MEASURE_MAX_SECONDS (1,800 s, far past the time
+limit, which the measurement is to set).
 
     uv run --project slice python slice/scripts/measure_plate.py --list
     uv run --project slice python slice/scripts/measure_plate.py --plate organic-1 --out results.jsonl
+    uv run --project slice python slice/scripts/measure_plate.py --series --out results.jsonl
     uv run --project slice python slice/scripts/measure_plate.py --fit results.jsonl
 
-Each measurement prints one line and, with --out, appends one JSON object to the file:
-plate, instances, triangles, volume_cm3 (the memory model's volume), supports, estimate_mb
-(the model's estimate), peak_mb, seconds, cpu_s, sliced_bytes, verdict (ok, failed, over:
-stopped at the stop rule). --fit reads such a file and prints the least-squares fit of
-MEMORY_BASE_MB, MEMORY_PER_INSTANCE_MB and MEMORY_PER_CM3_MB over the rows with supports off,
-and MEMORY_SUPPORTS_FACTOR from the rows with supports on.
+--series measures the plates of SERIES in order of rising weight, from about 300 MB to past
+the hosted ceiling, and stops after the first stopped at the stop rule (every heavier plate
+would be too). --work puts the measurement's files in a folder of that folder (by default,
+the system's temporary folder). Each measurement prints one JSON line and, with --out,
+appends it to the file: plate, instances, triangles, volume_cm3 (the memory model's volume),
+supports, estimate_mb (the model's estimate), expected_s (the time model's), peak_mb,
+seconds (Orca's elapsed time), cpu_s (Orca's processor time, user and system), sliced_bytes,
+verdict (ok, failed, over: stopped at the stop rule, timeout: stopped at the time limit).
+--fit reads such a file and prints the least-squares fit of MEMORY_BASE_MB,
+MEMORY_PER_INSTANCE_MB and MEMORY_PER_CM3_MB over the rows with supports off, and
+MEMORY_SUPPORTS_FACTOR from the rows with supports on.
 
 The parts are synthetic and deterministic: a hub (a 40 x 20 mm ring with a 12 mm bore and
 3 mm fillets, revolved into near-square facets, as a finely tessellated exported part is),
 a tube spacer, a flat gusset, a box, and a lumpy closed "organic" body about 110 x 90 x
-100 mm (about the Stanford bunny's size and volume), all watertight.
+100 mm (about the Stanford bunny's size and volume), and the same body scaled up to fill
+the plate, all watertight.
 """
 import argparse
 import json
@@ -193,6 +206,21 @@ REFERENCE_PLATES = {
     "organic-3-supports": ({"organic": lambda: mesh_stl(*organic_mesh())}, _organic_row(3), True),
     "mechanism-supports": (None, None, True),
 }
+# The organic body scaled by each factor, alone in the middle of the plate: its volume, and
+# so Orca's memory, grows with the cube of the factor (at 2.8 it is 308 x 252 x 280 mm, as
+# large as the 340 x 320 x 340 mm plate takes with its margin).
+ORGANIC_SCALES = (1.5, 2.0, 2.5, 2.8)
+PLATE_CENTRE_MM = (170.0, 160.0)
+for _scale in ORGANIC_SCALES:
+    REFERENCE_PLATES[f"organic-x{_scale}"] = (
+        {"organic": lambda s=_scale: mesh_stl(*organic_mesh(size=(110.0 * s, 90.0 * s, 100.0 * s)))},
+        [("organic", *PLATE_CENTRE_MM)], False)
+REFERENCE_PLATES["organic-x2.8-supports"] = (None, None, True)
+# The plates --series measures, in order of rising weight: measured peaks of 312 to 915 MB on
+# an aarch64 machine for the first six, then the scaled bodies, estimated at about 0.5 MB a
+# cm3 (1,600 to 6,600 MB; slice/README-details.md, "The memory model").
+SERIES = ("mechanism", "organic-1", "organic-2", "full-small", "organic-3", "organic-3-supports",
+          *(f"organic-x{scale}" for scale in ORGANIC_SCALES), "organic-x2.8-supports")
 
 
 def plate_definition(name):
@@ -202,11 +230,12 @@ def plate_definition(name):
     return parts, instances, supports
 
 
-def measure(name, stop_mb=limits.MEASURE_STOP_MB):
+def measure(name, stop_mb=limits.MEASURE_STOP_MB, time_limit_s=limits.MEASURE_MAX_SECONDS, work=None):
     """Slice one reference plate under the slice service's memory watchdog with the
-    ceiling `stop_mb`; its result dict."""
+    ceiling `stop_mb` and the time limit `time_limit_s`, in a new folder of `work` (the
+    system's temporary folder when None); its result dict."""
     builders, placed_instances, supports = plate_definition(name)
-    with tempfile.TemporaryDirectory(prefix="measure_plate_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="measure_plate_", dir=work) as tmp:
         work = Path(tmp)
         parts, volumes, triangles = {}, {}, {}
         for ref, build in builders.items():
@@ -227,20 +256,38 @@ def measure(name, stop_mb=limits.MEASURE_STOP_MB):
         instance_volumes = [volumes[c["ref"]] for c in instances]
         row = {"plate": name, "instances": len(instances), "triangles": sum(triangles[c["ref"]] for c in instances),
                "volume_cm3": round(sum(instance_volumes) / 1000, 1), "supports": supports,
-               "estimate_mb": limits.estimate_peak_mb(instance_volumes, supports)}
+               "estimate_mb": limits.estimate_peak_mb(instance_volumes, supports),
+               "expected_s": limits.estimate_seconds(instance_volumes, supports)}
         started = time.monotonic()
         try:
-            result = slice_plate(work / "plate.3mf", profiles, work / "slice", memory_ceiling_mb=stop_mb)
+            result = slice_plate(work / "plate.3mf", profiles, work / "slice", memory_ceiling_mb=stop_mb,
+                                 timeout_s=time_limit_s)
             names_ok = sorted(plate_object_names(result.output_path)) == sorted(names)
             row.update(peak_mb=round(result.peak_rss_kb / 1024), sliced_bytes=result.output_path.stat().st_size,
-                       verdict="ok" if names_ok else "failed")
+                       verdict="ok" if names_ok else "failed", seconds=result.wall_s, cpu_s=result.cpu_s)
         except SliceError as exc:
             over = exc.reason == STOPPED_AT_CEILING
-            row.update(peak_mb=round((exc.peak_rss_kb or 0) / 1024), verdict="over" if over else "failed")
-            if not over:
+            verdict = "over" if over else "timeout" if exc.error_code == "slice.timeout" else "failed"
+            row.update(peak_mb=round((exc.peak_rss_kb or 0) / 1024), verdict=verdict, seconds=exc.wall_s,
+                       cpu_s=exc.cpu_s)
+            if verdict == "failed":
                 row["error"] = exc.error_code
-        row["seconds"] = round(time.monotonic() - started, 1)
+        if row.get("seconds") is None:
+            row["seconds"] = round(time.monotonic() - started, 1)
     return row
+
+
+def series(stop_mb=limits.MEASURE_STOP_MB, time_limit_s=limits.MEASURE_MAX_SECONDS, work=None, report=print,
+           names=SERIES):
+    """Measure `names` in order (SERIES, of rising weight), calling `report(row)` after each,
+    and stop after the first stopped at the stop rule; the rows."""
+    rows = []
+    for name in names:
+        rows.append(measure(name, stop_mb, time_limit_s, work))
+        report(rows[-1])
+        if rows[-1]["verdict"] == "over":
+            break
+    return rows
 
 
 def _model(base, per_instance, per_cm3, factor):
@@ -285,9 +332,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--plate", choices=sorted(REFERENCE_PLATES))
+    group.add_argument("--series", action="store_true", help="measure the plates of rising weight, in order")
     group.add_argument("--list", action="store_true", help="list the reference plates")
     group.add_argument("--fit", metavar="RESULTS", help="fit the memory model to a results file")
-    parser.add_argument("--out", help="append the result as one JSON line to this file")
+    parser.add_argument("--out", help="append each result as one JSON line to this file")
+    parser.add_argument("--work", help="the folder the measurement's files go in (a new folder of it)")
+    parser.add_argument("--stop-mb", type=int, default=limits.MEASURE_STOP_MB,
+                        help=f"stop a slice whose Orca passes this many MB (default {limits.MEASURE_STOP_MB})")
+    parser.add_argument("--time-limit", type=int, default=limits.MEASURE_MAX_SECONDS,
+                        help=f"stop a slice after this many seconds (default {limits.MEASURE_MAX_SECONDS})")
     args = parser.parse_args(argv)
     if args.list:
         for name in sorted(REFERENCE_PLATES):
@@ -298,11 +351,17 @@ def main(argv=None):
         rows = [json.loads(line) for line in Path(args.fit).read_text().splitlines() if line.strip()]
         print(json.dumps(fit(rows), indent=2))
         return 0
-    row = measure(args.plate)
-    print(json.dumps(row))
-    if args.out:
-        with open(args.out, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row) + "\n")
+
+    def report(row):
+        print(json.dumps(row), flush=True)
+        if args.out:
+            with open(args.out, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row) + "\n")
+    if args.series:
+        rows = series(args.stop_mb, args.time_limit, args.work, report)
+        return 0 if all(row["verdict"] in ("ok", "over") for row in rows) else 1
+    row = measure(args.plate, args.stop_mb, args.time_limit, args.work)
+    report(row)
     return 0 if row["verdict"] == "ok" else 1
 
 

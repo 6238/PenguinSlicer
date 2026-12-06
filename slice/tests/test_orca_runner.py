@@ -495,6 +495,30 @@ class TestMemoryWatchdog:
         rss, hwm = slicer.group_memory_kb(os.getpgrp())
         assert 0 < rss <= hwm
 
+    def test_the_services_memory_is_its_own_and_its_orcas_groups(self, tmp_path):
+        # Phase 3, item 9's once-a-minute line: the service (100), its two Orcas (200, 300),
+        # what one Orca started (201, in its group), and nothing else.
+        def process(pid, ppid, pgrp, rss=None):
+            fields = ["S", str(ppid), str(pgrp)] + ["0"] * 20
+            (tmp_path / str(pid)).mkdir()
+            (tmp_path / str(pid) / "stat").write_text(f"{pid} (a (b) c) " + " ".join(fields) + "\n")
+            if rss is not None:
+                (tmp_path / str(pid) / "status").write_text(f"Name:\tx\nVmHWM:\t 99999 kB\nVmRSS:\t {rss} kB\n")
+        process(1, 0, 1, 7000)                  # tini, the service's parent: not counted
+        process(100, 1, 100, 400)
+        process(200, 100, 200, 30)
+        process(201, 200, 200, 2)               # Orca's own child, in Orca's group
+        process(300, 100, 300, 50)
+        process(400, 1, 400, 9000)              # another process of the container
+        process(401, 100, 400)                  # gone between its stat and its status
+        (tmp_path / "self").mkdir()
+        assert slicer.service_memory_kb(100, proc=str(tmp_path)) == 482
+        assert slicer.service_memory_kb(100, proc=str(tmp_path / "no-proc")) is None
+
+    @pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="reads /proc")
+    def test_the_services_memory_reads_this_machines_process_table(self):
+        assert slicer.service_memory_kb() > 0
+
 
 class TestASlowNoteOfTheExit:
     """A stop asked just after Orca ended by itself, before the slice service has noted the

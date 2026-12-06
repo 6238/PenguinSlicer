@@ -1,4 +1,4 @@
-.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-upstream upgrade-orca
+.PHONY: install sync install-orca orca-source settings-table test test-parallel test-flakes coverage test-orca test-upstream upgrade-orca image image-check previous-release
 
 UV ?= uv
 PYTEST = $(UV) run --project $(CURDIR) pytest
@@ -56,6 +56,30 @@ test-upstream: orca-source
 	$(PYTEST) -v -p no:randomly --durations=0 $(CURDIR)/tests_orca
 
 test-orca: test-upstream
+
+# The slice container's image, built as Railway builds it: the repository's root as the
+# context, slice/Dockerfile as the file. PLATFORM=linux/amd64 builds Railway's architecture on
+# another machine (docker buildx with QEMU); by default, this machine's.
+IMAGE ?= penguin-slice:local
+PLATFORM ?=
+image:
+	docker build $(if $(PLATFORM),--platform $(PLATFORM)) -f $(CURDIR)/Dockerfile -t $(IMAGE) $(CURDIR)/..
+
+# The image's checks, with docker (not in the fast suite): it answers, Orca is confined to its
+# scratch folder, the real Orca slices as its own user, it stops on SIGTERM
+# (container/check-image.sh says what each shows).
+image-check: image
+	$(CURDIR)/container/check-image.sh $(IMAGE)
+
+# The previous release's examples of the HTTP interface, which the fast suite holds the new
+# slice service to (tests/test_previous_release.py): copied from contracts/examples/ in the
+# change after an interface change has been deployed.
+previous-release:
+	cp $(CURDIR)/../contracts/examples/slice-http/*.json $(CURDIR)/../contracts/examples/slice-http/events.txt \
+		$(CURDIR)/../contracts/examples/plate-configuration-phase-2.json \
+		$(CURDIR)/../contracts/examples/error-report-parts-missing.json $(CURDIR)/tests/fixtures/previous-release/
+	cp $(CURDIR)/../contracts/examples/parts/bracket.stl $(CURDIR)/../contracts/examples/parts/spacer.stl \
+		$(CURDIR)/tests/fixtures/previous-release/parts/
 
 # Move the Orca pin: fetch and verify VERSION, regenerate the profiles, run the upstream check.
 upgrade-orca:

@@ -209,10 +209,11 @@ event: progress
 data: <the progress report as JSON, on one line>
 ```
 
-While nothing changes, the latest report is sent again every 15 seconds with the same `id` and
-`sequence`, so that a quiet stream is never silent for longer; the follower drops a report
-whose `sequence` it has already passed. From phase 3 a comment line (`:`) every 15 seconds
-replaces the repeat. `404` `slice.unknown_job` before the stream starts, as for
+While nothing changes, a comment line, `: keep-alive` and a blank line, is sent every 15
+seconds, so that a quiet stream is never silent for longer; a report is never sent twice. A
+follower passes over a comment line, and still drops a report whose `sequence` it has
+already passed (a slice service of phase 2 repeated the latest report instead, with the same
+`id` and `sequence`). `404` `slice.unknown_job` before the stream starts, as for
 `GET /slices/<job>`. See [examples/slice-http/events.txt](examples/slice-http/events.txt).
 
 ### `DELETE /slices/<job>` — cancel

@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from helpers import CONTRACTS, ManualTicks
-from penguin_slice import jobs
+from penguin_slice import jobs, limits
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, STAGES, JobFailure, JobPool, QueueFull
 from penguin_slice.slicer import ORCA_STAGES, SliceCancelled, SliceError
@@ -390,12 +390,26 @@ class TestFollowers:
         assert [r["state"] for r in rest] == ["done"]
         assert rest[0]["sequence"] > first["sequence"]
 
-    def test_follow_repeats_on_its_cadence_when_nothing_changes(self):
+    def test_a_quiet_stream_sends_a_keep_alive_and_never_repeats_a_report(self):
+        # Phase 3, item 4: with the wait injected (0 s), nothing changes, so follow yields the
+        # comment line's marker, never the same report again.
         pool, _ = make_pool(executor=HeldExecutor())
         job_id = pool.submit()
         stream = pool.follow(job_id, wait_s=0)
-        assert next(stream)["sequence"] == next(stream)["sequence"] == 1
+        assert next(stream)["sequence"] == 1
+        assert next(stream) is jobs.KEEP_ALIVE and next(stream) is jobs.KEEP_ALIVE
         stream.close()
+
+    def test_a_new_report_follows_the_keep_alive(self):
+        pool, _ = make_pool(executor=HeldExecutor())
+        job_id = pool.submit()
+        stream = pool.follow(job_id, wait_s=0)
+        assert next(stream)["state"] == "queued"
+        assert next(stream) is jobs.KEEP_ALIVE
+        pool._executor.run_next()                   # the job runs to done: new reports
+        rest = list(stream)
+        assert jobs.KEEP_ALIVE not in rest and rest[-1]["state"] == "done"
+        assert [r["sequence"] for r in rest] == sorted({r["sequence"] for r in rest})
 
     def test_many_followers_each_see_the_end(self):
         worker = Blocking(cancellable=False)
@@ -1308,7 +1322,7 @@ class TestAskedToStop:
         pool, _logs, executor = threaded_pool(worker)
         running = pool.submit(user_key="a")
         assert blocking.started.wait(FAILSAFE_S)
-        waiting = [pool.submit(user_key=f"w{n}") for n in range(jobs.MAX_QUEUED)]
+        waiting = [pool.submit(user_key=f"w{n}") for n in range(limits.DEFAULT_MAX_WAITING)]
         assert len(waiting) == 4
         assert pool.stop() == waiting
         for job_id in waiting:
@@ -1469,5 +1483,117 @@ def test_the_default_pool_takes_one_running_and_four_waiting_and_refuses_the_fif
 
 
 def test_constants_are_the_documented_defaults():
-    assert (jobs.MAX_RUNNING, jobs.MAX_QUEUED, jobs.RECORD_TTL_S) == (1, 4, 7200)
+    assert (limits.DEFAULT_MAX_RUNNING, limits.DEFAULT_MAX_WAITING, jobs.RECORD_TTL_S) == (1, 4, 7200)
+    assert (jobs.WAIT_S, jobs.LOAD_LINE_INTERVAL_S, limits.NEAR_LIMIT_SHARE) == (15.0, 60, 0.8)
     assert jobs.CANCEL_REASONS == ("replaced", "shutdown", "requested")
+
+
+class TestTheLogsNewLines:
+    """Phase 3, item 9: the wait on the final line, the line for a near miss and the
+    once-a-minute line, each produced on purpose."""
+
+    def test_the_final_line_says_how_long_the_slice_job_waited_before_it_ran(self):
+        clock = FakeClock()
+        pool, logs = make_pool(executor=HeldExecutor(), clock=clock)
+        job_id = pool.submit()
+        clock.now += 7.25
+        pool._executor.run_next()
+        done = [line for line in logs if line["state"] == "done"][0]
+        assert done["job"] == job_id and done["waited_s"] == 7.25
+        assert all("waited_s" not in line for line in logs if line["state"] in ("queued", "running"))
+
+    def test_a_slice_job_ended_while_waiting_waited_until_it_ended(self):
+        clock = FakeClock()
+        pool, logs = make_pool(executor=HeldExecutor(), clock=clock)
+        job_id = pool.submit()
+        clock.now += 3.0
+        pool.cancel(job_id)
+        assert logs[-1]["state"] == "cancelled" and logs[-1]["waited_s"] == 3.0
+
+    def test_the_final_line_carries_the_sliced_files_bytes(self):
+        pool, logs = make_pool(lambda job_id, payload, context: {"file": "a.gcode.3mf", "sliced_bytes": 4321})
+        pool.submit()
+        assert logs[-1]["state"] == "done" and logs[-1]["sliced_bytes"] == 4321
+
+    @staticmethod
+    def near(worker, describe):
+        pool, logs = make_pool(worker)
+        job_id = pool.submit(describe={"user_key": "u1", **describe})
+        return job_id, [line for line in logs if line["event"] == "slice_near_limit"], logs
+
+    def test_a_peak_over_80_percent_of_the_ceiling_writes_a_warning(self):
+        # A ceiling of 1,000 MB set by the test: 800 MB is the line, a peak of 801 MB passes it.
+        job_id, near, logs = self.near(lambda *a: {"file": "x", "peak_rss_kb": 801 * 1024, "orca_wall_s": 1.0},
+                                       {"memory_ceiling_mb": 1000, "time_limit_s": 240})
+        assert near == [{"event": "slice_near_limit", "level": "warning", "job": job_id, "user_key": "u1",
+                         "state": "done", "limit": "memory", "value": 801 * 1024, "bound": 1000 * 1024,
+                         "share": 0.801, "unit": "kB"}]
+        assert logs[-1] is near[0]            # after the slice job's final line
+
+    def test_a_peak_at_80_percent_or_over_the_ceiling_writes_none(self):
+        for peak_mb in (800, 1001):           # the share itself, and a slice the ceiling stopped or noted
+            _job, near, _ = self.near(lambda *a, p=peak_mb: {"file": "x", "peak_rss_kb": p * 1024},
+                                      {"memory_ceiling_mb": 1000})
+            assert near == [], peak_mb
+
+    def test_orca_running_past_80_percent_of_the_time_limit_writes_a_warning_even_on_a_failure(self):
+        def worker(job_id, payload, context):
+            exc = SliceError("The slicer could not slice this plate.", error_code="slice.orca_failed")
+            exc.wall_s = 193.0                # the fake clock's time of Orca, past 192 s of 240
+            raise exc
+        _job, near, logs = self.near(worker, {"memory_ceiling_mb": 6000, "time_limit_s": 240})
+        assert [(n["limit"], n["value"], n["bound"], n["state"]) for n in near] == [("time", 193.0, 240, "failed")]
+        failed = [line for line in logs if line.get("state") == "failed"][0]
+        assert failed["orca_wall_s"] == 193.0
+
+    def test_a_slice_with_no_limits_described_writes_no_warning(self):
+        _job, near, _ = self.near(lambda *a: {"file": "x", "peak_rss_kb": 10 ** 9, "orca_wall_s": 10 ** 6}, {})
+        assert near == []
+
+    def test_the_once_a_minute_line_gives_the_memory_and_the_slices_running_and_waiting(self):
+        worker = Blocking(cancellable=False)
+        pool, logs, executor = threaded_pool(worker)
+        ticks, line = ManualTicks(), threading.Event()
+        running = pool.submit()
+        assert worker.started.wait(FAILSAFE_S)
+        pool.submit()
+        pool.submit()
+        loads = []
+        pool._log = lambda entry: entry["event"] == "slice_service_load" and (loads.append(entry), line.set())
+        thread = pool.start_load_lines(lambda: 123_456, wait=ticks)
+        ticks.tick()
+        assert line.wait(FAILSAFE_S)
+        assert loads == [{"event": "slice_service_load", "memory_kb": 123_456, "running": 1, "waiting": 2}]
+        ticks.stop()
+        thread.join(FAILSAFE_S)
+        assert set(ticks.intervals) == {jobs.LOAD_LINE_INTERVAL_S}
+        worker.release.set()
+        assert wait_final(pool, running)["state"] == "done"
+        executor.shutdown(wait=True)
+
+    def test_a_memory_reading_that_fails_gives_none_and_the_lines_go_on(self):
+        pool, _ = make_pool()
+        ticks, loads, two = ManualTicks(), [], threading.Event()
+        pool._log = lambda entry: (loads.append(entry), len(loads) == 2 and two.set())
+        readings = iter([OSError("proc"), 5])
+
+        def reader():
+            value = next(readings)
+            if isinstance(value, Exception):
+                raise value
+            return value
+        thread = pool.start_load_lines(reader, wait=ticks)
+        ticks.tick()
+        ticks.tick()
+        assert two.wait(FAILSAFE_S)
+        ticks.stop()
+        thread.join(FAILSAFE_S)
+        assert [entry["memory_kb"] for entry in loads] == [None, 5]
+
+    def test_the_line_ends_with_the_pool(self):
+        pool, _ = make_pool()
+        pool._log = lambda entry: pytest.fail("a line after the shutdown")
+        pool.shutdown()
+        thread = pool.start_load_lines(lambda: 1)         # the closing is set: its wait returns at once
+        thread.join(FAILSAFE_S)
+        assert not thread.is_alive()
