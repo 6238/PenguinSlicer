@@ -1730,20 +1730,41 @@ same real one; the uploaded file's name (the first print name after the start, a
 `subtask_name` or the last part of a `file`, `gcode_file` or `url` ending `.gcode.3mf` or
 `.3mf`, as the start's `project_file` echo gives it) by `{subtask}` and `{file}`, every
 other print's name by `{other}`, wherever they stand; the host of the address under any key
-ending `url` (`rtsp_url`, `upload.oss_url`) by `192.0.2.1`, its query left out; a Wi-Fi
-name (`ssid`, `wifi_name`, believed, not seen from the H2S) by `Wi-Fi`; every dotted IPv4
-address by `192.0.2.1`, and a number under the key `ip` by that address written low byte
-first, as the H2S is believed to write it (dotted text with a leading zero, a firmware
-version, is no address). Literal braces are doubled; a message that is not JSON is left out
-and listed. The serial still in the scenario as a key stops it (exit 2), nothing written.
-It needs no access code and looks for none. It prints whether any message carries the
-connector's flag `access_code_found` or its mark `[access code]`, with the file, line and
-key paths of each (information, not a refusal); whether the serial was found at its
-places; and every key path it replaced, with how many values and what they became (never
-the real value), and every text value it left as it was, with how many times: **the owner
-reads that before the file is committed**. Each failure exits 2 with its message
-(`tests/test_printer_messages_tool.py`, which also plays a cut scenario through the
-simulated printer's own player).
+ending `url` (`rtsp_url`, `upload.oss_url`) by `192.0.2.1`, its query left out; a name
+someone gave (`NAME_KEYS`: `ssid` and `wifi_name` by `Wi-Fi`, `dev_name` and `device_name`
+by `Printer`, `hostname` and `host_name` by `host`; all believed, none seen from the H2S);
+an account's id (`ACCOUNT_ID_KEYS`: `user_id`, `uid`, `dev_id`, `account_id`, believed) by
+a made-up one of the same length; every dotted IPv4 address by `192.0.2.1`, and a number
+under the key `ip` (seen), `gw`, `gateway` or `dns` (believed) by that address written low
+byte first, as the H2S is believed to write it (dotted text with a leading zero, a firmware
+version, is no address); a network mask (`mask`, seen as a number in `print.net.info[]`;
+`netmask`) by 255.255.255.0, as a number written low byte first or as text, 0 left; each
+value whose meaning nobody knows and that could be tied to one printer (`UNSURE_PATHS`, by
+key path, each with its reason: `print.upgrade_state.idx2`, `print.care[].info`,
+`print.2D.bs.bi[].tool_info.id`, all seen) by a made-up one of the same length; and, in any
+text, a hardware (MAC) address by `02:00:00:00:00:01` and on, an e-mail address by
+`someone@example.com`, and a date, with its time of day or not, by a made-up one on
+2000-01-01, a second apart for each distinct value, in the same separators (a time-lapse
+video on the H2S's USB stick is named by when it was recorded, seen). Every made-up value is
+the same for the same real one within a scenario. Literal braces are doubled; a message
+that is not JSON is left out and listed. The serial still in the scenario as a key stops it
+(exit 2), nothing written. It needs no access code and looks for none. It prints whether any
+message carries the connector's flag `access_code_found` or its mark `[access code]`, with
+the file, line and key paths of each (information, not a refusal); whether the serial was
+found at its places; every key path it replaced, with how many values and what they became
+(never the real value); and every value it left as it was, number or text, with how many
+times (more than 12 distinct numbers at one path as their lowest and highest), but at a key
+path of known harmless figures (`HARMLESS`, shell-style patterns with a reason each:
+temperatures, shares done, speeds, states, stages, fault codes, counts of commands, sizes,
+versions, filament trays, kinds) or one whose every value is empty or a whole number from
+-1 to 255, which it only counts. **Before a scenario cut from the log is committed, an agent
+who did not cut it reads that output and the scenario** and confirms that nothing in it
+identifies a person, says anything about the network, or identifies one of the owner's
+machines ([the scenarios' README](simulator/scenarios/README.md#replacing-an-invented-sequence-with-one-from-the-log),
+step 3, with what each of the three covers); where it is unsure whether a value identifies,
+the tool's tables gain its key and the scenario is cut again. The owner is not a step. Each
+failure exits 2 with its message (`tests/test_printer_messages_tool.py`, which also plays a
+cut scenario through the simulated printer's own player).
 
 ## Error reports
 

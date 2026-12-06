@@ -30,14 +30,20 @@ serial (UNIT_SERIAL_KEYS) and each spool's tag (SPOOL_KEYS) by a made-up one; ea
 id (PRINT_ID_KEYS) by a made-up one; the uploaded file's name (the first print name after
 the start, from PRINT_NAME_KEYS or a `.3mf` file named at FILE_KEYS) by `{subtask}` and
 `{file}` and any other print's name by `{other}`, wherever they stand; the host of every
-address at a key ending URL_KEY_END by ADDRESS, its query left out; a Wi-Fi name
-(WIFI_NAME_KEYS) by WIFI_NAME; and every IPv4 address, in text or as a number at
-ADDRESS_NUMBER_KEYS, by ADDRESS. It doubles literal braces. The access code is not looked
-for: the connector replaces it by REPLACEMENT in every message before passing it on and
-marks that message `access_code_found`, and the tool says which messages carry the flag or
-the mark. It prints, for the owner to read before the file is committed, every key path it
-replaced with how many values and what they became, and every text value it left as it
-was with how many times.
+address at a key ending URL_KEY_END by ADDRESS, its query left out; a name someone gave
+(NAME_KEYS) by a plain word; an account's id (ACCOUNT_ID_KEYS) by a made-up one; every
+IPv4 address, in text or as a number at ADDRESS_NUMBER_KEYS, by ADDRESS; a network mask
+(MASK_KEYS) by MASK; a value whose meaning is unknown (UNSURE_PATHS) by a made-up one of
+its length; and, in any text, a hardware address (MAC), an e-mail address (EMAIL) and a
+date with or without its time (DATE_TIME) by made-up ones. Every made-up value is stable
+within a scenario. It doubles literal braces. The access code is not looked for: the
+connector replaces it by REPLACEMENT in every message before passing it on and marks that
+message `access_code_found`, and the tool says which messages carry the flag or the mark.
+It prints, for the agent who reads the scenario before it is committed
+(`../simulator/scenarios/README.md`), every key path it replaced with how many values and
+what they became, and every value it left as it was, number or text, with how many times,
+but at a key path of known harmless figures (HARMLESS) or one whose every value is empty
+or a small whole number, which it only counts.
 
 Exit codes: 0 done, 2 the tool could not run (the message says why).
 """
@@ -48,6 +54,7 @@ import re
 import sys
 from collections import Counter
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
 
 REPLACEMENT = '[access code]'           # the connector's mark where it replaced the code
 EXAMPLE_CHARS = 60
@@ -253,9 +260,29 @@ FILE_KEYS = ('file', 'gcode_file', 'url')   # where a print's file is named, as 
 FILE_SUFFIXES = ('.gcode.3mf', '.3mf')      # a file named so is a print's; `.gcode` inside
                                             # one (`Metadata/plate_1.gcode`) is not
 URL_KEY_END = 'url'                         # `rtsp_url`, `oss_url`, a project's `url`
-WIFI_NAME_KEYS = ('ssid', 'wifi_name')      # believed; not seen from the H2S
-WIFI_NAME = 'Wi-Fi'
-ADDRESS_NUMBER_KEYS = ('ip',)               # an IPv4 address given as a number
+# A name someone gave, by key, and what it becomes; all believed, none seen from the H2S.
+NAME_KEYS = {'ssid': 'Wi-Fi', 'wifi_name': 'Wi-Fi', 'dev_name': 'Printer',
+             'device_name': 'Printer', 'hostname': 'host', 'host_name': 'host'}
+# An account's ids (believed; not seen from the H2S): a made-up one of the same length.
+ACCOUNT_ID_KEYS = ('user_id', 'uid', 'dev_id', 'account_id')
+# An IPv4 address given as a number: `ip` seen from the H2S (`print.net.info[]`), the
+# gateway's and the name server's believed.
+ADDRESS_NUMBER_KEYS = ('ip', 'gw', 'gateway', 'dns')
+# A network mask, as a number (`print.net.info[].mask`, seen from the H2S) or as text
+# (believed): 255.255.255.0, made up; 0 (no network on that entry) is kept.
+MASK_KEYS = ('mask', 'netmask')
+MASK = '255.255.255.0'
+MASK_NUMBER = int.from_bytes(bytes([255, 255, 255, 0]), 'little')
+# Numbers and texts whose meaning nobody knows and that could be tied to one printer, by
+# key path: a made-up value of the same length, stable within a scenario. Each with the
+# reason it is here.
+UNSURE_PATHS = {
+    'print.upgrade_state.idx2': 'one large number, the same in every message of the first '
+                                'print of Sat 2026-12-05; meaning unknown',
+    'print.care[].info': 'the figure of each care entry; meaning unknown, perhaps hours of use '
+                         'of this printer',
+    'print.2D.bs.bi[].tool_info.id': "a tool's id; meaning unknown",
+}
 UPLOADED_SUFFIX = '.gcode.3mf'
 ADDRESS = '192.0.2.1'
 # 192.0.2.1 as a number, low byte first, as the H2S is believed to write its own address.
@@ -263,7 +290,54 @@ ADDRESS_NUMBER = int.from_bytes(bytes([192, 0, 2, 1]), 'little')
 IPV4 = re.compile(r'(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}'
                   r'(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.])')
 URL = re.compile(r'^([A-Za-z][A-Za-z0-9+.-]*://)([^/?#]*)([^?#]*)')
+# A date, with a time of day or not, in any text (a time-lapse video on the H2S's USB stick is
+# named by when it was recorded, seen Sat 2026-12-05): a made-up day in 2000, one a second
+# apart for each distinct value, in the same separators.
+DATE_TIME = re.compile(r'(?<!\d)(\d{4})-(\d{2})-(\d{2})'
+                       r'(?:([_T ])(\d{2})([-:])(\d{2})\6(\d{2}))?(?!\d)')
+# A hardware (MAC) address in any text, with `:` or `-` (believed; not seen from the H2S).
+MAC = re.compile(r'(?<![0-9A-Fa-f:-])[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}'
+                 r'[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])')
+EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+')
+EMAIL_MADE_UP = 'someone@example.com'
 NO_ID = frozenset({'', '0'})
+
+# What a reader need not see among the values left as they were: key paths (shell-style
+# patterns, matched against the whole path) whose values are known harmless figures, each
+# with its reason. Kept short; a value at any other path is listed, unless it is empty or a
+# whole number from SMALL_LOW to SMALL_HIGH, which holds too little to tell one printer, one
+# network or one person from another.
+HARMLESS = (
+    ('*temp*', 'a temperature, or temperatures packed in one number'),
+    ('*percent*', 'a share done'),
+    ('*_per', 'a share done'),
+    ('*progress', 'a share done'),
+    ('*speed*', 'a speed'),
+    ('*fan*', "a fan's speed or gear"),
+    ('*spd_*', "the print speed's level or share"),
+    ('*layer_num', 'a layer, or the count of layers'),
+    ('*remain*', 'minutes or length left'),
+    ('*state*', 'a state'),
+    ('*stat', 'a state'),
+    ('*_status', 'a state'),
+    ('*stg*', 'a stage'),
+    ('*stage*', 'a stage'),
+    ('*action', 'what the printer is doing'),
+    ('*.command', 'the kind of message'),
+    ('*.result', "an answer's outcome"),
+    ('*sequence_id', 'a count of commands and answers'),
+    ('*return_code', "a command's answer"),
+    ('*err*', 'a fault code'),
+    ('print.hms[].*', 'a fault code and its attributes, read from Orca\'s table'),
+    ('*diameter*', "a nozzle's or filament's diameter"),
+    ('*version*', 'a version: the firmware is not particular to one printer'),
+    ('*.ver', 'a version'),
+    ('*tray_*', "a filament tray's figures: which, type, colour, temperatures, sizes"),
+    ('*cols[]', 'a colour'),
+    ('*type*', 'a kind of thing: nozzle, plate, tool, print'),
+)
+SMALL_LOW, SMALL_HIGH = -1, 255
+LISTED_AT_MOST = 12     # distinct numbers listed for one path; past it, the lowest and highest
 
 
 def walk(value, prefix=''):
@@ -347,9 +421,32 @@ class Cleaner:
             1 for each in self.made_up if each[0] == kind) + 1)
         if kind == 'sn':
             return f'SIMUNIT{number:08d}'
-        if kind in PRINT_ID_KEYS and value.isdigit():
+        if value.lstrip('-').isdigit():
             return f'{number:0{len(value)}d}'           # an id of the same length
         return f'{number:0{max(len(value), 4)}X}'     # a tag of the same length, not zeros
+
+    def made_number(self, kind, value):
+        """A made-up whole number of as many digits as `value`, stable for each value."""
+        number = int(self.made(kind, str(abs(value))))
+        return number + 10 ** (len(str(abs(value))) - 1) if abs(value) >= 10 else number
+
+    def made_date(self, found):
+        number = self.made_up.setdefault(('date', found.group(0)), sum(
+            1 for each in self.made_up if each[0] == 'date') + 1)
+        day = '2000-01-01'
+        if found.group(4) is None:
+            return day
+        sep = found.group(6)
+        return (f'{day}{found.group(4)}00{sep}{number // 60 % 60:02d}{sep}'
+                f'{number % 60:02d}')
+
+    def made_mac(self, found):
+        same = re.sub('[:-]', '', found.group(0)).upper()     # in either form, one address
+        number = self.made_up.setdefault(('mac', same), sum(
+            1 for each in self.made_up if each[0] == 'mac') + 1)
+        sep = found.group(1)
+        return sep.join(['02', '00', '00', '00', f'{number // 256 % 256:02X}',
+                         f'{number % 256:02X}'])
 
     def note(self, table, path, value):
         table.setdefault(path, Counter())[value] += 1
@@ -361,14 +458,21 @@ class Cleaner:
         if isinstance(value, list):
             return [self.clean(inner, path + '[]', key) for inner in value]
         number = isinstance(value, int) and not isinstance(value, bool)
+        cleaned = None
         if key in ADDRESS_NUMBER_KEYS and number:
-            self.note(self.replaced, path, ADDRESS_NUMBER)
-            return ADDRESS_NUMBER
-        if key in PRINT_ID_KEYS and number and value != 0:
+            cleaned = ADDRESS_NUMBER
+        elif key in MASK_KEYS and number and value != 0:
+            cleaned = MASK_NUMBER
+        elif (key in PRINT_ID_KEYS or key in ACCOUNT_ID_KEYS) and number and value != 0:
             cleaned = int(self.made(key, str(value)))
+        elif path in UNSURE_PATHS and number:
+            cleaned = self.made_number(path, value)
+        if cleaned is not None:
             self.note(self.replaced, path, cleaned)
             return cleaned
         if not isinstance(value, str):
+            if number or isinstance(value, float):
+                self.note(self.left, path, value)
             return value
         escaped = braced(value)
         if key in UNIT_SERIAL_KEYS and value in self.serials:
@@ -377,14 +481,21 @@ class Cleaner:
             cleaned = self.made('sn', value)
         elif key in SPOOL_KEYS and value.strip('0'):
             cleaned = self.made(key, value)
-        elif key in PRINT_ID_KEYS and value not in NO_ID:
+        elif (key in PRINT_ID_KEYS or key in ACCOUNT_ID_KEYS) and value not in NO_ID:
             cleaned = self.made(key, value)
-        elif key in WIFI_NAME_KEYS and value:
-            cleaned = WIFI_NAME
+        elif path in UNSURE_PATHS and value:
+            cleaned = self.made(path, value)
+        elif key in NAME_KEYS and value:
+            cleaned = NAME_KEYS[key]
+        elif key in MASK_KEYS and value:
+            cleaned = MASK
         else:
             cleaned = escaped if self.pattern is None else self.pattern.sub(
                 lambda found: self.needles[found.group(0)], escaped)
             cleaned = IPV4.sub(ADDRESS, cleaned)
+            cleaned = MAC.sub(self.made_mac, cleaned)
+            cleaned = EMAIL.sub(EMAIL_MADE_UP, cleaned)
+            cleaned = DATE_TIME.sub(self.made_date, cleaned)
             if str(key).endswith(URL_KEY_END):
                 cleaned = URL.sub(lambda found: found.group(1) + (
                     ADDRESS + port(found.group(2)) if found.group(2) else '') + found.group(3),
@@ -470,7 +581,7 @@ def scenario(folder, connector, start, end, out_path, serial, out):
     serials = found_serials | ({serial} if serial else set())
     cleaner = Cleaner(serials, uploaded, others)
     written = {
-        'description': f'Cut from the log: connector {connector}, {stamp(start)} to '
+        'description': f'Cut from the log: one connector, {stamp(start)} to '
                        f'{stamp(end)}, by `make scenario-from-log`.',
         'source': 'from the log',
         'idle': {},
@@ -506,16 +617,53 @@ def scenario(folder, connector, start, end, out_path, serial, out):
         became = cleaner.replaced[path]
         out.write(f'  {path}: {sum(became.values())}, as '
                   f'{", ".join(show_text(value) for value in sorted(became, key=str))}\n')
-    out.write('left as it was (key path: values, distinct; then each with its count):\n')
-    for path in sorted(cleaner.left):
-        values = cleaner.left[path]
-        out.write(f'  {path}: {sum(values.values())}, {len(values)} distinct\n')
-        if len(values) > 1 and all(value.isdigit() for value in values):
-            out.write(f'    numbers: {", ".join(sorted(values, key=lambda v: (len(v), v)))}\n')
-            continue
-        for value, count in sorted(values.items(), key=lambda pair: (-pair[1], pair[0])):
-            out.write(f'    {show_text(value)} x{count}\n')
+    report_left(cleaner.left, out)
     return 0
+
+
+def harmless(path):
+    """The reason a key path's values are known harmless figures, or None."""
+    return next((reason for pattern, reason in HARMLESS if fnmatchcase(path, pattern)), None)
+
+
+def small(value):
+    """Empty, or a whole number (or the text of one) from SMALL_LOW to SMALL_HIGH."""
+    if isinstance(value, str):
+        if value == '':
+            return True
+        if not re.fullmatch(r'-?\d+', value):
+            return False
+        value = int(value)
+    return isinstance(value, int) and SMALL_LOW <= value <= SMALL_HIGH
+
+
+def report_left(left, out):
+    """Every value left as it was, by key path, but at a path of HARMLESS or a path whose
+    every value is small(); numbers and texts alike."""
+    known = sorted(path for path in left if harmless(path))
+    quiet = sorted(path for path in left if not harmless(path)
+                   and all(small(value) for value in left[path]))
+    out.write(f'left as it was, not listed: {plural(len(known), "key path")} of known '
+              f'harmless figures (HARMLESS), {len(quiet)} whose every value is empty or a '
+              f'whole number from {SMALL_LOW} to {SMALL_HIGH}\n')
+    out.write('left as it was, to read (key path: values, distinct; then each with its '
+              'count):\n')
+    for path in sorted(left):
+        if path in known or path in quiet:
+            continue
+        values = left[path]
+        out.write(f'  {path}: {sum(values.values())}, {len(values)} distinct\n')
+        numbers = [value for value in values if not isinstance(value, str)]
+        if len(values) > 1 and len(numbers) == len(values):
+            numbers.sort()
+            if len(numbers) > LISTED_AT_MOST:
+                out.write(f'    numbers from {show_text(numbers[0])} to '
+                          f'{show_text(numbers[-1])}\n')
+            else:
+                out.write(f'    numbers: {", ".join(show_text(v) for v in numbers)}\n')
+            continue
+        for value, count in sorted(values.items(), key=lambda pair: (-pair[1], str(pair[0]))):
+            out.write(f'    {show_text(value)} x{count}\n')
 
 
 def show_text(value):

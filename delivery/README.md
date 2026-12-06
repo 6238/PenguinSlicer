@@ -1800,15 +1800,21 @@ by hand, at the pace the printer sent it. A command cuts such a scenario from a 
 one connector's messages in the server's log folder. It replaces, by their place in the
 message, what identifies the printer or a print: the printer's serial number, wherever it
 stands, found where the printer gives it, each unit's and spool's own number, the print's
-name and ids, and every network address and Wi-Fi name. It prints what it replaced and
-every text it left as it was, which the owner reads before the scenario is kept. What it
-replaces is a table believed from the messages seen so far, corrected when the H2S shows
-otherwise. It needs no access code and looks for none: the access code is the password the
-connector presents, the printer does not send it back, and the connector, which alone holds
-it, replaces it in every message before passing it on (in the 9,621 messages the H2S sent
-on its first day of real prints it found the code in none). The command says when a
-message carries the connector's mark, so that the owner can look at where the printer put
-it.
+name and ids, every network address, mask and Wi-Fi name, any hardware address, e-mail
+address or date in a text, and the few values whose meaning nobody knows and that could be
+tied to one printer, each by a made-up value of the same form. It prints what it replaced
+and every value it left as it was, but known harmless figures such as temperatures, shares
+done and states, and small whole numbers, which it only counts. Before a scenario cut from
+the log is kept, an agent who did not cut it reads that output and the scenario and
+confirms that nothing in it identifies a person, says anything about the network, or
+identifies one of the owner's machines; where it is unsure, the value is replaced and the
+scenario cut again. The owner is not a step. What it replaces is a table believed from the
+messages seen so far, corrected when the H2S shows otherwise. It needs no access code and
+looks for none: the access code is the password the connector presents, the printer does
+not send it back, and the connector, which alone holds it, replaces it in every message
+before passing it on (in the 9,621 messages the H2S sent on its first day of real prints it
+found the code in none). The command says when a message carries the connector's mark, so
+that the reader can look at where the printer put it.
 
 **What it can prove.** That the real connector, with the real printer library, works over
 real connections, which fakes inside the process cannot show. Only this suite can show a
