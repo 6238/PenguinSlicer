@@ -156,7 +156,7 @@ class Gatherer:
 
     def _ask(self, after):
         try:
-            raw = self._slice.send("GET", "/log", params={"after": str(after)})
+            raw = self._slice.send("GET", "/log", again=True, params={"after": str(after)})
         except SliceUnreachable as exc:
             raise _NotTheLog(str(exc)) from None
         if raw.status != 200:

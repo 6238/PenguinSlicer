@@ -84,7 +84,7 @@ class Collector:
 
     def _collect_once(self):
         try:
-            raw = self._slice.send("GET", "/slices")
+            raw = self._slice.send("GET", "/slices", again=True)
         except SliceUnreachable as exc:
             raise _Again(str(exc)) from None
         if raw.status != 200:

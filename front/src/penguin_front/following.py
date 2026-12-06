@@ -340,7 +340,7 @@ class Follower:
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
         with self._slice.stream(f"/slices/{followed.job}/events",
-                                user_key_header(followed.user_key)) as answer:
+                                user_key_header(followed.user_key), again=True) as answer:
             if answer.status_code != 200:
                 self._refused(followed, answer.status_code, answer.read(), "the stream")
             waits.reset()
@@ -475,7 +475,8 @@ class Follower:
     def _summary(self, followed):
         path = f"/slices/{followed.job}/summary"
         try:
-            raw = self._slice.send("GET", path, headers=user_key_header(followed.user_key))
+            raw = self._slice.send("GET", path, again=True,
+                                   headers=user_key_header(followed.user_key))
         except SliceUnreachable as exc:
             raise _Again("fetching the summary", str(exc)) from None
         if raw.status != 200:
@@ -488,7 +489,8 @@ class Follower:
     def _fetch_file(self, followed, storing):
         path = f"/slices/{followed.job}/file"
         try:
-            with self._slice.stream(path, user_key_header(followed.user_key)) as answer:
+            with self._slice.stream(path, user_key_header(followed.user_key),
+                                    again=True) as answer:
                 if answer.status_code != 200:
                     self._refused(followed, answer.status_code, answer.read(),
                                   "fetching the sliced file")
@@ -540,7 +542,11 @@ class Follower:
     def _delete(self, followed):
         path = f"/slices/{followed.job}/file"
         try:
-            raw = self._slice.send("DELETE", path, headers=user_key_header(followed.user_key))
+            # Never made twice on a new connection: there it would reach a new slice service
+            # process, whose "unknown" would be taken for a delete while the old process
+            # still holds its copy. A failure is tried again after a wait, as a step.
+            raw = self._slice.send("DELETE", path, again=False,
+                                   headers=user_key_header(followed.user_key))
         except SliceUnreachable as exc:
             raise _Again("telling the slice service the file is stored", str(exc)) from None
         report = slice_report(raw.body) if raw.status != 200 else None

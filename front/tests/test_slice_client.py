@@ -5,9 +5,10 @@ README-details.md, "The slice service's requests").
 At Railway an open connection still reaches the old slice service process after the name has
 moved to the new one (SEEN, docs/orchestration/phase-3/trials/railway.md, A: "the old one
 still answers anyone who reaches its address directly (an open connection ...)"). So a
-connection that fails, or a stopping answer, makes the client give up its connections and try
-once more on a new one; only the second answer is passed on. Here the network is httpx's
-`MockTransport`, which answers each request in the order the test sets."""
+connection that fails, or a stopping answer, makes the client give up its connections and,
+for a request its caller marks safe to make twice, try once more on a new one; only the second
+answer is passed on. Which caller marks which request is held in test_slices.py. Here the
+network is httpx's `MockTransport`, which answers each request in the order the test sets."""
 
 import json
 
@@ -47,7 +48,7 @@ def test_a_stopping_answer_is_tried_once_more_on_a_new_connection():
     transport, seen = scripted((503, STOPPING), (202, ACCEPTED))
     slice_client = client(transport)
     first = slice_client._current
-    raw = slice_client.send("POST", "/slices", content=b"{}")
+    raw = slice_client.send("POST", "/slices", again=True, content=b"{}")
     assert (raw.status, raw.body) == (202, ACCEPTED)
     assert [r.content for r in seen] == [b"{}", b"{}"]
     assert slice_client.renewals == 1
@@ -56,34 +57,65 @@ def test_a_stopping_answer_is_tried_once_more_on_a_new_connection():
 
 def test_a_second_stopping_answer_is_passed_on():
     transport, seen = scripted((503, STOPPING), (503, STOPPING))
-    raw = client(transport).send("POST", "/slices", content=b"{}")
+    raw = client(transport).send("POST", "/slices", again=True, content=b"{}")
     assert raw.status == 503 and is_stopping(raw) and len(seen) == 2
 
 
 def test_a_failed_connection_is_tried_once_more():
     transport, seen = scripted(httpx.ConnectError("refused"), (200, b"[]"))
     slice_client = client(transport)
-    assert slice_client.send("GET", "/slices").body == b"[]"
+    assert slice_client.send("GET", "/slices", again=True).body == b"[]"
     assert len(seen) == 2 and slice_client.renewals == 1
 
 
 def test_two_failed_connections_are_unreachable():
     transport, seen = scripted(httpx.ReadError("cut"), httpx.ConnectError("refused"))
     with pytest.raises(SliceUnreachable, match="ConnectError"):
-        client(transport).send("GET", "/slices")
+        client(transport).send("GET", "/slices", again=True)
     assert len(seen) == 2
+
+
+def test_a_request_its_caller_marks_unsafe_twice_is_sent_once_but_renews_the_connections():
+    """The delete of a sliced file: made again on a new connection it would reach the new
+    slice service process. It is answered as it came, and the caller's next request goes out
+    on new connections."""
+    transport, seen = scripted((503, STOPPING))
+    slice_client = client(transport)
+    first = slice_client._current
+    raw = slice_client.send("DELETE", "/slices/j1/file", again=False)
+    assert is_stopping(raw) and len(seen) == 1
+    assert slice_client.renewals == 1 and slice_client._current is not first
+    transport, seen = scripted(httpx.ConnectError("refused"))
+    slice_client = client(transport)
+    with pytest.raises(SliceUnreachable):
+        slice_client.send("DELETE", "/slices/j1/file", again=False)
+    assert len(seen) == 1 and slice_client.renewals == 1
 
 
 def test_an_upload_passed_on_as_it_comes_is_never_sent_twice():
     transport, seen = scripted((503, STOPPING))
-    raw = client(transport).send("POST", "/parts", content=iter([b"ab", b"cd"]),
+    raw = client(transport).send("POST", "/parts", again=True, content=iter([b"ab", b"cd"]),
                                  headers={"Content-Length": "4"})
     assert is_stopping(raw) and len(seen) == 1
     transport, seen = scripted(httpx.ConnectError("refused"))
     with pytest.raises(SliceUnreachable):
-        client(transport).send("POST", "/parts", content=iter([b"ab"]),
+        client(transport).send("POST", "/parts", again=True, content=iter([b"ab"]),
                                headers={"Content-Length": "2"})
     assert len(seen) == 1
+
+
+def test_every_request_must_say_whether_it_may_be_made_twice():
+    transport, seen = scripted()
+    slice_client = client(transport)
+    with pytest.raises(TypeError):
+        slice_client.send("GET", "/slices")              # pylint: disable=missing-kwoa
+    for again in (None, 1, "yes"):
+        with pytest.raises(TypeError, match="again"):
+            slice_client.send("GET", "/slices", again=again)
+        with pytest.raises(TypeError, match="again"), \
+                slice_client.stream("/slices/j1/events", again=again):
+            pass                                                   # pragma: no cover
+    assert seen == []
 
 
 def test_another_refusal_is_not_tried_again():
@@ -91,20 +123,30 @@ def test_another_refusal_is_not_tried_again():
     for answer in [(503, busy), (503, b"not json"), (500, STOPPING)]:
         transport, seen = scripted(answer)
         slice_client = client(transport)
-        assert slice_client.send("POST", "/slices", content=b"{}").status == answer[0]
+        assert slice_client.send("POST", "/slices", again=True,
+                                 content=b"{}").status == answer[0]
         assert len(seen) == 1 and slice_client.renewals == 0
 
 
 def test_a_stream_that_cannot_connect_is_tried_once_more():
     transport, seen = scripted(httpx.ConnectError("refused"), (200, b"data: x\n\n"))
     slice_client = client(transport)
-    with slice_client.stream("/slices/j1/events") as answer:
+    with slice_client.stream("/slices/j1/events", again=True) as answer:
         assert answer.read() == b"data: x\n\n"
     assert len(seen) == 2
     transport, seen = scripted(httpx.ConnectError("a"), httpx.ConnectError("b"))
-    with pytest.raises(SliceUnreachable), client(transport).stream("/slices/j1/events"):
+    with pytest.raises(SliceUnreachable), \
+            client(transport).stream("/slices/j1/events", again=True):
         pass                                                   # pragma: no cover
     assert len(seen) == 2
+
+
+def test_a_stream_its_caller_marks_unsafe_twice_is_tried_once():
+    transport, seen = scripted(httpx.ConnectError("refused"))
+    slice_client = client(transport)
+    with pytest.raises(SliceUnreachable), slice_client.stream("/x", again=False):
+        pass                                                   # pragma: no cover
+    assert len(seen) == 1 and slice_client.renewals == 1
 
 
 def test_a_stream_open_on_the_connections_given_up_is_not_cut():
@@ -114,8 +156,8 @@ def test_a_stream_open_on_the_connections_given_up_is_not_cut():
     transport, _seen = scripted((200, b"data: x\n\n"), (503, STOPPING), (202, ACCEPTED))
     slice_client = client(transport)
     old = slice_client._current
-    with slice_client.stream("/slices/j1/events") as answer:
-        assert slice_client.send("POST", "/slices", content=b"{}").status == 202
+    with slice_client.stream("/slices/j1/events", again=True) as answer:
+        assert slice_client.send("POST", "/slices", again=True, content=b"{}").status == 202
         assert old.given_up and not old.client.is_closed
         assert answer.read() == b"data: x\n\n"
     assert old.client.is_closed and not slice_client._current.client.is_closed
