@@ -1058,8 +1058,8 @@ it is pressed while the read is under way, and the table of settings again only 
 configuration names a printer the table lacks. The chosen filament and profile are compared by name
 (`settleChoice`); one gone is replaced by the first filament with its first profile, or by the
 filament's first profile, and a notification in amber says which, in the wizard's own words: "PETG-CF
-is no longer in the configuration." or "Fine is no longer offered for PETG.", then "The plate now
-uses PETG · Standard." The same holds when a page opens on a stored plate whose choice has gone from
+is no longer in the configuration." or "Draft is no longer offered for PETG.", then "The plate now
+uses PETG · Structural." The same holds when a page opens on a stored plate whose choice has gone from
 the configuration since. A shown failure of any of the three reads (a report that is not a quiet
 retry, or an answer of a shape the page cannot use, which is `wizard.bad_answer` with the fault in
 its `detail`) is a notification in red with the report's sentences; when it is `/api/me`'s, the page

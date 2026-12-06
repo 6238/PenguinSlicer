@@ -1111,6 +1111,34 @@ uv run --project slice python slice/scripts/flatten_orca_profiles.py
 uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-only   # resolved values and their sources
 ```
 
+**The configurations' profiles against the catalog.** The front server checks a
+configuration's form only; the Orca names and the overrides of its profiles are this
+service's to check ([the configuration](../contracts/configuration.md#when-a-document-is-invalid)).
+`tests/test_configuration_profiles.py` holds the contracts' configuration examples to them:
+every profile's three names pass `choose_profiles` and its overrides pass
+`validate_overrides`; and every profile of the built-in default slices with supports on
+(`supports_on`), of an automatic `support_type`, with neither `support_on_build_plate_only`
+nor `support_critical_regions_only` turned on, the owner's condition of Sat 2026-12-05,
+with a test that plants each of those faults and sees it found.
+`tests_orca/test_configuration_profiles.py` slices the Pulley v3 alone with each profile of
+the built-in default through the HTTP interface and holds that Orca sliced with every
+override and laid supports.
+
+**Comparing profiles on the real parts.** `scripts/compare_profiles.py` slices real parts
+(`contracts/examples/parts/real/`) with a configuration's profiles for one filament and
+with each stock process profile they start from (supports on, nothing else), through the
+HTTP interface, and prints for each the print time, filament, walls, infill and the share of
+the filament in supports; `--out` appends one JSON line per slice and `--keep` keeps the
+sliced files. A measurement for people, outside every suite, under the real-Orca lock:
+
+```
+flock /var/tmp/penguin-locks/real-orca.lock uv run --project slice python slice/scripts/compare_profiles.py \
+    --filament PETG --part pulley-v3 --part elevator-block-bottom-inner --out results.jsonl
+```
+
+The figures of Sun 2026-12-06 are in
+[the research on print profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md#what-each-profile-does-to-the-real-parts).
+
 ## The table of settings
 
 Built in phase 2
