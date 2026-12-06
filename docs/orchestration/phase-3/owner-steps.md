@@ -1,7 +1,7 @@
 # Phase 3: what the owner does before the first deploy
 
 Written Sat 2026-12-05, Pacific time. Two things only you can do, in either order: register
-the PenguinSlicer Onshape app, and make two credentials at Cloudflare R2. Each ends with
+the PenguinSlicer Onshape app, and make one credential at Cloudflare R2. Each ends with
 values stored in the Keychain, and one value, the Onshape app's client identifier, given to
 the agent in the conversation. When both are done the agent can bring PenguinSlicer up at
 `https://penguinslicer.popcornpenguins.com`.
@@ -12,7 +12,7 @@ Where this guide and
 
 ## What ends up in the Keychain
 
-Five values, each stored with `make secret-set` in `~/agents/control` on the Mac, under
+Three values, each stored with `make secret-set` in `~/agents/control` on the Mac, under
 exactly these names:
 
 | Name | What it is | From |
@@ -20,16 +20,14 @@ exactly these names:
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The Onshape app's secret | Part 1 |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID` | The front server's credential for its two buckets: its id | Part 2 |
 | `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The same credential: its secret | Part 2 |
-| `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` | The credential that only reads the log bucket: its id | Part 2 |
-| `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY` | The same credential: its secret | Part 2 |
 
 For each: `make secret-set SCOPE=popcornpenguins NAME=<the name>` and paste the value when
 asked. Use the same scope you used for `RAILWAY_API_TOKEN`, which reached the agent.
 
-Three of the five are secrets in the full sense: the Onshape app's secret and the two secret
-access keys. The two access key ids are identifiers, useless without their secret keys; they
-are stored the same way only because each is copied from the same Cloudflare page as its
-secret, as one pair.
+Two of the three are secrets in the full sense: the Onshape app's secret and the secret
+access key. The access key id is an identifier, useless without its secret key; it is stored
+the same way only because it is copied from the same Cloudflare page as its secret, as one
+pair.
 
 The Onshape app's **client identifier is not a secret**: it appears in the address bar of
 every user who signs in. Paste it to the agent in the conversation; it is kept as a plain
@@ -39,7 +37,7 @@ The names start with `PENGUINSLICER_` because the agent's container already hold
 `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` for PenguinCAM's development app, and the
 two products' secrets must not be mixed up.
 
-When all five are stored, re-enter the agent's shell from the Mac and resume the session, as
+When all three are stored, re-enter the agent's shell from the Mac and resume the session, as
 you did for the Railway token: secrets reach the agent only when its shell starts.
 
 ## Part 1. Register the PenguinSlicer Onshape app
@@ -81,10 +79,10 @@ Notes on the form:
   until PenguinSlicer runs in the panel; it is asked for now so that nobody has to approve
   the app a second time.
 
-## Part 2. Make two credentials at Cloudflare R2
+## Part 2. Make one credential at Cloudflare R2
 
-The two buckets already exist: `penguinslicer-state` and `penguinslicer-log`. You make two
-credentials, each limited to named buckets. The agent's own Cloudflare token cannot make
+The two buckets already exist: `penguinslicer-state` and `penguinslicer-log`. You make one
+credential, limited to those two buckets. The agent's own Cloudflare token cannot make
 credentials, on purpose.
 
 ### Where the page is
@@ -97,7 +95,7 @@ The dashboard may word these slightly differently from Cloudflare's documentatio
 where these steps come from. You are in the right place when you see a button to create an
 API token and a list of R2 tokens.
 
-### Credential 1: the front server's
+### The front server's credential
 
 1. Click the button that creates an **Account API token**. (If only a user token is offered,
    that works too. An account token keeps working if your own user is ever removed from the
@@ -114,34 +112,26 @@ API token and a list of R2 tokens.
    The same page shows a token value and an endpoint address. Neither needs storing: the
    agent already knows the endpoint.
 
-### Credential 2: the one that only reads the log bucket
+### No second credential for reading the log
 
-1. Create another **Account API token** the same way.
-2. Name it `penguinslicer log reader`.
-3. Permission: **Object Read only**.
-4. Apply it to **specific buckets only**, and select `penguinslicer-log` alone.
-5. Create it, and store:
-   - **Access Key ID** as `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID`.
-   - **Secret Access Key** as `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`.
-
-This second credential is what an agent uses to read what happened: the command that reads
-the log bucket, and the deploy check. It cannot read the state bucket
-and cannot write anywhere.
+The agents read the log bucket with the Cloudflare token they already hold
+(`POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`), your decision of Sat 2026-12-05. There is nothing
+to make. That token can also write to and empty every R2 bucket of the account, so an agent
+reading the log holds more than reading needs; that is accepted.
 
 ### If you see a third bucket
 
 `penguinslicer-trial-1206` is a leftover of the agent's trial, kept for a few days to see
-when R2 deletes old files. Do not select it for either credential. The agent removes it.
+when R2 deletes old files. Do not select it for the credential. The agent removes it.
 
 ## What happens next
 
-Once the five values and the client identifier have reached the agent, it:
+Once the three values and the client identifier have reached the agent, it:
 
 1. Writes the client identifier into the repository's settings file and runs the setup
-   command, which first checks that every value it needs is present, then tries each
-   credential before anything is deployed: with the front server's, it writes and deletes
-   one small file in each bucket; with the read-only one, it lists the log bucket and makes
-   sure a write is refused. A credential that fails stops it there, naming it.
+   command, which first checks that every value it needs is present, then tries the
+   front server's credential before anything is deployed: it writes and deletes one small
+   file in each bucket. A credential that fails stops it there, naming it.
 2. The setup command gives the front server its secrets at Railway, and the agent deploys.
 3. Asks you to make the first real sign-in: you open
    `https://penguinslicer.popcornpenguins.com` in Chrome and approve the app at Onshape. That
