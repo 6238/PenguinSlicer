@@ -203,7 +203,8 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
       ended.set(number, entry);
       if (ended.size > KEPT_FOR_AGAIN) ended.delete(ended.keys().next().value);
     }
-    tell({ ...event, pick: number });
+    // a refusal carries its click's memory, by which the wizard keys its red line
+    tell({ ...event, pick: number, ...(event.type === 'refused' ? { click: entry.click ?? null } : {}) });
     if (open.size === 0) {
       const waiters = idleWaiters;
       idleWaiters = [];

@@ -62,8 +62,9 @@ again later.
   click is given five and a half minutes, longer than the server's own bound for the calls of
   one part (a minute, five for a very large assembly read through its bill of materials), so
   that the page never gives up on a part the server is still making; after five seconds its
-  row says it is still waiting for Onshape. A click refused shows one red line with Try again,
-  and the same refusal again replaces that line rather than adding another. A part whose
+  row says it is still waiting for Onshape. A click refused shows one red line of its own, with
+  Try again only when trying again could help; the same click refused the same way again
+  replaces that line rather than adding another. A part whose
   bytes do not match what the server says it sent is asked for once more.
 - **One request for a click is open with Onshape at a time,** and one that Onshape ends
   without a click is asked again only after the retry policy's growing waits, so that no

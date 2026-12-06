@@ -625,7 +625,7 @@ What `createOnshapePanel` gives:
 | `enterParts()` | The Parts step is shown: sends `requestSelection`, one open at most. After a click (`SUCCESS` with an entry) for the open request it asks again at once; after any other ending of the open request (`CANCELLED`, an empty answer, a status not yet seen) only after the retry policy's next wait (`retry`, handed in by the wizard), at most 12 in any 60 s; an answer for a request that is not the open one asks nothing again |
 | `leaveParts()` | The Parts step is left: sends `stopRequest`. A pick already heard still ends |
 | `pageLeft()` | The page is hidden for good or unloaded: sends `stopRequest` for the open request, so that a page reloaded in the same panel inherits none, and every pick not ended ends as stopped |
-| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried or 5 seconds after it was sent, `{ type: 'repeat_arriving', pick }` for each click on the same part while it is fetched, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
+| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried or 5 seconds after it was sent, `{ type: 'repeat_arriving', pick }` for each click on the same part while it is fetched, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report, click }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
 | `pending()` | How many picks are heard and not ended |
 | `tryAgain(pick)` | A refused pick's Try again: the same click sent again as a new pick, whose number it gives; `null` for a pick not refused or no longer kept (the newest 20) |
 | `idle()` | A promise that resolves once none is |
@@ -639,8 +639,9 @@ set as it adds any, keeping the click's memory with the part (the newest 20 for 
 in the stored plate); on `repeat` (its `repeat(click)` having found the click and raised
 the part's quantity) flashes the part's row; on `repeat_arriving` raises the arriving row's
 quantity, which the part keeps when it comes; on `refused` removes the arriving row and
-shows the report as a notification with Try again (`tryAgain`), the same code and sentence
-again replacing the notification before it; and counts `pending()` among the work the Preview step
+shows the report as a notification keyed by its code and the click (the `refused` event's
+`click`, else the pick), the same click refused the same way again replacing the notification
+before it, with Try again (`tryAgain`) only when the report is `retryable`; and counts `pending()` among the work the Preview step
 waits for. It sends `requestSelection` (through `enterParts`) only once its opening
 `GET /api/me` has answered `200`; on `401` it shows Connect in place of the step at once.
 
