@@ -392,6 +392,15 @@ def test_a_call_refused_by_onshape_is_a_failed_sign_in(client, onshape, log):
     assert "403" in log.events("error")[0]["detail"]
 
 
+def test_an_answer_of_a_sign_in_past_its_limit_is_a_failed_sign_in(client, onshape, log,
+                                                                   monkeypatch):
+    from penguin_front import onshape as onshape_module
+
+    monkeypatch.setattr(onshape_module, "MAX_JSON_BYTES", 20)
+    assert trip(client, onshape).status_code == 401
+    assert "more than 20 bytes" in log.events("error")[0]["detail"]
+
+
 def test_a_session_without_a_user_id_is_a_failed_sign_in(client, onshape):
     onshape.user = {"name": "Pat Example"}
     assert trip(client, onshape).status_code == 401

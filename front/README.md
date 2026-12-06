@@ -321,7 +321,20 @@ holds for the user, never the older one the request arrived with. When Onshape r
 renewal token (most often because another front server, during a deploy, has just spent
 it), the page is asked to try again by itself in a moment, carrying the browser's newest
 cookie; a token refused a second time ends the sign-in and the page shows Connect. Each
-renewal, and which of these cases it was, is a line in the log.
+renewal, and which of these cases it was, is a line in the log, with the reason Onshape
+gave for a refusal, cut short and with no token in it.
+
+**The sign-in is checked when the panel opens.** The page in Onshape's panel first asks who
+the user is. When that request comes from the panel and the user's hour with Onshape has
+passed or ends within five minutes, the front server renews the tokens there and then, so
+that the page knows the sign-in can still reach Onshape before it listens for clicks.
+Renewed, the answer carries the new cookie; refused, the answer is "not signed in" at
+once, with no waiting and trying again, and the page shows Connect in place of the step.
+The renewal is sent exactly as PenguinCAM sends its own, which is seen to work in
+production: the same address, the app's id and secret sent the same way, the same two
+fields, the same kind of form. On the morning of Sun 2026-12-06 Onshape refused to renew a
+cookie made the night before, for a reason not yet known; the reason Onshape gives is now
+kept in the log, so the next refusal says why.
 
 ### Groups and the current group
 
@@ -506,8 +519,12 @@ decides. Every id is checked for Onshape's form before it reaches an address.
 
 - **Reading the click is one table.** What Onshape's answer holds for a whole part is not
   documented, so the names under which the part and, in an Assembly, the path of
-  sub-assemblies are looked for are a table, every row believed until the first real
-  clicks show it, and corrected from the log without changing the code around it.
+  sub-assemblies are looked for are a table, each row believed until real clicks show it,
+  and corrected from the log without changing the code around it. The owner's first use in
+  real Onshape, on Sun 2026-12-06, showed the part's id where the table looked for it and
+  the path as a list of instances from the top down; an instance's name for itself may
+  hold a slash, which the front server accepts, since such a name is only compared and
+  never put into an address.
 - **In a Part Studio** the part's name and whether it is a solid come from the Part
   Studio's list of parts. **In an Assembly** the path is walked through the assembly's
   definition and its sub-assemblies to one instance of a part, named as Onshape names
@@ -517,6 +534,21 @@ decides. Every id is checked for Onshape's form before it reaches an address.
   instance names, through the open document, so that a user who reads the other document
   only through the assembly is not refused. A part from Onshape's standard content (a
   bolt from its library) is refused.
+- **An assembly whose definition Onshape cannot give.** For one very large assembly with
+  linked sub-assemblies, Onshape failed every request for the whole assembly's definition,
+  for the owner's own session too, while its bill of materials answered. When Onshape fails
+  that request, the front server finds the part another way in the same request: it reads
+  the assembly's bill of materials at its top level, finds the row for the first step of
+  the click's path, and either has the part there (a part at the top level) or asks for
+  that one sub-assembly's definition and follows the rest of the path in it. This costs two
+  more calls for the first click in such an assembly, and both answers are kept like the
+  others. If either step fails, the user reads that PenguinSlicer could not tell which part
+  was clicked, and the log names the step. That a sub-assembly's definition answers where
+  the whole assembly's does not is believed, not yet seen.
+- **One try for each click.** When Onshape fails any other request of a click, the front
+  server makes that request once and tells the page Onshape did not answer; the page
+  decides whether to try again, at most three times in all. A click that fails in the front
+  server never multiplies its own calls to Onshape.
 - **Units.** A document whose length is in inches gives a part in inches, exported in
   inches; every other answer, and a failure of that call, gives millimetres, with the
   reason in the log. The export always names its units, since Onshape's own default is
@@ -811,6 +843,19 @@ server could store it (taken off its disk, or a front server stopped at the wron
 the front server notes that the file was lost, and from then on tells the page it does not
 know that slice, so the page slices the plate again by itself, as it does after a restart,
 rather than showing it as running until the slice service forgets it two hours later.
+
+**How it waits before trying again.** Following a slice job, storing its sliced file and
+collecting the unfinished slice jobs when the front server starts each try again after a
+failure, and each waits as the one retry policy of PenguinSlicer says: about a second
+first, then each wait about 1.4 times the one before (1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16,
+23, 32, 45 seconds), never longer than a minute, each spread by up to a tenth either way so
+that many waiting together do not try at the same moment. So a failing request is tried
+fast at first, backs off, and is never tried more than twelve times in any minute. For
+following, the waits start afresh only when the slice service's stream brings news: a
+stream that opens and closes with nothing new counts as a failure, so it too backs off. These
+three are inside PenguinSlicer, so they go on at one try a minute until they succeed or
+the front server stops; none gives up by itself, since giving up would lose a user's
+slice.
 
 **A sliced file is at most 50 MB**, counted as the contracts count a megabyte, 1,048,576
 bytes, so 52,428,800 bytes; the slice service and the front server hold the same figure,
@@ -2100,7 +2145,7 @@ The phases are the plan's.
   current group noted beside the slice job, in the state bucket;
 - following every slice job to its end, page or no page, on one connection to the slice
   service however many pages watch it: each progress report passed on once, a connection
-  that closes opened again after waits growing from one second to thirty, and, when the
+  that closes opened again after waits growing from one second to a minute, and, when the
   slice is done, the sliced file and its summary fetched, stored in the state bucket (the
   file first, its record last), the slice service told it may delete its copy, and only then
   the page told the slice is finished; a step that fails is tried again from where it
@@ -2406,7 +2451,14 @@ group's company read again from Onshape once; renewing the tokens; a click in On
 turned into a part; the page's lines; and the log's report of a page's story, with the
 downloads after an export's redirect counted apart in the year's calls. What only real
 Onshape and real Chrome can show is listed under
-[About Onshape and Chrome](#about-onshape-and-chrome).
+[About Onshape and Chrome](#about-onshape-and-chrome). The owner first used the panel in
+real Onshape on Sun 2026-12-06, where a click in a Part Studio and in an ordinary Assembly
+worked end to end. What that use showed is built since, against the stand-in: the one retry
+policy's waits, a click's failing request made once, the second way to a part of an
+assembly whose definition Onshape cannot give, an instance's name with a slash, the
+sign-in checked when the panel opens with the renewal sent as PenguinCAM sends it, and the
+stand-in marked by what was seen
+([the design of that day](../docs/specs/2026-12-06-phase-4-after-first-use-design.md)).
 
 **Phase 5: the real printer.** The front server's half is built, as the two lists above
 say, and joined against the simulated printer only. What remains of the phase for the
@@ -2552,8 +2604,10 @@ users' sign-ins, which is one more reason the development identity and the stand
 
 #### Whether renewing a token counts as a call
 
-To be learned: whether renewing Onshape's hour-long token counts against the allowance,
-and whether the download an export's redirect points to does. Each renewal and each
+Seen on Sun 2026-12-06: Onshape does not count a request it answers with a failure of its
+own (fifty such requests raised the count by seventeen at most). To be learned: whether
+renewing Onshape's hour-long token counts against the allowance, and whether the download
+an export's redirect points to does. Each renewal and each
 download is a line of its own in the log, and the log's count of the year's calls gives
 the downloads apart, so either answer can be read off. What depends on it: if renewing
 counts, each working hour in the panel costs one call beyond the calls for parts; if the

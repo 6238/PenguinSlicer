@@ -16,7 +16,7 @@ from pick_fixtures import *  # noqa: F403 - the fixtures
 PICK_FIELDS = {"event", "page_id", "user_key", "group", "pick_number", "message_id",
                "context", "pick", "pick_cut", "outcome", "element_kind", "read", "part",
                "configuration_unfilled", "units", "units_why", "bytes", "triangles", "sha256",
-               "sha256_after_header", "calls", "kept", "ms"}
+               "sha256_after_header", "calls", "kept", "ms", "second_route"}
 
 
 def test_a_picks_line_holds_every_field_the_contract_lists(client, log, onshape):
@@ -43,6 +43,7 @@ def test_a_picks_line_holds_every_field_the_contract_lists(client, log, onshape)
     assert line["sha256"] == hashlib.sha256(SPACER).hexdigest()
     assert line["sha256_after_header"] == hashlib.sha256(SPACER[80:]).hexdigest()
     assert (line["calls"], line["kept"]) == (5, [])
+    assert line["second_route"] is None
 
 
 def test_a_refused_picks_line_holds_its_code_and_what_was_found(client, log):

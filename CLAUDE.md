@@ -247,6 +247,11 @@ file, nothing else.
   and hostile inputs tried wherever the change reads something from outside. This is the
   review before integration that the build process already asks for, held to this
   standard. It is not a second review, and it is not done for each task.
+- **One retry policy** (the plan's standing requirement "Retrying"): waits from 1 s growing by
+  1.414 to 60 s, spread a tenth either way, at most 12 attempts a minute by one failing
+  request, three tries of a request that spends a call to Onshape. Its figures live once per
+  language: `wizard/src/page-constants.js`, `front/src/penguin_front/retrying.py` and
+  `delivery/connector/penguin_delivery_connector/retrying.py`; a new retry takes them from there.
 - One interface per component is the default, not a hard rule. The slice service has one,
   its HTTP interface. The wizard may exist both inside Onshape and as a page reached
   directly from a browser, and the Onshape integration (the component that makes

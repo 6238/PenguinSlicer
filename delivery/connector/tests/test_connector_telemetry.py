@@ -946,12 +946,14 @@ def test_a_relay_out_of_reach_keeps_the_reports_and_waits_the_backoff(connector)
     connector.relay.telemetry_answers = [RelayUnreachable('telemetry failed: refused'),
                                       RelayUnreachable('telemetry failed: refused')]
     connector.telemetry.send_due()
-    connector.clock.advance(9.9)
+    connector.clock.advance(0.89)
     assert connector.telemetry.send_due() is False
-    connector.clock.advance(0.1)
+    connector.clock.advance(0.01)                       # 1 s, the draw's tenth off
     connector.telemetry.send_due()
-    connector.clock.advance(10)
-    assert connector.telemetry.send_due() is True        # the second wait doubles to 10 s
+    connector.clock.advance(1.27)
+    assert connector.telemetry.send_due() is False
+    connector.clock.advance(0.01)
+    assert connector.telemetry.send_due() is True       # 1.414 s, a tenth off
     assert len(connector.relay.telemetry_bodies) == 3
     assert [r['event'] for r in connector.telemetry.pending()] == ['relay_unreachable']
 

@@ -927,12 +927,13 @@ and in Chrome on the Mac.
 its last figure until the new slice service process says it does not know the slice job.
 No document sets how long that may take.
 
-**What the code does on `main`.** The front server opens the slice service's stream again after 1,
-2, 4, 8 and 16 s, then every 30 s, and keeps the page's stream alive meanwhile, so the page
-sees no failure. In the final review's walk the slice service was down 22 s and the card stood
-at "7%" for 31 s, then said "The slicer restarted, so this slice began again." and finished
-by itself. Had it been down 32 s, the next try would have come 61 s after the loss, 29 s after
-the slice service was back
+**What the code does on `main`.** The front server opens the slice service's stream again after
+waits growing by 1.414 from 1 s to 60 s (1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16, 23 s, and so on),
+and keeps the page's stream alive meanwhile, so the page sees no failure. In the final
+review's walk the slice service was down 22 s and the card stood at "7%" for 31 s, then said
+"The slicer restarted, so this slice began again." and finished by itself. Had it been down
+32 s, the next try would have come about 36 s after the loss, 4 s after the slice service was
+back
 ([closing-leftovers, Targets missed](orchestration/phase-2/records/closing-leftovers.md#targets-missed)).
 Nothing is lost.
 

@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.relay_client import DownloadCorrupt, RelayError, RelayUnreachable
@@ -201,12 +202,24 @@ class TestDownload(FlowTestCase):
         self.assertEqual(self.outcome(), (True, None, None))
         self.assertEqual(len(self.relay.downloads), 3)
 
-    def test_the_backoff_between_attempts_doubles_and_is_jittered(self):
-        draws = iter([1.0, 0.5])
-        self.relay.download_errors = [RelayError('a'), RelayError('b'), None]
+    def test_the_waits_between_attempts_grow_from_one_second_and_are_spread(self):
+        draws = iter([0.0, 1.0] + [0.5] * 20)
+        self.relay.download_errors = ([RelayError('a')]
+                                      + [RelayUnreachable('refused')] * 14 + [None])
+        at = []
+        original = self.relay.download
+
+        def download(*args, **kwargs):
+            at.append(self.clock())
+            return original(*args, **kwargs)
+
+        self.relay.download = download
         self.run_job(self.make(rand=lambda: next(draws)))
-        waits = self.lines('the download did not work')
-        self.assertEqual([w.rsplit(' ', 1)[1] for w in waits], ['4s', '9s'])  # 5*.75, 10*.875
+        self.assertEqual(self.outcome(), (True, None, None))
+        waits = [float(f'{b - a:.3g}') for a, b in zip(at, at[1:])]
+        # 1 s and 1.414 s spread a tenth down and up, then the sequence as it is, to 60 s.
+        self.assertEqual(waits, [0.9, 1.56, 2, 2.83, 4, 5.66, 8, 11.3, 16, 22.6, 32, 45.3,
+                                 60, 60, 60])
 
     def test_three_failures_fail_the_job_with_download_failed(self):
         self.relay.download_errors = [RelayError('stalled')] * 3
@@ -233,12 +246,12 @@ class TestDownload(FlowTestCase):
         ok, reason, code = self.outcome()
         self.assertEqual((ok, code), (False, 'delivery.download_failed'))
         self.assertIn('could not be reached for 10 minutes', self.relay.ack_details[0])
-        # Ten minutes, and no longer than one more wait between fetches: with no jitter the
-        # waits are 5, 10, 20, 40 and then 60 s, so the fetch ten minutes after the first
-        # unanswered one is the 14th, 615 s after it.
+        # Ten minutes, and no longer than one more wait between fetches: with every draw at
+        # its lowest the waits are 0.9, 1.27, 1.8, ... 40.7 and then 54 s, so the fetch ten
+        # minutes after the first unanswered one is the 22nd, 623 s after it.
         self.assertGreaterEqual(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS)
-        self.assertLess(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS + rl.BACKOFF_CAP)
-        self.assertEqual(len(self.relay.downloads), 14)
+        self.assertLess(self.clock(), 1000.0 + rl.GATE_WAIT_SECONDS + retrying.CEILING_S)
+        self.assertEqual(len(self.relay.downloads), 22)
         self.assertEqual(self.printer.uploads, [])
 
     def test_a_fetch_the_relay_answers_starts_the_ten_minutes_again(self):
@@ -292,6 +305,19 @@ class TestUpload(FlowTestCase):
         self.assertEqual(self.printer.starts, [])
         self.assertEqual(self.relay.gates, [])
 
+    def test_the_waits_between_uploads_are_the_retry_waits(self):
+        self.printer.upload_errors = [pr.UploadFailed('refused')] * 3
+        at = []
+        original = self.printer.upload
+
+        def upload(*args, **kwargs):
+            at.append(self.clock())
+            return original(*args, **kwargs)
+
+        self.printer.upload = upload
+        self.run_job(self.make(rand=lambda: 0.5))
+        self.assertEqual([round(b - a, 3) for a, b in zip(at, at[1:])], [1.0, 1.414])
+
     def test_the_printer_dropping_off_mid_upload_waits_for_it_to_return(self):
         self.printer.upload_errors = [OSError('connection lost'), None]
         # The pause after the failure, then the printer is unreachable for a while.
@@ -341,6 +367,21 @@ class TestTheStartGate(FlowTestCase):
         self.assertEqual(self.printer.starts, [])
         self.assertEqual(self.printer.deleted, [SUFFIXED])
         self.assertLess(len(self.relay.gates), 40)     # backoff, not a tight loop
+
+    def test_the_waits_between_asks_of_the_gate_are_the_retry_waits(self):
+        self.relay.gate_outcomes = [RelayError('down')] * 4 + ['start']
+        at = []
+        original = self.relay.start_gate
+
+        def start_gate(*args):
+            at.append(self.clock())
+            return original(*args)
+
+        self.relay.start_gate = start_gate
+        self.run_job(self.make(rand=lambda: 0.5))
+        self.assertEqual(self.outcome(), (True, None, None))
+        self.assertEqual([round(b - a, 2) for a, b in zip(at, at[1:])],
+                         [1.0, 1.41, 2.0, 2.83])
 
     def test_a_cancel_at_the_gate_removes_the_file_and_never_starts_it(self):
         self.relay.gate_outcomes = ['cancelled']
@@ -562,24 +603,26 @@ class TestQueuedAcknowledgements(FlowTestCase):
         self.assertIn('j8f3a2c1', loop.pending_acks)
         loop.tick()                                   # not due yet: a sync instead
         self.assertEqual(len(self.relay.acks), 1)
-        self.clock.advance(5)
+        self.clock.advance(1)
         loop.tick()
         self.assertEqual(len(self.relay.acks), 2)
         self.assertEqual(loop.pending_acks, {})
         self.assertIn('j8f3a2c1', loop.acked_job_ids)
 
-    def test_repeated_failures_double_the_wait_to_the_cap(self):
-        loop = self.make()
+    def test_repeated_failures_grow_the_wait_to_the_ceiling_and_never_end(self):
+        loop = self.make(rand=lambda: 0.5)
         self.relay.ack_error = RelayError('down')
         self.run_job(loop)
         waits = []
-        for _ in range(6):
+        for _ in range(15):
             entry = loop.pending_acks['j8f3a2c1']
             waits.append(entry['due'] - self.clock.now)
             self.clock.advance(waits[-1])
             self.relay.ack_error = RelayError('down')
             loop.tick()
-        self.assertEqual(waits, [5.0, 10.0, 20.0, 40.0, 60.0, 60.0])
+        self.assertEqual([float(f'{w:.3g}') for w in waits],
+                         [1, 1.41, 2, 2.83, 4, 5.66, 8, 11.3, 16, 22.6, 32, 45.3, 60, 60, 60])
+        self.assertIn('j8f3a2c1', loop.pending_acks)
 
     def test_a_re_offer_while_the_acknowledgement_is_queued_starts_nothing(self):
         loop = self.make()

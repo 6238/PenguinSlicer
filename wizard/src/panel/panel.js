@@ -51,12 +51,18 @@ export function createPanel(root, { api, clock, store }) {
       lineBox.classList.toggle('slow', content.kind === 'slow');
       lineBox.hidden = content.kind === 'none';
       if (content.kind === 'none') return;
-      lineBox.append(document.createTextNode(content.kind === 'passing' ? content.text : `${content.text} `));
+      const linked = content.kind === 'unreachable' || (content.kind === 'slow' && content.links.length > 0);
+      lineBox.append(document.createTextNode(linked ? `${content.text} ` : content.text));
       if (content.kind === 'slow') {
-        const retry = el('button', 'linkish', content.action);
-        retry.type = 'button';
-        retry.addEventListener('click', () => api.board.retryNow());
-        lineBox.append(retry);
+        // Try now and Stop, the mockup's links, a middle dot between them
+        content.links.forEach((link, i) => {
+          if (i > 0) lineBox.append(document.createTextNode(' · '));
+          const button = el('button', 'linkish', link.label);
+          button.type = 'button';
+          button.dataset.retry = link.id;
+          button.addEventListener('click', () => (link.id === 'stop' ? api.board.stopWaiting() : api.board.tryNow()));
+          lineBox.append(button);
+        });
       } else if (content.kind === 'unreachable') {
         const again = el('button', 'btn small', content.action);
         again.type = 'button';
@@ -218,7 +224,9 @@ export function createPanel(root, { api, clock, store }) {
 
   // A message in place of the step's content (a trip to sign in that failed): the header keeps
   // its first line, and the rest of the panel is not shown (css/wizard.css, `#wizard.in-place`).
-  function showInPlace(node) {
+  // `centred` (Connect inside Onshape's panel): the sentences and the button centred in the step's
+  // area, the sentences above the button, as on the Connect page.
+  function showInPlace(node, { centred = false } = {}) {
     let place = $('#in-place');
     if (!place) {
       place = el('section', 'step');
@@ -226,6 +234,7 @@ export function createPanel(root, { api, clock, store }) {
       $('#wiz-body').append(place);
     }
     place.replaceChildren(node);
+    place.classList.toggle('centred', centred);
     place.hidden = false;
     if (changeDetails) changeDetails.close();
     root.classList.add('in-place');

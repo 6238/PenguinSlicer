@@ -660,7 +660,7 @@ class TestRun(RunTestCase):
         self.run_run()
         loop = self.loops[-1]
         self.assertEqual((loop.tick_seconds, loop.sync_taking_seconds, loop.start_poll_seconds,
-                          loop.retry_seconds), (1.0, 1.0, 2.0, 5.0))
+                          loop.retry_seconds), (1.0, 1.0, 2.0, 1.0))
         self.run_run(extra=['--tick-seconds', '0.02', '--sync-taking-seconds', '0.03',
                             '--start-poll-seconds', '0.04', '--retry-seconds', '0.05'])
         loop = self.loops[-1]

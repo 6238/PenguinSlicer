@@ -13,7 +13,10 @@ opener, the page loads again as the wizard in the frame with the cookie the wind
 message crosses from the fake Onshape's page into the frame and back, the page's request for
 the pick meets the real front server's reading of it, the front server's calls meet the
 stand-in's answers, and the bytes come back as a part on the Parts step with its name and
-units. Then the front server's own log folder holds the panel's story, as the story command
+units. The same click again raises that part's quantity from the click's memory, kept beside
+the part the real front server sent, and no second request reaches the real front server,
+which keeps the page's line of it. Then the front server's own log folder holds the panel's
+story, as the story command
 prints it, with no token, code, cookie or secret in any line. Every wait is for an event; the
 page's lines are sent every 50 ms (`PENGUIN_PANEL_LINES_S`) rather than every 2 s.
 """
@@ -152,6 +155,18 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
             page.locator("#fake-refusals").inner_text()
         # The page's line of the pick's end reaches the front server, which prints it as well.
         panel_front.running.wait_for_event("panel_pick_ended", outcome="part")
+
+        # The same click again, once the page has asked Onshape's page for the next one: the
+        # wizard's memory of the click (kept beside the real part the real front server sent)
+        # raises the quantity, and no request reaches the front server; its log folder shows
+        # one pick (read below).
+        page.wait_for_function("[...document.querySelectorAll('#fake-heard li')]"
+                               ".filter((li) => li.textContent.includes('requestSelection'))"
+                               ".length >= 2")
+        page.click('button[data-fake-pick="part"]')
+        panel.wait_for_function("() => window.__joinedWizard.parts.rows()[0].quantity === 2",
+                                timeout=BACKSTOP_MS, polling=50)
+        panel_front.running.wait_for_event("panel_pick_repeat")
         cookies = [c["value"] for c in context.cookies()]
         assert problems == []
     finally:
@@ -190,11 +205,15 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
     assert _of(mine, "panel_group_chosen")[0]["how"] == "company"
     [pick] = _of(mine, "pick")
     assert (pick["outcome"], pick["part"]["name"], pick["units"], pick["read"]["part_id_from"]) \
-        == ("part", "Shooter Hood Rib", "mm", "partId")
+        == ("part", "Shooter Hood Rib", "mm", "selectionId")   # the click's shape seen Sun 2026-12-06
     assert pick["calls"] == 5 and pick["group"] == COMPANY["id"]
     assert [line["step"] for line in _of(mine, "onshape_call")] == [
         "kind", "parts", "units", "export", "download"]
     assert _of(mine, "panel_pick_ended")[0]["outcome"] == "part"
+    # The repeat click: kept by the front server as the page wrote it, and no second request
+    # of a pick (the front server writes one `pick` line for each, held above as one).
+    assert [line["pick_number"] for line in _of(mine, "panel_pick_repeat")] == [2]
+    assert len(_of(mine, "panel_pick_sent")) == 1
     assert all(line["accepted"] for line in _of(mine, "panel_message_heard")), \
         "every message heard came from the fake Onshape's page"
 

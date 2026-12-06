@@ -36,6 +36,7 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector.relay_client import ChallengeDetected, RelayError, RelayUnreachable
 
 #: The most reports kept in memory, unsent.
@@ -57,11 +58,9 @@ MAX_REPORT_BYTES = 2048
 MAX_TEXT_CHARS = 300
 MAX_DETAIL_CHARS = 1000
 MAX_TRACE_CHARS = 2000
-#: A failed request waits this long, doubling to the cap, shortened by up to a quarter at
-#: random: the sync's backoff.
-BACKOFF_START = 5.0
-BACKOFF_CAP = 60.0
-JITTER = 0.25
+#: A failed request waits retrying's waits (from retrying.FIRST_WAIT_S, growing to its
+#: ceiling, each spread at random), as the sync does; EVERY_S is the rhythm of requests that
+#: are answered, not a floor under those waits.
 #: A Retry-After longer than this is not waited for whole.
 MAX_RETRY_AFTER = 300.0
 #: The wall clock moving this much further than the connector's own clock between two looks is
@@ -392,7 +391,7 @@ class Telemetry:
         #: request, the last `n` of one in flight or unanswered; 0 before the first.
         self._in_flight_through = 0
         self._next_at = None            # None: at once (the first report after a start)
-        self._backoff = BACKOFF_START
+        self._backoff = retrying.FIRST_WAIT_S
         #: A token the relay refused (401 or 403): never sent with a report again.
         self._refused_token = None
         self.requests = 0
@@ -632,7 +631,7 @@ class Telemetry:
                 # from an accepted request: every other outcome sends them again.
                 self.printer_messages.acknowledged(
                     getattr(self.relay, 'printer_messages_through', None))
-            self._backoff = BACKOFF_START
+            self._backoff = retrying.FIRST_WAIT_S
             self._next_at = now + EVERY_S
         elif outcome in ('repair', 'unpaired'):
             # From now on unproven: the reports go again, without the token.
@@ -661,9 +660,8 @@ class Telemetry:
                 self._queue.popleft()
 
     def _wait_after_failure(self, now):
-        wait = self._backoff * (1.0 - JITTER * max(0.0, min(1.0, self.rand())))
-        self._next_at = now + max(EVERY_S, wait)
-        self._backoff = min(self._backoff * 2, BACKOFF_CAP)
+        self._next_at = now + retrying.spread(self._backoff, self.rand())
+        self._backoff = retrying.next_wait(self._backoff)
 
 
 #: The screen's lines for the server not answering, and for the printer not answering: one

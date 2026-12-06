@@ -1155,16 +1155,16 @@ cannot know whether the command went never says it did, so the relay keeps answe
    `delivery.printer_state_unrecognised_at_start` (the value in `detail` and in the
    connector's log).
 4. Download, checked against the size and SHA-256 the relay sends with the job. Three
-   attempts (`DOWNLOAD_ATTEMPTS`) with backoff, counting only fetches the relay answered
+   attempts (`DOWNLOAD_ATTEMPTS`) with the waits of [Retrying](#retrying), counting only fetches the relay answered
    or that broke mid-way; a fetch that met no answer from the relay itself (no connection,
    a timeout before an answer, a `5xx`: `RelayUnreachable`), most often a deploy of the
-   front server, counts as no attempt and is asked again with the same backoff for up to
+   front server, counts as no attempt and is asked again with the same waits for up to
    ten minutes (`GATE_WAIT_SECONDS`, as the start gate), then fails
    `delivery.download_failed` ([Stopping](#stopping)). The ten minutes run from the first
    unanswered fetch since the last answered one: an answered fetch between two outages
    starts them again, and the three answered attempts bound the whole.
 5. Upload, judged by the size the printer lists for the file afterwards, not by the FTP
-   reply. Three attempts (`UPLOAD_ATTEMPTS`) with backoff, waiting for the printer between
+   reply. Three attempts (`UPLOAD_ATTEMPTS`) with the waits of [Retrying](#retrying), waiting for the printer between
    them; a failed upload's file is removed from the printer. A removal always sends the
    delete for the name uploaded, and the log line comes from the printer's answer to it,
    never from a listing: "removed" when it confirmed the delete, "was not on the printer"
@@ -1385,7 +1385,7 @@ asks for the measurements that set them. Every other time limit of printer deliv
 | `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
 | `EXCHANGE_INTERVAL` | `run_loop.py` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; a `429` is waited out for its `Retry-After`. Every person's connector offers every six seconds: `run --pairing-offer-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine that `--help` does not show (the joined suite gives 0.05 s, with the relay's ten offers a minute from one address raised by the front server's `PENGUIN_RELAY_RATE_LIMITS`) |
-| `BACKOFF_START`, `BACKOFF_CAP` | `run_loop.py` | 5 s, 60 s | The first and the longest wait after a failure; `run --retry-seconds SECONDS` (above zero) replaces the first for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default and the cap unchanged |
+| `FIRST_WAIT_S`, `RATIO`, `CEILING_S`, `SPREAD` | `retrying.py` | 1 s, 1.414, 60 s, a tenth | The first wait after a failure, the growth of each wait after it, the longest wait and each wait's random spread either way ([Retrying](#retrying)); `run --retry-seconds SECONDS` (above zero) replaces the first wait of the run loop's retries for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default, the ratio and the ceiling unchanged |
 | `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
@@ -1411,11 +1411,65 @@ and the printer say. The first interrupt stops the connector and any more are ig
 Ctrl-C pressed several times, or sent at once to the connector and to whatever started it,
 ends its log with `stopping` all the same.
 
-Every wait after a failure doubles from 5 s (`BACKOFF_START`) to a cap of 60 s
-(`BACKOFF_CAP`), shortened by up to a quarter (`JITTER`) drawn from an injected random
-source (the tests use a fixed one), so connectors that lost the
-relay together do not return in step. An acknowledgement the relay did not receive is
-queued and sent again with the same backoff until the relay answers. A `404` is final only
+### Retrying
+
+The design of Sun 2026-12-06 sets one policy for retrying in every part of PenguinSlicer
+([its section "Retrying: one policy"](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy)).
+A **retry** is a request made again because it failed; a poll of a healthy thing on a timer
+(a tick, a sync on its rhythm, the pairing offer) is not one. The connector's figures are in
+one module, `retrying.py`, and nowhere else:
+
+| Name | Value | What it is |
+|---|---|---|
+| `FIRST_WAIT_S` | 1 s | The wait after a request's first failure |
+| `RATIO` | 1.414 (the square root of two) | Each wait is the one before it times this, so the waits double every second failure |
+| `CEILING_S` | 60 s | The longest wait; from there a retry every 60 s |
+| `SPREAD` | 0.1 | Each wait lengthened or shortened by up to this share of itself, at a draw from the injected random source (`spread(wait, draw)`: a draw of 0 shortens by a tenth, 0.5 leaves the wait as it is, 1 lengthens by a tenth) |
+| `MOST_ATTEMPTS_A_MINUTE` | 12 | The most attempts one failing request may make in any 60 s |
+
+`next_wait(wait)` gives the wait after the next failure, so the waits are 1, 1.414, 2, 2.83,
+4, 5.66, 8, 11.3, 16, 22.6, 32, 45.3, then 60 s for ever. One failing request makes at most
+ten attempts in any 60 s, with every draw at its shortest; at the ceiling, two at most.
+
+| Retry | Where | Ends |
+|---|---|---|
+| The run loop's requests of the relay: the sync (held or not), the pairing offer, progress (`_fail`, `backoff`, `backoff_until`) | `run_loop.py` | Never; a success starts the waits again from the first |
+| An acknowledgement the relay did not receive (`pending_acks`, its `wait` and `due`) | `run_loop.py` | When the relay answers, or the connector is unpaired |
+| Telemetry's requests (`_wait_after_failure`) | `telemetry.py` | Never; an accepted request starts the waits again from `FIRST_WAIT_S` and the next request is `EVERY_S` (10 s) later |
+| The download of the sliced file (`_fetch_wait`) | `run_loop.py` | Three answered failures (`DOWNLOAD_ATTEMPTS`), or ten minutes with no answer (`GATE_WAIT_SECONDS`) |
+| The upload to the printer | `run_loop.py` | Three attempts (`UPLOAD_ATTEMPTS`) |
+| The start gate (`_gate`) | `run_loop.py` | Ten minutes with no answer (`GATE_WAIT_SECONDS`) |
+
+The run loop's retries start from `retry_seconds` (`run --retry-seconds`, `FIRST_WAIT_S` by
+default); telemetry's from `FIRST_WAIT_S` always. A retry's wait never brings forward what
+keeps a rhythm of its own: the pairing offer is made at most every `EXCHANGE_INTERVAL`
+(6 s), and a relay that does not hold is synced at most every `SYNC_INTERVAL` (5 s) when
+nothing changes. A `429` is waited out for its `Retry-After` and grows no wait.
+
+The printer's connection is not one of these: the printer library's MQTT client (paho-mqtt
+2.2.0) reconnects by itself, from a wait of 1 s doubling to 120 s, its defaults
+(`_reconnect_min_delay`, `_reconnect_max_delay`, unset here), with no spread and no end;
+`printer.py` only reads that delay to report it.
+
+**The relay's limits hold.** One failing request makes at most ten attempts in any minute:
+under the 120 syncs, the 60 of the start gate, the acknowledgement and the ping together
+(both of those failing side by side make twenty), and the 30 downloads from one address.
+The pairing offer stays at one every six seconds, ten a minute, the relay's count for one
+address. Telemetry, sent every 10 s while accepted and retried from 1 s once it fails,
+makes at most eleven requests in any minute, under the relay's twelve for one connector;
+the test runs the real `Telemetry` against the relay's own `RateLimiter` and none is
+refused (`tests/test_retrying_within_the_relays_limits.py`).
+
+Required tests: the sequence to 60 and on, the spread at its two ends and its middle, and at
+most 12 attempts in any 60 s whatever the draws (`test_connector_retrying.py`); the sync's
+waits to the ceiling with no end, a success starting them again, the offer kept at six
+seconds, `--retry-seconds` replacing the first wait (`test_connector_run_loop.py`); the
+acknowledgement's waits to the ceiling with no end, the download's, the upload's and the
+start gate's waits (`test_connector_job_flow.py`); telemetry's first two waits
+(`test_connector_telemetry.py`); and the relay's limits above.
+
+An acknowledgement the relay did not receive is queued and sent again with these waits
+until the relay answers. A `404` is final only
 when it is the relay's own answer (JSON, `{"error": "unknown job"}`); a `404` from anything
 else (a hosting platform's "application not found" page, a proxy) is a link fault and is
 retried, at the acknowledgement, the start gate and the pairing exchange alike.
@@ -3187,7 +3241,7 @@ rhythm follows the last answer: once an answer comes without `holds` (a relay ro
 to an earlier version), the connector is back on the 5 s rhythm from its next sync. A held sync waits up
 to 75 s for its answer (`RelayClient.HELD_SYNC_TIMEOUT`, the relay's 55 s and 20 s more);
 every other request keeps the client's 20 s. A held sync that fails is a failure like any
-sync's: the wait that doubles from 5 s, shortened by up to a quarter. A job a held sync's
+sync's: the waits of [Retrying](#retrying), from 1 s. A job a held sync's
 answer brings is handed on under the run loop's `_hand_lock`, since it arrives on the held
 sync's thread while the loop's own sync may bring the same job. A run loop made without a
 runner (the tests, except those of the held sync) keeps an idle connector on `SYNC_INTERVAL`
@@ -3222,8 +3276,7 @@ but for a change of the printer's state, which the table syncs at once whatever 
 going on: it is posted at the loop's next tick and ends the wait (`RunLoop._sync`). So
 connectors whose held syncs closed together reach the new
 front server spread over ten seconds. A sync that fails because the old process has gone
-is a failure like any other, with its wait from 5 s shortened by up to a quarter
-(`JITTER`).
+is a failure like any other, with the waits of [Retrying](#retrying), from 1 s.
 
 *Tests (all on fake clocks):* on the relay (`relay/tests/test_relay_rhythms.py`): an idle
 connector's held sync is answered at 55 s with no job and `held_s` 55; a send at 54 s answers
@@ -3675,7 +3728,8 @@ any moment leaves the print going on, never started twice, and the delivery job 
 to its end.
 
 **The connector waits for a relay that does not answer.** Every request of the connector's is
-tried again after its backoff (5 to 60 s, shortened by up to a quarter at random) when the
+tried again after the waits of [Retrying](#retrying) (1 s growing to 60 s, each spread by up
+to a tenth either way at random) when the
 relay does not answer: the sync for ever, a queued acknowledgement until it is answered,
 the start gate for up to ten minutes (`GATE_WAIT_SECONDS`), and the fetch of the sliced
 file for the same ten minutes. A fetch that met no answer from the relay itself
@@ -3901,10 +3955,10 @@ from the `User-Agent`, only in their exact forms (twelve and twenty ASCII charac
 | `200` | `{"accepted_through": 17}`: every report up to that `n` of this `boot` is taken (kept, or dropped by the relay's rules) | Forgets those reports; sends the rest at the next request |
 | `401` | `{"error": "repair"}`, a token that does not verify, or one that names another connector than the body's `connector` | Sends its reports from then on without that token, as unproven, at once; its sync's own rules apply to the token |
 | `403` | `{"error": "unpaired"}`, a token whose connector no paired-printer record names | The same |
-| `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the backoff, as for any answer below |
+| `503` | `{"error": "store unavailable"}`, the store failing while the token is proven | Keeps its reports and tries again with the waits of [Retrying](#retrying), as for any answer below |
 | `400` | `{"error": "…"}`, a body that is not this shape (the text names what is wrong: among them an `n` that does not rise or is past 10¹², and JSON nested deeper than the parser reads, which is "the body is not a JSON object"), or `{"error": "request too large"}` for one over 32,768 bytes (1,048,576 with a token that verifies) | Drops that request's reports, counting them in a `reports_dropped` (`why` `refused`), so that one bad report never blocks the rest; forgets no printer message |
 | `429` | `{"error": "rate limited"}`, with `Retry-After` | Waits that long (at least ten seconds, at most 300) and sends again; keeps its reports |
-| anything else, or no answer | | Keeps its reports and tries again with the sync's backoff (5 to 60 s, doubling, shortened by up to a quarter at random, never sooner than ten seconds) |
+| anything else, or no answer | | Keeps its reports and tries again with the waits of [Retrying](#retrying) (1 s growing to 60 s, each spread by up to a tenth either way at random), with no end; `EVERY_S` (10 s) is the rhythm of accepted requests and no floor under these waits |
 
 A telemetry request is refused for no version of the connector, and is taken over plain
 HTTP as over HTTPS, as every connector route is. Each answer writes one relay line
@@ -4034,7 +4088,7 @@ printer library underneath says (paho's `on_pre_connect` for each attempt, `on_c
 inside the handler of the error, so that the error gives the reason; the connect hook's
 reason code, 4, 5, 134 or 135 being the access code refused; the disconnect hook) to
 `on_connection`, which is `PrinterWatch`; the wait before the next attempt is the library's
-doubling delay, from one second to 120. The relay out of reach: `RelayWatch`, fed by every
+doubling delay, from one second to 120 ([Retrying](#retrying)). The relay out of reach: `RelayWatch`, fed by every
 failed and answered request of the run loop and of telemetry itself, the reason read from the
 words `RelayClient` gives each failure. The computer asleep and the connector late: `LoopWatch`,
 around each one-second wait of the loop. The rest: the run loop (`_note`, `_note_error`) and
@@ -4052,8 +4106,9 @@ next request, so that `n` still rises through the request. When the relay may ha
 that `n` already (the report was in a request in flight, or the relay's `accepted_through`
 has passed it), the report takes a new `n` and goes in its turn, since the relay skips any
 `n` it took. Holding it in a full memory drops one more, said in the next. The connector sends one request when it has a report and ten
-seconds have passed since its last request (`EVERY_S`), at once for the first report after a
-start; never more than one request is in flight (`send_due`); a held sync never delays it,
+seconds have passed since its last accepted or refused request (`EVERY_S`), at once for the
+first report after a start, and after a request that failed when the wait of
+[Retrying](#retrying) has passed; never more than one request is in flight (`send_due`); a held sync never delays it,
 since the run loop sends it at the start of each tick, apart from the sync and its backoff,
 while the held sync waits on a thread of its own. At a stop, `run` notes `connector_stopping`
 and makes one last request (`flush`); what it cannot send is lost with the process. As

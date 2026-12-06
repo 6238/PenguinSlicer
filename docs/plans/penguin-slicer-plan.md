@@ -295,6 +295,15 @@ again without the user asking, a print goes on, and a page or a connector made f
 previous version keeps working. How each component meets this is in
 [the architecture](../architecture.md#restarts-and-deploys).
 
+**Retrying.** Every part a user or a printer depends on (the page, the front server, the
+slice service and the printer connector) retries a failed request by one policy: waits
+growing by 1.414 from about one second to a ceiling of 60 seconds, each spread by a tenth
+either way; at most 12 attempts in any 60 seconds by one failing request; one wake by
+another request's answer in a request's life; at most three tries of a request that spends
+a call to Onshape; and, on the page, Try now and Stop while a wait is longer than 15
+seconds. The figures live in one place in each language. The policy, with its reasons, is
+[the design of Sun 2026-12-06](../specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy).
+
 **Supportable from the server.** Every transition of a job writes one log line with enough
 in it to diagnose a failure without asking the user for anything. So does every error a
 user is shown, every exception and every refusal. The line that ends a job carries the
@@ -344,19 +353,31 @@ tries hostile inputs wherever the change reads something from outside.
 As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05 and phase 4 to
 Sun 2026-12-06:
 
-- **Phase 4 is built and not yet used in real Onshape** (Sun 2026-12-06,
-  [the design](../specs/2026-12-06-phase-4-onshape-panel-design.md),
-  [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its three units
-  under `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel
-  with a Connect button and a small sign-in window; a click on a part in Onshape becomes a
-  part on the Parts step in the document's units; the group follows the document where the
-  user belongs to its company. Everything Onshape says is kept in the log, and one command
-  prints the story of each load of the panel. It is joined on one machine: the wizard's
-  build in Chromium inside a fake Onshape's page, over the real front server and a fake
-  Onshape's interface. Nothing has met real Onshape; every behaviour of Onshape it rests on
-  is believed, in a table a reading of the log corrects. Next is the owner's: adding the
-  panel to the Onshape app and the first use,
-  [the owner's guide](../guides/onshape-panel-setup.md), after a deploy.
+- **Phase 4 is built and was first used in real Onshape on Sun 2026-12-06**
+  ([the design](../specs/2026-12-06-phase-4-onshape-panel-design.md),
+  [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its units under
+  `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel with a
+  Connect button and a small sign-in window; a click on a part in Onshape becomes a part on
+  the Parts step in the document's units; the group follows the document where the user
+  belongs to its company. Everything Onshape says is kept in the log, and one command prints
+  the story of each load of the panel. That morning the owner clicked parts in a Part Studio
+  and in an ordinary Assembly and each arrived, a linked part included, at four calls and one
+  download for a first click; the click's shape, the answer to a stop and the user and
+  company in the panel's address were seen and are now marked seen in the fake Onshape. Three
+  things went wrong: one very large assembly's definition was answered `500` every time,
+  Onshape refused to renew the tokens of a cookie made the night before, and a failing click
+  was sent again about once a second. The fixes, built from
+  [the design of what that use showed](../specs/2026-12-06-phase-4-after-first-use-design.md)
+  (its records `after-first-use-*.md` beside the others): one retry policy for every part
+  (the standing requirement "Retrying"), at most three tries of a click with Try now and Stop
+  on a long wait; a second route through the bill of materials for an assembly whose
+  definition Onshape cannot give; the sign-in checked when the panel opens, Connect shown at
+  once when Onshape refuses it, and Onshape's reason kept in the log; Connect centred in a
+  step; a repeat click of the same part raising its quantity at no call; and a waiting row
+  that says so. They are joined on one machine and not yet used in real Onshape; still
+  believed are the second route's sub-assembly definition, the renewal's acceptance in
+  PenguinCAM's form, and that the microversion changes with the part. Next is the owner's: a
+  deploy and a second use, [the owner's guide](../guides/onshape-panel-setup.md).
 
 - **Phase 3 is done,** declared by the owner on Sat 2026-12-05. PenguinSlicer runs whole at
   `https://penguinslicer.popcornpenguins.com`, with Onshape sign-in and both buckets at R2.
@@ -942,6 +963,10 @@ Not part of the phases, and in no order.
 | **Edit screens for the configuration** | A feature of their own, in no phase yet, with a design spec of their own. Until they exist the configurations are a fixed set: the built-in default and documents the owner puts into the state bucket by hand, following the annotated example in [its contract](../../contracts/configuration.md). |
 | **Permissions inside a group** | Every user of a group may edit its configuration, pair its printer and send a print from anywhere. Limits are added if a group needs them. |
 | **More than one printer for a group** | The design links one group to one connector. |
+| **Profiles made and edited from advanced settings, and advanced settings turned off for some users** | Asked by the owner on Sun 2026-12-06. An administrator should be able to make a profile, or change one, from the settings of advanced settings and save it into the group's configuration under a name, so that a group's profiles need no file written by hand; and an administrator may want advanced settings hidden from the users of the group who are not administrators, so that they print with the group's profiles only. It needs design, with the two entries above it: what a saved profile holds (today a profile is one of Orca's process profiles with replacements, [the configuration](../../contracts/configuration.md)), who is an administrator once not every user is, and what a user without advanced settings sees of a profile's settings. |
+| **Several printers for a group, some reachable only some of the time** | Asked by the owner on Sun 2026-12-06, and wider than the entry above: a group should be able to pair several printers and choose among them on the Send step, among them printers at users' homes whose printer connector runs only when its computer is on. It needs design: how a printer is named and chosen, who of the group may send to which printer (a printer at someone's home is not everyone's), what the printer-status icon and the Send step show for a printer that is not reachable now, whether a plate may be sent to wait for a printer that comes back later, and what a plate sliced for one printer's profile means for another. Printers at users' homes are also the chance to try other models and other makers' printers (the owner, Sun 2026-12-06): each is a calibration run for the entries "Other Bambu Lab models" and "Printer adapters for other brands" below. |
+| **A queue of plates, started one after another at the printer** | Asked by the owner on Sun 2026-12-06. Users should be able to send several plates to a printer to wait in order; when a print ends, a person at the printer takes the finished plate off, puts an empty one on and confirms, and the next plate starts by itself. It needs design: where the queue lives and who may reorder or remove what is in it, how the person at the printer confirms that the plate was changed (at the printer's screen, on the printer connector's computer or in PenguinSlicer on a phone) so that no print ever starts onto a plate still holding parts, what happens to the queue when a print fails or is stopped, and how it sits with several printers (the entry above). |
+| **A test with an AMS** | Asked by the owner on Sun 2026-12-06. Everything PenguinSlicer reads of an AMS is believed: the filament sources in the printer's status, the choice of a source on the Send step, and a print started from a source of an AMS have run against the simulated printer only, and the H2S used for the first prints had none attached ([the session at the H2S](../guides/session-at-the-h2s.md) lists an AMS as unseen). It needs a session at a printer with an AMS, a printer connector running, which is a calibration run: the printer's messages in the log correct the reading tables and the simulated printer's scenarios. |
 | **Other Bambu Lab models** | Printer delivery reads the H2S, and every reading is seen only on it. A reading that holds for every model needs, from [the research of Sat 2026-12-05](../research/2026-12-05-bambu-printer-messages.md#what-differs-by-model): reports merged, since the P1 and A1 send only what changed (`msg` 1) where the H2S sends the whole report every time (`msg` 0 a reset, every other merged onto it, objects key by key and lists of units and slots by `id`); one table for every model of what is shared (the stage numbers and their names, the main states, the fault and health-report key forms, the stop, pause and resume messages, the AMS unit kinds and their presence bits, the packing of temperatures); rules that read every form by what the report holds, never by model (packed temperatures before flat, the extruder's loaded source before `ams.tray_now`, `vir_slot` before `vt_tray`, the nested nozzle before the plain one); and a table per model family of what differs (the idle stage, -1 or 255; the fault tables by serial number; the print address and storage folders, for sending and removing files; which firmware needs signed commands; the model's name). Each model's readings stay believed until a calibration run on that model shows them. |
 | **Making the Onshape app public** | It lifts the yearly allowance of calls to Onshape. |
 | **The development copy inside Onshape's panel** | On one machine the front server is plain HTTP and its cookie is not of the kind a browser sends to an embedded page, so the development copy cannot be signed in inside real Onshape's panel; phase 4 is tried on the hosted service. It needs a secure local address and the embedded cookie on one machine, as PenguinCAM's development server has ([the design of phase 4](../specs/2026-12-06-phase-4-onshape-panel-design.md#outside-this-phase)). |
@@ -953,6 +978,8 @@ Not part of the phases, and in no order.
 | **Reading a Part Studio's configuration when the address gives none** | If Onshape leaves the panel's configuration unfilled, a configured Part Studio is exported in its default configuration, and the pick's line says the configuration was unfilled. Reading the element's configuration costs one more call; it is built if the log shows Onshape leaves it unfilled. |
 | **Cutting back what the log keeps of Onshape's answers** | Phase 4 keeps every answer of Onshape's to a pick, but an STL's bytes, up to 64 kB each, names of parts, documents and companies included, so that the first uses can be understood from the log. It is cut back when volume or privacy gives a reason, at the latest when the Onshape app is made public. |
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
+| **A regular look for the errors users meet, and a way to be sure each is fixed** | Asked by the owner on Sun 2026-12-06. Every error a user is shown, every exception and every refusal already writes a line (the standing requirement "Supportable from the server"), and the command that reads the log reports the errors of a span; nothing yet reads them on a schedule or follows one to its fix. It needs design: who or what reads the log and how often (an agent on a schedule is the likely answer), how errors are grouped so that one fault met fifty times is one finding, what tells a fault of the service from a user's own mistake that the words could have prevented, where a finding is recorded and how it is closed (a fix merged, with the test made from the log's evidence), and what is told to the owner and when. |
+| **Figures for how busy slicing is, and a pool of slice service processes sized by them** | Asked by the owner on Sun 2026-12-06. First the figures: how many slice jobs run and wait at each moment, how long a slice job waits before it starts and how long it then takes, by hour and by day, read from the log, so that waiting is seen as it begins. The line that ends a slice job already carries the figures needed to size the service (the standing requirement "Supportable from the server"); what is missing is a report of them over time and of the wait in the queue. Then, if slice jobs wait often, more than one slice service process, and possibly a pool that grows when slice jobs wait and shrinks when none do, sized for the least cost that keeps the wait short. It needs design: a slice job lives in the memory of the slice service process that accepted it, so the front server must keep sending a slice job's requests to its own process; what starts and stops a process at the host and how fast; and what a user is told while a process starts. The entry below is the same change seen from the design. |
 | **More than one slice container** | The design has one. |
 | **A connector that installs itself to start at boot** | Starting the connector is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
 | **Printer adapters for other brands, the preview image on the printer's screen, file names that say which part and when** | Each is new design, described in the [first hardware test notes](https://github.com/chondl/PenguinCAM-notes/blob/main/handoffs/2026-10-09-printer-relay-first-hardware-test.md). |

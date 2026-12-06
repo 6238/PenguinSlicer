@@ -2,7 +2,7 @@
 // it can play (button[data-fake-pick="<name>"]), the messages it refused (#fake-refusals, one
 // <li> each) and every message it heard (#fake-heard, one <li> of JSON each). Its behaviour is
 // fake-onshape.js's.
-import { OTHER_PICKS, PICKS, createFakeOnshape, panelAddress } from './fake-onshape.js';
+import { COMPANY, OTHER_PICKS, PICKS, USER, createFakeOnshape, panelAddress } from './fake-onshape.js';
 
 const query = new URLSearchParams(location.search);
 const kind = query.get('kind') === 'assembly' ? 'assembly' : 'partstudio';
@@ -20,15 +20,17 @@ const add = (list, text) => {
 };
 
 if (panel) {
-  const address = panelAddress(panel, { kind, origin: location.origin, company: query.get('company'), user: query.get('user') });
+  // the panel's address carries the user and the company (SEEN): the examples' unless named
+  const address = panelAddress(panel, { kind, origin: location.origin, company: query.get('company') ?? COMPANY, user: query.get('user') ?? USER });
   frame.src = address;
   const panelOrigin = new URL(address).origin;
 
   window.addEventListener('message', (event) => {
     if (event.source !== frame.contentWindow) return;
     add('fake-heard', JSON.stringify(event.data));
-    const { refused } = onshape.receive(event.data);
+    const { refused, answers = [] } = onshape.receive(event.data);
     if (refused) add('fake-refusals', refused);
+    for (const answer of answers) frame.contentWindow.postMessage(answer, panelOrigin);
   });
 
   for (const name of [...Object.keys(PICKS), ...OTHER_PICKS]) {

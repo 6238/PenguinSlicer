@@ -509,17 +509,33 @@ every request it makes, and a user sees a pause, not an error.
 | Time since a request first failed | What the user sees |
 |---|---|
 | Up to 20 seconds | Nothing, except on the thing that is waiting: a part's row says "Taking longer than usual; still trying…" after 4 seconds |
-| 20 to 300 seconds | The panel line, in amber: "The server is being slow. Your browser is retrying in 28 s.", counting down to the next attempt, with a link, "Retry now"; while an attempt is being made, "The server is being slow. Your browser is retrying now." |
-| After 300 seconds | The panel line, in red: "The server could not be reached.", with one button, **Try again**, which starts the 300 seconds afresh. The last attempt is made at 300 seconds, so the countdown always runs to a real attempt |
+| 20 to 300 seconds | The panel line, in amber: "The server is being slow. Your browser is retrying in 28 s.", counting down to the next attempt; while the wait before that attempt is longer than 15 seconds, two links follow it, "Try now" and "Stop"; while an attempt is being made, "The server is being slow. Your browser is retrying now." |
+| After 300 seconds, or after Stop | The panel line, in red: "The server could not be reached.", with one button, **Try again**, which starts the 300 seconds afresh. The last attempt is made at 300 seconds, so the countdown always runs to a real attempt |
 
 One case shows the red line early. When the server itself asks the browser to wait past
 the 300 seconds, no attempt is left to count down to, so the red line with Try again shows
 from 20 seconds, in place of the amber one.
 
 These sentences are the wizard's own, since no component answered to write one, and "the
-server" in them is the front server, the only server a user's browser knows. The waits
-between attempts grow, doubling from one second to thirty, so there is something to count
-down and a struggling front server is not hammered. Each attempt has a time limit of 15
+server" in them is the front server, the only server a user's browser knows. The page
+follows PenguinSlicer's one policy for retrying
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy)).
+The waits between attempts grow: each is about 1.4 times the one before it, from one second
+(1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16, 23, 32, 45 seconds), up to a ceiling of a minute, each
+moved a little at random so that many pages do not retry in step; there is something to
+count down and a struggling front server is not hammered. No sequence is fast for long:
+whatever else happens on the page, one failing request makes at most 12 attempts in any
+minute. When some other request of the page is answered, a request waiting to retry is sent
+at once, but only once in its life: after that only its own waits, Try now or Try again
+send it, and a request stopped at 300 seconds is not sent by another's answer at all.
+"Try now" makes the attempt at once, for a user who has just mended their own network;
+"Stop" ends the retries of everything waiting and shows the red line with Try again, for a
+user who would rather not wait a minute between attempts. A request that costs a call to
+Onshape's interface, which counts against a yearly allowance, is tried at most three times
+when it fails after reaching the server, whatever the failure (the call may have been spent
+before it failed), and then fails with a sentence that
+says to try again later ([Inside Onshape's panel and outside it](#inside-onshapes-panel-and-outside-it)).
+Each attempt has a time limit of 15
 seconds (60 for adding a part) for the answer to begin, and the same limit on any silence
 while the rest of the answer arrives: an answer that stops halfway, as one does when the
 server restarts mid-answer, is simply tried again, while a large answer that keeps arriving,
@@ -527,11 +543,11 @@ such as a sliced file of up to 50 MB over a slow connection, is read to its end 
 long it takes. Sending a part has no such allowance, because a browser does not tell the
 page how much of an upload has gone: the whole part must be sent within the 60 seconds,
 which for the largest part allowed, 7.5 MB, needs an upload speed of about 1 Mbit/s;
-below that the largest parts cannot be added. "Retry now" lets a user who has just
-mended their own network skip the countdown. The message is on the panel line and not a
+below that the largest parts cannot be added. The message is on the panel line and not a
 notification because it concerns the whole panel and must stay as the user moves between
-steps; it goes the moment a request is answered, and since the server has then answered,
-every request still waiting is tried again at once. Throughout,
+steps; it goes the moment a request is answered when that answer sends every request
+still waiting again, and stays while a request waits that the answer did not send.
+Throughout,
 nothing of the user's work is dropped: the parts, the layout and the settings are in the
 browser's storage, a part whose upload stopped keeps its row, and everything that needs
 no server (laying out the plate, changing settings) goes on working. These times cover
@@ -605,7 +621,9 @@ front server's to serve, in the wizard's look, since the wizard's code is not se
 browser with no sign-in; it has no printer-status icon. Pressing Connect opens a small
 window in which the trip to Onshape is made, and the window closes itself when the trip
 is done; the panel then shows the wizard on its first step. A page already open whose
-sign-in runs out shows the same button in place of the step's content. After that a user who opens
+sign-in runs out shows the same button in place of the step's content, where it sits as it
+does on the Connect page: its sentence above it, the two centred in the step's area, at
+every width from 320 px. After that a user who opens
 the panel sees the wizard, and nothing about signing in. That one click is what the
 design relies on; a trip to Onshape that the user never sees, with no button and no
 window, is not tried.
@@ -802,6 +820,18 @@ wants four clicks four times. In an Assembly a click on an instance, in Onshape'
 in its graphics area, adds that instance's part. There is no button that adds every part
 of an assembly.
 
+**A repeat click costs nothing.** The page remembers, for each part on the plate that came
+from Onshape, what the click that brought it said: the document, the workspace or version,
+the element, the configuration, the part, the instance it was clicked in, and the
+workspace's state at that moment. A later click that says exactly the same raises that
+part's quantity and flashes its row at once, with no request to the front server and no
+call to Onshape. Any difference, a change to the part in Onshape included, is a new click,
+and the part is fetched again. The memory is kept with the plate in the browser's storage,
+so it outlives a reload; a plate kept before the page had the memory still opens, and its
+parts are fetched again at their next click. That the workspace's state changes whenever
+the part changes is believed, not seen: if it were wrong, a changed part would keep its
+old shape on a repeat click, and removing it and clicking it again mends that.
+
 The moment a click is heard the list shows a row, "Arriving from Onshape…", with no name
 and no picture yet, while the part's file is fetched from Onshape; then the row becomes
 the part's, or merges into the row of the part already listed. Clicks are fetched one at
@@ -811,9 +841,22 @@ only that row. It counts among the parts still arriving, so the Preview step wai
 it as it waits for an upload. A click that cannot become a part removes its row and says
 why in a notification, in the Onshape integration's words: what was clicked and what to
 do, such as "Only a solid part can be printed. Click a solid part in Onshape." When
-Onshape does not answer, or asks PenguinSlicer to wait, the page asks again by itself,
-quietly, as it does for any request; when Onshape takes too long for one part, the page
-says so and does not ask again by itself, since each try costs calls to Onshape.
+Onshape does not answer, or asks PenguinSlicer to wait, the page asks again by itself, as
+it does for any request, and the arriving row says "Taking longer than usual; still
+trying…" from the first failure, as a part being uploaded does; but since each try costs
+calls to Onshape, a click is tried at most three times. When the three tries are spent the
+row goes and a notification, in the Onshape integration's words, names the part when its
+name is known and says that Onshape did not answer and to click the part again later
+("Onshape did not answer about Shooter Hood Rib, so it was not added." with "Click the
+part again later."). When Onshape takes too long for one part, the page says so and does
+not ask again by itself.
+
+**The sign-in is checked when the panel opens.** The page asks Onshape's page for a click
+only once its first question, who the user is, has been answered; that question has the
+front server renew the user's sign-in with Onshape when its hour is ending. When the
+sign-in cannot be renewed, the page shows Connect at once, in place of the step, and asks
+Onshape for nothing until Connect has been used, so that no click is lost to a sign-in
+that no longer works.
 
 A panel opened without a document, which Onshape is not believed to do, still opens, and
 the Parts step says "PenguinSlicer was opened without a document." with "Close this panel
@@ -2603,7 +2646,9 @@ difference, and each figure names the 150,000 it was measured at.
 | Narrowest panel | 320 px, with no sideways scrolling and nothing cut off | Use in Onshape's panel at its narrowest | The plan. Met by the panel as a whole on every step, at 320 px and at one pixel either side of each width where the layout changes; each step's contents at 320 px in its pictures beside the mockup's and in its browser tests, with no sideways scroll | Every screen rendered at 320 px and looked at |
 | Tooltip delay | 150 ms; printer details close 300 ms after the pointer leaves | Help that arrives while the user still wants it, without flicker | Accepted in the mockup. Met for the tooltip and for the printer details, which open after the same 150 ms of rest | A test with a clock the test moves |
 | Quiet retrying | 20 seconds | A deploy's gap passing unseen | The architecture. Met | The same |
-| Retrying in all | 300 seconds, waits doubling from 1 to 30 seconds | A long outage ending in a clear answer rather than a frozen panel | The architecture; the waits set here. Met | The same |
+| Retrying in all | 300 seconds, waits growing 1.414 times from 1 second to a ceiling of 60 | A long outage ending in a clear answer rather than a frozen panel | The architecture; the waits the policy of Sun 2026-12-06. Met | The same |
+| No sequence fast for long | One failing request makes at most 12 attempts in any 60 seconds, whatever else happens on the page | A loop like the one of Sun 2026-12-06, a failing click sent again about every two seconds | The policy of Sun 2026-12-06. Met | A test with other requests answered every second and Try now and Try again pressed every second |
+| A request that costs a call to Onshape | At most three tries that reached the server, whatever their failure; a try lost before the server, or refused for too many requests, does not count | The yearly allowance of calls | The policy of Sun 2026-12-06. Met | A test of each kind of failure, counted and not counted |
 | One attempt of a request | 15 seconds for the answer to begin (60 for adding a part), and the same for any silence while the rest arrives; an answer that keeps arriving has no limit on its length | A stalled answer being tried again, while a sliced file of up to 50 MB still downloads on a slow connection | Set here. Met | A test with a clock the test moves, the answer arriving in parts |
 | Sending a part | The whole part within 60 seconds: about 1 Mbit/s of upload speed for a part of 7.5 MB | Adding a part not hanging on a lost connection | Set here. Not met below that speed: the largest parts cannot be added, since a browser does not tell the page how much of an upload has gone | Arithmetic from the two figures; unmeasured on a real connection |
 | A progress stream treated as failed | After 20 seconds of failing to reopen, or after 45 seconds open with nothing carried | A card never looking current when the server is lost | Set here; 45 seconds is three times the fifteen at which the front server keeps a stream alive | The same |
@@ -3332,7 +3377,7 @@ and has not been tried at a real printer; its links lead to it on GitHub.
 |---|---|
 | 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
 | 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
-| 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document |
+| 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document. After the first use in real Onshape (Sun 2026-12-06), built against the fakes: the one policy for retrying with Try now and Stop, three tries for a request that costs a call to Onshape, the sign-in checked when the panel opens, Connect centred in place of a step, a repeat click that costs nothing, and an arriving row that says it is waiting |
 | 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the card of the last print on the Send step and the last-print note elsewhere; the estimate of a print's time left; coming back to the Send step. Not built: the paired printer's name on the Layout step's line of figures |
 
 ## What is undecided or unmeasured

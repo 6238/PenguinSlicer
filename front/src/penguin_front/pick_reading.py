@@ -5,8 +5,9 @@ Every reading of something Onshape sends is a table or a small function here, ea
 rule marked with where its belief comes from, so that a calibration run (a recorded pick
 or answer, from the lines `pick` and `onshape_answer`, held against the fake Onshape's
 files in contracts/examples/onshape-interface/) changes a row, never the code around it.
-Nothing here has been seen from Onshape: every row is BELIEVED until the record of a real
-pick shows it, and is the first suspect when the record disagrees.
+Each row is BELIEVED until the record of a real pick shows it, and is then marked SEEN with
+its date; a BELIEVED row is the first suspect when the record disagrees. The owner's first use
+of the panel in real Onshape, Sun 2026-12-06, showed the rows marked SEEN that day.
 
 Nothing here calls Onshape or writes a line.
 """
@@ -23,18 +24,23 @@ PART_ID_ROWS = (
     # in Onshape).
     "partId",
     "bodyId",
-    # BELIEVED: the prototype's made-up answers give a body's `selectionId` equal to its part
-    # id; the CNC panel reads `selectionId`, else `entityId`, as the face's id.
+    # SEEN Sun 2026-12-06: a click on a part (`selectionType` `BODY`) carries the part's id in
+    # `selectionId`.
     "selectionId",
     "entityId",
 )
 #: The reader's table for an Assembly's occurrence path, in order: a dotted name is looked
-#: for inside an object. BELIEVED: the prototype accepts these three, never run in Onshape.
+#: for inside an object. `occurrencePath` SEEN Sun 2026-12-06: a list of instance ids from
+#: the top level down to the part; the other two BELIEVED (the prototype accepts them).
 PATH_ROWS = ("occurrencePath", "occurrence.path", "path")
 
 #: A part id (the prototype's set, with no `/`): 1 to 100 letters, digits, `_`, `:`, `+`,
-#: `=` and `-`. The same form for an instance id of an occurrence path.
+#: `=` and `-`.
 PART_ID = re.compile(r"[A-Za-z0-9_:+=-]{1,100}")
+#: An instance id of an occurrence path: the part id's form, then at most one `/` and more of
+#: it (SEEN Sun 2026-12-06, of the form `MQx7Kp2Lr9vB4sT/3`, in a click and in the bill of materials'
+#: `relatedOccurrences`). An instance id never enters an address; it is only compared.
+INSTANCE_ID = re.compile(r"[A-Za-z0-9_:+=-]{1,100}(?:/[A-Za-z0-9_:+=-]{1,100})?")
 #: The longest occurrence path read (*proposed*): far past any real nesting.
 MAX_PATH = 32
 #: The kinds of element a pick is resolved in, as the list of elements names them
@@ -70,7 +76,7 @@ def _found(entry, name):
 def read_pick(pick):
     """(part id, the row that found it, occurrence path, the row that found it), each pair
     None when no row finds one. An occurrence path is a list of 1 to `MAX_PATH` instance ids
-    in the part id's form."""
+    of `INSTANCE_ID`'s form."""
     part_id = part_from = path = path_from = None
     for row in PART_ID_ROWS:
         value = _found(pick, row)
@@ -80,7 +86,7 @@ def read_pick(pick):
     for row in PATH_ROWS:
         value = _found(pick, row)
         if isinstance(value, list) and 1 <= len(value) <= MAX_PATH and all(
-                isinstance(item, str) and PART_ID.fullmatch(item) for item in value):
+                isinstance(item, str) and INSTANCE_ID.fullmatch(item) for item in value):
             path, path_from = list(value), row
             break
     return part_id, part_from, path, path_from
@@ -177,8 +183,10 @@ def instance_name(instance, part_id):
 def instance_source(instance, document_id, wvm, wvm_id):
     """Where the part of an Assembly's instance is exported from: a part of the open
     document from the workspace or version the page was opened on; a part of another
-    document from the version the instance names, else from the microversion it names, with
-    the open document as the link document (BELIEVED: the prototype). Gives the fields of the
+    document from the version the instance names (SEEN Sun 2026-12-06: a linked part was
+    exported so), else from the microversion it names (BELIEVED: the prototype), with the
+    open document as the link document. `document_id`, `wvm` and `wvm_id` are the place of
+    the document the definition was read at. Gives the fields of the
     pick line's `part` but `name`; raises `Unusable` for an id not of Onshape's form."""
     from .panel_rules import is_onshape_id
 
@@ -207,9 +215,63 @@ def instance_source(instance, document_id, wvm, wvm_id):
                    "microversion")
 
 
+#: The `wvmType` values a row's source may name (SEEN Sun 2026-12-06: `v` for a sub-assembly
+#: of another document, `w` for a part of the open document; `m` BELIEVED).
+BOM_PLACES = ("w", "v", "m")
+#: The header whose column holds a row's name, by its `propertyName` (SEEN Sun 2026-12-06).
+BOM_NAME_PROPERTY = "name"
+
+
+def bom_row(body, instance_id):
+    """The row of an assembly's bill of materials, top level, that stands for the instance
+    `instance_id` (SEEN Sun 2026-12-06: `rows`, each with `relatedOccurrences`, a list of
+    instance ids, and `itemSource`, with `documentId`, `wvmType`, `wvmId`, `elementId`,
+    `partId` (empty for a sub-assembly), `configuration` and `isStandardContent`; the name in
+    `headerIdToValue` under the id of the header whose `propertyName` is `name`), or None when
+    no row does. Gives `kind` (`part` when `partId` is given, else `sub_assembly`), `name`
+    (None when the row gives none), `standard_content`, `part_id`, `document_id`, `wvm`,
+    `wvm_id`, `element_id` and `configuration`; raises `Unusable` for another shape, or for a
+    source whose ids are not of their form."""
+    from .panel_rules import is_onshape_id
+
+    rows = body.get("rows") if isinstance(body, dict) else None
+    if not isinstance(rows, list):
+        raise Unusable("the bill of materials holds no list of rows")
+    row = next((r for r in rows if isinstance(r, dict)
+                and isinstance(r.get("relatedOccurrences"), list)
+                and instance_id in r["relatedOccurrences"]), None)
+    if row is None:
+        return None
+    source = row.get("itemSource")
+    if not isinstance(source, dict):
+        raise Unusable("the row of the bill of materials has no itemSource")
+    part_id = source.get("partId") or None
+    if not all(is_onshape_id(source.get(key)) for key in ("documentId", "wvmId", "elementId")) \
+            or source.get("wvmType") not in BOM_PLACES \
+            or (part_id is not None and not (isinstance(part_id, str)
+                                             and PART_ID.fullmatch(part_id))):
+        raise Unusable("the row of the bill of materials names a source of another form")
+    headers = body.get("headers") if isinstance(body.get("headers"), list) else []
+    named = next((h.get("id") for h in headers if isinstance(h, dict)
+                  and h.get("propertyName") == BOM_NAME_PROPERTY), None)
+    values = row.get("headerIdToValue") if isinstance(row.get("headerIdToValue"), dict) else {}
+    # a header id that is not text names nothing: the row is then unnamed
+    name = values.get(named) if isinstance(named, str) else None
+    if not isinstance(name, str) or not name.strip():
+        name = part_id
+    configuration = source.get("configuration")
+    return {"kind": "part" if part_id else "sub_assembly", "name": name,
+            "standard_content": source.get("isStandardContent") is True, "part_id": part_id,
+            "document_id": source["documentId"], "wvm": source["wvmType"],
+            "wvm_id": source["wvmId"], "element_id": source["elementId"],
+            "configuration": configuration[:MAX_CONFIGURATION]
+            if isinstance(configuration, str) and configuration else None}
+
+
 def units_of(body):
-    """(units, why) from the document's units (BELIEVED: `defaultUnits.units`, a list of
-    `key` and `value`, the length's key `LENGTH` and its values `INCH` and `MILLIMETER`):
+    """(units, why) from the document's units (`defaultUnits.units`, a list of `key` and
+    `value`, the length's key `LENGTH` and its values `INCH` and `MILLIMETER`; SEEN Sun
+    2026-12-06, the units answered and were read):
     `("in", "inch")` for inches; `("mm", "not_inch")` for any other length; `("mm",
     "unreadable")` for an answer of another shape."""
     units = body.get("defaultUnits") if isinstance(body, dict) else None

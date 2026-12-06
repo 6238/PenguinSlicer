@@ -251,7 +251,9 @@ def test_a_printer_quiet_from_the_download_on_can_be_cancelled(tmp_path):
     shop = Shop(tmp_path)
     shop.online()
     shop.link.before['download'] = lambda: shop.printer.quiet(shop, 0, 400)
-    shop.link.inject('start', 'timeout', 'timeout', 'timeout')
+    # Seven, so the asks span the printer's last report going stale (15 s): the waits after
+    # them are 1, 1.41, 2, 2.83, 4, 5.66 and 8 s.
+    shop.link.inject('start', *['timeout'] * 7)
     job_id = shop.send()
     seen = {}
 

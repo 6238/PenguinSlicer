@@ -199,6 +199,47 @@ same origin; any other host is asked without it. The origin of the setting is wh
 run on one machine export from the fake Onshape's interface, which is plain HTTP on
 loopback; hosted, it adds nothing to the rule.
 
+### The second route for an assembly
+
+When Onshape answers the call for an Assembly's definition with a status of 500 or above,
+the front server resolves the pick another way, in the same request (seen Sun 2026-12-06:
+for one very large assembly with linked sub-assemblies, the definition answered `500` every
+time and its bill of materials answered). The page sees nothing new: the answer is the
+part, or one of [the refusals](#the-refusals).
+
+1. **`bom`:** `GET /assemblies/d/{d}/{wvm}/e/{e}/bom` with `indented=true`,
+   `multiLevel=false` and the panel's configuration: the bill of materials' top level. Its
+   `rows` each name the instances they stand for (`relatedOccurrences`) and their source
+   (`itemSource`: `documentId`, `wvmType`, `wvmId`, `elementId`, `partId`, empty for a
+   sub-assembly, `configuration`, `isStandardContent`); a row's name is under the header
+   whose `propertyName` is `name`.
+2. The row whose `relatedOccurrences` holds the first id of the pick's occurrence path is
+   the pick's branch. A row of standard content is `onshape.standard_content`. A part row
+   with a path of one id is the part, exported from its source: the open document's place
+   when the row is of the open document, else the row's own place with the open document as
+   `linkDocumentId`. Its name is the row's, else its part id.
+3. **`sub_definition`:** for a sub-assembly row, `GET /assemblies/d/{d}/{wvm}/e/{e}` at the
+   row's source, with the row's configuration and, for a source in another document,
+   `linkDocumentId` the open document; the rest of the path is walked in it as a whole path
+   is walked in a definition. A part found in another document than the open one is
+   exported through the open document (`linkDocumentId`).
+4. Every failure of either step (a status that is not a success, no answer, an answer the
+   reader cannot use, no row for the first id, a part row with a longer path, a
+   sub-assembly row with a path of one id, a path the sub-assembly's definition does not
+   hold) is `onshape.pick_unreadable`, its `detail` and the pick's line naming the step.
+   The pick's 60 seconds and a second `401` are as for any call.
+
+Both answers are kept as the others are, and a row or path not found in a kept answer asks
+for it again once. The route costs two calls more for the first pick in such an assembly;
+a later pick there costs the definition's `500` (not counted against the year: seen Sun
+2026-12-06), the export and its download. That a sub-assembly's definition answers where
+the whole assembly's does not, and holds the levels below it, is believed.
+
+**Each call once in a request.** A status of 500 or above to any other call of a pick is a
+failure of that call: the front server makes it once in the request and answers
+`onshape.unreachable`. The tries are the page's, at most three
+([Retrying](wizard-front-server.md#retrying-and-why-every-request-is-safe-to-repeat)).
+
 **Limit.** A user may send 30 picks in any minute; past it, `429`
 `front.too_many_requests` with `Retry-After`, a quiet retry.
 
@@ -222,9 +263,9 @@ name is used when it did not. `where.part` carries the name when there is one.
 | `onshape.export_failed` | `502` | Onshape refused or failed the export or a call before it with a status no other row names; or the export's redirects could not be followed (more than three, no address, an address that is neither `https` nor at [the origin of Onshape's interface](#where-a-redirect-is-followed), or one that cannot be followed: one the HTTP client cannot read, or holding a control character, a backslash or a user part); or the bytes are not a binary STL | false | "Onshape could not export `<name>`, so it was not added." Without a name: "Onshape could not export the part you clicked, so it was not added." | "Check in Onshape that it is one closed solid, not a surface and not several bodies, and that its Part Studio rebuilds with no red features." |
 | `onshape.not_a_solid` | `422` | The part the pick names is not a solid body | false | "`<name>` is not a solid part, so it was not added." Without a name: "What you clicked is not a solid part, so it was not added." | "Only a solid part can be printed. Click a solid part in Onshape." |
 | `onshape.standard_content` | `422` | The pick is an instance of Onshape's standard content | false | "`<name>` is from Onshape's standard content, so it was not added." Without a name: "What you clicked is from Onshape's standard content, so it was not added." | "Parts from Onshape's standard content cannot be added. Click a part of your own." |
-| `onshape.pick_unreadable` | `422` | The reader's table finds no part id (or, in an Assembly, no occurrence path) in the pick; or the id or path names nothing in Onshape's answer, asked again once; or the element is neither a Part Studio nor an Assembly; or an answer of Onshape's has a shape the reader cannot use, or is longer than 8 MiB, past which reading stops | false | "PenguinSlicer could not tell which part was clicked in Onshape." | "Click the part again." |
+| `onshape.pick_unreadable` | `422` | The reader's table finds no part id (or, in an Assembly, no occurrence path) in the pick; or the id or path names nothing in Onshape's answer, asked again once; or the element is neither a Part Studio nor an Assembly; or an answer of Onshape's has a shape the reader cannot use, or is longer than 8 MiB, past which reading stops; or a step of [the second route](#the-second-route-for-an-assembly) failed | false | "PenguinSlicer could not tell which part was clicked in Onshape." | "Click the part again." |
 | `onshape.part_too_detailed` | `413` | The STL passed 7,864,320 bytes; the front server stopped reading | false | "`<name>` is too detailed to print here: it is larger than 7.5 MB, so it was not added." Without a name: "The part you clicked is too detailed to print here: it is larger than 7.5 MB, so it was not added." | "Simplify the part in Onshape, then click it again." |
-| `onshape.unreachable` | `503` | Onshape did not answer a call: no connection, a time-out of one call, or a status of 500 or above | true | "Onshape did not answer while exporting `<name>`." Without a name: "Onshape did not answer while PenguinSlicer looked up the part you clicked." | "Wait a moment, then click the part again." |
+| `onshape.unreachable` | `503` | Onshape did not answer a call: no connection, a time-out of one call, or a status of 500 or above (but to an Assembly's definition, which takes [the second route](#the-second-route-for-an-assembly)) | true | "Onshape did not answer while exporting `<name>`." Without a name: "Onshape did not answer while PenguinSlicer looked up the part you clicked." | "Wait a moment, then click the part again." |
 | `onshape.asked_too_often` | `429` | Onshape answered `429`. The answer carries `Retry-After`: Onshape's own when it is 1 to 300 whole seconds, else `5` | true | "Onshape asked PenguinSlicer to wait before it exports more parts." | "The part is asked for again by itself in a moment." |
 | `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
 | `onshape.document_not_readable` | `403` | Onshape answered `403`, or `404` to a call that reads the element (its kind, its parts, its definition) | false | "Onshape did not let PenguinSlicer read this document." | "Check that the document is shared with you in Onshape, then click the part again." |
@@ -298,8 +339,9 @@ type, or off its list, is left out of the written line; a field not named here i
 | `message_sent` | Every message to Onshape's page | `target_origin`. `message`: as above. `cut` | yes (the Connect page's `applicationInit`) |
 | `user_guard` | The loop guard | `state`: `fired` (after Connect the signed-in user is still not the panel context's), `used` (a load that sent no user because of a kept finding), `cleared` (a kept finding dropped, a different user having signed in). `panel_user` and `user`: each id's [shape](#the-shape-of-a-value) | no |
 | `group_chosen` | Once the current group is chosen | `how`: `company` (the panel context's company is among the user's groups), `not_in_company` (it was named and is not), `remembered` (not named: the browser remembers the user is not in it), `no_company` (the panel context has none) | no |
-| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters. `picks`: how many entries its list held | no |
+| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, or `STOPPED` for the answer to a stop). `picks`: how many entries its list held | no |
 | `pick_sent` | A pick's request sent, each attempt | `pick_number` | no |
+| `pick_repeat` | A click that says what an earlier click of a part on the plate said: the part's quantity raised, no request sent | `pick_number` | no |
 | `pick_ended` | A pick's end | `pick_number`. `outcome`: `part`, `refused` or `stopped` (the page left before the answer). `code`: with `refused`, at most 64 characters. `ms`: from heard to ended | no |
 | `width` | The page's width changed; at most once in 5 seconds | `width_px` | no |
 
@@ -501,12 +543,12 @@ cookie or a secret. Examples of each, one object a line:
 | `error` | As now, for every error report answered | On a failed trip, now also `window` and `page_id` |
 | `panel_user_mismatch` | A request whose `X-PenguinSlicer-Onshape-User` is not the cookie's user, answered `front.not_signed_in` | `user_key`. `panel_user`: the header's [shape](#the-shape-of-a-value). `user`: the cookie's user id's shape. `method`, `path` |
 | `groups_read_again` | `GET /api/me` naming a company the cookie does not list | `user_key`, `company`, `found` (whether Onshape lists it for the user), `groups` (how many Onshape gave), `kept` (how many the cookie now lists), `calls` (1), or `failed`: the code answered; or `failed` `refused`, with `status`, when Onshape refused the read with a status that is not "Onshape did not answer", the answer then being as the cookie has it; or, with `calls` 0 and the answer as the cookie has it, `failed` `not_in_company` (Onshape did not list that company for the user within the last day) or `too_often` (the user's reads of the last hour are spent) |
-| `onshape_call` | As now, every call to Onshape's interface | Now also `step`: `who`, `groups`, `kind`, `parts`, `definition`, `units`, `export` or `download`; `hop`: on `export` and `download`, 0 for the export's own call and 1 to 3 for each redirect followed; `rate_limit_remaining`: Onshape's `X-Rate-Limit-Remaining` as a whole number, or `null`; `pick_number`, for a call of a pick. For a hop to a host other than Onshape's interface, `endpoint` is that host and its path, without the query |
-| `onshape_answer` | After every `onshape_call` of the steps `groups`, `kind`, `parts`, `definition`, `units`, `export` and `download` that Onshape answered, but a `200` of `export` or `download`, whose body is the STL | `step`, `hop`, `endpoint`, `status`, `user_key`, `pick_number`. `body`: the answer's body as text, its first 65,536 characters, with the request's access token written `[access token]`, its renewal token `[renewal token]` and the query of every address in it `[query]`; for a redirect (a `3xx`), empty, since its body may repeat the signed address. `cut`: whether it was longer. `bytes`: its whole length. For a redirect: `location_host` and `location_path`, the address it points to without its query. `retry_after`: that header, on a `429` |
+| `onshape_call` | As now, every call to Onshape's interface | Now also `step`: `who`, `groups`, `kind`, `parts`, `definition`, `bom`, `sub_definition`, `units`, `export` or `download`; `hop`: on `export` and `download`, 0 for the export's own call and 1 to 3 for each redirect followed; `rate_limit_remaining`: Onshape's `X-Rate-Limit-Remaining` as a whole number, or `null`; `pick_number`, for a call of a pick. For a hop to a host other than Onshape's interface, `endpoint` is that host and its path, without the query |
+| `onshape_answer` | After every `onshape_call` of the steps `groups`, `kind`, `parts`, `definition`, `bom`, `sub_definition`, `units`, `export` and `download` that Onshape answered, but a `200` of `export` or `download`, whose body is the STL | `step`, `hop`, `endpoint`, `status`, `user_key`, `pick_number`. `body`: the answer's body as text, its first 65,536 characters, with the request's access token written `[access token]`, its renewal token `[renewal token]` (each also when percent-encoded), the value after any `code=`, `token=`, `access_token=`, `refresh_token=` or `client_secret=` `[hidden]` and the query of every address in it `[query]`; for a redirect (a `3xx`), empty, since its body may repeat the signed address. `cut`: whether it was longer. `bytes`: its whole length. For a redirect: `location_host` and `location_path`, the address it points to without its query. `retry_after`: that header, on a `429` |
 | `onshape_token` | As now, every token exchange | Now also `grant`: `authorization_code` or `refresh_token` |
-| `onshape_renewal` | Every time a request needs the user's tokens renewed | `user_key`. `why`: `expiring` (the cookie's own expiry time within 5 minutes or past) or `unauthorised` (Onshape answered `401`). `outcome`: `renewed` (Onshape gave a new pair), `shared` (the pair another request of this front server already got for the same renewal token; Onshape not asked), `refused` (Onshape refused the renewal token; answered `front.sign_in_renewing`), `refused_again` (a renewal token this front server already saw refused, or a cookie that holds no renewal token, which the line's `detail` then says; answered `front.not_signed_in`), `unreachable`. `ms` |
+| `onshape_renewal` | Every time a request needs the user's tokens renewed | `user_key`. `why`: `opening` (the page's `GET /api/me` from Onshape's panel, the cookie's own expiry time within 5 minutes or past), `expiring` (the same, before a call of another request) or `unauthorised` (Onshape answered `401`). `outcome`: `renewed` (Onshape gave a new pair), `shared` (the pair another request of this front server already got for the same renewal token; Onshape not asked), `refused` (Onshape refused the renewal token; answered `front.sign_in_renewing`, but `front.not_signed_in` for `opening`), `refused_again` (a renewal token this front server already saw refused, or a cookie that holds no renewal token, which the line's `detail` then says; answered `front.not_signed_in`), `unreachable`. For `refused`, `status` and `reason`: Onshape's `error` and `error_description` from the refusal's body, joined by `: `, the renewal token written `[renewal token]`, the cookie's access token `[access token]` and the client's secret `[client secret]` (each also when percent-encoded), the value after any `code=`, `token=`, `access_token=`, `refresh_token=` or `client_secret=` `[hidden]` and the query of every address `[query]`, cut to 200 characters, or `null`. `ms` |
 | `cookie_tokens_newer` | An answer that moves the cookie's thirty days on, written with a newer pair than its request arrived with | `user_key`, `path` |
-| `pick` | The end of every `POST /api/onshape/parts` that passed the checks of its form | `user_key`, `group`, `pick_number`, `message_id`. `context`: the request's, as checked. `pick`: the pick as JSON text, its first 16,384 characters; `pick_cut`. `outcome`: `part`, or the code answered. `element_kind`: Onshape's word for it, at most 40 characters. `read`: which row of the reader's table found the part id, `part_id_from`, and the occurrence path, `path_from`. `part`: `name`, `part_id`, `document_id`, `wvm` (`w`, `v` or `m`), `wvm_id`, `element_id`, `link_document_id`, `configuration` (`panel`, `instance` or `none`: whose configuration the export named). `configuration_unfilled`. `units`, and `units_why`: `inch`, `not_inch`, `unreadable` or `failed`. `bytes`, `triangles`, `sha256` (of the body) and `sha256_after_header` (of the body after its first 80 bytes). `calls`: how many `onshape_call` lines the pick wrote. `kept`: which answers came from the front server's memory, of `kind`, `parts`, `definition`, `units`. `ms` |
+| `pick` | The end of every `POST /api/onshape/parts` that passed the checks of its form | `user_key`, `group`, `pick_number`, `message_id`. `context`: the request's, as checked. `pick`: the pick as JSON text, its first 16,384 characters; `pick_cut`. `outcome`: `part`, or the code answered. `element_kind`: Onshape's word for it, at most 40 characters. `read`: which row of the reader's table found the part id, `part_id_from`, and the occurrence path, `path_from`. `part`: `name`, `part_id`, `document_id`, `wvm` (`w`, `v` or `m`), `wvm_id`, `element_id`, `link_document_id`, `configuration` (`panel`, `instance` or `none`: whose configuration the export named). `configuration_unfilled`. `units`, and `units_why`: `inch`, `not_inch`, `unreadable` or `failed`. `bytes`, `triangles`, `sha256` (of the body) and `sha256_after_header` (of the body after its first 80 bytes). `calls`: how many `onshape_call` lines the pick wrote. `kept`: which answers came from the front server's memory, of `kind`, `parts`, `definition`, `bom`, `sub_definition`, `units`. `ms`. `second_route`: `null`, or when the definition answered 500 or above, `definition_status`, `row` (`part`, `sub_assembly`, or `null` when none was found) and `failed_step` (`bom`, `sub_definition`, or `null`) |
 | `panel_lines_dropped` | A batch of `POST /api/onshape/lines` that had lines dropped | `user_key`, or `signed_in` false. `by_page`, `by_user`, `by_address`, `by_all`: how many each limit dropped. `not_allowed`: how many were of a kind not kept without a sign-in. `unknown`: how many were of no kind. `page_dropped`: the batch's own `dropped` |
 
 `pick` holds the part's name, and `onshape_answer` the names in Onshape's answers; no
@@ -517,7 +559,8 @@ other line here holds a name.
 One line for each line of a batch the front server keeps. Its `event` is `panel_` and the
 line's `kind`: `panel_opened`, `panel_signin_window`, `panel_signin_check`,
 `panel_script_fault`, `panel_message_heard`, `panel_message_sent`, `panel_user_guard`,
-`panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_ended`,
+`panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_repeat`,
+`panel_pick_ended`,
 `panel_width`. Its fields are `page_id`, `seq`, `at_ms`, then `user_key` (or `signed_in`
 false, without a sign-in), `page_version` when `X-PenguinSlicer-Page` has the version's
 form, then the kind's own fields as checked.
@@ -545,8 +588,9 @@ the module that makes every request) as arguments and reaches nothing by itself.
 | `onshape-context.js` | `shapeOf(value)` | [The shape of a value](#the-shape-of-a-value), for the lines that hold one |
 | `onshape-lines.js` | `createLines({ api, clock, pageId, everyS, startedAt })` | `{ add(kind, fields), flush() }`: the page's lines, numbered, batched and sent; `startedAt` is the page's start on the clock, from which `at_ms` counts |
 | `onshape-lines.js` | `everySecondsOf(content)` | The seconds between batches from [the page's tag](#what-the-front-server-writes-into-a-page), else 2 |
-| `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
-| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
+| `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer, repeat })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. `repeat(click)`, optional, is the wizard's memory of clicks: given a click's memory, true when it raised the part that click brought before, and then nothing is sent. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
+| `onshape-panel.js` | `clickOf(context, pick)` | A click's memory, as text: the panel context's document, workspace or version, element and configuration with the pick's `selectionId`, `occurrencePath` and `workspaceMicroversionId`. Two clicks that say the same have the same memory; `null` when the pick has no `selectionId` or no `workspaceMicroversionId`, so that such a click is always exported |
+| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `NOT_ANSWERED`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; `NOT_ANSWERED(name)`, a pick whose three tries are spent, "Onshape did not answer about <name>, so it was not added." (the part's name when the report named it, else "the part you clicked") and "Click the part again later."; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
 | `open/connect-trip.js` | `createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin })` | The trip by Connect, for the Connect page's script and for the wizard's home in Onshape's panel alike: `{ press(), subscribe(listener) }`, the listener told `{ outcome: 'signed_in' }`, `{ outcome: 'failed', report }` or `{ outcome: 'blocked' }`. `press()` calls `open(address)` before anything else. `pageId` goes into the window's address; `origin` is the front server's own, the only origin a window's message is heard from; `listen`'s handler is given `{ data, origin, source }` |
 | `open/connect-trip.js` | `WINDOW_NAME`, `WINDOW_FEATURES` | The small window's name, `penguinslicer_signin`, and its size, 520 by 720 |
 | `open/open-page.js` | `openedFields({ win, doc, context, home })`, `pageIdOf(content, makeOne)`, `faultText(error)`, `createWidthLine({ clock, readWidth, record })` | The fields of the line `opened`; the page id from its tag, else one of the page's own; an error's text for `script_fault`; the line `width`, at most once in 5 seconds |
@@ -558,7 +602,7 @@ What `createOnshapePanel` gives:
 | `start()` | Sends `applicationInit`. Called once, when the page's code starts |
 | `enterParts()` | The Parts step is shown: sends `requestSelection`, and again after every answer |
 | `leaveParts()` | The Parts step is left: sends `stopRequest`. A pick already heard still ends |
-| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, then exactly one of `{ type: 'part', pick, partSet }`, `{ type: 'refused', pick, report }` (an error report, shown as it is) and `{ type: 'stopped', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
+| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
 | `pending()` | How many picks are heard and not ended |
 | `idle()` | A promise that resolves once none is |
 
@@ -566,9 +610,13 @@ What the wizard does with it, in its home for Onshape's panel: adds the headers 
 [a page in Onshape's panel](#the-headers-of-a-page-in-onshapes-panel) to every request;
 calls `enterParts` and `leaveParts` as the Parts step is shown and left; on `heard` shows
 the arriving row, held in memory only and counted among the parts still arriving; on
-`part` removes that row and adds the part set as it adds any; on `refused` removes it and
-shows the report as a notification; and counts `pending()` among the work the Preview
-step waits for.
+`waiting` gives that row the retry's words; on `part` removes that row and adds the part
+set as it adds any, keeping the click's memory with the part (the newest 20 for each part,
+in the stored plate); on `repeat` (its `repeat(click)` having found the click and raised
+the part's quantity) flashes the part's row; on `refused` removes the arriving row and
+shows the report as a notification; and counts `pending()` among the work the Preview step
+waits for. It sends `requestSelection` (through `enterParts`) only once its opening
+`GET /api/me` has answered `200`; on `401` it shows Connect in place of the step at once.
 
 ## The fake Onshape
 
@@ -578,10 +626,15 @@ of answers:
 - **Its interface** is the stand-in that already plays the sign-in
   (`front/tests/onshape_standin.py`, and the joined suite's `together/joined/onshape.py`).
   Both serve the files of [examples/onshape-interface/](examples/onshape-interface/README.md)
-  for the calls of a pick, so that a calibration run corrects one place. That folder's
+  for the calls of a pick, so that a calibration run corrects one place; the front server's
+  also serves the second route's (a definition answering `500`, the bill of materials and a
+  sub-assembly's definition). That folder's
   README marks each file, and each field a reader depends on, **seen** or **believed**,
   with where the belief comes from.
 - **Its page** is `onshape/fake/`, static files: a page that embeds the wizard's page in a
   frame as Onshape does and answers its messages in the shapes of
-  [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`).
-  It refuses a message without the three ids, saying so on its own page.
+  [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`),
+  answers a stop with the two messages seen (`REQUESTED_SELECTION` with status `STOPPED`,
+  then `STOPPED_REQUEST`), and carries a user and a company in the panel's address, as
+  Onshape's page was seen to. It refuses a message without the three ids, saying so on its
+  own page.

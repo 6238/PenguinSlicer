@@ -274,12 +274,30 @@ marked as [The page files](#the-page-files-and-the-version) says.
 ### Retrying, and why every request is safe to repeat
 
 PenguinSlicer is deployed continuously, so a request can fall in the gap of a restart. The
-page retries ([When the server is slow](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)):
+page retries by PenguinSlicer's one policy for retrying
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy);
+[When the server is slow](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)):
 quietly for 20 seconds; from 20 seconds, the panel line says the server is being slow and the
-browser is retrying, with a countdown to the next attempt and Retry now; the waits between
-attempts double from one second to thirty; after 300 seconds in all, the panel line says the
-server could not be reached, with Try again, which starts the 300 seconds afresh. Nothing of
-the user's work is dropped.
+browser is retrying, with a countdown to the next attempt, and, while that wait is longer
+than 15 seconds, Try now and Stop; each wait between attempts is 1.414 times the one before
+it, from one second up to a ceiling of 60 seconds, each spread by up to a tenth either way;
+after 300 seconds in all, or at Stop, the panel line says the server could not be reached,
+with Try again, which starts the 300 seconds afresh. Nothing of the user's work is dropped.
+
+- **One wake.** When some request of the page is answered, a request waiting to retry is
+  sent at once, a single time in that request's life; a request stopped at 300 seconds or by
+  Stop is not sent by another's answer at all.
+- **No sequence fast for long.** One failing request makes at most 12 attempts in any 60
+  seconds, whatever else happens on the page.
+- **Three tries for a call to Onshape.** A request that spends a call to Onshape,
+  [`POST /api/onshape/parts`](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)
+  and `GET /api/me` from Onshape's panel (`X-PenguinSlicer-In: onshape`, for which the front
+  server may renew the tokens) or naming a company (`X-PenguinSlicer-Onshape-Company`), is
+  tried at most three times, and then fails with the last answer it was given. Every attempt
+  the front server received counts: any failure the page retries (`front.unexpected`
+  included, since the call may have been spent first) and an attempt whose time ran out after
+  it was sent. A connection that never reached the front server (the gap of a deploy) and
+  `front.too_many_requests` do not count.
 
 **What the page retries quietly** (a **quiet retry**):
 
@@ -407,7 +425,8 @@ the content security policy).*
   `<meta name="penguinslicer-retry-first-wait-s" content="<seconds>">` after the version's tag
   (after the printer's tag when both are written), and the page waits that long instead of its
   own one second before it tries a failed request again or opens a closed progress stream
-  again, the later waits doubling from it. Unset, as when hosted, no such tag is written.
+  again, the later waits growing from it by the same ratio. Unset, as when hosted, no such tag
+  is written.
 - **Where the front server finds them.** The setting `PENGUIN_WIZARD_DIST`, the folder;
   unset, `wizard/dist/` of the checkout the front server runs from. A folder without
   `index.html` or without the placeholder stops the start with a log line naming the folder.
@@ -599,6 +618,11 @@ From phase 4 two requests call Onshape for a signed-in user: `POST /api/onshape/
 `GET /api/me` naming a company. Onshape's access token lasts an hour, and a renewal spends
 the renewal token it used. So:
 
+- Every `GET /api/me` from the panel (`X-PenguinSlicer-In: onshape`), the page's opening
+  request among them, renews the tokens when the cookie's own expiry time for the access
+  token is within 300 seconds or past, whether or not it calls Onshape after; a refusal
+  there is `401` `front.not_signed_in` at once, never the quiet retry
+  ([The sign-in checked when the panel opens](#get-apime)).
 - Before a call, when the cookie's own expiry time for the access token is within 300
   seconds or past, and once when Onshape answers a call `401`, the front server renews the
   tokens and makes the call with the new pair. The answer to that request sets the cookie
@@ -609,7 +633,8 @@ the renewal token it used. So:
 - An answer that moves the cookie's thirty days on ([Signed in](#signed-in)) carries the
   newest pair this front server holds for the user, never an older one its request arrived
   with.
-- When Onshape refuses the renewal token, the answer is `503` `front.sign_in_renewing`, a
+- When Onshape refuses the renewal token on a pick or on a `GET /api/me` outside the
+  opening check, the answer is `503` `front.sign_in_renewing`, a
   quiet retry: the retry carries the browser's cookie as it then stands, which another
   answer may have renewed. A renewal token this front server has already seen refused
   (remembered for 600 seconds) is answered `401` `front.not_signed_in` instead, and the
@@ -669,8 +694,10 @@ fetches nothing. It carries a content security policy of its own, which allows e
 
 **For:** who the user is and which groups they are in, so that the page ties its stored work
 to its user, names the configuration in use and, outside Onshape, offers a user in several
-groups the others. The front server answers from the cookie, without calling Onshape
-([Groups and the current group](../front/README.md#groups-and-the-current-group)).
+groups the others; inside Onshape's panel, also whether the sign-in can still reach
+Onshape. The front server answers from the cookie, without calling Onshape's interface
+([Groups and the current group](../front/README.md#groups-and-the-current-group)), but for
+the two cases of the panel below.
 
 **Answers.** `200`:
 
@@ -692,6 +719,19 @@ groups the others. The front server answers from the cookie, without calling Ons
 
 In phase 2 the answer is the development identity's made-up user and group.
 
+**The sign-in checked when the panel opens.** A request carrying
+`X-PenguinSlicer-In: onshape`, from a cookie that holds Onshape's tokens, has the front
+server renew those tokens first when the cookie's own expiry time for the access token is
+within 300 seconds or past. Renewed: the answer is as above and sets the cookie with the new
+pair. Onshape refusing the renewal: `401` `front.not_signed_in` at once, never the quiet
+retry; the page shows Connect in place of the step and does not ask Onshape's page for a
+click until this request has answered `200`. Onshape not answering it: `503`
+`front.onshape_unreachable`, a quiet retry. The renewal is no call of Onshape's interface
+(believed not to be counted against the year's calls); the line `onshape_renewal` with `why`
+`opening` records it, with Onshape's reason for a refusal
+([the log lines](onshape-front-server.md#the-log-lines)). Outside the panel, or far from the
+expiry time, `GET /api/me` asks nothing of Onshape for the sign-in.
+
 **Naming a company, inside Onshape's panel (phase 4).** The request may carry
 `X-PenguinSlicer-Onshape-Company`, a company's id of 24 hexadecimal characters, with
 `X-PenguinSlicer-In: onshape`. When the cookie does not list that company, the front
@@ -711,7 +751,8 @@ answer is as the cookie has it, with no call.
 See [examples/wizard-front/me.json](examples/wizard-front/me.json).
 
 **Signed in:** yes. **Group:** none. **Repeat:** safe; a repeat whose cookie now lists the
-company makes no call. **Phase:** 2; the company 4.
+company makes no call, and one whose tokens were just renewed renews nothing. **Phase:** 2;
+the company 4; the sign-in checked at opening Sun 2026-12-06.
 
 ## The configuration
 

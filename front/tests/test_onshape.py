@@ -163,3 +163,49 @@ def test_the_calibration_command_is_a_command_of_its_own(tmp_path):
     # The settings file's client identifier (empty until the owner gives it) or the secret
     # is missing here: the command says which, and serves nothing.
     assert status == 2 and "onshape-calibration: stopped: PENGUIN" in stdout.getvalue()
+
+
+# A refusal of the token address may echo what was sent: its reason, kept in the line
+# `onshape_renewal`, never holds a secret in any form.
+RENEWAL_TOKEN = "rT0k-en/with+odd=chars.0123456789"
+ACCESS_TOKEN = "aCc3ss-T0ken-0123456789abcdef"
+SECRET = "cl1ent-S3cret+/=0123456789"
+KNOWN = {"refresh": RENEWAL_TOKEN, "access": ACCESS_TOKEN, "secret": SECRET}
+
+
+@pytest.mark.parametrize("echo, gone", [
+    (f"token {RENEWAL_TOKEN} spent", RENEWAL_TOKEN),
+    ("token " + RENEWAL_TOKEN.replace("/", "%2F").replace("+", "%2B").replace("=", "%3D"),
+     "%2Fwith%2Bodd%3Dchars"),
+    (f"access {ACCESS_TOKEN} wrong", ACCESS_TOKEN),
+    (f"client {SECRET} wrong", SECRET),
+    ("client " + SECRET.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D"),
+     "0123456789"),
+    ("grant_type=authorization_code&code=Zq9xUnknownCode77", "Zq9xUnknownCode77"),
+    ("sent token=Unknown0tok3n and more", "Unknown0tok3n"),
+    ("refresh_token=Other0Refresh9&x=1", "Other0Refresh9"),
+    ("access_token=Other0Access9", "Other0Access9"),
+    ("client_secret=Other0Secret9 refused", "Other0Secret9"),
+])
+def test_a_renewals_reason_hides_every_secret_it_echoes(echo, gone):
+    reason = onshape_module.reason_of({"error": "invalid_grant", "error_description": echo},
+                                      KNOWN)
+    assert gone not in reason, reason
+    assert reason.startswith("invalid_grant: ")
+
+
+def test_a_short_value_is_not_taken_for_a_secret():
+    # every token and secret Onshape gives is long: a value under eight characters is never
+    # hidden, so a short one in a test can not hide ordinary words
+    assert onshape_module.reason_of({"error": "invalid_grant"}, {"secret": "s"}) == \
+        "invalid_grant"
+
+
+def test_a_refused_renewal_hides_the_access_token_and_the_clients_secret(standin, client):
+    standin.app.view_functions["token"] = lambda: (
+        {"error": "invalid_client", "error_description":
+         f"{CLIENT_SECRET} and {ACCESS_TOKEN} and {RENEWAL_TOKEN}"}, 400)
+    with pytest.raises(OnshapeRefused) as caught:
+        client.renew(RENEWAL_TOKEN, access=ACCESS_TOKEN)
+    for secret in (CLIENT_SECRET, ACCESS_TOKEN, RENEWAL_TOKEN):
+        assert secret not in caught.value.reason

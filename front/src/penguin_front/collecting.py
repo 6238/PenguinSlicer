@@ -2,8 +2,8 @@
 "Why nothing is lost").
 
 When the front server starts it asks the slice service for every slice job it holds
-(`GET /slices`), and asks again, after waits growing from `FIRST_WAIT_S` to `LONGEST_WAIT_S`
-on the front server's clock, until the slice service answers with the list. It answers
+(`GET /slices`), and asks again, after the retry policy's growing waits (retrying.py: 1 s,
+times 1.414, to 60 s) on the front server's clock, until the slice service answers with the list. It answers
 requests meanwhile: the collection runs on a thread of its own. Then, for each slice job:
 
 - **waiting or running:** followed again, with the group its record in the state bucket
@@ -27,9 +27,9 @@ import threading
 
 from . import sliced
 from .buckets import BadName, BucketUnavailable
-from .following import FINAL_STATES, FIRST_WAIT_S, LONGEST_WAIT_S  # noqa: F401
-from .following import _Waits
+from .following import FINAL_STATES
 from .newest import ALWAYS
+from .retrying import Waits
 from .slice_client import SliceUnreachable, json_object
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -95,7 +95,7 @@ class Collector:
         return ended.is_set() or self._clock.sleep(bound_s, ended)
 
     def run(self):
-        waits = _Waits()
+        waits = Waits()
         while not self._stopping.is_set():
             if not self._newest.may_work("collecting"):
                 return              # a newer front server collects
