@@ -70,17 +70,26 @@ class FakeRailway:
         self.calls.append(("create_service", name, environment))
         return self.services[name]
 
+    def add_to_environment(self, name, environment):
+        """SEEN Sat 2026-12-05: an environment patch naming the service gives it an instance
+        there, with no deployment."""
+        self.instances[self._key(name, environment)] = {
+            "domains": {"serviceDomains": [], "customDomains": []}, "latestDeployment": None}
+        self.calls.append(("add_to_environment", name, environment))
+
     def instance(self, name, environment):
         """SEEN: `serviceInstance` answers the settings read here (Sat 2026-12-05)."""
         return self.instances.get(self._key(name, environment))
 
     def update_instance(self, name, environment, fields):
         """SEEN: `serviceInstanceUpdate` set the health check's path and timeout
-        (trials/railway.md, "Notes on the tools"), and starts no deploy. BELIEVED: the
-        region by `multiRegionConfig` (accepted Sat 2026-12-06; applied at the next deploy)."""
+        (trials/railway.md, "Notes on the tools"), and starts no deploy; the region by
+        `multiRegionConfig` is in the next deployment's manifest (Sat 2026-12-05). SEEN: on
+        a service with no instance in the environment it answers true and makes none."""
         key = self._key(name, environment)
-        instance = self.instances.setdefault(key, {"domains": {"serviceDomains": [],
-                                                               "customDomains": []}})
+        instance = self.instances.get(key)
+        if instance is None:
+            return
         instance.update({k: v for k, v in fields.items() if k != "multiRegionConfig"})
         instance["region"] = next(iter(fields.get("multiRegionConfig", {None: 0})))
         self.calls.append(("update_instance", name, environment))

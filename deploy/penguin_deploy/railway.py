@@ -124,9 +124,29 @@ class Railway:
 
     # A service in an environment.
 
+    def add_to_environment(self, name, environment):
+        """Give an existing service an instance in `environment`: a patch of that
+        environment's configuration naming only this service (SEEN Sat 2026-12-05:
+        `serviceInstanceUpdate` answers true and makes none; this does)."""
+        service = self._known(name)
+        self._ask("mutation($e: String!, $p: EnvironmentConfig!, $m: String!) { "
+                  "environmentPatchCommit(environmentId: $e, patch: $p, commitMessage: $m, "
+                  "skipDeploys: true) }",
+                  {"e": self.environment_id(environment),
+                   "p": {"services": {service: {"deploy": {"sleepApplication": False}}}},
+                   "m": f"{name} added by PenguinSlicer's setup command"})
+
     def instance(self, name, environment):
         """The service's settings in `environment`, or None when it has none there."""
         service = self._known(name)
+        try:
+            return self._instance(service, environment)
+        except RailwayError as exc:
+            if "ServiceInstance not found" in str(exc):
+                return None
+            raise
+
+    def _instance(self, service, environment):
         data = self._ask(
             "query($env: String!, $svc: String!) { serviceInstance(environmentId: $env, "
             "serviceId: $svc) { restartPolicyType restartPolicyMaxRetries "

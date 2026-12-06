@@ -96,6 +96,15 @@ def test_a_service_that_does_not_exist_is_said_plainly():
         client.variables("penguinslicer-front", "production")
 
 
+def test_a_service_with_no_instance_here_reads_as_none_and_is_added_by_a_patch_of_its_own():
+    client, opener = railway({"errors": [{"message": "ServiceInstance not found"}]},
+                             {"data": {"environmentPatchCommit": "commitChanges/x"}})
+    assert client.instance("penguinslicer-slice", "production") is None
+    client.add_to_environment("penguinslicer-slice", "production")
+    sent = opener.body()["variables"]
+    assert sent["e"] == "e-p" and list(sent["p"]["services"]) == ["s-slice"]
+
+
 def test_the_projects_other_environment_is_never_named():
     # The Railway project has a staging environment of its own (other people's services);
     # nothing of PenguinSlicer's is there.

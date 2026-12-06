@@ -88,6 +88,7 @@ def _service(settings, environment, service, railway, environ, say, make_key):
         created = True
         say(f"{service.name}: created in {environment}")
     elif railway.instance(service.name, environment) is None:
+        railway.add_to_environment(service.name, environment)
         created = True
         say(f"{service.name}: added to {environment}")
     current = railway.variables(service.name, environment)
