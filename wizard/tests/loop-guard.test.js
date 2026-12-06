@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { createLoopGuard } from '../src/loop-guard.js';
+import { ceilingsOf, createLoopGuard } from '../src/loop-guard.js';
 import { LOOP_GUARD_CEILINGS, LOOP_GUARD_WINDOW_S } from '../src/page-constants.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, steps } from './fakes/front_server.js';
@@ -33,21 +33,31 @@ for (const primitive of ['request', 'message', 'line']) {
   });
 }
 
-test('honest use at realistic rates never trips, for ten minutes', async () => {
+test('the ceilings are a few times the honest peak of about 60 a minute', () => {
+  assert.deepEqual(LOOP_GUARD_CEILINGS, { request: 300, message: 60, line: 300 });
+});
+
+test('honest use at its peak rates never trips, for ten minutes', async () => {
   const { clock, trips, guard } = guarded();
-  // the joined suite's printer poll every 50 ms, a slice asked every 2 s, the lines every 2 s and
-  // a few lines with each, a click with its messages every second
-  for (let ms = 0; ms < 600_000; ms += 50) {
+  // the printer's status every second (after a pairing), a slice asked every 2 s, the lines
+  // posted every 2 s with a few of each kind, a click every 2 s with its two messages
+  for (let ms = 0; ms < 600_000; ms += 1000) {
     guard.allow('request', 'GET /api/printer');
     if (ms % 2000 === 0) {
       guard.allow('request', 'GET /api/slices/x');
       guard.allow('request', 'POST /api/onshape/lines');
-      for (let i = 0; i < 20; i += 1) guard.allow('line', 'message_heard');
+      for (let i = 0; i < 4; i += 1) guard.allow('line', 'message_heard');
+      guard.allow('message', 'requestSelection');
+      guard.allow('message', 'stopRequest');
     }
-    if (ms % 1000 === 0) { guard.allow('message', 'requestSelection'); guard.allow('message', 'stopRequest'); }
-    await clock.advance(50);
+    await clock.advance(1000);
   }
   assert.deepEqual(trips, []);
+});
+
+test('a joined run raises the ceilings by the page\'s tag, and a tag of another form leaves them', () => {
+  assert.deepEqual(ceilingsOf('20'), { request: 6000, message: 1200, line: 6000 });
+  for (const content of [null, '', '0', '1001', '2.5', 'x']) assert.deepEqual(ceilingsOf(content), LOOP_GUARD_CEILINGS);
 });
 
 test('the module that makes requests refuses a tripped path unsent, and the guard\'s own report passes', async () => {

@@ -4628,6 +4628,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
 | `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
+| `PENGUIN_LOOP_GUARD_TIMES` (a whole number, 1 to 1,000; written into the page as `penguinslicer-loop-guard-times`, which multiplies the page's loop guard's ceilings; only a joined run gives it) | unset: the page's own ceilings | unset |
 | `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |
 | `PENGUIN_R2_ENDPOINT`, `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, `PENGUIN_STATE_BUCKET`, `PENGUIN_LOG_BUCKET` (phase 3) | unset: both buckets are folders | required: the account's endpoint, the credential that reads and writes both buckets, and the two buckets' names |
 | `PENGUIN_BEHIND_RAILWAY_EDGE` (phase 3) | unset: the client's address is the connection's | `1` |

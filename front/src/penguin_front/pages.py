@@ -79,6 +79,9 @@ POLL_META = '<meta name="penguinslicer-printer-poll-s" content="{seconds}">'
 #: The page's first wait of retrying, written only when PENGUIN_RETRY_FIRST_WAIT_S gives one,
 #: after the poll's tag when both are given.
 RETRY_META = '<meta name="penguinslicer-retry-first-wait-s" content="{seconds}">'
+#: How many times the page's loop guard's ceilings are raised, written only when
+#: PENGUIN_LOOP_GUARD_TIMES gives it (a joined run), after the others.
+GUARD_META = '<meta name="penguinslicer-loop-guard-times" content="{times}">'
 
 
 def _figure(seconds):
@@ -93,7 +96,7 @@ OPEN_NEEDED = ("connect.js", "window-end.js")
 
 
 def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
-               require_open=False):
+               require_open=False, loop_guard_times=None):
     """`printer_poll_s`: when given, the page's asks of the printer's status come this many
     seconds apart (`POLL_META`, after the version's tag). `retry_first_wait_s`: when given, the
     page's first wait of retrying (`RETRY_META`, after those). `require_open` (a hosted front
@@ -128,6 +131,8 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
                    for tag, seconds in ((POLL_META, printer_poll_s),
                                         (RETRY_META, retry_first_wait_s))
                    if seconds is not None)
+    if loop_guard_times is not None:
+        tags += GUARD_META.format(times=int(loop_guard_times))
     # Just after the tag that holds the placeholder: the settings' tags, then (in a page of
     # Onshape's panel) the panel's.
     end = text.find(">", text.index(PLACEHOLDER)) + 1

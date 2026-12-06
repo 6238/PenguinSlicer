@@ -254,6 +254,14 @@ def test_the_retry_setting_given_is_written_into_the_page_after_the_version(tmp_
                                    '<meta name="penguinslicer-retry-first-wait-s" content="0.05">')
 
 
+def test_the_loop_guard_setting_given_is_written_into_the_page(tmp_path):
+    folder = make_dist(tmp_path / "dist")
+    plain = load_pages(folder, VERSION).index.decode()
+    assert "penguinslicer-loop-guard-times" not in plain
+    given = load_pages(folder, VERSION, loop_guard_times=20).index.decode()
+    assert '<meta name="penguinslicer-loop-guard-times" content="20">' in given
+
+
 def test_a_placeholder_with_no_end_of_its_tag_cannot_carry_the_retry_setting(tmp_path):
     folder = make_dist(tmp_path / "dist")
     (folder / "index.html").write_text('<html><meta content="__PENGUINSLICER_VERSION__')

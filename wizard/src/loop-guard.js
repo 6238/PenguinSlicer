@@ -11,6 +11,15 @@ import { LOOP_GUARD_CEILINGS, LOOP_GUARD_WINDOW_S } from './page-constants.js';
 
 const STACK_FRAMES = 6;
 
+// The ceilings raised by the page's tag `penguinslicer-loop-guard-times` (a whole number from 1
+// to 1,000, which a joined run's front server writes): LOOP_GUARD_CEILINGS when there is none or
+// it is not one.
+export function ceilingsOf(content) {
+  const times = typeof content === 'string' && /^\d{1,4}$/.test(content) ? Number(content) : NaN;
+  if (!(times >= 1 && times <= 1000)) return { ...LOOP_GUARD_CEILINGS };
+  return Object.fromEntries(Object.entries(LOOP_GUARD_CEILINGS).map(([k, v]) => [k, v * times]));
+}
+
 function framesOf(stack) {
   return String(stack ?? '').split('\n').slice(1, 1 + STACK_FRAMES).map((l) => l.trim()).join(' | ').slice(0, 600);
 }

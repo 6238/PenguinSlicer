@@ -259,9 +259,12 @@ def page_files(folder):
 #: (`PENGUIN_RELAY_RATE_LIMITS`). The relay's 40 s before a running print is stale is left as it
 #: is: it is a threshold, not a wait, so no test waits on it; and it must stay longer than the
 #: connector's silence while a front server restarts (a process's start-up, which no setting
-#: shortens), or the restart during a print would show the print gone quiet.
+#: shortens), or the restart during a print would show the print gone quiet. The page's loop
+#: guard (300 requests of one path a minute) would stop a poll every 50 ms (1,200 a minute), so
+#: the run raises its ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
 FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.05",
                    "PENGUIN_PRINTER_POLL_S": "0.05", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
+                   "PENGUIN_LOOP_GUARD_TIMES": "20",
                    "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
                                                 "offers_per_address_per_minute=100000"}
 

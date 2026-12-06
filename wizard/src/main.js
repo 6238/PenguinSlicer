@@ -52,7 +52,7 @@ import { createPanelGroup } from './panel-group.js';
 import { joinPicks } from './panel-picks.js';
 import { createUserGuard } from './panel-user-guard.js';
 import { LOOP_STOPPED, RELOAD, TRY_AGAIN, badAnswer } from './sentences.js';
-import { createLoopGuard } from './loop-guard.js';
+import { ceilingsOf, createLoopGuard } from './loop-guard.js';
 import { message } from './panel/telling.js';
 // The Onshape integration's browser half (onshape/src/, taken into the page by the wizard's build):
 // the panel context, the page's lines, the exchange with Onshape's page and its sentences, and the
@@ -100,6 +100,7 @@ const lazyApi = { get: (path, options) => api.get(path, options), post: (path, o
 let reportTrip = () => {};
 const loopGuard = createLoopGuard({
   clock: steadyClock,
+  ceilings: ceilingsOf(document.querySelector('meta[name="penguinslicer-loop-guard-times"]')?.content ?? null),
   onTrip: (trip) => {
     reportTrip(trip);
     if (panel) {

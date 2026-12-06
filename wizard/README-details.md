@@ -1097,16 +1097,19 @@ make the page send without bound. `loop-guard.js`'s `createLoopGuard({clock, onT
 `allow(primitive, kind)` by the page's three primitives that send: the api's `request`
 (`request`, kind the method and the path without its query; options `unguarded`), the post seam
 of `onshape-panel.js` that main.js hands in (`message`, kind the `messageName`) and the page's
-lines' `add` (`line`, kind the line's kind). Past `LOOP_GUARD_CEILINGS` (`request` 3,000,
-`message` 300, `line` 1,500) in any `LOOP_GUARD_WINDOW_S` (60) for one kind, that kind trips: every
+lines' `add` (`line`, kind the line's kind). Past `LOOP_GUARD_CEILINGS` (`request` 300,
+`message` 60, `line` 300; times the page's tag `penguinslicer-loop-guard-times` when a joined
+run's front server writes it, `ceilingsOf`) in any `LOOP_GUARD_WINDOW_S` (60) for one kind, that kind trips: every
 later call of it is refused at the primitive, unsent, for as long as the page lives (a request
 resolves to `{ok: false, stopped: true, guarded: true}`), and `onTrip` is called once for it with
 `{primitive, kind, count, window_s, stack}` (the first six frames). main.js sends that as a
 failure report `loop_guard_tripped` through the api with `unguarded`, which the guard cannot
 block, and shows in place of the step "PenguinSlicer stopped something that was repeating."
-with Reload. The ceilings are several times the busiest honest rates: the printer's status every
-50 ms in the joined suite (1,200 a minute), a slice asked every 2 s, the lines every 2 s, a
-message to Onshape's page at most once a click. **What it cannot catch:** a loop that never
+with Reload. The ceilings are about five times the honest peak of 60 a minute (the printer's
+status every second after a pairing, a slice asked every 2 s, the lines every 2 s, a message
+to Onshape's page at most once a click); the joined suite, polling every 50 ms, raises them
+twenty times. A caller never asks again at once on a guarded answer (the printer's status,
+a plate's submission). **What it cannot catch:** a loop that never
 yields (a synchronous `while (true)` in the page's code) holds the page's only thread, so no code
 inside the page, the guard's included, runs again; the browser's own "page unresponsive" is all
 there is. Tests: `tests/loop-guard.test.js` (a runaway caller of each primitive stopped at its

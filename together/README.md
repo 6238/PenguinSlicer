@@ -63,6 +63,7 @@ prints under a hundred lines.
 | The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
 | The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
 | The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
+| The page's loop guard's ceilings (not a wait: raised because the intervals above make the page ask far more often than a person's page does) | 300 requests of one path, 60 messages, 300 lines of one kind a minute | twenty times those | front server, `PENGUIN_LOOP_GUARD_TIMES`, written into the page it serves |
 | The connector's offer of its pairing code | 6 s | 0.05 s | connector, `run --pairing-offer-seconds` |
 | The connector's look at the printer and at the relay's answers (its loop's tick) | 1 s | 0.02 s | connector, `run --tick-seconds` |
 | The connector's sync while it takes a delivery job | 1 s | 0.05 s | connector, `run --sync-taking-seconds` |
