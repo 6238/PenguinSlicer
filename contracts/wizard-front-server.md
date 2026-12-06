@@ -291,11 +291,13 @@ with Try again, which starts the 300 seconds afresh. Nothing of the user's work 
   seconds, whatever else happens on the page.
 - **Three tries for a call to Onshape.** A request that spends a call to Onshape,
   [`POST /api/onshape/parts`](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)
-  and the opening `GET /api/me` when it names a company
-  (`X-PenguinSlicer-Onshape-Company`), is tried at most three times for the answers
-  `onshape.unreachable`, `onshape.asked_too_often`, `front.onshape_unreachable` and
-  `front.sign_in_renewing`, and then fails with the last of them. An attempt with no answer
-  does not count.
+  and `GET /api/me` from Onshape's panel (`X-PenguinSlicer-In: onshape`, for which the front
+  server may renew the tokens) or naming a company (`X-PenguinSlicer-Onshape-Company`), is
+  tried at most three times, and then fails with the last answer it was given. Every attempt
+  the front server received counts: any failure the page retries (`front.unexpected`
+  included, since the call may have been spent first) and an attempt whose time ran out after
+  it was sent. A connection that never reached the front server (the gap of a deploy) and
+  `front.too_many_requests` do not count.
 
 **What the page retries quietly** (a **quiet retry**):
 

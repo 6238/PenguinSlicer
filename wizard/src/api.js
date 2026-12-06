@@ -10,7 +10,7 @@
 // the transport seam and the time only through the clock seam.
 import { ATTEMPT_TIMEOUT_S, ONSHAPE_TRIES, RETRY_TOTAL_S, ROW_SLOW_S, UPLOAD_ATTEMPT_TIMEOUT_S } from './page-constants.js';
 import {
-  ONSHAPE_NOT_ANSWERING, createRetryBoard, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
+  SPENDS_NO_CALL, createRetryBoard, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
 } from './retry.js';
 import { badAnswer } from './sentences.js';
 
@@ -62,9 +62,10 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
   if (stop) stop.addEventListener('abort', stopIt, { once: true });
   let handedOver = false;
   let timer = null;
+  let timedOut = false;
   const arm = () => {
     if (timer !== null) clock.cancel(timer);
-    timer = clock.after(timeoutS * 1000, () => controller.abort());
+    timer = clock.after(timeoutS * 1000, () => { timedOut = true; controller.abort(); });
   };
   arm();
   try {
@@ -72,10 +73,12 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
     try {
       answer = await transport.send({ method, path, headers, body, signal: controller.signal, ...(keepalive ? { keepalive } : {}) });
     } catch {
-      return { retry: true };                       // no answer: the connection failed or timed out
+      // no answer: the connection failed, or the attempt's time ran out after it was sent (the
+      // front server may have received it: `reached`, for the three tries of rule 5)
+      return { retry: true, reached: timedOut };
     }
     const version = answer.header('X-PenguinSlicer-Version');
-    if (!version) return { retry: true };           // not the front server's answer
+    if (!version) return { retry: true };           // not the front server's answer (the gap of a deploy)
     tellVersion(version);
     const success = answer.status >= 200 && answer.status < 300;
     if (success && expect === 'stream') {
@@ -93,7 +96,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
         if (success && expect === 'bytes') content = await answer.bytes(arm);
         else text = await answer.text(arm);
       } catch {
-        return { retry: true };                     // the body stalled or was cut off
+        return { retry: true, reached: true };      // the body stalled or was cut off
       }
       if (!(success && expect === 'bytes')) {
         try {
@@ -113,7 +116,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
       return { answer: { ok: false, status: answer.status, report: badAnswer(path, answer.status, text) } };
     }
     if (isQuietRetry(content, path)) {
-      return { retry: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()), status: answer.status, report: content };
+      return { retry: true, reached: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()), status: answer.status, report: content };
     }
     if (isRateLimitedPoll(method, path, content)) {
       const wait = retryAfterS(answer.header('Retry-After'), clock.now());
@@ -244,8 +247,10 @@ export function createApi({ transport, clock, version, currentGroup = () => null
       const life = { woken: false };
       // The moments of its attempts, for the window of RETRY_WINDOW_ATTEMPTS in RETRY_WINDOW_S.
       let attempts = [];
-      // Its answers of Onshape not answering, while it spends calls to Onshape (rule 5).
+      // Its attempts the front server received, while it spends calls to Onshape (rule 5), and
+      // the last error report among them.
       let notAnswered = 0;
+      let lastReport = null;
       if (failingSince !== null) entry = board.failed(null, failingSince, life);
       // Waits for Try again, its retries ended at RETRY_TOTAL_S or by Stop; then counted afresh.
       const parkIt = async (byUser) => {
@@ -279,11 +284,11 @@ export function createApi({ transport, clock, version, currentGroup = () => null
           if (signal && signal.aborted) { board.stop(entry); return STOPPED; }
           if (outcome.pause) {
             // the front server answered, asking the page's polling to wait: nothing is shown,
-            // the request leaves the board, and it is asked again after the wait
+            // the request leaves the board, and it is asked again after the wait; its window of
+            // attempts is kept, so a short Retry-After never makes it fast for long (rule 8)
             board.done(entry);
             entry = null;
             index = 0;
-            attempts = [];
             board.answered();
             if (signIn) signIn.answered();
             await pauseFor(outcome.retryAfterS * 1000, signal);
@@ -317,14 +322,17 @@ export function createApi({ transport, clock, version, currentGroup = () => null
                 && groupRefused.refused(refusal)) return new Promise(() => {});
             return outcome.answer;
           }
-          // A request that spends a call to Onshape fails at its ONSHAPE_TRIES-th answer of
-          // Onshape not answering: the caller tells the user to click again later.
-          if (spends && outcome.report && ONSHAPE_NOT_ANSWERING.has(outcome.report.code)) {
+          // A request that spends a call to Onshape fails at its ONSHAPE_TRIES-th attempt the
+          // front server received (SPENDS_NO_CALL aside): the caller tells the user to click
+          // again later. A connection that never reached the front server is not counted.
+          if (spends && outcome.reached && !(outcome.report && SPENDS_NO_CALL.has(outcome.report.code))) {
             notAnswered += 1;
+            if (outcome.report) lastReport = outcome.report;
             if (notAnswered >= ONSHAPE_TRIES) {
               board.done(entry);
               entry = null;
-              return { ok: false, status: outcome.status, report: outcome.report, triesSpent: true };
+              const report = lastReport ?? badAnswer(path, 0, `no answer within ${timeoutS ?? (upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S)} s`);
+              return { ok: false, status: outcome.status ?? 0, report, triesSpent: true };
             }
           }
           const now = clock.now();

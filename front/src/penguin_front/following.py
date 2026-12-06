@@ -11,7 +11,8 @@ stream (`subscribe`), so three pages on one slice job cost the slice service one
   slice service repeats its latest report every 15 seconds on a quiet stream).
 - **A stream that closes** before a final report, or a slice service that does not answer,
   is tried again after the retry policy's growing waits (retrying.py: 1 s, times 1.414, to
-  60 s, for as long as the front server runs), on the front server's clock. A slice service
+  60 s, for as long as the front server runs), on the front server's clock; the waits start
+  afresh only when a stream passes on a new report, never merely by opening. A slice service
   that answers the slice job unknown ends the following: the pages' streams are closed with
   no final report.
 - **When a slice ends `done`**, that report is held back from every page while the front
@@ -350,7 +351,9 @@ class Follower:
                                 user_key_header(followed.user_key), again=True) as answer:
             if answer.status_code != 200:
                 self._refused(followed, answer.status_code, answer.read(), "the stream")
-            waits.reset()
+            # The waits start afresh only when the stream brings a report past the last one
+            # passed on (as the page's following does): a stream that opens and ends with
+            # nothing new, or fails after opening, is a failure like any other.
             for report in reports_of(answer.iter_lines()):
                 if self._stopping.is_set():
                     return True
@@ -369,6 +372,9 @@ class Follower:
                         followed.last_sequence = sequence - 1
                         raise
                     return True
+                # a new report passed on (a `done` whose storing failed is not one: it is
+                # given again by the next stream)
+                waits.reset()
                 self._publish(followed, report)
                 if report.get("state") in FINAL_STATES:
                     error = report.get("error")

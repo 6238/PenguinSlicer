@@ -110,6 +110,13 @@ def test_a_rows_source_of_another_form_is_unusable(change):
         reading.bom_row({**BOM, "rows": rows}, "MBomRibInstance/1")
 
 
+@pytest.mark.parametrize("header_id", [["a"], {"a": 1}, 7, None])
+def test_a_name_header_whose_id_is_not_text_leaves_the_row_unnamed(header_id):
+    headers = [{**h, "id": header_id} if h.get("propertyName") == "name" else h
+               for h in BOM["headers"]]
+    assert reading.bom_row({**BOM, "headers": headers}, "MBomRibInstance/1")["name"] == "JHD"
+
+
 def test_rows_and_entries_that_are_not_objects_are_passed_over():
     rows = ["x", {"relatedOccurrences": "MBomRibInstance/1"}] + BOM["rows"]
     assert reading.bom_row({**BOM, "rows": rows, "headers": ["x"]},

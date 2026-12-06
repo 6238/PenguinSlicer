@@ -532,7 +532,8 @@ send it, and a request stopped at 300 seconds is not sent by another's answer at
 "Stop" ends the retries of everything waiting and shows the red line with Try again, for a
 user who would rather not wait a minute between attempts. A request that costs a call to
 Onshape's interface, which counts against a yearly allowance, is tried at most three times
-when Onshape or the sign-in with it does not answer, and then fails with a sentence that
+when it fails after reaching the server, whatever the failure (the call may have been spent
+before it failed), and then fails with a sentence that
 says to try again later ([Inside Onshape's panel and outside it](#inside-onshapes-panel-and-outside-it)).
 Each attempt has a time limit of 15
 seconds (60 for adding a part) for the answer to begin, and the same limit on any silence
@@ -2647,7 +2648,7 @@ difference, and each figure names the 150,000 it was measured at.
 | Quiet retrying | 20 seconds | A deploy's gap passing unseen | The architecture. Met | The same |
 | Retrying in all | 300 seconds, waits growing 1.414 times from 1 second to a ceiling of 60 | A long outage ending in a clear answer rather than a frozen panel | The architecture; the waits the policy of Sun 2026-12-06. Met | The same |
 | No sequence fast for long | One failing request makes at most 12 attempts in any 60 seconds, whatever else happens on the page | A loop like the one of Sun 2026-12-06, a failing click sent again about every two seconds | The policy of Sun 2026-12-06. Met | A test with other requests answered every second and Try now and Try again pressed every second |
-| A request that costs a call to Onshape | At most three tries when Onshape or the sign-in with it does not answer | The yearly allowance of calls | The policy of Sun 2026-12-06. Met | A test of each of the four answers |
+| A request that costs a call to Onshape | At most three tries that reached the server, whatever their failure; a try lost before the server, or refused for too many requests, does not count | The yearly allowance of calls | The policy of Sun 2026-12-06. Met | A test of each kind of failure, counted and not counted |
 | One attempt of a request | 15 seconds for the answer to begin (60 for adding a part), and the same for any silence while the rest arrives; an answer that keeps arriving has no limit on its length | A stalled answer being tried again, while a sliced file of up to 50 MB still downloads on a slow connection | Set here. Met | A test with a clock the test moves, the answer arriving in parts |
 | Sending a part | The whole part within 60 seconds: about 1 Mbit/s of upload speed for a part of 7.5 MB | Adding a part not hanging on a lost connection | Set here. Not met below that speed: the largest parts cannot be added, since a browser does not tell the page how much of an upload has gone | Arithmetic from the two figures; unmeasured on a real connection |
 | A progress stream treated as failed | After 20 seconds of failing to reopen, or after 45 seconds open with nothing carried | A card never looking current when the server is lost | Set here; 45 seconds is three times the fifteen at which the front server keeps a stream alive | The same |

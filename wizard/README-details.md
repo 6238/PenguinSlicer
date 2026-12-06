@@ -227,7 +227,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `RETRY_SPREAD` | 0.1 | A random spread on each wait, up to a tenth either way, so that many pages do not retry in step after a restart | The policy, rule 1 |
 | `RETRY_WINDOW_ATTEMPTS`, `RETRY_WINDOW_S` | 12, 60 | The most attempts one failing request makes in any 60 seconds, whatever wakes it | The policy, rule 8 |
 | `RETRY_LONG_WAIT_S` | 15 | While the wait before the next attempt is longer than this, the amber line offers Try now and Stop | The policy, rule 9 |
-| `ONSHAPE_TRIES` | 3 | The tries of a request that spends a call to Onshape, for the four codes of Onshape or the sign-in not answering | The policy, rule 5 |
+| `ONSHAPE_TRIES` | 3 | The tries of a request that spends a call to Onshape: every attempt the front server received, but a `front.too_many_requests` | The policy, rule 5 |
 | `ATTEMPT_TIMEOUT_S`, `UPLOAD_ATTEMPT_TIMEOUT_S` | 15, 60 | An attempt whose headers do not arrive in this time from sending, or whose body then brings no bytes for this time, counts as failed ("the time the builder sets" in the contract) | This file |
 | `STREAM_REOPEN_FAIL_S` | 20 | A progress stream failing to reopen this long counts as a failed request | The guide |
 | `STREAM_SILENT_S` | 45 | An open progress stream carrying nothing, not even a comment line, this long counts as failed | The guide; three times the front server's 15 seconds |
@@ -744,7 +744,9 @@ As built (`isRateLimitedPoll` in `wizard/src/api.js`): the request leaves the re
 answer counts as the front server's answer (a waiting request not yet woken is sent again, as for
 any answer), and the same request is made again after the `Retry-After`, or after one
 second (`RATE_LIMITED_FALLBACK_S`, *proposed*) when the header is missing or cannot be read; its
-caller's `signal` ends the wait at once. Tested in `tests/printer-following.test.js`.
+caller's `signal` ends the wait at once. The request's window of attempts is kept across these
+pauses, so however short the `Retry-After` it is asked at most 12 times in any 60 s (rule 8).
+Tested in `tests/printer-following.test.js` and `tests/retry.test.js`.
 For those shown, a refusal whose answer has a `Retry-After` carries its seconds to the caller
 (`retryAfterS`), which keeps the pairing form or Send off that long; and a caller that must know
 whether its request was sent again after a lost answer (a pairing, a send) passes `onAttempt`,
@@ -786,12 +788,16 @@ its rule numbers are cited below.
   again faster than the waits.
 - **Three tries for a request that spends a call to Onshape** (rule 5): an attempt whose own
   headers make it `spendsOnshapeCall` (`POST /api/onshape/parts`, and `GET /api/me` carrying
-  `X-PenguinSlicer-Onshape-Company`) and that is answered `onshape.unreachable`,
-  `onshape.asked_too_often`, `front.onshape_unreachable` or `front.sign_in_renewing`
-  (`ONSHAPE_NOT_ANSWERING`) counts one try; at the third (`ONSHAPE_TRIES`) the request
-  resolves to `{ok: false, status, report, triesSpent: true}` with the last answer's report,
-  and leaves the board. An attempt with no answer, or answered with another quiet code, is
-  not counted: it spends no call. Its caller writes the sentence (a pick: the Onshape
+  `X-PenguinSlicer-In: onshape` or `X-PenguinSlicer-Onshape-Company`, since the panel's
+  `/api/me` may have the front server renew the tokens) counts one try whenever the front
+  server received it: every answered failure that the page retries, whatever its code
+  (`front.unexpected` included, since the call may have been spent before it), and an
+  attempt whose time ran out after it was sent, or whose body stalled. At the third
+  (`ONSHAPE_TRIES`) the request resolves to `{ok: false, status, report, triesSpent: true}`
+  with the last report it was answered (`wizard.bad_answer`, "no answer within N s", when
+  none was), and leaves the board. Not counted: a connection that never reached the front
+  server (refused, or an answer without `X-PenguinSlicer-Version`: the gap of a deploy), and
+  `front.too_many_requests` (`SPENDS_NO_CALL`), refused before any call. Its caller writes the sentence (a pick: the Onshape
   integration's, [its details](../onshape/README-details.md#the-exchange-with-onshapes-page-and-the-picks);
   the opening's `/api/me`: the report shown as a notification, as any failure of the
   opening).
@@ -893,9 +899,15 @@ again, and leaves the panel line (`board.stop`); tested in `tests/retry.test.js`
   `onshape.unreachable` while the page's lines are answered every 2 s makes at most three
   attempts in 120 s and fails with that answer; with other requests answered every second,
   at most three in 1,200 s.
-- Each of the four codes, three times to a pick, resolves to `triesSpent` after the third
-  attempt, with no fourth; an attempt with no answer does not count; `GET /api/me` naming a
-  company is tried three times, and without one goes on.
+- Each of the four codes of Onshape or the sign-in not answering, three times to a pick,
+  resolves to `triesSpent` after the third attempt, with no fourth; so do
+  `front.unexpected`, `front.slice_unreachable`, no answer within the attempt's time and a
+  body that stalls; a dropped connection, an answer without the version and
+  `front.too_many_requests` do not count; `GET /api/me` naming a company, or from Onshape's
+  panel without one, is tried three times, and outside the panel goes on.
+- The page's polling of the printer answered `429 delivery.rate_limited` with
+  `Retry-After: 1`, or with none, keeps to 12 asks in any 60 s: the window of attempts is
+  kept across the pauses.
 - `Retry-After: 7` holds the next attempt for 7 s; a `Retry-After` given as an HTTP date
   holds it until that moment; one that cannot be read is ignored; `Retry-After: 400` gives
   no line before 20 s and the red line with Try again from 20 s.
@@ -1163,8 +1175,8 @@ run with the real front server is unit JOIN's).
 - **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
   `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt as before.
   `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again. A
-  request that spends a call to Onshape is tried at most three times for those codes and
-  `front.onshape_unreachable` ([Retrying](#retrying), rule 5).
+  request that spends a call to Onshape is tried at most three times, every attempt the front
+  server received counting ([Retrying](#retrying), rule 5).
 - **The page's lines**: `createLines` of the Onshape integration over the page's api (`once`,
   `keepalive`), every `PANEL_LINES_S` or the tag `penguinslicer-panel-lines-s`; `opened`
   (`home` `wizard`), `script_fault` (`browser_half`, every uncaught error and unhandled

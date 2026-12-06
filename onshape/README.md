@@ -42,7 +42,8 @@ only sentences of PenguinSlicer that name Onshape: a surface or several bodies i
 part; a part from Onshape's standard content cannot be added; a part too detailed to print
 here; Onshape not answering or not letting PenguinSlicer read the document; and so on, each
 with what to do. Since every try costs calls against Onshape's yearly allowance, a click is
-tried at most three times when Onshape does not answer; then its row goes and the panel says
+tried at most three times when it fails after reaching the server, whatever the failure; then
+its row goes and the panel says
 that Onshape did not answer about the part, naming it when its name is known, and to click it
 again later.
 

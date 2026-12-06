@@ -107,7 +107,8 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   `Retry-After`, `front.sign_in_renewing`) are the wizard's api's; no `onshape.*` code is sent
   again by this module. Each pick asks the api's `onSlow` with `slowAfterS: 0`, so at its
   first failed attempt it is told `{ type: 'waiting', pick }` for its row. The api tries a pick
-  at most three times for Onshape or the sign-in not answering
+  at most three times, every attempt the front server received counting, whatever its
+  answer, but `front.too_many_requests`
   ([the wizard's Retrying](../wizard/README-details.md#retrying), rule 5); an answer with
   `triesSpent` ends the pick `refused` with `NOT_ANSWERED`'s sentences, the part's name from
   the report's `where.part` when it has one ("Onshape did not answer about Shooter Hood Rib,

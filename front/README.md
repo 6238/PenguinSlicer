@@ -850,7 +850,9 @@ failure, and each waits as the one retry policy of PenguinSlicer says: about a s
 first, then each wait about 1.4 times the one before (1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16,
 23, 32, 45 seconds), never longer than a minute, each spread by up to a tenth either way so
 that many waiting together do not try at the same moment. So a failing request is tried
-fast at first, backs off, and is never tried more than twelve times in any minute. These
+fast at first, backs off, and is never tried more than twelve times in any minute. For
+following, the waits start afresh only when the slice service's stream brings news: a
+stream that opens and closes with nothing new counts as a failure, so it too backs off. These
 three are inside PenguinSlicer, so they go on at one try a minute until they succeed or
 the front server stops; none gives up by itself, since giving up would lose a user's
 slice.

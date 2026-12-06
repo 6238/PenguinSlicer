@@ -326,7 +326,43 @@ def test_waits_before_opening_again_are_the_retry_policys_to_sixty(standin, foll
     standin.report("j1", running("j1", 3))
     standin.close_streams("j1")
     clock.next_wait()
-    assert clock.waits[-1] == 1  # a stream that opened starts the waits afresh
+    assert clock.waits[-1] == 1  # a stream that brought a new report starts the waits afresh
+
+
+def test_a_stream_that_opens_and_closes_with_nothing_new_keeps_the_waits_growing(
+        standin, follower, clock):
+    # Opening is not enough to start the waits afresh: a stream that answers 200 and ends with
+    # no report past the last one passed on is a failure like any other, so the slice service
+    # is asked at most 12 times in any 60 s however often that happens.
+    start(standin, follower)
+    events = lambda: len(requests_of(standin, "GET", "/slices/j1/events"))  # noqa: E731
+    opened_at = [0.0]
+    for n in range(30):
+        standin.changes.wait_for(lambda: events() == n + 1 and standin.open_streams("j1") == 1,
+                                 f"stream {n + 1} open")
+        standin.close_streams("j1")
+        wait = clock.next_wait()
+        clock.advance(wait)
+        opened_at.append(opened_at[-1] + wait)
+    policy = Waits()
+    assert clock.waits[:30] == [policy.take() for _ in range(30)]
+    most = max(sum(1 for t in opened_at if s <= t < s + 60) for s in opened_at)
+    assert most <= 12, f"{most} streams opened in 60 s"
+
+
+def test_a_done_report_whose_storing_faults_keeps_the_waits_growing(standin, follower, clock,
+                                                                    monkeypatch):
+    start(standin, follower)
+
+    def faulty(followed, report):
+        raise RuntimeError("a fault while storing, by the test")
+
+    monkeypatch.setattr(follower, "_store", faulty)
+    standin.report("j1", done("j1", 2))
+    for _ in range(6):
+        clock.advance(clock.next_wait())
+    policy = Waits()
+    assert clock.waits[:6] == [policy.take() for _ in range(6)]
 
 
 def test_the_file_cut_mid_fetch_leaves_no_record_and_is_fetched_again(standin, follower,

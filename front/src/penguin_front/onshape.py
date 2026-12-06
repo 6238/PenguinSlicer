@@ -24,7 +24,7 @@ import base64
 import json
 import re
 import threading
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
 import httpx
 
@@ -162,15 +162,30 @@ class Answer:
 _ADDRESS_QUERY = re.compile(r"""(https?:(?:\\?/){2}[^\s"'<>?#\\]*)\?[^\s"'<>#\\]*""")
 
 
+#: A secret-bearing field written as `name=value` (a form, or a query with no address before
+#: it): the value is what may be a code, a token or the client's secret.
+_SECRET_FIELD = re.compile(
+    r"(?<![A-Za-z0-9_])(code|token|access_token|refresh_token|client_secret)=[^\s&\"'<>]*")
+#: The shortest value taken for a secret: every token and secret Onshape gives is far longer,
+#: so a shorter one (a test's) never hides ordinary words.
+SECRET_MIN_CHARS = 8
+_MARKS = (("access", "[access token]"), ("refresh", "[renewal token]"),
+          ("secret", "[client secret]"))
+
+
 def hidden(text, tokens):
-    """`text` with the access token and renewal token of `tokens` replaced by
-    `[access token]` and `[renewal token]`, and the query of every address by `[query]`:
-    what an `onshape_answer` line may hold of a body Onshape wrote."""
-    for field, mark in (("access", "[access token]"), ("refresh", "[renewal token]")):
+    """`text` with the access token, renewal token and client's secret of `tokens` replaced
+    by `[access token]`, `[renewal token]` and `[client secret]`, as written and
+    percent-encoded; the value of every `code=`, `token=`, `access_token=`, `refresh_token=`
+    and `client_secret=` by `[hidden]`; and the query of every address by `[query]`: what an
+    `onshape_answer` line or a renewal's reason may hold of a body Onshape wrote."""
+    for field, mark in _MARKS:
         value = (tokens or {}).get(field)
-        if isinstance(value, str) and value:
-            text = text.replace(value, mark)
-    return _ADDRESS_QUERY.sub(r"\1?[query]", text)
+        if isinstance(value, str) and len(value) >= SECRET_MIN_CHARS:
+            for form in {value, quote(value, safe=""), quote_plus(value, safe="")}:
+                text = text.replace(form, mark)
+    text = _ADDRESS_QUERY.sub(r"\1?[query]", text)
+    return _SECRET_FIELD.sub(r"\1=[hidden]", text)
 
 
 class _TooSlow(httpx.TimeoutException):
@@ -278,13 +293,14 @@ class Onshape:
                 "expires_in": expires if isinstance(expires, int) and
                 not isinstance(expires, bool) else 3600}
 
-    def renew(self, refresh):
+    def renew(self, refresh, access=None):
         """New tokens for the renewal token `refresh` (`grant_type=refresh_token`, phase 4):
         {"access", "refresh", "expires_in"}, as `exchange` gives. The request is PenguinCAM's
         `refresh_access_token`, seen working in production, in every respect: a `POST` to
         the token address, the client's id and secret in HTTP Basic, the form
         `application/x-www-form-urlencoded` of `grant_type` and `refresh_token` only. A
-        refusal carries Onshape's reason (`reason_of`). Writes one `onshape_token` line with
+        refusal carries Onshape's reason (`reason_of`), with the renewal token, the cookie's
+        access token `access` and the client's secret hidden. Writes one `onshape_token` line with
         `grant` `refresh_token`; not a call of the yearly allowance (BELIEVED: Onshape's
         limits page counts calls to its interface)."""
         basic = base64.b64encode(f"{self._client_id}:{self._client_secret}".encode()).decode()
@@ -302,7 +318,8 @@ class Onshape:
                         ms=self._ms_since(started), grant="refresh_token")
         if not 200 <= answer.status_code < 300:
             raise OnshapeRefused("the renewal", answer.status_code,
-                                 reason_of(body, {"refresh": refresh}))
+                                 reason_of(body, {"refresh": refresh, "access": access,
+                                                  "secret": self._client_secret}))
         if not isinstance(body, dict) or not _text(body.get("access_token")):
             raise OnshapeRefused("the renewal gave no access token", answer.status_code)
         expires = body.get("expires_in")

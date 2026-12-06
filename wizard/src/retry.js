@@ -24,19 +24,22 @@ export function isQuietRetry(report, path) {
   return QUIET_CODES.has(report.code);
 }
 
-// The codes of Onshape, or of the sign-in with Onshape, not answering: a request that spends a
-// call to Onshape is tried at most ONSHAPE_TRIES times for these, then fails.
-export const ONSHAPE_NOT_ANSWERING = new Set([
-  'onshape.unreachable', 'onshape.asked_too_often', 'front.onshape_unreachable', 'front.sign_in_renewing',
-]);
+// A request that spends a call to Onshape is tried at most ONSHAPE_TRIES times: every attempt the
+// front server received counts (an answered failure of any code, or no answer within the attempt's
+// time after it was sent), since the call may have been spent before it failed; but for these
+// codes, which the front server answers before any call.
+export const SPENDS_NO_CALL = new Set(['front.too_many_requests']);
 
 // Whether one attempt of the request can spend a call to Onshape: a pick (POST /api/onshape/parts),
-// and GET /api/me naming a company (X-PenguinSlicer-Onshape-Company), which the front server reads
-// from Onshape when the user's groups lack it. `headers` are the attempt's own.
+// GET /api/me from Onshape's panel (X-PenguinSlicer-In: onshape), for which the front server may
+// renew the tokens at Onshape's token address, and GET /api/me naming a company
+// (X-PenguinSlicer-Onshape-Company), which the front server reads from Onshape when the user's
+// groups lack it. `headers` are the attempt's own.
 export function spendsOnshapeCall(method, path, headers) {
   const route = path.split('?')[0];
   if (method === 'POST' && route === '/api/onshape/parts') return true;
-  return method === 'GET' && route === '/api/me' && Boolean(headers && headers['X-PenguinSlicer-Onshape-Company']);
+  return method === 'GET' && route === '/api/me'
+    && Boolean(headers && (headers['X-PenguinSlicer-Onshape-Company'] || headers['X-PenguinSlicer-In'] === 'onshape'));
 }
 
 // The first wait: RETRY_FIRST_WAIT_S, unless the page's tag `penguinslicer-retry-first-wait-s`

@@ -1140,9 +1140,14 @@ client's id and secret in HTTP Basic, `Content-Type: application/x-www-form-urle
 (`onshape.FORM_TYPE`, written out as PenguinCAM writes it) and the form `grant_type`
 `refresh_token` with `refresh_token`, nothing else; the code exchange has the same form with
 `grant_type`, `code` and `redirect_uri`. Onshape's reason for a refusal
-(`onshape.reason_of`: the body's `error` and `error_description`, joined by `: `, the
-renewal token and every address's query hidden as in `onshape_answer`, cut to
-`REASON_CHARS`, 200) is the line's `reason`, `null` when the body gives neither (Onshape
+(`onshape.reason_of`: the body's `error` and `error_description`, joined by `: `, with
+`onshape.hidden` writing the renewal token `[renewal token]`, the cookie's access token
+`[access token]` and the client's secret `[client secret]`, each as written and
+percent-encoded (a value under `SECRET_MIN_CHARS`, 8, is never taken for one), the value
+after every `code=`, `token=`, `access_token=`, `refresh_token=` and `client_secret=`
+`[hidden]`, and every address's query `[query]`, as in `onshape_answer`; cut to
+`REASON_CHARS`, 200; tests `test_a_renewals_reason_hides_every_secret_it_echoes` and
+`test_a_refused_renewal_hides_the_access_token_and_the_clients_secret`) is the line's `reason`, `null` when the body gives neither (Onshape
 refused one renewal with `400` on Sun 2026-12-06, cause not known).
 
 ### A pick into a part
@@ -1796,8 +1801,11 @@ holds, so three tabs watching one slice job cost the slice service one connectio
   drops a report whose `sequence` it has already passed (the slice service as built
   repeats its latest report every fifteen seconds on a quiet stream until phase 3).
 - **A stream that closes** before a final report is reopened, with
-  [the retry policy's waits](#retrying) (on the fake clock in tests; a stream that opened
-  starts the waits afresh). A slice service
+  [the retry policy's waits](#retrying) (on the fake clock in tests). Only a stream that
+  passes on a report past the last one passed on starts the waits afresh: one that opens and
+  ends with nothing new, or fails after opening, waits longer each time, so the slice service
+  is asked at most 12 times in any 60 seconds (`test_a_stream_that_opens_and_closes_with_nothing_new_keeps_the_waits_growing`,
+  `test_a_done_report_whose_storing_faults_keeps_the_waits_growing`). A slice service
   that answers the slice job unknown (the slice container restarted, or the record expired)
   ends the following; the pages' streams are closed, and each page then learns
   `front.slice_unknown` and decides from the time it kept

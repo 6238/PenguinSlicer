@@ -255,7 +255,8 @@ def bom_row(body, instance_id):
     named = next((h.get("id") for h in headers if isinstance(h, dict)
                   and h.get("propertyName") == BOM_NAME_PROPERTY), None)
     values = row.get("headerIdToValue") if isinstance(row.get("headerIdToValue"), dict) else {}
-    name = values.get(named) if named is not None else None
+    # a header id that is not text names nothing: the row is then unnamed
+    name = values.get(named) if isinstance(named, str) else None
     if not isinstance(name, str) or not name.strip():
         name = part_id
     configuration = source.get("configuration")

@@ -132,7 +132,7 @@ class Renewals:
                                  "Onshape refused this renewal token before; the sign-in is "
                                  "over")
             try:
-                fresh = onshape.renew(refresh)
+                fresh = onshape.renew(refresh, access=(identity.tokens or {}).get("access"))
             except OnshapeUnreachable as exc:
                 written("unreachable", detail=str(exc))
                 raise RenewalUnreachable(str(exc)) from None

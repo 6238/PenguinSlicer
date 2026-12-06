@@ -748,11 +748,29 @@ test('a failing pick, with other requests answered every second, makes at most t
   assert.ok(mostInAMinute(at) <= 12);
 });
 
+for (const retryAfter of [1, undefined]) {
+  test(`the paused printer poll answered delivery.rate_limited with Retry-After ${retryAfter} keeps to 12 asks in any 60 s`, async () => {
+    const { clock, server, api } = setUp();
+    recordMoments(server, clock);
+    server.script('GET', '/api/printer', ...Array.from({ length: 400 }, () => steps.report(errorReport('delivery.rate_limited'), { status: 429, retryAfter })));
+    api.get('/api/printer');
+    await clock.advance(300 * S);
+    const at = moments(server, clock, 'GET', '/api/printer');
+    assert.ok(at.length >= 12, `${at.length} asks`);
+    assert.ok(mostInAMinute(at) <= 12, `${mostInAMinute(at)} in a minute`);
+    assert.deepEqual(api.board.state(), { kind: 'none' });
+  });
+}
+
 // ---- Rule 5: a request that spends a call to Onshape is tried at most three times
 
-test('which requests spend a call to Onshape: a pick, and /api/me naming a company', () => {
+test('which requests spend a call to Onshape: a pick, and /api/me from the panel or naming a company', () => {
   assert.equal(spendsOnshapeCall('POST', '/api/onshape/parts', {}), true);
   assert.equal(spendsOnshapeCall('GET', '/api/me', { 'X-PenguinSlicer-Onshape-Company': 'c1' }), true);
+  // the panel's /api/me may have the front server renew the tokens at Onshape's token address
+  assert.equal(spendsOnshapeCall('GET', '/api/me', { 'X-PenguinSlicer-In': 'onshape' }), true);
+  assert.equal(spendsOnshapeCall('GET', '/api/me?x=1', { 'X-PenguinSlicer-In': 'onshape' }), true);
+  assert.equal(spendsOnshapeCall('GET', '/api/configuration', { 'X-PenguinSlicer-In': 'onshape' }), false);
   assert.equal(spendsOnshapeCall('GET', '/api/me', {}), false);
   assert.equal(spendsOnshapeCall('GET', '/api/configuration', { 'X-PenguinSlicer-Onshape-Company': 'c1' }), false);
   assert.equal(spendsOnshapeCall('POST', '/api/onshape/lines', {}), false);
@@ -796,6 +814,52 @@ test('/api/me naming a company is tried three times for Onshape not answering; w
   await plain.clock.advance(120 * S);
   assert.equal((await unnamed).ok, true);
   assert.equal(plain.server.made('GET', '/api/me').length, 11);
+});
+
+// Every answered failure of a request that spends a call counts toward its three tries, since
+// the front server may have spent the call before failing; and so does an attempt that timed out
+// after it was sent. Only a connection that never reached the front server (the gap of a deploy)
+// and front.too_many_requests (the front server's own limit, refused before any call) do not.
+for (const [label, step] of [
+  ['front.unexpected', () => steps.report(errorReport('front.unexpected'), { status: 500 })],
+  ['front.slice_unreachable', () => steps.report(errorReport('front.slice_unreachable'), { status: 503 })],
+  ['no answer within its time', () => steps.hold()],
+  ['a body that stalls', () => steps.stallBody(200)],
+]) {
+  test(`a pick met by ${label} is sent three times, then fails as tries spent`, async () => {
+    const { clock, server, api } = setUp();
+    recordMoments(server, clock);
+    server.script('POST', '/api/onshape/parts', ...Array.from({ length: 30 }, step));
+    const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes', timeoutS: 90 });
+    await clock.advance(1200 * S);
+    const result = await answer;
+    assert.equal(result.triesSpent, true);
+    assert.equal(result.ok, false);
+    assert.equal(typeof result.report.code, 'string');
+    assert.equal(server.made('POST', '/api/onshape/parts').length, 3);
+    assert.deepEqual(api.board.state(), { kind: 'none' });
+  });
+}
+
+test('a pick\'s attempts refused front.too_many_requests or answered by no front server do not count', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts',
+    steps.report(errorReport('front.too_many_requests'), { status: 429 }), steps.noVersion(),
+    steps.report(errorReport('front.too_many_requests'), { status: 429 }), steps.noVersion(), steps.drop(),
+    steps.report(errorReport('front.unexpected'), { status: 500 }), steps.report(errorReport('front.unexpected'), { status: 500 }));
+  const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(120 * S);
+  assert.equal((await answer).ok, true);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 8);
+});
+
+test('the panel\'s /api/me without a company, answered front.onshape_unreachable, is sent three times', async () => {
+  const { clock, server, api } = setUp({ extraHeaders: () => ({ 'X-PenguinSlicer-In': 'onshape', 'X-PenguinSlicer-Page-Id': 'p1' }) });
+  server.script('GET', '/api/me', ...Array.from({ length: 30 }, () => steps.report(errorReport('front.onshape_unreachable'))));
+  const me = api.get('/api/me');
+  await clock.advance(300 * S);
+  assert.equal((await me).triesSpent, true);
+  assert.equal(server.made('GET', '/api/me').length, 3);
 });
 
 // A request its caller no longer wants (a part removed, or Remove all parts, while its upload is

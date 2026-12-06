@@ -613,8 +613,9 @@ A crash gets the treatment above. A deploy is planned, so it can do better.
   the gap is ridden out by retrying. It retries quietly at first, so a user sees nothing
   if the gap is under 20 seconds. After 20 seconds of failed retries it shows a message
   that the server is being slow and the browser is retrying, with a countdown to the next
-  attempt and a "Retry now" link, on the panel's line, the waits between attempts
-  growing. It keeps retrying for up to 300 seconds in
+  attempt on the panel's line, the waits between attempts growing by 1.414 from about a
+  second to a minute; while the wait is longer than 15 seconds the line offers "Try now",
+  which makes the attempt at once, and "Stop", which ends the retries. It keeps retrying for up to 300 seconds in
   all, then stops, says the server could not be reached and offers to try again. Nothing
   of the user's work is dropped
   ([the wizard's guide](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)).
