@@ -14,6 +14,7 @@ import pytest
 
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector.printer_messages import (ACCESS_CODE_MARK, MAX_ENTRY_BYTES,
@@ -455,9 +456,9 @@ def test_a_request_that_fails_after_the_entries_were_read_loses_none_and_sends_n
 
     rig.relay.telemetry_answers = [fails]
     rig.send()
-    rig.clock.advance(tm.BACKOFF_CAP)
+    rig.clock.advance(retrying.CEILING_S)
     rig.send()
-    rig.clock.advance(tm.BACKOFF_CAP)
+    rig.clock.advance(retrying.CEILING_S)
     rig.send()
     first, second = rig.bodies()[:2]
     assert [e['seq'] for e in first['printer_messages']] == [1, 2, 3]
@@ -488,7 +489,7 @@ def test_a_lost_answer_sends_the_same_seq_again(rig):
     rig.relay.telemetry_answers = [RelayUnreachable('the answer was lost')]
     rig.send()
     rig.relay.taken += rig.bodies()[0]['printer_messages']      # the relay had taken it
-    rig.clock.advance(tm.BACKOFF_CAP)
+    rig.clock.advance(retrying.CEILING_S)
     rig.send()
     first, second = rig.bodies()
     assert first['printer_messages'] == second['printer_messages']
@@ -574,7 +575,7 @@ def test_a_long_silence_of_the_server_drops_the_oldest_printer_messages_first_an
         rig.clock.advance(1)
         rig.telemetry.send_due()
     rig.relay.telemetry_answers = []
-    rig.clock.advance(tm.BACKOFF_CAP)
+    rig.clock.advance(retrying.CEILING_S)
     while rig.send():
         pass
     seqs = [e['seq'] for e in rig.relay.taken]

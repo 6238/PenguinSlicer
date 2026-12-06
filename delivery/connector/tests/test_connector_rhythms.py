@@ -492,9 +492,11 @@ def test_a_held_sync_that_fails_backs_off_like_any_sync(tmp_path, relay, runner)
     runner.answer()
     assert loop.last_error_kind == 'network'
     count = len(relay.syncs)
-    ticks(loop, clock, 4)
+    clock.advance(0.89)
+    loop.tick()
     assert len(relay.syncs) == count and runner.pending == []
-    ticks(loop, clock, 1)                         # the backoff's 5 s (rand 0: no jitter)
+    clock.advance(0.01)                           # the first wait, 1 s, a tenth off at rand 0
+    loop.tick()
     assert len(runner.pending) == 1
 
 

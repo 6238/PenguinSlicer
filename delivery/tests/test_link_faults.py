@@ -358,7 +358,9 @@ def test_cancel_while_the_connector_is_unreachable_takes_effect_when_it_returns(
     if waiting_in == 'waiting_for_printer':
         shop.printer.off = True
     elif waiting_in == 'downloading':
-        shop.link.inject('download', 'timeout', 'timeout')
+        # Five, so the fetch is still waiting at 8 s: the waits after them are 1, 1.41, 2,
+        # 2.83 and 4 s.
+        shop.link.inject('download', *['timeout'] * 5)
     else:
         shop.link.inject('start', 'timeout', 'timeout', 'timeout')
     job_id = shop.send()
