@@ -62,7 +62,7 @@ PENGUIN_SLICE_STOP_S = "20"
 order = 2
 dockerfile = "front/Dockerfile"
 folders = ["front/", "delivery/relay/", "delivery/connector/", "wizard/build.py", "wizard/src/",
-           "wizard/vendor/"]
+           "wizard/vendor/", "onshape/src/"]
 public = true
 health_path = "/health"
 health_timeout_s = 300
