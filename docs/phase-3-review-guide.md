@@ -3,6 +3,12 @@
 Written Sat 2026-12-05, evening, Pacific time, against `phase-3/hosting` after the final
 review's fixes. It gives no time estimates.
 
+**The owner declared phase 3 done on Sat 2026-12-05, later that night.** Of
+[section 2](#2-what-waits-for-the-owner), items 1 to 3 are done (the reduced form is ended)
+and item 4 is done for the owner's own account; a second person's sign-in and a real print
+through the hosted pairing are planned for Sun 2026-12-06. Items 5 to 8 stand as written.
+[The plan](plans/penguin-slicer-plan.md#where-things-stand) says where things stand now.
+
 **What phase 3 is.** PenguinSlicer hosted: the wizard, the front server and the slice service
 on Railway, behind Cloudflare, at `https://penguinslicer.popcornpenguins.com/` (the hosted
 address), with Onshape sign-in and the two buckets at Cloudflare R2. Its "Done when", in
