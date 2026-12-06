@@ -77,6 +77,16 @@ def test_after_ten_minutes_the_lists_and_units_are_asked_again_and_the_kind_is_k
     assert steps(onshape) == ["parts", "units", "export", "download"]
 
 
+def test_at_most_256_answers_of_a_kind_are_kept_the_oldest_dropped(clock):
+    from penguin_front.picks import KEPT_ENTRIES, Memory
+
+    memory = Memory(clock)
+    for n in range(KEPT_ENTRIES + 1):
+        memory.put("parts", n, [n])
+    assert memory.get("parts", 0) is None and memory.get("parts", 1) == [1]
+    assert memory.get("parts", KEPT_ENTRIES) == [KEPT_ENTRIES]
+
+
 def test_what_one_user_asked_is_not_given_to_another(app, client, onshape):
     post_pick(client)
     onshape.user = {**onshape.user, "id": "5f1e0c2a9b3d4e6f7a8b9c0e", "name": "Sam"}

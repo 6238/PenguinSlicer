@@ -321,7 +321,7 @@ class Pick:
     def ask(self, step, target, *, timeout_s, **kwargs):
         """A call within the pick's 60 seconds."""
         left = self.deadline - self.ctx["clock"].now()
-        if left <= 0:
+        if left <= 0:  # pragma: no cover - the check after each call meets it first
             self.too_long(f"before the {step} call")
         try:
             answer = self.calls.ask(target, step=step, timeout_s=min(left, timeout_s),
@@ -390,6 +390,23 @@ class Pick:
         self.ctx["onshape_memory"].put(table, key, body)
         return body, False
 
+    def _found_in(self, table, key, path, query, read):
+        """(the answer, what `read` found in it): a kept answer in which `read` finds nothing
+        is asked for again, once. An answer of a shape `read` cannot use is
+        `onshape.pick_unreadable`."""
+        body, kept = self._kept_or_asked(table, key, table, path, query)
+        try:
+            found = read(body)
+            if found is None and kept:
+                self.ctx["onshape_memory"].put(table, key, None)
+                body, kept = self._kept_or_asked(table, key, table, path, query)
+                found = read(body)
+        except Unusable as exc:
+            self.refuse("onshape.pick_unreadable", str(exc))
+        if kept:
+            self.kept.append(table)
+        return body, found
+
     def _configured(self, query, configuration):
         return {**query, **({"configuration": configuration} if configuration else {})}
 
@@ -397,18 +414,8 @@ class Pick:
         key = self._key(self.element_id, self.configuration)
         path = f"/parts/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
         query = self._configured({}, self.configuration)
-        for attempt in (0, 1):
-            body, kept = self._kept_or_asked("parts", key, "parts", path, query)
-            try:
-                part = pick_reading.part_in_studio(body, part_id)
-            except Unusable as exc:
-                self.refuse("onshape.pick_unreadable", str(exc))
-            if part is not None or not kept:
-                break
-            # A part not in a kept list: the list is asked for again, once.
-            self.ctx["onshape_memory"].put("parts", key, None)
-        if kept:
-            self.kept.append("parts")
+        _body, part = self._found_in("parts", key, path, query,
+                                     lambda body: pick_reading.part_in_studio(body, part_id))
         if part is None:
             self.refuse("onshape.pick_unreadable",
                         f"part {part_id} is not in the Part Studio's list of parts. A fault "
@@ -426,17 +433,8 @@ class Pick:
         key = self._key(self.element_id, self.configuration)
         api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
         query = self._configured({}, self.configuration)
-        for attempt in (0, 1):
-            definition, kept = self._kept_or_asked("definition", key, "definition", api, query)
-            try:
-                instance = pick_reading.walk(definition, path)
-            except Unusable as exc:
-                self.refuse("onshape.pick_unreadable", str(exc))
-            if instance is not None or not kept:
-                break
-            self.ctx["onshape_memory"].put("definition", key, None)
-        if kept:
-            self.kept.append("definition")
+        definition, instance = self._found_in("definition", key, api, query,
+                                              lambda body: pick_reading.walk(body, path))
         shown_path = "/".join(path)
         if instance is None or not isinstance(instance.get("partId"), str):
             self.refuse("onshape.pick_unreadable",

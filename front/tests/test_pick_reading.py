@@ -76,6 +76,7 @@ def test_an_occurrence_path_is_walked_through_a_sub_assembly():
     assert reading.walk(DEFINITION, ["MRibInstance000000001", "MGussetInstance0000002"]) \
         is None
     assert reading.walk(DEFINITION, ["MSubAssembly1Instance00", "Nope"]) is None
+    assert reading.walk(DEFINITION, []) is None
 
 
 def test_a_sub_assembly_of_another_configuration_is_not_the_instances():

@@ -96,6 +96,7 @@ def test_without_a_sign_in_the_other_kinds_are_counted_and_dropped(client, log):
     ("home", "elsewhere", None), ("home", "connect", "connect"),
     ("width_px", "412", None), ("width_px", True, None), ("framed", 1, None),
     ("ancestor_origin", None, None), ("ancestor_origin", "a" * 150, "a" * 100),
+    ("ancestor_origin", 7, None), ("context_fields", "document_id", None),
     ("target_origin", "b" * 150, "b" * 100), ("storage_access", None, None),
     ("context_fields", ["document_id", "secret", 3] + ["element_id"] * 20,
      ["document_id"] + ["element_id"] * 11),

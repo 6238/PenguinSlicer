@@ -28,6 +28,16 @@ def test_the_rule_for_an_onshape_host(origin, passes):
     assert is_onshape_origin(origin) is passes
 
 
+@pytest.mark.parametrize("address, origin", [
+    ("https://cad.onshape.com/documents/x?y=1", "https://cad.onshape.com"),
+    ("http://u:p@127.0.0.1:8701/x", "http://127.0.0.1:8701"), ("ftp://h/x", None),
+    ("https://h:port/x", None), ("/relative", None), (None, None)])
+def test_the_origin_of_an_address(address, origin):
+    from penguin_front.panel_rules import origin_of
+
+    assert origin_of(address) == origin
+
+
 def test_the_extra_origin_passes_the_rule_exactly(tmp_path):
     assert is_onshape_origin(EXTRA, EXTRA)
     assert not is_onshape_origin(EXTRA + "1", EXTRA)

@@ -63,6 +63,59 @@ def test_an_element_or_answer_the_reader_cannot_use_is_unreadable(client, onshap
     assert_example(post_pick(client, body), "unreadable", 422)
 
 
+def test_a_list_of_elements_that_is_no_list_is_unreadable(client, onshape):
+    onshape.plan("kind", 200, {"items": []})
+    assert_example(post_pick(client), "unreadable", 422)
+
+
+def assembly(path):
+    body = pick_body("pick-request-assembly.json")
+    body["pick"]["occurrencePath"] = path
+    return body
+
+
+def test_a_part_the_definition_says_is_no_solid_is_not_a_solid(client, onshape):
+    onshape.definition = {**onshape.definition, "parts": [
+        {**part, "bodyType": "sheet"} for part in onshape.definition["parts"]]}
+    report = post_pick(client, assembly(["MRibInstance000000001"])).get_json()
+    assert report["code"] == "onshape.not_a_solid"
+    assert report["message"] == "Shooter Hood Rib is not a solid part, so it was not added."
+
+
+def test_an_instance_naming_a_document_of_another_form_is_unreadable(client, onshape):
+    root = onshape.definition["rootAssembly"]
+    onshape.definition = {**onshape.definition, "rootAssembly": {**root, "instances": [
+        {**root["instances"][0], "documentId": "../../x"}] + root["instances"][1:]}}
+    report = post_pick(client, assembly(["MRibInstance000000001"])).get_json()
+    assert report["code"] == "onshape.pick_unreadable" and "another form" in report["detail"]
+
+
+def test_an_unexpected_failure_still_writes_the_picks_line(client, log, monkeypatch):
+    from penguin_front import pick_reading
+
+    def broken(_pick):
+        raise RuntimeError("a fault planted by the test")
+
+    monkeypatch.setattr(pick_reading, "read_pick", broken)
+    answer = post_pick(client)
+    assert (answer.status_code, answer.get_json()["code"]) == (500, "front.unexpected")
+    assert log.events("pick")[0]["outcome"] == "front.unexpected"
+
+
+def test_a_second_unauthorised_call_in_one_pick_is_not_signed_in(client, onshape, log):
+    onshape.plan("kind", 401, {"message": "Unauthorized"})
+    onshape.plan("export", 401, {"message": "Unauthorized"})
+    answer = post_pick(client)
+    assert (answer.status_code, answer.get_json()["code"]) == (401, "front.not_signed_in")
+    assert [line["outcome"] for line in log.events("onshape_renewal")] == ["renewed"]
+
+
+def test_a_context_without_server_is_usable(client):
+    body = pick_body()
+    del body["context"]["server"]
+    assert post_pick(client, body).status_code == 200
+
+
 def test_an_answer_that_is_not_json_is_unreadable(client, onshape):
     onshape.plan("parts", 200, b"<html>")
     assert_example(post_pick(client), "unreadable", 422)

@@ -139,14 +139,12 @@ def signed_in():
     panel_user = request.headers.get(USER_HEADER)
     if request.path.startswith("/api/") and request.path != LINES_PATH \
             and is_onshape_id(panel_user) and panel_user.lower() != identity.user_id.lower():
-        if not g.get("penguin_user_mismatch"):
-            g.penguin_user_mismatch = True
-            page_id = request_page_id(request.headers)
-            context()["log"].write("panel_user_mismatch",
-                                   **({"page_id": page_id} if page_id else {}),
-                                   user_key=identity.user_id, panel_user=shape(panel_user),
-                                   user=shape(identity.user_id), method=request.method,
-                                   path=target_path())
+        page_id = request_page_id(request.headers)
+        context()["log"].write("panel_user_mismatch",
+                               **({"page_id": page_id} if page_id else {}),
+                               user_key=identity.user_id, panel_user=shape(panel_user),
+                               user=shape(identity.user_id), method=request.method,
+                               path=target_path())
         raise FrontError("front.not_signed_in",
                          f"{request.method} {request.path}: Onshape names another user than "
                          "the cookie's")

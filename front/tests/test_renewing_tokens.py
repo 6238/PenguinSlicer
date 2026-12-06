@@ -167,6 +167,32 @@ def test_an_answer_moving_the_cookie_on_with_no_newer_pair_says_nothing(app, cli
     assert log.events("cookie_tokens_newer") == []
 
 
+def test_each_memory_holds_its_figure_of_entries_the_oldest_dropped(clock, monkeypatch):
+    from penguin_front import token_renewal
+
+    monkeypatch.setattr(token_renewal, "MEMORY_ENTRIES", 2)
+    memory = token_renewal._Memory(60)
+    for key in "abc":
+        memory.put(key, key, clock.now())
+    assert [memory.get(key, clock.now()) for key in "abc"] == [None, "b", "c"]
+
+
+def test_the_development_identity_has_no_newer_pair(clock):
+    identity = Identity("dev-user", "D", (("g", "G"),), None, 0)
+    assert Renewals(clock).newer_than(identity) is None
+
+
+def test_a_cookie_whose_pair_expires_later_than_the_newest_held_keeps_its_own(clock):
+    renewals = Renewals(clock)
+    renewals._newest.put("u", {"access": "a", "refresh": "r1", "expires_at": 100}, clock.now())
+    later = Identity("u", "U", (("g", "G"),), {"access": "b", "refresh": "r2",
+                                              "expires_at": 200}, 0)
+    assert renewals.newer_than(later) is None
+    earlier = Identity("u", "U", (("g", "G"),), {"access": "c", "refresh": "r0",
+                                                "expires_at": 50}, 0)
+    assert renewals.newer_than(earlier)["refresh"] == "r1"
+
+
 def test_a_cookie_without_a_renewal_token_is_not_signed_in(clock):
     log = Lines()
     identity = Identity("u", "U", (("g", "G"),), {"access": "a", "refresh": None,

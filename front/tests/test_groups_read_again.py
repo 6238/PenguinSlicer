@@ -66,6 +66,14 @@ def test_a_company_onshape_does_not_list_leaves_the_fresh_list(client, log, onsh
     assert log.events("groups_read_again")[0]["found"] is False
 
 
+def test_a_user_onshape_now_lists_in_no_company_is_a_group_of_one(client, log, onshape):
+    onshape.companies = []
+    groups = me(client).get_json()["groups"]
+    assert groups == [{"id": onshape.user["id"], "name": onshape.user["name"]}]
+    line = log.events("groups_read_again")[0]
+    assert (line["found"], line["groups"], line["kept"]) == (False, 0, 1)
+
+
 def test_the_company_is_kept_straight_after_the_first_group_through_the_cut(client, log,
                                                                          onshape):
     many = [{"id": f"{n:024x}", "name": "G" * 70 + str(n)} for n in range(1, 60)]

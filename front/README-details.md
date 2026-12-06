@@ -82,6 +82,14 @@ app's settings under `PENGUIN_ONSHAPE_` names ([Secrets and settings](#secrets-a
 the report of the joints, the deploy check that reads it and no bucket, and the check of the
 owner's credential ([Running hosted](#running-hosted)), and the log read with keys derived
 from the agents' Cloudflare token ([The log](#the-log)).
+Of [Phase 4](#phase-4-inside-onshape), every item is built, against the fake Onshape's
+interface only and not yet joined with the Onshape integration's browser half: the whole of
+[Inside Onshape's panel](#inside-onshapes-panel-phase-4) (the page id and the Connect page,
+the small window, framing and the settings of one machine, renewing Onshape's tokens, a pick
+into a part, the page's lines, reading a page's story and the fake Onshape's interface),
+the groups read again and a different person under
+[Groups and the current group](#groups-and-the-current-group), and the phase 4 rows of
+[Calls to Onshape](#calls-to-onshape).
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -126,6 +134,7 @@ printer.
 - [Signing out](#signing-out)
 - [Groups and the current group](#groups-and-the-current-group)
 - [Calls to Onshape](#calls-to-onshape)
+- [Inside Onshape's panel (phase 4)](#inside-onshapes-panel-phase-4)
 - [Requests from other sites](#requests-from-other-sites)
 - [The development identity](#the-development-identity)
 - [The user key](#the-user-key)
@@ -362,8 +371,8 @@ followed by `-0000000`. A hosted release's image holds the built folder.
   is tested ([the wizard's guide](../wizard/README.md#browsers-other-than-chrome)).
 - **The content security policy.** Every page answer carries the contract's whole
   `Content-Security-Policy` ([The wizard's built files](../contracts/wizard-front-server.md#the-wizards-built-files)),
-  whose `frame-ancestors` is `'self'` on one machine and `https://cad.onshape.com` from
-  phase 3.
+  whose `frame-ancestors` is `'self'` on one machine and, hosted, from phase 4
+  `https://onshape.com https://*.onshape.com` (every `https` host under `onshape.com`).
 - **Starting without the page files.** A folder without `index.html`, or an `index.html`
   without the placeholder, stops the start with a log line naming the folder.
 
@@ -377,16 +386,20 @@ a sign-in answers `302` to `/signin?return=` followed by the path and query as s
 percent-encoded whole. An asset answers with its kind from a fixed table (`.js` and `.mjs`
 `text/javascript`, `.css`, `.woff2`, `.woff`, `.svg`, `.png`, `.json`, `.wasm`, `.map`), and
 otherwise the machine's, and `X-Content-Type-Options: nosniff`. The policy's
-`frame-ancestors` is Onshape's address whenever `PENGUIN_BASE_URL` is `https`, and `'self'`
-otherwise (`CSP_HOSTED`, `CSP_ONE_MACHINE`, `pages.policy`), on the plain pages too. The Safari
+`frame-ancestors` is Onshape's hosts whenever `PENGUIN_BASE_URL` is `https`, and `'self'`
+otherwise, the fake Onshape's origin after either when `PENGUIN_ONSHAPE_EXTRA_ORIGIN` is
+given (one machine only) (`CSP_HOSTED`, `CSP_ONE_MACHINE`, `pages.policy`,
+`panel_rules.frame_ancestors`), on the plain pages too. From phase 4 `GET /` with
+`in=onshape` is `panel.panel_page`'s, and `load_pages` also reads the folder `open/`
+([Inside Onshape's panel](#inside-onshapes-panel-phase-4)). The Safari
 page (phase 3, `plain_pages.needs_chrome`) is decided before the sign-in, on the proposed
 rule (`plain_pages.is_safari`), and says "PenguinSlicer needs Chrome." and that it does not
 work in Safari, Edge working too.
 
 ### Tests
 
-Built: `tests/test_pages.py`, the Safari page among them (phase 3), except the Connect page
-(phase 4).
+Built: `tests/test_pages.py`, the Safari page among them (phase 3); the Connect page
+(phase 4) in `tests/test_panel_page.py`.
 
 - `GET /` with no cookie answers `302` to `/signin` with `return`, and the answer holds no
   byte of the wizard's built files; `GET /assets/<file>` with no cookie answers `401`
@@ -396,7 +409,7 @@ Built: `tests/test_pages.py`, the Safari page among them (phase 3), except the C
 - A Safari user agent receives the plain page, signed in and not, with no wizard code; a
   Chrome and an Edge user agent receive the wizard (phase 3).
 - Every page answer carries the contract's whole content security policy, with
-  `frame-ancestors` Onshape's address alone hosted and `'self'` on one machine.
+  `frame-ancestors` Onshape's hosts alone hosted and `'self'` on one machine.
 - The page is served with the placeholder replaced by the version, from a built folder the
   test makes; a folder without the placeholder stops the start; with `PENGUIN_VERSION` unset
   the version is the fake clock's start moment followed by `-0000000`.
@@ -444,8 +457,8 @@ seen in phase 3. **Open:**
 nothing to build depends on it.
 
 **The callback's answers** are the contract's: `302` with the cookie; in the small window
-(`window=1`, phase 4) `200` with a small page that posts `{"penguinslicer": "signed_in"}`
-to its opener at the front server's own address only and closes itself; otherwise the
+(`window=1`, phase 4) `200` with the small window's last page, signed in
+([The small window](#the-small-window-phase-4)); otherwise the
 **failed sign-in page**, a plain page served by the front server with the header's first
 line, the error report's `message` and `remedy`, that the user's parts, layout and settings
 are kept in this browser, and one button, Sign in with Onshape, a link to `/signin` with
@@ -475,8 +488,8 @@ neither is met but by a script; a school's many users behind one address meet th
 if ten of their sign-ins fail within one minute. The counts are in memory, forgotten at a
 restart. Tests: `tests/test_signing_in_limits.py`.
 
-In the small window the failed page posts `{"penguinslicer": "sign_in_failed", "report":
-<error report>}` to its opener and closes itself.
+In the small window every failed ending is the small window's last page, failed, with the
+same status ([The small window](#the-small-window-phase-4)).
 
 **What starts a trip** is the page's: a request answered `front.not_signed_in` tells an
 open page to make the trip at a quiet moment and return to the same step; a page that comes
@@ -532,17 +545,22 @@ and `groups_kept`. Every answer of the callback removes the trip's cookie, which
 a value. A failure answers the failed sign-in page with its status and writes the `error` line
 every report writes (`path` without the query, which holds Onshape's code). The plain pages
 hold the header's first line, "PenguinSlicer", as a heading, their sentences and at most one
-link; no script and no style, since the content security policy allows neither inline; they
-are unstyled, not yet in the wizard's look. With the development identity on, `/signin` signs
-it in as before and `/signin/callback` answers `404` `front.no_such_request`. The callback's
-two endings are one function each (`_signed_in`, `_failed`), where phase 4's small window
-takes their place.
+link; no inline script and no style, since the content security policy allows neither
+inline; they are unstyled, not yet in the wizard's look (the small window's last page and
+the Connect page take the Onshape integration's `/open/open.css`). With the development
+identity on, `/signin` signs it in as before (in the small window, its last page at once)
+and `/signin/callback` answers `404` `front.no_such_request`. The callback's two endings are
+one function each (`_signed_in`, `_failed`), and with `window=1` each answers the small
+window's last page.
 
 ### Which requests need a signed-in user
 
 Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout`,
 `/signed-out` and `/guides/<guide>` ([Guide pages](#guide-pages)), which each say what they
-do without one, and, from phase 5, the connector's own
+do without one; from phase 4, `/open/<file>`, the small scripts, and `POST
+/api/onshape/lines`, which keeps a reduced set of the page's lines without one and never
+answers `401` ([Inside Onshape's panel](#inside-onshapes-panel-phase-4)); and, from
+phase 5, the connector's own
 requests to the relay, which carry the relay's token instead, the offer of a pairing
 code by a connector not yet paired, which carries neither
 ([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
@@ -575,8 +593,8 @@ On the stand-in for Onshape, with a fake clock:
 - A trip past `SIGNIN_TRIP_S` on the fake clock is refused `front.sign_in_failed`.
 - The authorization request names the three permissions and no permission to write
   (phase 3).
-- In the small window, success and failure each answer the small page with the message the
-  contract gives, addressed to the front server's own address (phase 4).
+- In the small window, success and failure each answer the small window's last page
+  (phase 4, built: `tests/test_signin_window.py`).
 
 ## The cookie
 
@@ -620,13 +638,14 @@ in again in that browser. Two answers extending the same cookie at once carry th
 tokens, so either may win.
 
 **Onshape's tokens.** The access token is renewed with the refresh token only when a call
-to Onshape needs one, and the renewed tokens are written back into the cookie. Before
-phase 4 nothing needs one, unless the Onshape app is public by then and the daily reading
-of groups ([Groups and the current group](#groups-and-the-current-group)) needs one. **Open:**
-[two requests renewing the tokens at once](README.md#two-requests-renewing-the-tokens-at-once):
-designed with phase 4; build no renewal before then. **Open:**
+to Onshape needs one, and the renewed tokens are written back into the cookie; two
+requests renewing at once are kept from spoiling it as
+[Renewing Onshape's tokens](#renewing-onshapes-tokens-phase-4) says (built, phase 4). An
+answer that only moves the thirty days on writes the newest pair the front server holds for
+the user. **Open:**
 [whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call):
-log every renewal as a call to Onshape until it is known.
+every renewal writes its own lines (`onshape_renewal`, `onshape_token` with `grant`
+`refresh_token`), so it is known from the log either way.
 
 **Size: the groups capped by it** (the owner's feedback on the phase 2 review, item 24). A
 browser drops a cookie over about 4 kB without a word, and that user could never sign in. So
@@ -794,7 +813,8 @@ A **group** is the users who share one configuration and one printer: one Onshap
 classroom, or a user alone who belongs to none. Every user of a group may do everything in
 it; there are no roles. A user works in one group at a time, the **current group**: outside
 Onshape the one the user chooses in the header when they are in several; inside Onshape's
-panel, from phase 4, the group of the document the user has open, with no choice offered.
+panel, from phase 4, the company of the document the user has open when the user is in it,
+else the group a tab would open in, chosen by the page, with no choice offered.
 
 **The check.** A request that acts for a group carries the current group in the header
 `X-PenguinSlicer-Group`, a group's `id` as `/api/me` gives it; a `GET` may carry it instead
@@ -820,14 +840,23 @@ offered, and naming it is refused as naming any group the cookie does not list.
 **When the groups are read again.** The groups in the cookie are read from Onshape at every
 sign-in, and in two other cases:
 
-- **Inside Onshape's panel, from phase 4.** A request carrying `X-PenguinSlicer-In:
-  onshape` whose current group the cookie does not list makes the front server read the
-  user's groups again from Onshape, with the tokens in the cookie, and write the fresh list
-  into the cookie in the same answer; only then is the request accepted or answered
-  `front.group_not_allowed`. Without the group header, the front server finds the company
-  of `X-PenguinSlicer-Onshape-Document` from Onshape. What the browser says is never proof:
-  it can cause a fresh read, and only Onshape's answer adds a group. Outside the panel
-  nothing causes a fresh read. Onshape not answering is `503` `front.onshape_unreachable`.
+- **Inside Onshape's panel, from phase 4 (built).** Only `GET /api/me` carrying
+  `X-PenguinSlicer-In: onshape` and `X-PenguinSlicer-Onshape-Company` (24 hexadecimal
+  characters) naming a company the cookie does not list, letter case set aside, makes the
+  front server read the user's groups again from Onshape, with the tokens in the cookie
+  (one call, step `groups`, its answer kept in `onshape_answer`), and write the fresh list
+  into the cookie in the same answer, the company moved straight after the first group
+  when Onshape lists it, so that the cut to 3,800 bytes keeps it; the answer is `/api/me`'s
+  from the groups the cookie now lists. Every other request, the group header naming a
+  company included, is accepted or refused `front.group_not_allowed` as in a tab. What the
+  browser says is never proof: it can cause one fresh read, and only Onshape's answer adds
+  a group. Onshape not answering (no answer, `429`, 500 or above, or the renewal
+  unanswered) is `503` `front.onshape_unreachable`; a refused renewal is
+  `front.sign_in_renewing`; any other refusal of Onshape's answers `/api/me` as the cookie
+  has it. Each read writes `groups_read_again` (`user_key`, `company`, `found`, `groups`
+  Onshape gave, `kept` in the cookie, `calls`; or `failed`, the code answered or `refused`
+  with `status`). With the development identity, which has no tokens, nothing is read
+  (`penguin_front.groups_again`).
 - **Once a day, once the Onshape app is public.** How often a signed-in user's groups are
   read again on a schedule is a setting (*proposed*: `PENGUIN_GROUPS_REREAD`, `never` or a
   number of seconds; the cookie holds the time of the last read). Until the app is public it
@@ -835,16 +864,17 @@ sign-in, and in two other cases:
   keep using PenguinSlicer outside Onshape (accepted). Once the app is public it becomes one
   day. Built when the app is public, in no phase yet.
 
-**A different person at the same browser** (phase 4). When `X-PenguinSlicer-Onshape-User`
-is not the user the cookie names, the request is answered `401` `front.not_signed_in`, as
-one that is not signed in; the page makes the trip by Connect, and the wizard clears the
-previous user's stored work.
+**A different person at the same browser** (phase 4, built). On an `/api/` request other
+than `POST /api/onshape/lines`, an `X-PenguinSlicer-Onshape-User` of 24 hexadecimal
+characters that is not, letter case set aside, the user the cookie names is answered `401`
+`front.not_signed_in`, as one that is not signed in, and writes `panel_user_mismatch`
+(`user_key`, the two ids' shapes `panel_user` and `user`, `method`, `path`, `page_id`); a
+value of any other form is ignored (`identity.signed_in`). The page makes the trip by
+Connect, and the wizard clears the previous user's stored work.
 
 **Open (phase 4):** [what Onshape tells a panel](README.md#what-onshape-tells-a-panel):
-whether it gives the user and the company. Without the company, finding the group of a
-document costs a call for each document; without the user, nothing triggers the new sign-in.
-Also open there: what a user meets for a document of a company they are not in, answered
-`front.group_not_allowed` as designed. Phase 4's design counts the calls before building.
+whether it gives the user and the company, believed; `panel_page` shows it at the first
+load.
 
 **As built** (`penguin_front.identity`): `signed_in()` gives the cookie's `Identity` or
 raises `front.not_signed_in`; `current_group(identity)` reads the header, and on a `GET` or
@@ -877,11 +907,12 @@ Built: `tests/test_groups.py`, except those marked phase 4.
   writes no line; a cookie moved on keeps the same groups and drops none again.
 - With `PENGUIN_GROUPS_REREAD` `never`, no request reads the groups again, however old the
   cookie (fake clock).
-- In the panel, a company the cookie does not list makes one read from the stand-in; a
-  company the stand-in now lists is accepted and the answer's cookie holds it; one it still
-  lacks is refused; outside the panel the same request makes no call (phase 4).
+- In the panel, `/api/me` naming a company the cookie does not list makes one read from
+  the stand-in; the company is then accepted and the cookie holds it straight after the
+  first group through the cut; outside the panel, and on every other request, nothing is
+  read (phase 4, built: `tests/test_groups_read_again.py`).
 - In the panel, an `X-PenguinSlicer-Onshape-User` other than the cookie's user answers `401`
-  `front.not_signed_in` (phase 4).
+  `front.not_signed_in` (phase 4, built: `tests/test_panel_user.py`).
 
 ## Calls to Onshape
 
@@ -898,8 +929,13 @@ account (Onshape's figure). **Nothing calls Onshape that can be done without it.
 | The automated tests, which use a stand-in for Onshape | None |
 | A sign-in to the hosted service | 2; for a user who keeps coming back, once for each browser |
 | Reading a signed-in user's groups once a day | None until the app is public |
-| Reading a user's groups again when Onshape names a company the cookie does not list, from phase 4 | Counted in phase 4's design before anything is built |
-| Reading parts from Onshape, from phase 4 | Several for each part; counted in phase 4's design before anything is built |
+| Reading a user's groups again when `/api/me` names a company the cookie does not list, from phase 4 | 1 (`groups`); the page asks at most once a day for a user and a company they are not in |
+| The first part picked in a Part Studio, from phase 4 | 4: `kind`, `parts`, `units`, `export` |
+| The first part picked in an Assembly, from phase 4 | 4: `kind`, `definition`, `units`, `export` |
+| Each further part in the same element within `KEPT_S` (600 s), a part already on the plate included | 1: `export` |
+| The download after an export's redirect | 1 more for each export (`download`), if counted; the report `onshape` gives them apart |
+| A renewal of the tokens | None, believed (`onshape_token`, not `onshape_call`) |
+| A Connect | 2: the sign-in's |
 
 Nothing limits how often a user signs in; 1,250 sign-ins spend the year's allowance
 (accepted). **Every call is counted:** each call the front server makes to Onshape writes
@@ -918,9 +954,19 @@ with the development identity on): every request to Onshape's interface goes thr
 `/users/sessioninfo`; `ms`; and `detail` when Onshape did not answer), whatever the answer.
 The token exchange writes `onshape_token` instead: Onshape's limits page counts calls to its
 interface, and the exchange is at its OAuth address (believed not to count; the calibration
-run and Onshape's usage view confirm). Phase 4's calls for a user's documents are added as
-methods over `call`, and the renewal of tokens beside `exchange`, so each is counted by the
-same line. No line holds a token, a code or the client's secret.
+run and Onshape's usage view confirm). From phase 4 every call goes through `Onshape.ask`
+(`call` is built on it), which gives the answer whatever its status, reads at most the bytes
+asked, and writes the `onshape_call` line with `step` (`who`, `groups`, `kind`, `parts`,
+`definition`, `units`, `export`, `download`), `hop` (on `export` and `download`), Onshape's
+`X-Rate-Limit-Remaining` as `rate_limit_remaining`, `pick_number` and `page_id`; an
+`endpoint` is the path under the interface without its query, or for a hop elsewhere its
+host and path. With `keep_answer` it writes `onshape_answer` after it (the body as text,
+its first 65,536 characters, `cut`, `bytes`; for a redirect `location_host` and
+`location_path`, never the query; `retry_after` on a `429`), but for a `200` of `export` or
+`download`. A sign-in's own answers are not kept (they hold an e-mail address). The renewal
+(`Onshape.renew`, `grant_type=refresh_token`) writes `onshape_token` with `grant`
+`refresh_token`, the exchange `grant` `authorization_code`. No line holds a token, a code,
+the client's secret or a redirect's signed query.
 
 ### The calibration run
 
@@ -979,6 +1025,200 @@ Built: `tests/test_onshape.py`, `tests/test_signing_in.py`, `tests/test_calibrat
   served; port 6238 by default.
 - A client identifier ending in `=` (the real one's form) reaches Onshape intact: `%3D` in
   the approval address, whole in HTTP Basic (the stand-in's made-up id ends so).
+
+## Inside Onshape's panel (phase 4)
+
+Guide: [The cookie inside Onshape's panel](README.md#the-cookie-inside-onshapes-panel),
+[A click in Onshape turned into a part](README.md#a-click-in-onshape-turned-into-a-part),
+[What the front server writes](README.md#what-the-front-server-writes).
+Design: [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-panel-design.md).
+Contracts: [the Onshape integration and the front server](../contracts/onshape-front-server.md),
+[Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel).
+
+All of this section is built, against the fake Onshape's interface only
+(`tests/onshape_standin.py`); nothing of it has met real Onshape. The terms are the
+design's: Onshape's panel, panel context, pick, resolving, export, call, page id.
+
+### The page id and the Connect page
+
+`GET /` with `in=onshape` (`panel.panel_page`, reached from `pages.page`) makes a page id
+(`panel_rules.new_page_id`, a version 4 UUID in lowercase) whatever it answers, and writes
+`panel_page`: `page_id`, `answer` (`wizard`, `connect` or `needs_chrome`), `cookie` (`none`,
+`unreadable`, `read`), `user_key` when read, `parameters` (at most 24, each `name` cut to 40
+with its shape, `panel_rules.shape`, and `value`, cut to 100, only for a value of Onshape's id
+form, a parameter of `VALUES_KEPT` (`in`, `workspaceOrVersion`, `locale`, `after`) or a
+`server` that passes the rule for an Onshape host), `sec_fetch_site` and `sec_fetch_dest`
+(cut to 40), `referer_origin` (cut to 100), `user_agent` (cut to 200) and `after` in a page
+id's form. The wizard's page gets the panel's tags written just after the version's and the
+settings' tags (`Pages.panel_at`): `<meta name="penguinslicer-page-id">`, and when given the
+settings' `penguinslicer-onshape-extra-origin` and `penguinslicer-panel-lines-s`. No
+readable cookie answers the **Connect page** (`panel.CONNECT_PAGE`), the contract's markup
+exactly, `Cache-Control: private, no-cache`, under the policy of every page answer. Safari
+gets its plain page, without a page id in it. `GET /open/<file>` (`panel.open_file`) serves
+the files of the wizard's built folder `open/`, read once at start like the assets
+(`Pages.open_files`), with `Cache-Control: no-cache` and `nosniff`, no sign-in; any other
+name is `404` `front.no_such_request`. Tests: `tests/test_panel_page.py`,
+`tests/test_open_files.py`.
+
+### The small window (phase 4)
+
+`/signin?window=1&page=<page id>` keeps `window` and `page` (in a page id's form, else
+ignored) in the trip's cookie (`signing_in._window_of_request`), and every ending of that
+trip, the development identity's and a front server not set up for signing in included, is
+the small window's last page (`plain_pages.window_end`) with the status that ending has:
+signed in, the one sentence; failed, the failed sign-in page's four sentences and the report
+in `<script type="application/json" id="window-end-report">` with every `<` written
+`<`. A callback whose trip's cookie cannot be read cannot know the trip was the
+window's, and answers the failed sign-in page. `sign_in_trip`, `sign_in` and the `error` of a
+failed trip carry `window` and `page_id`. Tests: `tests/test_signin_window.py`.
+
+### Framing and the settings of one machine
+
+Every page answer's `frame-ancestors` is `panel_rules.frame_ancestors`: hosted
+`https://onshape.com https://*.onshape.com`, on one machine `'self'`, and after either the
+origin of `PENGUIN_ONSHAPE_EXTRA_ORIGIN` when given. That setting (`http://` or `https://`, a
+host, an optional port, nothing after) stops a hosted front server's start, naming itself;
+`PENGUIN_PANEL_LINES_S` is seconds above zero. Both are for runs on one machine, and
+`deploy/settings.toml` holds neither (`tests/test_framing.py` reads it). The rule for an
+Onshape host is `panel_rules.is_onshape_origin`: `https://`, `onshape.com` or a host ending
+`.onshape.com`, no port, no path, or the extra origin exactly.
+
+### Renewing Onshape's tokens (phase 4)
+
+`token_renewal.UserCalls` makes one request's calls with the cookie's tokens: it renews
+before a call when `expires_at` is within `RENEW_BEFORE_S` (300) or past (`why`
+`expiring`), and once when Onshape answers `401` (`unauthorised`), making the call again; a
+second `401` is `front.not_signed_in`. A download after a redirect is not renewed for (its
+`401` is `onshape.export_failed`). The new pair goes into `g.penguin_extend`, which the
+answer writes into the cookie, error answers included. `token_renewal.Renewals`, one for the
+front server (`ctx["renewals"]`), runs a user's renewals one at a time (one of `LOCKS` (64)
+locks chosen by the user key), remembers the pair that replaced a spent renewal token for
+`SPENT_KEPT_S` (120: `outcome` `shared`, Onshape not asked), a refused renewal token for
+`REFUSED_KEPT_S` (600: `refused_again`, `front.not_signed_in`), and each user's newest pair
+for `NEWEST_KEPT_S` (3,600, *proposed*), each memory at most `MEMORY_ENTRIES` (10,000,
+*proposed*). Onshape refusing a renewal token is `refused`, `503` `front.sign_in_renewing`;
+not answering is `unreachable`, `front.onshape_unreachable` on `/api/me` and
+`onshape.unreachable` on a pick. A cookie with no renewal token is `refused_again` with a
+`detail`. `identity.extend_cookie`, moving the thirty days on, writes the newest pair when
+it is newer than the cookie's (a later expiry), with the line `cookie_tokens_newer`
+(`user_key`, `path`, `page_id`). Each case writes `onshape_renewal` (`user_key`, `why`,
+`outcome`, `ms`, `page_id`). Tests: `tests/test_renewing_tokens.py`.
+
+### A pick into a part
+
+`POST /api/onshape/parts` (`picks.pick_route`, acting for a group) checks the form
+(`checked_form`: a body of at most 65,536 bytes; `context`'s fields in their checked forms,
+a configuration cut to 2,000, a usable place; `pick` an object; `pick_number` a whole
+number from 1; `message_id` text cut to 64; anything else `front.bad_request`, and fields
+not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
+(`front.too_many_requests` with `Retry-After`), then:
+
+1. With no tokens (the development identity) or no client for Onshape,
+   `onshape.export_failed`, no call made.
+2. **The reader's table** (`pick_reading.PART_ID_ROWS`: `partId`, `bodyId`, `selectionId`,
+   `entityId`; `PATH_ROWS`: `occurrencePath`, `occurrence.path`, `path`; every row BELIEVED,
+   from PenguinCAM's CNC panel and print prototype) finds the part id (1 to 100 of
+   `[A-Za-z0-9_:+=-]`) and an occurrence path (1 to 32 such ids). No part id is
+   `onshape.pick_unreadable`, its `detail` naming the pick's keys and saying it is a fault.
+3. `kind`: `GET /documents/d/{d}/{wvm}/elements?elementId={e}`, `elementType`
+   `PARTSTUDIO` or `ASSEMBLY`; anything else, or an element not listed, is
+   `onshape.pick_unreadable`.
+4. A Part Studio: `parts`, `GET /parts/d/{d}/{wvm}/e/{e}` (with the panel's configuration),
+   the part by `partId`, named by `name` (else its id), refused `onshape.not_a_solid` when
+   `bodyType` is not `solid`. An Assembly: `definition`, `GET /assemblies/d/{d}/{wvm}/e/{e}`
+   (with the panel's configuration), the path walked through `rootAssembly.instances` and
+   the `subAssemblies` matched by document, element, microversion and configuration
+   (`pick_reading.walk`), the last instance a part's; `isStandardContent` is
+   `onshape.standard_content`; a `bodyType` in the definition's `parts` other than `solid`
+   is `onshape.not_a_solid`; the name is the instance's without ` <n>`; the source is the
+   open document's place, else the instance's `documentVersion` (`v`), else its
+   `documentMicroversion` (`m`), with the open document as `linkDocumentId`, and the
+   instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part or
+   path not in a kept list asks for the list again once; still missing, it is
+   `onshape.pick_unreadable`.
+5. `units`: `GET /documents/d/{d}/{wvm}/unitinfo`; `defaultUnits.units` with `key`
+   `LENGTH` and `value` `INCH` is `in` (`inch`), any other length `mm` (`not_inch`), another
+   shape `mm` (`unreadable`), a failed call `mm` (`failed`); only `402` fails the pick.
+6. `export`: `GET /parts/d/{d}/{wvm}/e/{e}/partid/{part id percent-encoded whole}/stl` with
+   `mode=binary`, `units` `inch` or `millimeter`, `chordTolerance=0.00005`,
+   `angleTolerance=0.1309`, the configuration and `linkDocumentId` when given, and `Accept:
+   application/vnd.onshape.v1+octet-stream` on the call and every hop. A redirect is
+   followed by hand at most `MAX_REDIRECTS` (3) times, only to `https` or to the interface's
+   own origin (`picks.may_follow`), the token sent only to an `https` host under
+   `onshape.com` or that origin (`picks.token_may_go`); no `Location`, a fourth redirect or
+   another address is `onshape.export_failed`. Reading stops past `MAX_STL_BYTES`
+   (7,864,320): `onshape.part_too_detailed`. Bytes that are not a binary STL are
+   `onshape.export_failed`.
+
+**What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` for as long as the front
+server runs, `parts`, `definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
+(256) of each, keyed by the user, document, place, element and configuration (*proposed*:
+by the user too, so that no answer of Onshape's reaches a user it was not given to).
+**Time:** the calls together have `PICK_BOUND_S` (60) on the front server's clock; before
+each call and after each the time left is checked, and a call's own time-out is the smaller
+of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *proposed*): a
+time-out cut by what is left, or a call that ends past the bound, is `onshape.took_too_long`;
+a time-out within its share is `onshape.unreachable`. **Statuses** (`Pick.refuse_status`):
+`402` `onshape.allowance_spent`; `429` `onshape.asked_too_often` with `Retry-After` Onshape's
+when 1 to 300 whole seconds, else 5; 500 or above `onshape.unreachable`; `403`, or `404` of
+`kind`, `parts` or `definition`, `onshape.document_not_readable`; any other
+`onshape.export_failed`; an answer that is not JSON `onshape.pick_unreadable`. The sentences
+are `errors.ONSHAPE_REPORTS`, named with the part's name once resolving found one
+(`error_report(..., name=)`, which also sets `where.part`).
+
+**The answer:** `200`, `application/octet-stream`, the bytes as Onshape gave them, with
+`X-PenguinSlicer-Part-Name` (`quote(name, safe="")`, cut to 200 before), `-Part-Units` and
+`-Part-Sha256`. **The line `pick`**, at the end of every pick that passed the checks of its
+form: `page_id`, `user_key`, `group`, `pick_number`, `message_id`, `context`, `pick` (its
+first 16,384 characters) and `pick_cut`, `outcome` (`part` or the code), `element_kind`,
+`read` (`part_id_from`, `path_from`), `part` (`name`, `part_id`, `document_id`, `wvm`,
+`wvm_id`, `element_id`, `link_document_id`, `configuration`: `panel`, `instance` or `none`),
+`configuration_unfilled`, `units` and `units_why`, `bytes`, `triangles`, `sha256`,
+`sha256_after_header`, `calls`, `kept`, `ms`. Tests: `tests/test_pick_reading.py`,
+`test_pick_resolving.py`, `test_pick_calls.py`, `test_pick_export.py`, `test_pick_units.py`,
+`test_pick_refusals.py`, `test_pick_lines.py`.
+
+### The page's lines
+
+`POST /api/onshape/lines` (`panel_lines.lines_route`) needs `X-PenguinSlicer-Page-Id` in a
+page id's form, a JSON object of at most 65,536 bytes, `lines` of 1 to 50, each with whole
+`seq` and `at_ms` and a text `kind`, else `front.bad_request`; the mark and the origin as
+every changing request; never `401`. It writes one line of component `onshape`, event
+`panel_<kind>`, for each line kept: `page_id`, `seq`, `at_ms`, `user_key` (or `signed_in`
+false), `page_version` when `X-PenguinSlicer-Page` has the version's form, and the kind's
+own fields as `KINDS` checks them (a string cut to its length, a field of the wrong type or
+off its list left out, a field not named dropped; a `message` over 16,384 characters cut
+and marked `cut`). Without a readable cookie only `UNSIGNED_KINDS` (`opened`,
+`signin_window`, `signin_check`, `script_fault`) are kept; a cookie whose user is not the
+panel's is taken as signed in. The limits, each over an hour of the front server's clock
+(`RateLimit` with `window_s`): `PANEL_LINES_PER_PAGE_PER_HOUR` 600 for the user and the page
+id, `PANEL_LINES_PER_USER_PER_HOUR` 3,000 for the user, `PANEL_LINES_PER_ADDRESS_PER_HOUR`
+120 for the client's address (an IPv6 one by its /64) and `PANEL_LINES_UNSIGNED_PER_HOUR`
+2,000 for every address together without a sign-in. A batch that had lines dropped, or
+whose own `dropped` is above 0, writes `panel_lines_dropped` (`by_page`, `by_user`,
+`by_address`, `by_all`, `not_allowed`, `unknown`, `page_dropped`). Answer `204`. Tests:
+`tests/test_panel_lines.py`.
+
+### Reading a page's story
+
+`make -C front log ARGS="--report panel --since 2h"` (`log_reading.report_panel`) prints,
+for each `page_id` in the span, a heading (its lines, its calls with status 200 to 399, the
+`download` hops apart, the Connect page's load it followed by `after`, and "the page's code
+did not run" for a `panel_page` with no `panel_opened`), then its lines of both components
+in the order of `time`, the page's own in the order of `seq`, one line each, cut to 400
+characters (`body` and `parameters` left out). The report `onshape` counts the `download`
+hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
+
+### The fake Onshape's interface
+
+`tests/onshape_standin.py` serves the calls of a pick from the files of
+`contracts/examples/onshape-interface/` (the joined suite's stand-in serves the same), with a
+`307` from the export to a download address of its own whose query is signed (and watched as
+a secret), `redirects` hops, a renewal that spends its renewal token (`refuse_renewals` to
+refuse), `expire_tokens`, `X-Rate-Limit-Remaining` on every answer, and `plan(step, status,
+body, headers)` for each refusal; `on_call` lets a test move its clock as a call arrives.
+Every behaviour of it is BELIEVED, as the folder's README marks. Tests:
+`tests/test_onshape_standin.py`.
 
 ## Requests from other sites
 
@@ -4579,6 +4819,14 @@ Its own codes are the contract's, and none other:
 | `front.bad_request` | `400` | No `Content-Length` on a part, a body that is not JSON where JSON is required | false | [Rules](#rules-for-every-request), [Parts](#parts) |
 | `front.no_such_request` | `404` | A path or method this front server does not offer | false | [Rules](#rules-for-every-request) |
 | `front.unexpected` | `500` | An unexpected failure inside the front server; the trace goes to the log | true | [Rules](#rules-for-every-request) |
+| `front.sign_in_renewing` | `503` | Phase 4: Onshape refused the renewal token of the user's cookie; a quiet retry | true | [Renewing Onshape's tokens](#renewing-onshapes-tokens-phase-4) (`tests/test_renewing_tokens.py`) |
+
+From phase 4 `POST /api/onshape/parts` also answers the Onshape integration's codes,
+`onshape.*` (`errors.ONSHAPE_REPORTS`, the table of
+[the refusals](../contracts/onshape-front-server.md#the-refusals)), whose sentences are the
+only ones of the front server's that name Onshape, each produced on purpose and held equal to
+its example but for the `detail` by `tests/test_pick_refusals.py`, and held to the rule of
+its kind by `tests/test_words.py` ([A pick into a part](#a-pick-into-a-part)).
 
 A saved configuration that is invalid is not an error: the default is served in its place.
 **Cancelling:** a slice cannot be cancelled by hand, and a changed plate's new slice job
@@ -4606,7 +4854,9 @@ collects the result.
   printer program", or that the computer is beside the printer), each refused when planted
   on purpose and the connector's own words allowed; and
   only the configuration gives a `message` in place of a code's own, so the walk misses
-  none.
+  none. From phase 4 the Onshape integration's codes are walked the same way, with and
+  without a part's name, naming Onshape allowed, and their sentences are held to the
+  contract's text.
 - Every size a user reads is written by the rule, tested at each boundary it names and at
   the three limits (`tests/test_sizes.py`, built, item 20).
 - A `slice.*` and a `delivery.*` report from the stand-ins reach the page byte for byte with
@@ -4810,13 +5060,12 @@ settled, except as the line says.
 | [What Chrome allows an embedded page](README.md#what-chrome-allows-an-embedded-page) | [The cookie](#the-cookie), phase 4 | The Connect button and its window |
 | [Whether any Onshape account can approve the app before it is public](README.md#whether-any-onshape-account-can-approve-the-app-before-it-is-public) | [Signing in](#signing-in) | Nothing changes |
 | [Which allowance the owner's account has](README.md#which-allowance-the-owners-account-has) | [Calls to Onshape](#calls-to-onshape) | Nothing changes |
-| [Whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call) | [The cookie](#the-cookie), phase 4 | Log each renewal as a call |
+| [Whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call) | [Renewing Onshape's tokens](#renewing-onshapes-tokens-phase-4) | Each renewal and each download after a redirect its own line, the downloads counted apart (built) |
 | [What Onshape answers for an account with no company or classroom](README.md#what-onshape-answers-for-an-account-with-no-company-or-classroom) | [Signing in](#signing-in) | The group of one from an empty list |
 | [Replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret) | [Secrets](#secrets-and-settings) | The procedure says what is learned |
 | [Whether the cookie fits](README.md#whether-the-cookie-fits) | [The cookie](#the-cookie) | The groups capped by the cookie's 3,800 bytes (built); with long tokens, the tokens out of the cookie until phase 4 |
 | [The figures for users at once](README.md#the-figures-for-users-at-once) | [Threads](#threads), [Progress streams](#progress-streams) | Four streams, and the test at fifty and forty |
 | [A configuration that names a profile the catalog has lost](README.md#a-configuration-that-names-a-profile-the-catalog-has-lost) | [The configuration](#the-configuration) | No comparison |
-| [Two requests renewing the tokens at once](README.md#two-requests-renewing-the-tokens-at-once) | [The cookie](#the-cookie), phase 4 | No renewal before phase 4 |
 | [The one-line description of a plate](README.md#the-one-line-description-of-a-plate) | [The relay](#running-the-relay-from-phase-5), phase 5 | The recommendation: the front server writes it at the submission, by the contract's rule |
 | [The fifth progress stream](README.md#the-fifth-progress-stream) | [Progress streams](#progress-streams) | The refusal |
 
@@ -4977,15 +5226,28 @@ First, before anything else of this phase,
 
 ### Phase 4: inside Onshape
 
-The panel uses the same sign-in and the same requests. New: the Connect page, `/signin`'s
-`window=1` and the callback's small page; the headers of a page in the panel; the current
-group taken from the document the user has open, with the groups read again when Onshape
-names a company the cookie does not list; the sign-in made again when Onshape names a
-different person; and the front server's calls to Onshape for the parts a user selected, on
-behalf of the Onshape integration, which use the tokens in the cookie, and so the renewal of
-tokens. How that work divides between the browser and the front server, and what it costs in
-calls, is designed in that phase before anything is built, together with
-[two requests renewing the tokens at once](README.md#two-requests-renewing-the-tokens-at-once).
+Designed in [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-panel-design.md)
+and built as its plan's unit FRONT
+([the record](../docs/orchestration/phase-4/records/front.md)), against the fake Onshape's
+interface only, not yet joined with the browser half nor used in real Onshape, each item
+under [Inside Onshape's panel](#inside-onshapes-panel-phase-4):
+
+1. `GET /` with `in=onshape`: the page id, `panel_page`, the Connect page and the panel's
+   tags (built).
+2. `GET /open/<file>` from the wizard's built folder `open/` (built).
+3. The small window: `window` and `page` on `/signin`, its last page for every ending, the
+   trip's lines (built).
+4. The framing rule for every Onshape host, `PENGUIN_ONSHAPE_EXTRA_ORIGIN` (refused hosted)
+   and `PENGUIN_PANEL_LINES_S` (built).
+5. A different person, and `/api/me` naming a company, the company kept after the first
+   group (built, [Groups and the current group](#groups-and-the-current-group)).
+6. Renewing the tokens, with `front.sign_in_renewing` (built).
+7. `POST /api/onshape/parts` with every refusal and its lines (built).
+8. `POST /api/onshape/lines` with its four limits (built).
+9. The log's report `panel`, and the downloads after a redirect counted apart (built).
+10. The fake Onshape's interface (built).
+11. This file, the guide, `COPY onshape/src` in the image and `onshape/src/` among the front
+    service's folders (built; the image is not built here, docker cannot run).
 
 ### Phase 5: the printer
 

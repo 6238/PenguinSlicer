@@ -38,6 +38,20 @@ def test_a_failed_units_call_gives_millimetres(client, onshape, log, status):
     assert log.events("pick")[0]["units_why"] == "failed"
 
 
+def test_units_that_get_no_answer_give_millimetres(app, client, log, monkeypatch):
+    from test_pick_refusals import time_out_at
+
+    time_out_at(app, monkeypatch, "units")
+    response = post_pick(client)
+    assert response.headers["X-PenguinSlicer-Part-Units"] == "mm"
+    assert log.events("pick")[0]["units_why"] == "failed"
+
+
+def test_a_units_call_past_the_picks_bound_ends_the_pick(client, onshape, clock):
+    onshape.on_call["units"] = lambda: clock.advance(61)
+    assert post_pick(client).get_json()["code"] == "onshape.took_too_long"
+
+
 def test_a_spent_allowance_at_the_units_call_fails_the_pick(client, onshape):
     onshape.plan("units", 402, {"message": "Payment required"})
     assert post_pick(client).get_json()["code"] == "onshape.allowance_spent"

@@ -311,10 +311,7 @@ class Onshape:
         when known, `ms`, `step`), which is how the year's calls are counted. A `429` or an
         answer of 500 or above is `OnshapeUnreachable`, any other status not 2xx
         `OnshapeRefused`."""
-        try:
-            answer = self.ask(path, tokens, step=step, user_key=user_key, query=query)
-        except OnshapeUnreachable:
-            raise
+        answer = self.ask(path, tokens, step=step, user_key=user_key, query=query)
         body = answer.json()
         if self.recorder is not None:
             self.recorder.call_answer(path, answer.status, body)

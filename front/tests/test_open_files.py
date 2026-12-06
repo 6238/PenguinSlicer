@@ -18,6 +18,9 @@ def client(tmp_path, clock):
     (dist / "open").mkdir()
     for name, data in OPEN.items():
         (dist / "open" / name).write_bytes(data)
+    # Neither a hidden file nor a folder inside is served.
+    (dist / "open" / ".hidden.js").write_bytes(b"hidden")
+    (dist / "open" / "inner").mkdir()
     return front(tmp_path, clock, Lines()).test_client()
 
 
@@ -33,7 +36,8 @@ def test_each_file_is_served_without_a_sign_in(client, name, kind):
     assert answer.headers["X-Content-Type-Options"] == "nosniff"
 
 
-@pytest.mark.parametrize("name", ["missing.js", "panel.3f9a1c2b7e04.js", "index.html"])
+@pytest.mark.parametrize("name", ["missing.js", "panel.3f9a1c2b7e04.js", "index.html",
+                                  ".hidden.js", "inner"])
 def test_a_name_the_folder_does_not_hold_is_front_no_such_request(client, name):
     answer = client.get(f"/open/{name}")
     assert answer.status_code == 404
