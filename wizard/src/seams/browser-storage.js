@@ -64,3 +64,23 @@ export const sessionTab = {
     try { globalThis.sessionStorage.setItem(name, String(value)); } catch { /* kept in no tab */ }
   },
 };
+
+// The browser's storage of small findings kept across loads (localStorage), {get(name), set(name,
+// value)}, each value JSON: inside Onshape's panel, that a user is not in a document's company and
+// the loop guard's finding (phase 4). A browser that refuses it keeps nothing, and get gives null.
+export const browserKeep = {
+  get(name) {
+    try {
+      const text = globalThis.localStorage.getItem(name);
+      return text === null ? null : JSON.parse(text);
+    } catch {
+      return null;
+    }
+  },
+  set(name, value) {
+    try {
+      if (value === null || value === undefined) globalThis.localStorage.removeItem(name);
+      else globalThis.localStorage.setItem(name, JSON.stringify(value));
+    } catch { /* kept nowhere */ }
+  },
+};

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createLines } from '../src/onshape-lines.js';
-import { BATCH_BYTES, HELD_MAX, LINES_PATH, everySecondsOf } from '../src/open/lines.js';
+import { BATCH_BYTES, HELD_MAX, LINES_PATH, everySecondsOf } from '../src/open/open-lines.js';
 import { FakeApi, FakeClock, settle } from './fakes.js';
 
 const sent = (api) => api.made(LINES_PATH).map((r) => r.options.json);

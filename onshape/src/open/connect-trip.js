@@ -7,7 +7,7 @@
 // its opener (PenguinCAM's experience in production), and also watches the window: when it has
 // closed, it asks who is signed in. After CHECK_OPEN_S with the window still open it asks once,
 // and goes on watching; it shows a failure only once the window has closed.
-import { NO_ANSWER } from './sentences.js';
+import { NO_ANSWER } from './open-sentences.js';
 
 // How often the window is looked at (PenguinCAM's panel looks every 500 ms), and when the page
 // asks once with the window still open (a first approval of the app may take longer).

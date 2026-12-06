@@ -4,12 +4,12 @@
 // id>`, which now answers the wizard; otherwise it shows the two sentences in #connect-message
 // and #connect-remedy and leaves Connect in place. Every step is a line, sent without a sign-in.
 // connect.js runs it on the page's own document and window.
-import { readPanelContext } from './context.js';
+import { readPanelContext } from './open-context.js';
 import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from './connect-trip.js';
-import { createLines, everySecondsOf } from './lines.js';
-import { faultText, openedFields, pageIdOf, steadyClock } from './opened.js';
-import { createOpenApi } from './request.js';
-import { WINDOW_BLOCKED } from './sentences.js';
+import { createLines, everySecondsOf } from './open-lines.js';
+import { faultText, openedFields, pageIdOf, steadyClock } from './open-page.js';
+import { createOpenApi } from './open-request.js';
+import { WINDOW_BLOCKED } from './open-sentences.js';
 
 // The page's own address with `after=<page id>`, replacing an `after` already there.
 export function addressAfter(location, pageId) {

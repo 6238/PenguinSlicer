@@ -17,7 +17,7 @@ const NOT_SIGNED_IN = 'front.not_signed_in';
 // The refusal of the current group, which makes the page take the first of the user's groups (groups.js).
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none").
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout']);
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines']);
 const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
 // The page's own polling of the printer (phase 5): a 429 delivery.rate_limited to one of these is
 // asked again once its Retry-After has passed, shown nowhere, never counted toward RETRY_TOTAL_S and
@@ -54,7 +54,7 @@ export function retryAfterS(value, nowMs) {
 // quietly, and a large one (a sliced file of up to 50 MB) arriving slowly is read to its end.
 // A progress stream (expect 'stream') is handed over once its headers arrive: the attempt's time
 // covers only those, and its caller's signal goes on ending it while the caller reads it.
-async function attemptOnce({ transport, clock, method, path, headers, body, timeoutS, expect, tellVersion, stop }) {
+async function attemptOnce({ transport, clock, method, path, headers, body, timeoutS, expect, tellVersion, stop, keepalive = false }) {
   const controller = new AbortController();
   const stopIt = () => controller.abort();
   if (stop) stop.addEventListener('abort', stopIt, { once: true });
@@ -68,7 +68,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
   try {
     let answer;
     try {
-      answer = await transport.send({ method, path, headers, body, signal: controller.signal });
+      answer = await transport.send({ method, path, headers, body, signal: controller.signal, ...(keepalive ? { keepalive } : {}) });
     } catch {
       return { retry: true };                       // no answer: the connection failed or timed out
     }
@@ -101,7 +101,12 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
         }
       }
     }
-    if (success) return { answer: { ok: true, status: answer.status, body: content } };
+    // a success's own headers stay readable (a part from Onshape names itself in them, phase 4)
+    if (success) {
+      const done = { ok: true, status: answer.status, body: content };
+      Object.defineProperty(done, 'header', { value: (name) => answer.header(name), enumerable: false });
+      return { answer: done };
+    }
     if (!isErrorReport(content)) {
       return { answer: { ok: false, status: answer.status, report: badAnswer(path, answer.status, text) } };
     }
@@ -151,6 +156,14 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     whose answer has a Retry-After header carries its seconds as `retryAfterS`. With expect 'stream' (a progress stream) a success resolves
 //     once its headers arrive to {ok: true, status, stream}, stream.chunks(onChunk) reading its
 //     body piece by piece until it ends, and `signal` ending it.
+//   From phase 4, inside Onshape's panel: extraHeaders(method, path, options), when given, adds
+//     the headers of a page in Onshape's panel to every request (panel-headers.js), reading the
+//     request's options (withoutOnshapeUser); the option timeoutS sets one attempt's time (a pick
+//     from Onshape, 90 s); keepalive asks the browser to finish the request after the page is left
+//     (the page's lines); trip: false makes a front.not_signed_in an answer like any other, for the
+//     question of who is signed in after a trip by Connect. signIn.refused(report) may answer a
+//     promise: the request then waits for it and is made again (a trip by Connect that ended
+//     signed in), counted afresh. A success's own headers are read with its `header(name)`.
 //   get, post, put: request with that method.
 //   link(path): a plain link's address, naming the current group in its query.
 //   pending(): the requests sent and not yet answered.
@@ -159,7 +172,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //   heard(version): a version heard otherwise, as a progress stream's `version` event, told the same way.
 //   onSettled(listener): told each time the last pending request ends.
 //   board: the retry board, for the panel line.
-export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null, groupRefused = null }) {
+export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null, groupRefused = null, extraHeaders = null }) {
   const board = createRetryBoard(clock);
   const versionListeners = new Set();
   const settledListeners = new Set();
@@ -173,6 +186,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     if (CHANGING.has(method)) headers['X-PenguinSlicer-Wizard'] = '1';
     if (options.json !== undefined) headers['Content-Type'] = 'application/json';
     else if (options.bytes !== undefined) headers['Content-Type'] = 'application/octet-stream';
+    if (extraHeaders) Object.assign(headers, extraHeaders(method, path, options));
     return headers;
   }
 
@@ -191,15 +205,16 @@ export function createApi({ transport, clock, version, currentGroup = () => null
   }
 
   async function request(method, path, options = {}) {
-    const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null, onAttempt = null } = options;
+    const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
     const attempt = () => (onAttempt && onAttempt(), attemptOnce({
       transport, clock, method, path,
       headers: headersFor(method, path, options),
       body: json !== undefined ? JSON.stringify(json) : bytes,
-      timeoutS: upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S,
+      timeoutS: timeoutS ?? (upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S),
       expect,
       tellVersion: (v) => { for (const listener of versionListeners) listener(v); },
       stop: signal,
+      keepalive,
     }));
     const STOPPED = { ok: false, stopped: true };
     if (signal && signal.aborted) return STOPPED;
@@ -239,10 +254,19 @@ export function createApi({ transport, clock, version, currentGroup = () => null
             board.done(entry);
             board.answered();
             const refusal = outcome.answer.ok ? null : outcome.answer.report;
-            if (signIn && refusal && refusal.code === NOT_SIGNED_IN) {
+            if (signIn && trip && refusal && refusal.code === NOT_SIGNED_IN) {
               // the page leaves on the sign-in trip, or shows the failed trip's message: the
-              // request waits for nothing, and nothing is shown where it was made
-              if (signIn.refused(refusal)) return new Promise(() => {});
+              // request waits for nothing, and nothing is shown where it was made. Inside
+              // Onshape's panel the trip by Connect answers a promise: once it ends signed in
+              // the request is made again, as one that had never failed.
+              const verdict = signIn.refused(refusal);
+              if (verdict && typeof verdict.then === 'function') {
+                await verdict;
+                entry = null;
+                index = 0;
+                continue;
+              }
+              if (verdict) return new Promise(() => {});
             } else if (signIn) {
               signIn.answered();
             }

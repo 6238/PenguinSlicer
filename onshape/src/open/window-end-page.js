@@ -3,7 +3,7 @@
 // outcome of the trip, addressed to the page's own origin and no other, then closes the window
 // CLOSE_MS later. A window it cannot close stays, showing the sentences. window-end.js runs it on
 // the page's own document and window.
-import { steadyClock } from './opened.js';
+import { steadyClock } from './open-page.js';
 
 export const CLOSE_MS = 300;
 

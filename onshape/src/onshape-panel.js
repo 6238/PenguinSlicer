@@ -18,8 +18,8 @@
 //   - every message carrying documentId, workspaceId and elementId as they arrived, the
 //     unfilled text included (Onshape's page refuses an empty workspace id)                SEEN
 // Every message heard and sent is a line, so that a calibration run can correct this from the log.
-import { isOnshapeOrigin } from './open/context.js';
-import { messageText } from './open/lines.js';
+import { isOnshapeOrigin } from './open/open-context.js';
+import { messageText } from './open/open-lines.js';
 
 export const PICK_PATH = '/api/onshape/parts';
 // One attempt of a pick, from sending until the answer's headers arrive: longer than the front

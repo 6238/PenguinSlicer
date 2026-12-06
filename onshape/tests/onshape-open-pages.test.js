@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { WATCH_MS } from '../src/open/connect-trip.js';
 import { addressAfter, startConnectPage } from '../src/open/connect-page.js';
 import { CLOSE_MS, endWindow } from '../src/open/window-end-page.js';
-import { WINDOW_BLOCKED } from '../src/open/sentences.js';
+import { WINDOW_BLOCKED } from '../src/open/open-sentences.js';
 import { FakeClock, settle } from './fakes.js';
 
 const CONTRACT = readFileSync(new URL('../../contracts/onshape-front-server.md', import.meta.url), 'utf8');

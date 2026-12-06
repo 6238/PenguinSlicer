@@ -8,6 +8,10 @@ import {
 
 const QUIET_CODES = new Set([
   'front.slice_unreachable', 'front.state_bucket_unreachable', 'front.too_many_requests', 'front.unexpected',
+  // phase 4: a renewal of Onshape's tokens to try again with the cookie as it then stands, and
+  // Onshape not answering or asking to wait while a part is picked (never onshape.took_too_long,
+  // which a retry would pay for twice)
+  'front.sign_in_renewing', 'onshape.unreachable', 'onshape.asked_too_often',
 ]);
 
 // Whether an error report is one the page retries by itself, quietly (the contract's list).

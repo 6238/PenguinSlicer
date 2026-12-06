@@ -96,3 +96,14 @@ export class FakeLocks {
 
   heldBy(tab) { return [...this.holders].filter(([, holder]) => holder === tab).map(([name]) => name); }
 }
+
+// FakeKeep: the browser's small findings kept across loads (localStorage), the seam browserKeep's
+// shape, shared by every page of one browser; values are kept as copies, as JSON would.
+export class FakeKeep {
+  constructor() { this.map = new Map(); }
+  get(name) { return this.map.has(name) ? structuredClone(this.map.get(name)) : null; }
+  set(name, value) {
+    if (value === null || value === undefined) this.map.delete(name);
+    else this.map.set(name, structuredClone(value));
+  }
+}

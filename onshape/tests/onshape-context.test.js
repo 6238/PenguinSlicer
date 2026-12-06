@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readPanelContext } from '../src/onshape-context.js';
-import { shapeOf } from '../src/open/context.js';
+import { shapeOf } from '../src/open/open-context.js';
 
 const DOC = '5f0c2a9e1b7d4c3a8e6f0001';
 const WS = '5f0c2a9e1b7d4c3a8e6f0002';

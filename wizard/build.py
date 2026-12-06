@@ -179,7 +179,27 @@ def specifiers(path, text, shown=None):
     return sorted(set(found))
 
 
-def build(src, dist, vendor=None):
+def open_files(onshape, files):
+    """The small scripts of the Connect page and of the small window's last page: every file of
+    `onshape`/open/, each of whose modules may import only other files of that folder by relative
+    name. {path: name}."""
+    folder = (Path(onshape) / "open").resolve()
+    if not folder.is_dir():
+        return {}
+    found = {}
+    for path in sorted(p for p in folder.iterdir() if p.is_file()):
+        shown = files.get(path.resolve(), f"onshape/open/{path.name}")
+        if path.suffix in (".js", ".mjs"):
+            for _start, _end, spec in specifiers(path, path.read_text(encoding="utf-8"), shown):
+                target = (path.parent / spec).resolve() if spec.startswith("./") else None
+                if target is None or target.parent != folder or not target.is_file():
+                    raise BuildError(f"{shown} imports {spec}: a file of onshape/src/open/ may import only another "
+                                     f"file of that folder, by a name starting ./")
+        found[path] = path.name
+    return found
+
+
+def build(src, dist, vendor=None, onshape=None):
     src, dist = Path(src), Path(dist)
     index = src / "index.html"
     if not index.is_file():
@@ -200,6 +220,14 @@ def build(src, dist, vendor=None):
         vendor = Path(vendor)
         for path in sorted(p for p in vendor.rglob("*.js") if p.is_file()):
             files[path.resolve()] = "vendor/" + path.relative_to(vendor).as_posix()
+    # The Onshape integration's browser half, a third source: each of its modules the page imports
+    # is built as one of the page's, and its small scripts are written to dist/open/ as they are.
+    opened = {}
+    if onshape is not None and Path(onshape).is_dir():
+        onshape = Path(onshape)
+        for path in sorted(p for p in onshape.rglob("*") if p.is_file()):
+            files[path.resolve()] = "onshape/" + path.relative_to(onshape).as_posix()
+        opened = open_files(onshape, files)
     owners = {}
     for path, shown in files.items():
         key = f"{path.stem}.<hash>{path.suffix}"
@@ -286,6 +314,11 @@ def build(src, dist, vendor=None):
     (dist / "assets").mkdir(parents=True)
     for path, name in names.items():
         (dist / "assets" / name).write_bytes(contents[path])
+    shutil.rmtree(dist / "open", ignore_errors=True)
+    if opened:
+        (dist / "open").mkdir(parents=True)
+        for path, name in opened.items():
+            (dist / "open" / name).write_bytes(path.read_bytes())
     (dist / "index.html").write_text(built_html, encoding="utf-8")
     return by_shown
 
@@ -295,9 +328,10 @@ def main(argv):
     parser.add_argument("--src", default=str(WIZARD / "src"))
     parser.add_argument("--dist", default=str(WIZARD / "dist"))
     parser.add_argument("--vendor", default=str(WIZARD / "vendor"))
+    parser.add_argument("--onshape", default=str(WIZARD.parent / "onshape" / "src"))
     args = parser.parse_args(argv[1:])
     try:
-        assets = build(args.src, args.dist, vendor=args.vendor)
+        assets = build(args.src, args.dist, vendor=args.vendor, onshape=args.onshape)
     except BuildError as error:
         print(f"build: {error}", file=sys.stderr)
         return 1

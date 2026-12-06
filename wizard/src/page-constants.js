@@ -75,3 +75,7 @@ export const PART_COLOURS = [0xb4bf96, 0xd6a6c8, 0x9cc9b0, 0xd6c08f, 0xc9a0a0, 0
 
 // The main thread is never held longer than this (the guide, "Keeping the page answering").
 export const MAIN_THREAD_HOLD_MS = 250;
+
+// Inside Onshape's panel (phase 4): the page's width is a line of its own when it changes, at most
+// once in this many seconds (contracts/onshape-front-server.md, the line `width`).
+export const WIDTH_LINE_S = 5;
