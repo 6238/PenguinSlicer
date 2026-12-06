@@ -384,11 +384,22 @@ def test_a_slice_job_still_waiting_past_the_walks_turn_is_reported_busy(clock):
 
 def test_held_back_is_judged_against_the_slice_services_own_clock():
     # As written: each report arrives as long after the first as it was written.
-    assert held_back([(10.0, 0.5), (11.0, 1.5), (12.5, 3.0)]) == pytest.approx(0.0)
+    held, judged = held_back([(10.0, 0.5), (11.0, 1.5), (12.5, 3.0)])
+    assert held == pytest.approx(0.0) and not judged
     # Held to the end: the first arrives with the last though written 2.5 s before it.
-    assert held_back([(12.4, 0.5), (12.45, 1.5), (12.5, 3.0)]) == pytest.approx(2.4)
+    held, judged = held_back([(12.4, 0.5), (12.45, 1.5), (12.5, 3.0)])
+    assert held == pytest.approx(2.4) and judged
+    # A slice of a few tenths of a second, as the tiny part's: held to its end, every report
+    # at once, is held; passed on with the network's jitter is not.
+    assert held_back([(5.0, 0.10), (5.0, 0.20), (5.001, 0.35)])[1]
+    assert not held_back([(5.0, 0.10), (5.13, 0.20), (5.24, 0.35)])[1]
+    # The tiny part's running reports, as the real Orca wrote them on an aarch64 Linux
+    # machine: too quick to tell.
+    assert held_back([(0.0, 0.074), (0.0205, 0.095), (0.0238, 0.098), (0.0303, 0.105)]) is None
+    # A long slice: more than a second late is held, whatever its share.
+    assert held_back([(10.0, 0.0), (21.5, 10.0), (21.6, 20.0)])[1]
     # Too little of the slice service's time to tell, or too few reports.
-    assert held_back([(10.0, 0.5), (10.1, 0.9)]) is None
+    assert held_back([(10.0, 0.5), (10.01, 0.55)]) is None
     assert held_back([(10.0, 0.5)]) is None
 
 

@@ -35,7 +35,7 @@ commands in `deploy/` refuse every name but PenguinSlicer's own.
 
 ## The commands
 
-Three commands, run from a checkout of the repository with Python 3.12, in the folder
+Four commands, run from a checkout of the repository with Python 3.12, in the folder
 `deploy/`:
 
 ```
@@ -43,11 +43,13 @@ cd deploy
 python3 -m penguin_deploy setup              # bring Railway and Cloudflare to the settings file
 python3 -m penguin_deploy deploy --commit <commit of main>
 python3 -m penguin_deploy check              # the deploy check alone
+python3 -m penguin_deploy walk               # the walk alone
 ```
 
-`make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>` and `make -C deploy check`
-do the same. The deploy check runs the front server's own check, so run
-`make -C front install` once first.
+`make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>`, `make -C deploy check` and
+`make -C deploy walk` do the same. The deploy check runs the front server's own check, and
+the walk has the front server's own code make its cookie, so run `make -C front install`
+once first.
 
 The deploy command uploads each release to Railway with Railway's own command-line tool,
 `railway`, so it must be installed and on the path where the deploy command runs, as
@@ -59,7 +61,7 @@ run them:
 
 | Variable | What it is | Needed by |
 |---|---|---|
-| `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | all three |
+| `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | all four (the walk reads the cookie key with it) |
 | `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | A Cloudflare token with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup |
 | `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, deploy, check |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
@@ -75,9 +77,10 @@ address bar, and the log may show it): it is the setting `ONSHAPE_CLIENT_ID` in
 `deploy/settings.toml`. While it is empty there, the setup command stops and names it.
 
 What each command answers: status 0 when done; 1 when something failed (a deploy, the deploy
-check, a missing secret, Railway or Cloudflare refusing); 2 when it refused to act (a name, an
-argument, or a state it will not correct by itself, such as a public domain on the slice
-service).
+check, the walk, a missing secret, Railway or Cloudflare refusing); 2 when it refused to act (a
+name, an argument, or a state it will not correct by itself, such as a public domain on the
+slice service); 3 when the walk could not finish because the slicer was busy with a user's
+slice, which is not a failure of the release.
 
 **Railway's limit on requests.** A Railway token may make 1,000 requests an hour, shared by
 everyone and every agent using it, and asking too often once locked the token out for forty
@@ -169,6 +172,7 @@ python3 -m penguin_deploy deploy --commit <commit of main>
    a new container whose health check never answers never takes over. The variable is set
    back to the commit that still runs.
 5. Then the deploy check, given the commit each service runs.
+6. Once the deploy check passes, the walk (below).
 
 Nothing is rolled back by itself.
 
@@ -191,6 +195,57 @@ bucket. It prints one line a step, `ok` or `FAIL` with what it saw, then a sente
 | `log` | The log bucket holds the front server's start line of its commit (when it was deployed just now) and a line of the slice service of its commit: this shows the front server reaches R2, reaches the slice service, and that the log is gathered |
 
 Run it alone at any time with `python3 -m penguin_deploy check`.
+
+## Reading the walk's report
+
+The walk uses the hosted service as a signed-in user would, after every deploy, so that
+nobody has to try production by hand. It signs in as **the test identity**, a made-up user
+with one group of its own that no real user can be or belong to: it reads the cookie key from
+the front service's variables at Railway with the same Railway token, and the front server's
+own code seals the cookie. Nobody signs in to Onshape, and nothing new is made or kept by
+anyone. The key and the cookie are never printed.
+
+A walk that passes prints two lines: its total time, against its target of 30 seconds when
+the slicer is free, its three slowest steps, and the sliced file it made. A walk over the
+target still passes; read the slowest steps for where the time went.
+
+A walk that fails says at which step, then lists every step so far with its time, `ok` or
+`FAIL`, and for the failure what was expected and what came back: the status, the error's
+code and its two sentences, and the detail the service logged.
+
+| Step | What `ok` means |
+|---|---|
+| `key` | The front service has its cookie key at Railway |
+| `cookie` | The front server's own code made the test identity's cookie (`make -C front install` was run) |
+| `me` | The front server reads the cookie: the test identity is signed in. A refusal here, "not signed in", means the key at Railway is not the one the front server runs with: most likely it was changed at Railway and the front service not yet deployed |
+| `configuration`, `settings-table` | The configuration and the table of settings are served |
+| `page`, `asset` | The wizard's page and one of its files are served to a signed-in user |
+| `part` | The tiny part (a 10 by 10 by 2 mm box) is uploaded and checked |
+| `submit` | A plate of one instance of it is accepted for slicing |
+| `progress` | The slice ends done, its progress followed on its stream, the reports arriving as they are written; "held back" means Cloudflare or Railway's edge kept the stream's events and sent them together |
+| `summary`, `file` | The sliced file's details are served, and the sliced file downloads whole and holds the plate's G-code |
+| `mark` | A request that changes something without the wizard's mark is refused |
+| `sign-out`, `signed-out` | Signing out removes the cookie, and the next request is answered "not signed in" |
+
+**The slicer was busy.** The slice service slices one plate at a time, with four waiting, and
+a user's slice may be ahead of the walk's. The walk waits its turn for up to three minutes,
+then stops with status 3 and says the slicer was busy: not a failure of the release. Run
+`python3 -m penguin_deploy walk` again a little later.
+
+**What it leaves behind.** Its part and slice job, gone two hours after their last use; its
+sliced file, refused and deleted two hours after the slice; its lines in the log bucket,
+kept ninety days and left out of the log's reports of who uses the service. It changes no
+configuration.
+
+## When the walk fails
+
+The release is in production, as when the deploy check fails, and the same steps apply
+(below): read the walk's report and the log bucket for that time, put the previous release
+back first if users are harmed, then find where a fake differs from the real service. The
+walk's own fake of the front server is `deploy/tests/front_standin.py`; the front server's
+fakes are those listed below. The walk's lines in the log carry the test identity's user
+key, `penguinslicer-walk`: read them with `make -C front log ARGS="--user penguinslicer-walk
+--since 1h"`.
 
 ## When the deploy check fails
 

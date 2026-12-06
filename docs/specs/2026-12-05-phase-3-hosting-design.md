@@ -41,7 +41,8 @@ Sat 2026-12-05 unless marked *believed*:
 - **Cloudflare is in front and is not a wall.** Railway serves the same name to anyone who
   goes around Cloudflare, so every limit is the front server's own and the client's address
   is the one Railway reports.
-- **A release goes to production and is checked there by a script.** One command does it.
+- **A release goes to production and is checked there by a script,** then walked there by
+  a made-up user, from signing in to a downloaded slice. One command does it.
   What keeps a faulty release away is the suites inside the container, made better from the
   records of every failure met in production. What starts that command (a person, or GitHub
   on every merge) is [a choice left to the owner](#the-owners-choice-what-starts-a-deploy).
@@ -65,6 +66,8 @@ These terms belong to this design; every other term is the plan's or the archite
 | **draining time** | The time Railway gives a container between telling it to stop and killing it. |
 | **health check** | The request Railway makes of a new container, waiting for an answer of success before it sends the container any traffic. |
 | **deploy check** | The script that checks the hosted service after the deploy command has deployed to it (the front server's `check-deploy`, run by its make target `test-hosted`). |
+| **the walk** | The command, run by the deploy command after the deploy check, that walks the hosted service as a signed-in user would, from who is signed in to a slice of a tiny part downloaded and signing out, with no Onshape sign-in ([The walk](#the-walk)). |
+| **the test identity** | The made-up user the walk signs in as, with one group of its own, defined once in the front server's code; no real user can be it or act for its group. |
 | **the setup command** | The command, kept in the repository, that creates and corrects the services, settings, buckets and DNS records. |
 | **the deploy command** | The command, kept in the repository, that deploys a release to the services that need it and runs the deploy check. |
 | **the development copy** | The front server and slice service an owner or agent runs on one machine, reached at `http://localhost:6238`. |
@@ -388,10 +391,12 @@ PenguinSlicer's own:
   report each deploy's outcome, and runs the deploy check. Which commit a service runs is
   recorded on the service at Railway by the deploy command, as a variable the build also
   reads, so the version never depends on how the files reached Railway. Which folders belong
-  to which image is written once, in the settings file; a test holds each Dockerfile to it. A deploy that Railway marks failed,
-  or a deploy check that fails, ends the command with a failure and a report in plain words;
-  nothing is rolled back by itself.
+  to which image is written once, in the settings file; a test holds each Dockerfile to it. Once the deploy check passes it runs
+  the walk. A deploy that Railway marks failed, a deploy check that fails, or a walk that
+  fails, ends the command with a failure and a report in plain words; nothing is rolled back
+  by itself.
 - **Check** runs the deploy check alone.
+- **Walk** runs the walk alone.
 
 **The deploy check** asks only what needs no sign-in, and reads the log bucket. It is given
 the commit each service should be running, which need not be the same commit, since a
@@ -404,6 +409,59 @@ start line when it was deployed just now, otherwise its latest once-a-minute lin
 which carries the slice service's version) written in the last few minutes by the bucket's
 own clock. The last shows three joints at once: the front server reaches R2, it reaches the
 slice service over the private network, and the log is being gathered.
+
+### The walk
+
+The deploy check asks only what needs no sign-in, so it cannot show that a signed-in user
+can slice. The walk does, after every deploy, with nobody signing in to Onshape and no
+credential added: the owner decided on Sat 2026-12-05 that every deploy proves the basics
+work, quickly, with nothing new for anyone to make or maintain.
+
+**How it signs in.** A sign-in is only the cookie, sealed with the cookie key; the front
+server keeps no session. The walk reads the cookie key from the front service's variables at
+Railway, one request with the Railway token the deploy command already uses, and has the
+front server's own cookie code, run in the front server's environment, seal the cookie of
+**the test identity**. Nothing is added to the hosted front server: no route, no setting, no
+secret. The key and the cookie are held in the walk's memory only, and never printed, logged,
+written to disk or put in an error.
+
+**The test identity** is defined once, in the front server's code, where the walk and the
+command that reads the log both name it. Its user id, `penguinslicer-walk`, and its one
+group, `penguinslicer-walk-group`, cannot be Onshape's ids, which are 24 hexadecimal digits;
+so no real user is the test identity, no real cookie lists its group, and the test identity
+lists no real group. Its name says it is a made-up user. Its cookie carries what a real one
+carries, Onshape's tokens among them, made up and marked `NOT-AN-ONSHAPE-TOKEN`. The front
+server treats it as any user; the command that reads the log leaves its lines out of the
+reports of who uses the service and says how many it left out.
+
+**What it does,** against the hosted address, with a user agent of its own, each step timed:
+who is signed in is the test identity; the configuration and the table of settings are
+served; the wizard's page and one of its files are served; a tiny part, a box of 10 by 10 by
+2 mm in 12 triangles, is uploaded; a plate configuration with one instance of it is
+submitted with the first profile of the configuration; the slice job is followed on its
+progress stream to its end, checking that the reports arrive as they are written and are not
+held back on the way; the sliced file's details are read, and the sliced file is downloaded
+and opened (a zip holding the plate's G-code, its layer count and its moves); a request that
+changes something without the wizard's mark is refused; signing out removes the cookie and
+the next request is answered "not signed in".
+
+**What it leaves behind,** each removed by the service's own rules: the part in the slice
+service's part store (two hours after its last use), the slice job in the slice service's
+memory (two hours after it ends), the sliced file (two hours after its slice ended), and its
+log lines (ninety days). It writes no configuration.
+
+**Its report** is plain words. A walk that passes prints two lines: its total time, its
+slowest steps and the sliced file. One that fails names the step, what was expected and what
+came back (the status, the error code and the error report's sentences), lists every step
+before it with its time, and ends the deploy command with a failure. Its target is under 30
+seconds when the slicer is free, most of it Orca's slice; a slower walk is a finding, never a
+failure.
+
+**A busy slicer.** The slice service runs one Orca at a time with four waiting, so a user's
+slice may be ahead of the walk's. The walk waits its turn for up to three minutes; past that
+it reports that the slicer was busy, which is not a failure of the release, and the deploy
+command ends with a status of its own (3). Once its slice runs, two minutes bound it, as a
+guard against a hang.
 
 **When the deploy check fails,** the release is in production and nothing is rolled back by
 itself. The failure is worked from the records, as the owner decided: the deploy check's
@@ -611,6 +669,12 @@ What must change in the living documents when this design is built; the build ch
   two keys it makes straight to Railway and prints neither; the settings file holds no secret.
 - **Limits are enforced by the front server, not by Cloudflare,** since Cloudflare can be
   gone around.
+- **Whoever holds the cookie key can sign in as anyone.** That has been so since the cookie
+  was designed: a sign-in is the cookie, and the key seals it. The walk uses it for the test
+  identity alone, a made-up user who can act for no real group; it reads the key at Railway
+  with the token the deploy command already holds, which can read every variable of the
+  front service anyway, and keeps it in memory only. So the walk adds no credential and
+  widens no one's reach.
 
 ### What the private network lets through
 

@@ -73,11 +73,21 @@ PART_NAME = "deploy-walk"
 #: Where its one instance sits: inside the plate of every printer in the profile catalog, the
 #: smallest of which is 180 mm square.
 PLACE_MM = (90.0, 90.0)
-#: A report held back for longer than this, compared with the stream's last report, is held.
+#: Whether the stream's reports were held back is judged against the slice service's own
+#: clock: the reports' `elapsed_s` say when each was written. A report that reached the walk
+#: later, compared with the stream's last report, than it was written by more than
+#: `HELD_AFTER_S`, or by more than `HELD_SHARE` of the time the reports span, was held: a
+#: stream held to its end delivers every report at once, a share of 1, while one passed on as
+#: written shows only the network's jitter. Reports that span less than `HELD_MIN_SPAN_S` are
+#: too quick to tell, since tens of milliseconds of jitter would decide. The real Orca slices
+#: the tiny part so fast that its running reports after the stream opens span 0.03 to 0.07 s
+#: on an aarch64 Linux machine (the smoke slice at Railway took 0.3 s in all), so the walk
+#: usually says "too quick to tell" and judges only a slice that ran longer (a busy machine,
+#: a slower Orca); the measurement `make -C wizard measure-progress-hosted` with a larger
+#: part is the evidence for a long slice.
 HELD_AFTER_S = 1.0
-#: Progress whose reports span less than this (by the slice service's own `elapsed_s`) is too
-#: quick to tell held from unheld.
-HELD_MIN_SPAN_S = 1.0
+HELD_SHARE = 0.75
+HELD_MIN_SPAN_S = 0.2
 FINAL = ("done", "failed", "cancelled")
 WAITING_CODES = ("slice.busy", "slice.stopping")
 #: The front server's error report that means no sign-in.
@@ -100,10 +110,9 @@ class Limits:
     reopen_s: float = 1.0
 
 
-def walk_part():
+def walk_part(x=10.0, y=10.0, z=2.0):
     """A binary STL of a 10 x 10 x 2 mm box, 12 triangles, each face wound outward: the
     smallest solid the real Orca slices, in a few layers, in a few seconds."""
-    x, y, z = 10.0, 10.0, 2.0
     v = [(0, 0, 0), (x, 0, 0), (x, y, 0), (0, y, 0), (0, 0, z), (x, 0, z), (x, y, z), (0, y, z)]
     faces = [((0, 0, -1), (0, 2, 1)), ((0, 0, -1), (0, 3, 2)),
              ((0, 0, 1), (4, 5, 6)), ((0, 0, 1), (4, 6, 7)),
@@ -342,7 +351,7 @@ class Walk:
                              "(docs/guides/hosting.md, \"Setting it up from nothing\")?")
         self.key = key
         self.secrets.append(key)
-        return "read at Railway (never shown)"
+        return "the cookie key read (never shown)"
 
     def step_cookie(self):
         try:
@@ -521,15 +530,16 @@ class Walk:
             raise StepFailed("the done report carrying the sliced file's details",
                              f"{json.dumps(final)[:300]}")
         self.details = final["sliced_file"]
-        held = held_back(arrivals)
-        if held is not None and held > HELD_AFTER_S:
+        judged = held_back(arrivals)
+        if judged is not None and judged[1]:
             raise StepFailed(
                 "progress reports arriving as they are written",
-                f"reports held back: one written {held:.1f} s before the stream's last running "
-                "report arrived with it, so something between the front server and here "
-                "(Cloudflare, Railway's edge) holds the stream's events back")
+                f"reports held back: one written {judged[0]:.2f} s before the stream's last "
+                "running report arrived with it, so something between the front server and "
+                "here (Cloudflare, Railway's edge) holds the stream's events back")
         waited = (running_since - self.turn_began) if running_since is not None else 0.0
-        judged = "unheld" if held is not None else "too quick to tell held from unheld"
+        judged = "too quick to tell held from unheld" if judged is None else \
+            f"unheld (at most {judged[0]:.2f} s late)"
         return (f"done; {running} running reports, {judged}; "
                 f"{waited:.1f} s waiting for the slicer"
                 + (f", {streams} streams" if streams > 1 else ""))
@@ -647,15 +657,19 @@ def first_profile(configuration):
 
 
 def held_back(arrivals):
-    """How long, at most, a running report reached the walk later than the stream's last one
-    shows it should have, in seconds; None when the reports span too little of the slice
-    service's own time to tell. `arrivals` is [(when it arrived by the walk's clock, its
-    `elapsed_s`)], in order."""
-    if len(arrivals) < 2 or arrivals[-1][1] - arrivals[0][1] < HELD_MIN_SPAN_S:
+    """(how long, at most, a running report reached the walk later than the stream's last
+    one shows it should have, in seconds; whether that is held) or None when the reports span
+    too little of the slice service's own time to tell. `arrivals` is [(when it arrived by
+    the walk's clock, its `elapsed_s`)], in order."""
+    if len(arrivals) < 2:
+        return None
+    span = arrivals[-1][1] - arrivals[0][1]
+    if span < HELD_MIN_SPAN_S:
         return None
     last_arrival, last_elapsed = arrivals[-1]
-    return max((last_elapsed - elapsed) - (last_arrival - arrival)
+    held = max((last_elapsed - elapsed) - (last_arrival - arrival)
                for arrival, elapsed in arrivals)
+    return held, held > min(HELD_AFTER_S, HELD_SHARE * span)
 
 
 def sliced_file_problem(data):
