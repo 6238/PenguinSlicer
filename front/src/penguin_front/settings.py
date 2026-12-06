@@ -109,10 +109,10 @@ class Settings:
     retry_first_wait_s: float | None = None
     #: The R2 form's endpoint, credential and buckets; None when both buckets are folders.
     r2: R2 | None = None
-    #: Whether Cloudflare's proxy stands in front of the front server
-    #: (PENGUIN_BEHIND_CLOUDFLARE, `1`): a client's address is then Cloudflare's report of it
+    #: Whether the front server is reached through Railway's edge (PENGUIN_BEHIND_RAILWAY_EDGE,
+    #: `1`): a client's address is then the one Railway's edge writes in `X-Real-IP`
     #: (`connector_routes.client_of`).
-    behind_cloudflare: bool = False
+    behind_railway_edge: bool = False
 
     @property
     def hosted(self):
@@ -151,7 +151,7 @@ class Settings:
             state_dir=state_dir,
             log_dir=log_dir,
             r2=r2,
-            behind_cloudflare=_flag(env, "PENGUIN_BEHIND_CLOUDFLARE"),
+            behind_railway_edge=_flag(env, "PENGUIN_BEHIND_RAILWAY_EDGE"),
             wizard_dist=_folder(env, "PENGUIN_WIZARD_DIST", CHECKOUT / "wizard" / "dist"),
             version=version,
             base_url=base_url,

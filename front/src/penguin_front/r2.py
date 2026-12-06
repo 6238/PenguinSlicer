@@ -53,6 +53,10 @@ TIMEOUT_S = 60
 LIST_PAGE = 1000
 #: A marker as R2 gives it: hexadecimal digits, and for a multipart object `-<parts>`.
 MARKER_FORM = re.compile(r"[0-9a-fA-F]{1,64}(-[0-9]{1,5})?")
+#: The user agent of every request: a name of its own, since Cloudflare refuses a script's
+#: default one (Python's `Python-urllib/x` was refused 403, error 1010, in the trial of
+#: Sat 2026-12-05, docs/orchestration/phase-3/trials/railway.md, D).
+USER_AGENT = "penguinslicer-front/1"
 #: The SHA-256 of nothing, the payload hash of a request without a body.
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
@@ -140,7 +144,8 @@ class R2Bucket:
         self._access_key_id = access_key_id
         self._secret_access_key = secret_access_key
         self._host = httpx.URL(self.endpoint).netloc.decode()
-        self._client = httpx.Client(transport=transport, timeout=TIMEOUT_S)
+        self._client = httpx.Client(transport=transport, timeout=TIMEOUT_S,
+                                    headers={"User-Agent": USER_AGENT})
 
     def __repr__(self):
         return f"R2Bucket({self.endpoint!r}, {self.bucket!r})"

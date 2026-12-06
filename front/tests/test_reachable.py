@@ -47,6 +47,11 @@ def started_on(tmp_path, clock, monkeypatch, host, **extra):
     made = waitress.create_server
 
     def on_loopback(app, **kwargs):
+        # For `::` the front server hands waitress a socket of both families, bound and not
+        # yet listening: it is closed unused, and loopback taken in its place.
+        for sock in kwargs.pop("sockets", []):
+            sock.close()
+            kwargs["port"] = 0
         return made(app, **{**kwargs, "host": "127.0.0.1"})
 
     monkeypatch.setattr(waitress, "create_server", on_loopback)

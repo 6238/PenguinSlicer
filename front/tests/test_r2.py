@@ -75,6 +75,8 @@ def test_every_request_is_signed_with_the_credential_and_dated_by_the_clock(buck
     assert (method, path) == ("PUT", "/state/a")
     assert headers["authorization"].startswith(f"AWS4-HMAC-SHA256 Credential={KEY_ID}/")
     assert SECRET not in headers["authorization"]
+    # A user agent of its own: Cloudflare refuses a script's default one.
+    assert headers["user-agent"] == "penguinslicer-front/1"
     assert headers["x-amz-date"] == "20261127T221405Z" and clock.now() == 1_795_817_645.0
 
 

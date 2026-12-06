@@ -1,5 +1,5 @@
 """Running hosted (README-details.md, "Running hosted"): the buckets in the form the settings
-give, the health route, the client's address behind Cloudflare and the public scheme."""
+give, the health route, the client's address behind Railway's edge and the public scheme."""
 
 import io
 import json
@@ -157,7 +157,7 @@ def test_the_health_route_collides_with_no_request_of_the_contract():
 
 
 @contextmanager
-def serving(tmp_path, clock, monkeypatch, *, relay_package=None, **extra):
+def serving(tmp_path, clock, monkeypatch, *, relay_package=None, host=None, **extra):
     """The running front server on a port the system chooses: (port, the application, the
     lines written so far). Stopped after the block."""
     import penguin_front.server as server_module
@@ -177,7 +177,7 @@ def serving(tmp_path, clock, monkeypatch, *, relay_package=None, **extra):
         listening.set()
 
     thread = threading.Thread(target=lambda: result.append(server_module.serve(
-        parse_args(["serve", "--port", "0"]),
+        parse_args(["serve", "--port", "0", *(["--host", host] if host else [])]),
         environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2", PENGUIN_VERSION=VERSION, **extra),
         stdout=stdout, stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_package)))
@@ -192,8 +192,8 @@ def serving(tmp_path, clock, monkeypatch, *, relay_package=None, **extra):
     assert result == [0]
 
 
-def http(port, head):
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+def http(port, head, address="127.0.0.1"):
+    with socket.create_connection((address, port), timeout=10) as connection:
         connection.sendall(head.encode("latin-1"))
         answer = b""
         while chunk := connection.recv(65536):
@@ -236,6 +236,33 @@ def test_the_health_route_answers_only_once_the_start_has_run_to_its_end(tmp_pat
     assert json.loads(answer.partition(b"\r\n\r\n")[2]) == {"version": VERSION}
 
 
+@pytest.mark.parametrize("host", ["::", "[::]"])
+def test_listening_on_every_address_takes_both_ipv4_and_ipv6(tmp_path, clock, monkeypatch,
+                                                             host):
+    # Railway's edge comes over IPv4, its health check over IPv6. Given a socket, waitress
+    # still reads its default address, 0.0.0.0, which no network is asked about: the suite's
+    # guard on name lookups lets that one through here.
+    guarded = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda name, *rest, **kw: (
+        guarded("127.0.0.1", *rest, **kw) if name == "0.0.0.0" else guarded(name, *rest, **kw)))
+    with serving(tmp_path, clock, monkeypatch, host=host) as (port, _app, lines):
+        request = "GET /health HTTP/1.1\r\nHost: healthcheck.railway.app\r\nConnection: close\r\n\r\n"
+        assert http(port, request)[0] == 200
+        assert http(port, request, "::1")[0] == 200
+        assert lines()[0]["host"] == host
+
+
+def test_an_address_of_both_families_already_taken_stops_the_start(monkeypatch):
+    from penguin_front.server import listening_on
+
+    with socket.socket(socket.AF_INET6) as taken:
+        taken.bind(("::", 0))
+        taken.listen()
+        with pytest.raises(OSError):
+            listening_on("::", taken.getsockname()[1])
+    assert listening_on("127.0.0.1", 0) == {"host": "127.0.0.1", "port": 0}
+
+
 # The client's address and the scheme.
 
 def settings_of(tmp_path, **extra):
@@ -245,26 +272,37 @@ def settings_of(tmp_path, **extra):
 @pytest.mark.parametrize("reported, seen", [
     ("198.51.100.7", "198.51.100.7"), (" 2001:db8::7 ", "2001:db8::7"),
     ("", "10.0.0.5"), ("not an address", "10.0.0.5"), ("198.51.100.7, 10.1.1.1", "10.0.0.5")])
-def test_behind_cloudflare_the_address_is_cloudflares_report_when_it_is_an_address(
+def test_behind_railway_edge_the_address_is_the_edges_x_real_ip_when_it_is_an_address(
         tmp_path, reported, seen):
-    settings = settings_of(tmp_path, PENGUIN_BEHIND_CLOUDFLARE="1")
+    settings = settings_of(tmp_path, PENGUIN_BEHIND_RAILWAY_EDGE="1")
     environ_ = {"REMOTE_ADDR": "10.0.0.5", "wsgi.url_scheme": "http"}
     if reported:
-        environ_["HTTP_CF_CONNECTING_IP"] = reported
+        environ_["HTTP_X_REAL_IP"] = reported
     assert client_of(environ_, settings)[0] == seen
 
 
-def test_not_behind_cloudflare_its_header_is_never_believed(tmp_path):
+def test_cloudflares_header_is_never_believed(tmp_path):
+    # Railway's edge serves the public name without Cloudflare too, and passes a forged
+    # CF-Connecting-IP unchanged (trial of Sat 2026-12-05, D).
+    forged = {"REMOTE_ADDR": "10.0.0.5", "HTTP_CF_CONNECTING_IP": "203.0.113.7"}
+    assert client_of(forged, settings_of(tmp_path))[0] == "10.0.0.5"
+    assert client_of(forged, settings_of(tmp_path, PENGUIN_BEHIND_RAILWAY_EDGE="1"))[0] == \
+        "10.0.0.5"
+    assert client_of(dict(forged, HTTP_X_REAL_IP="198.51.100.7"), settings_of(
+        tmp_path, PENGUIN_BEHIND_RAILWAY_EDGE="1"))[0] == "198.51.100.7"
+
+
+def test_not_behind_railway_edge_x_real_ip_is_never_believed(tmp_path):
     settings = settings_of(tmp_path)
-    assert client_of({"REMOTE_ADDR": "10.0.0.5", "HTTP_CF_CONNECTING_IP": "198.51.100.7"},
+    assert client_of({"REMOTE_ADDR": "10.0.0.5", "HTTP_X_REAL_IP": "198.51.100.7"},
                      settings) == ("10.0.0.5", "http")
 
 
-def test_behind_cloudflare_is_a_flag(tmp_path):
-    assert settings_of(tmp_path, PENGUIN_BEHIND_CLOUDFLARE="1").behind_cloudflare is True
-    assert settings_of(tmp_path).behind_cloudflare is False
-    with pytest.raises(SettingError, match="PENGUIN_BEHIND_CLOUDFLARE"):
-        settings_of(tmp_path, PENGUIN_BEHIND_CLOUDFLARE="yes")
+def test_behind_railway_edge_is_a_flag(tmp_path):
+    assert settings_of(tmp_path, PENGUIN_BEHIND_RAILWAY_EDGE="1").behind_railway_edge is True
+    assert settings_of(tmp_path).behind_railway_edge is False
+    with pytest.raises(SettingError, match="PENGUIN_BEHIND_RAILWAY_EDGE"):
+        settings_of(tmp_path, PENGUIN_BEHIND_RAILWAY_EDGE="yes")
 
 
 def test_hosted_the_scheme_is_https_whatever_the_last_hop_was(tmp_path):
@@ -275,16 +313,16 @@ def test_hosted_the_scheme_is_https_whatever_the_last_hop_was(tmp_path):
     assert client_of({"wsgi.url_scheme": "https"}, settings_of(tmp_path))[1] == "https"
 
 
-def test_over_http_cloudflares_report_reaches_the_relay_and_hosted_the_scheme_is_https(
+def test_over_http_the_edges_x_real_ip_reaches_the_relay_and_hosted_the_scheme_is_https(
         tmp_path, clock, monkeypatch):
     # The web server drops the proxy headers of a client it does not trust (X-Forwarded-For
-    # and the rest); Cloudflare's own header is not among them, and passes to `client_of`.
+    # and the rest); X-Real-IP, which Railway's edge writes itself, is not among them.
     with serving(tmp_path, clock, monkeypatch, relay_package=relay_fake,
-                 PENGUIN_BEHIND_CLOUDFLARE="1",
+                 PENGUIN_BEHIND_RAILWAY_EDGE="1",
                  PENGUIN_BASE_URL="https://penguinslicer.example",
                  PENGUIN_RELAY_SECRET_KEY="5a" * 32) as (port, app, _lines):
         status, _ = http(port, "GET /printer/connector/sync HTTP/1.1\r\nHost: h\r\n"
-                               "CF-Connecting-IP: 198.51.100.7\r\n"
+                               "X-Real-IP: 198.51.100.7\r\nCF-Connecting-IP: 203.0.113.7\r\n"
                                "X-Forwarded-For: 203.0.113.9\r\nConnection: close\r\n\r\n")
         status_page, _ = http(port, "GET /nothing HTTP/1.1\r\nHost: h\r\n"
                                     "Connection: close\r\n\r\n")

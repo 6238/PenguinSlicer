@@ -44,6 +44,9 @@ from .version import is_version
 COMMAND = "penguin_front check-deploy"
 #: How long one request of the check waits before it is a failure.
 REQUEST_TIMEOUT_S = 20
+#: The check's user agent: a name of its own, since Cloudflare refuses a script's default
+#: one (Python's was refused 403, error 1010, in the trial of Sat 2026-12-05).
+USER_AGENT = "penguinslicer-check-deploy/1"
 #: A request from another site: the origin a page of another address would send.
 ELSEWHERE = "https://elsewhere.invalid"
 
@@ -72,8 +75,9 @@ class Check:
         return version.rsplit("-", 1)[1] == self.expect[:7].lower()
 
     def ask(self, step, method, path, **kwargs):
+        headers = {"User-Agent": USER_AGENT, **kwargs.pop("headers", {})}
         try:
-            return self.client.request(method, self.url + path, **kwargs)
+            return self.client.request(method, self.url + path, headers=headers, **kwargs)
         except httpx.HTTPError as exc:
             self.say(step, False, f"{method} {path} had no answer: {type(exc).__name__}: {exc}")
             return None

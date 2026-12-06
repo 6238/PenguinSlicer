@@ -54,6 +54,14 @@ plate needs passed to the relay with each send and each status asked with `slice
 send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5)).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
+Of [Phase 3](#phase-3-hosted), built: [the R2 form of the bucket interface](#the-bucket-interface)
+with the fake of R2 and its calibration run, each bucket's form from the settings
+([Secrets and settings](#secrets-and-settings)), finishing work in flight when asked to stop
+([Stopping](#stopping)), and [running hosted](#running-hosted): the health route, the
+client's address behind Railway's edge and the public scheme, the image, the check after each
+deploy and the measurements' commands; [the command that reads the log bucket](#the-log);
+and the test that the previous front server's records are read, as far as it can be built
+before a second release ([The version](#the-version-and-old-and-new-versions-together)).
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -120,6 +128,7 @@ printer.
 - [Threads](#threads)
 - [Running the relay, from phase 5](#running-the-relay-from-phase-5)
 - [Secrets and settings](#secrets-and-settings)
+- [Running hosted](#running-hosted)
 - [Running phase 2 on one machine](#running-phase-2-on-one-machine)
 - [Limits](#limits)
 - [Security](#security)
@@ -1889,7 +1898,7 @@ settings `PENGUIN_STATE_DIR` and `PENGUIN_LOG_DIR`; the R2 form's under
 | `delete(name)` | Remove a file; one already gone is not an error |
 | `copy_onto_itself(name)` | Give the file a new store time, its contents unchanged |
 | `list(prefix)` | Every file whose name starts with `prefix`, sorted by name, each an `Entry` of `name`, `size` and `stored_at` |
-| `remove_abandoned(before)` | Remove what writes abandoned at or before that moment left behind, giving each one's name and size: the folder form's temporary files, by their modification time (a process ended in the middle of a write leaves one, which no listing shows); the R2 form's will be its unfinished multipart uploads (phase 3, to be checked when it is built, as is whether a bucket lifecycle rule does it instead) |
+| `remove_abandoned(before)` | Remove what writes abandoned at or before that moment left behind, giving each one's name and size: the folder form's temporary files, by their modification time (a process ended in the middle of a write leaves one, which no listing shows); the R2 form has none to remove, since it begins no multipart upload (checked when it was built, below), and makes no request |
 
 A file not there is `NotFound`; a conditional write whose condition does not hold is
 `ConditionFailed` and writes nothing; a store that cannot be read or written is
@@ -1903,9 +1912,44 @@ files' names in the folder form is not found and its delete is harmless, and a l
 a file is empty, as R2 answers. One difference remains and the layout never meets it: R2
 can hold a file `a` beside a file `a/b`, the folder form cannot, and a write that would make
 a name both a file and a folder is `BucketUnavailable` there. Reads and writes pass in pieces of at
-most `CHUNK_BYTES` (1 MB), so a sliced file is never held whole in memory. *Proposed:* the
-R2 form uses R2's S3-compatible interface, with `If-Match` and `If-None-Match` for the
-conditional writes and the ETag as the marker. The folder form writes to a temporary file
+most `CHUNK_BYTES` (1 MB), so a sliced file is never held whole in memory.
+
+**The R2 form as built** (`penguin_front.r2.R2Bucket`, phase 3), over R2's S3-compatible
+interface: five calls, PutObject, GetObject, DeleteObject, CopyObject and ListObjectsV2
+(path-style, `<endpoint>/<bucket>/<key>`, each key encoded but for `/` and the unreserved
+characters), each signed with AWS Signature Version 4 (`r2.sign`, region `auto`, service
+`s3`, the payload's SHA-256 signed) on the standard library's `hmac` and `hashlib` and sent
+with `httpx`, which the front server already depends on: no new dependency. A client library
+of hundreds of calls with an HTTP stack of its own would be the larger risk for five calls;
+the signing is held to AWS's two published examples (`tests/test_r2.py`). The marker is the
+ETag without its quotes, lower-cased (`r2._marker`; for a single-part object the MD5 of its
+contents, seen); `if_marker` is sent as `If-Match: "<marker>"` and `if_absent` as
+`If-None-Match: *`, and R2's `412` is `ConditionFailed` (seen), as is S3's `409` for a
+conditional write racing another (believed); a marker not of the ETag's form (hexadecimal,
+and `-<parts>` for a multipart object) can match nothing and is `ConditionFailed` without a
+request, so no text from a page reaches a header. **A write** is gathered first into a
+`SpooledTemporaryFile` (in memory up to `chunk_bytes`, then on the disk), so a source that
+fails halfway sends nothing and the stored file stays as it was, and sent as one PutObject
+with its length; no multipart upload is begun (one PutObject takes up to 5 GiB, a sliced
+file is at most 50 MB), so **`remove_abandoned` has nothing to remove**, which answers the
+question this table left open: a write cut short leaves nothing in the bucket, and its
+temporary file is removed when the write ends or, in a process killed mid-write, goes with
+the container's own temporary folder at the next deploy. R2's default rule that ends
+unfinished multipart uploads after seven days is then never needed. **The store time** is
+R2's: a listing's `LastModified` (ISO 8601, to the millisecond), a read's `Last-Modified`
+(to the second), and a copy onto itself's `CopyObjectResult` (`x-amz-metadata-directive:
+REPLACE`), which moves it (seen). **Failures:** no answer, `5xx`, `429` (one write a second to
+one key, documented), `403` (a credential refused) or an answer not readable is
+`BucketUnavailable`, naming the call, the status and R2's code, never the credential; a
+`404` is `NotFound`; a read cut partway is `BucketUnavailable`. A listing is read across
+answers of 1,000 keys (`continuation-token`). Each call waits `TIMEOUT_S` (60) to connect or
+for the next bytes. The fake of R2 the tests use (`tests/r2_fake.py`) marks each behaviour
+SEEN (the trial of Sat 2026-12-05,
+[docs/orchestration/phase-3/trials/r2.md](../docs/orchestration/phase-3/trials/r2.md)),
+DOCUMENTED ([the Cloudflare brief](../docs/orchestration/phase-3/research/cloudflare-docs-brief.md))
+or BELIEVED, and the calibration run holds it to a real bucket (Tests, below).
+
+The folder form writes to a temporary file
 beside its place (named `.tmp-<random>`, which no listing shows) and renames it over the
 place, so a reader sees the old file or the new and a write that fails partway leaves the old
 file as it was; its marker is the SHA-256 of the contents; its store time is the file's
@@ -1933,15 +1977,26 @@ damaged, or a hand-written document is overwritten, nothing restores them (accep
 
 ### Tests
 
-- One set of tests (`tests/test_buckets.py`, every form in its `FORMS`) runs against the
-  folder form in the fast suite, in a fresh temporary folder for each test, and against the
-  R2 form outside it (phase 3): read with its marker; write; a conditional write that
+- One set of tests (`tests/bucket_interface.py`, collected by `tests/test_buckets.py` for
+  every form in its `FORMS`) runs in the fast suite against the folder form, in a fresh
+  temporary folder for each test, and against the R2 form on the fake of R2 in process (built,
+  phase 3); and against a real R2 bucket outside every suite, the calibration run
+  `make -C front test-r2` (`calibration/test_real_r2.py`: `PENGUIN_R2_ENDPOINT`,
+  `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY` and
+  `PENGUIN_R2_CALIBRATION_BUCKET`, an empty throwaway bucket; it refuses a bucket holding
+  anything and deletes all it wrote after each test; built, not yet run): read with its
+  marker; write; a conditional write that
   succeeds, one that fails because the file changed, a conditional create that fails
   because the file exists; eight writers racing on one marker leave one winner; delete;
   copy onto itself, which gives a new store time; a listing under a prefix; a stream larger
   than the tests' memory chunk; a stream that fails halfway leaves the old file; every name
   of the wrong form refused; a store that cannot be written or read is unavailable; an
-  abandoned write older than the moment given is removed and a newer one kept.
+  abandoned write older than the moment given is removed and a newer one kept; a name with
+  spaces and letters beyond ASCII; a marker of another form. The R2 form's own
+  (`tests/test_r2.py`, built): the signing against AWS's examples, each failure R2 answers
+  (`500`, `503`, `429`, `403`, a wrong secret, no answer, an unreadable listing or copy, a
+  read cut short), the `409` race, a listing read across answers, a write holding one piece
+  in memory, and the form over a real loopback connection.
 - Every record the front server writes carries a format number; a record of the previous
   format is read; a record of a format newer than the front server's is refused and logged
   (built: `tests/test_records.py`).
@@ -2145,11 +2200,31 @@ minute, not counting the `log_lines_dropped` line, which is made again for the n
 `connector_code_of` and `connector_build_time`, the code id and build time of the printer
 connector's code it serves) and, when stopped, `stop`.
 
-**Reading** (phase 3). The owner and the owner's coding agents read the log bucket with a
-credential that can read it and nothing else, through one command kept in the repository
-(*proposed*: `make -C front log ...`). It filters by component, shows every time in Pacific
-time, and reports the year's calls to Onshape; what else it reports is in
-[the architecture](../docs/architecture.md#reading-it).
+**Reading** (phase 3, built: `penguin_front.log_reading`, `python -m penguin_front log`,
+`make -C front log ARGS="..."`). The owner and the owner's coding agents read the log bucket
+with a credential that can read it and nothing else, in settings of the reader's own:
+`PENGUIN_LOG_READER_ENDPOINT`, `PENGUIN_LOG_READER_ACCESS_KEY_ID`,
+`PENGUIN_LOG_READER_SECRET_ACCESS_KEY` and `PENGUIN_LOG_READER_BUCKET` (the architecture's
+fifth secret; the first missing one is named, status 2); `--folder PATH` reads a folder that
+stands for the log bucket, which is how it is tested (`tests/test_log_reading.py`). Every
+time is shown in Pacific time with its weekday and date (`Sat 12-05 17:03:00.123 PT`). It
+picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`, `--job`
+(a line's `slice`, `job` or `delivery`) and `--event`, over `--since` and `--until` (a date
+read in Pacific time, an RFC 3339 time with its zone, or `7d`, `12h`, `30m` ago; the last
+day by default), reading only the day folders of that time and the files named in it (and
+five minutes past, `FILE_REACH`, for lines gathered late), and skipping, counted on standard
+error, a line that is not a JSON object with a time and a file not of the log's own form.
+Without `--report` it prints each line (`--json`: each as JSON with `time_pacific`); the
+reports (`--report`): `errors` (each `error` line's `code`, each `error_code`, each `error`
+object's `code`, counted), `active` (the user keys and groups of each Pacific day),
+`groups` (each group's `slice_ended` by `state` and `delivery_ended` by how it ended),
+`hours` (lines with a user key by Pacific hour, busiest first), `near-limit` (a line marked
+`level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
+whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
+passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
+them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
+naming the oldest moment the log holds, since it keeps ninety days). Statuses: 0, 1 the
+bucket unreadable, 2 a setting or argument refused.
 
 Accepted: users' names and parts' names stay ninety days, and removing one user's lines on
 request is not designed.
@@ -2177,7 +2252,9 @@ request is not designed.
   gatherings is gathered at the next and exits on its receipt, every line gathered; one
   nobody gathers exits at its bound of 10 seconds; an answer without `stopping` reads as
   before; a `stopping` that is not a boolean is not the log.
-- A stop writes the gathered lines before the process ends (phase 3).
+- A stop writes the gathered lines before the process ends (built:
+  `tests/test_server.py`, a second stop during the stop among them; and across real
+  processes against the fake of R2 by `make -C front image-check-local` and `image-check`).
 - No line written during the whole fast suite contains the cookie, an Onshape token, a cookie
   key, the relay's secret key, a connector's token or a pairing code; the test searches every
   line for the values the suite used (built: after every test,
@@ -2319,7 +2396,15 @@ Three rules hold across a deploy:
   `version`.
 - The previous release's page (its built files) is run against the new front server (from
   the second release on: before it there is no previous release).
-- The new front server reads a record of each kind and a cookie written by the previous one.
+- The new front server reads a record of each kind and a cookie written by the previous one
+  (built for the records as far as it can be before a second release,
+  `tests/test_previous_records.py`: `tests/previous_release/state/` keeps one record of each
+  kind of `records.FORMATS`, in the first release's form, with the sliced file beside its
+  record; the new front server serves the configuration as the group's, answers and serves
+  the sliced file, and goes on gathering from the cursor; a kind added to `FORMATS` without a
+  kept record fails. At each release whose writing of a record changes, the release before's
+  files replace these. Waiting for a second release: records written by the previous
+  release's own code; the cookie, sealed by the previous release, is signing in's).
 - The new front server runs against the previous release's stand-in for the slice service,
   kept from its example requests and answers, and the new one (from the second release on;
   the new one is `tests/slice_standin.py`).
@@ -2426,9 +2511,9 @@ stored at that moment be stored, waiting for at most `FINISH_STORING_S` (10 s, *
 a 52,428,800-byte file's stand-in slice, storing and download across real processes
 together took 0.89 s on one machine; what is left of the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
-[Two hours](#two-hours-the-sweep-and-the-backstop) says), then stops the sweep and the
-once-a-minute line, and writes the `stop` line and what the log has gathered; it does not
-yet let downloads in progress finish. A progress stream whose answer ends after the web
+[Two hours](#two-hours-the-sweep-and-the-backstop) says), then lets the uploads and downloads
+in progress finish (below, built in phase 3), then stops the sweep and the
+once-a-minute line, and writes the `stop` line and what the log has gathered. A progress stream whose answer ends after the web
 server's loop has closed its wake-up pipe makes waitress's wake-up fail with a bad file
 descriptor; once stopping, that writes the line `answer_after_stop` once (`why`), not
 waitress's raw traceback (`server.tolerate_closed_wakeup`; before the stop it is raised as
@@ -2464,19 +2549,59 @@ threads. Set `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's bound to cover
 Tested in `tests/test_real_relay.py`
 (`test_the_stops_waits_share_one_deadline_of_its_own_bound`).
 
+**Finishing work in flight, as built** (phase 3, `server._end`, `server._finish_requests`):
+
+- **No new connection** from the moment the stop begins: the listening socket alone is
+  closed first in the stop (before the relay's stop), the connections already open stay.
+- **No new request on an open connection:** once stopping, a connection reads no request
+  begun after the stop began (`_channel_refusing_large_bodies(..., stopping)`, whose
+  `received` drops the bytes of one whose head had not begun to arrive); a request whose head
+  or body was arriving is read to its end and answered. The connection is closed once it has
+  nothing in progress, its unread bytes first read and dropped (`close_unread`), since a
+  socket closed with bytes unread is reset and a reset can take from the client the end of
+  an answer it has not yet read. The client sees a closed connection, and the page sends the
+  request again to the replacement.
+- **Uploads and downloads in progress finish:** after the storings, the web server's loop
+  runs until no connection has a request in progress (a head or body arriving, a request
+  queued or being served, an answer not all sent: `channel_busy`) and no request is in flight
+  (`load.InFlight`), each connection with nothing in progress closed as it is seen, for at
+  most `FINISH_REQUESTS_S` (30 s, *proposed*: 50 MB at about 14 Mbit/s) or what is left of
+  `PENGUIN_FRONT_STOP_S`, on the front server's clock. Past it, the line `stop_requests_cut`
+  (`bound_s`, `in_flight`, `connections`), and each connection still busy is closed at once
+  (`handle_close`), which lets a request thread waiting to hand its answer over go at once
+  instead of holding the stop for the web server's own five seconds.
+- **The bound:** the waits of the stop are now the connectors' answers
+  (`CONNECTOR_ANSWERS_S`, 5), the storings (`FINISH_STORING_S`, 10) and the requests in
+  progress (`FINISH_REQUESTS_S`, 30), one after another under the one deadline; with the
+  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Set
+  `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's draining time
+  (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 unless set, the
+  [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)); with
+  Railway's at its default of 0 nothing of this stop runs, since the container is killed at
+  once. Setting both is the hosting's, not the front server's.
+
 **Open:** [what Railway does at a deploy](README.md#what-railway-does-at-a-deploy), tried
 first in phase 3. Build the stop for the worst case, a plain stop and then a start. The
 check after each deploy, which tells the owner when it fails, is in
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down)
-(*proposed* target: `make -C front test-hosted`).
+(built: `make -C front test-hosted`, [Running hosted](#running-hosted)).
 
 ### Tests
 
-- A stop during an upload lets it finish; during a download, lets it finish; with a progress
-  stream open, closes it; writes the gathered lines; with a held sync open, answers it
-  (phase 5).
-- A request arriving after the stop began is not accepted.
-- No request reaches the stand-in for the slice service's cancel during a stop.
+Built in `tests/test_stopping.py`, over real HTTP on the running server, with the web
+server's own five seconds made none so that what finishes was finished by the stop:
+
+- A stop during an upload (its head read, shown by `Expect: 100-continue`) lets it finish and
+  answers it; during a download of 32 MB, larger than every buffer between the two, lets it
+  finish whole; a download whose client reads nothing until the bound is cut, said in
+  `stop_requests_cut` before the `stop` line; the wait's bound is its own figure or what is
+  left of `PENGUIN_FRONT_STOP_S`. With a progress stream open, it is closed (`stopping`);
+  with a held sync open, it is answered (phase 5, `tests/test_real_relay.py`); the gathered
+  lines are written (`tests/test_server.py`).
+- A request arriving after the stop began is not accepted: a new connection is refused, and
+  one on a connection kept open, or sent behind a download, is not read or answered.
+- No request reaches the stand-in for the slice service's cancel during a stop with a slice
+  job followed.
 
 ## Threads
 
@@ -2775,8 +2900,10 @@ and then printer delivery's real one):
   as the rules for every request read it, not the path the web server decoded), so
   `//printer/x` and `/printer%2Fx` stay the front server's to refuse; the relay gets the
   method, path, query, headers and body unchanged, `REMOTE_ADDR` and `wsgi.url_scheme` from
-  `client_of` (on one machine the socket's address and the web server's scheme; the hosted
-  reckoning from Cloudflare's report is phase 3's, in that one function); the answer passes
+  `client_of` (on one machine the socket's address and the web server's scheme; behind
+  Railway's edge its `X-Real-IP`, never `CF-Connecting-IP`, and hosted `https`, in that one
+  function, built in
+  phase 3: [Running hosted](#running-hosted)); the answer passes
   back with `X-PenguinSlicer-Version` and `Cache-Control: no-store` put in place of any the
   relay gave. Waitress itself drops the proxy headers (`X-Forwarded-For` and the rest) of a
   client it does not trust before any application sees them, so a client's claim of its
@@ -3128,8 +3255,22 @@ development identity is off, must be set to 64 hexadecimal digits (either case),
 (`relay_key_previous`), and only beside the first; a value of another form is refused
 naming its length, never quoting it, and neither key appears in the settings' printed
 form. With the development identity on and no relay key, one is made at start
-([Running the relay](#running-the-relay-from-phase-5)). In phase 2 an unset `PENGUIN_STATE_DIR` or `PENGUIN_LOG_DIR` means
-the folder of the table below, since the R2 form is not built; phase 3 changes this to R2.
+([Running the relay](#running-the-relay-from-phase-5)). **Which form each bucket takes**
+(built in phase 3, `settings._buckets`): a bucket whose folder (`PENGUIN_STATE_DIR`,
+`PENGUIN_LOG_DIR`) is set is that folder. A bucket whose folder is unset is at R2 when the
+front server is hosted (`PENGUIN_BASE_URL` `https`) or any of `PENGUIN_R2_ENDPOINT`,
+`PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, `PENGUIN_STATE_BUCKET` and
+`PENGUIN_LOG_BUCKET` is given, and is otherwise the folder of the table below, so the
+one-machine start is unchanged. A bucket at R2 needs the endpoint (an `http` or `https`
+address with no path; `http` for a fake of R2 on one machine), the access key id and the
+secret (each printable, without spaces, never quoted) and its bucket's name (3 to 63
+lowercase letters, digits and hyphens, a hyphen neither first nor last); the log bucket may
+not name the state bucket. The first missing one stops the start, named:
+`PENGUIN_R2_ENDPOINT: is needed for the state bucket and the log bucket at R2: the front
+server is hosted (PENGUIN_BASE_URL is https) and PENGUIN_STATE_DIR and PENGUIN_LOG_DIR
+unset`. Neither the key id nor the secret is in the settings' printed form.
+`PENGUIN_BEHIND_RAILWAY_EDGE` is `1` (on) or unset, empty or `0` (off)
+([Running hosted](#running-hosted)).
 
 Every secret can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; the procedures are in
@@ -3145,6 +3286,139 @@ the written procedure says what is learned.
 - A start lacking each needed secret stops with a line naming the setting and not holding
   any value.
 - No answer, page or log line of the whole suite carries any secret's value.
+
+## Running hosted
+
+Guide: [How the host runs it](README.md#how-the-host-runs-it),
+[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down).
+Built in phase 3 (`penguin_front.hosting`, `front/Dockerfile`, `penguin_front.deploy_check`,
+`penguin_front.log_reading`, `front/scripts/`). Railway's project and Cloudflare's settings
+(the service, its variables, the draining time, the health check's path, the domain, the
+buckets and their rules, the credentials) are the hosting's, not the front server's; this
+section says what the front server needs of them.
+
+**The buckets** are each in the form [Secrets and settings](#secrets-and-settings) says:
+hosted, at R2 ([The bucket interface](#the-bucket-interface)) through `hosting.state_bucket`
+and `hosting.log_bucket`, which `server.build`, `create_app` and the command
+`previous-key-connectors` use. Hosted, the log bucket's age is R2's rule, so the sweep keeps
+no log folder (`keep_log_within` false).
+
+**The health route**, `GET /health` (contract:
+[the requests at a glance](../contracts/wizard-front-server.md#the-requests-at-a-glance)):
+no sign-in, no current group, no wizard's mark, no origin and no host is checked; it reads no
+bucket, calls nothing and writes no line, and answers `200` `{"version": <version>}` with the
+version header and `Cache-Control: no-store`. Its path is on no path of the contract's table
+and outside `/api/`, `/assets/` and `/printer/`. The web server reads no request before the
+start has run to its end (`server._begin`: the start line, the relay started, the log's
+minute, the collecting, the gathering, the sweep and the once-a-minute line begun), and none
+after the stop began, so a `200` says that this front server serves. Railway asks it with
+the `Host` `healthcheck.railway.app` on `PORT` until it answers `2xx`, and only then sends the
+new container traffic; the check after each deploy asks it too. Tested in
+`tests/test_hosting.py`: its answer, no check refusing it (Railway's `Host`, another site's
+`Origin`, the development identity off and hosted), no bucket read, no collision with the
+contract's paths, and a request sent while the relay starts answered only once the start
+has ended.
+
+**The client's address and the scheme** (`connector_routes.client_of(environ, settings)`,
+the one function that reckons them): with `PENGUIN_BEHIND_RAILWAY_EDGE` on, the address is
+`X-Real-IP` when it is an IP address, and otherwise the connection's own (a Railway address
+behind the edge); off, the connection's own, the header never believed. Why `X-Real-IP` and
+never `CF-Connecting-IP`, both SEEN on Sat 2026-12-05
+([the trial](../docs/orchestration/phase-3/trials/railway.md), C and D): Railway's edge
+writes `X-Real-IP` itself on both paths a request takes, through Cloudflare (the true
+client's address, not Cloudflare's) and straight to the edge, and drops a client's own;
+but Railway's edge also serves the public name straight, with a valid certificate and
+without Cloudflare, and on that path a forged `CF-Connecting-IP` reached the container
+unchanged. So `CF-Connecting-IP` is read nowhere, and anything Cloudflare alone enforces can
+be walked around. The address counts a pairing code's offers by address, beside the relay's
+count over every address. Waitress drops the proxy headers of a client it does not trust
+(`X-Forwarded-For` and the rest), not `X-Real-IP`, which is why it is read only behind the
+setting, set only where Railway's edge is in front. The scheme is `https`
+whenever the front server is hosted (`Settings.hosted`, `PENGUIN_BASE_URL` `https`): every
+client reaches it over HTTPS, and the web server is made with `url_scheme` `https`, so the
+application sees `https` for its cookie and its redirects whatever the last hop inside
+Railway was. Tested in `tests/test_hosting.py`, over real HTTP through waitress too.
+
+**The image** (`front/Dockerfile`), built with the repository's root as its context, as
+Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerfile`:
+
+- a first stage builds the wizard with its own script (`wizard/build.py`, on Python's
+  standard library: Node is not needed to build, only to run the wizard's tests);
+- the second, `python:3.12-slim-bookworm`, installs `uv` 0.8.14 from the package index and
+  the front server with `uv sync --frozen --no-dev --project front` from `front/uv.lock`, in
+  the checkout's own layout (`/app/front`, `/app/delivery/relay`, `/app/delivery/connector`,
+  `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
+  (`PENGUIN_WIZARD_DIST`, `PENGUIN_CONNECTOR_DIR`) hold unchanged; nothing of `contracts/` is
+  read at run time, so none is held; the image holds no git history, so the connector's
+  build time is not known;
+- the version: `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
+  docs.railway.com/variables/reference, "Git variables"; build arguments must be declared,
+  docs.railway.com/builds/dockerfiles), written at build as `<build moment in UTC>-<its first
+  seven characters>` to `/app/release-version`, with `0000000` as the stated stand-in when the
+  build was given none or one not of hexadecimal digits;
+- it runs as the unprivileged user `penguin` (uid 10001); its `CMD`, in exec form, is
+  `/bin/sh -c 'export PENGUIN_VERSION=...; exec python -m penguin_front serve --host ::
+  --port "${PORT:-8600}"'`: the shell only reads `PORT` (8080 on Railway, seen) and the
+  version and is replaced by the front server, which receives Railway's `SIGTERM` itself, as
+  process 1, or process 2 under Railway's own wrapper once
+  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is set (seen); nothing depends on being process 1.
+  Railway runs the process as root unless the image says otherwise (seen), so the image
+  says otherwise. **Listening on `::`** (`server.listening_on`): Railway's edge reaches the
+  container over IPv4 and its health check over IPv6 (an IPv4-mapped peer to the
+  container's private IPv6 address, seen); waitress makes the IPv6 socket of `host="::"`
+  IPv6-only, so for `::` (or `[::]`) the front server makes one socket of both families
+  itself (`IPV6_V6ONLY` 0) and gives it to waitress. The command sets no development
+  identity.
+- **Scripts name themselves:** Cloudflare refused every request of a script sending Python's
+  default user agent (`403`, error 1010, Browser Integrity Check) and passed the same under
+  a name of its own (seen). The R2 form sends `penguinslicer-front/1` (`r2.USER_AGENT`, also
+  the log reader's), the check after each deploy `penguinslicer-check-deploy/1`, the
+  measurements `penguinslicer-measure/1`.
+
+No `.dockerignore` is needed for it: it copies named folders only. `make -C front image`
+builds it (`IMAGE`, default `penguin-front:local`); `make -C front image-check`
+(`scripts/image_check.py`) starts it with `--network host` and made-up settings against the
+fake of R2 and the stand-in slice service, each on a port of this machine, and checks: the
+health route with the image's own version, the wizard's page and one of its files (signed in
+by the development identity, on this machine only), the health route over IPv6 as Railway's
+health check asks it, the user it runs as, process 1, a stop by
+`SIGTERM` with status 0, and the start and stop lines in the log bucket at R2.
+`make -C front image-check-local` runs the Dockerfile's `CMD` itself, its paths taken to the
+checkout's, for a machine where docker cannot run, and checks all but the user.
+
+**The check after each deploy** (`python -m penguin_front check-deploy`,
+`make -C front test-hosted URL= EXPECT= [SINCE=] [SLICE=1]`): its steps are those of
+[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down):
+`health` (`200` with the version expected, `--expect` a whole version or the commit its
+version ends with, and that version in the header), `page` (`GET /` `302` to `/signin`),
+`file` (`GET /assets/panel.js` `401` `front.not_signed_in`, and `GET /connector.py` `200`
+naming the address checked), `mark` (`POST /api/parts` without the mark, with another site's
+`Origin`, `403` `front.not_from_wizard`), `signed-out` (`GET /api/me` `401`
+`front.not_signed_in`) and `log` (since `--since`, fifteen minutes ago by default: the front
+server's `start` line of the version expected, its `slice_log_resumed` after it, and with
+`--slice` the slice service's `slice_service_started`, of the version expected when the line
+names one; read again every `--round-s` 10 s for at most `--wait-s` 150 s). It reads the log
+bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or `--folder`. One line a
+step, `ok` or `FAIL` with what was seen, then a sentence; status 0 healthy, 1 not, 2 an
+argument or setting refused. The `mark` step holds the defences against requests from other
+sites, which are signing in's item of phase 3; the check is right only once they are built.
+Tested in `tests/test_deploy_check.py`: whole against a local front server on the folder
+form with the stand-in slice service and the stand-in relay, the log read on the front
+server's minute, and each failure against answers a test chooses.
+
+**The measurements only the hosted service can make** (`scripts/measure_hosted.py`,
+`make -C front measure-hosted ARGS="..."`, run by hand against the hosted address with a
+signed-in browser's cookie in `PENGUIN_MEASURE_COOKIE`): `upload` (7,864,284 bytes, the
+largest binary STL under the limit, through both hosts to the slice service), `download` (a
+sliced file whole, its bytes, time and rate beside its details' size), `stream` (each
+event and comment line of a slice job's progress stream with the gap since the last:
+unheld, the comment lines come every 15 s) and `memory` (progress streams and idle
+connectors' held syncs held open for some minutes, given in files, with the front server's
+`load` lines read from the log bucket before and while; with fewer than forty streams and
+fifty syncs the cost of each is multiplied out, and says so). Not run.
+
+**What the previous front server wrote** is read by the new one: see
+[The version](#the-version-and-old-and-new-versions-together), Tests.
 
 ## Running phase 2 on one machine
 
@@ -3195,6 +3469,9 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
 | `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
 | `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |
+| `PENGUIN_R2_ENDPOINT`, `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, `PENGUIN_STATE_BUCKET`, `PENGUIN_LOG_BUCKET` (phase 3) | unset: both buckets are folders | required: the account's endpoint, the credential that reads and writes both buckets, and the two buckets' names |
+| `PENGUIN_BEHIND_RAILWAY_EDGE` (phase 3) | unset: the client's address is the connection's | `1` |
+| `PORT` (phase 3, read by the image's start command, not by the front server) | unset: `--port`, 8600 | given by Railway |
 
 **The relay's key on one machine** (phase 5, built). With the development identity on and
 `PENGUIN_RELAY_SECRET_KEY` unset, the front server makes a random key of 32 bytes when it
@@ -3487,6 +3764,8 @@ of time is checked by a test with a fake clock.
 | The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
 | An abandoned write removed | Ten minutes after it was last written, at the next sweep | Nothing of a sliced file outliving a stop | The builder's | `ABANDONED_WRITE_S` |
+| A stop waiting for the uploads and downloads in progress | At most 30 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter; past it what is unsent is cut | A user's transfer not cut by a deploy | The builder's: 50 MB at about 14 Mbit/s | `FINISH_REQUESTS_S` |
+| A call to R2 | 60 s to connect or for the next bytes | A hang | The builder's | `r2.TIMEOUT_S` |
 | A stop waiting for the connectors' answers | At most 5 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | Each connector told at once that the front server is stopping, and a fetch in flight let finish | The builder's | `CONNECTOR_ANSWERS_S` |
 | A stop waiting for storings | At most 10 s, or what is left of `PENGUIN_FRONT_STOP_S` if shorter | A sliced file being stored not cut short | The builder's | `FINISH_STORING_S` |
 | The stop as a whole | `PENGUIN_FRONT_STOP_S`, one deadline from the stop's beginning shared by its waits (`server.StopDeadline`), past which a wait gets none; the relay's `stop()` takes no bound and may run up to its own 10 s (`STOP_CEILING_S`) past it | Ending within the host's own bound | The builder's | `PENGUIN_FRONT_STOP_S` |
@@ -3637,8 +3916,11 @@ Guide: [How it is tested](README.md#how-it-is-tested).
 The front server is its own `uv` project in `front/`, whose commands run with
 `make -C front ...`: `install`, `test` (random order on each run), `test-parallel`
 (`WORKERS`, default 2) and `coverage` (branch coverage, failing under 100%), built; and
-outside the fast suite, from phase 3, `test-r2` and `test-hosted`, the short scripted check
-run against the hosted service after each deploy. Each target runs pytest from the project's
+outside the fast suite, built in phase 3 ([Running hosted](#running-hosted)): `test-r2`, the
+calibration run against a real R2 bucket; `test-hosted`, the short scripted check run
+against the hosted service after each deploy; `log`, the command that reads the log bucket;
+`image`, `image-check` and `image-check-local`, the front server's image; and
+`measure-hosted`, the measurements only the hosted service can make. Each target that runs pytest runs it from the project's
 environment, bounded on pytest's own process by `timeout` (`RUN_LIMIT_S`, 600) and by
 `prlimit` on its address space (`RUN_MEMORY`, 4G); each test is bounded to 30 seconds by
 pytest-timeout. The targets set `MALLOC_ARENA_MAX=2`: glibc reserves 64 MB of address
@@ -3659,7 +3941,8 @@ order, any number of times. A test that fails once is fixed at its cause, never 
 - **The relay** (phase 5) is a stand-in made from its contract and the page's example files
   until item 10 of [Phase 5](#phase-5-the-printer), then the real relay with fakes for the
   connectors, which put syncs in an exact order.
-- **The buckets** are the folder form, in a fresh temporary folder for each test.
+- **The buckets** are the folder form, in a fresh temporary folder for each test, and for
+  the R2 form the fake of R2 (`tests/r2_fake.py`), in process.
 - **Time** is a fake clock the test moves: thirty days, two hours, a minute and fifteen
   seconds pass in an instant. A test waits on an event, never on a duration; a test that
   calls `time.sleep` fails, and a check fails if any module of `penguin_front` other than
@@ -3731,6 +4014,16 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   `tests/test_relay_fake.py` holds it to the contract's text and examples; the real relay is
   held by `tests/test_real_relay.py`, whose `conftest.py` guard notes for the watch every code
   the real relay is given, every token it issues and every download address it makes.
+- `r2_fake.py` (phase 3): `FakeR2`, R2's S3 interface for the five calls the R2 form makes,
+  on buckets held in memory, as a WSGI application: in process through `transport()`, or
+  served on a port (`python tests/r2_fake.py`, for the image's check). It checks each
+  request's signature with the credentials it is given, and marks each behaviour SEEN (the
+  trial of Sat 2026-12-05), DOCUMENTED or BELIEVED; `fail_next(status, code)` answers the
+  next requests with a failure, `conflict_next()` answers the next conditional write `409`,
+  `page` lowers the keys of a listing answer, `requests` records each request, `keys(bucket)`
+  lists a bucket.
+- `bucket_interface.py` (phase 3): the bucket interface's tests every form passes, collected
+  by `test_buckets.py` and by the calibration run, each taking `bucket`, `elapse` and `slack`.
 - `secret_watch.py`: the `Watch` that `conftest.py` gives every test, holding the secrets the
   test used (the relay's secret keys among them, given or made, and the pairing codes and
   connectors' tokens the stand-in relay sees) and every log line and answer it wrote, searched
@@ -3774,7 +4067,8 @@ Rules the suite is held to:
   release on).
 - No log line or answer of the whole run holds the cookie, a token or a key (built: checked
   after every test).
-- The folder form and the R2 form of the buckets pass the same tests.
+- The folder form and the R2 form of the buckets pass the same tests (built: the R2 form on
+  the fake in the fast suite, on a real bucket by `make -C front test-r2`).
 - From phase 5, the front server's store passes the relay's own tests of a store.
 
 For each row of the architecture's table "The slice container restarts", this suite asserts
@@ -3922,9 +4216,14 @@ First, before anything else of this phase,
 [what Railway does at a deploy](README.md#what-railway-does-at-a-deploy) is tried. Then:
 
 - the front server in its own container at `https://penguinslicer.popcornpenguins.com/`,
-  calling the slice container over the private network;
-- the two buckets at R2 (the R2 form passing the bucket interface's tests), with the
-  three-day backstop on sliced files and the ninety days for the log;
+  calling the slice container over the private network (built of the front server's part:
+  the image, `PORT`, `GET /health`, `client_of` behind Railway's edge and the `https` scheme,
+  [Running hosted](#running-hosted); the image built and checked only through
+  `image-check-local` so far, docker not running where it was built);
+- the two buckets at R2 (built: the R2 form passing the bucket interface's tests against the
+  fake of R2, the calibration run against a real bucket ready and not yet run), with the
+  three-day backstop on sliced files and the ninety days for the log (R2's rules, the
+  hosting's to set);
 - signing in with Onshape outside Onshape: `/signin` and `/signin/callback`, the failed
   sign-in page, the three permissions, the thirty days extended by use, every call counted,
   signing out and `/signed-out`, and the plain page for Safari;
@@ -3932,12 +4231,15 @@ First, before anything else of this phase,
   `frame-ancestors` naming Onshape;
 - the second cookie key, and the written procedure for replacing each secret;
 - the test that a record written by the previous front server is read by the new one (the
-  format number is written from phase 2; this test starts with the first release after one
-  that wrote a record);
-- finishing work in flight when asked to stop;
+  format number is written from phase 2; built as far as it can be before a second
+  release, `tests/test_previous_records.py`);
+- finishing work in flight when asked to stop (built, [Stopping](#stopping));
 - the refusal to start with the development identity on Railway;
-- the command that reads the log bucket, and the check that runs after each deploy and
-  tells the owner when it fails.
+- the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
+  after each deploy (built, [Running hosted](#running-hosted)) and tells the owner when it
+  fails (how it tells the owner is the hosting's);
+- the measurements only the hosted service can make, as commands (built, not run,
+  [Running hosted](#running-hosted)).
 
 ### Phase 4: inside Onshape
 

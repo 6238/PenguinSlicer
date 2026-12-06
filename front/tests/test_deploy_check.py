@@ -147,6 +147,19 @@ def args(folder, *more):
             "--folder", str(folder), "--wait-s", "0", *more]
 
 
+def test_every_request_carries_the_checks_own_user_agent(logged, clock):
+    # Cloudflare refuses a script's default user agent (403, error 1010).
+    agents = []
+
+    def handle(request):
+        agents.append(request.headers.get("User-Agent"))
+        return httpx.Response(503)
+
+    check(args(logged), clock=clock,
+          client=CLIENT(transport=httpx.MockTransport(handle)))
+    assert len(agents) == 6 and set(agents) == {"penguinslicer-check-deploy/1"}
+
+
 def test_a_healthy_service_is_status_0_with_every_step_ok(logged, clock):
     status, report, _err = check(args(logged, "--slice"), clock=clock, client=answers())
     assert status == 0 and all(line.startswith("ok") for line in report[:-1])

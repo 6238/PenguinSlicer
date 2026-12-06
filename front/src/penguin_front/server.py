@@ -96,9 +96,9 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
     in_flight = InFlight(app, apart=connector_routes.is_connector_request)
-    # Hosted, every client reaches the public address over HTTPS (Cloudflare and Railway end
-    # the TLS), so the scheme the application sees is https whatever the last hop was.
-    server = waitress.create_server(in_flight, host=args.host, port=args.port,
+    # Hosted, every client reaches the public address over HTTPS (Railway's edge ends the
+    # TLS, and sends X-Forwarded-Proto: https), so the scheme the application sees is https whatever the last hop was.
+    server = waitress.create_server(in_flight, **listening_on(args.host, args.port),
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT,
@@ -141,6 +141,30 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
             stopping.set()
             _end(follower, ctx, server, log, settings, in_flight, clock)
     return status
+
+
+#: The hosts that mean every address of both families: hosted, Railway's edge reaches the
+#: container over IPv4 and its health check over IPv6 (an IPv4-mapped peer to the
+#: container's private IPv6 address, seen Sat 2026-12-05,
+#: docs/orchestration/phase-3/trials/railway.md, C).
+DUAL_STACK = ("::", "[::]")
+
+
+def listening_on(host, port):
+    """Waitress's arguments for where to listen. For `::`, one socket of both families made
+    here: waitress makes the IPv6 socket of `host="::"` IPv6-only, which would leave out the
+    edge's IPv4 connections; a socket waitress is given is used as it is."""
+    if host not in DUAL_STACK:
+        return {"host": host, "port": port}
+    sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("::", port))
+    except OSError:
+        sock.close()
+        raise
+    return {"sockets": [sock]}
 
 
 def _run(server):

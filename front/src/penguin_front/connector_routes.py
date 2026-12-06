@@ -22,8 +22,8 @@ The front server sets `REMOTE_ADDR` to the client's address as it reckons it and
 `wsgi.url_scheme` to the scheme the client used. On one machine those are the socket's
 address and plain HTTP, as the web server gives them; a header the client sends claiming
 another (`X-Forwarded-For`) is passed on as a header and never believed. Hosted, behind
-Cloudflare, the address is Cloudflare's `CF-Connecting-IP` and the scheme `https`, reckoned in
-`client_of` alone.
+Railway's edge, the address is the edge's `X-Real-IP` (never `CF-Connecting-IP`) and the
+scheme `https`, reckoned in `client_of` alone.
 
 An exception escaping `connector_app` before it began its answer is answered `500`
 `front.unexpected`, with its trace in the log under an incident id, as any fault of the front
@@ -73,21 +73,22 @@ def logged_path(environ):
 def client_of(environ, settings):
     """(the client's address, the scheme it used), as the front server reckons them.
 
-    The address: behind Cloudflare (`PENGUIN_BEHIND_CLOUDFLARE`), the address Cloudflare
-    reports in `CF-Connecting-IP`, when that is an IP address; otherwise, and on one machine,
-    the connection's own. The limit, accepted: Railway offers no way to take connections only
-    from Cloudflare, so a client that reaches Railway's own address directly can write any
-    `CF-Connecting-IP` it likes. The address only counts a pairing code's offers by address,
-    and the relay's count over every address still holds.
+    The address: behind Railway's edge (`PENGUIN_BEHIND_RAILWAY_EDGE`), the address Railway's
+    edge writes in `X-Real-IP`, when that is an IP address; otherwise, and on one machine, the
+    connection's own (behind the edge, a Railway address). Seen on Sat 2026-12-05
+    (docs/orchestration/phase-3/trials/railway.md, C and D): Railway's edge sets `X-Real-IP`
+    itself, on the path through Cloudflare (to the true client's address, not Cloudflare's)
+    and on the path straight to the edge, and drops a client's own. `CF-Connecting-IP` is never
+    read: Railway serves the public name straight from its edge too, without Cloudflare, and a
+    forged `CF-Connecting-IP` reached the container unchanged on that path.
 
     The scheme: `https` when the front server is hosted (`PENGUIN_BASE_URL` https), whose
-    clients reach it only over HTTPS (Cloudflare and Railway end the TLS), or when the web
-    server says so; otherwise `http`."""
+    clients reach it only over HTTPS (Railway's edge ends the TLS), or when the web server
+    says so; otherwise `http`."""
     address = environ.get("REMOTE_ADDR")
-    if settings.behind_cloudflare:
+    if settings.behind_railway_edge:
         try:
-            address = str(ipaddress.ip_address(environ.get("HTTP_CF_CONNECTING_IP",
-                                                           "").strip()))
+            address = str(ipaddress.ip_address(environ.get("HTTP_X_REAL_IP", "").strip()))
         except ValueError:
             pass
     hosted = settings.base_url.startswith("https://")
