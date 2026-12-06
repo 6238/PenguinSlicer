@@ -17,9 +17,13 @@ supports on (tree supports placed automatically) and the filament profile Generi
 | Mount | camera and electronics mounts, stiff, with room for inserts | 0.24 mm Balanced Quality | 4 walls, 30% gyroid, 5 top and bottom; supports 0.24 mm under, 0.5 mm beside | Clamp Plate Inner: 20 min, 9.35 g against 18 min, 7.79 g |
 | Draft | a quick check of shape and fit, with the least filament | 0.30 mm Standard | 2 walls, 10% lightning, 2 bottom layers; supports past 25 degrees, no bottom interface | Elevator Block Top: 70 min, 37.6 g against 89 min, 53.1 g |
 
-PLA keeps its one Standard profile. The research's open choice,
-[cooling for stronger layers](../../research/2026-12-05-print-profiles-for-robot-parts.md#open-choice-cooling-for-stronger-layers),
-is the owner's.
+PLA keeps its one Standard profile. On
+[cooling for stronger layers](../../research/2026-12-05-print-profiles-for-robot-parts.md#cooling-for-stronger-layers)
+the owner decided (Sat 2026-12-05) that the fan stays as the filament profile has it; the
+test print that would show what less fan gains, and the feature it would justify, are an
+entry of the plan's
+[known future work](../../plans/penguin-slicer-plan.md#known-future-work), "Cooling for
+stronger PETG layers".
 
 ## What changed
 
@@ -64,8 +68,8 @@ is the owner's.
 4. **Generic PETG stays the filament profile.** The H2S reported its spool as PolyLite PETG
    (GFG60), whose Orca profile differs from Generic PETG only in its flow limit (11.5 against
    12 mm³/s).
-5. **No contract change.** Cooling would need one (a filament setting); written up as the
-   research's open choice with option A, change nothing now, recommended.
+5. **No contract change.** Cooling would need one (a filament setting). The owner decided to
+   keep the fan as it is; the experiment and the feature are in the plan's known future work.
 6. **Gyroid over cubic** for Structural and the others, at 7 percent more time on the largest
    block: the evidence does not separate them, gyroid is the same in every direction, and it
    is what most sources name.
@@ -92,7 +96,7 @@ is the owner's.
   supports come off.
 - Whether supports at a one-layer gap and 0.5 mm beside the part come off PETG cleanly.
 - Whether Draft's lightning infill holds the blocks' long top faces.
-- Layer strength at the filament profile's 40 to 90 percent fan (the open choice's test print).
+- Layer strength at the filament profile's 40 to 90 percent fan (the experiment in the plan's known future work).
 - Real print times against Orca's estimates.
 
 ## Suites

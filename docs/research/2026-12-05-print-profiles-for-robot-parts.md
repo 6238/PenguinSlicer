@@ -55,9 +55,9 @@ fan, the flow limit. The slice service refuses them by design, since a wrong pri
 can harm a shared printer where a wrong process value spoils one print
 ([Accept settings](../../slice/README.md#accept-settings)). It matters for one thing here:
 the part-cooling fan, which costs PETG layer strength
-([Cooling for stronger layers](#open-choice-cooling-for-stronger-layers)). Changing that is a
-larger change of the contract and of the slice service's checks, so it is written up below
-as a choice for the owner, and the four profiles are the best the present shape allows.
+([Cooling for stronger layers](#cooling-for-stronger-layers)). Changing that is a larger
+change of the contract and of the slice service's checks; the owner kept the fan as it is,
+so the four profiles are the best the present shape allows.
 [inference]
 
 ## The printer, the filament and the parts
@@ -378,7 +378,13 @@ every profile on every part, and of the variants weighed on the way (4 and 5 wal
 30% infill, cubic, a pulley at 0.24 mm), one line per slice, are in
 [the build record's slices](../orchestration/print-profiles/slices-2026-12-06.jsonl).
 
-## Open choice: cooling for stronger layers
+## Cooling for stronger layers
+
+**The decision (the owner, Sat 2026-12-05).** The fan stays as the filament profile has it:
+no source measured what less fan gains on this printer and nozzle, and changing it would
+open the rule that no filament value is replaced. A test print, and the feature it would
+justify, are in the plan's
+[known future work](../plans/penguin-slicer-plan.md#known-future-work).
 
 **What it is.** The part-cooling fan runs between 40 and 90 percent of its speed for Generic
 PETG (and for Orca's PolyLite PETG profile, the spool in the printer). Every source agrees a
@@ -392,16 +398,15 @@ shows.
 profile may replace process settings only, and the slice service refuses a filament setting
 in the overrides, by the rule that a filament or printer value is never replaced
 ([Accept settings](../../slice/README.md#accept-settings)). So none of the four profiles can
-lower the fan.
+lower the fan. What it costs: layers perhaps 15 to 20 percent weaker across than they could
+be, by the one test (another printer).
 
-| Option | What it takes | What a user sees | Cost |
-|---|---|---|---|
-| A. Keep the fan as Orca's profile has it | Nothing | Parts as the four profiles make them, layers at the filament profile's cooling | Layers perhaps 15 to 20 percent weaker across than they could be (one test, another printer) |
-| B. Name a Bambu filament profile with less fan (Bambu PETG Basic for the H2S: 245 °C, fan 20 to 60 percent, flow limit 18 mm³/s) in the strength profiles | A change of the configuration only | The same menus; parts printed cooler and slower-cooled | The spool is PolyLite, which Orca's own profile for it holds to 11.5 mm³/s; Basic's higher limit could let the 0.6 mm nozzle under-extrude PolyLite, which only a print shows; the configuration then names a filament the group does not use |
-| C. Let a profile replace a short list of cooling settings of the filament (the fan's least and most speed, the overhang fan) | A change of the configuration's and the plate configuration's contracts, the table of settings (filament settings in it, or a second list), the slice service's check and writing of the filament profile, and the wizard's advanced settings; tests on both sides | A fourth kind of override; the four profiles with the fan at 30 to 50 percent | A day or two of building; the rule that no filament value is replaced gives way for cooling, which cannot harm the printer |
-
-**Recommended:** A now, and a test print of a Structural block, broken across its layers by
-hand, against one printed with the fan lowered at the printer. If the layers split first, C.
+**The feature a test print could justify.** A profile able to replace a short list of the
+filament's cooling settings (the fan's least and most speed, the overhang fan), so the
+strength profiles could print with the fan at 30 to 50 percent. It touches the
+configuration's and the plate configuration's contracts, the table of settings, the slice
+service's check and its writing of the filament profile, and the wizard's advanced settings;
+cooling cannot harm the printer, which is why the rule could give way for it alone.
 
 **Not known:** how much the H2S's PETG on 0.62 mm lines gains from less fan; the one test was
 on another printer with a 0.4 mm nozzle.
