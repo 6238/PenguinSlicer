@@ -1,20 +1,15 @@
 #!/bin/sh
-# The slice container image's checks (make -C slice image-check): they run the image with
-# docker, so they are not part of the fast suite. What each shows that no faster test can:
+# The slice container image's checks with docker (make -C slice image-check), on a machine
+# that has docker; not part of the fast suite. Railway builds and runs the image without
+# docker here: there the same checks are check-container.sh, run from `railway ssh`, and the
+# stop is read from the replaced deployment's log (slice/README-details.md, "The slice
+# container's checks").
 #
-# 1. answers:   the image's start command runs one slice service that answers on port 8640
-#               over IPv4 and, where the docker network has IPv6, over IPv6: the start
-#               command, the users and the listening address as built, which the fast suite
-#               cannot run.
-# 2. confined:  check_confinement.py, run inside that container as the slice service: the
-#               processes run as the intended users with only the intended capabilities, and
-#               a stand-in Orca that tries to write outside its scratch folder is refused
-#               (the fast suite has one user and no capabilities).
-# 3. slices:    smoke_slice.py, the real Orca slicing the sample part as its own user, with
-#               only its scratch folder to write in.
-# 4. stops:     docker stop sends SIGTERM to PID 1, as Railway does at a deploy: the slice
-#               service writes slice_service_stopped and the container exits 0, so the stop
-#               already built works under tini in the image.
+# 1. to 4.:  check-container.sh inside the running container (it answers over IPv4 and IPv6,
+#            the confinement, a real slice as Orca's own user).
+# 5. stops:  docker stop sends SIGTERM to PID 1, as Railway does at a deploy: the slice
+#            service writes slice_service_stopped and the container exits 0, so the stop
+#            already built works under tini in the image.
 #
 #   check-image.sh <image>
 set -eu
@@ -27,8 +22,8 @@ fail() { say "FAILED: $*"; failed=1; }
 docker run -d --name "$NAME" "$IMAGE" >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
 
-# 1. answers. The slice service writes slice_service_started once it listens; wait for that
-# line (a hang guard of 60 s, which only a service that never starts meets).
+# The slice service writes slice_service_started once it listens; wait for that line (a hang
+# guard of 60 s, which only a service that never starts meets).
 tries=0
 until docker logs "$NAME" 2>&1 | grep -q '"slice_service_started"'; do
     tries=$((tries + 1))
@@ -39,28 +34,10 @@ until docker logs "$NAME" 2>&1 | grep -q '"slice_service_started"'; do
     fi
     sleep 0.5
 done
-if docker exec "$NAME" curl -fsS -o /dev/null http://127.0.0.1:8640/slices; then
-    say "answers over IPv4"
-else
-    fail "no answer over IPv4"
-fi
-if docker exec "$NAME" sh -c 'grep -q "00000000000000000000000000000001" /proc/net/if_inet6'; then
-    if docker exec "$NAME" curl -fsS -o /dev/null 'http://[::1]:8640/slices'; then
-        say "answers over IPv6"
-    else
-        fail "no answer over IPv6"
-    fi
-else
-    say "this docker network has no IPv6; the IPv6 answer is not checked here"
-fi
 
-# 2. confined, and 3. slices: as the slice service, inside the running container.
-docker exec "$NAME" /app/slice/container/as-the-service.sh /app/slice/.venv/bin/python \
-    /app/slice/container/check_confinement.py || fail "a check of the confinement"
-docker exec "$NAME" /app/slice/container/as-the-service.sh /app/slice/.venv/bin/python \
-    /app/slice/container/smoke_slice.py --work /work || fail "the real Orca did not slice as its own user"
+docker exec "$NAME" /app/slice/container/check-container.sh || failed=1
 
-# 4. stops.
+# 5. stops.
 docker stop -t 30 "$NAME" >/dev/null
 code="$(docker inspect -f '{{.State.ExitCode}}' "$NAME")"
 if [ "$code" = 0 ] && docker logs "$NAME" 2>&1 | grep -q '"slice_service_stopped"'; then

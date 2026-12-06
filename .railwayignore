@@ -1,0 +1,16 @@
+# What `railway up` leaves out of its upload from the repository's root (it honours
+# .gitignore too). The images' builds then apply .dockerignore to what arrives; this file
+# only keeps the upload small: neither image reads docs/, and what is made on one machine is
+# never sent.
+docs/
+.worktrees/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.hypothesis/
+**/node_modules/
+slice/tools/
+slice/tests/
+slice/tests_orca/
+slice/trials/
+together/.connector-wheels/
