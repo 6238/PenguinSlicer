@@ -4656,7 +4656,8 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   ([The calibration run](#the-calibration-run)), counting each call (`calls`), each exchange
   (`exchanges`) and each approval asked (`approvals`); it checks the client's id at the
   approval page and its HTTP Basic credentials and the same `redirect_uri` at the exchange;
-  `token_chars` sets the tokens' length; `refuse_approval`, `refuse_codes`, `next_call` and
+  the tokens have real Onshape's lengths (`access_chars` 24, `refresh_chars` 32) unless a test
+  sets `token_chars` for both; `refuse_approval`, `refuse_codes`, `next_call` and
   `next_exchange` (one planted answer), `unreachable`; `settings()` gives the front server's
   settings that point at it. Every token and code it issues is noted for the watch.
 - `relay_fake.py` (phase 5): the stand-in relay, a package of every name

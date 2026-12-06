@@ -14,8 +14,11 @@ README-details.md, "The calibration run") shows it wrong. Each behaviour below i
   https://cad.onshape.com/api/openapi, read Sat 2026-12-05), each cited where it is used.
 - **BELIEVED**: neither shows it; it is the first suspect when the real thing disagrees.
 
-What is believed and matters most, in order: the tokens' lengths (they decide whether the
-cookie fits; `token_chars`); the answer for an account in no company or classroom
+Seen from real Onshape in the calibration run of Sat 2026-12-05 22:01 PT (the record:
+docs/orchestration/phase-3/trials/onshape.md): the tokens' lengths, the token answer's
+fields, and the fields of the two calls' answers for an account in one company.
+
+What is believed and matters most, in order: the answer for an account in no company or classroom
 (`companies = []`); that `/companies` lists classrooms as well as companies; and that any
 Onshape account can approve an app not yet in Onshape's App Store (the stand-in approves
 anyone).
@@ -51,9 +54,12 @@ class OnshapeStandIn:
         # listing (`get_companies`, read as "classrooms").
         self.companies = [{"id": "c0ffee0000000000000000aa", "name": "Example Robotics",
                            "type": 0, "admin": False, "state": 0}]
-        #: The length of each token issued. BELIEVED: Onshape documents no length; the
-        #: calibration run records the real one.
-        self.token_chars = 22
+        #: The length of each token issued. SEEN (the calibration run of Sat 2026-12-05): the
+        #: access token 24 characters, the refresh token 32.
+        self.access_chars = 24
+        self.refresh_chars = 32
+        #: A test's own length for both tokens, in place of the two above; None for Onshape's.
+        self.token_chars = None
         self.refuse_approval = False
         self.refuse_codes = False
         #: A status the next call of the interface answers instead (once), as `(status,
@@ -99,23 +105,26 @@ class OnshapeStandIn:
     def reachable(self):
         self.start()
 
-    def _token(self):
-        # Base64url text, as an opaque bearer token is. BELIEVED: the real alphabet and
-        # length are not documented.
-        return secrets.token_urlsafe(self.token_chars)[:self.token_chars].ljust(
-            self.token_chars, "x")
+    def _token(self, chars):
+        # Base64url text, as an opaque bearer token is. BELIEVED: the real alphabet is not
+        # documented, and the calibration run records lengths only.
+        chars = self.token_chars or chars
+        return secrets.token_urlsafe(chars)[:chars].ljust(chars, "x")
 
     def _tokens(self):
-        access, refresh = self._token(), self._token()
+        access, refresh = self._token(self.access_chars), self._token(self.refresh_chars)
         secret_watch.current.secret(access)
         secret_watch.current.secret(refresh)
         self._access.add(access)
         self._refresh.add(refresh)
         # SEEN (PenguinCAM reads `access_token`, `refresh_token` and `expires_in`, 3600 when
         # absent; the OAuth guide: an access token "can be used for the next 60 minutes").
-        # `token_type` and `scope` are BELIEVED, as OAuth 2 gives them.
+        # SEEN (the calibration run of Sat 2026-12-05): exactly these five fields, `token_type`
+        # as `bearer` in lower case and `scope` as the two scopes asked. A sign-in three
+        # minutes after another of the same account and app answered `expires_in` 3437, not
+        # 3600: Onshape gave what was left of the hour, which the stand-in does not model.
         return jsonify(access_token=access, refresh_token=refresh, expires_in=3600,
-                       token_type="Bearer", scope="OAuth2ReadPII OAuth2Read")
+                       token_type="bearer", scope="OAuth2ReadPII OAuth2Read")
 
     def _make_app(self):
         app = Flask("onshape_standin", static_folder=None)
