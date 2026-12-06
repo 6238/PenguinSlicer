@@ -79,8 +79,10 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
         assert flushed.wait(10)
 
     try:
-        app.extensions["penguin_front"]["gatherer"].loop.wait_for_runs(1)
         url = f"http://127.0.0.1:{int(servers[0].effective_port)}"
+        # Railway's health check, after which the front server claims its background work.
+        assert httpx.get(f"{url}/health").status_code == 200
+        app.extensions["penguin_front"]["gatherer"].loop.wait_for_runs(1)
         status, report, _err = check(
             ["--url", url, "--expect", COMMIT, "--since", SINCE, "--expect-slice", SLICE_COMMIT,
              "--folder", str(tmp_path / "log"), "--wait-s", "600", "--round-s", "60"],
@@ -284,6 +286,16 @@ def test_a_slice_start_written_before_the_deploy_began_does_not_count(tmp_path, 
                                                        "time": "2026-11-27T22:12:00.000Z"}])
     status, report, _err = check(args(folder), clock=clock, client=answers())
     assert status == 1 and SLICE_MISSING in log_step(report)
+
+
+def test_a_front_start_written_before_the_deploy_began_does_not_count(tmp_path, clock):
+    # A second deploy of one commit within five minutes: the first deploy's start line, of the
+    # version expected, is newer than the five minutes the log is read back for, but older
+    # than the second deploy's beginning.
+    folder = log_file(tmp_path / "log", [{**FRONT_START, "time": "2026-11-27T22:12:00.000Z"},
+                                         SLICE_START])
+    status, report, _err = check(args(folder), clock=clock, client=answers())
+    assert status == 1 and FRONT_MISSING in log_step(report)
 
 
 def test_a_front_service_not_deployed_just_now_needs_no_start_line(tmp_path, clock):
