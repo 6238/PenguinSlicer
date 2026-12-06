@@ -777,7 +777,9 @@ needs them.
 
 **Secrets.** There are six.
 
-1. The Onshape app's client id and secret.
+1. The Onshape app's client secret. (Its client identifier is not a secret: every user who
+   signs in sees it in the address bar. It is a setting of the front server, and the log may
+   show it.)
 2. The cookie key, which encrypts the cookie.
 3. The relay's secret key, which signs the connectors' tokens.
 4. The credential with which the front server reads and writes the two buckets.

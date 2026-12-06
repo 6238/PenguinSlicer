@@ -50,13 +50,17 @@ run them:
 | `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | all three |
 | `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | A Cloudflare token with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup |
 | `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, deploy, check |
-| `PENGUINSLICER_ONSHAPE_CLIENT_ID`, `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's | setup |
+| `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets | setup |
 | `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID`, `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY` | The R2 credential that only reads the log bucket | deploy, check, reading the log |
 
 When one is absent, the command stops and names it. On the owner's Mac, each is stored in the
 Keychain with `make secret-set SCOPE=popcornpenguins NAME=<variable>` in `~/agents/control`,
 and reaches an agent's container when its shell is next entered.
+
+The Onshape app's client identifier is not a secret (every user who signs in sees it in the
+address bar, and the log may show it): it is the setting `ONSHAPE_CLIENT_ID` in
+`deploy/settings.toml`. While it is empty there, the setup command stops and names it.
 
 What each command answers: status 0 when done; 1 when something failed (a deploy, the deploy
 check, a missing secret, Railway or Cloudflare refusing); 2 when it refused to act (a name, an
@@ -71,41 +75,23 @@ Railway refuses for asking too often. Run the command again after the hour turns
 
 ## The owner's secrets
 
-### The two R2 credentials
+The owner does two things by hand, once, click by click as
+[the owner's steps](../orchestration/phase-3/owner-steps.md) say:
 
-Made once, at Cloudflare, after the setup command has created the buckets. The agents'
-Cloudflare token cannot make credentials, on purpose.
+- **Registers the PenguinSlicer Onshape app** on the owner's Onshape account, with the two
+  redirect addresses `https://penguinslicer.popcornpenguins.com/signin/callback` and
+  `http://localhost:6238/signin/callback`; stores its secret as
+  `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and gives its client identifier, which is not a
+  secret, to be written into `deploy/settings.toml` as `ONSHAPE_CLIENT_ID`.
+- **Makes two R2 credentials** at Cloudflare, limited to named buckets: one that reads and
+  writes `penguinslicer-state` and `penguinslicer-log` (stored as
+  `PENGUINSLICER_R2_ACCESS_KEY_ID` and `PENGUINSLICER_R2_SECRET_ACCESS_KEY`), one that only
+  reads `penguinslicer-log` (stored as `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
+  `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`). The agents' Cloudflare token cannot make
+  credentials, on purpose.
 
-1. Log in to the Cloudflare dashboard with the account that holds `popcornpenguins.com`.
-2. In the left menu, **Storage & databases**, then **R2**, then **Overview**.
-3. Under **Account Details**, next to **API Tokens**, click **Manage**.
-4. **Create Account API token** (an account token outlives any one person's account).
-5. Name it `penguinslicer front server`. Permission: **Object Read & Write**. Under
-   **Specify bucket(s)**, choose **Apply to specific buckets only** and pick
-   `penguinslicer-state` and `penguinslicer-log`. No expiry, no address filter.
-6. **Create API Token.** The page shows an **Access Key ID** and a **Secret Access Key**
-   once. Store them at once:
-   `make secret-set SCOPE=popcornpenguins NAME=PENGUINSLICER_R2_ACCESS_KEY_ID` and
-   `make secret-set SCOPE=popcornpenguins NAME=PENGUINSLICER_R2_SECRET_ACCESS_KEY`.
-7. Again, **Create Account API token**, named `penguinslicer log reader`, permission
-   **Object Read only**, applied to `penguinslicer-log` only. Store its two values as
-   `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`.
-
-Menu names may differ slightly in the live dashboard; the steps are Cloudflare's own, as
-documented on Thu 2026-12-03.
-
-### The PenguinSlicer Onshape app
-
-Registered once, on the owner's Onshape account, as
-[the access guide](../orchestration/phase-3/access-for-the-agent.md#register-the-app) says,
-with two redirect addresses:
-
-- `https://penguinslicer.popcornpenguins.com/signin/callback` (the hosted service)
-- `http://localhost:6238/signin/callback` (the development copy)
-
-Store its id and secret as `PENGUINSLICER_ONSHAPE_CLIENT_ID` and
-`PENGUINSLICER_ONSHAPE_CLIENT_SECRET`. Never use `ONSHAPE_CLIENT_ID` or
-`ONSHAPE_CLIENT_SECRET` from an agent's container: those are PenguinCAM's.
+Never use `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET` from an agent's container's
+environment: those are PenguinCAM's.
 
 ## Setting it up from nothing
 
@@ -117,10 +103,11 @@ Store its id and secret as `PENGUINSLICER_ONSHAPE_CLIENT_ID` and
    the cookie key and the relay's secret key (made at random, sent straight to Railway and
    never shown), the custom domain `penguinslicer.popcornpenguins.com` at Railway and its two
    DNS records at Cloudflare (a proxied CNAME and a TXT that verifies it). Then it stops,
-   naming the owner's secrets still absent.
-3. Make the two R2 credentials and the Onshape app (above), and store them.
-4. Run `python3 -m penguin_deploy setup` again: it copies the owner's secrets into the front
-   service and changes nothing else.
+   naming what the owner has still to give.
+3. The owner's steps (above); the client identifier written into `deploy/settings.toml`
+   by pull request.
+4. Run `python3 -m penguin_deploy setup` again: it sets the client identifier, copies the
+   owner's secrets into the front service and changes nothing else.
 5. Deploy (below) with `--every-service`.
 
 The setup command can be run at any time; when everything is as the settings file says it
@@ -138,7 +125,8 @@ it again: the slice service's interface has no sign-in.
 
 The hosted service is set up and both images are built; the front server refuses to start
 until it has the owner's secrets, and the health check keeps the refusal from taking over.
-Once the six secrets above are stored and a new shell is entered:
+Once the five values above are stored, a new shell is entered, and the client identifier is
+written into `deploy/settings.toml`:
 
 ```
 make -C front install
@@ -261,7 +249,9 @@ emergency, no previous key: every printer is paired again.
 
 ### The R2 credentials
 
-1. Make a new credential at Cloudflare, as [above](#the-two-r2-credentials).
+1. Make a new credential at Cloudflare, as
+   [the owner's steps](../orchestration/phase-3/owner-steps.md#part-2-make-two-credentials-at-cloudflare-r2)
+   say.
 2. Store its two values in the Keychain under the same names, and enter a new shell.
 3. Run `python3 -m penguin_deploy setup` (it copies the read-and-write one into the front
    service) and deploy the front service.

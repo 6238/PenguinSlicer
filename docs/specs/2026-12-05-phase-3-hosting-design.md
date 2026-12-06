@@ -320,7 +320,7 @@ holds none.
 
 | Secret | Who makes it | Where it lives |
 |---|---|---|
-| The Onshape app's client id and secret | The owner, at Onshape | The owner's Keychain, and the front service |
+| The Onshape app's client secret | The owner, at Onshape | The owner's Keychain, and the front service |
 | The cookie key | The setup script, at random, sent straight to Railway and never shown | The front service |
 | The relay's secret key | The setup script, the same way | The front service |
 | The credential that reads and writes the two buckets | The owner, at Cloudflare | The owner's Keychain, and the front service |
@@ -331,7 +331,11 @@ Whoever is a member of the Railway project can read the variables of its service
 people who can fix PenguinSlicer there can also read its secrets. That follows from the
 owner's decision to run it where others can help, and is accepted.
 
-The settings that are not secret (the hosted address, the slice service's private address,
+The Onshape app's client identifier is not a secret, by the owner's ruling of Sat 2026-12-05:
+every user who signs in sees it in the address bar, and the log may show it. It is a setting.
+
+The settings that are not secret (the hosted address, the Onshape app's client identifier,
+the slice service's private address,
 the buckets' names and R2's endpoint, the bound on stopping, the memory ceiling, the
 Dockerfile's path, the draining time, the health check's path) are written in one file in
 the repository, which the setup script applies. The repository is

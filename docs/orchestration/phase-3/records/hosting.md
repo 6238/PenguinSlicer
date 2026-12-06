@@ -64,15 +64,19 @@ guarantee to its test.
 
 ## What is left for the moment the secrets exist
 
-The owner stores `PENGUINSLICER_ONSHAPE_CLIENT_ID`, `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`,
-`PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY`,
-`PENGUINSLICER_LOG_R2_ACCESS_KEY_ID`, `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY` (the R2 ones made
-as [the guide](../../../guides/hosting.md#the-two-r2-credentials) says), and in a new shell:
+The owner stores `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, `PENGUINSLICER_R2_ACCESS_KEY_ID`,
+`PENGUINSLICER_R2_SECRET_ACCESS_KEY`, `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
+`PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`, and gives the Onshape app's client identifier
+([the owner's steps](../owner-steps.md)). An agent writes the identifier into
+`deploy/settings.toml` (`ONSHAPE_CLIENT_ID`, by the owner's ruling a setting, not a secret),
+and in a new shell:
 
 ```
 make -C front install
-cd deploy && python3 -m penguin_deploy setup && python3 -m penguin_deploy deploy --commit <commit of main> --every-service
+cd deploy && python3 -m penguin_deploy setup && python3 -m penguin_deploy deploy --commit <commit> --every-service
 ```
+
+(`--allow-unmerged` while the commit is not yet on `main`.)
 
 Then the first real sign-in ([the guide](../../../guides/hosting.md#the-first-real-sign-in))
 and `make -C front test-r2` against an empty throwaway bucket.

@@ -3570,8 +3570,10 @@ what they are built against.
 Guide: [Secrets](README.md#secrets).
 
 PenguinSlicer has six secrets. The front server holds four, as settings given to it through
-Railway (*proposed* names): the Onshape app's identifier and secret (`ONSHAPE_CLIENT_ID`,
-`ONSHAPE_CLIENT_SECRET`), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
+Railway (*proposed* names): the Onshape app's secret (`ONSHAPE_CLIENT_SECRET`, with its
+identifier `ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
+Sat 2026-12-05: it is in every signing-in user's address bar, is set from
+`deploy/settings.toml`, and a log line may show it), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
 phase 3 `PENGUIN_COOKIE_KEY_PREVIOUS`); from phase 5 the relay's secret key
 (`PENGUIN_RELAY_SECRET_KEY`, and during a replacement `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`,
 each 64 hexadecimal digits, fixed by [the relay and its caller](../contracts/relay-caller.md#making-the-relay));

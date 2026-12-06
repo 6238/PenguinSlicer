@@ -46,12 +46,15 @@ Each is described in its record and its component's documents; this plan builds 
 
 ## What waits for the owner
 
-1. The PenguinSlicer Onshape app, and its id and secret in the Keychain as
-   `PENGUINSLICER_ONSHAPE_CLIENT_ID` and `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`.
+1. The PenguinSlicer Onshape app: its secret in the Keychain as
+   `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and its client identifier, which is not a secret,
+   written into `deploy/settings.toml`.
 2. The two R2 credentials, in the Keychain as `PENGUINSLICER_R2_ACCESS_KEY_ID`,
    `PENGUINSLICER_R2_SECRET_ACCESS_KEY`, `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
    `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`.
 3. The choice of what starts a deploy (design, "The owner's choice").
+
+The steps of the first two are [the owner's steps](../orchestration/phase-3/owner-steps.md).
 
 Then one command finishes the setup and one deploys: [the guide](../guides/hosting.md),
 "The first time the owner's secrets exist".
