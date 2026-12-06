@@ -82,8 +82,8 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
-| `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the check after each deploy; no sign-in | 3 |
-| `GET` | `/health/joints` | The report of the front server's joints, for the check after each deploy; no sign-in | 3 |
+| `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
+| `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 
 The page makes no request of `/health`: it answers `200` with `{"version": "<the front
 server's version>"}` once the front server serves, and is not the page's

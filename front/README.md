@@ -1293,7 +1293,7 @@ the new one, and from phase 5 an installed connector keeps working. These rules 
 
 ## Secrets
 
-PenguinSlicer has six secrets. The front server holds four, as settings given to it
+PenguinSlicer has five secrets. The front server holds four, as settings given to it
 through Railway: the Onshape app's secret, which proves to Onshape that a sign-in comes from
 PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
 which signs the tokens that prove a connector is paired; and the credential that reads and
@@ -1904,8 +1904,9 @@ The phases are the plan's.
 
 - the front server as a project of its own, started by one command on one machine, with
   every setting read and checked at start, so that a setting of the wrong form, or a
-  missing secret, stops the start with a line in the log that names the setting and never
-  shows a secret;
+  missing key, stops the start with a line in the log that names the setting and never
+  shows a secret (from phase 3 a missing Onshape or bucket credential instead starts the
+  stated reduced form);
 - its everyday tests, with a clock the tests move, a stand-in for the slice service that
   answers exactly as the slice service's written interface and its examples say, and a
   stand-in for Onshape that counts every call; the tests reach nothing beyond the machine

@@ -3700,7 +3700,7 @@ what they are built against.
 
 Guide: [Secrets](README.md#secrets).
 
-PenguinSlicer has six secrets. The front server holds four, as settings given to it through
+PenguinSlicer has five secrets. The front server holds four, as settings given to it through
 Railway: the Onshape app's secret (`PENGUIN_ONSHAPE_CLIENT_SECRET`, with its
 identifier `PENGUIN_ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
 Sat 2026-12-05: it is in every signing-in user's address bar, is set from
@@ -4125,7 +4125,8 @@ unset, the front server makes a random key at start, keeps it in memory only and
 log line saying so (built: `cookie_key_made`, just after the `start` line). A restart then makes every cookie unreadable; the page's next request
 is answered `front.not_signed_in`, it makes the trip, and `/signin` signs the development
 identity in again at once, so nothing is lost. A test of the restart table sets the key. With
-the development identity off, a missing key stops the start, as every missing secret does.
+the development identity off, a missing key stops the start (the Onshape app's values and
+the R2 credential, missing, give the reduced form instead: [Secrets and settings](#secrets-and-settings)).
 
 **The development identity's values,** fixed, so that a configuration can be written by hand
 for its group and a joined test can name them:

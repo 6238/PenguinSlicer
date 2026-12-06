@@ -141,7 +141,11 @@ are deleted. No zone setting was changed.
 Most doubtful first. Each is believed from documentation, from PenguinCAM's working code or
 from a stand-in, and is learned at the first deploy or the first real sign-in.
 
-1. **Real Onshape.** Nothing of the sign-in has met it. Most doubtful: whether an account
+1. **Real Onshape.** Only its approval page has been seen
+   ([the trial](orchestration/phase-3/trials/onshape.md): a sign-in starts from outside
+   Onshape, the address and the development return address are accepted, the code and the
+   state come back as built for); the exchange and the calls behind it have not. Most
+   doubtful: whether an account
    other than yours can approve an app not yet in Onshape's App Store (if not, nobody else can
    sign in until the app is public); then how long Onshape's tokens are, which decides how
    many groups fit in the cookie; what Onshape answers for an account in no company or

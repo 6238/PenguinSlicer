@@ -62,6 +62,11 @@ front server as `PENGUIN_ONSHAPE_CLIENT_SECRET`. The front server reads only tho
 credentials in the owner's shells and the agents' containers, and nothing of PenguinSlicer's
 reads them.
 
+- **The development copy** runs on one machine at `http://localhost:6238`, the second
+  redirect address of the Onshape app. PenguinCAM's development server is pinned to the
+  same port by its own Onshape app, so on one machine the two cannot run at the same time
+  when the development copy signs in with Onshape.
+
 Never touch the Railway project's other services, their variables, volumes or domains. The
 commands in `deploy/` refuse every name but PenguinSlicer's own.
 
@@ -88,6 +93,11 @@ python3 -m penguin_deploy r2-calibration     # an agent's calibration run of the
 
 `make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>`, `make -C deploy check`,
 `make -C deploy check-credentials` and `make -C deploy r2-calibration` do the same.
+
+The deploy command uploads each release to Railway with Railway's own command-line tool,
+`railway`, so it must be installed and on the path where the deploy command runs, as
+[Railway's documentation](https://docs.railway.com/cli) says; the setup command and the
+deploy check do not use it.
 
 They read everything from the shell's environment, and ask nothing, so a GitHub workflow can
 run them:

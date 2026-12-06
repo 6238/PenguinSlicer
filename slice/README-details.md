@@ -99,7 +99,7 @@ both IPv4 and IPv6, and a new Orca version as a new image
 ([The slice container](#the-slice-container)); and the previous release's examples kept
 in the fast suite ([Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)).
 Of the hosting design ([the phase 3 hosting spec](../docs/specs/2026-12-05-phase-3-hosting-design.md),
-built Sun 2026-12-06 in the fast suite; the image's part is checked in the running slice
+built Sat 2026-12-05 in the fast suite; the image's part is checked in the running slice
 container): the health route `GET /health` for Railway's health check
 ([The HTTP interface](#the-http-interface)), the slice service's version on its health
 route and its start and load lines, written by the image's build from the commit the deploy
@@ -453,7 +453,7 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    whose wait only its bound ends, fails). The other tests
    of `serve` either gather the way the front server does (`gather`) or meet a bound that has
    passed at once (`helpers.PassedBoundTimer`).
-6. **The stop's own bound, and a stop at a deploy** (built Sun 2026-12-06, phase 3;
+6. **The stop's own bound, and a stop at a deploy** (built Sat 2026-12-05, phase 3;
    [the hosting spec, "The slice service at Railway"](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-slice-service-at-railway)).
    `PENGUIN_SLICE_STOP_S` ([Settings](#settings); `limits.stop_bound_s`), unset on one
    machine, is set at Railway to 20 s, under the slice service's draining time of 30 s
@@ -594,7 +594,7 @@ printer work (`cf0afac`), before phase 3 changed the progress stream's quiet lin
 | `GET /log?after=<n>` | `{process, lines, dropped, more}`, the log lines after the line numbered `n`; the user key is not looked at (see "The log the front server collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
 | `GET /health` | Phase 3: `{"version": ...}` at once, the slice service's version (`limits.release_version`, `PENGUIN_VERSION`) or `null`, for Railway's health check; the user key is not looked at (below) |
 
-**The health route** (built Sun 2026-12-06, phase 3;
+**The health route** (built Sat 2026-12-05, phase 3;
 [the contract](../contracts/slice-http-interface.md#get-health)). Railway asks it of a new
 slice container before it moves the slice service's name there, so a release that cannot
 start never takes over. Its body is made once, by `create_app`, from the version read at
@@ -898,8 +898,9 @@ container's own memory limit is set in Railway, above the ceiling plus what the 
 service needs beside Orca (6,902 MB by the calculation under "Sizing the host" in
 [Plate limits](#plate-limits)), so that the ceiling ends one slice before Railway would
 end the container and every waiting slice job with it. Any of these is changed in the slice
-service's variables in Railway, which redeploys it. In the staging environment where it was
-first deployed (Sat 2026-12-05) the slice container's limit, never set by hand, read
+service's variables in Railway, which redeploys it. In the Railway project, where it was
+first deployed on Sat 2026-12-05 (for the trials, in the project's `staging` environment;
+the service runs in `production`), the slice container's limit, never set by hand, read
 8,000,000,000 bytes (`memory.max`, and Railway's `serviceInstanceLimits`: 8 GB, 8 vCPU),
 above the 6,902 MB.
 
@@ -1022,7 +1023,7 @@ then stops it with `docker stop`. All passed on Railway, x86_64, on Sat 2026-12-
 | Check | What it shows that no faster test can |
 |---|---|
 | It answers | The image's own start command runs a slice service that answers on port 8640 over IPv4 and IPv6: on loopback of each family, and on Railway over the private name (`RAILWAY_PRIVATE_DOMAIN`) with `curl -4` and `curl -6` |
-| Its version | `GET /health` answers `{"version": ...}` with exactly what `/app/release-version` holds: the build wrote the file and the start command exported it (added Sun 2026-12-06; not yet run on Railway) |
+| Its version | `GET /health` answers `{"version": ...}` with exactly what `/app/release-version` holds: the build wrote the file and the start command exported it (added Sat 2026-12-05; seen on Railway at 18:55 PT that day, the health route answering `20261206T025835Z-880191a`) |
 | No public domain | On Railway, `RAILWAY_PUBLIC_DOMAIN` is unset in the container, which Railway sets for a service with a public domain |
 | The processes (`container/check_confinement.py`) | `tini` (PID 1 under docker, the child of Railway's init on Railway) and the one slice service process under it; both run as `penguin`, the slice service holding exactly `CAP_KILL`, `CAP_SETGID` and `CAP_SETUID` |
 | Orca confined (the same) | A stand-in Orca run by the slice service's own code (`container/escaping_orca.py`) runs as `orca` and its group, with no supplementary group, no capability in any set (inheritable included) and no way to gain one, its umask 007; it writes its own output folder and home, and is refused writing into the slice service's code, the work folder, another slice job's folder, the part store, `/tmp`, `/var/tmp` and the folder above its own; it cannot read another slice job's file or signal the slice service; it finds no folder to write in but its own and those the container runtime mounts for every process (`/dev/shm`, `/dev/mqueue`); what it wrote is removed afterwards |
@@ -2439,8 +2440,9 @@ railway ssh --project <project id> --environment <environment> --service <slice 
 railway ssh ... -- cat /work/measure.log        # one JSON line per plate as each ends
 ```
 
-**Measured on Railway**, Sat 2026-12-05 18:11 to 18:15 PT, in the slice container of the
-staging environment (x86_64, AMD EPYC 9655P, 8 processors seen by `nproc`, no processor
+**Measured on Railway**, Sat 2026-12-05 18:11 to 18:15 PT, in the slice container deployed
+for the trials in the Railway project's `staging` environment (the service runs in
+`production`; x86_64, AMD EPYC 9655P, 8 processors seen by `nproc`, no processor
 quota in the cgroup, `memory.max` 8,000,000,000 bytes), the pinned Orca 2.4.2 as its own
 user, nothing else slicing ([the slice-image record](../docs/orchestration/phase-3/records/slice-image.md)):
 
@@ -2702,7 +2704,7 @@ D190, D308, D309]
   service process and its Orcas hold together (`slicer.service_memory_kb`: its own and that
   of every process in the group of each of its children; `null` when unreadable), the
   slices running and waiting (`JobPool.counts`) and the slice service's version (phase 3,
-  `PENGUIN_VERSION`, `null` when unset; the check after each deploy finds the slice
+  `PENGUIN_VERSION`, `null` when unset; the deploy check finds the slice
   service's release by it when the slice service was not deployed just now), from
   `JobPool.start_load_lines`, which `create_app` starts with the sweeper. Tests:
   `tests/test_jobs.py` (the line with a version and without), `tests/test_cli.py`

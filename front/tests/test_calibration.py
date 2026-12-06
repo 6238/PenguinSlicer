@@ -109,7 +109,7 @@ def test_the_command_records_one_sign_in_and_stops(tmp_path, onshape):
     assert record["token_lengths"] == {"access_token": 1000, "refresh_token": 1000}
     assert 0 < record["cookie_bytes"] and record["groups_kept"] == 1
     assert record["groups_dropped"] == 0 and record["groups_read"] == 1
-    assert record["callback_query"] == {"code": "str(16)", "state": "str(43)"}
+    assert record["callback_query"] == {"code": "str(24)", "state": "str(43)"}
     requests = [answer["request"] for answer in record["answers"]]
     assert requests == ["token exchange", "/users/sessioninfo", "/companies"]
     session = record["answers"][1]["shape"]

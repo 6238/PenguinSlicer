@@ -7,6 +7,14 @@ new service `penguinslicer-slice` in the `staging` environment of the Railway pr
 "Popcorn Penguins", its checks were run inside the running container, and the measurement
 series was run there once.
 
+**Superseded in part (marked Sat 2026-12-05, evening):** the ruling on the draining time (300 s) by
+[the hosting design](../../../specs/2026-12-05-phase-3-hosting-design.md#the-slice-service-at-railway)
+(30 s, with the slice service's own stop bound of 20 s); the ruling on the service's name
+being kept open in the documents (it is `penguinslicer-slice`); and "State left on Railway"
+by [lane hosting's record](hosting.md#what-exists-at-railway-and-cloudflare-now-sat-2026-12-05-1900-pt)
+(the service runs in `production`; its `staging` entry is empty). Each is marked where it
+stands.
+
 ## What was done
 
 - **The image builds on Railway at the first try.** `railway up` of the worktree's root
@@ -135,9 +143,12 @@ Every plate `ok`. The six reference plates: memory within 7 percent of the aarch
 - **The service's name** is `penguinslicer-slice`, as the orchestrator gave it, not the
   details' *proposed* `slice`; the front server reaches it at
   `penguinslicer-slice.railway.internal:8640` in this project. The documents keep the name
-  open ("the slice service's name in Railway").
-- **Draining time 300 s** (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`): the time limit of 240 s
-  with a minute to collect the sliced file. Not seen with a slice running.
+  open ("the slice service's name in Railway"). *(Superseded in its last sentence: the
+  hosting design and the settings file name it.)*
+- *Superseded by [the hosting design](../../../specs/2026-12-05-phase-3-hosting-design.md#the-slice-service-at-railway):
+  the draining time is 30 s.* **Draining time 300 s** (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`):
+  the time limit of 240 s with a minute to collect the sliced file. Not seen with a slice
+  running.
 - **The container's memory limit was not set by hand.** The merged limit Railway reports
   for the service is already 8 GB, above what the details ask (6,902 MB); setting a
   replica limit is a service setting of the owner's choosing.
@@ -153,7 +164,7 @@ Every plate `ok`. The six reference plates: memory within 7 percent of the aarch
 
 - `.railwayignore` at the repository's root (new): keeps the `railway up` archive at 16 MB.
   The front server's image reads nothing it excludes.
-- `CLAUDE.md`: the slice row's `image-check` names the Railway checks.
+- [CLAUDE.md](../../../../CLAUDE.md): the slice row's `image-check` names the Railway checks.
 
 ## What could not be verified here
 
@@ -164,6 +175,11 @@ Every plate `ok`. The six reference plates: memory within 7 percent of the aarch
 - Whether the merged 8 GB limit is the plan's ceiling or a default that may be raised.
 
 ## State left on Railway
+
+*Superseded by [lane hosting's record](hosting.md#what-exists-at-railway-and-cloudflare-now-sat-2026-12-05-1900-pt):
+the service was then deployed in `production`, and its `staging` entry emptied of its
+deployment and variables; it is listed among
+[what the trials leave behind](../../../specs/2026-12-05-phase-3-hosting-design.md#what-the-trials-leave-behind).*
 
 - Project "Popcorn Penguins" (`5efcca6a-ec51-449a-8bd2-e5d42569d74f`), environment
   `staging` (`2cd212eb-54a3-4422-a452-fbb7bc6732ef`), one new service

@@ -48,7 +48,8 @@ and [the guide](../../../../slice/README.md) matches.
 - **tini as PID 1.** Railway's SIGTERM goes to PID 1; `tini` passes it to the slice service
   and reaps orphans Orca leaves. The entry point is in exec form.
 - **The port is 8640**, the code's default, fixed: the front server reaches
-  `http://<service>.railway.internal:8640` (the service is to be named `slice`, *proposed*).
+  `http://<service>.railway.internal:8640` (the service is to be named `slice`, *proposed*;
+  *superseded: it is `penguinslicer-slice`, by [the hosting design](../../../specs/2026-12-05-phase-3-hosting-design.md)*).
   The private service ignores Railway's `PORT`.
 - **The image's build does not run the upstream check** (minutes and a gigabyte or two at
   every deploy, against the fast-loop rule); the install script's own library check and a
@@ -88,7 +89,8 @@ and [the guide](../../../../slice/README.md) matches.
   `front/tests/test_following.py` (the example's sequences): the contract's rule that a
   change to it changes both components' tests in one commit.
 - `.dockerignore` at the repository's root (the brief's).
-- `CLAUDE.md`: the slice row's other targets gain `image`, `image-check`, `previous-release`.
+- [CLAUDE.md](../../../../CLAUDE.md): the slice row's other targets gain `image`,
+  `image-check`, `previous-release`.
 
 ## Targets missed, and what could not be verified here
 
@@ -107,7 +109,7 @@ and [the guide](../../../../slice/README.md) matches.
   command and its shell, the refusals).
 - **x86_64 not built.** Railway's architecture is believed to be x86_64; `make -C slice image
   PLATFORM=linux/amd64` builds it with QEMU where docker has it.
-- **On Railway, still to see:** that the runtime grants `CAP_KILL`, `CAP_SETGID` and
+- *Seen since, in [the slice-image record](slice-image.md):* **On Railway, still to see:** that the runtime grants `CAP_KILL`, `CAP_SETGID` and
   `CAP_SETUID` to the start command (the slice service refuses to start otherwise), that the
   private name answers on port 8640 over IPv4 and IPv6, that the service has no public
   domain, and the measurement itself.
