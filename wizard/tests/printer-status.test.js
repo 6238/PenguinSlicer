@@ -37,6 +37,21 @@ const asks = (server) => server.made('GET', '/api/printer').length;
 
 // ---- asking
 
+test('a status request the loop guard refuses is not asked again at once, and refresh resolves', async () => {
+  // a refused request resolves at once as stopped: asking again on it froze the tab in an
+  // endless loop of microtasks (review of Sun 2026-12-06)
+  const clock = new FakeClock();
+  const store = createStore();
+  store.set({ group: 'g' });
+  let asked = 0;
+  const api = { get: async () => { asked += 1; if (asked > 50) throw new Error('asked in a loop'); return { ok: false, stopped: true, guarded: true }; } };
+  const status = createPrinterStatus({ api, clock, store });
+  status.start();
+  await status.refresh();
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  assert.equal(asked, 1);
+});
+
 test('the figures of the printer\'s status are the details file\'s', () => {
   assert.equal(PRINTER_POLL_S, 10);
   assert.deepEqual([DETAILS_OPEN_MS, DETAILS_CLOSE_MS], [150, 300]);

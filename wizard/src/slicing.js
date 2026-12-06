@@ -458,6 +458,8 @@ export function createSlicing({
       const answer = await api.post('/api/slices', { json: body });
       if (mine !== run) return;
       if (answer.ok) { accept(mine, answer.body); return; }
+      // refused by the loop guard: nothing is sent again (its red line offers Reload)
+      if (answer.stopped) return;
       const r = answer.report;
       if (r.code === 'slice.part_missing') {
         const missing = r.where && Array.isArray(r.where.missing_parts) ? r.where.missing_parts : null;
