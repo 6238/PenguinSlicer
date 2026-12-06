@@ -1304,6 +1304,20 @@ other settings, and the log may show it. The front server reads the app's identi
 secret only under names of PenguinSlicer's own, so it can never pick up those of another
 product's Onshape app present on the same machine.
 
+**Without the owner's values, a stated reduced form.** By the owner's decision of
+Sat 2026-12-05, so that production can be brought up and tested before the owner has made the
+Onshape app's secret and the credential for the buckets, the hosted front server starts
+without them. Without the Onshape app's values nobody can sign in: a sign-in is answered at
+once with the failed sign-in page, saying something went wrong inside PenguinSlicer, and
+nothing is sent to Onshape, while a browser already signed in goes on working. Without the
+credential for the buckets, both are kept on the container's own disk, so nothing outlasts a
+deploy or a restart: sliced files, configurations, paired printers and the log beyond the
+host's own log view. It is never silent: one warning line for each at every start, each named
+in the front server's report of its joints, and each printed first in the check after each
+deploy, which, once the owner's values exist, fails any release that would run reduced. The
+cookie key and the relay's key are not of this kind: without either, the front server does
+not start.
+
 Every one can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; how each is replaced, and what an emergency
 replacement costs, is in [the architecture](../docs/architecture.md#security). Three

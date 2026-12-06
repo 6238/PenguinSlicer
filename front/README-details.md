@@ -3712,9 +3712,40 @@ and the credential that reads and writes both buckets, from
 phase 3 (`PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, with the account's
 endpoint and the buckets' names, `PENGUIN_R2_ENDPOINT`, `PENGUIN_STATE_BUCKET`,
 `PENGUIN_LOG_BUCKET`, as plain settings). None is in the repository, a bucket, a log line or
-a page. A secret the front server needs and lacks stops the start with a log line naming the
-missing setting, never its value. On one machine the development identity stands in for
-Onshape's two, and the folder form for the bucket credential.
+a page. The cookie key or the relay's key absent or of the wrong form, or one of the R2
+credential's two values without the other, stops the start with a log line naming the
+setting, never its value. On one machine the development identity stands in for Onshape's
+two, and the folder form for the bucket credential.
+
+**The reduced form** (built, phase 3; the owner's decision of Sat 2026-12-05: "make the prod
+work without those values", so that an agent can bring production up and test it before they
+exist). `Settings.reductions` names what the front server runs without, and nothing else
+changes how it starts:
+
+- `sign_in`: the development identity off and `PENGUIN_ONSHAPE_CLIENT_ID` or
+  `PENGUIN_ONSHAPE_CLIENT_SECRET` absent or empty (both are then None). The client for
+  Onshape is not made (`app.onshape_client` gives None); `/signin` and `/signin/callback`
+  answer the failed sign-in page at once with `front.sign_in_unavailable` (`503`, a failure
+  of the service, the service's two sentences), its `error` line written, nothing sent to
+  Onshape (`signing_in._not_set_up`). Every request carrying a valid cookie works as ever.
+  The development identity stays refused when hosted.
+- `buckets`: hosted (`PENGUIN_BASE_URL` `https`) and not at R2: both `PENGUIN_R2_ACCESS_KEY_ID`
+  and `PENGUIN_R2_SECRET_ACCESS_KEY` absent, whatever other R2 settings are given, gives both
+  buckets in their folder form at `DEFAULT_STATE_DIR` and `DEFAULT_LOG_DIR`
+  (`/var/tmp/penguin-front/`, which the image's user `penguin` can write: `/var/tmp` is open to
+  every user in the base image), or at the folders given. Nothing there outlasts a deploy or
+  a restart of the container (sliced files, configurations, paired printers, delivery jobs,
+  the log beyond Railway's own log view): the stated cost.
+
+Never silent: `create_app` writes one `reduced_form` line (`what`, `detail` in plain words,
+`settings.REDUCED_WORDS`) for each at every start, once nothing more can refuse it; the report
+of the joints names each in `reduced`; the deploy check prints each as a `WARNING  reduced:`
+line at the top of its report and passes, unless `--whole`, which the deploy command passes
+whenever its environment holds the owner's three values, makes a step `whole` fail. Tests:
+`tests/test_settings.py` (each start, the keys and half an R2 credential still stopping it),
+`tests/test_joints.py::test_the_reduced_form_is_named_in_the_report_and_at_start`,
+`tests/test_signing_in_limits.py::test_in_the_reduced_form_a_sign_in_answers_at_once_and_a_cookie_still_works`,
+`tests/test_deploy_check.py` (the warnings and `--whole`).
 
 The other settings: `PENGUIN_DEV_IDENTITY`, `PENGUIN_SLICE_URL`, `PENGUIN_STATE_DIR`,
 `PENGUIN_LOG_DIR`, `PENGUIN_WIZARD_DIST`, `PENGUIN_VERSION`, `PENGUIN_GROUPS_REREAD`,
@@ -4469,6 +4500,7 @@ Its own codes are the contract's, and none other:
 | `front.not_signed_in` | `401` | No cookie, one neither key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape | false | [Signing in](#signing-in), [The cookie](#the-cookie), [Groups](#groups-and-the-current-group) |
 | `front.sign_in_refused` | `401` | The user refused Onshape's request | false | [Signing in](#signing-in) |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code | false | [Signing in](#signing-in) |
+| `front.sign_in_unavailable` | `503` | The reduced form: signing in not set up (`PENGUIN_ONSHAPE_CLIENT_ID` or `PENGUIN_ONSHAPE_CLIENT_SECRET` not given); `/signin` and its callback answer the failed sign-in page at once, Onshape not asked; a failure of the service | false | [Secrets and settings](#secrets-and-settings) (`tests/test_signing_in_limits.py`) |
 | `front.sign_in_limited` | `429` | More failed sign-ins in a minute than `SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE` from the client's address or `SIGN_IN_FAILURES_PER_MINUTE` from every address; Onshape not asked | true | [Signing in](#signing-in) (`tests/test_signing_in_limits.py`) |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in or while reading the groups again | true | [Signing in](#signing-in), [Groups](#groups-and-the-current-group) |
 | `front.group_not_allowed` | `403` | No group, or one the cookie does not list, even after reading the groups again | false | [Groups](#groups-and-the-current-group) |
