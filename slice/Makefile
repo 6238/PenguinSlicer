@@ -75,9 +75,12 @@ image-check: image
 
 # The previous release's examples of the HTTP interface, which the fast suite holds the new
 # slice service to (tests/test_previous_release.py): copied from contracts/examples/ in the
-# change after an interface change has been deployed.
+# change after an interface change has been deployed. The answers the front server reads, by
+# name: not health.json, whose only caller is Railway's health check, which reads its status.
+PREVIOUS_ANSWERS = part-record.json slice-accepted.json slices-list.json events.txt log.json file-deleted.json \
+	no-user-key.json stopping.json
 previous-release:
-	cp $(CURDIR)/../contracts/examples/slice-http/*.json $(CURDIR)/../contracts/examples/slice-http/events.txt \
+	cp $(addprefix $(CURDIR)/../contracts/examples/slice-http/,$(PREVIOUS_ANSWERS)) \
 		$(CURDIR)/../contracts/examples/plate-configuration-phase-2.json \
 		$(CURDIR)/../contracts/examples/error-report-parts-missing.json $(CURDIR)/tests/fixtures/previous-release/
 	cp $(CURDIR)/../contracts/examples/parts/bracket.stl $(CURDIR)/../contracts/examples/parts/spacer.stl \

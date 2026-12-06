@@ -6,6 +6,8 @@
 # as root after it. Every file the slice service makes is its own alone (umask 077), and it
 # shares with Orca's group only what one slice needs (penguin_slice.slicer.share_with_orca).
 #
+# Every command runs with PENGUIN_VERSION set from the image's version file, unless already set.
+#
 #   as-the-service.sh               the slice service: tini (PID 1, passing on SIGTERM and
 #                                   reaping what Orca leaves), then one slice service
 #                                   process listening on port 8640 of every address, IPv6
@@ -16,6 +18,11 @@
 #   as-the-service.sh <command>     any other command, as the slice service's user
 set -eu
 umask 077
+
+# The slice service's version, from the file the image's build wrote (write-version.sh),
+# unless the environment already gives one; empty when there is no file.
+PENGUIN_VERSION="${PENGUIN_VERSION:-$(cat /app/release-version 2>/dev/null || true)}"
+export PENGUIN_VERSION
 
 PYTHON=/app/slice/.venv/bin/python
 case "${1:-serve}" in

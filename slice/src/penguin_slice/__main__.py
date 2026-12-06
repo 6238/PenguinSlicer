@@ -16,9 +16,11 @@ and SIGTERM (what a container host sends) are the same request to stop
    answering every request until no done slice job still holds a sliced file the front
    server has not collected (DELETE /slices/<job>/file); then, its last line written, it
    goes on answering until the front server has received every line it wrote (GET /log), at
-   most GATHER_BOUND_S, and exits 0.
+   most GATHER_BOUND_S, and exits 0. With the stop's own bound, PENGUIN_SLICE_STOP_S (set
+   hosted), the drain is waited for at most that long, and the lines are not waited for.
 2. A second also ends the running slice job early ("shutdown") and exits 0 once Orca is gone,
    without waiting for any sliced file to be collected; such a file is lost with the process.
+   The stop's own bound, passed, stops it the same way.
 
 A setting it refuses (limits.SettingError) stops it at start, before it listens, with a
 message naming the setting on stderr and exit status 2; an address it cannot listen on, with
@@ -289,7 +291,8 @@ def serve(args, stderr):
             return 1
         listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True)
         listening.start()
-        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid()})
+        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
+             "version": app.extensions["penguin_slice_version"]})
         def answers_written():
             if not answering.wait_idle(STOP_ANSWERS_S):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),
@@ -298,11 +301,14 @@ def serve(args, stderr):
             # The answers being written are finished before slice_service_stopped: above all
             # the front server's DELETE of the last sliced file, which is what drained it, and
             # whose answer tells the front server its file is stored.
+            stop_bound_s = limits.stop_bound_s()
             how = run_until_stopped(pool, events, log, before_stopped=answers_written,
-                                    stop_bound_s=limits.stop_bound_s())
-            if how == "drained":
-                # Then it goes on answering until the front server holds every line it wrote,
-                # and the answer that was the receipt is written before it exits.
+                                    stop_bound_s=stop_bound_s)
+            if how == "drained" and stop_bound_s is None:
+                # On one machine it then goes on answering until the front server holds every
+                # line it wrote, and the answer that was the receipt is written before it exits.
+                # With the stop's own bound (hosted) it does not: Railway has moved the name to
+                # the new container, so nothing can count on reaching this one to gather.
                 wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log)
                 answers_written()
         finally:

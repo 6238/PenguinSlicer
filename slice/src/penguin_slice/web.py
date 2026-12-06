@@ -182,6 +182,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     limits.max_peak_mb(environ)          # a bad setting stops the service at start
     limits.time_limit_s(environ)
     limits.stop_bound_s(environ)         # read again by serve, which uses it
+    version = limits.release_version(environ)
     places = {"max_running": limits.max_running(environ), "max_queued": limits.max_waiting(environ)}
     store_bytes = part_store.max_bytes(environ)
     user = orca_user(environ)
@@ -203,13 +204,15 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log, **places)
     if start_sweeper:
         pool.start_sweeper(also=(store.sweep,))
-        pool.start_load_lines(service_memory_kb)
+        pool.start_load_lines(service_memory_kb, version=version)
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
     app.extensions["penguin_slice_pool"] = pool
     app.extensions["penguin_slice_store"] = store
     app.extensions["penguin_slice_log"] = log
     app.extensions["penguin_slice_log_buffer"] = buffer
+    app.extensions["penguin_slice_version"] = version
+    health = json.dumps({"version": version})     # made once: the route reads nothing
     every_line = log
 
     def log(entry):
@@ -501,6 +504,13 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
 
     def gone(job_id, exc):
         return _report("slice.file_gone", FILE_GONE_MESSAGE, f"job {job_id}: {type(exc).__name__}: {exc}", 410)
+
+    @app.get("/health")
+    def healthy():
+        """Railway's health check of the slice service at Railway (phase 3): 200 at once with
+        the version, for any caller. It reads nothing, takes no lock a slice, a stop or a
+        gathering holds, and writes no line, so a check every few seconds fills no log."""
+        return Response(health, mimetype="application/json")
 
     @app.get("/settings-table")
     def settings():

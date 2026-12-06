@@ -1560,10 +1560,13 @@ class TestTheLogsNewLines:
         pool.submit()
         loads = []
         pool._log = lambda entry: entry["event"] == "slice_service_load" and (loads.append(entry), line.set())
-        thread = pool.start_load_lines(lambda: 123_456, wait=ticks)
+        thread = pool.start_load_lines(lambda: 123_456, wait=ticks, version="20261205T221405Z-1a2b3c4")
         ticks.tick()
         assert line.wait(FAILSAFE_S)
-        assert loads == [{"event": "slice_service_load", "memory_kb": 123_456, "running": 1, "waiting": 2}]
+        # The version (PENGUIN_VERSION) on every load line, so the deploy check finds the slice
+        # service's release in the log bucket when it was not deployed just now.
+        assert loads == [{"event": "slice_service_load", "memory_kb": 123_456, "running": 1, "waiting": 2,
+                          "version": "20261205T221405Z-1a2b3c4"}]
         ticks.stop()
         thread.join(FAILSAFE_S)
         assert set(ticks.intervals) == {jobs.LOAD_LINE_INTERVAL_S}
@@ -1589,6 +1592,7 @@ class TestTheLogsNewLines:
         ticks.stop()
         thread.join(FAILSAFE_S)
         assert [entry["memory_kb"] for entry in loads] == [None, 5]
+        assert [entry["version"] for entry in loads] == [None, None]      # none given: null, as on one machine
 
     def test_the_line_ends_with_the_pool(self):
         pool, _ = make_pool()

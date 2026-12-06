@@ -1601,3 +1601,38 @@ class TestSettingsTable:
         assert submit(client, plate_configuration(overrides={name: value})).status_code == 202
         refused = submit(client, plate_configuration(overrides={"post_process": "true"}))
         assert refused.status_code == 422 and refused.get_json()["code"] == "slice.bad_overrides"
+
+
+class TestHealth:
+    """Phase 3: GET /health, Railway's health check of the slice service at Railway
+    (contracts/slice-http-interface.md, "GET /health"): 200 at once with the version, for any
+    caller, writing no line and taking no lock a slice or a stop holds."""
+
+    def test_the_version_as_the_example_gives_it(self, work):
+        example = json.loads((EXAMPLES / "slice-http" / "health.json").read_text())
+        client, _pool, logs = app_with(work, upload_box=False, environ={"PENGUIN_VERSION": example["version"]})
+        answer = client.get("/health")
+        assert answer.status_code == 200 and answer.get_json() == example
+        assert answer.mimetype == "application/json" and answer.headers["Cache-Control"] == "no-store"
+        assert logs == []                                             # no line, the header or not
+        assert client.get("/health", headers=HEADERS).get_json() == example and logs == []
+
+    @pytest.mark.parametrize("environ", [{}, {"PENGUIN_VERSION": ""}])
+    def test_no_version_on_one_machine_is_null(self, work, environ):
+        client, _pool, logs = app_with(work, upload_box=False, environ=environ)
+        assert client.get("/health").get_json() == {"version": None} and logs == []
+
+    def test_it_answers_while_the_pool_and_the_log_are_locked_and_while_stopping(self, work):
+        client, pool, logs = app_with(work, upload_box=False, environ={"PENGUIN_VERSION": "v"})
+        pool.stop()
+        logs.clear()
+        buffer = client.application.extensions["penguin_slice_log_buffer"]
+        with pool._lock, buffer._lock:                                # a slice or a gathering holding them
+            answer = client.get("/health")
+        assert answer.status_code == 200 and answer.get_json() == {"version": "v"} and logs == []
+
+    def test_another_method_is_not_offered(self, work):
+        client, _pool, _logs = app_with(work, upload_box=False)
+        answer = client.post("/health")
+        assert answer.status_code == 405
+        assert_error_report(answer.get_json(), "slice.bad_request")
