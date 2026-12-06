@@ -1075,7 +1075,8 @@ not serve, never as if its write had been made; the printer is then free for a n
 When the front server is replaced at a deploy, the old process
 and the new one may both answer for a moment; each writes a record only over the version
 it last read, so only one of them can give the start gate's yes, and neither gives it
-once a cancel asked through the other one has been written.
+once a cancel asked through the other one has been written
+([Two relays at once](#two-relays-at-once)).
 
 After a restart the relay reads a group's records the first time it needs them, and its
 own first round, within seconds of the start, reads every group's, so that a record past
@@ -1138,6 +1139,35 @@ that code. It is kept until the group unpairs.
 **Pairing codes on offer** stay in the relay's memory only. A restart loses them, and
 each unpaired connector offers again within six seconds; a user who types a code in those
 seconds is told, as for any wrong code, to try again in a moment.
+
+### Two relays at once
+
+Built. Hosted, a deploy of the front server starts the new front server, with its relay,
+while the old one still answers, and the old one lives on for 45 seconds after it is told to
+stop. So for close to a minute two relays answer requests on one store, and the one a
+request reaches is not chosen. A user's send, a pairing or a connector's collection of its
+token may go through the old relay after the new one has read the group, and is then in the
+store but not in the new relay's memory. So:
+
+- **The relay reads the store before it says it does not know.** For two minutes after its
+  start, every request about a group reads that group's records again, and takes what the
+  other relay wrote: a send (handed to the connector at its next sync), a pairing (whose
+  token the connector then collects through either relay), a pairing undone. A pairing code
+  not found in those two minutes is looked for again in the store. At any time, a delivery
+  job a page names and the relay does not hold, and a connector's token the relay's memory
+  does not show as paired, are looked for in the store before the answer that they are not
+  known. The first round after the two minutes reads every group once more; from then on the
+  relay is the store's only writer.
+- **The old relay stands down.** When the old front server finds the new one, it tells its
+  relay, which from then on does none of its own background work on the store (no
+  deadline's moment written, no old record removed, no pairing undone): the new relay does
+  that work. It still answers every request that reaches it, reading the store for what it
+  does not know.
+- **A pairing whose token was not collected in time** is undone only after its record is
+  read again, since the token may have been collected through the other relay.
+
+The two minutes cover the old front server's 45 seconds with room. They cost a few more
+reads of the store for each request in those two minutes, and none after.
 
 ### How long a printer has been silent
 
