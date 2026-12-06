@@ -616,6 +616,11 @@ From phase 4 two requests call Onshape for a signed-in user: `POST /api/onshape/
 `GET /api/me` naming a company. Onshape's access token lasts an hour, and a renewal spends
 the renewal token it used. So:
 
+- Every `GET /api/me` from the panel (`X-PenguinSlicer-In: onshape`), the page's opening
+  request among them, renews the tokens when the cookie's own expiry time for the access
+  token is within 300 seconds or past, whether or not it calls Onshape after; a refusal
+  there is `401` `front.not_signed_in` at once, never the quiet retry
+  ([The sign-in checked when the panel opens](#get-apime)).
 - Before a call, when the cookie's own expiry time for the access token is within 300
   seconds or past, and once when Onshape answers a call `401`, the front server renews the
   tokens and makes the call with the new pair. The answer to that request sets the cookie
@@ -626,7 +631,8 @@ the renewal token it used. So:
 - An answer that moves the cookie's thirty days on ([Signed in](#signed-in)) carries the
   newest pair this front server holds for the user, never an older one its request arrived
   with.
-- When Onshape refuses the renewal token, the answer is `503` `front.sign_in_renewing`, a
+- When Onshape refuses the renewal token on a pick or on a `GET /api/me` outside the
+  opening check, the answer is `503` `front.sign_in_renewing`, a
   quiet retry: the retry carries the browser's cookie as it then stands, which another
   answer may have renewed. A renewal token this front server has already seen refused
   (remembered for 600 seconds) is answered `401` `front.not_signed_in` instead, and the

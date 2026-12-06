@@ -26,8 +26,9 @@ Onshape's page sends.
 | Behaviour | Mark | From |
 |---|---|---|
 | `messageName` `REQUESTED_SELECTION`, a list `selections`, and `status.statusCode` `PENDING` while nothing is picked | SEEN | PenguinCAM's CNC panel in production (`static/source_onshape.js`), for a face |
-| The same answer for a whole part (`entityTypeSpecifier` `BODY`) | BELIEVED | PenguinCAM's print prototype, never run in Onshape; Onshape's documentation lists `BODY` |
-| An entry names its part as `partId` | BELIEVED | The CNC panel reads `partId`, else `bodyId`, beside a face's id |
-| `entityType`, `selectionType`, `selectionId`, `elementId` in an entry | BELIEVED | The prototype's made-up messages (`testbed/host/onshape_shapes.js`) |
-| An entry in an Assembly carries `occurrencePath`, a list of instance ids from the top | BELIEVED | The prototype, which also accepts `occurrence.path` and `path` |
+| The same answer for a whole part (`entityTypeSpecifier` `BODY`) | SEEN Sun 2026-12-06 | The owner's first use of PenguinSlicer's panel in real Onshape, in a Part Studio and an Assembly |
+| An entry is `{selectionType: "BODY", selectionId, workspaceMicroversionId}`, the part's id in `selectionId` | SEEN Sun 2026-12-06 | The same use |
+| An entry in an Assembly carries `occurrencePath`, a list of instance ids from the top level down to the part; an instance id may hold a slash | SEEN Sun 2026-12-06 | The same use |
+| A stop answered by `REQUESTED_SELECTION` with `status.statusCode` `STOPPED` and no selections, then `STOPPED_REQUEST` | SEEN Sun 2026-12-06 | The same use; played by the fake Onshape's page, with no file here |
+| An entry names its part as `partId`, `bodyId`, `occurrence.path` or `path` | BELIEVED | The CNC panel and PenguinCAM's print prototype; the front server's reader keeps them as other names |
 | `status.statusCode` `SUCCESS` on a pick, and the three ids and `messageId` on the answer | BELIEVED | The prototype's made-up messages |

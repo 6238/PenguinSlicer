@@ -551,21 +551,24 @@ Onshape's; PenguinSlicer checks their form and makes none.
 
 ## What is believed, and what follows if it is wrong
 
-Each is recorded when it happens, so the first use of Onshape's panel shows it.
+Each is recorded when it happens, so a use of Onshape's panel shows it.
+
+**Seen Sun 2026-12-06**, at the owner's first use of the panel in real Onshape
+([the design of what that use showed](2026-12-06-phase-4-after-first-use-design.md#what-was-seen)):
+the panel registered on PenguinSlicer's app opens in a Part Studio and an Assembly; the
+panel's address carries the user and the company, and the company is one of the user's
+groups; `requestSelection` for a body is answered, a click's entry naming the part in
+`selectionId`, and a pick in an Assembly carries an occurrence path; the parts list, an
+ordinary assembly's definition and the units answer as the reader reads them; the STL export
+takes the prototype's `Accept` value and units and answers with a redirect to another
+Onshape host that takes the token; a linked part is exported from its own document; and a
+first click costs four calls and one download. The rows left are still believed.
 
 | Believed | From | If wrong |
 |---|---|---|
-| A right panel may be registered on an app made as PenguinSlicer's was, and opens in a Part Studio and an Assembly | Onshape's documentation; PenguinCAM's panel | The owner's step fails in the developer portal; nothing built is lost |
-| Onshape adds `server`, `companyId`, `userId` to the address | Documentation | Without the user, a different person is followed only at the next sign-in; without the company, the group a tab would open in is used |
-| Onshape's page has the origin `server` names | Documentation | Nothing: the embedding page's own origin is used first |
+| Onshape adds `server` to the address, and Onshape's page has the origin it names | Documentation | Nothing: the embedding page's own origin is used first |
 | `userId` is the id the sign-in reads | Belief | The loop guard above; the header is dropped |
-| `companyId` is one of the user's groups' ids for a company's document | Belief | The group a tab would open in is used, and the record shows the two forms |
-| `requestSelection` for a body is answered as it is for a face | The prototype; the documentation lists `BODY` | The reader's table is corrected; if Onshape gives no part id at all, the pick is resolved by another route (the select dialog, which the documentation describes) |
-| A pick in an Assembly carries an occurrence path | The prototype | The same |
 | `{$configuration}` is filled in for a configured Part Studio | Documentation's list of parameters | The default configuration is exported; the pick's line says the configuration was unfilled, and the element's configuration is then read at one more call |
-| The parts list, assembly definition and units answer as the documentation says | Documentation | The reader of that answer is corrected from the kept answer |
-| The STL export wants the prototype's `Accept` value and names its units `millimeter` and `inch` | The prototype | The export is refused; the kept answer says how |
-| The STL export answers with a redirect to an Onshape host that takes the token | Documentation; the prototype | The follow rule is corrected from the kept redirect |
 | Two exports of one part, configuration and units give the same bytes | None | A repeat click adds a row instead of raising the quantity. The two hashes in a pick's line show whether only the 80-byte header differs; if so the Onshape integration writes a fixed header, which needs a change to the part set's rule that bytes are never changed |
 | The token exchange and a renewal are not counted | Documentation's list of what counts | The count of calls for a session rises by one an hour |
 | Chrome sends the cookie and keeps the storage for the embedded page | PenguinCAM in production | The Connect page comes back after every sign-in; the front server's line for the load says no cookie came |

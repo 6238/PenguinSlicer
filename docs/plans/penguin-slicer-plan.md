@@ -353,19 +353,31 @@ tries hostile inputs wherever the change reads something from outside.
 As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05 and phase 4 to
 Sun 2026-12-06:
 
-- **Phase 4 is built and not yet used in real Onshape** (Sun 2026-12-06,
-  [the design](../specs/2026-12-06-phase-4-onshape-panel-design.md),
-  [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its three units
-  under `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel
-  with a Connect button and a small sign-in window; a click on a part in Onshape becomes a
-  part on the Parts step in the document's units; the group follows the document where the
-  user belongs to its company. Everything Onshape says is kept in the log, and one command
-  prints the story of each load of the panel. It is joined on one machine: the wizard's
-  build in Chromium inside a fake Onshape's page, over the real front server and a fake
-  Onshape's interface. Nothing has met real Onshape; every behaviour of Onshape it rests on
-  is believed, in a table a reading of the log corrects. Next is the owner's: adding the
-  panel to the Onshape app and the first use,
-  [the owner's guide](../guides/onshape-panel-setup.md), after a deploy.
+- **Phase 4 is built and was first used in real Onshape on Sun 2026-12-06**
+  ([the design](../specs/2026-12-06-phase-4-onshape-panel-design.md),
+  [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its units under
+  `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel with a
+  Connect button and a small sign-in window; a click on a part in Onshape becomes a part on
+  the Parts step in the document's units; the group follows the document where the user
+  belongs to its company. Everything Onshape says is kept in the log, and one command prints
+  the story of each load of the panel. That morning the owner clicked parts in a Part Studio
+  and in an ordinary Assembly and each arrived, a linked part included, at four calls and one
+  download for a first click; the click's shape, the answer to a stop and the user and
+  company in the panel's address were seen and are now marked seen in the fake Onshape. Three
+  things went wrong: one very large assembly's definition was answered `500` every time,
+  Onshape refused to renew the tokens of a cookie made the night before, and a failing click
+  was sent again about once a second. The fixes, built from
+  [the design of what that use showed](../specs/2026-12-06-phase-4-after-first-use-design.md)
+  (its records `after-first-use-*.md` beside the others): one retry policy for every part
+  (the standing requirement "Retrying"), at most three tries of a click with Try now and Stop
+  on a long wait; a second route through the bill of materials for an assembly whose
+  definition Onshape cannot give; the sign-in checked when the panel opens, Connect shown at
+  once when Onshape refuses it, and Onshape's reason kept in the log; Connect centred in a
+  step; a repeat click of the same part raising its quantity at no call; and a waiting row
+  that says so. They are joined on one machine and not yet used in real Onshape; still
+  believed are the second route's sub-assembly definition, the renewal's acceptance in
+  PenguinCAM's form, and that the microversion changes with the part. Next is the owner's: a
+  deploy and a second use, [the owner's guide](../guides/onshape-panel-setup.md).
 
 - **Phase 3 is done,** declared by the owner on Sat 2026-12-05. PenguinSlicer runs whole at
   `https://penguinslicer.popcornpenguins.com`, with Onshape sign-in and both buckets at R2.

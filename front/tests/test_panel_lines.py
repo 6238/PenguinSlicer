@@ -83,6 +83,31 @@ def test_without_a_sign_in_only_the_reduced_set_is_kept(client, log):
         "front.sign_in_refused"
 
 
+def test_a_repeat_click_and_the_answer_to_a_stop_are_kept(client, log):
+    # The page writes `pick_repeat` for a click that raised a part's quantity and sent
+    # nothing, and `pick_heard` with `STOPPED` for the answer to a stop.
+    sign_in(client)
+    send(client, {"lines": [
+        {"seq": 1, "at_ms": 1, "kind": "pick_heard", "message_id": "penguinslicer-2",
+         "status": "STOPPED", "picks": 0},
+        {"seq": 2, "at_ms": 2, "kind": "pick_repeat", "pick_number": 3, "extra": 1},
+        {"seq": 3, "at_ms": 3, "kind": "pick_repeat", "pick_number": "3"}]})
+    lines = written(log)
+    assert [line["event"] for line in lines] == [
+        "panel_pick_heard", "panel_pick_repeat", "panel_pick_repeat"]
+    assert lines[0]["status"] == "STOPPED"
+    assert lines[1]["pick_number"] == 3 and "extra" not in lines[1]
+    assert "pick_number" not in lines[2]
+    assert log.events("panel_lines_dropped") == []
+
+
+def test_a_repeat_click_is_not_kept_without_a_sign_in(client, log):
+    send(client, {"lines": [{"seq": 1, "at_ms": 1, "kind": "pick_repeat", "pick_number": 1}]})
+    assert written(log) == []
+    [dropped] = log.events("panel_lines_dropped")
+    assert dropped["not_allowed"] == 1 and dropped["unknown"] == 0
+
+
 def test_without_a_sign_in_the_other_kinds_are_counted_and_dropped(client, log):
     # `message_sent` is kept: the Connect page sends Onshape's page applicationInit.
     send(client, example("lines-request.json"))

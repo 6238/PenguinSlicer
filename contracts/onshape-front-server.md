@@ -339,8 +339,9 @@ type, or off its list, is left out of the written line; a field not named here i
 | `message_sent` | Every message to Onshape's page | `target_origin`. `message`: as above. `cut` | yes (the Connect page's `applicationInit`) |
 | `user_guard` | The loop guard | `state`: `fired` (after Connect the signed-in user is still not the panel context's), `used` (a load that sent no user because of a kept finding), `cleared` (a kept finding dropped, a different user having signed in). `panel_user` and `user`: each id's [shape](#the-shape-of-a-value) | no |
 | `group_chosen` | Once the current group is chosen | `how`: `company` (the panel context's company is among the user's groups), `not_in_company` (it was named and is not), `remembered` (not named: the browser remembers the user is not in it), `no_company` (the panel context has none) | no |
-| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters. `picks`: how many entries its list held | no |
+| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, or `STOPPED` for the answer to a stop). `picks`: how many entries its list held | no |
 | `pick_sent` | A pick's request sent, each attempt | `pick_number` | no |
+| `pick_repeat` | A click that says what an earlier click of a part on the plate said: the part's quantity raised, no request sent | `pick_number` | no |
 | `pick_ended` | A pick's end | `pick_number`. `outcome`: `part`, `refused` or `stopped` (the page left before the answer). `code`: with `refused`, at most 64 characters. `ms`: from heard to ended | no |
 | `width` | The page's width changed; at most once in 5 seconds | `width_px` | no |
 
@@ -558,7 +559,8 @@ other line here holds a name.
 One line for each line of a batch the front server keeps. Its `event` is `panel_` and the
 line's `kind`: `panel_opened`, `panel_signin_window`, `panel_signin_check`,
 `panel_script_fault`, `panel_message_heard`, `panel_message_sent`, `panel_user_guard`,
-`panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_ended`,
+`panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_repeat`,
+`panel_pick_ended`,
 `panel_width`. Its fields are `page_id`, `seq`, `at_ms`, then `user_key` (or `signed_in`
 false, without a sign-in), `page_version` when `X-PenguinSlicer-Page` has the version's
 form, then the kind's own fields as checked.
@@ -586,8 +588,9 @@ the module that makes every request) as arguments and reaches nothing by itself.
 | `onshape-context.js` | `shapeOf(value)` | [The shape of a value](#the-shape-of-a-value), for the lines that hold one |
 | `onshape-lines.js` | `createLines({ api, clock, pageId, everyS, startedAt })` | `{ add(kind, fields), flush() }`: the page's lines, numbered, batched and sent; `startedAt` is the page's start on the clock, from which `at_ms` counts |
 | `onshape-lines.js` | `everySecondsOf(content)` | The seconds between batches from [the page's tag](#what-the-front-server-writes-into-a-page), else 2 |
-| `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
-| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
+| `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer, repeat })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. `repeat(click)`, optional, is the wizard's memory of clicks: given a click's memory, true when it raised the part that click brought before, and then nothing is sent. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
+| `onshape-panel.js` | `clickOf(context, pick)` | A click's memory, as text: the panel context's document, workspace or version, element and configuration with the pick's `selectionId`, `occurrencePath` and `workspaceMicroversionId`. Two clicks that say the same have the same memory; `null` when the pick has no `selectionId` or no `workspaceMicroversionId`, so that such a click is always exported |
+| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `NOT_ANSWERED`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; `NOT_ANSWERED(name)`, a pick whose three tries are spent, "Onshape did not answer about <name>, so it was not added." (the part's name when the report named it, else "the part you clicked") and "Click the part again later."; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
 | `open/connect-trip.js` | `createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin })` | The trip by Connect, for the Connect page's script and for the wizard's home in Onshape's panel alike: `{ press(), subscribe(listener) }`, the listener told `{ outcome: 'signed_in' }`, `{ outcome: 'failed', report }` or `{ outcome: 'blocked' }`. `press()` calls `open(address)` before anything else. `pageId` goes into the window's address; `origin` is the front server's own, the only origin a window's message is heard from; `listen`'s handler is given `{ data, origin, source }` |
 | `open/connect-trip.js` | `WINDOW_NAME`, `WINDOW_FEATURES` | The small window's name, `penguinslicer_signin`, and its size, 520 by 720 |
 | `open/open-page.js` | `openedFields({ win, doc, context, home })`, `pageIdOf(content, makeOne)`, `faultText(error)`, `createWidthLine({ clock, readWidth, record })` | The fields of the line `opened`; the page id from its tag, else one of the page's own; an error's text for `script_fault`; the line `width`, at most once in 5 seconds |
@@ -599,7 +602,7 @@ What `createOnshapePanel` gives:
 | `start()` | Sends `applicationInit`. Called once, when the page's code starts |
 | `enterParts()` | The Parts step is shown: sends `requestSelection`, and again after every answer |
 | `leaveParts()` | The Parts step is left: sends `stopRequest`. A pick already heard still ends |
-| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, then exactly one of `{ type: 'part', pick, partSet }`, `{ type: 'refused', pick, report }` (an error report, shown as it is) and `{ type: 'stopped', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
+| `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
 | `pending()` | How many picks are heard and not ended |
 | `idle()` | A promise that resolves once none is |
 
@@ -607,9 +610,13 @@ What the wizard does with it, in its home for Onshape's panel: adds the headers 
 [a page in Onshape's panel](#the-headers-of-a-page-in-onshapes-panel) to every request;
 calls `enterParts` and `leaveParts` as the Parts step is shown and left; on `heard` shows
 the arriving row, held in memory only and counted among the parts still arriving; on
-`part` removes that row and adds the part set as it adds any; on `refused` removes it and
-shows the report as a notification; and counts `pending()` among the work the Preview
-step waits for.
+`waiting` gives that row the retry's words; on `part` removes that row and adds the part
+set as it adds any, keeping the click's memory with the part (the newest 20 for each part,
+in the stored plate); on `repeat` (its `repeat(click)` having found the click and raised
+the part's quantity) flashes the part's row; on `refused` removes the arriving row and
+shows the report as a notification; and counts `pending()` among the work the Preview step
+waits for. It sends `requestSelection` (through `enterParts`) only once its opening
+`GET /api/me` has answered `200`; on `401` it shows Connect in place of the step at once.
 
 ## The fake Onshape
 
@@ -626,5 +633,8 @@ of answers:
   with where the belief comes from.
 - **Its page** is `onshape/fake/`, static files: a page that embeds the wizard's page in a
   frame as Onshape does and answers its messages in the shapes of
-  [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`).
-  It refuses a message without the three ids, saying so on its own page.
+  [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`),
+  answers a stop with the two messages seen (`REQUESTED_SELECTION` with status `STOPPED`,
+  then `STOPPED_REQUEST`), and carries a user and a company in the panel's address, as
+  Onshape's page was seen to. It refuses a message without the three ids, saying so on its
+  own page.
