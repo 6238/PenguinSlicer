@@ -583,9 +583,38 @@ builds each service when a push to `main` touches its folders.
 **Recommendation.** Option A. It is the only one that puts the suites, the deploy and the
 deploy check in order with nobody in the loop, and it keeps the whole path in the repository.
 
+**How far the token of option A can be limited** (looked up Sat 2026-12-05 in
+[Railway's documentation](https://docs.railway.com/guides/public-api)). Railway's narrowest
+token is a project token, "scoped to a specific environment within a project": it reaches
+every service of `production` in the Railway project, the website and PenguinCAM included,
+and nothing outside it. No token is scoped to one service. Two things narrow it further:
+
+- At GitHub, the token stored as a secret of an environment restricted to `main` is readable
+  only by a workflow running on `main`: a pull request or another branch cannot read it, so
+  only a merged change to the workflow could misuse it.
+- PenguinSlicer in a Railway project of its own, made by the co-lead in the same workspace so
+  that others of FRC Team 6238 keep their access: a project token then reaches PenguinSlicer
+  alone. It also closes
+  [what the private network lets through](#what-the-private-network-lets-through), since a
+  project's private network is its own. It costs moving the two services, their variables
+  and the domain, which signs every user out and unpairs every printer.
+
+With a project token the deploy command changes a little: such a token is sent in the header
+`Project-Access-Token` and read by Railway's tool from `RAILWAY_TOKEN`, where the account
+token it uses today is sent as a bearer token and read from `RAILWAY_API_TOKEN`.
+
+**What the owner said** (Sat 2026-12-05): PenguinSlicer should probably deploy the way
+PenguinCAM does, which is option B; the owner will talk with the co-lead who owns the Railway
+project before deciding. Until then an agent or the owner runs the deploy command after a
+merge.
+
 **What is not known.** How long the suites take on GitHub's machines; whether a token made
 for the environment of the Railway project can do everything the deploy command does (Railway
-documents such a token as able to deploy and read logs); and whether the co-lead who owns the
+documents such a token as able to deploy and read logs, and does not say whether it can set
+a variable, which the deploy command does); whether a member of the Railway project who is
+not its owner can make a project token; under option B, what runs the deploy check and the
+walk after Railway has deployed, and whether Railway's building both services at once, in no
+order, is safe for the two; and whether the co-lead who owns the
 Railway project agrees to tokens for it being stored at GitHub.
 
 ## What it costs, and what bounds the cost
