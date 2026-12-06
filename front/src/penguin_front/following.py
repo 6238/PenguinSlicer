@@ -26,7 +26,9 @@ stream (`subscribe`), so three pages on one slice job cost the slice service one
   same `sequence` and the error `front.sliced_file_too_large`.
 - **A sliced file gone** from the slice service before it was stored (`slice.file_gone`)
   ends the following after writing the record `lost`, which every later ask answers as an
-  unknown slice job, so that the page slices again.
+  unknown slice job, so that the page slices again. The write is conditional on the record
+  read just before it: a `stored` or `failed` record, written by another front server alive
+  at the same time, is never replaced, and its final report is what the pages get.
 
 Each change of a slice job's state or stage, each wait, each storing and each end writes one
 log line, with the user key, the current group and the slice job.
@@ -41,10 +43,11 @@ from dataclasses import dataclass, field
 import httpx
 
 from . import sliced
-from .buckets import CHUNK_BYTES, BucketUnavailable
+from .buckets import CHUNK_BYTES, BucketUnavailable, ConditionFailed, NotFound
 from .errors import error_report
 from .keeping import NO_USE, Keeping
-from .records import write_record
+from .newest import ALWAYS
+from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
 
 FINAL_STATES = ("done", "failed", "cancelled")
@@ -52,6 +55,9 @@ FINAL_STATES = ("done", "failed", "cancelled")
 #: (*proposed*); each further wait doubles, up to `LONGEST_WAIT_S`.
 FIRST_WAIT_S = 1
 LONGEST_WAIT_S = 30
+#: How many times a `lost` record's conditional write is tried within one step when the
+#: record keeps changing under it (*proposed*); then the step is tried again after a wait.
+LOST_WRITE_TRIES = 3
 
 
 class _Waits:
@@ -132,9 +138,11 @@ class Subscription:
 
 class Follower:
     def __init__(self, *, clock, slice_client, bucket, log,
-                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES, keeping=None):
+                 max_file_bytes=sliced.MAX_SLICED_FILE_BYTES, keeping=None, newest=ALWAYS):
         #: The relay's word on a stored sliced file's prints, for its details (phase 5).
         self._keeping = keeping if keeping is not None else Keeping(None, None, log)
+        #: Asked before each new following whether this front server is still the newest.
+        self._newest = newest
         self._clock = clock
         self._slice = slice_client
         self._bucket = bucket
@@ -166,15 +174,14 @@ class Follower:
         they count from when the following hears that it is done. `description`, the plate's
         one-line description written at the submission, goes into the stored record; without
         one, the `submitted` record's is taken when the sliced file is stored. Gives whether
-        a following started now."""
+        a following started now: never once this front server has stopped being the newest
+        (`newest.Newest`), which it reads before each new following."""
+        if not self._note_followed(job, ended_at):
+            return False
+        if not self._newest.may_work("following"):
+            return False
         with self._lock:
-            existing = self._jobs.get(job)
-            if existing is not None and ended_at is not None:
-                # Followed already, started by a page's asking with no end time: the slice
-                # service's own end time (the collector's) is the one the record keeps, if it
-                # is not yet written.
-                existing.ended_at = ended_at
-            if existing is not None or self._halted.is_set():
+            if not self._note_followed_locked(job, ended_at):
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at,
                                  description=description)
@@ -185,6 +192,21 @@ class Follower:
         thread.start()
         self._count_changed()
         return True
+
+    def _note_followed(self, job, ended_at):
+        with self._lock:
+            return self._note_followed_locked(job, ended_at)
+
+    def _note_followed_locked(self, job, ended_at):
+        """Caller holds the lock. Whether a new following of `job` may start: not when it is
+        followed already, or no following starts any more."""
+        existing = self._jobs.get(job)
+        if existing is not None and ended_at is not None:
+            # Followed already, started by a page's asking with no end time: the slice
+            # service's own end time (the collector's) is the one the record keeps, if it is
+            # not yet written.
+            existing.ended_at = ended_at
+        return existing is None and not self._halted.is_set()
 
     def _count_changed(self):
         with self._count_lock:
@@ -340,7 +362,7 @@ class Follower:
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
         with self._slice.stream(f"/slices/{followed.job}/events",
-                                user_key_header(followed.user_key)) as answer:
+                                user_key_header(followed.user_key), again=True) as answer:
             if answer.status_code != 200:
                 self._refused(followed, answer.status_code, answer.read(), "the stream")
             waits.reset()
@@ -380,15 +402,18 @@ class Follower:
             self._line("slice_unknown", followed, detail=f"{what}: answered {status} {code}")
             raise _Ended()
         if code == "slice.file_gone":
-            # Gone without being stored (no `stored` or `failed` record was found, or this
-            # would not be asked): nothing can ever finish it. The `lost` record makes every
-            # later ask answer it unknown, so the page slices again, and is written before
-            # the pages' streams close; a write that fails is tried again from the start.
-            self._line("sliced_file_lost", followed, detail=f"{what}: answered {status} {code}")
-            # Only the storing of a `done` asks for the summary or the file, so the moment the
-            # slice ended is known.
-            self._write(followed, "lost", {"lost_at": sliced.utc(self._clock.now()),
-                                           "slice_ended_at": self._ended_at(followed)})
+            # Gone without being stored, as far as this following knows: nothing can ever
+            # finish it here. The `lost` record makes every later ask answer it unknown, so
+            # the page slices again, and is written before the pages' streams close; a write
+            # that fails is tried again from the start. But another front server alive at
+            # the same time (a deploy) may have stored it and told the slice service, which
+            # is why it is gone: a `stored` or `failed` record is never replaced by `lost`
+            # (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service"), and
+            # its final report is what the pages get.
+            found = self._write_lost(followed, f"{what}: answered {status} {code}")
+            if found is not None:
+                self._line("sliced_file_already_stored", followed, state=found.get("state"))
+                self._publish(followed, self._final_report(found))
             raise _Ended()
         raise _Again(what, f"answered {status} {code or 'with no report of the slice service'}")
 
@@ -475,7 +500,8 @@ class Follower:
     def _summary(self, followed):
         path = f"/slices/{followed.job}/summary"
         try:
-            raw = self._slice.send("GET", path, headers=user_key_header(followed.user_key))
+            raw = self._slice.send("GET", path, again=True,
+                                   headers=user_key_header(followed.user_key))
         except SliceUnreachable as exc:
             raise _Again("fetching the summary", str(exc)) from None
         if raw.status != 200:
@@ -488,7 +514,8 @@ class Follower:
     def _fetch_file(self, followed, storing):
         path = f"/slices/{followed.job}/file"
         try:
-            with self._slice.stream(path, user_key_header(followed.user_key)) as answer:
+            with self._slice.stream(path, user_key_header(followed.user_key),
+                                    again=True) as answer:
                 if answer.status_code != 200:
                     self._refused(followed, answer.status_code, answer.read(),
                                   "fetching the sliced file")
@@ -537,10 +564,52 @@ class Follower:
             raise _Again("writing the record", str(exc)) from None
         return record
 
+    def _write_lost(self, followed, detail):
+        """Write the slice job's record `lost`, only over no record or one that is neither
+        `stored` nor `failed`: the write is conditional on what was read (absent, or its
+        marker), and a write refused because the record changed meanwhile reads it again.
+        Gives the `stored` or `failed` record found instead, or None once `lost` is written
+        (or a record this front server cannot read is left as it is). A store that fails is
+        `_Again`."""
+        name = sliced.record_name(followed.user_key, followed.job)
+        for _attempt in range(LOST_WRITE_TRIES):
+            try:
+                record, marker = read_record(self._bucket, name, sliced.KIND, self._log)
+            except NotFound:
+                record, marker = None, None
+            except UnreadableRecord:
+                # A newer front server's record: never written over by this one.
+                self._line("sliced_file_lost", followed, detail=detail, recorded=False)
+                return None
+            except BucketUnavailable as exc:
+                raise _Again("writing the record", str(exc)) from None
+            if record is not None and record.get("state") in ("stored", "failed"):
+                return record
+            self._line("sliced_file_lost", followed, detail=detail)
+            # Only the storing of a `done` asks for the summary or the file, so the moment the
+            # slice ended is known.
+            fields = {"slice": followed.job, "group": followed.group, "state": "lost",
+                      "lost_at": sliced.utc(self._clock.now()),
+                      "slice_ended_at": self._ended_at(followed)}
+            condition = {"if_absent": True} if marker is None else {"if_marker": marker}
+            try:
+                write_record(self._bucket, name, sliced.KIND, fields, **condition)
+            except ConditionFailed:
+                continue
+            except BucketUnavailable as exc:
+                raise _Again("writing the record", str(exc)) from None
+            return None
+        raise _Again("writing the record", f"it changed {LOST_WRITE_TRIES} times while "
+                                           "the lost record was written")
+
     def _delete(self, followed):
         path = f"/slices/{followed.job}/file"
         try:
-            raw = self._slice.send("DELETE", path, headers=user_key_header(followed.user_key))
+            # Never made twice on a new connection: there it would reach a new slice service
+            # process, whose "unknown" would be taken for a delete while the old process
+            # still holds its copy. A failure is tried again after a wait, as a step.
+            raw = self._slice.send("DELETE", path, again=False,
+                                   headers=user_key_header(followed.user_key))
         except SliceUnreachable as exc:
             raise _Again("telling the slice service the file is stored", str(exc)) from None
         report = slice_report(raw.body) if raw.status != 200 else None

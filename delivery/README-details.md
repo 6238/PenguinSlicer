@@ -1692,6 +1692,60 @@ last touched it, and a final delivery job's report leaves the engine's memory 24
 printer's engine record goes is ended then, not dropped (see the 24-hour rule above). The
 delivery job's record in the store is removed a day after its end (`record_keep_s`).
 
+## Two relays at once
+
+At a deploy of the front server at Railway the new front server, and its relay, start while
+the old one still answers; the old one is told to stop up to three seconds after the new one
+serves and lives on for the draining time (45 seconds). So two relays answer requests on one
+store for close to a minute (the spec's
+[The front service](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-front-service)).
+A send, a pairing or a token's collection made through the old relay after the new one read
+the group is in the store and not in the new relay's memory. As built (`service.Relay`):
+
+- **The overlap after a start.** For `RelaySettings.overlap_s` (120 s: the draining time and
+  the three seconds, with room) after `start()`, and for good once stood down
+  (`_others_may_write`), every need of a group the relay holds reads it again
+  (`_read_group_again`): its paired-printer record, taken when its marker is not the one held
+  (made, changed or removed there; the index of code hashes and connector ids kept to it, and
+  a print stop the record says was sent told to the engine), and every delivery job's record
+  not held (a send made there), taken up as after a restart (`restore`), with a
+  `record_found` line for each. A delivery job the relay is making itself (its engine holds
+  it before its record is written) is left to that call. A pairing code offered and not
+  found reads the index afresh. A store that fails is a `records_unread` line, and the call
+  goes on from what is held.
+- **After the overlap.** The first round once the overlap is over reads every group held
+  again and drops the index, read afresh at its next need (`_read_held_groups_again`); a
+  group the store fails to give is tried again at the next round. From then on the relay is
+  the store's only writer and its memory stays whole. With `overlap_s` 0 there is no
+  overlap and no such round.
+- **Before an answer of "not known", always.** A page's delivery job of the form of an id that
+  is not held is read from the store before it is answered `UnknownDelivery`
+  (`_of_askers_group`), and a connector's token whose pairing the memory does not show,
+  before the answer `unpaired` (`paired_connector`): the old relay may have made the send, or
+  collected the token, after the overlap's reads.
+- **A pairing not collected in time** is undone only after its record is read again, within
+  the overlap: the token may have been collected through the other relay.
+- **Standing down.** The front server calls `stand_down()` when it finds a newer front server
+  on the store ([the relay and its caller](../contracts/relay-caller.md#threads)); the relay
+  writes `relay_stood_down` once, and from then on its rounds (`tick`) write nothing to the
+  store (no deadline's moment, no record removed, no silence written, no pairing undone, no
+  print stop's step) and only write the connectors' telemetry's counts to the log; it goes on
+  answering every request it receives, reading the store for what it does not know.
+- **What both may write is harmless twice:** every write of a record is conditional on the
+  marker last read ([Two processes at once](#the-records-of-delivery-jobs)), so of two gates
+  only one gives the yes.
+
+Tests: `relay/tests/test_relay_two_relays.py`, two relays on one store (`Bench` and
+`bench.restarted()`, with `overlap=True`; every other test's `Bench` has no overlap): a send
+through the old relay reaches the connector through the new one, and is known to the new one
+when a page asks after the overlap; a pairing made through the old relay collects its token
+through the new one; a token collected through the old one is taken by the new one; the
+round after the overlap reads every group again, and is tried again when the store fails;
+an unpairing, an ended delivery job, a print stop and the index followed; a pairing not
+collected anywhere is undone and one collected through the other relay is not; a relay stood
+down writes nothing in its rounds and reads the store for what it does not know; the new
+relay's own send is not taken twice.
+
 ## Supportable from the server
 
 The relay's lines are names and values handed to the caller's `log`, one for every
@@ -2245,6 +2299,8 @@ thread's stop event, calls `clock.wake()` and joins the thread, raising `Runtime
 it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the stop is told
 `None` at once. `stop()` also answers every held sync at once, and no sync is held after it
 ([How often a connector talks to the relay](#how-often-a-connector-talks-to-the-relay)).
+`stand_down()` is called by the front server when a newer front server holds the store: the
+relay's rounds write nothing from then on ([Two relays at once](#two-relays-at-once)).
 
 **`RelaySettings`**, every figure a field with its default (the relay takes the
 connector's requests over plain HTTP as over HTTPS, always, and no field changes that):
@@ -2253,7 +2309,8 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400), `tick_s` (5) and `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's code: no connector is refused
+(86,400), `tick_s` (5), `overlap_s` (120, [Two relays at once](#two-relays-at-once)) and
+`stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's code: no connector is refused
 for its code id or build time, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
 
@@ -2437,8 +2494,9 @@ truth. Its first round after a start reads every group's records too
 record of each group's folder for its id), so that its sweeps (a delivery job's record a
 day after it ended, a pairing whose token was not collected in fifteen minutes) reach the
 groups nobody asks about after a restart; a store that fails is a `records_unread` line,
-and the next round tries again. Once every group is read, the relay's memory stays whole,
-since it is the store's only writer. A delivery job that has not ended is rebuilt in the engine (`restore`): its slot
+and the next round tries again. Once every group is read and the overlap after the start is
+over, the relay's memory stays whole, since it is then the store's only writer
+([Two relays at once](#two-relays-at-once)). A delivery job that has not ended is rebuilt in the engine (`restore`): its slot
 held again while the start command is not said sent, pending until `collected_at` and
 counted from `sent_at` (3 minutes), handed out from `collected_at` (15 minutes), the yes
 of the gate kept for the process it named, its stage `waiting_for_connector`, `starting` or
@@ -2463,7 +2521,9 @@ whose write holds gives the yes, and the other, reading the record again, answer
 `refused`; a cancel that meets a yes the other process wrote answers
 `delivery.start_being_sent`; and a start that meets a cancel the other process wrote
 (`cancel_asked_at` in the record, unheard by this process's engine) answers
-`{start: false, outcome: 'cancelled'}` and writes no yes.
+`{start: false, outcome: 'cancelled'}` and writes no yes. What the other process made, the
+relay reads from the store before it answers that it does not know it
+([Two relays at once](#two-relays-at-once)).
 
 A sync, an ack or a stop-following settles every delivery job the engine has touched
 since the last settle, not only the one it names: one whose write fails, or finds its

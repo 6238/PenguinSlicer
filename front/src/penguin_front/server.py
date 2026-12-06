@@ -347,6 +347,9 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
                       detail="the relay did not start; the front server stops")
             raise RelayStartFailed() from exc
         ctx["relay_started"] = True
+    # This front server is now the newest: written before any background work starts, so
+    # that a front server still alive from before (a deploy) stands down at its next round.
+    ctx["newest"].claim()
     log.start()
     ctx["collector"].start()
     ctx["gatherer"].start()

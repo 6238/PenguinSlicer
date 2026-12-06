@@ -67,7 +67,7 @@ def settings_table():
     signed_in()
     gzip_ok = accepts_gzip(request.headers.get("Accept-Encoding", ""))
     try:
-        raw = context()["slice"].get_raw(PATH, headers={
+        raw = context()["slice"].get_raw(PATH, again=True, headers={
             "Accept-Encoding": "gzip" if gzip_ok else "identity"})
     except SliceUnreachable as exc:
         raise FrontError("front.slice_unreachable", str(exc)) from None

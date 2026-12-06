@@ -159,7 +159,7 @@ def test_the_slice_client_waits_slice_timeout_s_for_the_next_bytes():
 
     client = SliceClient("http://slice.invalid", transport=httpx.MockTransport(record))
     try:
-        client.get_raw("/settings-table")
+        client.get_raw("/settings-table", again=True)
     finally:
         client.close()
     assert SLICE_TIMEOUT_S == 30

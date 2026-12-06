@@ -40,6 +40,7 @@ from .errors import FrontError, PassedReport, error_report
 from .following import Follower
 from .gathering import Gatherer
 from .keeping import Keeping
+from .newest import Newest
 from .ratelimit import RateLimit
 from .relaying import make_relay
 from .slice_client import SliceClient
@@ -102,8 +103,14 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     ctx["relay_package"] = relay_package
     # The relay's word on a sliced file's prints, wherever the front server reckons expiry.
     ctx["keeping"] = Keeping(ctx["relay"], relay_package, log)
+    # Whether this front server is the newest of those alive on the buckets, asked before each
+    # round of background work; its record is written by the running server at its start
+    # (`server.serve`), and until then nothing is read.
+    ctx["newest"] = newest = Newest(bucket=ctx["state_bucket"], clock=clock, log=log,
+                                    version=version)
     ctx["follower"] = Follower(clock=clock, slice_client=ctx["slice"],
-                               bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"])
+                               bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"],
+                               newest=newest)
     ctx["streams"] = Streams(clock)
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
@@ -111,15 +118,23 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                              follower=ctx["follower"], log=log,
                              log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"],
                              keep_log_within=isinstance(getattr(log, "bucket", None),
-                                                        FolderBucket))
+                                                        FolderBucket), newest=newest)
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
-                                 bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
+                                 bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
+                                 newest=newest)
     # And the gathering of the slice service's log lines, every 5 seconds (LOG_GATHER_S, or
     # PENGUIN_LOG_GATHER_S).
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
-                               every_s=settings.log_gather_s)
+                               every_s=settings.log_gather_s, newest=newest)
+    # A front server that finds a newer one stops its background work at once and goes on
+    # answering requests: no new following, no collecting, gathering or sweep, and the relay
+    # does no more of its own rounds' writing.
+    for part in ("follower", "collector", "gatherer", "sweeper"):
+        newest.on_stand_down(ctx[part].halt)
+    if ctx["relay"] is not None:
+        newest.on_stand_down(ctx["relay"].stand_down)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
                  asking, streams, reports, printer, hosting):
         part.register(app)

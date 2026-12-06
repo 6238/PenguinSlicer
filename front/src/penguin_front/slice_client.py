@@ -75,8 +75,14 @@ class SliceClient:
     "The slice service at Railway"). So when a request's connection fails, or the slice
     service answers that it is stopping (`503` `slice.stopping`), the client gives up its
     open connections and sends the request once more on a new one, which reaches whatever
-    holds the name now; only that second answer, or its failure, is the caller's. A request
-    whose body cannot be sent twice (an upload passed on as it comes) is not sent again."""
+    holds the name now; only that second answer, or its failure, is the caller's. This is
+    done only for a request its caller marks safe to make twice (`again=True`, a required
+    argument of every request): submitting a plate (a repeat is answered with the first
+    attempt's slice job), asking about a slice job, its summary and its sliced file, the
+    listings, the table of settings and the gathering. The delete of a sliced file is not
+    (made again, it would reach the new process, which does not know the slice job, and be
+    taken for a delete done while the old process still holds its copy), nor is an upload
+    passed on as it comes, which the front server does not keep."""
 
     def __init__(self, base_url, timeout_s=SLICE_TIMEOUT_S, transport=None):
         """`transport` replaces the network in a test, which then raises what a silent or
@@ -123,19 +129,25 @@ class SliceClient:
         if close:
             failed.client.close()
 
-    def get_raw(self, path, headers=None):
+    def get_raw(self, path, *, again, headers=None):
         """`GET path`, its answer's bytes as sent, not decompressed."""
-        return self.send("GET", path, headers=headers)
+        return self.send("GET", path, again=again, headers=headers)
 
-    def send(self, method, path, *, headers=None, params=None, content=None):
+    def send(self, method, path, *, again, headers=None, params=None, content=None):
         """`method path` with `content` (bytes, or an iterable of byte pieces passed on as
         they come, which then needs `Content-Length` in `headers`), its answer's bytes as
         sent. Unless `headers` says otherwise the answer is asked for uncompressed. A failure
-        of `content` itself (the browser's upload cut short) is raised as it is. A failed
-        connection or a stopping answer is tried once more on a new connection, when
-        `content` is None or bytes (see the class)."""
+        of `content` itself (the browser's upload cut short) is raised as it is.
+
+        `again` is the caller's choice, made at every call: whether the request may be made
+        twice without harm, and so is tried once more on a new connection after a failed
+        connection or a stopping answer (see the class). The connections are given up either
+        way, so that the caller's own next request reaches whatever holds the name now. An
+        iterable `content` cannot be sent twice and is never sent again."""
         headers = {"Accept-Encoding": "identity", **(headers or {})}
-        again = content is None or isinstance(content, (bytes, bytearray))
+        if not isinstance(again, bool):
+            raise TypeError("again must be True or False: the caller's choice")
+        again = again and (content is None or isinstance(content, (bytes, bytearray)))
         for last in (not again, True):
             connections = self._take()
             try:
@@ -159,13 +171,17 @@ class SliceClient:
         raise AssertionError("unreachable")  # pragma: no cover - the loop always returns
 
     @contextmanager
-    def stream(self, path, headers=None):
+    def stream(self, path, headers=None, *, again):
         """`GET path` held open: the httpx answer, to read in pieces (a progress stream, a
         sliced file). Not answering, before the answer starts, is tried once more on a new
-        connection, then `SliceUnreachable`; a failure while it is read is httpx's own
-        `TransportError`, for the reader."""
+        connection when `again` (the caller's choice, as for `send`), then
+        `SliceUnreachable`; a failure while it is read is httpx's own `TransportError`, for
+        the reader."""
         headers = {"Accept-Encoding": "identity", **(headers or {})}
-        opened = self._open(path, headers, last=False) or self._open(path, headers, last=True)
+        if not isinstance(again, bool):
+            raise TypeError("again must be True or False: the caller's choice")
+        opened = (again and self._open(path, headers, last=False)) \
+            or self._open(path, headers, last=True)
         connections, context, answer = opened
         try:
             yield answer

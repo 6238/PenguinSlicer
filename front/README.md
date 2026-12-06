@@ -624,6 +624,21 @@ its ordinary progress.
 A slice job that was still waiting when the slice service was asked to stop is ended by
 the slice service, saying why, and the page submits it again in the same way.
 
+Hosted, a deploy of the slice service moves its address to the new one while the old one is
+still running, and the front server's connections to the slice service, which it keeps open
+and reuses, still reach the old one. So when the slice service answers that it is stopping,
+or a connection to it fails, the front server drops its open connections and, for a request
+that can be made twice without harm, makes it once more on a new connection, which reaches
+the new slice service. Only if that one also says it is stopping does the page hear it. The
+requests made again are those that change nothing or whose repeat is answered as the first
+was: submitting a plate, asking about a slice job, the lists, the table of settings and the
+gathering of the slice service's lines. Two are never made again: a part's upload, which the
+front server passes on as it comes and does not keep, so the page uploads it again itself;
+and the message that a sliced file is stored, which on a new connection would reach the new
+slice service, which knows nothing of the slice and so would seem to agree while the old one
+still holds its copy. A progress stream open on the old slice service ends when that one is
+killed, and the page, asking about its slice, learns it is gone and submits again.
+
 After a restart of the slice service, planned or not, the order the slice jobs were first
 accepted in is not kept. The front server submits nothing again itself: each page submits
 its plate again on its own when it learns its slice job is gone, at its next look, and the
@@ -1115,16 +1130,54 @@ shows; the front server removes every such leftover ten minutes after it was las
 written, at its next start or at the regular sweep within ten minutes after that, so no
 part of a user's sliced file stays behind. The slice job itself is found again and stored
 by the next start. A second request to stop while
-it is stopping is ignored, so those lines are always written. Hosted, Railway gives a
-stopping front server forty-five seconds before it kills it, and the front server has a
-bound of its own on the stop of thirty seconds: one deadline counted
-from the moment the stop begins, shared by all of the stop's waits, so that the time one
-wait takes comes off the next, and a wait finds none left once the deadline has passed. Two
-parts of the stop are not under that bound: the relay's own stop, which may take up to ten
-seconds when its background work is slow to end, and the web server's own end, which waits
-up to five seconds for requests still being answered. That is why the bound is fifteen
-seconds below Railway's time. Both figures are written with the hosting's other settings,
-not in the front server's code; on one machine the stop has no bound of its own.
+it is stopping is ignored, so those lines are always written. From the moment the stop
+begins it also starts no new background work: no new following of a slice job, no
+collecting, no gathering of the slice service's lines and no sweep, since a new front server
+may already be doing that work on the same buckets (below). Railway gives a stopping front
+server 45 seconds before it kills it, and the front server's own bound on the stop is 30:
+one deadline counted from the moment the stop begins, shared by all of the stop's waits, so
+that the time one wait takes comes off the next, and a wait finds none left once the
+deadline has passed. Two parts of the stop are not under that bound: the relay's own stop,
+which may take up to ten seconds when its background work is slow to end, and the web
+server's own end, which waits up to five seconds for requests still being answered. The
+bound is therefore set fifteen seconds below Railway's. Both figures are written with the
+hosting's other settings, not in the front server's code; on one machine the stop has no
+bound of its own.
+
+### Two front servers at once
+
+At a deploy Railway starts the new front server while the old one is still serving, moves
+the address to the new one once it answers its health check, and only then, within three
+seconds, tells the old one to stop; the old one lives on for its 45 seconds. So for close to
+a minute two front servers work on the same buckets. Everything a request does is safe
+there already; what needed care is the work each front server does by itself in the
+background.
+
+- **Only the newest front server does background work.** Each front server writes a record
+  of its start in the state bucket when it starts. Before each piece of background work
+  (following a new slice job, collecting at start, gathering the slice service's lines, the
+  sweep of old sliced files) it reads that record. One that finds a newer front server there
+  stops its background work at once, for good, without waiting to be told to stop, writes
+  a line saying so, tells its relay to do the same, and goes on answering the requests it
+  still receives. The two overlap in background work for at most one round of it, about
+  five seconds. A state bucket that does not answer that read leaves a front server working
+  as it was, since each piece of work is harmless done twice for a round.
+- **What both may still write is harmless twice.** A sliced file stored by both is the same
+  bytes under the same name. A record that a sliced file is stored is never replaced by one
+  that it was lost: the other front server may have stored it and told the slice service to
+  delete its copy, which the slower one then finds gone; it reads the record again before
+  it writes and, finding it stored, gives the page the stored result. The slice service's
+  lines reach the log through whichever front server moves the log's position, which is
+  written only if nobody moved it meanwhile; the one refused throws its copy of those lines
+  away, so no line is in the log twice. A delivery job's permission to start is given once,
+  by the bucket's own check. And the relay reads the bucket before it answers that it does
+  not know a delivery job, a connector or a pairing, which the old front server may have
+  made in those seconds ([printer delivery's guide](../delivery/README.md#two-relays-at-once)).
+- **A slice submitted through the old front server** in those seconds is not followed there:
+  the page's progress stream closes at once, and the page's next question about its slice
+  reaches the new front server, which follows it from then on and stores its sliced file.
+
+A fast test holds each of these with two front servers on one set of buckets.
 
 **Every request is safe to repeat.** The page retries every request it makes. A request
 sent twice because its first answer was lost must leave the same result as one sent
@@ -1340,7 +1393,13 @@ slice was submitted for. A file is written once and never rewritten, because an 
 store has no way to add to a file. The front server keeps in the state bucket how far it
 has gathered, so one started after a restart goes on from there and gathers no line
 twice; when the slice service has restarted, it starts again from the new one's first
-line. A slice service that does not answer is said once in the log, not at every gathering.
+line. It follows one slice service process at a time, known by the mark each puts on its
+lines: at a deploy the old one can still answer on a connection opened before, and the
+gathering then goes on with each from its own last line, never from the first again. The
+lines of a gathering reach the log only once that position has been written, and the
+position is written only if no other front server moved it meanwhile; a front server whose
+write is refused throws its copy of those lines away, since the other has them. A slice
+service that does not answer is said once in the log, not at every gathering.
 
 **Every line carries the component that wrote it.** Picking out one component's lines
 is the reader's job, not the store's.
@@ -1366,9 +1425,10 @@ in [the architecture](../docs/architecture.md#reading-what-happened).
 Every line lost from the log bucket is still in Railway's log view for its seven days,
 since every component also writes each line there at once. From the log bucket:
 
-- **A deploy of the front server loses no line.** A stopping front server writes what it
-  has gathered, and the slice service keeps its lines until they are asked for, so the
-  new front server goes on from where the old one stopped.
+- **A deploy of the front server loses no line and writes none twice.** A stopping front
+  server writes what it has gathered, and the slice service keeps its lines until they are
+  asked for, so the new front server goes on from where the old one stopped; in the seconds
+  both are alive, only the one that moves the gathering's position keeps the lines.
 - **A crash of the front server loses up to the last minute of lines,** of every
   component: those it held for the minute's file and had not yet written.
 - **A deploy of the slice container loses no line,** as the next section says.
@@ -2104,6 +2164,11 @@ version to run.
   release: one record of each kind, kept in the first release's form, read by the new front
   server);
 - finishing work in flight when asked to stop (built);
+- two front servers alive at once at a deploy, only the newest doing background work and
+  everything both may write harmless twice (built,
+  [Two front servers at once](#two-front-servers-at-once));
+- after a stopping slice service, the request made once more on a new connection, for the
+  requests that can be made twice without harm (built);
 - the refusal to start with the development identity on Railway;
 - the command that reads the log bucket (built), and the check that runs after each deploy
   (built; how its failure reaches the owner is the deploy's arrangement);
@@ -2147,15 +2212,19 @@ decision depends on it.
 
 #### What Railway does at a deploy
 
-Learned on the real Railway in phase 3, Sat 2026-12-05
+Learned in the phase 3 trials, Sat 2026-12-05
 ([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#what-a-deploy-does)):
-Railway starts the new container while the old one serves, moves the traffic to it once it
-answers its health check, and only then tells the old one to stop; a new container that
-cannot start never takes over, and the old one goes on serving. How long a stopping
-container gets is a setting of the service at Railway, chosen by the hosting: forty-five
-seconds for the front server, which keeps thirty of them as its own bound on the stop
-([Why nothing is lost](#why-nothing-is-lost)). Whether a deploy touches the front server
-at all is the deploy command's choice, by the folders a release changed.
+Railway starts the new container before it
+stops the old one, moves the address once the new one answers its health check, tells the
+old one to stop within three seconds after that, and gives it its draining time (45 seconds
+for the front server, set by the hosting) before killing it; a new container that cannot
+start never takes over. So there is no pause, and two front servers are alive at once for
+the draining time, which [Two front servers at once](#two-front-servers-at-once) covers.
+A trial service deployed the same way lost no request, and a progress stream open on the
+old container ran on until its kill and then ended cleanly. Whether a deploy touches the
+front server at all is the deploy command's choice, by the folders a release changed. Still
+to be seen on the real service: an upload and a held sync through the hosted address across
+a deploy of the front server itself.
 
 #### Whether progress arrives as it is sent
 

@@ -23,6 +23,9 @@ FORMATS = {
     # Where the gathering of the slice service's log lines stopped (README-details.md, "The
     # log"): the slice service process and the last line's number.
     "log_cursor": 1,
+    # The newest front server, written by each front server at its start (README-details.md,
+    # "Two front servers at once"): its mark, when it started and its version.
+    "newest_front_server": 1,
 }
 
 
