@@ -1,0 +1,32 @@
+{
+  "rootAssembly": {
+    "documentId": "5f0c2a9e1b7d4c3a8e6f0d01",
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0d03",
+    "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0d05",
+    "configuration": "default",
+    "fullConfiguration": "default",
+    "instances": [
+      {
+        "id": "MLinkedGusset0000001",
+        "name": "Linked Gusset <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JKG",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0d01",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0d04",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0d05",
+        "configuration": "default",
+        "fullConfiguration": "default",
+        "isStandardContent": false
+      }
+    ],
+    "occurrences": [
+      {"path": ["MLinkedGusset0000001"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}
+    ]
+  },
+  "subAssemblies": [],
+  "parts": [
+    {"documentId": "5f0c2a9e1b7d4c3a8e6f0d01", "elementId": "5f0c2a9e1b7d4c3a8e6f0d04", "partId": "JKG", "bodyType": "solid", "configuration": "default", "isStandardContent": false}
+  ],
+  "partStudioFeatures": []
+}

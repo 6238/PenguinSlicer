@@ -46,6 +46,76 @@ def test_the_occurrence_path_is_found_under_each_believed_name_in_order(pick, fo
     assert (path, path_from) == found
 
 
+@pytest.mark.parametrize("instance_id, read", [
+    ("MQx7Kp2Lr9vB4sT/3", True),            # the form SEEN Sun 2026-12-06
+    ("MBomRibInstance/1", True),
+    ("A/b_:+=-", True),
+    ("/9", False), ("A/", False), ("A//9", False), ("A/9/9", False), ("A/../b", False),
+    ("A\\9", False), ("A?9", False), ("A.9", False), ("A 9", False), ("A%2F9", False),
+    ("x" * 101 + "/9", False),
+])
+def test_an_instance_id_may_hold_one_slash_and_nothing_else_of_an_address(instance_id, read):
+    _part, _from, path, _path_from = reading.read_pick({"partId": "JHD",
+                                                        "occurrencePath": [instance_id]})
+    assert (path == [instance_id]) is read
+
+
+def test_a_part_id_still_holds_no_slash():
+    assert reading.read_pick({"partId": "JHD/9"})[0] is None
+
+
+BOM = _example("assembly-bom.json")
+
+
+def test_the_bill_of_materials_row_of_a_linked_sub_assembly_is_read():
+    row = reading.bom_row(BOM, "MLinkedAssembly01")
+    assert row == {"kind": "sub_assembly", "name": "Linked Bracket Assembly",
+                   "standard_content": False, "part_id": None,
+                   "document_id": "5f0c2a9e1b7d4c3a8e6f0d01", "wvm": "v",
+                   "wvm_id": "5f0c2a9e1b7d4c3a8e6f0d02",
+                   "element_id": "5f0c2a9e1b7d4c3a8e6f0d03", "configuration": "default"}
+
+
+def test_the_bill_of_materials_row_of_a_part_is_read_and_one_of_no_instance_is_none():
+    row = reading.bom_row(BOM, "MBomRibInstance/1")
+    assert (row["kind"], row["part_id"], row["name"], row["wvm"]) == \
+        ("part", "JHD", "Shooter Hood Rib", "w")
+    assert reading.bom_row(BOM, "MNoSuchInstance01") is None
+
+
+def test_a_row_without_a_name_is_named_by_its_part_id_and_a_standard_row_says_so():
+    rows = [{**row, "headerIdToValue": {}, "itemSource": {**row["itemSource"],
+                                                          "isStandardContent": True}}
+            for row in BOM["rows"]]
+    row = reading.bom_row({**BOM, "rows": rows}, "MBomRibInstance/1")
+    assert (row["name"], row["standard_content"]) == ("JHD", True)
+    assert reading.bom_row({**BOM, "rows": rows}, "MLinkedAssembly01")["name"] is None
+
+
+@pytest.mark.parametrize("bom", [
+    [], {"rows": "none"}, {"rows": [{"relatedOccurrences": ["MLinkedAssembly01"]}]},
+])
+def test_a_bill_of_materials_of_another_shape_is_unusable(bom):
+    with pytest.raises(Unusable):
+        reading.bom_row(bom, "MLinkedAssembly01")
+
+
+@pytest.mark.parametrize("change", [
+    {"documentId": "../../x"}, {"wvmId": 7}, {"elementId": "e"}, {"wvmType": "x"},
+    {"partId": "a/b"},
+])
+def test_a_rows_source_of_another_form_is_unusable(change):
+    rows = [{**row, "itemSource": {**row["itemSource"], **change}} for row in BOM["rows"]]
+    with pytest.raises(Unusable):
+        reading.bom_row({**BOM, "rows": rows}, "MBomRibInstance/1")
+
+
+def test_rows_and_entries_that_are_not_objects_are_passed_over():
+    rows = ["x", {"relatedOccurrences": "MBomRibInstance/1"}] + BOM["rows"]
+    assert reading.bom_row({**BOM, "rows": rows, "headers": ["x"]},
+                           "MBomRibInstance/1")["name"] == "JHD"
+
+
 def test_the_element_kind_is_read_from_the_list_of_elements():
     elements = _example("elements-part-studio.json") + _example("elements-assembly.json")
     assert reading.element_kind(elements, "5f0c2a9e1b7d4c3a8e6f0003") == "PARTSTUDIO"

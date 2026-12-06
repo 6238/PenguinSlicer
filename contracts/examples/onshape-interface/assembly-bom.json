@@ -1,0 +1,1049 @@
+{
+  "formatVersion": "2.1",
+  "bomSource": {
+    "viewHref": "https://cad.onshape.com/documents/5f0c2a9e1b7d4c3a8e6f0001/w/5f0c2a9e1b7d4c3a8e6f0002/e/5f0c2a9e1b7d4c3a8e6f0004?configuration=default",
+    "workspace": {
+      "name": "Nqma",
+      "id": "5f0c2a9e1b7d4c3a8e6f0002"
+    },
+    "href": "https://cad.onshape.com/api/assemblies/d/5f0c2a9e1b7d4c3a8e6f0001/w/5f0c2a9e1b7d4c3a8e6f0002/e/5f0c2a9e1b7d4c3a8e6f0004?configuration=default",
+    "element": {
+      "configuration": "default",
+      "headerIdToValue": {
+        "5f0c2a9e1b7d4c3a8e6fb001": null,
+        "5f0c2a9e1b7d4c3a8e6fb002": false,
+        "5f0c2a9e1b7d4c3a8e6fb003": false,
+        "5f0c2a9e1b7d4c3a8e6fb004": null,
+        "5f0c2a9e1b7d4c3a8e6fb005": null,
+        "5f0c2a9e1b7d4c3a8e6fb006": null,
+        "5f0c2a9e1b7d4c3a8e6fb007": null,
+        "5f0c2a9e1b7d4c3a8e6fb008": null,
+        "5f0c2a9e1b7d4c3a8e6fb009": "Nl vdbwrdlb",
+        "5f0c2a9e1b7d4c3a8e6fb00a": "Amtc Sjrddjpc eij frfvofmohk",
+        "5f0c2a9e1b7d4c3a8e6fb00b": null,
+        "5f0c2a9e1b7d4c3a8e6fb00c": null,
+        "5f0c2a9e1b7d4c3a8e6fb00d": null,
+        "5f0c2a9e1b7d4c3a8e6fb00e": null,
+        "5f0c2a9e1b7d4c3a8e6fb00f": "0306 UA MHG BCLJKY",
+        "5f0c2a9e1b7d4c3a8e6fb010": null,
+        "5f0c2a9e1b7d4c3a8e6fb011": null,
+        "5f0c2a9e1b7d4c3a8e6fb012": null,
+        "5f0c2a9e1b7d4c3a8e6fb013": null,
+        "5f0c2a9e1b7d4c3a8e6fb014": null,
+        "5f0c2a9e1b7d4c3a8e6fb015": null,
+        "5f0c2a9e1b7d4c3a8e6fb016": "Bxjl",
+        "5f0c2a9e1b7d4c3a8e6fb017": [
+          {
+            "memberCategoryIds": [
+              "5f0c2a9e1b7d4c3a8e6fb018"
+            ],
+            "memberCategories": [
+              {
+                "ownerId": "5f0c2a9e1b7d4c3a8e6fb019",
+                "ownerType": 2,
+                "defaultObjectType": 3,
+                "objectTypes": [
+                  3
+                ],
+                "publishState": 1,
+                "description": "Owjwccbs xkkzhnw gk vfzszrf",
+                "href": null,
+                "name": "Hojulwg Kkmxeepe",
+                "id": "5f0c2a9e1b7d4c3a8e6fb018"
+              }
+            ],
+            "ownerId": "5f0c2a9e1b7d4c3a8e6fb01a",
+            "ownerType": 1,
+            "defaultObjectType": 3,
+            "objectTypes": [
+              3
+            ],
+            "publishState": 1,
+            "description": "Retknhw fftninjt xcl mwgvin qedv Qhvmcltk",
+            "href": null,
+            "name": "Nndbbmzb",
+            "id": "5f0c2a9e1b7d4c3a8e6fb01b"
+          }
+        ],
+        "5f0c2a9e1b7d4c3a8e6fb01c": null,
+        "5f0c2a9e1b7d4c3a8e6fb01d": "Yloy",
+        "5f0c2a9e1b7d4c3a8e6fb01e": null
+      },
+      "selectedMetadataEnumValues": {
+        "5f0c2a9e1b7d4c3a8e6fb016": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Bxjl",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Syopms",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Pjeswt",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Uwaq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Yzwy khbq",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb009": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Nl vdbwrdlb",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Icuvqvq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Mvrwnblq",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hkzprhzx",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Afdqsltg",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hrpnkpcao",
+              "value": "5",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb00a": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Amtc Sjrddjpc eij frfvofmohk",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Giqg Qzpcqtas zlin",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Bavp qvietkipkh cvuj",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb01d": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": null,
+              "value": "Pvyqvkbqid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Sjuo",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bxxm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Psyvz",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Uupxpmvorq",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Rkvm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Qjgg",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Ilhvdrch",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gjgzr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Tjeab",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Myavk",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zezxsl",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Yloy",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zquej fqitr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bspopumabp",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Fsjxzpkjid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gqohanu",
+              "state": 0
+            }
+          ]
+        }
+      },
+      "name": "0306 UA MHG BCLJKY",
+      "id": "5f0c2a9e1b7d4c3a8e6f0004"
+    },
+    "document": {
+      "name": "MfhnnwgiLzxmkpi",
+      "id": "5f0c2a9e1b7d4c3a8e6f0001"
+    }
+  },
+  "rows": [
+    {
+      "itemSource": {
+        "viewHref": "https://cad.onshape.com/documents/5f0c2a9e1b7d4c3a8e6f0d01/v/5f0c2a9e1b7d4c3a8e6f0d02/e/5f0c2a9e1b7d4c3a8e6f0d03?configuration=default",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0d01",
+        "wvmId": "5f0c2a9e1b7d4c3a8e6f0d02",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0d03",
+        "partId": "",
+        "isStandardContent": false,
+        "href": "https://cad.onshape.com/api/assemblies/d/5f0c2a9e1b7d4c3a8e6f0d01/v/5f0c2a9e1b7d4c3a8e6f0d02/e/5f0c2a9e1b7d4c3a8e6f0d03?configuration=default",
+        "sourceElementMicroversionId": "5f0c2a9e1b7d4c3a8e6fb01f",
+        "wvmType": "v",
+        "fullConfiguration": "default",
+        "configuration": "default"
+      },
+      "indentedRowId": "+p+tweq1puSkOK8XJsPib3VJfExMJi5TqklfheIkzYp=",
+      "flattenedRowId": "EF1VVhH0uzXrFUMhF-ZxLTBllZ4W5F-h6vzizIWWIFU=",
+      "relatedOccurrences": [
+        "MLinkedAssembly01"
+      ],
+      "indentLevel": 0,
+      "isPartNumberReadOnly": true,
+      "headerIdToValue": {
+        "5f0c2a9e1b7d4c3a8e6fb001": null,
+        "5f0c2a9e1b7d4c3a8e6fb002": false,
+        "5f0c2a9e1b7d4c3a8e6fb003": false,
+        "5f0c2a9e1b7d4c3a8e6fb004": "W/E",
+        "5f0c2a9e1b7d4c3a8e6fb005": null,
+        "5f0c2a9e1b7d4c3a8e6fb006": null,
+        "5f0c2a9e1b7d4c3a8e6fb007": 2.721,
+        "5f0c2a9e1b7d4c3a8e6fb008": null,
+        "5f0c2a9e1b7d4c3a8e6fb009": "Nl vdbwrdlb",
+        "5f0c2a9e1b7d4c3a8e6fb00a": "Amtc Sjrddjpc eij frfvofmohk",
+        "5f0c2a9e1b7d4c3a8e6fb00b": null,
+        "5f0c2a9e1b7d4c3a8e6fb00c": null,
+        "5f0c2a9e1b7d4c3a8e6fb00d": null,
+        "5f0c2a9e1b7d4c3a8e6fb00e": null,
+        "5f0c2a9e1b7d4c3a8e6fb00f": "Linked Bracket Assembly",
+        "5f0c2a9e1b7d4c3a8e6fb010": null,
+        "5f0c2a9e1b7d4c3a8e6fb011": "W/E",
+        "5f0c2a9e1b7d4c3a8e6fb012": null,
+        "5f0c2a9e1b7d4c3a8e6fb013": "1",
+        "5f0c2a9e1b7d4c3a8e6fb014": null,
+        "5f0c2a9e1b7d4c3a8e6fb015": null,
+        "5f0c2a9e1b7d4c3a8e6fb016": "W/E",
+        "5f0c2a9e1b7d4c3a8e6fb017": [
+          {
+            "memberCategoryIds": [
+              "5f0c2a9e1b7d4c3a8e6fb018"
+            ],
+            "memberCategories": [
+              {
+                "ownerId": "5f0c2a9e1b7d4c3a8e6fb019",
+                "ownerType": 2,
+                "defaultObjectType": 3,
+                "objectTypes": [
+                  3
+                ],
+                "publishState": 1,
+                "description": "Owjwccbs xkkzhnw gk vfzszrf",
+                "href": null,
+                "name": "Hojulwg Kkmxeepe",
+                "id": "5f0c2a9e1b7d4c3a8e6fb018"
+              }
+            ],
+            "ownerId": "5f0c2a9e1b7d4c3a8e6fb01a",
+            "ownerType": 1,
+            "defaultObjectType": 3,
+            "objectTypes": [
+              3
+            ],
+            "publishState": 1,
+            "description": "Retknhw fftninjt xcl mwgvin qedv Qhvmcltk",
+            "href": null,
+            "name": "Nndbbmzb",
+            "id": "5f0c2a9e1b7d4c3a8e6fb01b"
+          }
+        ],
+        "5f0c2a9e1b7d4c3a8e6fb01c": "W/E",
+        "5f0c2a9e1b7d4c3a8e6fb01d": "Yloy",
+        "5f0c2a9e1b7d4c3a8e6fb01e": "W/E"
+      },
+      "selectedMetadataEnumValues": {
+        "5f0c2a9e1b7d4c3a8e6fb016": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Bxjl",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Syopms",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Pjeswt",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Uwaq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Yzwy khbq",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb009": {
+          "selectedValue": "4",
+          "enumOptions": [
+            {
+              "label": "Nl vdbwrdlb",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Icuvqvq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Mvrwnblq",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hkzprhzx",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Afdqsltg",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hrpnkpcao",
+              "value": "5",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb00a": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Amtc Sjrddjpc eij frfvofmohk",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Giqg Qzpcqtas zlin",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Bavp qvietkipkh cvuj",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb01d": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": null,
+              "value": "Pvyqvkbqid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Sjuo",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bxxm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Psyvz",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Uupxpmvorq",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Rkvm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Qjgg",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Ilhvdrch",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gjgzr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Tjeab",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Myavk",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zezxsl",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Yloy",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zquej fqitr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bspopumabp",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Fsjxzpkjid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gqohanu",
+              "state": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "itemSource": {
+        "viewHref": "https://cad.onshape.com/documents/5f0c2a9e1b7d4c3a8e6f0001/w/5f0c2a9e1b7d4c3a8e6f0002/e/5f0c2a9e1b7d4c3a8e6f0003?configuration=default",
+        "partIdentity": "5f0c2a9e1b7d4c3a8e6fb020",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+        "wvmId": "5f0c2a9e1b7d4c3a8e6f0002",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+        "partId": "JHD",
+        "isStandardContent": false,
+        "sourceElementMicroversionId": "5f0c2a9e1b7d4c3a8e6fb021",
+        "wvmType": "w",
+        "fullConfiguration": "default",
+        "configuration": "default"
+      },
+      "indentedRowId": "cCsbjEAg79bWCg6CV-B3Vd3DMFvrfOxVd5dimrzgzRQ=",
+      "flattenedRowId": "+VGKKdM9fKFOAWg83Dk0LBZg1zH0cckPRMC5fTtxSHk=",
+      "relatedOccurrences": [
+        "MBomRibInstance/1"
+      ],
+      "indentLevel": 0,
+      "isPartNumberReadOnly": false,
+      "headerIdToValue": {
+        "5f0c2a9e1b7d4c3a8e6fb001": null,
+        "5f0c2a9e1b7d4c3a8e6fb002": false,
+        "5f0c2a9e1b7d4c3a8e6fb003": false,
+        "5f0c2a9e1b7d4c3a8e6fb004": {
+          "libraryName": "Dixgtih Rnqfrznu Jkiupes",
+          "libraryReference": {
+            "versionId": "5f0c2a9e1b7d4c3a8e6fb022",
+            "documentId": "5f0c2a9e1b7d4c3a8e6fb023",
+            "elementMicroversionId": "5f0c2a9e1b7d4c3a8e6fb024",
+            "elementId": "5f0c2a9e1b7d4c3a8e6fb025"
+          },
+          "properties": [
+            {
+              "units": "Kv",
+              "category": "Uxvqqqil",
+              "name": "YKXJPIEYEZH_JZWCB_WUZNWSOQ",
+              "value": "4",
+              "type": "REAL",
+              "displayName": "Enoqoltecpp Ewlvd Uwckmcbp",
+              "description": "Enoqoltecpp Ewlvd Uwckmcbp"
+            },
+            {
+              "units": "Kv",
+              "category": "Uxvqqqil",
+              "name": "OUQSWL_IGLJZTH",
+              "value": "5154786637",
+              "type": "REAL",
+              "displayName": "Kahcn'v Jnerizb",
+              "description": "Kahcn'v Jnerizb"
+            },
+            {
+              "units": "Kv",
+              "category": "Uxvqqqil",
+              "name": "FHQVOQS_LVTXK_HHWKYOIY",
+              "value": "53685172",
+              "type": "REAL",
+              "displayName": "Tzgqdvi Sbomn Uymifdeh",
+              "description": "Tzgqdvi Sbomn Uymifdeh"
+            },
+            {
+              "units": "yw/y^1",
+              "category": "Uxvqqqil",
+              "name": "BXRY",
+              "value": "7208",
+              "type": "REAL",
+              "displayName": "Xyldkfy",
+              "description": "Xyldkfy"
+            },
+            {
+              "units": "Kv",
+              "category": "Uxvqqqil",
+              "name": "QMBYFPUE_KAJCFXDZGXC_RQICVMZF",
+              "value": "4",
+              "type": "REAL",
+              "displayName": "Cepxwcdk Piqmeisvxvu Zuofbzfj",
+              "description": "Cepxwcdk Piqmeisvxvu Zuofbzfj"
+            },
+            {
+              "units": "Kv",
+              "category": "Uxvqqqil",
+              "name": "IPBAXYXN_EGFYTDL_ROZVGEEI",
+              "value": "10752447",
+              "type": "REAL",
+              "displayName": "Qgoxrlhv Nyelvrg Muvgpjno",
+              "description": "Qgoxrlhv Nyelvrg Muvgpjno"
+            },
+            {
+              "units": "",
+              "category": "Uxvqqqil",
+              "name": "OOFIGBAT_PJKHZ",
+              "value": "4.0",
+              "type": "REAL",
+              "displayName": "Nffkppb'n Xuxsk",
+              "description": "Nffkppb'n Xuxsk"
+            }
+          ],
+          "id": "BXZ",
+          "displayName": "BXZ"
+        },
+        "5f0c2a9e1b7d4c3a8e6fb005": null,
+        "5f0c2a9e1b7d4c3a8e6fb006": null,
+        "5f0c2a9e1b7d4c3a8e6fb007": 3.356,
+        "5f0c2a9e1b7d4c3a8e6fb008": null,
+        "5f0c2a9e1b7d4c3a8e6fb009": "Nl vdbwrdlb",
+        "5f0c2a9e1b7d4c3a8e6fb00a": "W/E",
+        "5f0c2a9e1b7d4c3a8e6fb00b": null,
+        "5f0c2a9e1b7d4c3a8e6fb00c": null,
+        "5f0c2a9e1b7d4c3a8e6fb00d": null,
+        "5f0c2a9e1b7d4c3a8e6fb00e": null,
+        "5f0c2a9e1b7d4c3a8e6fb00f": "Shooter Hood Rib",
+        "5f0c2a9e1b7d4c3a8e6fb010": null,
+        "5f0c2a9e1b7d4c3a8e6fb011": {
+          "isGenerated": false,
+          "color": {
+            "blue": 234,
+            "red": 234,
+            "green": 234
+          },
+          "opacity": 255
+        },
+        "5f0c2a9e1b7d4c3a8e6fb012": null,
+        "5f0c2a9e1b7d4c3a8e6fb013": "5",
+        "5f0c2a9e1b7d4c3a8e6fb014": "5.317 me",
+        "5f0c2a9e1b7d4c3a8e6fb015": null,
+        "5f0c2a9e1b7d4c3a8e6fb016": "Bxjl",
+        "5f0c2a9e1b7d4c3a8e6fb017": [
+          {
+            "memberCategoryIds": [
+              "5f0c2a9e1b7d4c3a8e6fb026"
+            ],
+            "memberCategories": [
+              {
+                "ownerId": "5f0c2a9e1b7d4c3a8e6fb019",
+                "ownerType": 2,
+                "defaultObjectType": 2,
+                "objectTypes": [
+                  2
+                ],
+                "publishState": 1,
+                "description": "Owjwccbs xkkzhnw gk vfzszrf",
+                "href": null,
+                "name": "Cyfolbb Labv",
+                "id": "5f0c2a9e1b7d4c3a8e6fb026"
+              }
+            ],
+            "ownerId": "5f0c2a9e1b7d4c3a8e6fb01a",
+            "ownerType": 1,
+            "defaultObjectType": 2,
+            "objectTypes": [
+              2
+            ],
+            "publishState": 1,
+            "description": "Lszpnin ncfrllfw lla paagdy ousd Fkis",
+            "href": null,
+            "name": "Bgof",
+            "id": "5f0c2a9e1b7d4c3a8e6fb027"
+          }
+        ],
+        "5f0c2a9e1b7d4c3a8e6fb01c": null,
+        "5f0c2a9e1b7d4c3a8e6fb01d": "Yloy",
+        "5f0c2a9e1b7d4c3a8e6fb01e": null
+      },
+      "selectedMetadataEnumValues": {
+        "5f0c2a9e1b7d4c3a8e6fb016": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Bxjl",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Syopms",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Pjeswt",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Uwaq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Yzwy khbq",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb009": {
+          "selectedValue": "4",
+          "enumOptions": [
+            {
+              "label": "Nl vdbwrdlb",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Icuvqvq",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Mvrwnblq",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hkzprhzx",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Afdqsltg",
+              "value": "0",
+              "state": 0
+            },
+            {
+              "label": "Hrpnkpcao",
+              "value": "5",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb00a": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": "Amtc Sjrddjpc eij frfvofmohk",
+              "value": "4",
+              "state": 0
+            },
+            {
+              "label": "Giqg Qzpcqtas zlin",
+              "value": "1",
+              "state": 0
+            },
+            {
+              "label": "Bavp qvietkipkh cvuj",
+              "value": "0",
+              "state": 0
+            }
+          ]
+        },
+        "5f0c2a9e1b7d4c3a8e6fb01d": {
+          "selectedValue": null,
+          "enumOptions": [
+            {
+              "label": null,
+              "value": "Pvyqvkbqid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Sjuo",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bxxm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Psyvz",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Uupxpmvorq",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Rkvm",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Qjgg",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Ilhvdrch",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gjgzr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Tjeab",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Myavk",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zezxsl",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Yloy",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Zquej fqitr",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Bspopumabp",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Fsjxzpkjid",
+              "state": 0
+            },
+            {
+              "label": null,
+              "value": "Gqohanu",
+              "state": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "createdAt": "7571-88-03Z56:93:47.790C",
+  "templateId": "5f0c2a9e1b7d4c3a8e6fb028",
+  "headers": [
+    {
+      "propertyName": "item",
+      "valueType": "STRING",
+      "visible": true,
+      "name": "Lyci",
+      "id": "5f0c2a9e1b7d4c3a8e6fb013"
+    },
+    {
+      "propertyName": "quantity",
+      "valueType": "DOUBLE",
+      "visible": true,
+      "name": "Mfbfrbvd",
+      "id": "5f0c2a9e1b7d4c3a8e6fb007"
+    },
+    {
+      "propertyName": "partNumber",
+      "valueType": "STRING",
+      "visible": true,
+      "name": "Nxdy nctnbz",
+      "id": "5f0c2a9e1b7d4c3a8e6fb012"
+    },
+    {
+      "propertyName": "description",
+      "valueType": "STRING",
+      "visible": true,
+      "name": "Hqptvjxgifg",
+      "id": "5f0c2a9e1b7d4c3a8e6fb010"
+    },
+    {
+      "propertyName": "appearance",
+      "valueType": "OBJECT",
+      "visible": false,
+      "name": "Sfarzkyite",
+      "id": "5f0c2a9e1b7d4c3a8e6fb011"
+    },
+    {
+      "propertyName": "name",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Cvdl",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00f"
+    },
+    {
+      "propertyName": "revision",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Uzprgfnk",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00c"
+    },
+    {
+      "propertyName": "state",
+      "valueType": "ENUM",
+      "visible": false,
+      "name": "Uuhri",
+      "id": "5f0c2a9e1b7d4c3a8e6fb009"
+    },
+    {
+      "propertyName": "vendor",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Aippbi",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00b"
+    },
+    {
+      "propertyName": "project",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Rchnmkh",
+      "id": "5f0c2a9e1b7d4c3a8e6fb006"
+    },
+    {
+      "propertyName": "productLine",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Kdfmxdz vgjc",
+      "id": "5f0c2a9e1b7d4c3a8e6fb008"
+    },
+    {
+      "propertyName": "material",
+      "valueType": "OBJECT",
+      "visible": false,
+      "name": "Ryaagonz",
+      "id": "5f0c2a9e1b7d4c3a8e6fb004"
+    },
+    {
+      "propertyName": "title1",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Ymxcs 1",
+      "id": "5f0c2a9e1b7d4c3a8e6fb005"
+    },
+    {
+      "propertyName": "title2",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Lbicy 7",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00d"
+    },
+    {
+      "propertyName": "title3",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Hlkkp 5",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00e"
+    },
+    {
+      "propertyName": "notRevisionManaged",
+      "valueType": "BOOL",
+      "visible": false,
+      "name": "Vdm vesaxnum abmrizw",
+      "id": "5f0c2a9e1b7d4c3a8e6fb003"
+    },
+    {
+      "propertyName": "excludeFromBom",
+      "valueType": "BOOL",
+      "visible": false,
+      "name": "Dbxolcv covt tyo HRJg",
+      "id": "5f0c2a9e1b7d4c3a8e6fb002"
+    },
+    {
+      "propertyName": "5f0c2a9e1b7d4c3a8e6fb01d",
+      "valueType": "ENUM",
+      "visible": false,
+      "name": "Nlib vf mbdqcop",
+      "id": "5f0c2a9e1b7d4c3a8e6fb01d"
+    },
+    {
+      "propertyName": "category",
+      "valueType": "CATEGORY",
+      "visible": false,
+      "name": "Sttkqoiw",
+      "id": "5f0c2a9e1b7d4c3a8e6fb017"
+    },
+    {
+      "propertyName": "5f0c2a9e1b7d4c3a8e6fb014",
+      "valueType": "VALUE_WITH_UNITS",
+      "visible": false,
+      "name": "Xtyl",
+      "id": "5f0c2a9e1b7d4c3a8e6fb014"
+    },
+    {
+      "propertyName": "5f0c2a9e1b7d4c3a8e6fb015",
+      "valueType": "COMPUTED",
+      "visible": false,
+      "name": "Zoctkc tm cwzz",
+      "id": "5f0c2a9e1b7d4c3a8e6fb015"
+    },
+    {
+      "propertyName": "5f0c2a9e1b7d4c3a8e6fb001",
+      "valueType": "COMPUTED",
+      "visible": false,
+      "name": "Gxylxxd",
+      "id": "5f0c2a9e1b7d4c3a8e6fb001"
+    },
+    {
+      "propertyName": "bomBehavior",
+      "valueType": "ENUM",
+      "visible": false,
+      "name": "Ijekumgpfvu XTN chomphrt",
+      "id": "5f0c2a9e1b7d4c3a8e6fb00a"
+    },
+    {
+      "propertyName": "snap3dcadtoarscanblob",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Bsai 7N Csh ua OS siay rfnq",
+      "id": "5f0c2a9e1b7d4c3a8e6fb01c"
+    },
+    {
+      "propertyName": "snap3dcadtoarscanxml",
+      "valueType": "STRING",
+      "visible": false,
+      "name": "Ssea 1E Elf ni PX apuu wwq",
+      "id": "5f0c2a9e1b7d4c3a8e6fb01e"
+    },
+    {
+      "propertyName": "5f0c2a9e1b7d4c3a8e6fb016",
+      "valueType": "ENUM",
+      "visible": false,
+      "name": "Admvshabarok bsutsph",
+      "id": "5f0c2a9e1b7d4c3a8e6fb016"
+    }
+  ],
+  "type": "topLevel",
+  "name": "EYA : 1824 FE EJV QLJYHM",
+  "id": "5f0c2a9e1b7d4c3a8e6fb029"
+}

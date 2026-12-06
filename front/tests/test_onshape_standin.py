@@ -170,6 +170,28 @@ def test_the_calls_of_a_pick_answer_from_the_shared_files(onshape, http):
     assert remaining[0] > remaining[1]
 
 
+def test_a_failing_definition_answers_500_and_the_second_routes_calls_answer(onshape, http):
+    from onshape_standin import DEFINITION_ERROR, SUB_DOCUMENT, SUB_ELEMENT, _example
+
+    bearer = bearer_of(http)
+    onshape.definition_fails = True
+    failed = http.get(f"/api/v13/assemblies/d/{D}/w/{W}/e/x", headers=bearer)
+    assert (failed.status_code, failed.json()) == (500, DEFINITION_ERROR)
+    assert http.get(f"/api/v13/assemblies/d/{D}/w/{W}/e/x/bom", headers=bearer).json() == \
+        _example("assembly-bom.json")
+    sub = http.get(f"/api/v13/assemblies/d/{SUB_DOCUMENT}/v/{W}/e/{SUB_ELEMENT}",
+                   headers=bearer)
+    assert sub.json() == _example("sub-assembly-definition.json")
+    assert [r["step"] for r in onshape.requests] == ["definition", "bom", "sub_definition"]
+
+
+def test_each_request_to_the_token_address_is_recorded_by_its_shape(onshape, http):
+    exchange(http, approve(http)["code"])
+    assert onshape.token_requests == [{
+        "path": "/oauth/token", "content_type": "application/x-www-form-urlencoded",
+        "basic": True, "fields": ["code", "grant_type", "redirect_uri"]}]
+
+
 @pytest.mark.parametrize("status", [402, 403, 404, 429])
 def test_a_planted_refusal_is_given_once(onshape, http, status):
     bearer = bearer_of(http)

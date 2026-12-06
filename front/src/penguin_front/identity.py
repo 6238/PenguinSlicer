@@ -86,14 +86,20 @@ def safe_return(value):
 
 def me():
     """`GET /api/me`: the signed-in user and their groups, from the cookie alone; from
-    phase 4, inside Onshape's panel, naming a company the cookie does not list, from the
+    phase 4, inside Onshape's panel, with the tokens renewed first when they are expiring
+    (`token_renewal.opening`), and naming a company the cookie does not list, from the
     groups read again from Onshape (`groups_read_again`)."""
     identity = signed_in()
     company = request.headers.get(COMPANY_HEADER)
     ctx = context()
-    if request.headers.get(IN_HEADER) == IN_ONSHAPE and is_onshape_id(company) \
-            and not any(gid.lower() == company.lower() for gid, _name in identity.groups) \
-            and identity.tokens is not None and ctx["onshape"] is not None:
+    in_panel = request.headers.get(IN_HEADER) == IN_ONSHAPE and identity.tokens is not None \
+        and ctx["onshape"] is not None
+    if in_panel:
+        # The sign-in checked when the panel opens (token_renewal.opening).
+        from .token_renewal import opening
+        identity = opening(ctx, identity, request_page_id(request.headers))
+    if in_panel and is_onshape_id(company) \
+            and not any(gid.lower() == company.lower() for gid, _name in identity.groups):
         from .groups_again import groups_read_again
         return groups_read_again(ctx, identity, company)
     return me_answer(identity)

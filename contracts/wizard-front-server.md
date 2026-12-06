@@ -669,8 +669,10 @@ fetches nothing. It carries a content security policy of its own, which allows e
 
 **For:** who the user is and which groups they are in, so that the page ties its stored work
 to its user, names the configuration in use and, outside Onshape, offers a user in several
-groups the others. The front server answers from the cookie, without calling Onshape
-([Groups and the current group](../front/README.md#groups-and-the-current-group)).
+groups the others; inside Onshape's panel, also whether the sign-in can still reach
+Onshape. The front server answers from the cookie, without calling Onshape's interface
+([Groups and the current group](../front/README.md#groups-and-the-current-group)), but for
+the two cases of the panel below.
 
 **Answers.** `200`:
 
@@ -692,6 +694,19 @@ groups the others. The front server answers from the cookie, without calling Ons
 
 In phase 2 the answer is the development identity's made-up user and group.
 
+**The sign-in checked when the panel opens.** A request carrying
+`X-PenguinSlicer-In: onshape`, from a cookie that holds Onshape's tokens, has the front
+server renew those tokens first when the cookie's own expiry time for the access token is
+within 300 seconds or past. Renewed: the answer is as above and sets the cookie with the new
+pair. Onshape refusing the renewal: `401` `front.not_signed_in` at once, never the quiet
+retry; the page shows Connect in place of the step and does not ask Onshape's page for a
+click until this request has answered `200`. Onshape not answering it: `503`
+`front.onshape_unreachable`, a quiet retry. The renewal is no call of Onshape's interface
+(believed not to be counted against the year's calls); the line `onshape_renewal` with `why`
+`opening` records it, with Onshape's reason for a refusal
+([the log lines](onshape-front-server.md#the-log-lines)). Outside the panel, or far from the
+expiry time, `GET /api/me` asks nothing of Onshape for the sign-in.
+
 **Naming a company, inside Onshape's panel (phase 4).** The request may carry
 `X-PenguinSlicer-Onshape-Company`, a company's id of 24 hexadecimal characters, with
 `X-PenguinSlicer-In: onshape`. When the cookie does not list that company, the front
@@ -711,7 +726,8 @@ answer is as the cookie has it, with no call.
 See [examples/wizard-front/me.json](examples/wizard-front/me.json).
 
 **Signed in:** yes. **Group:** none. **Repeat:** safe; a repeat whose cookie now lists the
-company makes no call. **Phase:** 2; the company 4.
+company makes no call, and one whose tokens were just renewed renews nothing. **Phase:** 2;
+the company 4; the sign-in checked at opening Sun 2026-12-06.
 
 ## The configuration
 

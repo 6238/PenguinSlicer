@@ -29,6 +29,18 @@ Seen from real Onshape in the calibration run of Sat 2026-12-05 22:01 PT (the re
 docs/orchestration/phase-3/trials/onshape.md): the tokens' lengths, the token answer's
 fields, and the fields of the two calls' answers for an account in one company.
 
+SEEN Sun 2026-12-06, in the owner's first use of the panel in real Onshape (its log; the
+design docs/specs/2026-12-06-phase-4-after-first-use-design.md, "What was seen"): a first
+pick of a part costs 4 calls and one download; the units answer as the file has them; the
+export's redirect points to another Onshape host (`cad-usw2.onshape.com/modelexport`), which
+takes the token; a linked part is exported from its own document at the version the assembly
+names (`/parts/d/<other document>/v/<version>/e/<element>/partid/<id>/stl`, with
+`linkDocumentId`); for one very large assembly the definition answers `500` with Onshape's
+error body (`definition_fails`) while its bill of materials answers (`bom`); answers of `500`
+are not counted against the year (the stand-in counts them in `calls` all the same, as the
+front server's lines do; the log's reports count only 200 to 399); and Onshape refused one
+renewal with `400`, cause not known (`refuse_renewals`, `next_exchange`).
+
 What is believed and matters most, in order: the answer for an account in no company or classroom
 (`companies = []`); that `/companies` lists classrooms as well as companies; and that any
 Onshape account can approve an app not yet in Onshape's App Store (the stand-in approves
@@ -85,6 +97,9 @@ class OnshapeStandIn:
         #: Each token exchange, as the form it received (no secret: the client's credentials
         #: come in the Authorization header, which is checked, not kept).
         self.exchanges = []
+        #: Each request to the token address, as its form's shape: the path, the content
+        #: type, whether the client's HTTP Basic credentials were right, the fields' names.
+        self.token_requests = []
         #: Each approval asked, as its query.
         self.approvals = []
         # Phase 4: the answers of a pick's calls, from the shared files (BELIEVED, each; the
@@ -93,6 +108,11 @@ class OnshapeStandIn:
             _example("elements-assembly.json")
         self.parts = _example("parts.json")
         self.definition = _example("assembly-definition.json")
+        #: Whether the definition answers `500` with Onshape's error body, as it did for one
+        #: very large assembly (SEEN Sun 2026-12-06).
+        self.definition_fails = False
+        self.bom = _example("assembly-bom.json")
+        self.sub_definition = _example("sub-assembly-definition.json")
         self.units = _example("unitinfo-inch.json")
         #: The bytes every export gives: the example spacer, a binary STL.
         self.stl = SPACER
@@ -200,6 +220,10 @@ class OnshapeStandIn:
         def token():
             form = request.form
             standin.exchanges.append({k: v for k, v in form.items()})
+            standin.token_requests.append({
+                "path": request.path, "content_type": request.headers.get("Content-Type"),
+                "basic": standin._basic_ok(request.headers.get("Authorization", "")),
+                "fields": sorted(form)})
             if standin.next_exchange is not None:
                 status, body = standin.next_exchange
                 standin.next_exchange = None
@@ -215,6 +239,8 @@ class OnshapeStandIn:
                 # BELIEVED (the OAuth guide, "each refresh returns a new refresh token";
                 # PenguinCAM's working code renews so): a renewal gives a new pair and spends
                 # the renewal token used; a spent or unknown one is `400` `invalid_grant`.
+                # SEEN Sun 2026-12-06: a `400` to the renewal of a cookie made the night
+                # before, its body and cause not known.
                 standin.renewals += 1
                 if standin.refuse_renewals or form.get("refresh_token") not in standin._refresh:
                     return jsonify(error="invalid_grant"), 400
@@ -271,16 +297,36 @@ class OnshapeStandIn:
 
         @app.get(base + "/assemblies/d/<d>/<wvm>/<wvm_id>/e/<e>")
         def definition(d, wvm, wvm_id, e):
-            return standin._answer("definition", lambda: (200, standin.definition))
+            # The linked sub-assembly of the bill of materials has a definition of its own
+            # (BELIEVED: that a sub-assembly's definition answers where the whole assembly's
+            # does not, and holds its lower levels).
+            if e == SUB_ELEMENT:
+                return standin._answer("sub_definition",
+                                       lambda: (200, standin.sub_definition))
+            # SEEN Sun 2026-12-06: for one very large assembly with linked sub-assemblies,
+            # Onshape answered every definition call `500` with its error body.
+            return standin._answer("definition", lambda: (
+                (500, DEFINITION_ERROR) if standin.definition_fails
+                else (200, standin.definition)))
+
+        @app.get(base + "/assemblies/d/<d>/<wvm>/<wvm_id>/e/<e>/bom")
+        def bill_of_materials(d, wvm, wvm_id, e):
+            # SEEN Sun 2026-12-06: the bill of materials answered where the definition did
+            # not; the file is the answer seen, every name and id replaced, two of its rows
+            # kept. That it answers its top level for these parameters is BELIEVED.
+            return standin._answer("bom", lambda: (200, standin.bom))
 
         @app.get(base + "/documents/d/<d>/<wvm>/<wvm_id>/unitinfo")
         def unitinfo(d, wvm, wvm_id):
+            # SEEN Sun 2026-12-06: the units answered, read as the file has them.
             return standin._answer("units", lambda: (200, standin.units))
 
         @app.get(base + "/parts/d/<d>/<wvm>/<wvm_id>/e/<e>/partid/<part>/stl")
         def export(d, wvm, wvm_id, e, part):
-            # BELIEVED (the prototype; Onshape's documentation of the export): `307` with a
-            # `Location` whose address wants the token, its query signed.
+            # SEEN Sun 2026-12-06: a redirect to another Onshape host
+            # (`cad-usw2.onshape.com/modelexport`) that takes the token; the stand-in points
+            # to its own address in its place. Its status `307` and a signed query: BELIEVED
+            # (the prototype; Onshape's documentation of the export).
             return standin._answer("export", lambda: standin._redirect(d, 1))
 
         @app.get(base + "/documents/d/<d>/externaldata/<data>")
@@ -362,6 +408,14 @@ SPACER = (EXAMPLES / "parts" / "spacer.stl").read_bytes()
 
 def _example(name):
     return json.loads((EXAMPLES / "onshape-interface" / name).read_text())
+
+
+#: The body of Onshape's `500` to the definition (SEEN Sun 2026-12-06, its support code made
+#: up).
+DEFINITION_ERROR = _example("definition-internal-error.json")
+#: The linked sub-assembly the bill of materials' first row stands for.
+SUB_DOCUMENT = "5f0c2a9e1b7d4c3a8e6f0d01"
+SUB_ELEMENT = "5f0c2a9e1b7d4c3a8e6f0d03"
 
 
 def query_of(location):

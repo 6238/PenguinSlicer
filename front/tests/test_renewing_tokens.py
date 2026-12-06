@@ -9,7 +9,7 @@ import pytest
 
 from front_helpers import Lines
 from onshape_standin import OnshapeStandIn
-from panel_helpers import OTHER_PAGE_ID, panel_app, signed_in
+from panel_helpers import OTHER_PAGE_ID, panel_app, post_pick, signed_in
 from penguin_front.cookie import Identity
 from penguin_front.errors import FrontError
 from penguin_front.token_renewal import RENEW_BEFORE_S, SPENT_KEPT_S, Renewals
@@ -64,11 +64,15 @@ def renewal_lines(log):
     return [(line["why"], line["outcome"]) for line in log.events("onshape_renewal")]
 
 
+def pick(client):
+    return post_pick(client, page_id=OTHER_PAGE_ID)
+
+
 def test_tokens_near_their_expiry_are_renewed_before_the_call(app, client, clock, log,
                                                               onshape):
     before = tokens_in(app, client, clock)
     clock.advance(3600 - RENEW_BEFORE_S)
-    assert client.get("/api/me", headers=HEADERS).status_code == 200
+    assert pick(client).status_code == 200
     assert renewal_lines(log) == [("expiring", "renewed")]
     [renewal] = log.events("onshape_renewal")
     assert renewal["page_id"] == OTHER_PAGE_ID and renewal["user_key"] == onshape.user["id"]
@@ -110,16 +114,16 @@ def test_two_requests_with_one_spent_token_make_one_renewal(app, client, clock, 
     assert client.get("/api/me", headers=HEADERS).status_code == 200
     assert second.get("/api/me", headers=HEADERS).status_code == 200
     assert onshape.renewals == 1
-    assert renewal_lines(log) == [("expiring", "renewed"), ("expiring", "shared")]
+    assert renewal_lines(log) == [("opening", "renewed"), ("opening", "shared")]
     assert tokens_in(app, second, clock) == tokens_in(app, client, clock)
 
 
 def test_the_shared_pair_is_remembered_for_its_figure_only(app, client, clock, log, onshape):
     second = copy_of(app, client)
     clock.advance(3600)
-    client.get("/api/me", headers=HEADERS)
+    pick(client)
     clock.advance(SPENT_KEPT_S)
-    answer = second.get("/api/me", headers=HEADERS)
+    answer = pick(second)
     # Forgotten: Onshape is asked, and refuses the spent token.
     assert answer.get_json()["code"] == "front.sign_in_renewing"
     assert onshape.renewals == 2
@@ -129,10 +133,10 @@ def test_a_refused_renewal_is_a_quiet_retry_and_a_second_is_not_signed_in(client
                                                                         onshape):
     onshape.refuse_renewals = True
     clock.advance(3600)
-    first = client.get("/api/me", headers=HEADERS)
+    first = pick(client)
     assert (first.status_code, first.get_json()["code"]) == (503, "front.sign_in_renewing")
     assert first.get_json()["retryable"] is True
-    second = client.get("/api/me", headers=HEADERS)
+    second = pick(client)
     assert (second.status_code, second.get_json()["code"]) == (401, "front.not_signed_in")
     assert renewal_lines(log) == [("expiring", "refused"), ("expiring", "refused_again")]
     assert onshape.renewals == 1
@@ -143,8 +147,94 @@ def test_onshape_not_answering_a_renewal_is_onshape_unreachable_on_me(client, cl
     onshape.stop()
     clock.advance(3600)
     answer = client.get("/api/me", headers=HEADERS)
-    assert answer.get_json()["code"] == "front.onshape_unreachable"
-    assert renewal_lines(log) == [("expiring", "unreachable")]
+    assert (answer.status_code, answer.get_json()["code"]) == \
+        (503, "front.onshape_unreachable")
+    assert renewal_lines(log) == [("opening", "unreachable")]
+
+
+# The sign-in checked when the panel opens: `GET /api/me` from the panel renews tokens whose
+# hour has passed or is within RENEW_BEFORE_S of passing.
+
+IN_PANEL = {"X-PenguinSlicer-In": "onshape", "X-PenguinSlicer-Page-Id": OTHER_PAGE_ID}
+
+
+def test_the_panels_opening_request_renews_tokens_near_their_expiry(app, client, clock, log,
+                                                                    onshape):
+    before = tokens_in(app, client, clock)
+    clock.advance(3600 - RENEW_BEFORE_S)
+    answer = client.get("/api/me", headers=IN_PANEL)
+    assert answer.status_code == 200
+    assert any(c.startswith("penguinslicer=") for c in answer.headers.getlist("Set-Cookie"))
+    assert tokens_in(app, client, clock)["refresh"] != before["refresh"]
+    [line] = log.events("onshape_renewal")
+    assert (line["why"], line["outcome"], line["page_id"]) == ("opening", "renewed",
+                                                               OTHER_PAGE_ID)
+    assert onshape.calls == []      # a renewal is no call of the interface
+
+
+@pytest.mark.parametrize("headers, wait", [
+    (IN_PANEL, 3600 - RENEW_BEFORE_S - 1),          # far from its expiry
+    ({"X-PenguinSlicer-Page-Id": OTHER_PAGE_ID}, 3600),   # not from the panel
+    ({"X-PenguinSlicer-In": "tab"}, 3600),
+])
+def test_no_renewal_far_from_expiry_or_outside_the_panel(client, clock, log, headers, wait):
+    clock.advance(wait)
+    assert client.get("/api/me", headers=headers).status_code == 200
+    assert renewal_lines(log) == []
+
+
+def test_a_renewal_refused_at_opening_is_not_signed_in_at_once(client, clock, log, onshape):
+    onshape.refuse_renewals = True
+    clock.advance(3600)
+    answer = client.get("/api/me", headers=IN_PANEL)
+    assert (answer.status_code, answer.get_json()["code"]) == (401, "front.not_signed_in")
+    assert renewal_lines(log) == [("opening", "refused")]
+    again = client.get("/api/me", headers=IN_PANEL)
+    assert (again.status_code, again.get_json()["code"]) == (401, "front.not_signed_in")
+    assert renewal_lines(log)[-1] == ("opening", "refused_again")
+    assert onshape.renewals == 1
+
+
+def test_the_renewal_is_sent_in_penguincams_form(app, client, clock, onshape):
+    # PenguinCAM's refresh_access_token, seen working in production: a POST to
+    # `https://cad.onshape.com/oauth/token` (here the stand-in's), the client's id and secret
+    # in HTTP Basic, a form of `grant_type` and `refresh_token` only, form-encoded.
+    settings = app.extensions["penguin_front"]["onshape"]
+    assert settings.token_url == onshape.url + "/oauth/token"
+    from penguin_front.onshape import TOKEN_URL
+    assert TOKEN_URL == "https://cad.onshape.com/oauth/token"
+    clock.advance(3600)
+    client.get("/api/me", headers=IN_PANEL)
+    assert onshape.token_requests[-1] == {
+        "path": "/oauth/token", "content_type": "application/x-www-form-urlencoded",
+        "basic": True, "fields": ["grant_type", "refresh_token"]}
+    assert onshape.exchanges[-1]["grant_type"] == "refresh_token"
+
+
+def test_the_renewals_line_keeps_onshapes_reason_cut_and_with_no_token(app, client, clock,
+                                                                       log, onshape):
+    refresh = tokens_in(app, client, clock)["refresh"]
+    onshape.next_exchange = (400, {"error": "invalid_grant", "error_description":
+                                   f"Refresh token {refresh} is spent " + "x" * 300})
+    clock.advance(3600)
+    client.get("/api/me", headers=IN_PANEL)
+    [line] = log.events("onshape_renewal")
+    assert line["status"] == 400
+    assert line["reason"].startswith("invalid_grant: Refresh token [renewal token] is spent")
+    assert len(line["reason"]) == 200 and refresh not in line["reason"]
+
+
+@pytest.mark.parametrize("body, reason", [
+    ({"error": "invalid_client"}, "invalid_client"),
+    ({"error_description": "no such grant"}, "no such grant"),
+    ({}, None), (["invalid"], None), ("<html>", None),
+])
+def test_the_reason_is_what_onshape_gave_of_error_and_its_description(client, clock, log,
+                                                                      onshape, body, reason):
+    onshape.next_exchange = (400, body)
+    clock.advance(3600)
+    client.get("/api/me", headers=IN_PANEL)
+    assert log.events("onshape_renewal")[0].get("reason") == reason
 
 
 def test_an_answer_moving_the_cookie_on_carries_the_newest_pair_never_an_older_one(

@@ -10,9 +10,10 @@ stream (`subscribe`), so three pages on one slice job cost the slice service one
 - **Each report once.** A report whose `sequence` has already been passed on is dropped (the
   slice service repeats its latest report every 15 seconds on a quiet stream).
 - **A stream that closes** before a final report, or a slice service that does not answer,
-  is tried again after a wait that doubles from `FIRST_WAIT_S` to `LONGEST_WAIT_S`, on the
-  front server's clock. A slice service that answers the slice job unknown ends the
-  following: the pages' streams are closed with no final report.
+  is tried again after the retry policy's growing waits (retrying.py: 1 s, times 1.414, to
+  60 s, for as long as the front server runs), on the front server's clock. A slice service
+  that answers the slice job unknown ends the following: the pages' streams are closed with
+  no final report.
 - **When a slice ends `done`**, that report is held back from every page while the front
   server fetches the summary and the sliced file, writes the file and then its record in the
   state bucket, and tells the slice service they are stored (`DELETE /slices/<job>/file`);
@@ -48,29 +49,13 @@ from .errors import error_report
 from .keeping import NO_USE, Keeping
 from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
+from .retrying import Waits
 from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
 
 FINAL_STATES = ("done", "failed", "cancelled")
-#: The first wait before a stream is opened again or a step of storing is tried again
-#: (*proposed*); each further wait doubles, up to `LONGEST_WAIT_S`.
-FIRST_WAIT_S = 1
-LONGEST_WAIT_S = 30
 #: How many times a `lost` record's conditional write is tried within one step when the
 #: record keeps changing under it (*proposed*); then the step is tried again after a wait.
 LOST_WRITE_TRIES = 3
-
-
-class _Waits:
-    def __init__(self):
-        self._next = FIRST_WAIT_S
-
-    def take(self):
-        wait, self._next = self._next, min(self._next * 2, LONGEST_WAIT_S)
-        return wait
-
-    def reset(self):
-        self._next = FIRST_WAIT_S
-
 
 class _Ended(Exception):
     """The following of a slice job ends here, with no final report for the pages."""
@@ -331,7 +316,7 @@ class Follower:
 
     def _run(self, followed):
         self._line("slice_followed", followed)
-        waits = _Waits()
+        waits = Waits()
         try:
             while True:
                 try:
@@ -424,7 +409,7 @@ class Follower:
             if followed.ended_at is None:
                 followed.ended_at = sliced.utc(self._clock.now())
         storing = _Storing(done)
-        waits = _Waits()
+        waits = Waits()
         self._storing_changed(+1)
         try:
             while True:

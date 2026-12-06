@@ -14,8 +14,16 @@ headers. Its calls, each through the client's `ask` and so each counted in its
 | `kind` | the document's list of elements, for this one element | as long as the front server runs |
 | `parts` | a Part Studio's list of parts | `KEPT_S` |
 | `definition` | an Assembly's definition | `KEPT_S` |
+| `bom` | an Assembly's bill of materials, top level, when its definition answered `5xx` | `KEPT_S` |
+| `sub_definition` | the definition of the sub-assembly a row of the bill of materials names | `KEPT_S` |
 | `units` | the document's units | `KEPT_S` |
 | `export`, `download` | the part's STL, and each redirect followed | never |
+
+A `5xx` from Onshape to any call is a failure of that call, made once in the request: the
+page's three tries are the page's. But for the definition, whose `5xx` takes the second
+route (`by_bill_of_materials`), every failure of which is `onshape.pick_unreadable` naming
+its step in the line's `second_route` (SEEN Sun 2026-12-06: one very large assembly's
+definition answered `500` every time while its bill of materials answered).
 
 What is kept is kept for the user who asked (*proposed*: a second user of the same document
 asks again, so that no answer reaches a user Onshape did not give it to), at most
@@ -85,7 +93,19 @@ MAX_MESSAGE_ID = 64
 CONTEXT_IDS = ("document_id", "workspace_id", "version_id", "workspace_or_version_id",
                "element_id", "company_id", "user_id")
 
+#: The bill of materials' query: its top level only (BELIEVED: the OpenAPI description's
+#: `indented` and `multiLevel`; the answer seen Sun 2026-12-06 was `type` `topLevel`).
+BOM_QUERY = (("indented", "true"), ("multiLevel", "false"))
+
 NAME_HEADER = "X-PenguinSlicer-Part-Name"
+
+
+class _DefinitionUnanswered(Exception):
+    """Onshape answered the assembly's definition `5xx`: the second route is taken."""
+
+    def __init__(self, status):
+        super().__init__(status)
+        self.status = status
 UNITS_HEADER = "X-PenguinSlicer-Part-Units"
 SHA_HEADER = "X-PenguinSlicer-Part-Sha256"
 
@@ -230,8 +250,9 @@ def takeable(url):
 def token_may_go(url, api_url):
     """Whether the user's token goes with a hop to `url`: only to an `https` host under
     `onshape.com`, or to Onshape's interface's own origin as the setting names it. Any other
-    host is asked without it (BELIEVED: the follow-up of an export's redirect wants the
-    token, Onshape's documentation; a host elsewhere, such as a store of files, would not)."""
+    host is asked without it (SEEN Sun 2026-12-06: the export's redirect pointed to
+    `cad-usw2.onshape.com/modelexport`, which took the token; BELIEVED: a host elsewhere,
+    such as a store of files, would not want it)."""
     parts = urlsplit(url)
     return (parts.scheme == "https" and is_onshape_host(parts.hostname)) \
         or origin_of(url) == origin_of(api_url)
@@ -286,7 +307,8 @@ class Pick:
         self.name = None
         self.kept = []
         self.line = {"element_kind": None, "read": {"part_id_from": None, "path_from": None},
-                     "part": None, "units": None, "units_why": None}
+                     "part": None, "units": None, "units_why": None, "second_route": None}
+        self.definition_status = None
         context_ = form["context"]
         self.document_id = context_["document_id"]
         self.wvm, self.wvm_id = place_of(context_)
@@ -357,8 +379,11 @@ class Pick:
 
     def json_call(self, step, path, query=None):
         """One call that answers JSON, through the user's calls: (its JSON, the bytes of the
-        answer), or the refusal its answer makes."""
+        answer), or the refusal its answer makes. A `5xx` to the definition is
+        `_DefinitionUnanswered`, which takes the second route."""
         answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
+        if step == "definition" and answer.status >= 500:
+            raise _DefinitionUnanswered(answer.status)
         self.refuse_status(step, answer)
         if answer.too_large:
             self.refuse("onshape.pick_unreadable",
@@ -489,13 +514,21 @@ class Pick:
         key = self._key(self.element_id, self.configuration)
         api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
         query = self._configured({}, self.configuration)
-        definition, instance = self._found_in("definition", key, api, query,
-                                              lambda body: pick_reading.walk(body, path))
-        shown_path = "/".join(path)
+        try:
+            definition, instance = self._found_in("definition", key, api, query,
+                                                  lambda body: pick_reading.walk(body, path))
+        except _DefinitionUnanswered as exc:
+            return self.by_bill_of_materials(path, exc.status)
         if instance is None or not isinstance(instance.get("partId"), str):
             self.refuse("onshape.pick_unreadable",
-                        f"the occurrence path {shown_path} names no instance of a part in the "
-                        "assembly's definition")
+                        f"the occurrence path {' > '.join(path)} names no instance of a part "
+                        "in the assembly's definition")
+        return self.of_instance(definition, instance, path,
+                                (self.document_id, self.wvm, self.wvm_id))
+
+    def of_instance(self, definition, instance, path, home):
+        """The source of the part of `instance`, found in `definition` by `path`; `home` is
+        the place of the document the definition was read at."""
         part_id = instance["partId"]
         self.name = pick_reading.instance_name(instance, part_id)[:MAX_NAME]
         if instance.get("isStandardContent") is True:
@@ -506,12 +539,131 @@ class Pick:
             self.refuse("onshape.not_a_solid",
                         f"instance {path[-1]}'s part has bodyType {str(body_type)[:40]}")
         try:
-            source = pick_reading.instance_source(instance, self.document_id, self.wvm,
-                                                  self.wvm_id)
+            source = pick_reading.instance_source(instance, *home)
         except Unusable as exc:
             self.refuse("onshape.pick_unreadable", str(exc))
+        if source["document_id"].lower() != self.document_id.lower():
+            # A part of another document than the open one is reached through it, as the
+            # linked parts of the definition are.
+            source["link_document_id"] = self.document_id
         return {**source, "configuration_kind": "instance" if source["configuration"]
                 else "none"}
+
+    # The second route: the bill of materials, when the definition answers `5xx`.
+
+    def by_bill_of_materials(self, path, status):
+        """The source of the part `path` names, found through the assembly's bill of
+        materials, top level (`bom`), and for a sub-assembly its own definition
+        (`sub_definition`). Every failure of either step is `onshape.pick_unreadable` naming
+        the step; the pick's time bound and the sign-in are as for any call."""
+        route = self.line["second_route"] = {"definition_status": status, "row": None,
+                                             "failed_step": None}
+        self.definition_status = status
+        api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
+        query = self._configured(dict(BOM_QUERY), self.configuration)
+        _bom, row = self._route_found("bom", self._key(self.element_id, self.configuration),
+                                      api + "/bom", query,
+                                      lambda body: pick_reading.bom_row(body, path[0]))
+        if row is None:
+            self.route_failed("bom", f"no row stands for instance {path[0]}")
+        route["row"] = row["kind"]
+        if row["kind"] == "part":
+            self.name = row["name"][:MAX_NAME]
+        if row["standard_content"]:
+            self.refuse("onshape.standard_content",
+                        f"the row of instance {path[0]} has isStandardContent true")
+        if row["kind"] == "part":
+            if len(path) != 1:
+                self.route_failed("bom", f"the row of instance {path[0]} is a part, and the "
+                                         "path goes on below it")
+            source = {"part_id": row["part_id"], "element_id": row["element_id"],
+                      "configuration": row["configuration"], **self._place_of_row(row)}
+            return {**source, "configuration_kind": "instance" if source["configuration"]
+                    else "none"}
+        if len(path) == 1:
+            self.route_failed("bom", f"the row of instance {path[0]} is a sub-assembly, not "
+                                     "a part")
+        place = self._place_of_row(row)
+        sub_api = (f"/assemblies/d/{place['document_id']}/{place['wvm']}/{place['wvm_id']}"
+                   f"/e/{row['element_id']}")
+        sub_query = self._configured({}, row["configuration"])
+        if place["link_document_id"]:
+            sub_query["linkDocumentId"] = place["link_document_id"]
+        sub_key = (self.identity.user_id, place["document_id"], place["wvm"], place["wvm_id"],
+                   row["element_id"], row["configuration"], place["link_document_id"])
+        definition, instance = self._route_found(
+            "sub_definition", sub_key, sub_api, sub_query,
+            lambda body: pick_reading.walk(body, path[1:]))
+        if instance is None or not isinstance(instance.get("partId"), str):
+            self.route_failed("sub_definition",
+                              f"the occurrence path {' > '.join(path[1:])} names no instance "
+                              "of a part in the sub-assembly's definition")
+        try:
+            return self.of_instance(definition, instance, path,
+                                    (place["document_id"], place["wvm"], place["wvm_id"]))
+        except FrontError as exc:
+            if exc.code != "onshape.pick_unreadable":
+                raise
+            self.route_failed("sub_definition", exc.report["detail"].split(": ", 1)[-1])
+
+    def _place_of_row(self, row):
+        """Where a row's source is read: the open document's place when the row is of it,
+        else the row's own, reached through the open document."""
+        if row["document_id"].lower() == self.document_id.lower():
+            return {"document_id": self.document_id, "wvm": self.wvm, "wvm_id": self.wvm_id,
+                    "link_document_id": None}
+        return {"document_id": row["document_id"], "wvm": row["wvm"],
+                "wvm_id": row["wvm_id"], "link_document_id": self.document_id}
+
+    def route_failed(self, step, why):
+        self.line["second_route"]["failed_step"] = step
+        self.refuse("onshape.pick_unreadable",
+                    f"the definition answered {self.definition_status}, and the second route "
+                    f"failed at its {step} step: {why}")
+
+    def _route_found(self, step, key, path, query, read):
+        """`_found_in` for a step of the second route, kept in the table named by the step:
+        a kept answer in which `read` finds nothing is asked for again, once; any failure is
+        `route_failed`."""
+        memory = self.ctx["onshape_memory"]
+
+        def asked():
+            body, size = self._route_call(step, path, query)
+            memory.put(step, key, body, size)
+            return body
+
+        def found_in(body):
+            try:
+                return read(body)
+            except Unusable as exc:
+                self.route_failed(step, str(exc))
+
+        body = memory.get(step, key)
+        kept = body is not None
+        body = body if kept else asked()
+        found = found_in(body)
+        if found is None and kept:
+            body, kept = asked(), False
+            found = found_in(body)
+        if kept:
+            self.kept.append(step)
+        return body, found
+
+    def _route_call(self, step, path, query):
+        """(the JSON, its bytes) of one call of the second route, or `route_failed`."""
+        try:
+            answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
+        except FrontError as exc:
+            if exc.code not in ("onshape.unreachable", "onshape.export_failed"):
+                raise
+            self.route_failed(step, "no answer from Onshape")
+        if not 200 <= answer.status < 300:
+            self.route_failed(step, f"it answered {answer.status}")
+        body = None if answer.too_large else answer.json()
+        if body is None:
+            self.route_failed(step, f"it answered {answer.status} with no JSON it could read "
+                                    "whole")
+        return body, len(answer.body)
 
     def units(self):
         """The document's units; any failure but `402` gives millimetres, with the reason."""

@@ -20,6 +20,7 @@ from penguin_front.buckets import BucketUnavailable, ConditionFailed, FolderBuck
 from penguin_front.following import Follower, held_back, reports_of
 from penguin_front.keeping import Keeping
 from penguin_front.records import read_record, write_record
+from penguin_front.retrying import Waits
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceClient, SliceUnreachable, json_object
 
@@ -307,18 +308,19 @@ def test_a_slice_job_unknown_on_reopening_ends_the_following_and_closes_the_page
     assert log.events("slice_unknown")[-1]["slice"] == "j1"
 
 
-def test_waits_before_opening_again_double_from_one_second_to_thirty(standin, follower,
-                                                                     clock):
+def test_waits_before_opening_again_are_the_retry_policys_to_sixty(standin, follower, clock):
     start(standin, follower)
     standin.unreachable()
-    expected = [1, 2, 4, 8, 16, 30, 30]
+    policy = Waits()
+    expected = [policy.take() for _ in range(15)]
+    assert expected[-3:] == [60, 60, 60]
     for wait in expected:
         clock.next_wait()
         clock.advance(wait)
     clock.next_wait()
     assert clock.waits[:len(expected)] == expected
     standin.reachable()
-    clock.advance(30)
+    clock.advance(60)
     standin.changes.wait_for(lambda: standin.open_streams("j1") == 1, "the stream again")
     standin.report("j1", running("j1", 2))
     standin.report("j1", running("j1", 3))
@@ -354,13 +356,13 @@ def test_the_state_bucket_refusing_writes_is_tried_again_and_the_slice_seems_run
     bucket.refuse = True
     standin.report("j1", running("j1", 2, "exporting"))
     standin.report("j1", done("j1", 3))
-    for wait in (1, 2, 4):
+    for wait in (1, 1.414, 1.999):
         clock.next_wait()
         assert requests_of(standin, "DELETE", "/slices/j1/file") == []
         assert follower.latest(USER, "j1")["state"] == "running"
         clock.advance(wait)
     clock.next_wait()
-    assert bucket.refused == 4 and clock.waits[-4:] == [1, 2, 4, 8]
+    assert bucket.refused == 4 and clock.waits[-4:] == [1, 1.414, 1.999, 2.827]
     assert {line["step"] for line in log.events("sliced_file_retry")} == \
         {"storing the sliced file"}
     assert [r["state"] for r in page.reports] == ["running"]
@@ -1276,7 +1278,3 @@ def test_the_slice_services_own_example_stream_gives_its_reports():
     lines = (EXAMPLES / "slice-http" / "events.txt").read_text().splitlines() + [""]
     sequences = [r["sequence"] for r in reports_of(lines)]
     assert sequences == [1, 2, 3, 17, 38]          # the comment line is passed over
-
-
-def test_the_waits_figures():
-    assert following.FIRST_WAIT_S == 1 and following.LONGEST_WAIT_S == 30

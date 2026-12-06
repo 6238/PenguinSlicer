@@ -56,16 +56,35 @@ COMPANIES_QUERY = {"activeOnly": "true", "includeAll": "false"}
 #: The longest the front server waits for Onshape to answer one request before it treats
 #: Onshape as not answering (*proposed*). A sign-in makes three requests in a row.
 ONSHAPE_TIMEOUT_S = 10.0
+#: The content type of the exchange and the renewal, named as PenguinCAM names it.
+FORM_TYPE = "application/x-www-form-urlencoded"
+#: The most characters of Onshape's reason for a refused renewal a line keeps.
+REASON_CHARS = 200
+
+
+def reason_of(body, tokens):
+    """Onshape's reason for refusing a request to the token address: its `error` and
+    `error_description` (OAuth 2's fields; BELIEVED of Onshape), joined by `: `, with the
+    tokens of `tokens` and the query of every address hidden (`hidden`), cut to
+    `REASON_CHARS`; None when the body gives neither as text."""
+    if not isinstance(body, dict):
+        return None
+    given = [body[k] for k in ("error", "error_description") if _text(body.get(k))]
+    if not given:
+        return None
+    return hidden(": ".join(given), tokens)[:REASON_CHARS]
 
 
 class OnshapeRefused(Exception):
     """Onshape answered, and refused: the code at the exchange, or a call. `status` is its
     status, or None when its answer could not be read."""
 
-    def __init__(self, what, status):
+    def __init__(self, what, status, reason=None):
         super().__init__(f"{what}: Onshape answered {status}")
         self.what = what
         self.status = status
+        #: Onshape's own reason, from a refusal of the token address (`reason_of`).
+        self.reason = reason
 
 
 class OnshapeUnreachable(Exception):
@@ -235,7 +254,7 @@ class Onshape:
         started = self._clock.now()
         try:
             answer = self._send("the token exchange", "POST", self.token_url, headers={
-                "Authorization": f"Basic {basic}"}, data={
+                "Authorization": f"Basic {basic}", "Content-Type": FORM_TYPE}, data={
                 "grant_type": "authorization_code", "code": code,
                 "redirect_uri": self.redirect_uri})
         except OnshapeUnreachable as exc:
@@ -261,14 +280,18 @@ class Onshape:
 
     def renew(self, refresh):
         """New tokens for the renewal token `refresh` (`grant_type=refresh_token`, phase 4):
-        {"access", "refresh", "expires_in"}, as `exchange` gives. Writes one `onshape_token`
-        line with `grant` `refresh_token`; not a call of the yearly allowance (BELIEVED:
-        Onshape's limits page counts calls to its interface)."""
+        {"access", "refresh", "expires_in"}, as `exchange` gives. The request is PenguinCAM's
+        `refresh_access_token`, seen working in production, in every respect: a `POST` to
+        the token address, the client's id and secret in HTTP Basic, the form
+        `application/x-www-form-urlencoded` of `grant_type` and `refresh_token` only. A
+        refusal carries Onshape's reason (`reason_of`). Writes one `onshape_token` line with
+        `grant` `refresh_token`; not a call of the yearly allowance (BELIEVED: Onshape's
+        limits page counts calls to its interface)."""
         basic = base64.b64encode(f"{self._client_id}:{self._client_secret}".encode()).decode()
         started = self._clock.now()
         try:
             answer = self._send("the renewal", "POST", self.token_url, headers={
-                "Authorization": f"Basic {basic}"}, data={
+                "Authorization": f"Basic {basic}", "Content-Type": FORM_TYPE}, data={
                 "grant_type": "refresh_token", "refresh_token": refresh})
         except OnshapeUnreachable as exc:
             self._log.write("onshape_token", status=exc.status, ms=self._ms_since(started),
@@ -277,7 +300,9 @@ class Onshape:
         body = _json(answer)
         self._log.write("onshape_token", status=answer.status_code,
                         ms=self._ms_since(started), grant="refresh_token")
-        _refusal_or_none("the renewal", answer)
+        if not 200 <= answer.status_code < 300:
+            raise OnshapeRefused("the renewal", answer.status_code,
+                                 reason_of(body, {"refresh": refresh}))
         if not isinstance(body, dict) or not _text(body.get("access_token")):
             raise OnshapeRefused("the renewal gave no access token", answer.status_code)
         expires = body.get("expires_in")

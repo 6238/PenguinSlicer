@@ -21,9 +21,15 @@ would end the sign-in. So:
   retry carrying the browser's newest cookie; a token refused before (remembered for
   `REFUSED_KEPT_S`) is `401` `front.not_signed_in`, and the page shows Connect.
 
-Each case writes one line `onshape_renewal` (`user_key`, `why`, `outcome`, `ms`, `page_id`).
-What is remembered is lost at a restart: a renewal refused because of it is the quiet retry
-above. No line holds a token.
+From Sun 2026-12-06 the page's opening `GET /api/me` from Onshape's panel renews tokens that
+are expiring before anything else (`opening`, why `opening`): a refusal there is `401`
+`front.not_signed_in` at once, so that the page shows Connect before it asks Onshape's page
+for a click.
+
+Each case writes one line `onshape_renewal` (`user_key`, `why`, `outcome`, `ms`, `page_id`;
+for `refused`, `status` and Onshape's `reason`, cut and without a token). What is remembered
+is lost at a restart: a renewal refused because of it is the quiet retry above, but at the
+opening `front.not_signed_in`. No line holds a token.
 """
 
 import threading
@@ -133,7 +139,7 @@ class Renewals:
             except OnshapeRefused as exc:
                 with self._guard:
                     self._refused.put(refresh, True, self._clock.now())
-                written("refused", status=exc.status)
+                written("refused", status=exc.status, reason=exc.reason)
                 raise FrontError("front.sign_in_renewing",
                                  f"Onshape refused the renewal token of this cookie "
                                  f"({exc.status}); another answer may have renewed it") \
@@ -163,6 +169,37 @@ class Renewals:
         return dict(newest)
 
 
+def expiring(ctx, identity):
+    """Whether the cookie's access token's hour has passed or is within `RENEW_BEFORE_S`."""
+    expires = (identity.tokens or {}).get("expires_at")
+    return isinstance(expires, int) and expires - ctx["clock"].now() <= RENEW_BEFORE_S
+
+
+def opening(ctx, identity, page_id):
+    """The sign-in checked when the panel opens: the identity with renewed tokens when they
+    are expiring (the answer sets the cookie with them), else as it is. Onshape refusing is
+    `front.not_signed_in`; not answering, `front.onshape_unreachable`."""
+    if not expiring(ctx, identity):
+        return identity
+    try:
+        tokens = ctx["renewals"].renew(ctx["onshape"], identity, "opening", ctx["log"],
+                                       page_id)
+    except RenewalUnreachable as exc:
+        raise FrontError("front.onshape_unreachable",
+                         f"GET /api/me: renewing the tokens at the panel's opening: {exc}") \
+            from None
+    except FrontError as exc:
+        if exc.code != "front.sign_in_renewing":
+            raise
+        raise FrontError("front.not_signed_in",
+                         "GET /api/me: Onshape refused to renew the tokens at the panel's "
+                         "opening") from None
+    renewed = replace(identity, tokens=tokens).used(ctx["clock"].now())
+    g.penguin_identity = renewed
+    g.penguin_extend = renewed
+    return renewed
+
+
 class UserCalls:
     """One request's calls to Onshape for the signed-in user, with the tokens of its cookie,
     renewed as the rules above say. `calls` counts the calls made."""
@@ -187,8 +224,7 @@ class UserCalls:
         """One call (`Onshape.ask`) with fresh tokens: renewed first when they are expiring,
         and once more when Onshape answers `401`, the call made again; a second `401` is
         `front.not_signed_in`."""
-        expires = (self.identity.tokens or {}).get("expires_at")
-        if isinstance(expires, int) and expires - self._ctx["clock"].now() <= RENEW_BEFORE_S:
+        if expiring(self._ctx, self.identity):
             self._renew("expiring")
         answer = self._ask(target, step, kwargs)
         # A download after an export's redirect is not renewed for: its `401` is the

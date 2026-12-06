@@ -7,6 +7,7 @@
   fails the test, so no test reaches a slice service or a front server that really runs on
   this machine.
 - No sleeping: `time.sleep` fails the test. Time passes through the fake clock.
+- The retry waits unspread: each is the policy's figure exactly (penguin_front.retrying).
 - No secret written: a log line or an answer of the front server holding a secret the test
   used fails the test (tests/secret_watch.py).
 """
@@ -108,6 +109,11 @@ def _no_sleep(seconds):
 
 @pytest.fixture(autouse=True)
 def _guards(monkeypatch):
+    from penguin_front import retrying
+
+    # The retry waits' spread at its middle, so that a test moving the fake clock knows each
+    # wait (tests/test_retrying.py holds the spread itself).
+    monkeypatch.setattr(retrying, "draw", lambda: 0.5)
     monkeypatch.setattr(socket, "getaddrinfo", _guarded_getaddrinfo)
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)

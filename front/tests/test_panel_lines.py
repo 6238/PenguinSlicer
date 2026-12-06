@@ -187,6 +187,16 @@ def test_a_body_whose_length_is_over_64_kb_is_refused_before_it_is_read(client):
     assert "41,943,040 bytes" in answer.get_json()["detail"] and stream.read_bytes == 0
 
 
+def test_a_body_without_a_length_is_read_no_further_than_one_byte_past_64_kb(client):
+    stream = CountingStream(b"x" * (3 * 65_536))
+    answer = client.post("/api/onshape/lines", headers={
+        "X-PenguinSlicer-Wizard": "1", "X-PenguinSlicer-Page-Id": PAGE_ID}, environ_overrides={
+        "wsgi.input": stream, "CONTENT_LENGTH": None, "wsgi.input_terminated": True})
+    assert answer.get_json()["code"] == "front.bad_request"
+    assert "sent without Content-Length" in answer.get_json()["detail"]
+    assert stream.read_bytes <= 65_537
+
+
 def test_hosted_a_batch_without_the_wizards_mark_is_refused(tmp_path, clock, log):
     client = front(tmp_path, clock, log, PENGUIN_BASE_URL="https://penguinslicer.example",
                    PENGUIN_RELAY_SECRET_KEY=RELAY_KEY).test_client()

@@ -2,6 +2,8 @@
 for a part it lacks, and what is kept forgotten after its ten minutes (README-details.md,
 "A pick into a part"; the design's "Calls for each part")."""
 
+import pytest
+
 from panel_helpers import pick_body, post_pick, signed_in
 from penguin_front.picks import KEPT_S
 from pick_fixtures import *  # noqa: F403 - the fixtures
@@ -134,3 +136,14 @@ def test_what_one_user_asked_is_not_given_to_another(app, client, onshape):
     other = signed_in(app, onshape)
     assert post_pick(other).status_code == 200
     assert steps(onshape) == ["kind", "parts", "units", "export", "download"]
+
+
+@pytest.mark.parametrize("step, status", [("kind", 500), ("parts", 503), ("export", 502),
+                                          ("download", 500)])
+def test_an_onshape_5xx_is_a_failure_of_that_call_made_once_per_request(client, onshape,
+                                                                       step, status):
+    # The tries are the page's (three): one request makes the failing call once.
+    onshape.plan(step, status, {"message": "An internal error has occurred"})
+    answer = post_pick(client)
+    assert (answer.status_code, answer.get_json()["code"]) == (503, "onshape.unreachable")
+    assert steps(onshape).count(step) == 1

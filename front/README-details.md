@@ -89,7 +89,10 @@ the small window, framing and the settings of one machine, renewing Onshape's to
 into a part, the page's lines, reading a page's story and the fake Onshape's interface),
 the groups read again and a different person under
 [Groups and the current group](#groups-and-the-current-group), and the phase 4 rows of
-[Calls to Onshape](#calls-to-onshape).
+[Calls to Onshape](#calls-to-onshape); and items 12 to 16, after the first use in real
+Onshape: [retrying](#retrying), the second route for an assembly, an instance id with a
+slash, the sign-in checked when the panel opens with the renewal in PenguinCAM's form, and
+the fake Onshape marked by what was seen.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -1048,9 +1051,11 @@ Design: [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-panel-d
 Contracts: [the Onshape integration and the front server](../contracts/onshape-front-server.md),
 [Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel).
 
-All of this section is built, against the fake Onshape's interface only
-(`tests/onshape_standin.py`); nothing of it has met real Onshape. The terms are the
-design's: Onshape's panel, panel context, pick, resolving, export, call, page id.
+All of this section is built, against the fake Onshape's interface
+(`tests/onshape_standin.py`). The owner first used it in real Onshape on Sun 2026-12-06: a
+click in a Part Studio and in an ordinary Assembly worked end to end, and what that use
+showed is marked SEEN where it is read; the rest is believed. The terms are the design's:
+Onshape's panel, panel context, pick, resolving, export, call, page id.
 
 ### The page id and the Connect page
 
@@ -1115,7 +1120,30 @@ not answering is `unreachable`, `front.onshape_unreachable` on `/api/me` and
 `detail`. `identity.extend_cookie`, moving the thirty days on, writes the newest pair when
 it is newer than the cookie's (a later expiry), with the line `cookie_tokens_newer`
 (`user_key`, `path`, `page_id`). Each case writes `onshape_renewal` (`user_key`, `why`,
-`outcome`, `ms`, `page_id`). Tests: `tests/test_renewing_tokens.py`.
+`outcome`, `ms`, `page_id`; for `refused`, `status` and `reason`). Tests:
+`tests/test_renewing_tokens.py`.
+
+**The sign-in checked when the panel opens.** `GET /api/me` with `X-PenguinSlicer-In:
+onshape`, from a cookie holding tokens on a front server set up for signing in, calls
+`token_renewal.opening` before anything else: when the tokens are expiring
+(`token_renewal.expiring`, the same 300 s), it renews them (`why` `opening`) and the answer
+sets the cookie with the new pair. A refusal (`refused`, and `refused_again`) is `401`
+`front.not_signed_in` at once, never `front.sign_in_renewing`, so that the page shows
+Connect before its Parts step asks Onshape's page for a click; no answer is `503`
+`front.onshape_unreachable`. Reading the groups again ([Groups and the current
+group](#groups-and-the-current-group)) then runs with the renewed tokens. Outside the panel,
+`GET /api/me` renews nothing.
+
+**The renewal's form** is PenguinCAM's `refresh_access_token`, seen working in production,
+in every respect: a `POST` to `TOKEN_URL` (`https://cad.onshape.com/oauth/token`), the
+client's id and secret in HTTP Basic, `Content-Type: application/x-www-form-urlencoded`
+(`onshape.FORM_TYPE`, written out as PenguinCAM writes it) and the form `grant_type`
+`refresh_token` with `refresh_token`, nothing else; the code exchange has the same form with
+`grant_type`, `code` and `redirect_uri`. Onshape's reason for a refusal
+(`onshape.reason_of`: the body's `error` and `error_description`, joined by `: `, the
+renewal token and every address's query hidden as in `onshape_answer`, cut to
+`REASON_CHARS`, 200) is the line's `reason`, `null` when the body gives neither (Onshape
+refused one renewal with `400` on Sun 2026-12-06, cause not known).
 
 ### A pick into a part
 
@@ -1129,10 +1157,13 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
 1. With no tokens (the development identity) or no client for Onshape,
    `onshape.export_failed`, no call made.
 2. **The reader's table** (`pick_reading.PART_ID_ROWS`: `partId`, `bodyId`, `selectionId`,
-   `entityId`; `PATH_ROWS`: `occurrencePath`, `occurrence.path`, `path`; every row BELIEVED,
-   from PenguinCAM's CNC panel and print prototype) finds the part id (1 to 100 of
-   `[A-Za-z0-9_:+=-]`) and an occurrence path (1 to 32 such ids). No part id is
-   `onshape.pick_unreadable`, its `detail` naming the pick's keys and saying it is a fault.
+   `entityId`; `PATH_ROWS`: `occurrencePath`, `occurrence.path`, `path`; `selectionId` and
+   `occurrencePath` SEEN Sun 2026-12-06, the others BELIEVED, from PenguinCAM's CNC panel and
+   print prototype) finds the part id (`PART_ID`: 1 to 100 of `[A-Za-z0-9_:+=-]`) and an
+   occurrence path (1 to 32 instance ids, `INSTANCE_ID`: the part id's form, then at most one
+   `/` and more of it, of the form seen, such as `MQx7Kp2Lr9vB4sT/3`; an instance id is only compared,
+   never put in an address). No part id is `onshape.pick_unreadable`, its `detail` naming
+   the pick's keys and saying it is a fault.
 3. `kind`: `GET /documents/d/{d}/{wvm}/elements?elementId={e}`, `elementType`
    `PARTSTUDIO` or `ASSEMBLY`; anything else, or an element not listed, is
    `onshape.pick_unreadable`.
@@ -1148,7 +1179,8 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    `documentMicroversion` (`m`), with the open document as `linkDocumentId`, and the
    instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part or
    path not in a kept list asks for the list again once; still missing, it is
-   `onshape.pick_unreadable`.
+   `onshape.pick_unreadable`. A definition answered 500 or above takes the second route
+   (below).
 5. `units`: `GET /documents/d/{d}/{wvm}/unitinfo`; `defaultUnits.units` with `key`
    `LENGTH` and `value` `INCH` is `in` (`inch`), any other length `mm` (`not_inch`), another
    shape `mm` (`unreadable`), a failed call `mm` (`failed`); only `402` fails the pick.
@@ -1165,8 +1197,38 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    (7,864,320): `onshape.part_too_detailed`. Bytes that are not a binary STL are
    `onshape.export_failed`.
 
+**The second route for an assembly** (`Pick.by_bill_of_materials`, from Sun 2026-12-06;
+[the contract](../contracts/onshape-front-server.md#the-second-route-for-an-assembly)): the
+definition's `5xx` (`_DefinitionUnanswered`, raised by `Pick.json_call` for the step
+`definition` only) asks for `bom`, `GET /assemblies/d/{d}/{wvm}/e/{e}/bom` with `BOM_QUERY`
+(`indented=true`, `multiLevel=false`, BELIEVED to give the top level) and the panel's
+configuration. `pick_reading.bom_row` (the table `BOM_PLACES`, `BOM_NAME_PROPERTY`; SEEN
+Sun 2026-12-06) finds the row whose `relatedOccurrences` holds the path's first id: `kind`
+`part` when `itemSource.partId` is given, else `sub_assembly`; its ids checked (24
+hexadecimal, `wvmType` `w`, `v` or `m`, a part id of its form), else `Unusable`. Standard
+content is `onshape.standard_content`. A part row with a one-id path is exported from its
+source (`Pick._place_of_row`: the open document's place for a row of the open document,
+else the row's place with the open document as `linkDocumentId`), named by the row. A
+sub-assembly row asks `sub_definition`, `GET /assemblies/d/{d}/{wvm}/e/{e}` at that place
+with the row's configuration and that `linkDocumentId`, and walks the rest of the path in
+it (`pick_reading.walk`); the instance found goes through `Pick.of_instance` with that place
+as home, and a part of another document than the open one gets the open document as
+`linkDocumentId`. Both answers are kept in the tables `bom` and `sub_definition`, keyed by
+the user and the place asked, and a row or path missing from a kept answer asks for it again
+once (`Pick._route_found`). Every failure of either step (`Pick._route_call`: a status that
+is not a success, no answer, an answer not JSON or past its limit; `Unusable`; no row; a
+part row with a longer path; a sub-assembly row with a one-id path; a path the sub-assembly
+does not hold) is `onshape.pick_unreadable` (`Pick.route_failed`), its `detail` naming the
+step; the pick's 60 seconds (`onshape.took_too_long`) and a second `401`
+(`front.not_signed_in`) are as for any call. The line's `second_route`: `definition_status`,
+`row`, `failed_step`.
+
+**Each call once.** A `5xx` to any other call of a pick is `onshape.unreachable`, the call
+made once in the request; the page's three tries are the page's. Tests:
+`tests/test_pick_calls.py` (one call counted for each step), `tests/test_pick_second_route.py`.
+
 **What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` for as long as the front
-server runs, `parts`, `definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
+server runs, `parts`, `definition`, `bom`, `sub_definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
 (256) of each and `KEPT_BYTES` (32 MiB, *proposed*) of the answers each was read from, the
 oldest dropped first, and every keeping drops the entries past their time; keyed by the
 user, document, place, element and configuration (*proposed*: by the user too, so that no
@@ -1178,7 +1240,8 @@ of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *prop
 time-out cut by what is left, or a call that ends past the bound, is `onshape.took_too_long`;
 a time-out within its share is `onshape.unreachable`. **Statuses** (`Pick.refuse_status`):
 `402` `onshape.allowance_spent`; `429` `onshape.asked_too_often` with `Retry-After` Onshape's
-when 1 to 300 whole seconds, else 5; 500 or above `onshape.unreachable`; `403`, or `404` of
+when 1 to 300 whole seconds, else 5; 500 or above `onshape.unreachable` (but the
+definition's, which takes the second route); `403`, or `404` of
 `kind`, `parts` or `definition`, `onshape.document_not_readable`; any other
 `onshape.export_failed`; an answer that is not JSON `onshape.pick_unreadable`. The sentences
 are `errors.ONSHAPE_REPORTS`, named with the part's name once resolving found one
@@ -1192,7 +1255,8 @@ first 16,384 characters) and `pick_cut`, `outcome` (`part` or the code), `elemen
 `read` (`part_id_from`, `path_from`), `part` (`name`, `part_id`, `document_id`, `wvm`,
 `wvm_id`, `element_id`, `link_document_id`, `configuration`: `panel`, `instance` or `none`),
 `configuration_unfilled`, `units` and `units_why`, `bytes`, `triangles`, `sha256`,
-`sha256_after_header`, `calls`, `kept`, `ms`. Tests: `tests/test_pick_reading.py`,
+`sha256_after_header`, `calls`, `kept`, `ms`, `second_route`. Tests:
+`tests/test_pick_reading.py`,
 `test_pick_resolving.py`, `test_pick_calls.py`, `test_pick_export.py`, `test_pick_units.py`,
 `test_pick_refusals.py`, `test_pick_lines.py`.
 
@@ -1258,7 +1322,8 @@ correction from the record is a change of a row, not of the code around it:
 | What is believed | Where it is read |
 |---|---|
 | The names under which a click names its part, and an Assembly's path to it | `front/src/penguin_front/pick_reading.py`, `PART_ID_ROWS` and `PATH_ROWS` |
-| The kind of an element, a Part Studio's parts, an assembly's definition, the instance's number in its name, the units | `front/src/penguin_front/pick_reading.py`: `element_kind`, `part_in_studio`, `walk`, `INSTANCE_NUMBER`, `units_of` |
+| The kind of an element, a Part Studio's parts, an assembly's definition, the instance's number in its name, the units, an instance id's form, a row of the bill of materials | `front/src/penguin_front/pick_reading.py`: `element_kind`, `part_in_studio`, `walk`, `INSTANCE_NUMBER`, `units_of`, `INSTANCE_ID`, `bom_row` with `BOM_PLACES` and `BOM_NAME_PROPERTY` |
+| The bill of materials' query | `front/src/penguin_front/picks.py`: `BOM_QUERY` |
 | The export's parameters and the redirect it answers | `front/src/penguin_front/picks.py`: `EXPORT_ACCEPT`, `EXPORT_UNITS`, `may_follow`, `token_may_go` |
 | The fake Onshape's answers to those calls | `contracts/examples/onshape-interface/`, with its README marking each |
 | The messages with Onshape's page: asking for a whole part, the answer, a pending answer | `onshape/src/onshape-panel.js`, its opening comment; the fake's in `onshape/fake/fake-onshape.js` and `contracts/examples/onshape-front/selection-answer-*.json` |
@@ -1273,13 +1338,22 @@ says.
 ### The fake Onshape's interface
 
 `tests/onshape_standin.py` serves the calls of a pick from the files of
-`contracts/examples/onshape-interface/` (the joined suite's stand-in serves the same), with a
-`307` from the export to a download address of its own whose query is signed (and watched as
-a secret), `redirects` hops, a renewal that spends its renewal token (`refuse_renewals` to
-refuse), `expire_tokens`, `X-Rate-Limit-Remaining` on every answer, and `plan(step, status,
-body, headers)` for each refusal; `on_call` lets a test move its clock as a call arrives.
-Every behaviour of it is BELIEVED, as the folder's README marks. Tests:
-`tests/test_onshape_standin.py`.
+`contracts/examples/onshape-interface/` (the joined suite's stand-in serves the same, but
+the second route's), with a `307` from the export to a download address of its own whose
+query is signed (and watched as a secret), `redirects` hops, a renewal that spends its
+renewal token (`refuse_renewals` to refuse; `next_exchange` for a refusal's own body), each
+request to the token address recorded by its shape (`token_requests`: path, content type,
+whether HTTP Basic held the client's credentials, the fields' names), `expire_tokens`,
+`X-Rate-Limit-Remaining` on every answer, `definition_fails` (the definition answering
+`500` with Onshape's error body), the bill of materials (`bom`) and the linked
+sub-assembly's definition (`sub_definition`, for the element `SUB_ELEMENT`), and
+`plan(step, status, body, headers)` for each refusal; `on_call` lets a test move its clock
+as a call arrives. What the first use in real Onshape showed on Sun 2026-12-06 is marked
+SEEN in its opening comment and the folder's README (4 calls and one download for a first
+pick, the units, the export's redirect to another Onshape host taking the token, a linked
+part exported from its own document's version, the definition's `500` and the bill of
+materials, answers of `500` not counted against the year, a refused renewal); the rest is
+BELIEVED. Tests: `tests/test_onshape_standin.py`.
 
 ## Requests from other sites
 
@@ -1721,9 +1795,9 @@ holds, so three tabs watching one slice job cost the slice service one connectio
 - **Each report once.** The front server passes each report on with its own `sequence` and
   drops a report whose `sequence` it has already passed (the slice service as built
   repeats its latest report every fifteen seconds on a quiet stream until phase 3).
-- **A stream that closes** before a final report is reopened, with waits that grow
-  (*proposed*: one second doubling to thirty, `FIRST_WAIT_S` and `LONGEST_WAIT_S`, on the
-  fake clock in tests; a stream that opened starts the waits afresh). A slice service
+- **A stream that closes** before a final report is reopened, with
+  [the retry policy's waits](#retrying) (on the fake clock in tests; a stream that opened
+  starts the waits afresh). A slice service
   that answers the slice job unknown (the slice container restarted, or the record expired)
   ends the following; the pages' streams are closed, and each page then learns
   `front.slice_unknown` and decides from the time it kept
@@ -1868,6 +1942,29 @@ as `follower`):
   its storing); `sliced_file_already_stored` (`state`); `sliced_file_too_large`
   (`size_bytes`, `limit_bytes`); `sliced_file_lost`;
   `following_failed` (`trace`). Each carries `user_key`, `group` and `slice`.
+
+### Retrying
+
+The front server's three loops that try again after a failure (following a slice job,
+storing a sliced file, collecting at start) wait as the one retry policy says
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md),
+"Retrying: one policy"), from the figures of `penguin_front.retrying`, the one place they
+are held: the first wait `FIRST_WAIT_S` (1 s), each next one `RATIO` (1.414) times the one
+before, up to `CEILING_S` (60 s), each spread by up to `SPREAD` (a tenth) of itself either
+way: 1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16, 23, 32, 45, then 60 s for as long as the loop runs.
+Each loop is inside PenguinSlicer and goes on until it succeeds or the front server stops;
+none ends by itself. One failing request so makes at most `MOST_ATTEMPTS_A_MINUTE` (12)
+attempts in any 60 s. `retrying.Waits` gives a loop its waits (`take`, and `reset` after a
+success); the spread is drawn from `retrying.draw` (`random.random`), which the fast suite's
+`conftest.py` sets to the middle so that a test moving the fake clock knows each wait.
+`slice_stream_reopening`, `sliced_file_retry` and `slices_list_retry` carry the wait drawn,
+to the millisecond, as `wait_s`. Tests: `tests/test_retrying.py` (the sequence, the spread,
+the reset, at most 12 attempts in any minute), and the waits of each loop in
+`tests/test_following.py` and `tests/test_collecting.py`.
+
+The calls a pick makes to Onshape are not retried by the front server: each is made once in
+a request, and the page's tries are the page's
+([A pick into a part](#a-pick-into-a-part)).
 
 ### The records of a sliced file
 
@@ -3103,8 +3200,8 @@ by the running server at its claim and again at each taking up again, never two 
 - each pass first reads the record of the newest front server
   (`newest.may_work("collecting")`); one that finds a newer front server ends the
   collection at once, `collected` unset: the newer one collects;
-- the waits are the following's (`FIRST_WAIT_S` 1 doubling to `LONGEST_WAIT_S` 30), each
-  with a line `slices_list_retry` (`why`, `wait_s`); an answer other than `200` with a list
+- the waits are [the retry policy's](#retrying), each with a line `slices_list_retry`
+  (`why`, `wait_s`); an answer other than `200` with a list
   of slice jobs, and a state bucket that does not answer while the records are read, are
   waited on and asked again like a slice service that does not answer, since following a
   slice job without its record's group would store it without one;
@@ -5313,6 +5410,21 @@ under [Inside Onshape's panel](#inside-onshapes-panel-phase-4):
 10. The fake Onshape's interface (built).
 11. This file, the guide, `COPY onshape/src` in the image and `onshape/src/` among the front
     service's folders (built; the image is not built here, docker cannot run).
+
+After the owner's first use in real Onshape, Sun 2026-12-06
+([the design](../docs/specs/2026-12-06-phase-4-after-first-use-design.md),
+[the record](../docs/orchestration/phase-4/records/after-first-use-front.md)), built against
+the fake Onshape's interface only:
+
+12. [Retrying](#retrying): the one policy's waits for following, storing and collecting
+    (built).
+13. A pick's `5xx` made once in a request, and the second route for an assembly whose
+    definition answers `5xx` (built, [A pick into a part](#a-pick-into-a-part)).
+14. An instance id with a slash (built).
+15. The sign-in checked when the panel opens, the renewal in PenguinCAM's form, Onshape's
+    reason in the line (built, [Renewing Onshape's tokens](#renewing-onshapes-tokens-phase-4)).
+16. The fake Onshape's interface marked by what was seen, with the bill of materials and a
+    definition answering `500` (built).
 
 ### Phase 5: the printer
 

@@ -250,18 +250,18 @@ def test_a_start_while_the_slice_service_does_not_answer_keeps_asking_and_serves
     assert answer.get_json()["code"] == "front.slice_unreachable"
     clock.advance(1)
     wait_for_retry(clock, log, 2)
-    assert [line["wait_s"] for line in log.events("slices_list_retry")] == [1, 2]
+    assert [line["wait_s"] for line in log.events("slices_list_retry")] == [1, 1.414]
     assert not found.collected.is_set()
     standin.reachable()
-    clock.advance(2)
+    clock.advance(1.414)
     assert found.collected.wait(BACKSTOP_S)
     assert "jrun" in context(app)["follower"].followed()
 
 
-def test_the_waits_between_askings_grow_to_thirty_seconds(app, standin, clock, log):
+def test_the_waits_between_askings_are_the_retry_policys_to_sixty(app, standin, clock, log):
     standin.unreachable()
     collector(app).start()
-    for n, wait in enumerate([1, 2, 4, 8, 16, 30, 30], start=1):
+    for n, wait in enumerate([1, 1.414, 1.999, 2.827, 3.998, 5.653, 7.993], start=1):
         wait_for_retry(clock, log, n)
         assert log.events("slices_list_retry")[-1]["wait_s"] == wait
         clock.advance(wait)
