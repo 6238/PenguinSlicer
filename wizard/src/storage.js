@@ -23,6 +23,7 @@
 // empty plate. A stored plate that no tab holds and that has not been used for PLATE_UNUSED_H is
 // dropped, checked when any page opens.
 
+import { chooseByUser } from './home.js';
 import { stepIndex } from './panel/steps.js';
 
 export const PLATE_UNUSED_H = 12;
@@ -152,13 +153,17 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
 
   return {
     // Opens the storage for `user` and gives the tab its plate and its current group:
-    //   {plate, group, selfReload}
+    //   {plate, group, selfReload, lost}
     // selfReload: this load is the page's own reload for a new version (markSelfReload), told once.
-    // `groups` is /api/me's list: the tab's own plate keeps its group while the user has it, a new
-    // tab starts in the stored current group when the user has it, and otherwise in the first.
-    async begin({ user, groups }) {
+    // `groups` is /api/me's list; `choose` the page's home's way of choosing the current group
+    // (home.js): in a tab, the tab's own plate keeps its group while the user has it, a new tab
+    // starts in the stored current group when the user has it, and otherwise in the first.
+    // lost: a group id the tab's own plate or the stored choice named that `groups` no longer
+    // lists, or null.
+    async begin({ user, groups, choose = chooseByUser }) {
       const has = (id) => groups.some((g) => g.id === id);
       const now = clock.now();
+      let lost = null;
       const selfReload = tab.get(TAB_SELF_RELOAD) === '1';
       if (selfReload) tab.set(TAB_SELF_RELOAD, '');
       try {
@@ -170,7 +175,7 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       const named = tab.get(TAB_PLATE);
       let own = null;
       let candidates = [];
-      let group = groups[0].id;
+      let group = choose({ own: null, stored: null, groups });
       if (records) {
         try {
           const owner = await records.get('owner');
@@ -186,8 +191,8 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
           }
           if (owner !== user) await records.put('owner', user);
           tab.set(TAB_STORED, '1');
-          const stored = await records.get('currentGroup');
-          if (typeof stored === 'string' && has(stored)) group = stored;
+          const storedChoice = await records.get('currentGroup');
+          const stored = typeof storedChoice === 'string' ? storedChoice : null;
           // Drop every plate no tab holds and unused for PLATE_UNUSED_H.
           const held = locks ? await locks.held() : new Set();
           const fresh = [];
@@ -204,8 +209,20 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
             else fresh.push(p);
           }
           own = named ? fresh.find((p) => p.plate_id === named && p.user === user) ?? null : null;
-          if (own && has(own.group)) group = own.group;
-          else own = null;
+          group = choose({ own: own ? own.group : null, stored, groups });
+          // A group this browser was working in that the user no longer has (they left that
+          // company): the tab's own plate's, else the stored choice. The tab's plate in it is
+          // dropped, as at any change of group, unless another tab holds it.
+          if (own && !has(own.group)) {
+            lost = own.group;
+            if (!held.has(plateLock(own.plate_id))) {
+              await dropPlate(own.plate_id);
+              fresh.splice(fresh.indexOf(own), 1);
+            }
+          } else if (stored !== null && !has(stored)) {
+            lost = stored;
+          }
+          if (own && own.group !== group) own = null;
           candidates = fresh
             .filter((p) => p.user === user && p.group === group && p.plate_id !== named && !held.has(plateLock(p.plate_id)))
             .sort((a, b) => b.last_used_ms - a.last_used_ms);
@@ -233,7 +250,7 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       }
       tab.set(TAB_PLATE, plate.plate_id);
       await writePlate();
-      return { plate: structuredClone(plate), group, selfReload };
+      return { plate: structuredClone(plate), group, selfReload, lost };
     },
 
     // Waits for every write asked for so far, so that the reloaded page finds the plate as this one

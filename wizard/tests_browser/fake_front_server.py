@@ -39,6 +39,11 @@ CONTENT_SECURITY_POLICY = (
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8",
          ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json"}
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
+# The front server's signed-out page, as plain as the contract describes it: the header's first
+# line, the one sentence and Sign in with Onshape. The fake's own, standing in for the real one.
+SIGNED_OUT_PAGE = (b'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PenguinSlicer</title></head>'
+                   b'<body><div class="brand">PenguinSlicer</div><p id="signed-out">You are signed out of PenguinSlicer.</p>'
+                   b'<a href="/signin">Sign in with Onshape</a></body></html>')
 # The sliced file answered by default for `GET /api/slices/<slice>/file`: a real one, made by Orca
 # through the slice service (wizard/tests/sliced/README.md), under the example details' name.
 SLICED = Path(__file__).resolve().parents[1] / "tests" / "sliced" / "spacer-1.gcode.3mf"
@@ -159,6 +164,15 @@ class FakeFrontServer:
         # and `/signin` sets the cookie and sends the browser back to `return`.
         self.sign_in_required = False
         self.cookie = "0"
+        # The cookie reaches the page's own loading but none of its requests (a browser that sends it
+        # with the tab's navigation and withholds it from the page's fetches): every /api/ request is
+        # answered 401 front.not_signed_in, while `/signin` and the page load as usual, so the page's
+        # trip comes back still not signed in.
+        self.withhold_cookie = False
+        # The front server's check of the wizard's mark, from phase 3: a changing request without
+        # `X-PenguinSlicer-Wizard: 1` is answered 403 front.not_from_wizard. BELIEVED: the
+        # contract's rule, built by the front server's own lane; the joined run shows it.
+        self.checks_mark = True
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -181,9 +195,28 @@ class FakeFrontServer:
                 if method == "GET" and self.path.startswith("/signin"):
                     # The development identity's trip: its cookie at once, and back to `return`.
                     back = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("return", ["/"])[0]
+                    cookie = server.cookie
                     self.answer(302, "text/plain", b"", headers={
                         "Location": back if back.startswith("/") and not back.startswith("//") else "/",
-                        "Set-Cookie": f"penguinslicer={server.cookie}; HttpOnly; Path=/; SameSite=Lax"})
+                        "Set-Cookie": f"penguinslicer={cookie}; HttpOnly; Path=/; SameSite=Lax"})
+                    return
+                if method == "GET" and self.path == "/signed-out":
+                    # The front server's plain page after Sign out (the contract's `GET /signed-out`).
+                    self.answer(200, TYPES[".html"], SIGNED_OUT_PAGE, page=True)
+                    return
+                if method == "POST" and self.path == "/api/signout":
+                    # Ends the sign-in, signed in or not: the cookie removed.
+                    if server.checks_mark and self.headers.get("X-PenguinSlicer-Wizard") != "1":
+                        self.json(403, error_report("front.not_from_wizard"))
+                        return
+                    self.json(200, example("wizard-front/signout.json"), {
+                        "Set-Cookie": "penguinslicer=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"})
+                    return
+                if server.checks_mark and method in ("POST", "PUT", "DELETE") and self.headers.get("X-PenguinSlicer-Wizard") != "1":
+                    self.json(403, error_report("front.not_from_wizard"))
+                    return
+                if server.withhold_cookie and self.path.startswith("/api/"):
+                    self.json(401, error_report("front.not_signed_in"))
                     return
                 if server.sign_in_required and not self.signed_in():
                     if method == "GET" and self.path.split("?")[0] == "/":

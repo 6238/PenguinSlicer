@@ -21,8 +21,14 @@ def server(tmp_path):
         yield running
 
 
-def ask(server, method, path):
-    request = urllib.request.Request(server.url.rstrip("/") + path, method=method, data=b"{}" if method != "GET" else None)
+MARK = {"X-PenguinSlicer-Wizard": "1"}
+
+
+def ask(server, method, path, headers=None):
+    """A request as the page sends it: a changing one carries the wizard's mark."""
+    headers = (MARK if method != "GET" else {}) if headers is None else headers
+    request = urllib.request.Request(server.url.rstrip("/") + path, method=method, data=b"{}" if method != "GET" else None,
+                                     headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=10) as answer:
             status, headers, body = answer.status, answer.headers, answer.read()
@@ -67,7 +73,8 @@ def test_a_held_stream_is_written_at_once_and_ends_when_released(server):
 
 
 def test_an_upload_is_answered_with_the_record_of_the_bytes_sent(server):
-    request = urllib.request.Request(server.url.rstrip("/") + "/api/parts?units=mm", method="POST", data=b"\x01\x02\x03")
+    request = urllib.request.Request(server.url.rstrip("/") + "/api/parts?units=mm", method="POST", data=b"\x01\x02\x03",
+                                     headers=MARK)
     with urllib.request.urlopen(request, timeout=10) as answer:
         status, body = answer.status, json.loads(answer.read())
     assert status == 201
@@ -121,3 +128,28 @@ def test_a_scripted_answer_comes_first_then_the_default(server):
     status, headers, body = ask(server, "GET", "/api/me")
     assert (status, body["code"], headers["Retry-After"]) == (503, "front.unexpected", "7")
     assert ask(server, "GET", "/api/me")[2] == example("wizard-front/me.json")
+
+
+def test_from_phase_3_a_changing_request_without_the_mark_is_refused(server):
+    for method in ("POST", "PUT", "DELETE"):
+        status, _, body = ask(server, method, "/api/slices", headers={})
+        assert (status, body["code"]) == (403, "front.not_from_wizard")
+    assert ask(server, "POST", "/api/signout", headers={})[0] == 403
+    assert ask(server, "GET", "/api/me", headers={})[0] == 200
+
+
+def test_sign_out_removes_the_cookie_and_the_signed_out_page_needs_no_sign_in(server):
+    server.new_cookie_key()
+    status, headers, body = ask(server, "POST", "/api/signout")
+    assert (status, body) == (200, example("wizard-front/signout.json"))
+    assert "Max-Age=0" in headers["Set-Cookie"]
+    status, headers, body = ask(server, "GET", "/signed-out")
+    assert status == 200
+    assert b"You are signed out of PenguinSlicer." in body
+
+
+def test_a_withheld_cookie_refuses_every_request_of_the_page_and_still_serves_the_page(server):
+    server.withhold_cookie = True
+    status, _, body = ask(server, "GET", "/api/me")
+    assert (status, body["code"]) == (401, "front.not_signed_in")
+    assert ask(server, "GET", "/")[0] == 200

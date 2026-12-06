@@ -18,6 +18,7 @@
 // From then on the stored plate follows the store: a change of step, filament or profile is
 // written at once.
 import { catalogPrinter, configurationProblem, meProblem, settleChoice, settingsTableProblem } from './configuration.js';
+import { chooseByUser } from './home.js';
 import { CONFIG_FILAMENT_GONE, CONFIG_NOW_USES, CONFIG_PROFILE_GONE, badAnswer } from './sentences.js';
 
 // An answer, or the wizard's own report when its body is not of the shape the page needs.
@@ -47,10 +48,13 @@ export async function endOpening(opening, { report, mark }) {
   }
 }
 
-// openWizard({api, store, panel, storage}) resolves to {opened, selfReload}: opened false when
-// /api/me could not be used (its report is shown, and nothing is asked or stored for a group);
-// selfReload true when this load is the page's own reload for a new version, which says nothing.
-export async function openWizard({ api, store, panel, storage }) {
+// openWizard({api, store, panel, storage, choose, groupChoice}) resolves to {opened, selfReload}:
+// opened false when /api/me could not be used (its report is shown, and nothing is asked or stored
+// for a group); selfReload true when this load is the page's own reload for a new version, which
+// says nothing. `choose` is the page's home's way of choosing the current group (home.js);
+// `groupChoice` the current group's module (groups.js), whose notice of a group the user left is
+// shown on opening.
+export async function openWizard({ api, store, panel, storage, choose = chooseByUser, groupChoice = null }) {
   const tell = (report, key) => panel.notify({ kind: 'error', what: report.message, todo: report.remedy, key });
 
   async function readTable() {
@@ -100,7 +104,7 @@ export async function openWizard({ api, store, panel, storage }) {
     return { opened: false };
   }
   const { user, groups } = me.body;
-  const { plate, group, selfReload = false } = await storage.begin({ user: user.id, groups });
+  const { plate, group, selfReload = false, lost = null } = await storage.begin({ user: user.id, groups, choose });
   store.set({
     user, groups, group, plateId: plate.plate_id, step: plate.step,
     // the stored instances are not checked yet: the Layout step waits for their check (layout.js)
@@ -121,6 +125,11 @@ export async function openWizard({ api, store, panel, storage }) {
     if (Object.keys(patch).length) storage.update(patch);
   });
   panel.onReloadConfiguration(reloadConfiguration);
+
+  // A group the user no longer belongs to (groups.js): after the page opened again in the first
+  // group, or found on opening that the group it was working in is gone, it says so.
+  const notice = groupChoice ? (groupChoice.takeNotice() ?? await groupChoice.lostOnOpening(lost, group)) : null;
+  if (notice) panel.notify({ kind: 'warn', what: notice.what, todo: notice.todo, key: 'group' });
 
   await readConfiguration();
   await table;

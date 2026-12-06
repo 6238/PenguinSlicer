@@ -34,7 +34,8 @@ function setUp(setup = {}) {
 }
 
 async function ask(server, { method, path, body, send_json: json, no_group: noGroup }) {
-  const headers = noGroup ? {} : { 'X-PenguinSlicer-Group': 'g' };
+  // as the page sends them: the current group, and the wizard's mark on a changing request
+  const headers = { ...(noGroup ? {} : { 'X-PenguinSlicer-Group': 'g' }), ...(method === 'GET' ? {} : { 'X-PenguinSlicer-Wizard': '1' }) };
   let sent;
   if (body) sent = JSON.stringify(printerExample(body));
   else if (json !== undefined) sent = JSON.stringify(json);
