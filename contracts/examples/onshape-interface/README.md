@@ -70,8 +70,12 @@ a real pick disagrees.
 | The definition of one very large assembly with linked sub-assemblies answers `500` every time, with the body of [definition-internal-error.json](definition-internal-error.json) (its support code made up) | SEEN Sun 2026-12-06 | The log of the first use; the owner's own Onshape session answered the same |
 | The bill of materials answers where the definition does not: `rows`, each `relatedOccurrences` (instance ids) and `itemSource` (`documentId`, `wvmType`, `wvmId`, `elementId`, `partId` empty for a sub-assembly, `configuration`, `isStandardContent`); the name under the header whose `propertyName` is `name`; `type` `topLevel` | SEEN Sun 2026-12-06 | The owner's saved answer |
 | `indented=true&multiLevel=false` gives the top level | BELIEVED | The OpenAPI description's parameters |
-| A sub-assembly's definition answers where the whole assembly's does not, and holds its lower levels | BELIEVED | Nothing yet |
-| An instance id may hold a slash (of the form `MQx7Kp2Lr9vB4sT/3`) | SEEN Sun 2026-12-06 | A click and the bill of materials |
+| A sub-assembly's definition answers where the whole assembly's does not, and holds its lower levels: the second route worked end to end (the bill of materials' row matched, the sub-assembly's definition read at a version in another document, the part exported at that version, its redirect and download) | SEEN Sun 2026-12-06 | The owner's second use, that afternoon: four parts of the very large assembly |
+| The bill of materials once gave no answer in 10 s, and answered in 1.3 s (44 KB) the next time | SEEN Sun 2026-12-06 | The same; it now waits 60 s and is tried five times |
+| An export's download takes about 15 s for one Part Studio and 1.5 s for another | SEEN Sun 2026-12-06 | The same; a download waits 45 s |
+| An instance id may hold a slash (of the form `MQx7Kp2Lr9vB4sT/3`, or after its first letter), a plus, or begin with `I` | SEEN Sun 2026-12-06 | A click and the bill of materials; a tester's clicks in an ordinary Assembly |
+| A level's `patterns`, each `seedToPatternInstances` from a seed instance's id to the ids of the instances the pattern made, which are not among `instances` | BELIEVED | Onshape's assembly definition; the ids beginning with `I` the definition's instances did not hold |
+| A renewal in PenguinCAM's form, at opening, is answered with new tokens | SEEN Sun 2026-12-06 | The owner's second use: three renewals at opening answered `renewed` |
 | Answers of `500` are not counted against the year's calls | SEEN Sun 2026-12-06 | Onshape's count rose by 17 at most across 50 such calls |
 | A linked part is exported from its own document at the version the assembly names (`/parts/d/<other document>/v/<version>/e/<element>/partid/<id>/stl`) | SEEN Sun 2026-12-06 | The log of the first use |
 | Onshape refused (`400`) the renewal of a cookie made the night before; its body and cause are not known | SEEN Sun 2026-12-06 | The log of the first use |

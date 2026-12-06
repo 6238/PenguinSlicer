@@ -147,9 +147,9 @@ name and id replaced.
 
 | Believed | If wrong |
 |---|---|
-| A sub-assembly's definition answers where the whole assembly's does not, and holds its lower levels | The click fails with its sentence; the line names the step |
-| A renewal in PenguinCAM's form is accepted | Connect at each hour of use; the line holds Onshape's reason |
 | A renewal is not counted | One call for each panel opened more than an hour after the last use |
+| A second selection request while one is open cancels the open one | The page keeps one open at most whatever Onshape does; an answer for another request asks nothing again |
+| An instance id beginning with `I` is one a pattern made, followed to its seed | The click fails with `onshape.path_not_followed`, which tells the user to click the part in its Part Studio; the line's `walk` says where the walk stopped |
 | The microversion in a click changes whenever the part changes | A changed part would keep its old shape on a repeat click; removing it and clicking again mends it |
 
 ## Differences from the documents as they stand

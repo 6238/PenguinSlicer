@@ -363,7 +363,7 @@ type, or off its list, is left out of the written line; a field not named here i
 | `group_chosen` | Once the current group is chosen | `how`: `company` (the panel context's company is among the user's groups), `not_in_company` (it was named and is not), `remembered` (not named: the browser remembers the user is not in it), `no_company` (the panel context has none) | no |
 | `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, `STOPPED` for the answer to a stop, or `CANCELLED` for a request a newer one replaced). `picks`: how many entries its list held | no |
 | `pick_sent` | A pick's request sent, each attempt | `pick_number` | no |
-| `pick_repeat` | A click that says what an earlier click of a part on the plate said: the part's quantity raised, no request sent | `pick_number` | no |
+| `pick_repeat` | A click that says what an earlier click of a part on the plate said, or what the click of a pick still being fetched said: the part's (or the arriving row's) quantity raised, no request sent (SEEN working Sun 2026-12-06) | `pick_number`; `of_pick`, the pick still being fetched, when it is one | no |
 | `pick_ended` | A pick's end | `pick_number`. `outcome`: `part`, `refused` or `stopped` (the page left before the answer). `code`: with `refused`, at most 64 characters. `ms`: from heard to ended | no |
 | `width` | The page's width changed; at most once in 5 seconds | `width_px` | no |
 

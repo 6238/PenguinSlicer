@@ -82,7 +82,7 @@ KINDS = {
     "group_chosen": {"how": _one_of("company", "not_in_company", "remembered", "no_company")},
     "pick_heard": {"message_id": _text(64), "status": _text(40), "picks": WHOLE},
     "pick_sent": {"pick_number": WHOLE},
-    "pick_repeat": {"pick_number": WHOLE},
+    "pick_repeat": {"pick_number": WHOLE, "of_pick": WHOLE},
     "pick_ended": {"pick_number": WHOLE, "outcome": _one_of("part", "refused", "stopped"),
                    "code": _text(64), "ms": WHOLE},
     "width": {"width_px": WHOLE},

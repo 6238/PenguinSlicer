@@ -376,10 +376,19 @@ Sun 2026-12-06:
   definition Onshape cannot give; the sign-in checked when the panel opens, Connect shown at
   once when Onshape refuses it, and Onshape's reason kept in the log; Connect centred in a
   step; a repeat click of the same part raising its quantity at no call; and a waiting row
-  that says so. They are joined on one machine and not yet used in real Onshape; still
-  believed are the second route's sub-assembly definition, the renewal's acceptance in
-  PenguinCAM's form, and that the microversion changes with the part. Next is the owner's: a
-  deploy and a second use, [the owner's guide](../guides/onshape-panel-setup.md).
+  that says so. In real use that afternoon the second route, the renewal at opening in
+  PenguinCAM's form and the repeat click at no call each worked. The fixes after that use:
+  one selection request open with Onshape at a time, asked again after a request that brought
+  no click only on the retry policy's waits; the bill of materials given 60 seconds and five
+  tries; an assembly whose definition fails remembered so that later clicks go straight to
+  the second route; up to three clicks fetched at once, the list kept in click order; Try
+  again on a refused click, the same refusal shown once; instance ids of any characters,
+  ids of instances a pattern made followed to their seed, and a path that cannot be followed
+  told to the user as such with where the walk stopped in the log; and the panel report
+  warning of a page that floods its own log. Still believed: that a renewal is not counted,
+  that the microversion changes with the part, that a second selection request cancels the
+  open one, and that an id beginning with `I` is an instance a pattern made. Next is the
+  owner's: a deploy and a third use, [the owner's guide](../guides/onshape-panel-setup.md).
 
 - **Phase 3 is done,** declared by the owner on Sat 2026-12-05. PenguinSlicer runs whole at
   `https://penguinslicer.popcornpenguins.com`, with Onshape sign-in and both buckets at R2.
