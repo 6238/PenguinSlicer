@@ -40,6 +40,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from . import walk_identity
 from .buckets import BucketUnavailable, FolderBucket
 from .r2 import R2Bucket
 
@@ -258,6 +259,19 @@ def report_near_limit(lines):
     return out or ["No slice came near a limit in this time."]
 
 
+#: The reports of who uses the service and how, from which the test identity's lines (the
+#: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
+#: users alone. Every line is still printed without `--report`, and `--user` finds them.
+WHO_USES = ("errors", "active", "groups", "hours")
+
+
+def without_test_identity(lines):
+    """(the lines but the test identity's, how many were left out)."""
+    kept = [(moment, line) for moment, line in lines
+            if not walk_identity.is_test_identity(line.get("user_key"), line.get("group"))]
+    return kept, len(lines) - len(kept)
+
+
 def report_onshape(lines, oldest):
     months = Counter(moment.astimezone(PACIFIC).strftime("%Y-%m") for moment, line in lines
                      if line.get("event") == "onshape_call")
@@ -338,6 +352,11 @@ def main(argv, *, environ, stdout, stderr, clock):
                 print(shown(moment, line), file=stdout)
     else:
         print(f"{args.report}: {pacific(since)} to {pacific(until)}", file=stdout)
+        if args.report in WHO_USES:
+            lines, walked = without_test_identity(lines)
+            if walked:
+                print(f"({walked} lines of the test identity, the walk after each deploy, "
+                      "left out)", file=stdout)
         made = {"errors": report_errors, "active": report_active, "groups": report_groups,
                 "hours": report_hours, "near-limit": report_near_limit}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
