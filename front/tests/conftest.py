@@ -90,7 +90,18 @@ def _guarded_connect_ex(self, address):
     return _real_connect_ex(self, address)
 
 
+_real_sleep = time.sleep
+
+
 def _no_sleep(seconds):
+    # The standard library's `subprocess` polls a real process it waits on with a timeout
+    # (`Popen._wait`): that is a real process's wait, bounded by its timeout, not a test
+    # sleeping to see whether something happened. Seen failing a test under coverage on a
+    # busy machine (git, run while packing the connector, slow to end); allowed alone.
+    import sys
+
+    if sys._getframe(1).f_globals.get("__name__") == "subprocess":
+        return _real_sleep(seconds)
     raise AssertionError(f"time.sleep({seconds!r}) was called: no test sleeps; move the "
                          "fake clock and wait on an event")
 
