@@ -23,61 +23,99 @@ this way.
 - **Cloudflare** holds the DNS for `popcornpenguins.com` and passes requests on to Railway.
 - **Every setting that is not a secret** is written in one file, `deploy/settings.toml`. A
   setting changed by hand at Railway is put back the next time the setup command runs, so a
-  setting is changed in that file, by pull request, and then the setup command is run.
+  setting is changed in that file, by pull request, and then the setup command is run. The
+  setup command changes a variable without a deploy, and a deploy of a release builds only
+  the services whose folders changed (`deploy/` belongs to neither), so **a changed setting
+  reaches the running containers only with a deploy of every service**: run
+  `python3 -m penguin_deploy setup`, then
+  `python3 -m penguin_deploy deploy --commit <the commit that runs> --every-service`. The
+  setup command lists, and leaves, any variable at Railway the settings file does not name.
+  The DNS zone and the hosted address are also written into the commands themselves, which
+  refuse a settings file naming any other.
 
 - **The development copy** runs on one machine at `http://localhost:6238`, the second
   redirect address of the Onshape app. PenguinCAM's development server is pinned to the
   same port by its own Onshape app, so on one machine the two cannot run at the same time
-  when the development copy signs in with Onshape.
+  when the development copy signs in with Onshape. The Onshape calibration run
+  (`make -C front onshape-calibration`) serves on that port too, and stops, saying so, when
+  something already holds it.
+
+### The PenguinSlicer Onshape app
+
+Registered by the owner on Sat 2026-12-05, on the owner's own Onshape account. As Onshape's
+page of the app shows it:
+
+| Field | Value |
+|---|---|
+| Primary format | `com.popcornpenguins.penguinslicer` |
+| Type | Integrated cloud app |
+| Scopes | `OAuth2ReadPII`, `OAuth2Read` |
+| Redirect addresses | `https://penguinslicer.popcornpenguins.com/signin/callback` and `http://localhost:6238/signin/callback` |
+| Supports collaboration | No |
+| OAuth URL | none |
+| Admin team | none |
+| Client identifier | `DGRQIKS4MU7OR7WQKI2OJAFE33FCK3M25FK3KYA=` (not a secret; its closing `=` is part of it), written in `deploy/settings.toml` as `PENGUIN_ONSHAPE_CLIENT_ID` |
+
+Its secret is stored by the owner as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and given to the
+front server as `PENGUIN_ONSHAPE_CLIENT_SECRET`. The front server reads only those
+`PENGUIN_ONSHAPE_` names: `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` carry PenguinCAM's
+credentials in the owner's shells and the agents' containers, and nothing of PenguinSlicer's
+reads them.
 
 Never touch the Railway project's other services, their variables, volumes or domains. The
 commands in `deploy/` refuse every name but PenguinSlicer's own.
 
 ## The commands
 
-Three commands, run from a checkout of the repository with Python 3.12, in the folder
-`deploy/`:
+### What you need
+
+Run from a checkout of the repository with Python 3.12, in the folder `deploy/`, after
+`make -C front install` once (the deploy check and the credential check run in the front
+server's environment). The deploy command uploads each release with Railway's own
+command-line tool, `railway`, which must be installed and on the path where it runs, as
+[Railway's documentation](https://docs.railway.com/cli) says. Each command first checks that
+everything it needs is there (each variable below, the tool, the front server's environment)
+and stops, naming what is missing, before it changes anything.
 
 ```
 cd deploy
 python3 -m penguin_deploy setup              # bring Railway and Cloudflare to the settings file
 python3 -m penguin_deploy deploy --commit <commit of main>
 python3 -m penguin_deploy check              # the deploy check alone
+python3 -m penguin_deploy check-credentials  # the owner's R2 credential tried alone
+python3 -m penguin_deploy r2-calibration     # an agent's calibration run of the fake of R2
 ```
 
-`make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>` and `make -C deploy check`
-do the same. The deploy check runs the front server's own check, so run
-`make -C front install` once first.
-
-The deploy command uploads each release to Railway with Railway's own command-line tool,
-`railway`, so it must be installed and on the path where the deploy command runs, as
-[Railway's documentation](https://docs.railway.com/cli) says; the setup command and the
-deploy check do not use it.
+`make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>`, `make -C deploy check`,
+`make -C deploy check-credentials` and `make -C deploy r2-calibration` do the same.
 
 They read everything from the shell's environment, and ask nothing, so a GitHub workflow can
 run them:
 
 | Variable | What it is | Needed by |
 |---|---|---|
-| `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | all three |
-| `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | A Cloudflare token with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup |
-| `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, deploy, check |
+| `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | setup, deploy, check |
+| `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | The agents' Cloudflare token, with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup, the R2 calibration run, reading the log |
+| `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, the credential check, the R2 calibration run, reading the log |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
-| `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets | setup |
-| `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID`, `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY` | The R2 credential that only reads the log bucket | deploy, check, reading the log |
+| `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets, the front server's | setup, the credential check |
+
+Deploying and the deploy check need Railway's token alone: the deploy check reads no bucket
+and holds no credential.
 
 When one is absent, the command stops and names it. On the owner's Mac, each is stored in the
 Keychain with `make secret-set SCOPE=popcornpenguins NAME=<variable>` in `~/agents/control`,
 and reaches an agent's container when its shell is next entered.
 
 The Onshape app's client identifier is not a secret (every user who signs in sees it in the
-address bar, and the log may show it): it is the setting `ONSHAPE_CLIENT_ID` in
+address bar, and the log may show it): it is the setting `PENGUIN_ONSHAPE_CLIENT_ID` in
 `deploy/settings.toml`. While it is empty there, the setup command stops and names it.
 
-What each command answers: status 0 when done; 1 when something failed (a deploy, the deploy
-check, a missing secret, Railway or Cloudflare refusing); 2 when it refused to act (a name, an
-argument, or a state it will not correct by itself, such as a public domain on the slice
-service).
+What each command answers: status 0 when done; 1 when something failed or is missing (a
+deploy, a check, a secret, the tool, Railway or Cloudflare refusing); 2 when it refused to act
+(a name, an argument, or a state it will not correct by itself, such as a public domain or a
+TCP proxy on the slice service). The setup command's output names no secret and not the
+Cloudflare account's id, so it may be pasted into a record.
 
 **Railway's limit on requests.** A Railway token may make 1,000 requests an hour, shared by
 everyone and every agent using it, and asking too often once locked the token out for forty
@@ -94,13 +132,22 @@ The owner does two things by hand, once, click by click as
   redirect addresses `https://penguinslicer.popcornpenguins.com/signin/callback` and
   `http://localhost:6238/signin/callback`; stores its secret as
   `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and gives its client identifier, which is not a
-  secret, to be written into `deploy/settings.toml` as `ONSHAPE_CLIENT_ID`.
-- **Makes two R2 credentials** at Cloudflare, limited to named buckets: one that reads and
+  secret, to be written into `deploy/settings.toml` as `PENGUIN_ONSHAPE_CLIENT_ID` (done:
+  [the app](#the-penguinslicer-onshape-app)).
+- **Makes one R2 credential** at Cloudflare, limited to the two buckets, that reads and
   writes `penguinslicer-state` and `penguinslicer-log` (stored as
-  `PENGUINSLICER_R2_ACCESS_KEY_ID` and `PENGUINSLICER_R2_SECRET_ACCESS_KEY`), one that only
-  reads `penguinslicer-log` (stored as `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
-  `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`). The agents' Cloudflare token cannot make
-  credentials, on purpose.
+  `PENGUINSLICER_R2_ACCESS_KEY_ID` and `PENGUINSLICER_R2_SECRET_ACCESS_KEY`). The agents'
+  Cloudflare token cannot make credentials, on purpose.
+
+Before it gives Railway anything, the setup command tries that credential
+(`check-credentials`): it writes one small file under `credential-check/` in each bucket and
+deletes it, and prints a line per bucket, `ok` or `FAILED` with R2's answer. A credential that
+fails stops the setup command with nothing given to Railway.
+
+There is no credential of its own for reading the log: the agents read the log bucket with
+keys derived from their Cloudflare token (the owner's decision of Sat 2026-12-05). That
+token can also write to and empty every R2 bucket of the account and edit the zone's DNS; an
+agent reading the log holds all of that. The owner accepted that cost.
 
 Never use `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET` from an agent's container's
 environment: those are PenguinCAM's.
@@ -124,20 +171,23 @@ environment: those are PenguinCAM's.
 
 The setup command can be run at any time; when everything is as the settings file says it
 changes nothing and prints only that the hosting is set up. It makes the cookie key and the
-relay's secret key only when it gives the front service its instance in `production`; if
-either is ever absent from a front service that exists, it stops rather than make a new one,
+relay's secret key, both in one change, only for a front service that has never been
+deployed (one it has just created, or one a run cut short left without them); if either is
+absent from a front service that has been deployed, it stops rather than make a new one,
 since a new cookie key signs every user out and a new relay key unpairs every printer.
 Replace them as [Replacing a secret](#replacing-a-secret) says.
 
-It fails if the slice service has a public domain at Railway. Remove it in Railway's
-dashboard (the service, **Settings**, **Networking**, the domain's menu, **Delete**) and run
-it again: the slice service's interface has no sign-in.
+It fails if either service can be reached from outside but through the front service's one
+address: a public domain or a TCP proxy on the slice service, a TCP proxy on the front
+service, or an answer of Railway's about them it cannot read. Remove the domain or the proxy
+in Railway's dashboard (the service, **Settings**, **Networking**, its menu, **Delete**) and
+run it again: the slice service's interface has no sign-in.
 
 ## The first time the owner's secrets exist
 
 The hosted service is set up and both images are built; the front server refuses to start
 until it has the owner's secrets, and the health check keeps the refusal from taking over.
-Once the five values above are stored, a new shell is entered, and the client identifier is
+Once the three values above are stored, a new shell is entered, and the client identifier is
 written into `deploy/settings.toml`:
 
 ```
@@ -157,17 +207,21 @@ python3 -m penguin_deploy deploy --commit <commit of main>
 ```
 
 1. It refuses a commit that is not on `main` unless given `--allow-unmerged`.
-2. It reads, on each service at Railway, the variable `PENGUIN_RELEASE_COMMIT`: the commit the
-   service runs. A service whose folders (written in `deploy/settings.toml`) changed between
-   that commit and the new one is deployed; the other is left alone. `--every-service`
-   deploys both.
+2. It reads, on each service at Railway, the variable `PENGUIN_DEPLOYED_COMMIT`: the commit
+   the service runs, written only once Railway reported that commit's deploy succeeded. A
+   service whose folders (written in `deploy/settings.toml`) changed between that commit and
+   the new one (every path git lists, a moved file under both its paths) is deployed; one
+   with no record is deployed; the other is left alone. `--every-service` deploys both.
 3. The slice service first, then the front service. For each: it writes the new commit into
    `PENGUIN_RELEASE_COMMIT` (the image's build reads it for the version), uploads exactly the
    commit's files with `railway up`, and waits for Railway's outcome, asking every ten
-   seconds for at most twenty minutes.
+   seconds for at most twenty minutes. On success it writes the commit into
+   `PENGUIN_DEPLOYED_COMMIT`.
 4. A deploy Railway marks failed stops the command. The previous release goes on serving:
-   a new container whose health check never answers never takes over. The variable is set
-   back to the commit that still runs.
+   a new container whose health check never answers never takes over. A deploy cut short
+   (Ctrl-C, a refusal, Railway's limit on requests) leaves `PENGUIN_DEPLOYED_COMMIT` at what
+   still runs, so the same command run again deploys that service again, slice service
+   first.
 5. Then the deploy check, given the commit each service runs.
 
 Nothing is rolled back by itself.
@@ -178,8 +232,9 @@ Until it is made, the owner or an agent runs the deploy command after each merge
 
 ## Reading the deploy check's report
 
-The deploy check asks the hosted service only what needs no sign-in, and reads the log
-bucket. It prints one line a step, `ok` or `FAIL` with what it saw, then a sentence:
+The deploy check asks the hosted service only what needs no sign-in; it reads no bucket and
+holds no credential. It prints one line a step, `ok` or `FAIL` with what it saw, then a
+sentence:
 
 | Step | What `ok` means |
 |---|---|
@@ -188,7 +243,7 @@ bucket. It prints one line a step, `ok` or `FAIL` with what it saw, then a sente
 | `file` | A wizard file is refused without a sign-in, and the connector's file is served naming the hosted address |
 | `mark` | A changing request without the wizard's mark, from another site, is refused |
 | `signed-out` | A request without a sign-in is answered "not signed in" |
-| `log` | The log bucket holds the front server's start line of its commit (when it was deployed just now) and a line of the slice service of its commit: this shows the front server reaches R2, reaches the slice service, and that the log is gathered |
+| `joints` | The front server's report of its own joints (asked with no sign-in, every moment in it by the front server's own clock) shows: it is of the front service's commit and does the background work; a write to the state bucket answered since it started; a file of the log written since it started, or not yet due (150 seconds after the start); the slice service's version of its commit heard over the private network within five minutes, its log read within the last minute. Asked again every ten seconds for at most 150 seconds; a `FAIL` names each joint still broken, such as "the front server cannot reach R2" or "does not reach the slice service" |
 
 Run it alone at any time with `python3 -m penguin_deploy check`.
 
@@ -226,7 +281,8 @@ Railway also keeps earlier deployments for a time (believed, from its documentat
 hours on this plan) and can redeploy one: the service, **Deployments**, the deployment's menu,
 **Redeploy**. That brings back that deployment's variables and an older version that open
 pages will not reload onto, so it is for when the build itself cannot be made. Afterwards set
-`PENGUIN_RELEASE_COMMIT` on the service to the commit that runs (the service, **Variables**).
+`PENGUIN_DEPLOYED_COMMIT` on the service to the commit that runs (the service,
+**Variables**), or delete it, which makes the next deploy deploy that service.
 
 ## Replacing a secret
 
@@ -242,7 +298,9 @@ one. Every change of a variable at Railway below is made in the front service's
 1. Copy the value of `PENGUIN_COOKIE_KEY` into a new variable `PENGUIN_COOKIE_KEY_PREVIOUS`.
 2. Set `PENGUIN_COOKIE_KEY` to a new value: in a terminal,
    `python3 -c "import secrets; print(secrets.token_hex(32))" | pbcopy` on the Mac, then
-   paste it into Railway. Do not keep it anywhere else.
+   paste it into Railway. Do not keep it anywhere else. The front server refuses to start
+   with a cookie key, current or previous, that is not 64 hexadecimal digits, naming the
+   variable.
 3. Deploy. A cookie made with the previous key is read and written back with the new one.
 4. One week later, delete `PENGUIN_COOKIE_KEY_PREVIOUS` and deploy. Anyone who has not used
    PenguinSlicer in that week signs in again.
@@ -267,19 +325,15 @@ That a shell opened this way holds the service's variables is believed, not yet 
 the command stops naming a missing setting, it did not. A connector switched off for that whole week must be paired again. In an
 emergency, no previous key: every printer is paired again.
 
-### The R2 credentials
+### The R2 credential
 
 1. Make a new credential at Cloudflare, as
-   [the owner's steps](../orchestration/phase-3/owner-steps.md#part-2-make-two-credentials-at-cloudflare-r2)
-   say.
+   [the owner's steps](../orchestration/phase-3/owner-steps.md) say.
 2. Store its two values in the Keychain under the same names, and enter a new shell.
-3. Run `python3 -m penguin_deploy setup` (it copies the read-and-write one into the front
-   service) and deploy the front service.
+3. Run `python3 -m penguin_deploy setup` (it tries the new credential, then copies it into
+   the front service) and deploy the front service.
 4. Check the deploy check passes, then delete the old credential at Cloudflare (R2,
    **Manage** API tokens, the old token's menu, **Delete**).
-
-The read-only credential is used only by the commands and the log reader: store the new one
-and delete the old one.
 
 ### The Onshape app's secret
 
@@ -302,16 +356,34 @@ and the old one deleted. Nothing at Railway or Cloudflare holds them.
 
 ```
 make -C front install
-PENGUIN_LOG_READER_ENDPOINT=https://$POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com \
-PENGUIN_LOG_READER_ACCESS_KEY_ID=$PENGUINSLICER_LOG_R2_ACCESS_KEY_ID \
-PENGUIN_LOG_READER_SECRET_ACCESS_KEY=$PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY \
-PENGUIN_LOG_READER_BUCKET=penguinslicer-log \
 make -C front log ARGS="--since 2h"
 ```
 
-It prints the reports the front server's details describe, in Pacific time
-([the front server's details](../../front/README-details.md#running-hosted)). The credential
-only reads: nothing a reader does can change the log.
+It reads `penguinslicer-log` with R2 keys derived from the agents' Cloudflare token
+(`POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`, with `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` for the
+address): the access key id is the token's id, which Cloudflare's check of the token gives,
+and the secret the SHA-256 of its value. It prints the reports the front server's details
+describe, in Pacific time
+([the front server's details](../../front/README-details.md#running-hosted)). The command only
+reads, but the token it holds could write to and empty the buckets: an agent reading the log
+is trusted with that, by the owner's decision.
+
+## The R2 calibration run
+
+The fake of R2 the suites use (`front/tests/r2_fake.py`) is compared with the real R2 by the
+bucket interface's own tests, run against a bucket of R2's. That run is an agent's, made when
+the fake is being extended or there is evidence it and R2 differ:
+
+```
+make -C front install
+make -C deploy r2-calibration
+```
+
+It makes a throwaway bucket of its own, `penguinslicer-calibration-` and eight random
+hexadecimal digits, with the agents' Cloudflare token, derives R2 keys from the token as
+above, runs the tests (`make -C front test-r2`) with those keys, which stay on that machine
+and never reach Railway, and deletes the bucket, which the tests leave empty. It never names
+the state bucket or the log bucket. A bucket it could not delete is named, to delete by hand.
 
 ## The first real sign-in
 
@@ -346,6 +418,10 @@ where others can help.
 - **The slice container's own checks** run inside it:
   `railway ssh --project 5efcca6a-ec51-449a-8bd2-e5d42569d74f --environment production --service penguinslicer-slice -- /app/slice/container/check-container.sh`
   ([the slice service's checks](../../slice/README-details.md#the-slice-containers-checks)).
+- **The front container's checks** are the image's, run where docker runs
+  (`make -C front image-check`), and, at Railway, the deploy check from outside, whose
+  report of the joints says what only the running container can show; there is no script to
+  run inside the front container.
 - **Change no setting by hand** but to stop harm: the next setup puts it back. Change
   `deploy/settings.toml` by pull request.
 
