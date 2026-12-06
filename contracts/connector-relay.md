@@ -87,6 +87,18 @@ reach, and a `404` that is not the relay's own JSON (a hosting platform's page) 
 of the link, which it tries again; a web page where JSON was due (a captive portal, a proxy,
 a challenge page) is a failure that names what arrived.
 
+**The connector's wait after a failure** (no answer, a `5xx`, a `503`, a link fault) is
+1 s after the first, each wait after it 1.414 times the one before, up to 60 s, each spread
+by up to a tenth either way at random: 1, 1.414, 2, 2.83, 4, 5.66, 8, 11.3, 16, 22.6, 32,
+45.3, then 60 s ([printer delivery's details, "Retrying"](../delivery/README-details.md#retrying)).
+An answer starts the waits again from 1 s; a `429` is waited out for its `Retry-After` and
+grows no wait. The syncs, the acknowledgements and the telemetry requests are tried for as
+long as the connector runs; the fetch of a sliced file and the start gate for up to ten
+minutes without an answer. A wait never brings forward what keeps a rhythm of its own: an
+offer of a pairing code is made at most every six seconds. One request that keeps failing so
+makes at most ten attempts in any minute, inside every count a minute below; telemetry, sent
+every ten seconds while taken, at most eleven, inside its twelve.
+
 ## The routes
 
 ### `POST /printer/connector/pair`

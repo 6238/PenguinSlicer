@@ -521,10 +521,35 @@ therefore reaches it within 5 seconds, and an idle connector costs twelve reques
 A connector counts as online within 2 minutes, and a running delivery job's progress report
 is stale after 40 seconds without the connector, as with the held wait.
 
-Built, whatever the rhythm: when the relay does not answer, the connector waits and tries
-again, the wait doubling from 5 seconds to a cap of 60 and each wait shortened by a
-random amount of up to a quarter, so that connectors that lost the relay together do not
-return in step.
+### Retrying
+
+Built, whatever the rhythm, and the same for every part of PenguinSlicer
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md),
+"Retrying: one policy"): when a request fails, the connector waits and tries again. The
+first wait is one second; each wait after it is the one before times 1.414, so the waits
+double every second failure: 1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16, 23, 32 and 45 seconds, then
+a wait of 60 seconds, the ceiling, for as long as the request keeps failing. Each wait is
+lengthened or shortened at random by up to a tenth, so that connectors that lost the relay
+together do not return in step. A request that succeeds starts the waits again from one
+second.
+
+This holds for everything the connector asks of the front server: its syncs, its
+acknowledgements of a delivery job's end, and its reports about itself, which never stop
+trying while the connector runs, since nobody sits in front of it to try again; and its
+fetch of the sliced file, its upload to the printer and its asks of the start gate, which
+keep their own ends (three failed fetches or uploads, ten minutes without the front
+server). A short wait never brings forward something that runs on its own rhythm: the
+pairing offer stays at one every six seconds, and the sync of a relay that does not hold
+stays at one every five seconds. Asking a healthy thing for news on a timer is not a
+retry and does not change.
+
+One request that keeps failing makes at most ten attempts in any minute, and the
+connector's reports about itself, sent every ten seconds while they are taken, at most
+eleven: inside every limit the relay sets on one connector, of which the lowest is twelve
+requests a minute for those reports.
+
+The connection to the printer is the printer library's own and reconnects by itself, from a
+wait of one second doubling to two minutes, without end.
 
 ## The life of a delivery job
 
@@ -1273,7 +1298,7 @@ printer is a considered guess until the session at the H2S.
 | A pairing code offered every 6 seconds (built), the same for every person: a figure only the tests replace | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
 | About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
 | A comment line on a quiet progress stream every 15 seconds (built) | Keeps a page's connection open through Cloudflare and Railway | Their limits on a request without data | A test |
-| Retry waits from 5 to 60 seconds, each shortened by up to a quarter at random (built) | How hard connectors press a relay that is down, and that they do not return together | A proposal | Tests with a fixed random source |
+| Retry waits from 1 second, each 1.414 times the one before, to 60 seconds, each spread by up to a tenth either way at random (built) | How hard connectors press a relay that is down, how soon they find it back, and that they do not return together | The owner's retrying policy of Sun 2026-12-06 | Tests with a fixed random source: the sequence, at most ten attempts a minute for one failing request, and the relay's own counter refusing none of the reports' requests |
 
 ### A delivery job
 
@@ -1649,13 +1674,15 @@ add a limited number of marked lines to the log (the figures are below). A repor
 token never changes what the relay takes from the paired connector whose id it claims: the
 relay keeps the two apart.
 
-**Limits.** A connector sends at most one request every ten seconds, of at most fifty reports
+**Limits.** A connector sends at most one request every ten seconds while its requests are
+taken (after a request that failed it tries again by the waits of [Retrying](#retrying),
+from one second), each of at most fifty reports
 and 32 kilobytes, the printer's own messages apart (below); a report is at most two kilobytes, a message in it at most 300 characters,
 the longer description of a failure at most 1,000 and an error's trace at most 2,000. When
 an error's report would be over two kilobytes, the connector shortens its trace first, so that
 an error is never lost for its size. The relay lets a paired connector make twelve requests a
 minute, twice what an honest one makes, so that a connector keeping to its pace is never
-refused. A paired connector may have 60 reports a minute kept and 5,000 a day; past the
+refused: one whose requests start failing makes at most eleven in any minute. A paired connector may have 60 reports a minute kept and 5,000 a day; past the
 minute's figure the relay keeps the first sixty and the connector sends the rest later, and
 past the day's the relay keeps nothing more from that connector until the day is out, saying so
 in one line. Requests without a token are taken at most 60 a minute from one address, twice

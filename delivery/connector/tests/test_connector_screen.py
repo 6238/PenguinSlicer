@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_connector import telling as tl
@@ -79,10 +80,10 @@ class TestTheServersSilence(ScreenTestCase):
         self.relay.telemetry_answers = [RelayUnreachable('telemetry: no answer')] * 30
         for _ in range(30):
             self.relay.sync_error = RelayUnreachable('no answer from PenguinSlicer')
-            self.clock.advance(rl.BACKOFF_CAP)
+            self.clock.advance(retrying.CEILING_S)
             loop.tick()
         self.assertEqual(len(self.relay.syncs), 30)
-        self.clock.advance(rl.BACKOFF_CAP)
+        self.clock.advance(retrying.CEILING_S)
         loop.tick()
         self.assertEqual(self.shown(), [
             f'PenguinSlicer has not answered since {tl.time_of_day(WALL_AT_1000 + 60)}.',

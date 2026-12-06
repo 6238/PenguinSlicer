@@ -18,6 +18,7 @@ import unittest
 import pytest
 
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.relay_client import (
@@ -165,34 +166,46 @@ class TestExchange(RunLoopTestCase):
         loop = self.make()
         loop.tick()
         self.assertEqual(loop.last_error_kind, 'challenge')
-        self.assertEqual(loop.backoff_until, self.clock.now + rl.BACKOFF_START)
+        self.assertEqual(loop.backoff_until, self.clock.now + 0.9)  # 1 s, the draw's tenth off
 
     def test_a_network_error_on_the_exchange_backs_off(self):
         self.relay.exchange_error = RelayError('connection refused')
-        loop = self.make()
+        loop = self.make(exchange_interval=0.5)
         loop.tick()
         self.assertEqual(loop.last_error_kind, 'network')
         self.assertEqual(self.lines('network:'),
-                         ['network: connection refused; retrying in 5s'])
-        self.clock.advance(4)
+                         ['network: connection refused; retrying in 1s'])
+        self.clock.advance(0.8)
         loop.tick()                                      # blocked: nothing at all
         self.assertEqual(len(self.relay.exchanges), 1)
         self.clock.advance(30)
         loop.tick()
         self.assertEqual(self.relay.token, 'signed')
         self.assertIsNone(loop.last_error_kind)          # the success cleared it
-        self.assertEqual(loop.backoff, rl.BACKOFF_START)
+        self.assertEqual(loop.backoff, retrying.FIRST_WAIT_S)
 
-    def test_the_first_wait_after_a_failure_given_to_the_loop_replaces_the_five_seconds(self):
-        # `run --retry-seconds`: a setting for the joined suite, 5 s by default, the first
-        # wait after a failed request, doubling to the cap from there.
-        self.assertEqual(rl.BACKOFF_START, 5.0)
-        self.assertEqual(self.make().retry_seconds, 5.0)
+    def test_a_failed_offer_is_offered_again_no_sooner_than_its_six_seconds(self):
+        # The offer is a poll: a failure's shorter wait never brings the next offer forward,
+        # which keeps an unpaired connector inside the relay's ten offers a minute.
         self.relay.exchange_error = RelayError('connection refused')
-        loop = self.make(retry_seconds=0.25, exchange_interval=0.25)
+        loop = self.make()
+        loop.tick()
+        self.clock.advance(5.9)
+        loop.tick()
+        self.assertEqual(len(self.relay.exchanges), 1)
+        self.clock.advance(0.1)
+        loop.tick()
+        self.assertEqual(len(self.relay.exchanges), 2)
+
+    def test_the_first_wait_after_a_failure_given_to_the_loop_replaces_the_one_second(self):
+        # `run --retry-seconds`: a setting for the joined suite, 1 s by default, the first
+        # wait after a failed request, growing to the ceiling from there.
+        self.assertEqual(self.make().retry_seconds, retrying.FIRST_WAIT_S)
+        self.relay.exchange_error = RelayError('connection refused')
+        loop = self.make(retry_seconds=0.25, exchange_interval=0.25, rand=lambda: 0.5)
         loop.tick()
         self.assertEqual(loop.backoff_until, self.clock.now + 0.25)
-        self.assertEqual(loop.backoff, 0.5)
+        self.assertAlmostEqual(loop.backoff, 0.25 * retrying.RATIO)
         self.relay.exchange_error = None
         self.clock.advance(0.25)
         loop.tick()
@@ -235,32 +248,41 @@ class TestSync(RunLoopTestCase):
         self.assertEqual(len(self.relay.syncs), 2)
         self.assertEqual(self.relay.syncs[-1]['state'], pr.RUNNING)
 
-    def test_a_network_error_backs_off_doubling_to_a_cap(self):
-        loop = self.make_paired()
+    def test_a_network_error_backs_off_growing_to_the_ceiling_and_never_ends(self):
+        loop = self.make_paired(rand=lambda: 0.5)                # the draw that spreads nothing
         waits = []
-        for _ in range(6):
+        for _ in range(16):
             self.relay.sync_error = RelayError('connection refused')
             loop.tick()
             waits.append(loop.backoff_until - self.clock.now)   # the wait just applied
-            self.clock.advance(waits[-1])
-        self.assertEqual(waits, [5.0, 10.0, 20.0, 40.0, 60.0, 60.0])
+            # This relay does not hold, so its sync also keeps its own rhythm of 5 s.
+            self.clock.advance(max(waits[-1], rl.SYNC_INTERVAL))
+        self.assertEqual([float(f'{w:.3g}') for w in waits],
+                         [1, 1.41, 2, 2.83, 4, 5.66, 8, 11.3, 16, 22.6, 32, 45.3, 60, 60, 60, 60])
+        self.assertEqual(len(self.relay.syncs), 16)
+
+    def test_each_wait_is_spread_by_the_draw(self):
+        loop = self.make_paired(rand=lambda: 1.0)
+        self.relay.sync_error = RelayError('connection refused')
+        loop.tick()
+        self.assertAlmostEqual(loop.backoff_until - self.clock.now, 1.1)
 
     def test_a_successful_sync_resets_the_backoff(self):
         loop = self.make_paired()
         self.relay.sync_error = RelayError('boom')
         loop.tick()
-        self.assertEqual(loop.backoff_until - self.clock.now, 5.0)
-        self.clock.advance(5)
+        self.assertAlmostEqual(loop.backoff_until - self.clock.now, 0.9)
+        self.clock.advance(rl.SYNC_INTERVAL)
         loop.tick()
-        self.assertEqual(loop.backoff, rl.BACKOFF_START)
+        self.assertEqual(loop.backoff, retrying.FIRST_WAIT_S)
         self.assertIsNone(loop.backoff_until)
 
     def test_a_cloudflare_challenge_is_named_in_the_log(self):
-        loop = self.make_paired()
+        loop = self.make_paired(rand=lambda: 1.0)
         self.relay.sync_error = ChallengeDetected('got HTML from the backend')
         loop.tick()
         self.assertEqual(self.lines('challenge:'),
-                         ['challenge: got HTML from the backend; retrying in 5s'])
+                         ['challenge: got HTML from the backend; retrying in 1s'])
         self.assertEqual(loop.last_error_kind, 'challenge')
 
     def test_a_429_on_sync_waits_out_retry_after_without_growing_the_backoff(self):
@@ -268,7 +290,7 @@ class TestSync(RunLoopTestCase):
         self.relay.sync_error = RateLimited(90.0)
         loop.tick()
         self.assertEqual(loop.backoff_until, self.clock.now + 90.0)
-        self.assertEqual(loop.backoff, rl.BACKOFF_START)
+        self.assertEqual(loop.backoff, retrying.FIRST_WAIT_S)
         self.clock.advance(89)
         loop.tick()
         self.assertEqual(len(self.relay.syncs), 1)       # still inside the window
@@ -577,7 +599,7 @@ class TestJobProgressIsLogged(RunLoopTestCase):
         self.relay.ack_error = RelayError('reset')
         self.deliver(loop)
         self.assertEqual(self.lines('could not acknowledge'), [
-            'could not acknowledge j8f3a2c1: reset; will try again in 5s'])
+            'could not acknowledge j8f3a2c1: reset; will try again in 1s'])
 
 
 class TestConnectorRestartsMidJob(RunLoopTestCase):

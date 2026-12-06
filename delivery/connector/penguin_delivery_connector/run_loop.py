@@ -55,6 +55,7 @@ from penguin_delivery_connector import pairing
 from penguin_delivery_connector import print_sighting
 from penguin_delivery_connector import print_stop as print_stop_module
 from penguin_delivery_connector import printer as printer_module
+from penguin_delivery_connector import retrying
 from penguin_delivery_connector import start_record
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector import telling as telling_module
@@ -84,11 +85,10 @@ SYNC_PRINTING_SECONDS = 10.0
 #: to this long, drawn from `rand`, before its next sync, so that every connector whose held
 #: sync closed at that moment does not reach the new front server at once.
 RESTART_JITTER_SECONDS = 10.0
-BACKOFF_START = 5.0
-BACKOFF_CAP = 60.0
-#: Every wait after a failure is shortened by up to this share, drawn from `rand`, so a
-#: shop full of connectors that lost the relay at the same moment do not return in step.
-JITTER = 0.25
+# Every wait after a failure is retrying's: from its first wait (`retry_seconds`), growing to
+# its ceiling, each spread by its share at a draw from `rand`, so a shop full of connectors
+# that lost the relay at the same moment do not return in step.
+#
 # The settings of "How a start is decided" (the section of that name in README-details.md). Every one
 # is a guess until the real H2S is timed.
 #
@@ -362,7 +362,8 @@ class RunLoop:
                  sync_printing_seconds=SYNC_PRINTING_SECONDS,
                  restart_jitter_seconds=RESTART_JITTER_SECONDS,
                  tick_seconds=TICK_SECONDS, sync_taking_seconds=SYNC_TAKING_SECONDS,
-                 start_poll_seconds=START_POLL_SECONDS, retry_seconds=BACKOFF_START,
+                 start_poll_seconds=START_POLL_SECONDS,
+                 retry_seconds=retrying.FIRST_WAIT_S,
                  commands=commands_module.DEFAULT, telling=None):
         """`telling`: the one object that says everything (telling.py): the screen's lines
         and the notes of the log file and telemetry. None, which only a test may choose,
@@ -406,8 +407,8 @@ class RunLoop:
         #: The loop's sleep between two looks at the printer, and the longest piece of a
         #: job's wait (TICK_SECONDS); the sync's rhythm while the connector takes a delivery
         #: job (SYNC_TAKING_SECONDS); and the look at the printer after the start command
-        #: (START_POLL_SECONDS); and the first wait after a failed request, doubling from
-        #: there to BACKOFF_CAP (BACKOFF_START); unless `run --tick-seconds`,
+        #: (START_POLL_SECONDS); and the first wait after a failed request, growing from
+        #: there to retrying's ceiling (retrying.FIRST_WAIT_S); unless `run --tick-seconds`,
         #: `run --sync-taking-seconds`, `run --start-poll-seconds` and `run --retry-seconds` give
         #: others (settings for the joined suite).
         self.tick_seconds = float(tick_seconds)
@@ -568,18 +569,19 @@ class RunLoop:
         return self.backoff_until is not None and self.clock() < self.backoff_until
 
     def _jittered(self, seconds):
-        return seconds * (1.0 - JITTER * max(0.0, min(1.0, self.rand())))
+        return retrying.spread(seconds, self.rand())
 
     def _fail(self, kind, message, *, error=None):
-        """Log, name the failure, and back off, doubling to a cap, with jitter. `error`, a
-        failed request to the relay, counts toward the relay being out of reach."""
+        """Log, name the failure, and back off, growing to retrying's ceiling, spread at a
+        draw. `error`, a failed request to the relay, counts toward the relay being out of
+        reach."""
         self.last_error_kind = kind
         wait = self._jittered(self.backoff)
         self._tell('relay_failed', f"{kind}: {message}; retrying in {wait:.0f}s",
                    failure=kind, wait_s=round(wait, 1),
                    reason=telemetry_module.relay_reason(error) if error is not None else None)
         self.backoff_until = self.clock() + wait
-        self.backoff = min(self.backoff * 2, BACKOFF_CAP)
+        self.backoff = retrying.next_wait(self.backoff)
         if error is not None and self.relay_watch is not None:
             self.relay_watch.failed(error)
 
@@ -1271,7 +1273,7 @@ class RunLoop:
             self._on_unpaired()
             return
         except RelayError as e:
-            wait = min((wait or self.retry_seconds / 2) * 2, BACKOFF_CAP)
+            wait = retrying.next_wait(wait) if wait else self.retry_seconds
             jittered = self._jittered(wait)
             with self._lock:
                 self.pending_acks[job_id] = {'ok': ok, 'reason': reason, 'code': code,
@@ -1779,7 +1781,7 @@ class RunLoop:
                        delivery=job_id, wait_s=round(pause, 1), answered=True)
         if self._wait(job_id, pause):
             self._end_cancelled(job_id)
-        return min(wait * 2, BACKOFF_CAP)
+        return retrying.next_wait(wait)
 
     @staticmethod
     def _size_of(path):
@@ -1834,7 +1836,7 @@ class RunLoop:
                 self._await_free_printer(job_id, remote_name)
                 self._stage(job_id, 'uploading', bytes_sent=0,
                             bytes_total=os.path.getsize(dest))
-                wait = min(wait * 2, BACKOFF_CAP)
+                wait = retrying.next_wait(wait)
 
     def _gate(self, job_id, remote_name):
         """Ask the relay's start gate until it answers. A file is started only on its yes:
@@ -1877,7 +1879,7 @@ class RunLoop:
                            f"starting the print ({self._one_line(e)}); asking again in "
                            f"{pause:.0f}s", delivery=job_id, wait_s=round(pause, 1))
                 self._wait(job_id, pause)
-                wait = min(wait * 2, BACKOFF_CAP)
+                wait = retrying.next_wait(wait)
                 continue
             self._note('gate_answered', delivery=job_id, outcome=outcome,
                        took_ms=int((self.clock() - asked) * 1000))

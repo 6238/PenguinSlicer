@@ -48,7 +48,8 @@ from penguin_delivery_connector.printer import PrinterLink, discover
 from penguin_delivery_connector.printer_messages import PrinterMessages
 from penguin_delivery_connector.relay_client import (ChallengeDetected, RelayClient, RelayError,
                                                   TokenRejected, Unpaired)
-from penguin_delivery_connector.run_loop import (BACKOFF_START, EXCHANGE_INTERVAL, IDLE_LOG_EVERY,
+from penguin_delivery_connector.retrying import FIRST_WAIT_S
+from penguin_delivery_connector.run_loop import (EXCHANGE_INTERVAL, IDLE_LOG_EVERY,
                                               RESTART_JITTER_SECONDS, START_POLL_SECONDS,
                                               SYNC_PRINTING_SECONDS, SYNC_TAKING_SECONDS,
                                               TICK_SECONDS, HeldThread, RunLoop)
@@ -839,8 +840,8 @@ def build_parser(prog=None):
             ('--sync-taking-seconds', _seconds_above_zero, SYNC_TAKING_SECONDS),
             # how often the print is looked for on the printer after starting it
             ('--start-poll-seconds', _seconds_above_zero, START_POLL_SECONDS),
-            # the first wait after a request that failed, doubled at each failure after it
-            ('--retry-seconds', _seconds_above_zero, BACKOFF_START)):
+            # the first wait after a request that failed, growing at each failure after it
+            ('--retry-seconds', _seconds_above_zero, FIRST_WAIT_S)):
         run.add_argument(option, type=kind, default=default, metavar='SECONDS',
                          help=argparse.SUPPRESS)
 
