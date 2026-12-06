@@ -58,11 +58,14 @@ These terms belong to this design; every other term is the plan's or the archite
 | **the slice service at Railway** | The Railway service `penguinslicer-slice`, which runs the slice container. (The plan's "slice service" stays the component.) |
 | **hosted address** | The public address of an environment's front service: `https://penguinslicer.popcornpenguins.com` in production, `https://penguinslicer-staging.popcornpenguins.com` in staging. |
 | **release** | One commit of `main`, built into the images of the services its changes touch. |
-| **deploy** | Putting a release's image into one service of one environment. |
+| **deploy** | Putting a release's image into one service of one environment. The word is used for nothing else: bringing a whole release to an environment is "running the deploy command". |
 | **draining time** | The time Railway gives a container between telling it to stop and killing it. |
 | **health check** | The request Railway makes of a new container, waiting for an answer of success before it sends the container any traffic. |
-| **deploy check** | The script that checks a hosted environment after a deploy (the front server's `test-hosted`). |
-| **the deploy command** | The one command, kept in the repository, that deploys a release to an environment and runs the deploy check. |
+| **deploy check** | The script that checks a hosted environment after the deploy command has deployed to it (the architecture's "short scripted check" after each deploy; the front server's `test-hosted`). |
+| **the setup command** | The command, kept in the repository, that creates and corrects an environment's services, settings, buckets and DNS records. |
+| **the deploy command** | The command, kept in the repository, that deploys a release to the services of an environment that need it and runs the deploy check. |
+| **the development copy** | The front server and slice service an owner or agent runs on one machine, reached at `http://localhost:6238`. |
+| **the newest front server** | Of the front server processes alive in one environment, the one that started last. |
 
 ## Where it runs
 
@@ -135,6 +138,11 @@ Railway's order, seen in ten deploys and the same however the deploy was started
 3. Within three seconds the old container is told to stop. It keeps its network and its
    open connections until it is killed, at the end of the draining time.
 
+The same was seen for a public service with a health check, watched from outside through
+Railway's own domain and through Cloudflare: no request failed, requests in progress
+finished on the old container, and an open progress stream ran on until the old container
+was killed and then ended cleanly.
+
 A new container that exits at start, or whose health check does not answer with success,
 never takes over: the old one goes on serving and the deploy is marked failed. Without a
 health check a container that exits at start does take over, and the service is down until
@@ -153,20 +161,43 @@ to stop, the front server finishes the uploads and downloads in progress, closes
 progress streams and answers its held syncs, as the architecture says, so pages and
 connectors reconnect and reach the new container.
 
-For the length of the draining time two front servers are alive. Requests reach only the
-new one, but the old one is still working. So the old front server, from the moment it is
-asked to stop, starts no new following of a slice job, gathers no more of the slice
-service's lines, runs no sweep, and writes to the buckets only to finish what a request
-already in progress needs. Whatever both might write is written so that doing it twice is
-harmless: a sliced file stored twice is the same bytes under the same name, the log's
-position is written only if it has not changed, and a delivery job's permission to start is
-given once by the bucket's own check. A test holds each of these with two front servers on
-one set of buckets.
+The draining time is 45 seconds: the front server's bound on stopping, 30 seconds, plus 15.
+
+**Two front servers are alive at once,** from the moment the new one starts until the old
+one is killed, and Railway tells the old one to stop only after the new one is serving. The
+front server's background work (following slice jobs to their stored sliced files,
+collecting at start, gathering the slice service's lines, the sweep of expired sliced files)
+and the relay inside it were built for one process. So:
+
+- **Only the newest front server does background work.** A front server writes a record of
+  its start to the state bucket when it starts, and before each piece of background work it
+  reads which front server is the newest. One that finds a newer one stops its background
+  work at once, without waiting to be told to stop, and goes on answering the requests it
+  still receives. So the two overlap in background work for at most one round of it, a few
+  seconds.
+- **What both may still write in those seconds is harmless twice.** A sliced file stored
+  twice is the same bytes under the same name. A record that a sliced file is stored is never
+  replaced by a record that it was lost. The slice service's lines are written to the log
+  bucket by whichever front server moves the log's position, which is written only if it has
+  not changed; the one that is refused throws its lines away. A delivery job's permission to
+  start is given once, by the bucket's own check.
+- **The relay reads the bucket for what it does not know.** A send or a pairing made through
+  the old front server in the seconds after the new one started is in the state bucket and
+  not in the new relay's memory; the relay looks in the bucket before it answers that it does
+  not know a delivery job, a connector or a pairing.
+- **A slice job submitted through the old front server** after the new one collected is
+  followed by the new one as soon as its page asks about it, which the page does when its
+  progress stream closes at the old one's stop.
+
+A fast test holds each of these with two front servers on one set of buckets.
 
 ### The slice service at Railway
 
-The health check is a cheap route of the slice service's HTTP interface. The draining time
-is 30 seconds (Railway took about 45 in practice).
+The health check is a route of the slice service's HTTP interface that answers at once and
+does nothing else, added to [its contract](../../contracts/slice-http-interface.md) in this
+phase. The draining time is 30 seconds (Railway took about 45 in practice): nothing can
+count on reaching the old process once the name has moved, so there is nothing for a longer
+time to protect, and a short one frees the old container's memory sooner.
 
 A deploy of the slice service at Railway moves the name to a new, empty slice service
 process. The architecture's table
@@ -181,11 +212,19 @@ container after the name has moved. So when the slice service answers that it is
 or a connection to it fails, the front server closes its connections to the slice service
 and makes the request again once on a new connection, which reaches the new container. Only
 if that one also answers "stopping" is the answer passed to the page, which then waits and
-submits again as the wizard's guide says.
+submits again as the wizard's guide says. This holds for the requests that can be made
+twice without harm: submitting a plate (a repeated submission is answered with the first
+attempt's slice job), asking about a slice job, the listings and the gathering of lines. A
+part being uploaded cannot be sent twice by the front server, which does not keep it; its
+failure is answered to the page, which uploads again by itself. A progress stream open on
+the old container ends when that container is killed, and the page, asking about its slice
+job, is told the slice job is unknown and submits again. The front server's gathering of
+lines follows one slice service process at a time: it knows each process by the mark the
+process gives its lines, and starts from the first line of a process it has not met.
 
-The old process's last lines (that it is stopping, that it stopped) are gathered only if the
-front server still holds a connection to it; otherwise they stay in Railway's own log view,
-which keeps seven days. The architecture allows for this.
+The old process's last lines (that it is stopping, that it stopped) stay in Railway's own log
+view, which keeps seven days, and are not in the log bucket. The architecture allows for
+this case.
 
 ## Cloudflare
 
@@ -206,8 +245,20 @@ which keeps seven days. The architecture allows for this.
   Railway directly, with a valid certificate, and passes on whatever Cloudflare headers the
   caller invents. So the front server trusts no Cloudflare header, and no protection is
   placed in Cloudflare alone. The client's address, used to count pairing-code offers from
-  one address, is the one Railway reports in its own header, which Railway sets itself on
-  both paths and which held the true address in the trials.
+  one address, is the one Railway reports in its own header, which Railway's edge sets itself
+  on both paths and which held the true address in the trials. A setting tells the front
+  server it is behind Railway's edge; the settings file sets it in both environments, and the
+  setup command refuses an environment without it, since without it every stranger would
+  count as one address. One caller can still invent that header: a service inside the same
+  environment's private network, which reaches the front server without passing the edge.
+  That is the slice container alone, which could at worst use up the pairing-code offers of
+  an address, and is accepted.
+- **The sign-in cookie cannot be set by another site of the zone.** The hosted address
+  shares `popcornpenguins.com` with the Railway project's other sites, and a site can set a
+  cookie for the whole zone. When hosted, the cookie's name carries the prefix (`__Host-`)
+  that makes a browser accept it only from the hosted address itself. Staging's and
+  production's cookies are separate: each is sent only to its own address and is encrypted
+  with its own key.
 
 ## The buckets
 
@@ -229,8 +280,19 @@ writes objects in that environment's two buckets and nothing else. A second cred
 each environment only reads its log bucket; it is kept with the owner's secrets and is what
 the command that reads the log bucket and the deploy check use. All four are made by the
 owner at Cloudflare ([What the owner does](#what-the-owner-does)): the agents' Cloudflare
-token can create buckets and DNS records and cannot make credentials, on purpose, since a
-token that makes tokens can give itself anything.
+token cannot make credentials, on purpose, since a token that makes tokens can give itself
+anything.
+
+**Who else can write.** The architecture says only the front server's credential and the
+owner can write to the buckets. Two more can, by the owner's grant of Sat 2026-12-05, and the
+architecture is corrected to say so: the agents' Cloudflare token, which can create, change
+and empty any R2 bucket of the account and edit the zone's DNS records, and so could plant a
+record of a delivery job; and every member of the Railway project, who can read the front
+service's variables. The agents' Railway token is the owner's own and reaches everything the
+owner reaches at Railway, the Railway project's other services included. Narrowing the
+agents' Cloudflare token to DNS alone once both environments are set up is a step the owner
+can take at any time; the setup command then needs the wider token only when a bucket or its
+rule changes.
 
 ## Onshape
 
@@ -238,7 +300,9 @@ One Onshape app, "PenguinSlicer", owned by the owner's Onshape account, serves b
 environments and development. It asks to read the user's profile and documents and never to
 write. Its redirect addresses are the two hosted addresses and the development copy's, each
 followed by the callback's path. Both environments' front servers hold its client id and
-secret.
+secret. One app for all three follows from the owner registering one app: its cost is that
+staging's and the development copy's sign-ins are counted against the same yearly allowance
+as production's (two calls a sign-in), and that staging holds the secret production uses.
 
 The front server sends its sign-in requests to the Onshape addresses PenguinCAM's working
 code uses, and a setting switches it to the addresses Onshape's documentation names.
@@ -284,31 +348,53 @@ as its argument and refusing any other project, environment or service name than
 PenguinSlicer's own:
 
 - **Set up** creates what does not exist and corrects what differs: the two services, their
-  settings and non-secret variables, the two keys the script makes itself when they are
-  absent, the buckets with their rules, the custom domain and its two DNS records. It can be
+  settings and non-secret variables, the buckets with their rules, the custom domain and its
+  two DNS records. It makes the cookie key and the relay's secret key only when it creates
+  the front service; if either is absent from a front service that already exists it stops
+  and says so, since a new key signs every user out or unpairs every printer. It checks that
+  the slice service at Railway has no public domain, and fails if it has one. It can be
   run again at any time and changes nothing that is already right. It reads the secrets the
   owner made from the environment and stops, naming the missing variable, when one is absent.
 - **Deploy** puts one commit of `main` into the services whose folders changed since the
-  release that is running, the slice service first when both changed, waits for Railway to
-  report each deploy's outcome, and runs the deploy check. A deploy that Railway marks failed,
+  commit each is running, the slice service first when both changed, waits for Railway to
+  report each deploy's outcome, and runs the deploy check. Which commit a service runs is
+  recorded on the service at Railway by the deploy command, as a variable the build also
+  reads, so the version never depends on how the files reached Railway. Which folders belong
+  to which image is written once, in the settings file; a test holds each Dockerfile to it. A deploy that Railway marks failed,
   or a deploy check that fails, ends the command with a failure and a report in plain words;
   nothing is rolled back by itself.
 - **Check** runs the deploy check alone.
 
-**The deploy check** asks only what needs no sign-in, and reads the log bucket: the health
-route answers with the release's version; the connector's file is served; a changing request
-without the wizard's mark is refused; a request without a sign-in is answered "not signed
-in"; and the log bucket holds a start line of this release from the front server and from
-the slice service, written after the deploy began. The last shows three joints at once: the
-front server reaches R2, it reaches the slice service over the private network, and the log
-is being gathered.
+**The deploy check** asks only what needs no sign-in, and reads the log bucket. It is given
+the commit each service should be running, which need not be the same commit, since a
+release that changes one service leaves the other as it was. It checks that: the health
+route answers with the front service's commit in its version; the connector's file is
+served; a changing request without the wizard's mark is refused; a request without a
+sign-in is answered "not signed in"; the log bucket holds a start line of the front server
+at its commit; and the log bucket holds a line of the slice service at its commit (its
+start line when it was deployed just now, otherwise its latest once-a-minute line, each of
+which carries the slice service's version) written in the last few minutes by the bucket's
+own clock. The last shows three joints at once: the front server reaches R2, it reaches the
+slice service over the private network, and the log is being gathered.
 
-**A release goes to staging first.** The deploy command for production refuses a commit
-that has not passed the deploy check in staging.
+**A release goes to staging first.** When the deploy check passes in staging, the deploy
+command records the commit on staging's front service at Railway. The deploy command for
+production reads that record and refuses any other commit. Anyone who can deploy can also
+write that record; it guards against a slip, not against a person.
 
-**Putting the previous release back** is done by hand, at Railway, with its control for
-redeploying an earlier deployment, which Railway keeps for 72 hours on this plan; after
-that, by deploying the earlier commit. The procedure is written in the repository.
+**Putting the previous release back** is done by hand: the deploy command is run with the
+earlier commit, in staging and then in production. That builds the earlier code again with
+a new build moment, so its version is newer than the faulty one's and every open page
+reloads onto it; the variables at Railway stay as they are. Railway also has a control that
+redeploys an earlier deployment (*believed*, from its documentation: kept 72 hours on this
+plan); it brings back that deployment's variables and an older version that open pages will
+not reload onto, so it is for the case where the build itself cannot be made. The procedure
+is written in the repository.
+
+**The three commands are a project of their own,** `deploy/`, with a fast suite like every
+component's: what decides (which services changed, what is refused, what differs from the
+settings file) is tested against stand-ins for Railway's and Cloudflare's interfaces, each
+behaviour of a stand-in marked as seen in the trials or believed.
 
 ### The owner's choice: what starts a deploy
 
@@ -327,7 +413,10 @@ runs the suites, then the deploy command for staging, then for production.
 
 - What it needs: a Railway token for each environment and the log bucket's read-only
   credentials, stored as secrets of the repository at GitHub; and the suites running at
-  GitHub, which they never have (the real-Orca suite needs Orca installed there).
+  GitHub, which they never have (the real-Orca suite needs Orca installed there). A Railway
+  token for an environment reaches every service of the Railway project in that environment,
+  the website and PenguinCAM included, so whoever can change the repository's workflows could
+  deploy to those too.
 - What a user sees: a release reaches production some minutes after its merge, only after
   it passed in staging. A failure stops before production and GitHub sends its usual mail
   to whoever merged.
@@ -365,6 +454,9 @@ container uses, not for its limit. By Railway's published rates two idle front s
 two idle slice services cost a few dollars a month together, and a slice costs a fraction of
 a cent. The first month's bill settles it, as the architecture says.
 
+Staging doubles the idle cost: it is two more containers that are always on. That is the
+price of trying each release, and each change to the hosting, on real Railway first.
+
 No spending limit is set. Railway's hard limit takes every service of a workspace offline
 when it is reached, which here would take down the Popcorn Penguins' website and PenguinCAM
 with PenguinSlicer. What bounds PenguinSlicer's cost is its own limits: one Orca at a time,
@@ -388,6 +480,14 @@ After the first two, the setup script and the deploy command bring staging up, a
 real sign-in in staging is the calibration run of the stand-in for Onshape, which the owner
 makes in a browser.
 
+## What the trials leave behind
+
+The trials' own things are removed when phase 3 is declared done, by the agent that made
+them: the project `penguinslicer-trial` in the owner's own Railway workspace, the DNS
+records of `penguinslicer-trial.popcornpenguins.com` (removed already), and the bucket
+`penguinslicer-trial-1206` once the time R2 takes to delete under a rule has been read from
+it.
+
 ## What is not known
 
 - **Orca near the memory ceiling.** No plate that peaks between 2,600 and 6,000 MB has been
@@ -405,6 +505,17 @@ makes in a browser.
   it today.
 - **The front server's memory** with fifty held syncs and forty progress streams, and
   **the cost** of a month.
+- **Railway's limit on requests to its own interface.** The trials' polling of deployment
+  states locked the agents' token out of Railway's interface for about forty minutes
+  (Railway documents 1,000 requests an hour on this plan). The deploy command asks for a
+  deploy's state no more often than every few seconds and stops with a plain message when
+  it is refused for asking too often.
+- **The front server's image and its R2 code** have never run against the real things: the
+  image is built at Railway for the first time when staging is set up, and the R2 form of the
+  buckets has passed only its stand-in until its calibration run.
+- **Believed from documentation, not seen:** that environments' private networks are
+  separate, that a credential can be limited to two buckets, and that Cloudflare stores no
+  answer marked as not to be stored.
 - **When R2 really deletes** under a rule: the documentation says within a day of a file
   falling due. A rule of an hour was accepted; when it acted has not been looked at.
 
@@ -422,6 +533,9 @@ What must change in the living documents when this design is built; the build ch
 | The architecture, "Secrets" | Six secrets | The same kinds, one set for each environment but the Onshape app's, which both share |
 | The architecture and the plan | One hosted environment | Two: staging and production |
 | The plan, phase 3, "First, what Railway does at a deploy" and "the measurements" | To be done | Done, with what is still unmeasured listed above |
+| The plan, phase 3 | Tests on the hosted service show that a deploy of both containers loses no log line | The slice service's last lines at a deploy stay in Railway's log view; the test is of what is true: every line the new processes write is in the log bucket |
+| The slice service's HTTP interface, "Gathered before it exits" | The stopping process waits until its lines are gathered | It does not wait to be gathered when hosted; the contract says what it does at a stop with nothing reaching it |
+| The architecture, "Security", who can write to the buckets | The front server's credential and the owner | Also the agents' Cloudflare token and, through the front service's variables, the members of the Railway project |
 | The front server's and the slice service's guides and details | The stop of the slice service waits up to 10 seconds for its lines, inside "the time Railway allows" | The draining time is a setting of each service at Railway: 30 seconds for the slice service, the front server's bound plus 15 for the front service |
 
 ## New entities and identifiers
@@ -448,4 +562,45 @@ What must change in the living documents when this design is built; the build ch
 
 ## Adversarial review (folded in)
 
-To be filled by the review of this spec.
+One reviewer read this spec against the code, the trial records and the build records on
+Sat 2026-12-05 and reported 22 findings, none blocking the design
+([its report](../orchestration/phase-3/spec-review.md)). Each is folded into the text above:
+
+- **Two front servers at once (M3, M4, S12, S13).** The first text said the old front server
+  stops background work when told to stop. It is told up to three seconds after the new one
+  serves, and as built its gatherer and sweeper stop last. The design now has only the newest
+  front server doing background work, names what must be harmless twice (a stored record
+  never replaced by a lost one, the log's position, the permission to start), and has the
+  relay read the bucket for what it does not know.
+- **The deploy check with one service deployed (M2).** Each service's commit is recorded at
+  Railway and given to the build; the check is given both commits; the slice service's lines
+  carry its version.
+- **The slice service's health route (M5)** did not exist; it is added to the contract.
+- **"The deploy check fails if the slice service has a public domain" (M6)** could not be
+  done by a check with no Railway token; the setup command checks it.
+- **Who can write to the buckets (M7)** is stated as it is.
+- **The three commands' tests (M8)** have a home, `deploy/`.
+- **What was seen (M1, S9).** The deploy order at the public edge was then seen in a trial of
+  a public service, and is stated as seen; the image, the R2 code and three beliefs from
+  documentation are listed under "What is not known".
+- **The retry on a new connection (S1)** now says which requests it covers and what happens
+  to uploads, open progress streams and the gathering.
+- **The draining times (S2)** have figures and a reason.
+- **The client's address (S3)** names the one caller that can still invent it, and the
+  setting that must be on.
+- **The cookie (S4)** takes the prefix that keeps other sites of the zone from setting it.
+- **One Onshape app, and members reading secrets (S5),** are stated with their costs as what
+  follows from the owner's decisions.
+- **Keys (S6)** are made only when the front service is created.
+- **Putting a release back (S7)** is by the deploy command; Railway's control is believed
+  and has costs.
+- **Option A (S8)** says what a token at GitHub reaches; where "passed staging" lives is
+  stated; staging's cost is named.
+- **What the trials leave behind (S10)** and two more differences are listed.
+- **Folders to images (S11)** are written once.
+- **Terms (N1):** "deploy" has one meaning, and the setup command, the development copy and
+  the newest front server are defined.
+
+**Lenses.** New entities and identifiers: the section above. Security invariants: the
+section above, with the cookie's prefix and the buckets' writers added by the review. Steps
+for a person: [What the owner does](#what-the-owner-does); none is added by the review.
