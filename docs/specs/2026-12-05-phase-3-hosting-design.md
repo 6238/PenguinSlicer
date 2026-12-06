@@ -138,6 +138,11 @@ Railway's order, seen in ten deploys and the same however the deploy was started
 3. Within three seconds the old container is told to stop. It keeps its network and its
    open connections until it is killed, at the end of the draining time.
 
+The same was seen for a public service with a health check, watched from outside through
+Railway's own domain and through Cloudflare: no request failed, requests in progress
+finished on the old container, and an open progress stream ran on until the old container
+was killed and then ended cleanly.
+
 A new container that exits at start, or whose health check does not answer with success,
 never takes over: the old one goes on serving and the deploy is marked failed. Without a
 health check a container that exits at start does take over, and the service is down until
@@ -479,7 +484,7 @@ makes in a browser.
 
 The trials' own things are removed when phase 3 is declared done, by the agent that made
 them: the project `penguinslicer-trial` in the owner's own Railway workspace, the DNS
-records of `penguinslicer-trial.popcornpenguins.com`, and the bucket
+records of `penguinslicer-trial.popcornpenguins.com` (removed already), and the bucket
 `penguinslicer-trial-1206` once the time R2 takes to delete under a rule has been read from
 it.
 
@@ -500,11 +505,11 @@ it.
   it today.
 - **The front server's memory** with fifty held syncs and forty progress streams, and
   **the cost** of a month.
-- **Railway's public edge at a deploy.** The order of a deploy was seen on a private service
-  watched by its private name, in the owner's trial workspace. That requests from outside
-  move to the new container the same way, with none failing, is *believed* until the trial
-  of a public service reports (it was running when this was written), and is seen for real
-  at the first deploys of staging's front service.
+- **Railway's limit on requests to its own interface.** The trials' polling of deployment
+  states locked the agents' token out of Railway's interface for about forty minutes
+  (Railway documents 1,000 requests an hour on this plan). The deploy command asks for a
+  deploy's state no more often than every few seconds and stops with a plain message when
+  it is refused for asking too often.
 - **The front server's image and its R2 code** have never run against the real things: the
   image is built at Railway for the first time when staging is set up, and the R2 form of the
   buckets has passed only its stand-in until its calibration run.
@@ -575,8 +580,9 @@ Sat 2026-12-05 and reported 22 findings, none blocking the design
   done by a check with no Railway token; the setup command checks it.
 - **Who can write to the buckets (M7)** is stated as it is.
 - **The three commands' tests (M8)** have a home, `deploy/`.
-- **What was seen (M1, S9).** The deploy order at the public edge, the image, the R2 code and
-  three beliefs from documentation are listed under "What is not known".
+- **What was seen (M1, S9).** The deploy order at the public edge was then seen in a trial of
+  a public service, and is stated as seen; the image, the R2 code and three beliefs from
+  documentation are listed under "What is not known".
 - **The retry on a new connection (S1)** now says which requests it covers and what happens
   to uploads, open progress streams and the gathering.
 - **The draining times (S2)** have figures and a reason.
