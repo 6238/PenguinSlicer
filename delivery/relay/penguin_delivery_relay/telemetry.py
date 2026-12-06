@@ -210,6 +210,19 @@ def own_field_kind(name, value):
 _LENGTHS = {TEXT: MAX_TEXT_CHARS, DETAIL: MAX_DETAIL_CHARS, TRACE: MAX_TRACE_CHARS}
 
 
+#: A code id's form: twelve lowercase hexadecimal digits.
+CODE_ID_RE = re.compile(r'[0-9a-f]{12}')
+
+
+def _code_id_in_place(name, fields, value):
+    """Whether a report's own `code_of` (`connector_started`'s) may stand on its line: only
+    when the User-Agent named none (a connector of before code ids, which sends one there),
+    and only of the code id's exact form. Every other field the relay puts on the line, the
+    connector, its group, `verified` and the head, no report replaces."""
+    return (name == 'code_of' and fields.get('code_of') is None
+            and isinstance(value, str) and CODE_ID_RE.fullmatch(value) is not None)
+
+
 def ascii_text(value, limit):
     """A platform field as its line carries it: a string of at most `limit`
     characters, each outside printable ASCII written `?`; 'unknown' for anything else."""
@@ -686,6 +699,8 @@ class Intake:
         for name, kind in kinds.items():
             if name not in sent:
                 continue
+            if name in fields and not _code_id_in_place(name, fields, sent[name]):
+                continue        # never replaces what the relay puts on the line itself
             kept, value = field_value(kind, sent[name])
             if kept:
                 own[name] = value

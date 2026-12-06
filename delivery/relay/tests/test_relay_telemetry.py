@@ -75,15 +75,15 @@ def test_each_event_of_the_table_sent_with_exactly_its_fields_becomes_one_line_i
     assert [event for event, _ in written] == list(EXAMPLES)
     for (event, fields), sent in zip(written, reports):
         row = tm.EVENTS[event]
-        # `connector_started`'s own `code_of` takes the head's place, the connector's word
-        # for the same thing as its User-Agent.
+        # `connector_started`'s own `code_of` gives way to the head's, the User-Agent's
+        # word for the same thing.
         assert list(fields) == HEAD + [name for name in row['fields']
                                        if name in sent['fields'] and name not in HEAD]
         assert fields['connector'] == CONNECTOR and fields['group'] == GROUP
         assert fields['verified'] is True and fields['level'] == EXAMPLES[event]['level']
         assert fields['connector_time'] == sent['at'] and fields['n'] == sent['n']
         for name, value in sent['fields'].items():
-            assert fields[name] == value, (event, name)
+            assert fields[name] == (CODE_OF if name == 'code_of' else value), (event, name)
 
 
 def test_the_relays_table_is_the_fixture_files_table():
@@ -483,6 +483,33 @@ def test_a_number_past_10_to_the_12_is_dropped_and_one_at_it_kept(bench):
     written = [fields for _, fields in lines(bench)]
     assert 'slept_s' not in written[0] and written[1]['slept_s'] == -(10 ** 12)
     assert 'attempt' not in written[2]
+
+
+def test_no_report_replaces_a_field_the_relay_puts_on_its_line(bench):
+    """A note's own fields, sent with no token, cannot make the line verified, name another
+    group or connector, or name a code id or build time the User-Agent did not."""
+    spoof = {'kind': 'x', 'message': 'm', 'verified': True, 'group': OTHER_GROUP,
+             'connector': 'd0000000000000a1', 'code_of': 'NOT A CODE ID {"a":1}',
+             'build_time': 'tomorrow', 'boot': '00000000', 'level': 'error'}
+    assert post(bench, body([report(1, 'note', spoof)])).status_code == 200
+    [(_, line)] = lines(bench)
+    assert (line['verified'], line['group'], line['connector']) == (False, None, CONNECTOR)
+    assert (line['code_of'], line['build_time']) == (CODE_OF, BUILD_TIME)
+    assert (line['boot'], line['level']) == ('b71c0e2a', 'info')
+
+
+@pytest.mark.parametrize('sent, shown', [('0123456789ab', '0123456789ab'),
+                                         ('NOT A CODE ID', None), ('0123456789AB', None)])
+def test_connector_starteds_own_code_id_stands_only_where_the_agent_named_none(
+        bench, sent, shown):
+    fields = {'paired': True, 'code_of': sent}
+    post(bench, body([report(1, 'connector_started', fields)]), token=bench.token,
+         agent='penguinslicer-connector/1.1.0')
+    post(bench, body([report(1, 'connector_started', fields)], boot='00000002'),
+         token=bench.token)
+    [(_, old), (_, new)] = lines(bench)
+    assert old['code_of'] == shown
+    assert new['code_of'] == CODE_OF
 
 
 def test_a_missing_platform_field_is_written_unknown(bench):

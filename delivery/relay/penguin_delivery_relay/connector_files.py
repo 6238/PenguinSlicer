@@ -121,7 +121,9 @@ def build_time_of(folder, *, run=subprocess.run):
 
     if (git('rev-parse', '--is-shallow-repository') or '').strip() != 'false':
         return None                 # no repository, no git, or a history cut short
-    changed = git('status', '--porcelain', '--untracked-files=all', '--', PACKED_PATHSPEC)
+    # Ignored files too: a `.py` an ignore rule hides is packed all the same.
+    changed = git('status', '--porcelain', '--untracked-files=all', '--ignored', '--',
+                  PACKED_PATHSPEC)
     if changed is None or changed.strip():
         return None                 # the files differ from the last commit
     stamp = (git('log', '-1', '--format=%ct', '--', PACKED_PATHSPEC) or '').strip()

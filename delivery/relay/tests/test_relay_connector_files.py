@@ -12,6 +12,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import time
 import tomllib
 import zipfile
 
@@ -109,10 +110,12 @@ def test_the_wheel_holds_every_module_and_no_test_and_no_cache(folder):
 
 # -- the build time ---------------------------------------------------------------------------
 
-def git(folder, *args, when='2026-12-05T22:03:11Z'):
-    """Run git in `folder`, a commit made at `when`, with no setting of this machine's."""
+def git(folder, *args, when='2026-12-05T22:03:11Z', authored='2026-11-01T08:00:00Z'):
+    """Run git in `folder`, a commit made at `when` of a change authored at `authored`
+    (as a rebased or merged commit is), with no setting of this machine's."""
     environment = {'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_NOSYSTEM': '1',
-                   'GIT_AUTHOR_DATE': when, 'GIT_COMMITTER_DATE': when, 'HOME': str(folder),
+                   'GIT_AUTHOR_DATE': authored, 'GIT_COMMITTER_DATE': when,
+                   'HOME': str(folder),
                    'PATH': os.environ.get('PATH', '')}
     subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c',
                     'commit.gpgsign=false', *args], cwd=folder, env=environment, check=True,
@@ -156,6 +159,24 @@ def test_a_changed_packed_file_has_no_build_time_until_it_is_committed(committed
 def test_a_new_module_not_yet_committed_has_no_build_time(committed):
     (committed / 'penguin_delivery_connector' / 'added.py').write_text('X = 1\n')
     assert pack_connector(committed).build_time is None
+
+
+def test_a_module_an_ignore_rule_hides_is_packed_and_so_has_no_build_time(committed):
+    (committed / '.gitignore').write_text('hidden.py\n')
+    git(committed, 'add', '.gitignore')
+    git(committed, 'commit', '-q', '-m', 'ignore', when='2026-12-06T09:00:00Z')
+    (committed / 'penguin_delivery_connector' / 'hidden.py').write_text('X = 1\n')
+    assert pack_connector(committed).build_time is None
+
+
+def test_the_build_time_is_utc_whatever_the_machines_zone(committed, monkeypatch):
+    monkeypatch.setenv('TZ', 'America/Los_Angeles')
+    time.tzset()
+    try:
+        assert pack_connector(committed).build_time == '2026-12-05T22:03:11Z'
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 class Git:

@@ -47,6 +47,17 @@ def test_a_person_reads_the_code_id_and_the_build_time_in_their_own_time_zone():
         'code fd9f31483dc2, built Sun 2026-12-06 03:33 UTC+05:30')
 
 
+def test_by_default_the_build_time_is_shown_in_the_computers_own_zone(monkeypatch):
+    monkeypatch.setenv('TZ', 'America/Los_Angeles')
+    time.tzset()
+    try:
+        assert code_words(CODE_OF, BUILD_TIME) == (
+            'code fd9f31483dc2, built Sat 2026-12-05 14:03 PST')
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
 @pytest.mark.parametrize('build_time', [None, '', 'yesterday', '2026-13-05T22:03:11Z'])
 def test_a_build_time_not_known_is_said_so(build_time):
     assert code_words(CODE_OF, build_time, local=pacific) == (

@@ -609,8 +609,8 @@ last commit that changed `:(glob)penguin_delivery_connector/*.py` (`git log -1 -
 run in the folder with a bound of 10 s (`GIT_BOUND_S`, a hang guard); it is `None` when git
 cannot be started or fails, when `git rev-parse --is-shallow-repository` says anything but
 `false` (no repository, or a shallow clone, whose last commit would be the clone's and not
-the code's), when `git status --porcelain --untracked-files=all` lists any of those files
-(the code packed is not the commit's), or when the time read is not ASCII digits. So it
+the code's), when `git status --porcelain --untracked-files=all --ignored` lists any of
+those files (the code packed is not the commit's, a file an ignore rule hides included), or when the time read is not ASCII digits. So it
 changes only when the packed code does, and is the same on every machine packing that
 commit, with no step by hand. A deploy that packs a folder with no git history serves no
 build time, and the code id alone tells its code apart. The `1.1.0` in the wheel's name and
@@ -4009,8 +4009,11 @@ which is the most a stranger can add. The log bucket keeps ninety days.
 this order: `connector`, `group`, `verified`, `code_of`, `build_time` (the request's
 `User-Agent`'s, each `null` when not known; the body's `version`, retired, is read from no
 one), `os`, `os_version`, `machine`, `runtime`, `boot`, `n`, `connector_time` (the report's
-`at`), `level`, then the event's own fields in the order of its row (`connector_started`'s own
-`code_of`, the connector's word for the same thing, standing in the head's place); the front server adds `time`, its own clock, so that the two
+`at`), `level`, then the event's own fields in the order of its row. No report's own field
+replaces one of those the relay puts first (a note's own `verified`, `group`, `connector`,
+`code_of` or the like is dropped), but for `connector_started`'s own `code_of`, which stands
+only when the `User-Agent` named no code id and only when it is twelve lowercase hexadecimal
+digits: a connector of before code ids says its code there (`_code_id_in_place`); the front server adds `time`, its own clock, so that the two
 clocks sit side by side ([the example](../contracts/examples/relay-caller/log-line-telemetry.json)).
 The relay's own lines about the same connector carry the same `connector`, so that one connector's
 story is every line with that `connector`, read in order of `time`, and within one `boot` of

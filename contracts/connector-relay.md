@@ -40,7 +40,8 @@ is a contract like any other, and a change to it follows the rules of
   `User-Agent` only when it has exactly this form, the build time only when it names a real
   moment; anything else, a connector of before code ids (which sent
   `penguinslicer-connector/1.1.0`) among them, is a code id and a build time not known. They
-  are written on the relay's lines and shown in the printer object, and decide nothing: no
+  are written on the relay's lines (no telemetry report's own field replaces them) and
+  shown in the printer object, and decide nothing: no
   connector is refused for them, and being out of date is a matter of abilities.
 - **Abilities.** Every request of the connector and every answer of the relay, a refusal and
   the sliced file included, carries the header `X-PenguinSlicer-Abilities`: the sender's own
@@ -502,7 +503,7 @@ need no ability either, since they decide nothing:
   `penguinslicer-connector/1.1.0` and the telemetry field `version`. The relay reads neither:
   its lines and the printer object show the code id and the build time as not known. The
   connector's `connector_started` report still carries its own `code_of`, which that report's
-  line shows. It pairs and prints as before.
+  line shows when it is twelve lowercase hexadecimal digits. It pairs and prints as before.
 - **A connector of now against a relay of before code ids** (a front server rolled back, the
   connector's fetch having failed). That relay reads no version from the new `User-Agent`,
   so its lines and the printer object show the version `unknown`, and the telemetry body
