@@ -58,12 +58,13 @@ coverage:
 test-r2:
 	$(PYTEST) -q -p no:randomly $(CURDIR)/calibration
 
-# The check after each deploy: URL=<the service's address> EXPECT=<commit or version>
-# [SINCE=<when the deploy began>] [SLICE=1 when the slice container was deployed too]; reads
-# the log bucket with PENGUIN_LOG_READER_*. Exits 1 with a plain report when not healthy.
+# The check after each deploy: URL=<the service's address> EXPECT=<the front service's commit
+# or version> EXPECT_SLICE=<the slice service's commit or version> [SINCE=<when the deploy
+# began>]; reads the log bucket with PENGUIN_LOG_READER_*. Exits 1 with a plain report when
+# not healthy, 2 for an argument or a setting refused.
 test-hosted:
 	$(PYTHON) -m penguin_front check-deploy --url "$(URL)" --expect "$(EXPECT)" \
-		$(if $(SINCE),--since "$(SINCE)") $(if $(SLICE),--slice)
+		--expect-slice "$(EXPECT_SLICE)" $(if $(SINCE),--since "$(SINCE)")
 
 # The command that reads the log bucket: ARGS="--report errors --since 7d", and the rest of
 # `python -m penguin_front log --help`.
@@ -74,7 +75,7 @@ log:
 IMAGE ?= penguin-front:local
 ROOT = $(abspath $(CURDIR)/..)
 image:
-	docker build -f $(CURDIR)/Dockerfile --build-arg RAILWAY_GIT_COMMIT_SHA=$$(git -C $(ROOT) rev-parse HEAD) -t $(IMAGE) $(ROOT)
+	docker build -f $(CURDIR)/Dockerfile --build-arg PENGUIN_RELEASE_COMMIT=$$(git -C $(ROOT) rev-parse HEAD) -t $(IMAGE) $(ROOT)
 
 # The image started with made-up settings against the fake of R2 and the stand-in slice
 # service: its health route, the wizard's page and a file, its user, process 1, its stop.
