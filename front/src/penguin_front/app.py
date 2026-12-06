@@ -87,6 +87,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "part_uploads_per_minute": parts.PART_UPLOADS_PER_MINUTE,
         "submissions": RateLimit(clock, slices.SUBMISSIONS_PER_MINUTE),
         "submissions_per_minute": slices.SUBMISSIONS_PER_MINUTE,
+        # Failed sign-ins, from phase 3: by the client's address and for the whole service.
+        "sign_in_failures": RateLimit(clock, signing_in.SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE),
+        "sign_in_failures_all": RateLimit(clock, signing_in.SIGN_IN_FAILURES_PER_MINUTE),
         # The client for Onshape, from phase 3; None with the development identity on, which
         # signs in without Onshape.
         "onshape": onshape_client(settings, clock=clock, log=log),

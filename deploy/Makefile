@@ -13,7 +13,8 @@ install:
 
 # The fast suite: stand-ins for Railway and Cloudflare, no network, random order.
 test:
-	$(PYTEST) $(CURDIR)/tests
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 coverage:
 	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(CURDIR)/tests

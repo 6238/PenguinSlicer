@@ -58,6 +58,14 @@ FRONT_REPORTS = {
                    "be used.",
         "remedy": "Sign in again.",
     },
+    "front.sign_in_limited": {
+        # More failed sign-ins in a minute from the client's address, or the whole
+        # service's, than the limit (signing_in.py): Onshape is not asked.
+        "status": 429, "retryable": True, "kind": USER,
+        "message": "Too many sign-ins that could not be finished came from here in the "
+                   "last minute.",
+        "remedy": "Wait a minute, then sign in again.",
+    },
     "front.onshape_unreachable": {
         "status": 503, "retryable": True, "kind": USER,
         "message": "Your CAD program did not answer when PenguinSlicer asked who you are.",

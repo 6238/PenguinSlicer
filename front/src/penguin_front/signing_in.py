@@ -26,12 +26,14 @@ from flask import g, jsonify, redirect, request
 
 from . import plain_pages
 from .answers import target_path
+from .connector_routes import client_of
 from .context import context
 from .cookie import Identity, cookie_name
 from .errors import FrontError
 from .identity import (cookie_attributes, identity_or_none, safe_return, session_cookie_name,
                        set_cookie_for, sign_in_dev_identity)
 from .onshape import OnshapeRefused, OnshapeUnreachable
+from .ratelimit import address_key
 
 #: The trip's own cookie on one machine, sent only to `/signin` and below it (so to the
 #: callback). Hosted it is `__Host-penguinslicer_trip` with `Path=/` (`_trip_cookie`), as the
@@ -45,6 +47,16 @@ SIGNIN_TRIP_S = 600
 STATE_BYTES = 32
 #: The most of a value from Onshape's return a line holds.
 _LINE_VALUE_CHARS = 200
+#: Failed sign-ins (callbacks that end on the failed sign-in page) allowed in any minute from
+#: one client's address (an IPv6 address by its /64), and from every address together
+#: (*proposed*, the security review's F4). A person makes one trip, and a second after a
+#: mistake; past either figure a callback is refused `front.sign_in_limited` before Onshape
+#: is asked, so a script cannot make the front server send token exchanges without end. A
+#: sign-in that succeeds is not counted, nor a refused one.
+SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE = 10
+SIGN_IN_FAILURES_PER_MINUTE = 100
+#: The key the whole service's failures are counted under.
+_EVERY_ADDRESS = "every address"
 
 
 def register(app):
@@ -83,7 +95,11 @@ def callback():
         recorder.callback(request.args)
     trip, why = _open_trip(ctx)
     return_to = trip["return"] if trip is not None else "/"
+    address = address_key(client_of(request.environ, ctx["settings"])[0])
     try:
+        # Counted first, given back below when the sign-in succeeds: what stays counted is
+        # the failures.
+        _take_a_failure(ctx, address)
         if why is not None:
             raise FrontError("front.sign_in_failed", why)
         error = request.args.get("error")
@@ -99,9 +115,30 @@ def callback():
         identity, calls = _ask_onshape(ctx, code)
     except FrontError as exc:
         return _failed(ctx, exc, return_to)
+    ctx["sign_in_failures"].give_back(address)
+    ctx["sign_in_failures_all"].give_back(_EVERY_ADDRESS)
     response = _signed_in(ctx, identity, return_to, calls)
     _remove_trip(ctx, response)
     return response
+
+
+def _take_a_failure(ctx, address):
+    """Count one possible failure for `address` and for the whole service, or raise
+    `front.sign_in_limited` past either limit, counting nothing (the address's is given back
+    when the whole service's refuses)."""
+    wait = ctx["sign_in_failures"].take(address)
+    which = "this client's address"
+    if wait is None:
+        wait = ctx["sign_in_failures_all"].take(_EVERY_ADDRESS)
+        which = "the whole service"
+        if wait is not None:
+            ctx["sign_in_failures"].give_back(address)
+    if wait is not None:
+        limit = SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE if which.startswith("this") \
+            else SIGN_IN_FAILURES_PER_MINUTE
+        raise FrontError("front.sign_in_limited",
+                         f"more than {limit} failed sign-ins in a minute from {which}; "
+                         "Onshape was not asked", headers={"Retry-After": str(wait)})
 
 
 def _open_trip(ctx):
@@ -176,6 +213,7 @@ def _failed(ctx, exc, return_to):
     if recorder is not None:
         recorder.failed(report["code"], g.get("penguin_onshape_calls", 0))
     response = plain_pages.failed_sign_in(report, exc.status, return_to)
+    response.headers.update(exc.headers)
     _remove_trip(ctx, response)
     return response
 
