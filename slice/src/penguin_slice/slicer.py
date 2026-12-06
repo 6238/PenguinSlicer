@@ -231,6 +231,11 @@ ENV_ALLOWLIST = ("PATH", "TMPDIR", "LANG", "USER", "LOGNAME")
 _PR_SET_PDEATHSIG = 1
 _PR_SET_NO_NEW_PRIVS = 38
 _PR_CAP_AMBIENT, _PR_CAP_AMBIENT_CLEAR_ALL = 47, 4
+# capset(2) with no capability in any set, made before any fork: the child set-up may not
+# allocate. Version 3 takes two 32-bit words per set (effective, permitted, inheritable).
+_LINUX_CAPABILITY_VERSION_3 = 0x20080522
+_CAP_HEADER = (ctypes.c_uint32 * 2)(_LINUX_CAPABILITY_VERSION_3, 0)
+_CAP_NONE = (ctypes.c_uint32 * 6)()
 
 # Orca as a Unix user of its own (slice/README-details.md, "Orca as a Unix user of its own").
 # PENGUIN_SLICE_ORCA_USER names it; unset, Orca runs as the slice service's own user (one
@@ -582,11 +587,14 @@ def _child_setup():  # pragma: no cover  (runs in the forked child, which covera
     """Runs in the child between fork and exec, after Popen has switched it to Orca's user
     when there is one (Linux): die with the parent thread (set after the switch, which would
     clear it); clear the ambient capabilities, so the program it execs holds none of the
-    slice service's; and never gain a privilege by exec. tests/test_orca_runner.py's
+    slice service's, and empty its inheritable set, which the switch of user leaves as the
+    slice service's (seen on Railway, Sat 2026-12-05: CapInh 0xe0 in Orca until this); and
+    never gain a privilege by exec. tests/test_orca_runner.py's
     test_orca_does_not_outlive_a_service_that_is_killed fails without the first; the slice
-    container's image checks the others (slice/container/check-image.sh)."""
+    container's checks show the others (slice/container/check-container.sh)."""
     _LIBC.prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
     _LIBC.prctl(_PR_CAP_AMBIENT, _PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0)
+    _LIBC.capset(_CAP_HEADER, _CAP_NONE)
     _LIBC.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
 
 

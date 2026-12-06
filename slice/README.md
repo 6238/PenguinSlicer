@@ -1011,9 +1011,9 @@ bytes.
 
 Every figure below is either measured, chosen without a measurement, or someone else's
 limit, and says which.
-All measurements are from aarch64 Linux machines, almost all from one with 4 processors, with the pinned Orca
-2.4.2 and the default set, one slice at a time. The hosted machines are believed to be
-x86_64, and nothing has been measured there.
+All measurements below are from aarch64 Linux machines, almost all from one with 4 processors, with the pinned Orca
+2.4.2 and the default set, one slice at a time. The hosted machines are x86_64; one series
+of plates measured there is under [Unmeasured](#unmeasured).
 
 ### What was measured
 
@@ -1651,8 +1651,10 @@ With that, everything phase 2 asks of the slice service is built.
 front server never sends it.
 
 **Phase 3, hosted on Railway, built and tested in the fast suite and, for the container,
-by checks that run its image** (those checks were written where no container tool could
-run, and are still to be run once):
+by checks run inside the running container** (run once on Railway on Sat 2026-12-05, where
+every check passed: it answers over both address families on the private network, has no
+public address, runs as the intended users with only the intended privileges, keeps Orca
+to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 
 - the time limit, the number of slices at once and the number waiting as settings of the
   slice service;
@@ -1667,8 +1669,9 @@ run, and are still to be run once):
   first;
 - the log's figures for sizing and its three new kinds of line.
 
-**Phase 3 still needs:** the measurements on the slice container that set the ceiling, the
-time limit and the estimates ([Unmeasured](#unmeasured)).
+**Phase 3 still needs:** the ceiling, the time limit and the estimates set from the
+measurements made on the slice container, and a plate heavier than any measured so far
+([Unmeasured](#unmeasured)).
 
 **Phases 4 and 5 add nothing here.** Parts from Onshape arrive as any part does, and
 printing does not pass through the slice service.
@@ -1684,14 +1687,16 @@ matters and what depends on it. How each measurement is made is in
 These are things only the hosted machines, or the service in use, can show.
 
 **Orca on the hosted machines, up to the hosted ceiling.** *To be learned:* the memory
-and the time Orca takes on the slice container for plates of rising weight, up to the
-starting ceiling of 6,000 MB, and what Orca makes of the processors it is given there.
-Every measurement so far is from aarch64 Linux, almost all from one machine with 4
-processors, and from plates under 2,600 MB; Railway's machines are believed to be x86_64,
-and how many processors the slice container gets is not known. *Why it matters:* every
-limit in this guide was set from machines the service will not run on. Until it is
-measured the time limit is 240 seconds, and a plate near the ceiling may not finish in
-it; its user would be told the slicer took too long on a plate that would have finished.
+and the time Orca takes on the slice container for plates between about 2,600 MB and the
+starting ceiling of 6,000 MB. *What is known:* on Sat 2026-12-05 eleven plates of rising
+weight were sliced in the slice container on Railway, an x86_64 machine on which the
+container sees 8 processors and up to 8 GB of memory. Every one finished. The plates
+measured before on aarch64 took the same memory there, within 7 percent, and 1.2 to 1.8
+times as long; Orca kept about 2.4 to 3.7 processors busy. The heaviest plate, the largest
+single body the plate takes with supports, peaked at 2,562 MB and took 30 seconds, so no
+plate near the ceiling has been measured anywhere. *Why it matters:* the time limit is
+240 seconds, eight times the slowest plate measured on the host, and a plate near the
+ceiling has not been seen to finish in it.
 *What depends on it:* the hosted memory ceiling, which starts at 6,000 MB and is
 confirmed or changed by these measurements; the time limit (a few times the slowest
 plate that finishes); the two estimates; and, with the next item and the log in use,
@@ -1699,9 +1704,9 @@ whether one Orca at 6,000 MB or two at about 3,000 MB each serves users better. 
 calculation, not a measurement, two would take 2 × 3,000 MB, plus 2 × 502 MB for the rise
 of each between two readings, plus 400 MB for the slice service, which is 7,404 MB, against 6,902 MB for one at
 6,000 MB. *How it is measured:* one command run inside the slice container slices plates
-of rising weight, from about 300 MB to past the starting ceiling, and prints for each
-Orca's peak memory, its elapsed time and its processor time; it has been tried on the
-lightest plate only, away from Railway.
+of rising weight and prints for each Orca's peak memory, its elapsed time and its
+processor time; its plates were meant to pass the starting ceiling but reach about
+2,600 MB on the host, so heavier plates must be added to it.
 
 **What the slice service needs beside Orca.** *To be learned:* the slice service's own
 memory with the part store and the checks of parts on arrival, both of which phase 2
@@ -1729,7 +1734,11 @@ processes share one address for a time, which this design does not allow for. *W
 depends on it:* whether the stop described under
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
 stands as designed. The item covers both containers and is the front server's
-([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
+([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)). *What
+is known:* at one deploy of the idle slice container on Sat 2026-12-05, with a draining
+time of 300 seconds set, the new slice service was answering two seconds before the old one
+was asked to stop; the old one then stopped at once, having nothing to finish. So Railway
+does start the new one first, and the two overlap for at least those seconds.
 
 **How long a new slice service takes to start.** *To be learned:* the time from the old
 slice service's exit to the new one accepting a plate. *Why it matters:* a user who
@@ -1737,6 +1746,9 @@ submits during a stop waits for the running slice to end and then for this, and 
 submits again by itself for 300 seconds only. *What depends on it:* how high the time
 limit may be set after phase 3's measurements. If the time limit and the start together
 pass 300 seconds, either the time limit stays lower or the wizard's 300 seconds rises.
+*What is known:* on Railway a deployed slice container answered about six seconds after its
+image was ready, and at a deploy the new one was answering before the old one stopped
+(the item above); a stop during a slice has not been seen.
 
 **Railway's limit on the body of a request.** *To be learned:* whether a part of 7.5 MB
 passes it. *What depends on it:* the limit on one part. The item is the front server's,

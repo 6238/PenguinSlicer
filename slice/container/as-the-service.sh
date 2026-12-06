@@ -21,7 +21,7 @@ PYTHON=/app/slice/.venv/bin/python
 case "${1:-serve}" in
     serve)
         [ "$#" -gt 0 ] && shift
-        set -- /usr/bin/tini -- "$PYTHON" -m penguin_slice serve --work /work --host :: --port 8640 "$@" ;;
+        set -- /usr/bin/tini -s -- "$PYTHON" -m penguin_slice serve --work /work --host :: --port 8640 "$@" ;;
     measure)
         shift
         set -- "$PYTHON" /app/slice/scripts/measure_plate.py --series --work /work "$@" ;;

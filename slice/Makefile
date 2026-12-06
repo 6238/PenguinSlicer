@@ -67,7 +67,9 @@ image:
 
 # The image's checks, with docker (not in the fast suite): it answers, Orca is confined to its
 # scratch folder, the real Orca slices as its own user, it stops on SIGTERM
-# (container/check-image.sh says what each shows).
+# (container/check-image.sh says what each shows). Without docker, the same checks run in the
+# deployed slice container: `railway ssh ... -- /app/slice/container/check-container.sh`
+# (README-details.md, "The slice container's checks").
 image-check: image
 	$(CURDIR)/container/check-image.sh $(IMAGE)
 

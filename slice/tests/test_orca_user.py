@@ -6,7 +6,8 @@ and its refusals, the check of the capabilities at start, the command the slice 
 builds (Popen's arguments name the user), what it shares and how, the sweep after Orca, and
 that a switch it is not allowed to make is slice.orca_unstartable. That a fake Orca run as
 that user cannot write outside its scratch folder needs two users and the capabilities, so
-the slice container's image checks it (`make -C slice image-check`)."""
+the slice container's checks show it (`slice/container/check-container.sh`, run in the
+deployed slice container, or `make -C slice image-check` with docker)."""
 import os
 import pwd
 import stat

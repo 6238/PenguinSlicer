@@ -2,7 +2,7 @@
 
 The slice container's image runs it while it is built (as root, before Orca has a user of
 its own) and its checks run it again as the slice service, with Orca as its own user
-(slice/container/check-image.sh). It shows what only the real Orca in the image can: that
+(slice/container/check-container.sh). It shows what only the real Orca in the image can: that
 Orca starts and slices on this machine's architecture with the image's libraries and, run
 as its own user, with only its scratch folder to write in. Exit status 0 when the sliced
 file was made, 1 otherwise; one JSON line either way.

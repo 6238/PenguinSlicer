@@ -1,13 +1,13 @@
-"""The slice container's checks from inside a running container (slice/container/check-image.sh
+"""The slice container's checks from inside a running container (slice/container/check-container.sh
 runs it there, as the slice service, through as-the-service.sh). One JSON line for each check,
 then exit status 0 when every check passed, else 1.
 
 What each shows that no faster test can, since the fast suite runs as one user with no
 capabilities and no image:
 
-- `processes`: the start command as built: PID 1 is tini and the one slice service process
-  under it, both the slice service's user (penguin), holding CAP_KILL, CAP_SETGID and
-  CAP_SETUID and no other capability;
+- `processes`: the start command as built: tini (PID 1 under docker, the child of Railway's
+  init on Railway) and the one slice service process under it, both the slice service's
+  user (penguin), holding CAP_KILL, CAP_SETGID and CAP_SETUID and no other capability;
 - `orca_user`, `capabilities`, `no_new_privs`, `umask`: an Orca started by the slice
   service's own code runs as Orca's user (orca) and group only, with no capability, unable
   to gain one, writing files its group can remove;
@@ -63,11 +63,17 @@ def cmdline(pid):
 
 def processes():
     penguin = pwd.getpwnam("penguin").pw_uid
-    first = status_of(1)
-    services = [int(p) for p in os.listdir("/proc") if p.isdigit()
-                and "penguin_slice serve" in cmdline(p) and status_of(p).get("PPid") == "1"]
-    found = {"pid1": cmdline(1), "pid1_uid": first["Uid"].split()[0], "services": len(services)}
-    ok = "tini" in found["pid1"] and int(found["pid1_uid"]) == penguin and len(services) == 1
+    pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    # tini is PID 1 under docker, and PID 2 under Railway's own init (rlwy-init, root) once
+    # the service has a draining time (seen Sat 2026-12-05): either way the child of PID 1
+    # or PID 1 itself, the slice service's user, and the parent of the one slice service.
+    tinis = [p for p in pids if cmdline(p).startswith("/usr/bin/tini") and (p == "1" or status_of(p).get("PPid") == "1")]
+    tini = tinis[0] if len(tinis) == 1 else None
+    services = [int(p) for p in pids if tini and "penguin_slice serve" in cmdline(p)
+                and status_of(p).get("PPid") == tini]
+    tini_uid = status_of(tini)["Uid"].split()[0] if tini else None
+    found = {"pid1": cmdline(1), "tini_pid": tini, "tini_uid": tini_uid, "services": len(services)}
+    ok = tini is not None and int(tini_uid) == penguin and len(services) == 1
     if services:
         service = status_of(services[0])
         found.update(service_uid=service["Uid"], service_caps=service["CapEff"], service_bounding=service["CapBnd"])
@@ -106,7 +112,9 @@ def main():
                          output / "x.gcode.3mf", 60, inputs=(targets,))
         report = json.loads((output / "escape-report.json").read_text())
         status = report["status"]
-        check("orca_user", (report["uid"], report["gid"], report["groups"]) == (user.uid, user.gid, [user.gid]),
+        # No supplementary group at all (Popen's extra_groups=[]), or only its own.
+        check("orca_user", (report["uid"], report["gid"]) == (user.uid, user.gid)
+              and report["groups"] in ([], [user.gid]),
               uid=report["uid"], gid=report["gid"], groups=report["groups"])
         check("capabilities", all(int(status[k], 16) == 0 for k in ("CapInh", "CapPrm", "CapEff", "CapAmb")),
               **{k: status[k] for k in ("CapInh", "CapPrm", "CapEff", "CapAmb")})
