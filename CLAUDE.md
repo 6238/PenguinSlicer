@@ -259,9 +259,13 @@ file, nothing else.
   (`printer_messages_through`) to know they arrived. A scenario is cut from them with
   `make -C delivery scenario-from-log`, which replaces by their place in the message the
   serial (found where the printer gives its own), the print's name and ids, unit and spool
-  numbers and addresses, by its tables, and prints every key path it replaced and every
-  text it left: **the owner reads that output before the scenario is committed**
-  ([the scenarios' README](delivery/simulator/scenarios/README.md)). Nothing outside the
+  numbers, addresses, masks, names, dates and values of unknown meaning, by its tables, and
+  prints every key path it replaced and every value it left but known harmless figures:
+  **before the scenario is committed, an agent who did not cut it reads that output and the
+  scenario and confirms nothing in it identifies a person, says anything about the network,
+  or identifies one of the owner's machines; the owner is not a step**
+  ([the scenarios' README](delivery/simulator/scenarios/README.md), step 3, says what each
+  covers). Nothing outside the
   connector needs or looks for the printer's access code: the printer does not send it
   back, and the connector replaces it in every message before passing it on and marks the
   message `access_code_found`, which the tool reports.
