@@ -461,6 +461,10 @@ def test_remove_all_parts_under_a_long_list_asks_above_itself_inside_the_panel(w
     w = wizard(320, 600)
     choose(w, *[(f"p{i}.stl", box_stl(f"p{i}".encode())) for i in range(6)])
     rows_settled(w, 6)
+    # From phase 3 the Sign out line under Back and Next makes the footer tall enough for the
+    # question to fit under the button, over the footer; without it, as in Onshape's panel, it
+    # does not, which is the case shown here.
+    w.run("document.getElementById('nav-foot').hidden = true;")
     w.page.evaluate("() => { const b = document.getElementById('wiz-body'); b.scrollTop = b.scrollHeight; }")
     w.page.click(f"{PARTS} .remove-all .btn")
     box = w.page.locator(".confirm-pop").bounding_box()
