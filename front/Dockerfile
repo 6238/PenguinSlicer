@@ -1,0 +1,51 @@
+# The front server's image (front/README-details.md, "Running hosted", "The image").
+#
+# Built with the repository's root as its context, as Railway builds it when given the root
+# and this file's path (RAILWAY_DOCKERFILE_PATH=front/Dockerfile):
+#
+#     docker build -f front/Dockerfile --build-arg RAILWAY_GIT_COMMIT_SHA=$(git rev-parse HEAD) .
+#
+# It holds the wizard's built files, the front server with printer delivery's relay (a path
+# dependency, delivery/relay/), and the printer connector's folder it serves
+# (delivery/connector/). It reads nothing of contracts/ at run time, so holds none of it.
+
+# The wizard's built files: the build is the wizard's own script, on Python's standard library.
+FROM python:3.12-slim-bookworm AS wizard
+WORKDIR /build
+COPY wizard/build.py wizard/build.py
+COPY wizard/src wizard/src
+COPY wizard/vendor wizard/vendor
+RUN python wizard/build.py
+
+FROM python:3.12-slim-bookworm
+# uv at the version the repository is worked with, to install from front/uv.lock as it is.
+RUN pip install --no-cache-dir uv==0.8.14
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON=/usr/local/bin/python3.12 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+# The checkout's own layout, which the lock's path to the relay and the front server's
+# defaults (wizard/dist/, delivery/connector/ beside front/) both read.
+COPY delivery/relay delivery/relay
+COPY front/pyproject.toml front/uv.lock front/README.md front/
+COPY front/src front/src
+RUN uv sync --frozen --no-dev --project front && rm -rf /root/.cache
+COPY delivery/connector delivery/connector
+COPY --from=wizard /build/wizard/dist wizard/dist
+
+# The version, `YYYYMMDDTHHMMSSZ-<commit>`: the moment of this build in UTC, then the first
+# seven characters of the commit Railway built (RAILWAY_GIT_COMMIT_SHA, given to a build from
+# GitHub), or 0000000 when the build was given none.
+ARG RAILWAY_GIT_COMMIT_SHA=
+RUN commit="$(printf '%s' "${RAILWAY_GIT_COMMIT_SHA:-0000000}" | cut -c1-7 | tr 'A-F' 'a-f')" \
+    && case "$commit" in *[!0-9a-f]*|"") commit=0000000 ;; esac \
+    && printf '%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$commit" > /app/release-version \
+    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin penguin
+
+USER penguin
+EXPOSE 8600
+# Railway gives the port in PORT (8080, seen) and asks GET /health on it, over IPv6, before it
+# sends traffic, which its edge sends over IPv4: `--host ::` listens on both. The shell only
+# reads the two values and is replaced (exec) by the front server, which is then sent
+# Railway's SIGTERM itself: as process 1, or as process 2 under Railway's own wrapper once a
+# draining time is set (seen). The development identity is never set here.
+CMD ["/bin/sh", "-c", "export PENGUIN_VERSION=\"${PENGUIN_VERSION:-$(cat /app/release-version)}\" && exec /app/front/.venv/bin/python -m penguin_front serve --host :: --port \"${PORT:-8600}\""]

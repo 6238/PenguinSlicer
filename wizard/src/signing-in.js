@@ -103,5 +103,15 @@ export function createSignInTrip({ tab, clock, here, trip, whenQuiet = (run) => 
     answered() {
       if (!leaving && !failed && tab.get(SIGN_IN_TRIP)) tab.set(SIGN_IN_TRIP, '');
     },
+    // signingOut(): the page is leaving for the signed-out page (signing-out.js): from now a
+    // request answered front.not_signed_in, as one in flight while the cookie is removed is,
+    // makes no trip, which would cut the leaving short and sign the user straight back in (found
+    // by the joined suite, Sat 2026-12-05). Gives `stay()`, which undoes it when the sign-out
+    // was refused and the page stays.
+    signingOut() {
+      const was = leaving;
+      leaving = true;
+      return () => { leaving = was; };
+    },
   };
 }

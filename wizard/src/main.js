@@ -112,7 +112,7 @@ groupChoice = createGroups({
 const groupDetails = createGroupDetails(document.getElementById('wizard'), {
   store, groups: groupChoice, confirm: (anchor, spec) => panel.tell.confirm(anchor, spec),
 });
-const signOut = createSignOut({ api, storage, go: (address) => goTo(address), notify: (n) => panel.notify(n) });
+const signOut = createSignOut({ api, storage, go: (address) => goTo(address), notify: (n) => panel.notify(n), signIn });
 createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), { parts, geometry, panel, window });
 const layout = createLayout({ geometry, storage, store, parts, panel });

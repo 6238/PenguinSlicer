@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of eleven tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of twelve tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -37,6 +37,7 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
+| `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
 | `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |

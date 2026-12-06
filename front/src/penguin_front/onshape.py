@@ -24,12 +24,18 @@ from urllib.parse import urlencode
 
 import httpx
 
-#: Onshape's approval page and token exchange, as Onshape's OAuth guide gives them
-#: (https://onshape-public.github.io/docs/auth/oauth/). PenguinCAM's working code uses the
-#: same paths on `cad.onshape.com`; a setting replaces each (PENGUIN_ONSHAPE_AUTHORIZE_URL,
+#: Onshape's approval page and token exchange where they are SEEN working: on
+#: `cad.onshape.com`, with the client's credentials in HTTP Basic at the exchange, as
+#: PenguinCAM's integration has used them against real Onshape in production
+#: (`onshape_integration.py`). A setting replaces each (PENGUIN_ONSHAPE_AUTHORIZE_URL,
 #: PENGUIN_ONSHAPE_TOKEN_URL).
-AUTHORIZE_URL = "https://oauth.onshape.com/oauth/authorize"
-TOKEN_URL = "https://oauth.onshape.com/oauth/token"
+AUTHORIZE_URL = "https://cad.onshape.com/oauth/authorize"
+TOKEN_URL = "https://cad.onshape.com/oauth/token"
+#: The same two on the host Onshape's OAuth guide documents
+#: (https://onshape-public.github.io/docs/auth/oauth/), never seen working with this client:
+#: what the two settings are set to, should `cad.onshape.com` stop answering there.
+DOCUMENTED_AUTHORIZE_URL = "https://oauth.onshape.com/oauth/authorize"
+DOCUMENTED_TOKEN_URL = "https://oauth.onshape.com/oauth/token"
 #: Onshape's interface, at the version PenguinCAM's working code calls (`/api/v13`); a setting
 #: replaces it (PENGUIN_ONSHAPE_API_URL).
 API_URL = "https://cad.onshape.com/api/v13"

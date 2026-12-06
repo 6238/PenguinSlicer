@@ -82,8 +82,13 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
+| `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the check after each deploy; no sign-in | 3 |
 
-The last two begin `/connector`; the relay's routes for a connector's own requests begin
+The page makes no request of `/health`: it answers `200` with `{"version": "<the front
+server's version>"}` once the front server serves, and is not the page's
+([the front server's details](../front/README-details.md#running-hosted)).
+
+`/connector.py` and `/connector/<wheel>` begin `/connector`; the relay's routes for a connector's own requests begin
 `/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
 and are not the page's
 ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
@@ -103,7 +108,7 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout` and `/signed-out`, which each say what they do without one. The sign-in is the **cookie**, one
+`/api/signout`, `/signed-out` and `/health`, which each say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
 `/assets/` request without a readable cookie in date is answered `401` with the error report

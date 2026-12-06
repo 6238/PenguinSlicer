@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
 import { SIGNED_OUT_PAGE, createSignOut } from '../src/signing-out.js';
+import { createSignInTrip } from '../src/signing-in.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, steps } from './fakes/front_server.js';
 
@@ -47,6 +48,45 @@ test('a refused sign-out is shown, the page stays, and Sign out can be pressed a
   p.finishWrites();
   assert.equal(await again, true);
   assert.deepEqual(p.went, [SIGNED_OUT_PAGE]);
+});
+
+function withSignIn() {
+  const server = new FakeFrontServer();
+  const clock = new FakeClock();
+  const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => 'g', random: () => 0.5 });
+  const kept = new Map();
+  const trips = [];
+  const signIn = createSignInTrip({
+    tab: { get: (k) => kept.get(k) || '', set: (k, v) => kept.set(k, v) }, clock,
+    here: () => '/', trip: (path) => trips.push(path),
+  });
+  const went = [];
+  const signOut = createSignOut({ api, storage: { written: async () => {} }, go: (a) => went.push(a),
+    notify: () => {}, signIn });
+  return { server, signIn, signOut, trips, went };
+}
+
+test('a request answered not signed in while the page signs out makes no trip', async () => {
+  // Found by the joined suite: the printer's status, asked as the cookie was removed, was
+  // answered front.not_signed_in, and its trip cut the leaving short and signed the user back in.
+  const p = withSignIn();
+  p.server.script('POST', '/api/signout', steps.hold());
+  const done = p.signOut();
+  await settle();
+  assert.equal(p.signIn.refused(errorReport('front.not_signed_in')), true, 'the request waits for nothing');
+  assert.deepEqual(p.trips, []);
+  p.server.made('POST', '/api/signout')[0].held.release();
+  assert.equal(await done, true);
+  assert.deepEqual(p.trips, []);
+  assert.deepEqual(p.went, [SIGNED_OUT_PAGE]);
+});
+
+test('after a refused sign-out the page stays, and a later not signed in makes the trip', async () => {
+  const p = withSignIn();
+  p.server.script('POST', '/api/signout', steps.report(errorReport('front.bad_request')));
+  assert.equal(await p.signOut(), false);
+  assert.equal(p.signIn.refused(errorReport('front.not_signed_in')), true);
+  assert.deepEqual(p.trips, ['/']);
 });
 
 test('a second press while the first is under way sends nothing more', async () => {

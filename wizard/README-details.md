@@ -1032,6 +1032,12 @@ every step (`css/wizard.css`: `#wiz-nav` wraps, the line is the footer's full wi
 (`src/signing-out.js`): `POST /api/signout` through the module that makes every request (the mark,
 no group), then `storage.written()`, then the location seam's `goTo('/signed-out')`
 (`SIGNED_OUT_PAGE`). A refusal is a red notification with its sentences and the link works again.
+Before the request it tells the sign-in trip that the page is leaving (`signIn.signingOut()`,
+`src/signing-in.js`), so a request answered `front.not_signed_in` meanwhile (the printer's
+status asked as the cookie is removed) makes no trip, and on a refusal it undoes that
+(`stay()`): the joined suite found the trip cutting the leaving short and signing the user
+straight back in (Sat 2026-12-05,
+`together/tests/test_browser_onshape_sign_in.py`).
 Tests: `tests/signing-out.test.js`, and in Chromium
 `test_sign_out_sits_under_back_and_next_on_every_step_and_leaves_for_the_signed_out_page_keeping_the_work`
 (the link's place under Back and Next and the navigation, which Node cannot show).

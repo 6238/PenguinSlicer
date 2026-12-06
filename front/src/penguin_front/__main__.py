@@ -4,6 +4,8 @@ be given a new token after the relay's secret key is replaced.
     uv run --project front python -m penguin_front serve [--host 127.0.0.1] [--port 8600]
     uv run --project front python -m penguin_front previous-key-connectors
     uv run --project front python -m penguin_front onshape-calibration [--host] [--port] [--out]
+    uv run --project front python -m penguin_front log [--report NAME] [filters]
+    uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT
 
 The settings come from the environment (settings.py); a setting it refuses stops the command
 before it does anything, with a message naming the setting on standard error and exit
@@ -36,14 +38,29 @@ def parse_args(argv):
     calibrate.add_argument("--host", default=DEFAULT_HOST)
     calibrate.add_argument("--port", type=int, default=DEFAULT_PORT)
     calibrate.add_argument("--out", default=str(DEFAULT_OUT))
+    # Named here for the help; `main` hands their arguments to their own modules
+    # (log_reading, deploy_check).
+    commands.add_parser("log", help="read the log bucket")
+    commands.add_parser("check-deploy", help="check the hosted service after a deploy")
     return parser.parse_args(argv)
 
 
 def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
+    import os
+
     import penguin_delivery_relay
 
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
+    if argv and argv[0] in ("log", "check-deploy"):
+        # Their arguments, options among them, are read by their own modules.
+        from . import deploy_check, log_reading
+        from .clock import RealClock
+
+        run = log_reading.main if argv[0] == "log" else deploy_check.main
+        return run(list(argv[1:]), environ=os.environ if environ is None else environ,
+                   stdout=stdout, stderr=stderr, clock=clock or RealClock())
+    args = parse_args(argv)
     if args.command == "previous-key-connectors":
         from . import renewing
         from .clock import RealClock

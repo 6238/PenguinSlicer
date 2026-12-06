@@ -6,17 +6,21 @@
 // dropped after PLATE_UNUSED_H without use, and cleared when a different user signs in.
 export const SIGNED_OUT_PAGE = '/signed-out';
 
-// createSignOut({api, storage, go, notify}) → signOut(): resolves true once the page leaves for
-// the signed-out page; false when the front server refused (its report shown as a notification),
-// or when a sign-out is already under way.
-export function createSignOut({ api, storage, go, notify }) {
+// createSignOut({api, storage, go, notify, signIn}) → signOut(): resolves true once the page
+// leaves for the signed-out page; false when the front server refused (its report shown as a
+// notification), or when a sign-out is already under way. `signIn` (signing-in.js) is told
+// before the request that the page is leaving, so that another request answered
+// front.not_signed_in meanwhile makes no trip; told again to stay when the sign-out is refused.
+export function createSignOut({ api, storage, go, notify, signIn = null }) {
   let going = false;
   return async function signOut() {
     if (going) return false;
     going = true;
+    const stay = signIn ? signIn.signingOut() : () => {};
     const answer = await api.post('/api/signout');
     if (!answer.ok) {
       going = false;
+      stay();
       if (answer.report) notify({ kind: 'error', what: answer.report.message, todo: answer.report.remedy, key: 'sign-out' });
       return false;
     }

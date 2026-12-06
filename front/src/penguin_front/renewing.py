@@ -13,7 +13,7 @@ standard error and into the log folder, so that standard output holds the list a
 Statuses: 0 listed, 1 the state bucket unreadable, 2 a setting refused.
 """
 
-from .buckets import FolderBucket
+from . import hosting
 from .log import Log, line_text, utc_milliseconds
 from .relaying import make_relay
 from .settings import Settings, SettingError
@@ -30,9 +30,9 @@ def run(*, environ, stdout, stderr, clock, relay_package):
                          "detail": str(exc)}), file=stderr, flush=True)
         print(f"{COMMAND}: {exc}", file=stderr, flush=True)
         return 2
-    log = Log(clock, stderr, FolderBucket(settings.log_dir, clock))
+    log = Log(clock, stderr, hosting.log_bucket(settings, clock))
     relay, _made = make_relay(relay_package, settings=settings,
-                              bucket=FolderBucket(settings.state_dir, clock), clock=clock,
+                              bucket=hosting.state_bucket(settings, clock), clock=clock,
                               log=log)
     try:
         return _list(relay, relay_package, settings, log, stdout, stderr)

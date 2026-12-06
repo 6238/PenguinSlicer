@@ -195,6 +195,13 @@ like this.
 The first time, Onshape shows the user its approval page. After that a user who is
 signed in to Onshape passes through the trip without being asked anything.
 
+**Which of Onshape's addresses.** Onshape's own guide gives one address for its approval page
+and its exchange of the returned code for tokens, and PenguinCAM has used another, Onshape's
+main address, in production against real Onshape. The front server uses the one seen
+working, with the app's credentials sent the way PenguinCAM sends them, and a setting
+switches it to the documented one should the first stop answering. Neither has yet met
+PenguinSlicer's own Onshape app.
+
 **What starts a trip.** A request for one of the wizard's pages with no signed-in user
 starts one at once; inside Onshape's panel the first trip in a browser starts from a
 button instead
@@ -973,8 +980,8 @@ build time. Which address is written depends on where the front server runs:
   never hands out a file that fetches its code unencrypted.
 
 When hosted, the front server's image holds the printer connector's code beside its own, so
-a deploy serves the code of the same commit; phase 3 builds that image, and an image without
-the repository's history serves the code id alone.
+a deploy serves the code of the same commit; the image, built in phase 3, holds no
+repository history, so it serves the code id alone.
 
 **A connector on another computer.** On one machine the connector and the front server
 share the machine. For a connector on another computer of the printer's network, the front
@@ -1006,6 +1013,54 @@ and the rule is that it interrupts no user and loses nothing a user did. One thi
 outside the rule: from phase 5, a pairing code typed just after a restart must be typed
 again, as the last row of the table below says.
 
+### How the host runs it
+
+Hosted, the front server runs from an image built from the whole repository, as Railway
+builds it from GitHub. The image holds the wizard's built page files, the front server with
+printer delivery's relay, and the printer connector's code the front server hands out, so a
+deploy of one is a deploy of all of them. Its version is the moment the image was built, in
+UTC, and the first seven characters of the commit Railway built; an image built without
+being told its commit carries seven zeros there instead, which says so. The front server
+runs in it as an unprivileged user (Railway runs a container as the all-powerful user unless
+the image says otherwise), started directly rather than under a shell that stays, so that
+Railway's request to stop reaches the front server itself and the stop above runs. Seen on
+Railway on Sat 2026-12-05: the command is the container's first process, or its second
+under a small Railway wrapper once a draining time is set, which is why nothing here depends
+on being first.
+
+It listens on the port Railway gives it (8080 on every service, seen). Before Railway sends a new container any traffic,
+it asks a health address on that port until it answers; the front server answers there
+with no sign-in and no other check, reads and calls nothing to do so, gives its version,
+and answers only once its start has run to its end (the relay started, the gathering and
+the sweep begun), so a new front server takes no user's request before it can serve it.
+That address is not the page's, and the post-deploy check asks it too.
+
+Hosted, both buckets are at R2 unless a folder is given for one; a setting R2 needs and
+lacks stops the start, naming it. Each write to R2 is one whole request, conditional where
+the design needs it, so a write cut short leaves nothing behind in the bucket, and R2's own
+rules remove the old sliced files and the old log files.
+
+**The client's address.** Every request reaches the hosted front server through Railway's
+edge, so the address a connection comes from is Railway's. When a setting says the front
+server is behind Railway's edge, it takes the client's address from the one Railway's edge
+writes into each request itself. The trial on the real services, Sat 2026-12-05, showed both
+paths a request can take: through Cloudflare, Railway's edge wrote the true client's
+address, not Cloudflare's; and straight to Railway's edge, which serves the public name with
+a valid certificate without Cloudflare at all, it wrote the true address too and dropped
+any address the client claimed. Cloudflare's own report of the address is never trusted:
+on the path that bypasses Cloudflare, an address forged in Cloudflare's header reached the
+front server unchanged. The same trial means that anything only Cloudflare enforces can be
+walked around by going to Railway's edge directly. The address is used for one thing:
+counting a connector's offers of its pairing code from one address, beside the count for the
+whole relay. Every client reaches the hosted front server over HTTPS, so it treats every
+request as an HTTPS one, for its cookie and its redirects, whatever the last step inside
+Railway was.
+
+**Scripts send a name of their own.** Cloudflare, in front of the public address, refused
+every request of a script that sent Python's default identification, and passed the same
+requests under a name of their own. The post-deploy check, the command that reads the log
+and the measurements each send one.
+
 ### Why nothing is lost
 
 Nothing a user did is in the front server's memory. Each thing is somewhere a restart
@@ -1031,7 +1086,14 @@ ended while the front server was down is stored a moment after it comes back.
 **When it is asked to stop,** as at every deploy, it takes no new requests, lets
 uploads and downloads in progress finish, closes its progress streams and, from phase
 5, answers the held syncs, so that pages and connectors reconnect to its replacement; and
-it writes the log lines it has gathered to the log bucket. A sliced file it is storing at
+it writes the log lines it has gathered to the log bucket. It stops taking new connections
+the moment the stop begins; on a connection already open, a request begun after that moment
+is not read, and the connection is closed once what it was carrying is sent, so the page
+sends that request again to the replacement. An upload whose body is still arriving, and a
+download still being sent, are let finish for up to thirty seconds (a sliced file of 50 MB
+passes in that time at about 14 megabits a second), or what is left of the stop's own bound
+when that is shorter; what is still unsent then is cut, and the page tries again against
+the replacement. A sliced file it is storing at
 that moment is let finish first, for up to ten seconds (measured on one machine, a slice
 of a 50 MB file by the stand-in for Orca, its storing and its download back together took
 under nine tenths of a second; a slice service on the same private network adds the
@@ -1073,7 +1135,19 @@ The whole table of what a restart does, for both containers, is in
 
 A short scripted check runs against the hosted service after each deploy. When it
 fails, it tells the owner, and the owner puts the previous version back through Railway
-by hand. Nothing puts a version back by itself. Until the owner has done so, users see
+by hand. Nothing puts a version back by itself. The check uses only what needs no sign-in,
+and the log bucket: the new front server says it serves, with the version expected; the
+wizard's page begins a sign-in; the wizard's code is refused to a browser that is not
+signed in, and the printer connector's file is served naming the public address; a request
+that would change something, sent without the wizard's mark from another site, is refused;
+a request with no sign-in is answered "not signed in", not with a failure of the service;
+and the log bucket holds, written since the deploy began, the new front server's start
+line of that version followed by its first gathering of the slice service's lines (which
+shows the front server writes to R2 and reaches the slice service over the private
+network), and, when the slice container was deployed too, the slice service's own start
+line. The front server writes the log bucket about once a minute, so the check waits up to
+two and a half minutes for those lines. It ends failing, with one plain line for each thing
+that was wrong, and how that failure reaches the owner is the deploy's own arrangement. Until the owner has done so, users see
 the page's retrying and, after 300 seconds, its message that the server could not be
 reached; their work stays in the browser, and a print already at the printer goes on.
 
@@ -1257,10 +1331,17 @@ is the reader's job, not the store's.
 more than about 1,440 files, one for each minute of a day. Their names use UTC.
 
 The owner and the owner's coding agents read the log bucket with a credential that can
-read it and nothing else, through one command kept in the repository, built in phase 3.
-That command filters by component and shows every time in Pacific time. What else it
-reports, and the form of a line, are in
-[the architecture](../docs/architecture.md#reading-what-happened).
+read it and nothing else, a credential of the reader's own and never the front server's,
+through one command kept in the repository (built in phase 3). It shows every time in
+Pacific time, with its weekday and date, and picks out the lines of one component, one
+group, one user, one connector or one job over the time asked (the last day unless told).
+It gives the reports the architecture asks for: the errors users were shown, counted by
+kind; the users and groups active each day; the slices and prints of each group; the
+busiest hours of the day; the slices that came near a limit; and the year's calls to
+Onshape. The log bucket keeps ninety days, so that last count starts at the oldest day it
+still holds, and the report says which day that is. The same command reads the folder that
+stands for the log bucket on one machine, which is how it is tested. The form of a line is
+in [the architecture](../docs/architecture.md#reading-what-happened).
 
 ### What a deploy or a crash loses from the log
 
@@ -1338,6 +1419,7 @@ the page keeps retrying is in
 | The sweep of expired sliced files | Every ten minutes, and at each start | How long past its two hours a sliced file nobody asks for can exist | The builder's | |
 | Any request's body | At most 7.5 MB, the size of the largest part, refused before it is read | The front server's disk and time: without it, anyone could make it take in up to a gigabyte for each request before any check | The builder's, from the part's limit | A test that states a gigabyte and sends none of it |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the threads | |
+| A stop's wait for uploads and downloads in progress | Thirty seconds, or what is left of the stop's own bound | A user's transfer not cut by a deploy, within the time Railway gives a stopping container | The builder's: 50 MB at about 14 megabits a second | Tests of a download and an upload finishing, and of one cut at the bound |
 
 A sentence more on each row that needs one.
 
@@ -1583,7 +1665,8 @@ because each thing outside the front server has a stand-in the test controls.
   test put its events in an exact order: a slice ending just before a restart, a fetch
   failing halfway, an answer that it is stopping. Asked to stop, it waits for its lines to
   be gathered as the slice service does, for at most ten seconds of the test's clock.
-- **The buckets** are the folder form, in a fresh temporary folder for each test.
+- **The buckets** are the folder form, in a fresh temporary folder for each test, and for
+  the tests of the R2 form a stand-in for R2 held in memory.
 - **Time** is a clock the test moves. Thirty days, two hours, a minute and fifteen
   seconds each pass in an instant, and no test ever waits to see whether something has
   happened.
@@ -1621,8 +1704,15 @@ Rules a manager can hold the builder to:
 - No part's bytes are ever in the state bucket or the log bucket: every test ends by
   searching every file of its buckets, unfinished writes included, for the parts it
   uploaded.
-- The folder form and the R2 form of the buckets pass the same set of tests. The R2
-  form's run is outside the everyday tests, because it needs R2.
+- The folder form and the R2 form of the buckets pass the same set of tests. The
+  everyday tests run the R2 form against a stand-in for R2, each of its behaviours marked as
+  seen from the real R2 (in the trial of Sat 2026-12-05) or only believed; the same tests run
+  against a real, empty bucket by hand, outside the everyday tests, whenever the stand-in is
+  extended or there is reason to think it and R2 differ.
+- A stop lets an upload and a download in progress finish, takes no request begun after
+  it, and cuts what is unsent once its time is up, each over real connections.
+- The records the previous release wrote are kept with the tests, one of each kind, and the
+  new front server must read each of them.
 - From phase 5, the front server's place for the relay's records passes the relay's own
   tests of such a place.
 
@@ -1655,7 +1745,12 @@ and Railway pass progress on as it is sent; that a 7.5 MB upload and a 50 MB dow
 pass both; what Onshape really answers, above all for an account with no company; what
 Onshape tells a panel and what Chrome allows a page embedded in Onshape; and the front
 server's memory under load. After each deploy, a short scripted check runs against the
-hosted service.
+hosted service. The measurements only the hosted service can make (the memory while
+progress streams and held syncs are open, the largest part up and a large sliced file
+down through both hosts, and whether progress arrives as it is sent) are commands kept in
+the repository and run by hand against the hosted address, not tests. The image itself is
+checked by starting it on one machine with made-up settings, against stand-ins for R2 and
+for the slice service.
 
 ## What is built in which phase
 
@@ -1946,7 +2041,8 @@ and their button, unstyled.
 
 What the joining found between the front server and the relay is in its record, and each
 mismatch was settled on the side that departed from the written seam. Hosted, the client's
-address as Cloudflare reports it is phase 3's.
+address is the one Railway's edge writes, never Cloudflare's report (built in phase 3,
+[How the host runs it](#how-the-host-runs-it)).
 
 Measured while building: the cookie of a user in sixty groups with names of 80
 characters would be about ten kilobytes, more than a browser keeps; with the groups capped
@@ -1974,19 +2070,27 @@ version to run.
 [what Railway does at a deploy](#what-railway-does-at-a-deploy) is tried. Then:
 
 - the front server in its own container at the public address, calling the slice
-  container over the private network;
-- the two buckets at R2, with the three-day backstop and the ninety days for the log;
+  container over the private network (built: its image, the port and health address
+  Railway asks, the client's address behind Railway's edge and the public scheme; Railway's and
+  Cloudflare's own settings are not the front server's);
+- the two buckets at R2 (built and tested against a stand-in for R2, the run against a real
+  bucket ready but not yet made), with the three-day backstop and the ninety days for the
+  log, which are rules set at R2;
 - signing in with Onshape outside Onshape: the trip that returns to the same step, the
   three permissions, the thirty days extended by use, every call counted, signing out,
   and the plain page for Safari;
 - the defences against requests from other sites;
 - the second cookie key, and the written procedure for replacing each secret;
 - the test that a record written by the previous front server is read by the new one, from
-  the first release after the one that wrote it;
-- finishing work in flight when asked to stop;
+  the first release after the one that wrote it (built as far as it can be before a second
+  release: one record of each kind, kept in the first release's form, read by the new front
+  server);
+- finishing work in flight when asked to stop (built);
 - the refusal to start with the development identity on Railway;
-- the command that reads the log bucket, and the check that runs after each deploy and
-  tells the owner when it fails.
+- the command that reads the log bucket (built), and the check that runs after each deploy
+  (built; how its failure reaches the owner is the deploy's arrangement);
+- the measurements only the hosted service can make, as commands run by hand (built, not yet
+  run).
 
 **Phase 4: inside Onshape.** The panel uses the same sign-in and the same requests.
 What is new: the cookie of the kind sent to an embedded page, with the Connect button
@@ -2003,7 +2107,7 @@ before anything is built.
 say, and joined against the simulated printer only. What remains of the phase for the
 front server is what only the session at the H2S and the hosted front server can show: a
 connector on another computer reaching the relay, the held wait and a print's progress
-stream through Cloudflare and Railway, the client's address as Cloudflare reports it, and
+stream through Cloudflare and Railway, the client's address as Railway's edge writes it, and
 the memory of fifty held syncs
 ([The front server's memory](#the-front-servers-memory)). The command that prints the
 connectors still to be given a new token after the relay's secret key is replaced is built

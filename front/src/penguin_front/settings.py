@@ -28,6 +28,15 @@ DEFAULT_THREADS = 100
 MAX_THREADS = 1000
 
 
+#: The settings of the R2 form of the buckets (README-details.md, "Secrets and settings"),
+#: in the order a missing one is named.
+R2_SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY",
+               "PENGUIN_STATE_BUCKET", "PENGUIN_LOG_BUCKET")
+#: A bucket's name as R2 takes it: 3 to 63 lowercase letters, digits and hyphens, a hyphen
+#: neither first nor last.
+_BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
+
+
 class SettingError(ValueError):
     """A setting the front server cannot start with. The message starts with its name."""
 
@@ -37,11 +46,25 @@ class SettingError(ValueError):
 
 
 @dataclass(frozen=True)
+class R2:
+    """Where the R2 form of the buckets reaches R2, and with which credential."""
+
+    endpoint: str
+    access_key_id: str = field(repr=False)
+    secret_access_key: str = field(repr=False)
+    #: The bucket's name, or None for a bucket in its folder form.
+    state_bucket: str | None
+    log_bucket: str | None
+
+
+@dataclass(frozen=True)
 class Settings:
     dev_identity: bool
     slice_url: str
-    state_dir: Path
-    log_dir: Path
+    #: The folder that stands for the state bucket; None: the state bucket at R2 (`r2`).
+    state_dir: Path | None
+    #: The folder that stands for the log bucket; None: the log bucket at R2 (`r2`).
+    log_dir: Path | None
     wizard_dist: Path
     #: None: made from the start moment (version.version_at).
     version: str | None
@@ -84,6 +107,19 @@ class Settings:
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
     retry_first_wait_s: float | None = None
+    #: The R2 form's endpoint, credential and buckets; None when both buckets are folders.
+    r2: R2 | None = None
+    #: Whether the front server is reached through Railway's edge (PENGUIN_BEHIND_RAILWAY_EDGE,
+    #: `1`): a client's address is then the one Railway's edge writes in `X-Real-IP`
+    #: (`connector_routes.client_of`).
+    behind_railway_edge: bool = False
+
+    @property
+    def hosted(self):
+        """Whether the front server serves its public address over HTTPS: the notion of
+        hosted that the cookie, the pages and the connector's file already use."""
+        return self.base_url.startswith("https://")
+
     #: The previous cookie key, kept for reading only during a replacement (from phase 3).
     cookie_key_previous: str | None = field(default=None, repr=False)
     #: The Onshape app's client id and secret (from phase 3); None with the development
@@ -133,19 +169,23 @@ class Settings:
                 if value is None:
                     raise SettingError(name, "the Onshape app's credentials are required "
                                              "unless the development identity is on")
-        version =env.get("PENGUIN_VERSION") or None
+        version = env.get("PENGUIN_VERSION") or None
         if version is not None and not _real_version(version):
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
                                                   "YYYYMMDDTHHMMSSZ-<seven hex digits> "
                                                   "with a real date and time")
+        base_url = _address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL)
+        state_dir, log_dir, r2 = _buckets(env, hosted=base_url.startswith("https://"))
         return cls(
             dev_identity=dev_identity,
             slice_url=_address(env, "PENGUIN_SLICE_URL", DEFAULT_SLICE_URL),
-            state_dir=_folder(env, "PENGUIN_STATE_DIR", DEFAULT_STATE_DIR),
-            log_dir=_folder(env, "PENGUIN_LOG_DIR", DEFAULT_LOG_DIR),
+            state_dir=state_dir,
+            log_dir=log_dir,
+            r2=r2,
+            behind_railway_edge=_flag(env, "PENGUIN_BEHIND_RAILWAY_EDGE"),
             wizard_dist=_folder(env, "PENGUIN_WIZARD_DIST", CHECKOUT / "wizard" / "dist"),
             version=version,
-            base_url=_address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL),
+            base_url=base_url,
             cookie_key=cookie_key,
             groups_reread_s=_seconds_or_never(env, "PENGUIN_GROUPS_REREAD"),
             threads=_whole(env, "PENGUIN_FRONT_THREADS", DEFAULT_THREADS, 1, MAX_THREADS),
@@ -169,6 +209,60 @@ class Settings:
             onshape_api_url=_url(env, "PENGUIN_ONSHAPE_API_URL"),
             onshape_record=_folder(env, "PENGUIN_ONSHAPE_RECORD", None),
         )
+
+
+def _buckets(env, *, hosted):
+    """(state folder, log folder, R2) of the settings. A bucket whose folder is set is that
+    folder. A bucket whose folder is unset is at R2 when the front server is hosted
+    (`PENGUIN_BASE_URL` https) or any R2 setting is given, and is otherwise the folder of the
+    table on one machine. A bucket at R2 needs the endpoint, the credential and its bucket's
+    name; the first missing one stops the start, named. A secret is never quoted."""
+    state_dir = _folder(env, "PENGUIN_STATE_DIR", None)
+    log_dir = _folder(env, "PENGUIN_LOG_DIR", None)
+    at_r2 = hosted or any(env.get(name) for name in R2_SETTINGS)
+    if not at_r2 or (state_dir is not None and log_dir is not None):
+        return state_dir or DEFAULT_STATE_DIR, log_dir or DEFAULT_LOG_DIR, None
+    which = " and ".join(name for name, folder in (("the state bucket", state_dir),
+                                                   ("the log bucket", log_dir))
+                         if folder is None)
+    why = ("the front server is hosted (PENGUIN_BASE_URL is https)" if hosted
+           else "an R2 setting is given")
+
+    def needed(name):
+        value = env.get(name)
+        if not value:
+            unset = " and ".join(folder for folder, given in (("PENGUIN_STATE_DIR", state_dir),
+                                                              ("PENGUIN_LOG_DIR", log_dir))
+                                 if given is None)
+            raise SettingError(name, f"is needed for {which} at R2: {why} and {unset} "
+                                     "unset")
+        return value
+
+    endpoint = _address({"PENGUIN_R2_ENDPOINT": needed("PENGUIN_R2_ENDPOINT")},
+                        "PENGUIN_R2_ENDPOINT", "https://<account>.r2.cloudflarestorage.com")
+    key_id = needed("PENGUIN_R2_ACCESS_KEY_ID")
+    if not re.fullmatch(r"[!-~]{1,256}", key_id):
+        raise SettingError("PENGUIN_R2_ACCESS_KEY_ID", f"a value of {len(key_id)} characters "
+                                                       "that is not printable without spaces")
+    secret = needed("PENGUIN_R2_SECRET_ACCESS_KEY")
+    if not re.fullmatch(r"[!-~]{1,256}", secret):
+        raise SettingError("PENGUIN_R2_SECRET_ACCESS_KEY",
+                           f"a value of {len(secret)} characters that is not printable "
+                           "without spaces")
+    names = {}
+    for name, folder in (("PENGUIN_STATE_BUCKET", state_dir), ("PENGUIN_LOG_BUCKET", log_dir)):
+        if folder is None:
+            names[name] = needed(name)
+            if not _BUCKET_NAME.fullmatch(names[name]):
+                raise SettingError(name, f"{names[name]!r} is not a bucket's name: 3 to 63 "
+                                         "lowercase letters, digits and hyphens")
+    if names.get("PENGUIN_STATE_BUCKET") is not None and \
+            names.get("PENGUIN_STATE_BUCKET") == names.get("PENGUIN_LOG_BUCKET"):
+        raise SettingError("PENGUIN_LOG_BUCKET", "names the state bucket: the log bucket is "
+                                                 "a bucket of its own")
+    return state_dir, log_dir, R2(endpoint, key_id, secret,
+                                  names.get("PENGUIN_STATE_BUCKET"),
+                                  names.get("PENGUIN_LOG_BUCKET"))
 
 
 #: Variables Railway gives every deployment's container (docs.railway.com/variables/reference,

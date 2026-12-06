@@ -41,11 +41,21 @@ def tokens_from(standin, client):
     return client.exchange(query_of(back)["code"])
 
 
-def test_onshapes_addresses_are_the_documented_ones_unless_a_setting_replaces_them(log, clock):
+def test_onshapes_addresses_are_those_seen_working_unless_a_setting_replaces_them(log, clock):
+    # SEEN working in PenguinCAM: cad.onshape.com, the credentials in HTTP Basic. The
+    # documented host is what the settings switch to.
     client = Onshape(client_id="i", client_secret="s", redirect_uri="https://x/signin/callback",
                      log=log, clock=clock)
-    assert client.authorize_url == "https://oauth.onshape.com/oauth/authorize"
-    assert client.token_url == "https://oauth.onshape.com/oauth/token"
+    assert client.authorize_url == "https://cad.onshape.com/oauth/authorize"
+    assert client.token_url == "https://cad.onshape.com/oauth/token"
+    assert onshape_module.DOCUMENTED_AUTHORIZE_URL == "https://oauth.onshape.com/oauth/authorize"
+    assert onshape_module.DOCUMENTED_TOKEN_URL == "https://oauth.onshape.com/oauth/token"
+    documented = Onshape(client_id="i", client_secret="s", redirect_uri="https://x/cb", log=log,
+                         clock=clock, authorize_url=onshape_module.DOCUMENTED_AUTHORIZE_URL,
+                         token_url=onshape_module.DOCUMENTED_TOKEN_URL)
+    assert documented.approval_address("st").startswith(
+        "https://oauth.onshape.com/oauth/authorize?")
+    assert documented.token_url == "https://oauth.onshape.com/oauth/token"
     assert client.api_url == "https://cad.onshape.com/api/v13"
     assert onshape_module.SCOPES == "OAuth2ReadPII OAuth2Read"
     query = query_of(client.approval_address("st"))

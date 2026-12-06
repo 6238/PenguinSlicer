@@ -28,11 +28,12 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/api/slices/<slice>/summary"),
          ("GET", "/api/slices/<slice>/file"), ("POST", "/api/reports/failure"),
          ("POST", "/api/reports/drawing"),
-         # Phase 3: signing in with Onshape and signing out.
-         ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out")}
+         # Phase 3: signing in with Onshape and signing out; the health route.
+         ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out"),
+         ("GET", "/health")}
 #: The phase 3 rows of the contract's table that are built.
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
-                 ("GET", "/signed-out")}
+                 ("GET", "/signed-out"), ("GET", "/health")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`.
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
@@ -128,7 +129,9 @@ def assert_error_report(answer, code, status):
 def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     # 30 since the print stop was built (PR-11).
-    assert len(table) == 30 and table[("GET", "/api/me")] == "2"
+    # 31 since the health route was built (phase 3).
+    assert len(table) == 31 and table[("GET", "/api/me")] == "2"
+    assert table[("GET", "/health")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
     assert table[("GET", "/signin")] == "2 (development identity), 3"
@@ -318,8 +321,10 @@ def test_a_page_file_keeps_its_own_cache_control_and_still_carries_the_version(c
 
 def test_every_request_the_application_offers_carries_the_version_and_its_marking(app):
     client = app.test_client()
-    client.get("/signin")  # the page files are answered as such only to a signed-in user
     for method, rule in offered(app):
+        # The page files are answered as such only to a signed-in user, signed in again
+        # before each request: `POST /api/signout`, met in any order, removes the cookie.
+        client.get("/signin")
         path = re.sub(r"<[^>]+>", "x", rule).replace("/assets/x",
                                                     "/assets/panel.3f9a1c2b7e04.js")
         answer = client.open(path, method=method, data=b"{}")

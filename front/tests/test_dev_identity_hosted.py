@@ -109,7 +109,39 @@ def test_the_search_finds_every_kind_of_start_file(name):
 
 
 def test_no_hosted_start_command_in_the_repository_sets_the_development_identity():
-    # Until the front server's image is committed (lane front-hosting, phase 3) the list is
-    # empty and this holds vacuously; from then on every start file is read.
-    for path in hosted_start_files():
+    # The front server's image is among the start files read, so this cannot hold vacuously.
+    files = hosted_start_files()
+    assert REPOSITORY / "front" / "Dockerfile" in files
+    for path in files:
         assert not TURNS_ON.search(path.read_text(errors="replace")), path
+
+
+def test_the_images_own_start_command_starts_the_front_server_without_the_development_identity(
+        tmp_path):
+    # The CMD of front/Dockerfile, run as the image runs it, the image's paths taken to a
+    # folder of the test's: its python is a stand-in that writes what it was started with.
+    import json as json_
+    import os
+    import stat
+
+    text = (REPOSITORY / "front" / "Dockerfile").read_text()
+    command = json_.loads(re.search(r"^CMD (\[.*\])$", text, re.M).group(1))
+    app = tmp_path / "app"
+    (app / "front" / ".venv" / "bin").mkdir(parents=True)
+    (app / "release-version").write_text("20261206T015410Z-1a2b3c4\n")
+    seen = tmp_path / "seen"
+    python = app / "front" / ".venv" / "bin" / "python"
+    python.write_text(f'#!/bin/sh\necho "$$" > {seen}.pid\nenv > {seen}.env\n'
+                      f'printf "%s\\n" "$@" > {seen}.args\n')
+    python.chmod(python.stat().st_mode | stat.S_IXUSR)
+    started = subprocess.Popen([part.replace("/app/", f"{app}/") for part in command],
+                               env={"PATH": os.environ["PATH"], "PORT": "8080"})
+    assert started.wait() == 0       # the test's own 30 s bound is the hang guard
+    # The shell replaced itself with the front server (exec), so the signal reaches it.
+    assert (tmp_path / "seen.pid").read_text().strip() == str(started.pid)
+    environment = dict(line.split("=", 1) for line in
+                       (tmp_path / "seen.env").read_text().splitlines() if "=" in line)
+    assert "PENGUIN_DEV_IDENTITY" not in environment
+    assert environment["PENGUIN_VERSION"] == "20261206T015410Z-1a2b3c4"
+    assert (tmp_path / "seen.args").read_text().split() == [
+        "-m", "penguin_front", "serve", "--host", "::", "--port", "8080"]
