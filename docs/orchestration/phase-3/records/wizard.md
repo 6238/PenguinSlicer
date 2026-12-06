@@ -127,6 +127,14 @@ What phase 4 changes, and nothing else: a home for the panel beside `tabHome` in
   `CLAUDE.md` table (phase 3 built against the stand-ins; the new target `measure-progress-hosted`)
   and the plan's "Where things stand".
 
+## Results
+
+- `make -C wizard test`: 1,539 page tests on Node in about 11 s and 360 tools' tests in about 21 s,
+  passing, in random order; the contract scripts it runs pass.
+- The browser suite: 391 tests in about 4 minutes, passing. One test of phase 2 changed: the Remove
+  all question's placement, whose premise (no room under the button) no longer holds with the Sign
+  out line in the footer; it now hides that line, as the panel in Onshape will have none.
+
 ## Commands
 
 - The fast suite, the gate: `make -C wizard test` (the page's tests on Node in random order, then the
