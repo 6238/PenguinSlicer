@@ -31,7 +31,7 @@ import { createSending } from './sending.js';
 import { createPreviewStep } from './panel/preview-step.js';
 import { createSlicing } from './slicing.js';
 import { createSettingsStep } from './panel/settings-step.js';
-import { createParts } from './parts.js';
+import { createParts, sha256Hex } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
@@ -45,7 +45,22 @@ import { tabHome } from './home.js';
 import { createGroupDetails } from './panel/group-details.js';
 import { createSignOutLink, signInFailedMessage } from './panel/signing.js';
 import { webLocks } from './seams/locks.js';
-import { openIndexedDb, sessionTab } from './seams/browser-storage.js';
+import { browserKeep, openIndexedDb, sessionTab } from './seams/browser-storage.js';
+import { panelHome, createPanelSignIn, whoIsSignedInBy } from './panel-home.js';
+import { panelHeaders } from './panel-headers.js';
+import { createPanelGroup } from './panel-group.js';
+import { createUserGuard } from './panel-user-guard.js';
+import { badAnswer } from './sentences.js';
+import { message } from './panel/telling.js';
+// The Onshape integration's browser half (onshape/src/, taken into the page by the wizard's build):
+// the panel context, the page's lines, the exchange with Onshape's page and its sentences, and the
+// trip by Connect with the small pieces of the panel's pages it shares.
+import { readPanelContext } from '../../onshape/src/onshape-context.js';
+import { createLines, everySecondsOf } from '../../onshape/src/onshape-lines.js';
+import { createOnshapePanel } from '../../onshape/src/onshape-panel.js';
+import { ARRIVING, CLICK_A_PART, NO_DOCUMENT } from '../../onshape/src/onshape-sentences.js';
+import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from '../../onshape/src/open/connect-trip.js';
+import { createWidthLine, faultText, openedFields, pageIdOf } from '../../onshape/src/open/open-page.js';
 import { fetchTransport } from './seams/transport.js';
 import { geometryWorker } from './seams/worker.js';
 import { createStore } from './state.js';
@@ -59,34 +74,91 @@ const retryMeta = document.querySelector('meta[name="penguinslicer-retry-first-w
 setRetryFirstWaitS(retryFirstWaitOf(retryMeta ? retryMeta.content : null));
 
 const store = createStore();
-// The page's home (home.js): in a browser tab, outside Onshape. It says how the trip to Onshape is
-// made, whether there is a Sign out link, and how the current group is chosen; phase 4 gives the
-// page in Onshape's panel a home of its own.
-const home = tabHome({ go: (address) => goTo(address) });
-// The panel, once made below: the failed trip's message is drawn in it.
+const metaOf = (name) => {
+  const tag = document.querySelector(`meta[name="${name}"]`);
+  return tag ? tag.content : null;
+};
+// The page's home: in a browser tab (home.js), or inside Onshape's panel (phase 4) when the page
+// opens with in=onshape (panel-home.js). It says how the trip to Onshape is made, whether there is
+// a Sign out link, and how the current group is chosen.
+const pageQuery = new URLSearchParams(location.search);
+const inOnshape = pageQuery.get('in') === 'onshape';
+// The panel, once made below: the failed trip's message, or Connect, is drawn in it.
 let panel = null;
-// A request answered front.not_signed_in sends the page on the sign-in trip, once a tab; refused
-// again after the trip, the page shows the failed trip's message in place of the step, and the
-// printer-status icon a grey dot and "…", since the page cannot ask.
-const signIn = createSignInTrip({
-  tab: sessionTab, clock: realClock, here: () => pageAddress(), trip: home.trip,
-  whenQuiet: quietMoments(window, document),
-  onFailed: (report, again) => {
-    panel.showInPlace(signInFailedMessage(report, again));
-    // not yet answered, the icon already shows the grey dot and "…"
-    const status = store.get().printerStatus;
-    if (status) store.set({ printerStatus: { ...status, printer: null, answeredAt: realClock.now() } });
-  },
-});
+// The module that makes every request, once made below; the panel's pieces made before it reach it
+// through this.
+let api = null;
+const lazyApi = { get: (path, options) => api.get(path, options), post: (path, options) => api.post(path, options) };
+
+// Inside Onshape's panel: the panel context read and checked from the page's address, the page id
+// the front server wrote into the page (one of the page's own when none), the page's lines sent in
+// batches, the loop guard on the user, the group that follows the document, and the trip by Connect.
+let onshape = null;
+let home;
+let signIn;
+if (inOnshape) {
+  const context = readPanelContext({
+    search: location.search, ancestorOrigins: location.ancestorOrigins ? Array.from(location.ancestorOrigins) : [],
+    extraOrigin: metaOf('penguinslicer-onshape-extra-origin'),
+  });
+  const pageId = pageIdOf(metaOf('penguinslicer-page-id'), () => randomId());
+  const lines = createLines({ api: lazyApi, clock: steadyClock, pageId, everyS: everySecondsOf(metaOf('penguinslicer-panel-lines-s')), startedAt: 0 });
+  const record = (kind, fields) => lines.add(kind, fields);
+  const guard = createUserGuard({ keep: browserKeep, clock: realClock, panelUser: context.headers.user, record });
+  const group = createPanelGroup({
+    keep: browserKeep, clock: realClock, company: context.headers.company,
+    expectedUser: () => guard.signedInAs() ?? context.headers.user, record,
+  });
+  let seenUser = null;
+  const whoIsSignedIn = () => whoIsSignedInBy(lazyApi)();
+  const connectTrip = createConnectTrip({
+    open: (address) => window.open(address, WINDOW_NAME, WINDOW_FEATURES),
+    listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, source: event.source })),
+    clock: realClock, whoIsSignedIn, record, pageId, origin: location.origin,
+  });
+  home = panelHome({ group, seenMe: () => seenUser });
+  signIn = createPanelSignIn({
+    connectTrip, guard, whoIsSignedIn, cameFromConnect: pageQuery.has('after'),
+    show: ({ kind, what, todo, label, press }) => panel.showInPlace(message({ kind, what, todo, actions: [{ label, primary: true, onClick: press }] })),
+    clear: () => panel.clearInPlace(),
+  });
+  onshape = {
+    context, pageId, lines, guard, group, record,
+    extraHeaders: panelHeaders({ context, pageId, guard, group }),
+    // each /api/me the page reads: the user it names, for the group's memory and the loop guard
+    seen(me) {
+      if (!me || !me.user || typeof me.user.id !== 'string') return;
+      seenUser = me.user.id;
+      guard.seen(me.user.id);
+    },
+  };
+} else {
+  home = tabHome({ go: (address) => goTo(address) });
+  // A request answered front.not_signed_in sends the page on the sign-in trip, once a tab; refused
+  // again after the trip, the page shows the failed trip's message in place of the step, and the
+  // printer-status icon a grey dot and "…", since the page cannot ask.
+  signIn = createSignInTrip({
+    tab: sessionTab, clock: realClock, here: () => pageAddress(), trip: home.trip,
+    whenQuiet: quietMoments(window, document),
+    onFailed: (report, again) => {
+      panel.showInPlace(signInFailedMessage(report, again));
+      // not yet answered, the icon already shows the grey dot and "…"
+      const status = store.get().printerStatus;
+      if (status) store.set({ printerStatus: { ...status, printer: null, answeredAt: realClock.now() } });
+    },
+  });
+}
 // A request answered front.group_not_allowed makes the page take the first of the user's groups.
 let groupChoice = null;
-const api = createApi({
+api = createApi({
   transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn,
   groupRefused: { refused: (report) => groupChoice.refused(report) },
+  extraHeaders: onshape ? onshape.extraHeaders : null,
 });
 panel = createPanel(document.getElementById('wizard'), { api, clock: realClock, store });
 const reports = createReports({
-  api, clock: realClock, page: randomId(), environment: browserEnvironment(),
+  // inside Onshape's panel the page id is the reports' `page`, so that they join the page's story
+  api, clock: realClock, page: onshape ? onshape.pageId : randomId(), environment: browserEnvironment(),
   step: () => (store.get().advanced ? 'advanced' : store.get().step),
 });
 // Every error the page's code did not catch and every rejected promise nobody handled.
@@ -114,7 +186,10 @@ const groupDetails = createGroupDetails(document.getElementById('wizard'), {
 });
 const signOut = createSignOut({ api, storage, go: (address) => goTo(address), notify: (n) => panel.notify(n), signIn });
 createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
-const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), { parts, geometry, panel, window });
+const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), {
+  parts, geometry, panel, window,
+  onshape: onshape ? { prompt: CLICK_A_PART, arriving: ARRIVING, noDocument: onshape.context.usable ? null : NO_DOCUMENT } : null,
+});
 const layout = createLayout({ geometry, storage, store, parts, panel });
 const layoutStep = createLayoutStep(document.querySelector('section.step[data-step="layout"]'), {
   layout, parts, geometry, frames: realFrames, store, reportDrawing,
@@ -130,7 +205,16 @@ settings.subscribe(() => layout.settingsChanged());
 // The opening, then the stored plate's changes and parts taken up: advanced settings again when it
 // was open, the parts' rows, and an upload again for each part whose upload had not been
 // answered; then the stored layout, which joins the parts on the Layout step.
-const opened = openWizard({ api, store, panel, storage, choose: home.chooseGroup, groupChoice }).then(async (outcome) => {
+// Inside Onshape's panel each /api/me the opening reads is seen first by the panel's pieces.
+const openingApi = onshape ? {
+  ...api,
+  get: async (path, options) => {
+    const answer = await api.get(path, options);
+    if (path === '/api/me' && answer.ok) onshape.seen(answer.body);
+    return answer;
+  },
+} : api;
+const opened = openWizard({ api: openingApi, store, panel, storage, choose: home.chooseGroup, groupChoice }).then(async (outcome) => {
   if (outcome.opened) {
     await settings.resume();
     await parts.resume();
@@ -209,12 +293,55 @@ const reloader = createReloader({
   reload: () => reloadPage(),
 });
 
+// Inside Onshape's panel (phase 4): the exchange with Onshape's page and the picks. applicationInit
+// at once; the selection asked for while the Parts step is shown, once the page has opened; each
+// pick's row shown the moment it is heard, the part added as any part when it comes, a refusal
+// shown as a notification; the page's lines sent when it is hidden or left.
+let onshapePanel = null;
+if (onshape) {
+  const { context, lines, record } = onshape;
+  onshapePanel = createOnshapePanel({
+    context, api, clock: realClock, lines, hash: sha256Hex, badAnswer,
+    post: (data, targetOrigin) => window.parent.postMessage(data, targetOrigin),
+    listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, fromParent: event.source === window.parent })),
+  });
+  onshapePanel.subscribe((event) => {
+    if (event.type === 'heard') {
+      parts.pickHeard(event.pick);
+    } else if (event.type === 'part') {
+      parts.pickEnded(event.pick, event.partSet);
+    } else {
+      parts.pickEnded(event.pick);
+      if (event.type === 'refused') panel.notify({ kind: 'error', what: event.report.message, todo: event.report.remedy, key: `pick:${event.pick}` });
+    }
+  });
+  onshapePanel.start();
+  opened.then((outcome) => {
+    if (!outcome.opened) return;
+    const follow = (step) => { if (step === 'parts') onshapePanel.enterParts(); else onshapePanel.leaveParts(); };
+    follow(store.get().step);
+    store.subscribe((state, before) => { if (state.step !== before.step) follow(state.step); });
+  });
+  // the page opened: what it was given, as the browser shows it
+  openedFields({ win: window, doc: document, context, home: 'wizard' })
+    .then((fields) => record('opened', fields))
+    .catch((error) => record('script_fault', { where: 'browser_half', detail: faultText(error) }));
+  // a fault the page's code did not catch is a line too, beside its report about itself
+  window.addEventListener('error', (event) => record('script_fault', { where: 'browser_half', detail: faultText(event.error ?? { name: 'Error', message: event.message }) }));
+  window.addEventListener('unhandledrejection', (event) => record('script_fault', { where: 'browser_half', detail: faultText(event.reason) }));
+  // the page's width, when it changes, at most once in 5 seconds
+  const widthLine = createWidthLine({ clock: realClock, readWidth: () => document.documentElement.clientWidth, record });
+  window.addEventListener('resize', () => widthLine.resized());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lines.flush(); });
+  window.addEventListener('pagehide', () => { onshapePanel.pageLeft(); lines.flush(); });
+}
+
 const opening = endOpening(opened, {
   report: (what, fields) => reports.failure(what, fields),
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, home, signIn, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
+export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

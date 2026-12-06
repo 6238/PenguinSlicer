@@ -31,7 +31,10 @@ export function firstSentence(text) {
 }
 
 // createPartsStep(section, {parts, geometry, panel, window}) draws the step and keeps it drawn.
-export function createPartsStep(section, { parts, geometry, panel, window: win = globalThis }) {
+//   onshape    inside Onshape's panel (phase 4): {prompt, noDocument}, the prompt above the list in
+//              place of the upload area ("Click a part in Onshape."), or, for a page opened without
+//              a document, the Onshape integration's two sentences; null in a tab
+export function createPartsStep(section, { parts, geometry, panel, window: win = globalThis, onshape = null }) {
   const doc = section.ownerDocument;
   const $ = (selector) => section.querySelector(selector);
   const dropzone = $('#dropzone');
@@ -41,11 +44,26 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
   const holds = $('.step-holds');
   const removeAll = $('.remove-all .btn');
   const items = new Map();            // key: its <li>
+  const flashed = new Map();          // key: the row's flashes last drawn
   const pictures = new Map();         // "key colour": a canvas, or a promise of one
   let shownHolds = null;              // what the holds say, so that they are drawn again only on a change
 
   dropzone.querySelector('p').textContent = UPLOAD_PROMPT;
   removeAll.textContent = REMOVE_ALL_PARTS;
+
+  // Inside Onshape's panel: the prompt (the mockup's #parts-onshape) and no upload area.
+  if (onshape) {
+    $('#parts-upload').hidden = true;
+    const box = $('#parts-onshape');
+    box.hidden = false;
+    const status = $('#select-status');
+    if (onshape.noDocument) {
+      status.hidden = true;
+      box.append(message({ kind: 'warn', what: onshape.noDocument.message, todo: onshape.noDocument.remedy }));
+    } else {
+      status.textContent = onshape.prompt;
+    }
+  }
 
   // ---- the switch
   const units = $('#upload-units');
@@ -190,7 +208,8 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
     const dims = li.querySelector('.dims');
     dims.classList.toggle('slow', row.arriving && row.slow);
     if (row.arriving) {
-      dims.textContent = row.slow ? ROW_SLOW : UPLOADING;
+      // a part from Onshape arrives from Onshape, its pick and then its upload alike
+      dims.textContent = row.slow ? ROW_SLOW : (row.source === 'onshape' && onshape ? onshape.arriving : UPLOADING);
       dims.removeAttribute('title');
       delete dims.dataset.tip;          // the panel's own tooltip, which a title becomes
     } else {
@@ -205,6 +224,15 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
     const remove = li.querySelector('.remove');
     remove.setAttribute('aria-label', REMOVE_PART(row.name));
     remove.title = REMOVE_PART(row.name);
+    // a pick's row, which has no part yet, cannot be removed or counted by hand
+    remove.hidden = row.pick !== null && row.pick !== undefined;
+    // a click in Onshape on a part already listed raised its quantity: the row flashes again
+    if ((row.flashes ?? 0) > (flashed.get(row.key) ?? 0)) {
+      li.classList.remove('flash');
+      void li.offsetWidth;            // so that the flash runs again on a second click
+      li.classList.add('flash');
+    }
+    flashed.set(row.key, row.flashes ?? 0);
     const sub = li.querySelector('.sub');
     const notes = [];
     for (const warning of row.arriving ? [] : row.warnings) {
@@ -219,7 +247,7 @@ export function createPartsStep(section, { parts, geometry, panel, window: win =
   function draw() {
     const rows = parts.rows();
     const keys = new Set(rows.map((r) => r.key));
-    for (const [key, li] of items) if (!keys.has(key)) { li.remove(); items.delete(key); }
+    for (const [key, li] of items) if (!keys.has(key)) { li.remove(); items.delete(key); flashed.delete(key); }
     for (const id of pictures.keys()) if (!keys.has(id.split(' ')[0])) pictures.delete(id);
     rows.forEach((row, index) => {
       let li = items.get(row.key);

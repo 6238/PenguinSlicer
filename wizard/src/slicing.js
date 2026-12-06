@@ -91,6 +91,7 @@ export const SERVICE_CODES = new Set([
   'front.not_from_wizard', 'front.sliced_file_not_ready', 'front.slice_unreachable', 'front.state_bucket_unreachable',
   'front.unexpected', 'front.too_many_reports', 'front.bad_request', 'front.no_such_request',
   'front.sign_in_unavailable',
+  'onshape.allowance_spent',
   'delivery.request_too_large',
   'wizard.bad_answer', 'wizard.plate_configuration_over_size', 'wizard.layout_failed', 'wizard.preview_failed',
   'wizard.preview_unreadable',

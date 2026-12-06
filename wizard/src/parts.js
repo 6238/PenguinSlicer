@@ -220,7 +220,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   }
 
   const newRow = (fields) => ({
-    arriving: true, slow: false, drawn: false, record: null, warnings: [], saved: true, source: 'file',
+    arriving: true, slow: false, drawn: false, record: null, warnings: [], saved: true, source: 'file', flashes: 0, pick: null,
     ...fields, key: `${fields.sha256}.${fields.units}`, stop: new AbortController(),
   });
 
@@ -245,6 +245,8 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     const listed = rows.find((r) => r.key === key);
     if (listed) {
       listed.quantity = clampQuantity(listed.quantity + part.quantity);
+      // a click in Onshape on a part already listed: its row flashes (panel/parts-step.js)
+      if (source === 'onshape') listed.flashes += 1;
       persist();
       publish();
       return;
@@ -325,6 +327,36 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     },
     addPartSet: (partSet) => addPartSet(partSet),
 
+    // Inside Onshape's panel (phase 4): a part clicked in Onshape, from the moment its pick is
+    // heard until its bytes come. Its row, "Arriving from Onshape…" with no name and no picture,
+    // is held in memory only (it has no hash yet, so it is never written to the stored plate) and
+    // counted among the parts still arriving, so that the Preview step waits for it (idle).
+    pickHeard(number) {
+      if (rows.some((r) => r.pick === number)) return;
+      let done;
+      const ended = new Promise((resolve) => { done = resolve; });
+      rows.push({
+        key: `pick:${number}`, pick: number, sha256: null, units: null, name: '', source: 'onshape', quantity: 1,
+        arriving: true, slow: false, drawn: false, record: null, warnings: [], saved: true, flashes: 0,
+        stop: new AbortController(), ended: done,
+      });
+      track(ended);
+      publish();
+    },
+    // The pick has ended: its row goes, and with the part set it brought (a click that became a
+    // part) the part is added as any part is, merging into a row already listed. Without one (a
+    // refusal, or the page left) nothing is added; the caller shows the refusal. A row Remove all
+    // parts took away adds nothing either.
+    pickEnded(number, partSet = null) {
+      const row = rows.find((r) => r.pick === number);
+      if (!row) return Promise.resolve();
+      rows = rows.filter((r) => r !== row);
+      publish();
+      const adding = partSet ? addPartSet(partSet) : Promise.resolve();
+      adding.finally(() => row.ended()).catch(() => {});
+      return adding;
+    },
+
     setQuantity(key, n) {
       const row = rows.find((r) => r.key === key);
       if (!row) return;
@@ -335,6 +367,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
 
     async remove(key) {
       const row = rows.find((r) => r.key === key);
+      if (row && row.pick !== null) { rows = rows.filter((r) => r !== row); row.ended(); publish(); return; }
       if (row) await drop(row);
     },
 
@@ -359,7 +392,11 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     // filament, the profile and the changes stay. The caller asks the user first.
     async newPlate() {
       generation += 1;
-      for (const row of rows) { row.stop.abort(); geometry.forget(row.key); }
+      for (const row of rows) {
+        row.stop.abort();
+        if (row.pick !== null && row.ended) row.ended();     // a pick's row: nothing waits for it now
+        else geometry.forget(row.key);
+      }
       rows = [];
       publish();
       await adding;

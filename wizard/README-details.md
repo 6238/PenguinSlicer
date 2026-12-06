@@ -46,6 +46,12 @@ group details with changing the group and a group the user no longer belongs to
 ([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)); with the
 command that measures progress through the hosts
 ([How the trials and measurements are run](#how-the-trials-and-measurements-are-run)).
+Of phase 4, everything its item in [By phase](#by-phase) lists is built against the fake front
+servers and the fake Onshape's page, as "As built, phase 4" under
+[Inside Onshape's panel](#inside-onshapes-panel-phase-4) says, with the panel's rows of
+[The current group](#the-current-group) and [The Parts step](#the-parts-step) and the third
+source of the build in [The project and its tools](#the-project-and-its-tools); the joined run
+with the real front server is unit JOIN's, and nothing of it has met real Onshape.
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -1044,26 +1050,79 @@ Tests: `tests/signing-out.test.js`, and in Chromium
 
 ### Inside Onshape's panel (phase 4)
 
+The requests and pages are the contracts'
+([Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel),
+[the Onshape integration and the front server](../contracts/onshape-front-server.md)); the
+browser half that talks to Onshape's page is the Onshape integration's
+([its details](../onshape/README-details.md)).
+
 - `GET /?in=onshape&…` with no sign-in answers the **Connect page**, the front server's
-  plain page with one button, **Connect**, which opens `/signin?window=1&return=/` in a small
-  window. The window makes the trip and tells its opener `{"penguinslicer": "signed_in"}` or
-  `{"penguinslicer": "sign_in_failed", "report": …}` and closes itself; the opener accepts a
-  message only from the front server's own address. On `signed_in` the Connect page reloads
-  itself, or an open page goes on with the request that was refused; on `sign_in_failed` the
-  panel shows the report's sentences in place of the step, with Connect.
+  plain page whose one script, `/open/connect.js`, is the Onshape integration's. **Connect**
+  opens `/signin?window=1&page=<page id>&return=/` in a small window (`penguinslicer_signin`,
+  520 by 720) in the click itself. The window's last page tells its opener
+  `{"penguinslicer": "signed_in"}` or `{"penguinslicer": "sign_in_failed", "report": …}` and
+  closes itself; the opener hears a message only from the front server's own address and the
+  window it opened, and also watches the window: closed, it asks `GET /api/me` without
+  `X-PenguinSlicer-Onshape-User`; after 180 s open it asks once and goes on watching. Signed
+  in, the Connect page loads its own address again with `after=<page id>`.
 - An open page in the panel that meets `front.not_signed_in` shows Connect in place of the
-  step's content, since a panel cannot leave for Onshape unseen.
-- Every request from the panel carries `X-PenguinSlicer-In: onshape`, the document's id in
-  `X-PenguinSlicer-Onshape-Document`, and, when Onshape tells the panel, the user in
-  `X-PenguinSlicer-Onshape-User` and the company in `X-PenguinSlicer-Group`. A different
-  person signed in to Onshape is answered `front.not_signed_in`; after Connect, `/api/me`
-  names the new user and the page clears the previous user's stored work.
+  step's content (`panel.showInPlace`), since a panel cannot leave for Onshape unseen.
+- Every request from the panel carries the headers of
+  [a page in Onshape's panel](../contracts/onshape-front-server.md#the-headers-of-a-page-in-onshapes-panel);
+  the company travels only on `GET /api/me` ([The current group](#the-current-group)). A
+  different person signed in to Onshape is answered `front.not_signed_in`; after Connect,
+  `/api/me` names the new user and the page clears the previous user's stored work.
 - The sign-in lasts as long as the user is signed in to Onshape; there is no Sign out link.
-- Open: whether Onshape tells a panel the user and the company, and whether the trip can be
-  made inside the panel without the user seeing it
-  ([To be confirmed inside Onshape, in phase 4](README.md#to-be-confirmed-inside-onshape-in-phase-4)).
-  Build Connect; send the user and group headers only when Onshape gives them; if the unseen
-  trip works in real Chrome, Connect goes.
+
+**As built, phase 4** (against the fake front servers and the fake Onshape's page; the joined
+run with the real front server is unit JOIN's).
+
+- **The home** is chosen in `src/main.js` from the page's query: with `in=onshape`,
+  `panelHome` (`src/panel-home.js`): no `trip` of the tab's, `signOut` false, `offersGroups`
+  false, `chooseGroup` the panel's group (`src/panel-group.js`). Without it the tab's home and
+  `createSignInTrip` exactly as before.
+- **The panel context** is `readPanelContext` of the Onshape integration, given
+  `location.search`, `location.ancestorOrigins` and the tag `penguinslicer-onshape-extra-origin`;
+  the page id is the tag `penguinslicer-page-id` (`pageIdOf`: one of the page's own,
+  `randomId()`, when none is in its form), and is the reports' `page`.
+- **The trip by Connect** (`createPanelSignIn` in `src/panel-home.js`) is the sign-in trip's
+  interface for `src/api.js`: `refused(report)` shows Connect in place of the step (the
+  report's sentences, kind `info` for `front.not_signed_in`, `error` otherwise; the blocked
+  window's `WINDOW_BLOCKED`) and answers a promise; every request refused meanwhile waits on the
+  same one; when the trip (`createConnectTrip`, the Onshape integration's) ends signed in the
+  step comes back (`panel.clearInPlace`) and each waiting request is made again, counted
+  afresh. `api.request` takes that promise from `refused` (a tab's trip answers `true`, as
+  before). The question after a trip is `whoIsSignedInBy(api)`: `GET /api/me` with
+  `withoutOnshapeUser` and `trip: false`, so its own refusal is an answer.
+- **The loop guard** (`createUserGuard`, `src/panel-user-guard.js`): `afterConnect(user)` after
+  every trip that ends signed in, firing when the user is not the panel context's (letter case
+  set aside); the finding kept in the browser's storage (`browserKeep`, `localStorage`, key
+  `penguinslicer.onshape_user_guard`, by the panel user's id) for `USER_GUARD_DAYS` (30);
+  `headerUser()` sends no user while it is kept (the line `used`, once a load); `seen(user)`
+  at each `/api/me` of the opening drops a finding whose user is another (`cleared`). On a
+  load whose address has `after` (the Connect page's trip has just been made), the first
+  refusal while the user is sent asks who is signed in first, and goes on without Connect when
+  the guard fires.
+- **The headers** are `panelHeaders` (`src/panel-headers.js`), given to `createApi` as
+  `extraHeaders`. `/api/onshape/lines` acts for no group.
+- **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
+  `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt as before.
+  `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again.
+- **The page's lines**: `createLines` of the Onshape integration over the page's api (`once`,
+  `keepalive`), every `PANEL_LINES_S` or the tag `penguinslicer-panel-lines-s`; `opened`
+  (`home` `wizard`), `script_fault` (`browser_half`, every uncaught error and unhandled
+  rejection, beside the report `page_failed`), `width` (`createWidthLine`), `group_chosen`,
+  `user_guard`, `signin_window` and `signin_check` of a trip by Connect, and the exchange's
+  own lines; sent at once when the page is hidden or left (`pagehide` also ends each pick in
+  flight as `stopped`).
+
+Tests: `tests/panel-headers.test.js`, `tests/panel-group.test.js`,
+`tests/panel-user-guard.test.js`, `tests/panel-sign-in.test.js` and the phase 4 tests at the
+end of `tests/retry.test.js` and `tests/user-words.test.js`; in Chromium
+`tests_browser/test_onshape_panel.py`, the page in the fake Onshape's page
+(`onshape/fake/`) on another port, which shows what Node cannot: a real frame of another
+origin, messages both ways, a real small window telling a real opener, the Connect page's own
+script on the contract's markup, and the lines reaching the fake front server.
 
 Tests: on the fake clock with the fake front server, a `front.not_signed_in` while a pointer
 is down starts no navigation until the pointer is up and no menu, joined box, confirmation or
@@ -1085,11 +1144,19 @@ every request that acts for a group
 - **A user in one group**, which is nearly every user, has nothing to manage: the header's
   second line names the configuration in use as plain text, with no group details, no list,
   no "Signed in as" and nothing to choose.
-- **Inside Onshape** (phase 4) the current group is the group of the document the user has
-  open, sent as `X-PenguinSlicer-Group` when Onshape gives the company and otherwise found by
-  the front server from the document. No choice is offered, even to a user in several groups.
-  The front server reads the user's groups again itself when the panel names a company the
-  sign-in does not list.
+- **Inside Onshape** (phase 4) the current group follows the document where the user belongs
+  to it ([the contract](../contracts/wizard-front-server.md#inside-onshapes-panel)). The
+  opening's `GET /api/me` carries `X-PenguinSlicer-Onshape-Company`, the panel context's
+  company, unless there is none or the browser remembers, from the last `NOT_IN_COMPANY_H`
+  (24) hours, that this user is not in it (`browserKeep`, key
+  `penguinslicer.onshape_not_in_company`, by company, with the user's id and the time). The
+  company among the answer's groups is the current group; otherwise the group a tab would
+  open in (`chooseByUser`), and, when the company was named, the memory is written.
+  `createPanelGroup` (`src/panel-group.js`) is the home's `chooseGroup`, called by the storage
+  module before the stored plate is taken up, so a stored plate of another group is not
+  shown; its first call of a load writes the line `group_chosen` (`company`, `not_in_company`,
+  `remembered`, `no_company`). Every request then carries `X-PenguinSlicer-Group` as in a tab.
+  No choice is offered, even to a user in several groups.
 - **The configuration is always usable.** The header names `GET /api/configuration`'s `name`;
   when `source` is `"default"` it says "Config: PenguinSlicer default". The wizard has no
   screen for a saved configuration that cannot be read: the front server serves the default
@@ -1239,7 +1306,7 @@ mockup, under "Parts" in `css/panel.css`.
 | Screen or state | What the user sees and does | Mockup |
 |---|---|---|
 | Outside Onshape (phase 2) | An upload area for STL files, dropped or chosen, binary STL only ("Drop STL files here, or click to choose"). Beside it the switch "Read STL files in: inches / millimetres", which says how the next files are read; it starts at the configuration's `upload_units`, and the user's choice is kept in the browser's storage (record `uploadUnits`). A row has no switch of its own: a part read in the wrong units is removed and added again | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), departed from |
-| Inside Onshape (phase 4) | A prompt above the list, "Click a part in the Part Studio" or "Click a part in the assembly", that never changes. A click on a part adds it with quantity 1; a click on one already listed raises its quantity by one and flashes its row. In an Assembly a click on an instance, in Onshape's list or graphics area, adds its part. No button adds every part | [decision 14](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), [decision 21](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
+| Inside Onshape (phase 4) | A prompt above the list, "Click a part in Onshape." (`CLICK_A_PART`, the Onshape integration's), in `#parts-onshape` `#select-status`, that never changes; `#parts-upload` hidden. A click on a part adds it with quantity 1; a click on one already listed raises its quantity by one and flashes its row (`.part-item.flash`). In an Assembly a click on an instance, in Onshape's list or graphics area, adds its part. No button adds every part. The moment a pick is heard, a row "Arriving from Onshape…" (`ARRIVING`) with no name, no picture and no remove button (`parts.pickHeard`), in memory only, counted as arriving, tracked so that `parts.idle()` and the Preview step wait for it; on the part, `parts.pickEnded(n, partSet)` drops it and adds the part set as any; on a refusal, `parts.pickEnded(n)` and the report's sentences as a notification (key `pick:<n>`). Opened without a usable document: `NO_DOCUMENT`'s two sentences in place of the prompt, and no selection asked for | [decision 14](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), [decision 21](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | **Remove all parts** | A button on this step, under the line that counts the plate, shown while the plate holds parts, that empties the plate: the parts, the layout and the slice go, with a new `plate_id`; the filament, the profile and the changes stay. It asks first, in a confirmation in the same words: "Remove all parts?", with Cancel (first and focused) and Remove all (`REMOVE_ALL_PARTS`, `REMOVE_ALL_QUESTION`, `REMOVE_ALL`, `CANCEL`). No "plate" in the button or the confirmation (phase 2 review, item 1). A plate that is printing goes on printing and is then shown as a print, in the printer-status icon and the printer details, and no longer as this tab's plate. No count of plates is kept or shown | None: designed in the guide |
 | A row | The part's picture, name, size in its own units, quantity and a remove button; no refresh button (a part changed in Onshape is removed and added again). The quantity cannot be typed or clicked past 150 | [decision 18](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | A part arriving | Its row with a thin progress bar and "Arriving from Onshape…" or "Uploading…", its picture faded and its quantity not yet changeable. The bar promises no duration: it moves to and fro | [decision 15](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
@@ -4496,7 +4563,7 @@ the same page in Onshape's right panel, from phase 4, told apart by `in=onshape`
 | A part's units | The switch beside the upload area | The units of the Part Studio or Assembly |
 | Where to mend a broken part | "your CAD program" | "Onshape" |
 | Sign-in | Thirty days from its last use; the page's own trip to Onshape when it is missing; a Sign out link | Connect the first time in a browser, with a small window that closes itself; after that as long as the user is signed in to Onshape; no Sign out link |
-| The group | The user's one group; a user in several chooses | The group of the document the user has open; never chosen |
+| The group | The user's one group; a user in several chooses | The company of the document the user has open, when the user is in it; otherwise the group a tab would open in; never chosen |
 | The browser's storage | Shared by every tab at the same address, each with its own plate in it | Kept apart by Chrome from the tabs', although the address is the same; each Onshape tab with its own plate in it |
 | Width | Whatever the window gives | Whatever the user drags the panel to, from 320 px |
 
@@ -4868,6 +4935,18 @@ of what it imports); two files that would get the same built name. Only `src` an
 read in `index.html`: an address in another attribute (`srcset`, `poster`, `data`) is neither
 rewritten nor refused, and the content security policy is what stops it loading.
 
+**The third source, as built (phase 4).** `build.py --onshape` (by default `onshape/src/` beside
+the wizard) is taken as a third source
+([What the wizard's build adds](../contracts/onshape-front-server.md#what-the-wizards-build-adds)):
+every file of it is built as one of the page's, flat in `wizard/dist/assets/` under its hashed
+name, so a page module imports the Onshape integration by its path from itself
+(`'../../onshape/src/onshape-panel.js'`), and a file there named as one of the wizard's is
+refused as two files of one built name. Every file of `onshape/src/open/` is also written to
+`wizard/dist/open/` under its own name, unhashed and byte for byte, the folder emptied first;
+a module there importing anything but another file of that folder by a name starting `./` is
+refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
+(`tests/python/test_build.py`, the phase 4 tests at its end).
+
 **Make targets,** each run as `make -C wizard <target>`:
 
 | Target | What it does |
@@ -4875,7 +4954,7 @@ rewritten nor refused, and the content security policy is what stops it loading.
 | `install` | The `uv` environment and Playwright's Chromium; fails naming the version when Node is older than 24 ("Node 22.3.0 is older than 24: the wizard's tests need Node 24 or later.") |
 | `test` | The tests without a browser window: the fast suite (Node's check, then `test-page`, the page's tests on Node, then `test-tools`, the tools' tests on pytest) |
 | `test-browser` | The tests in Chromium, after `build` |
-| `build` | `wizard/dist/` from `wizard/src/` and `wizard/vendor/` |
+| `build` | `wizard/dist/` from `wizard/src/`, `wizard/vendor/` and, from phase 4, `onshape/src/` (its `open/` folder also to `wizard/dist/open/`) |
 | `look` | After `build`: pictures of the panel as a whole beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/phase-2/look/wizard-2/` with an `index.html` showing the pairs |
 | `look-parts` | After `build`: the picture of each kept part as its row will show it, at 88 pixels, drawn by the page's own worker in Chromium, into `docs/orchestration/phase-2/look/wizard-3/` (`wizard/tests_browser/look_parts.py`), printing the main thread's longest hold for each part |
 | `look-parts-step` | After `build`: the mockup's Parts step beside the built one, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows and in the screens it never drew, into `docs/orchestration/phase-2/look/wizard-4/` with an `index.html` of the pairs (`wizard/tests_browser/look_parts_step.py`) |
@@ -5195,6 +5274,16 @@ apart from a tab's; Connect with its small window and the sign-in that follows O
 that follows the document; the panel's headers
 ([Inside Onshape's panel](#inside-onshapes-panel-phase-4);
 [Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel)).
+
+Built Sun 2026-12-06, against the fake front servers and the fake Onshape's page, as "As built,
+phase 4" under [Inside Onshape's panel](#inside-onshapes-panel-phase-4) says: the home beside the
+tab's, the trip by Connect with the blocked window, no Sign out, the group with its 24-hour
+memory, the loop guard, the panel's headers, the page id as the reports' `page`, the three new
+quiet retries, the Parts step's prompt with no upload area, the arriving row in memory only and
+counted as arriving, merging with a flash, a failed pick's notification, a page opened without a
+document, the page's lines, and the build taking `onshape/src/`. The tab's page is unchanged; its
+tests pass as before. Its record:
+[the record of unit BROWSER](../docs/orchestration/phase-4/records/browser.md).
 
 ### Phase 5, the real printer
 

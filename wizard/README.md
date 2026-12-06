@@ -607,13 +607,28 @@ window in which the trip to Onshape is made, and the window closes itself when t
 is done; the panel then shows the wizard on its first step. A page already open whose
 sign-in runs out shows the same button in place of the step's content. After that a user who opens
 the panel sees the wizard, and nothing about signing in. That one click is what the
-design relies on. A trip to Onshape that the user never sees, with no button and no
-window, is what phase 4 tries for
-([To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4)).
+design relies on; a trip to Onshape that the user never sees, with no button and no
+window, is not tried.
+
+The page learns how the trip ended in two ways and depends on neither alone. The small
+window tells the page that opened it, when it can; and the page watches the window, and
+when it sees it closed asks who is signed in. A trip through another site can cut the
+window off from the page that opened it, which is why PenguinCAM's panel watches the
+window too. After three minutes with the window still open the page asks once, and then
+goes on watching for as long as the window stays open, since a first approval of the app
+may take longer; it shows a failure only once the window has closed. The window is opened
+in the press itself, before anything else, so that the browser counts it as the user's
+own act. When the browser blocks it anyway, the panel says so in place: "Your browser
+blocked the sign-in window." and "Allow pop-ups for Onshape (the icon at the right of the
+address bar) and press Connect again." The browser keeps that permission for the Onshape
+tab, not for PenguinSlicer. Every step of this, from the press to the answer, is recorded
+in the server's log, so that a sign-in that goes wrong in someone's Onshape can be
+understood without them.
 
 **When the sign-in is missing or has run out,** the page makes the trip to Onshape by
 itself and returns to the same step, with the plate as it was; inside the panel the
-trip is made by Connect and its small window, unless the unseen trip proves possible.
+trip is made by Connect and its small window, shown in place of the step's content, and
+once it ends signed in the step comes back and what was refused is asked again.
 The first time, Onshape asks the user to allow PenguinSlicer to read who they are,
 which companies and classrooms they belong to, and their documents. PenguinSlicer never
 asks for permission to write anything. After that a user who is signed in to Onshape is
@@ -647,6 +662,15 @@ made again for that person, by the same trip. The browser's stored work is tied 
 signed-in user, and when a different user signs in at the same browser the previous
 user's stored work is cleared, so nobody is shown another person's parts. The previous
 user, coming back to that browser later, starts with an empty plate.
+
+Inside Onshape's panel the page names, with every request, the person Onshape says is
+using the panel, and the front server treats a mismatch with its sign-in as no sign-in,
+so Connect signs in the right person. That Onshape names that person by the same id the
+sign-in reads is only believed. So the page guards against a loop: if, straight after a
+trip by Connect, the person signed in is still not the one Onshape names, the page stops
+naming them, records what the two ids looked like, and works as the person signed in.
+It keeps that finding in the browser for thirty days, so that a later panel does not ask
+for Connect again, and drops it as soon as another person signs in.
 
 **Outside Onshape** a sign-in lasts thirty days from its last use: each use extends it,
 so a user who opens PenguinSlicer at least once in thirty days is not asked to sign in
@@ -686,12 +710,20 @@ Penguins)", by the name of the Onshape company or classroom, or by the user's ow
 for a user who belongs to none. For this user the name is plain text: there is no list
 of groups, no box of details about the group, no "Signed in as" and nothing to choose.
 
-**Inside Onshape the group follows Onshape.** The current group is the group of the
-document the user has open, and no choice is offered, even to a user in several groups.
-A user who has just been added to an Onshape company has nothing to press either: the
-front server reads a user's groups again itself, at every sign-in and whenever Onshape
-says the user is working in a company that the sign-in does not list
-([the front server's guide](../front/README.md#groups-and-the-current-group)).
+**Inside Onshape the group follows the document, where the user belongs to it.** When
+the panel opens, before it takes up a stored plate, the page asks who the user is,
+naming the company of the document the user has open. When the user is in that company,
+it is the current group. Otherwise (a document shared from another company, a public
+one, or one in no company) the current group is the one a tab would open in: the group
+of the tab's own plate while the user still has it, else the user's last choice, else
+the first of their groups. No choice is offered inside the panel, even to a user in
+several groups. A user who has just been added to an Onshape company has nothing to
+press: naming a company the sign-in does not list makes the front server read the
+user's groups again, once
+([the front server's guide](../front/README.md#groups-and-the-current-group)). That
+costs one call to Onshape, out of a yearly allowance, so when the user turns out not to
+be in the company the browser remembers it for a day and does not name that company
+again until then.
 
 **The configuration is always one the wizard can use.** A group that has saved no
 configuration gets the built-in default, so a new group can slice without setting
@@ -743,30 +775,49 @@ the front server's sentence with its own.
 
 ### To be confirmed inside Onshape, in phase 4
 
-Two things about signing in and the group can only be confirmed with real Onshape.
+Two things about signing in and the group can only be confirmed with real Onshape. Each
+is built on a belief, works in a lesser way if the belief is wrong, and is recorded in
+the server's log at the first use, so that the log shows which way it went.
 
 - **Whether Onshape tells a panel who the user is and which company they are working
   in.** It is known to give the document and the element. Without the user, the page has
   nothing that tells it a different person is now signed in to Onshape, and PenguinSlicer
-  follows that person only when the sign-in is next made. Without the company, finding
-  the group of the document the user has open costs a call to Onshape for each document,
-  out of a yearly allowance.
+  follows that person only when the sign-in is next made. Without the company, the
+  current group is the one a tab would open in.
 - **Whether the trip to Onshape can be made inside the panel without the user seeing
   it.** PenguinCAM, the Popcorn Penguins' CNC wizard, does not manage it: it shows a
-  "Connect" button and signs in through a small window that closes itself. That is the
-  baseline here, one click the first time in a browser. If the unseen trip works in
-  real Chrome, the Connect button goes.
+  "Connect" button and signs in through a small window that closes itself. That is what
+  is built, one click the first time in a browser; the unseen trip is not tried.
 
 ## The Parts step
 
 The wizard opens here. The step is the list of parts to print, each with a quantity.
 
 **Adding a part inside Onshape** (phase 4). A prompt above the list says "Click a part in
-the Part Studio", or "Click a part in the assembly", and never changes. A click on a part
-in Onshape adds it with quantity 1; a click on a part already in the list raises its
-quantity by one and flashes its row, so a user who wants four clicks four times. In an
-Assembly a click on an instance, in Onshape's list or in its graphics area, adds that
-instance's part. There is no button that adds every part of an assembly.
+Onshape.", in a Part Studio and an Assembly alike, since telling the two apart before the
+first click would cost a call to Onshape each time the panel opens; it never changes, and
+there is no upload area. A click on a part in Onshape adds it with quantity 1; a click on
+a part already in the list raises its quantity by one and flashes its row, so a user who
+wants four clicks four times. In an Assembly a click on an instance, in Onshape's list or
+in its graphics area, adds that instance's part. There is no button that adds every part
+of an assembly.
+
+The moment a click is heard the list shows a row, "Arriving from Onshape…", with no name
+and no picture yet, while the part's file is fetched from Onshape; then the row becomes
+the part's, or merges into the row of the part already listed. Clicks are fetched one at
+a time, in the order made. That arriving row is kept in the page only, never in the
+browser's storage, since nothing yet identifies the part; a reload while it arrives loses
+only that row. It counts among the parts still arriving, so the Preview step waits for
+it as it waits for an upload. A click that cannot become a part removes its row and says
+why in a notification, in the Onshape integration's words: what was clicked and what to
+do, such as "Only a solid part can be printed. Click a solid part in Onshape." When
+Onshape does not answer, or asks PenguinSlicer to wait, the page asks again by itself,
+quietly, as it does for any request; when Onshape takes too long for one part, the page
+says so and does not ask again by itself, since each try costs calls to Onshape.
+
+A panel opened without a document, which Onshape is not believed to do, still opens, and
+the Parts step says "PenguinSlicer was opened without a document." with "Close this panel
+and open it from a Part Studio or an Assembly in Onshape."
 
 **Adding a part outside Onshape** (phase 2). An upload area takes STL files, dropped or
 chosen, and binary STL only: an STL file can be written as text or as binary, and no
@@ -2627,7 +2678,7 @@ guide holds in both, with these differences.
 | A part's units | The switch beside the upload area | The units of the Part Studio or Assembly |
 | Where to mend a broken part | "your CAD program" | "Onshape" |
 | Sign-in | Lasts thirty days from its last use; a trip to Onshape and back in the tab when it is missing; a Sign out link | One click on Connect the first time in a browser, with a small window that closes itself; after that it lasts as long as the user is signed in to Onshape and is not felt; no Sign out link |
-| The group | The user's one group; a user in several chooses | The group of the document the user has open; never chosen |
+| The group | The user's one group; a user in several chooses | The company of the document the user has open, when the user is in it; otherwise the group a tab would open in; never chosen |
 | The browser's storage | Shared by every tab at the same address, each tab with its own plate in it | Kept apart by Chrome from the tabs', although the address is the same; each Onshape tab with its own plate in it |
 | Width | Whatever the window gives | Whatever the user drags the panel to, from 320 px |
 
