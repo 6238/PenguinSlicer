@@ -717,7 +717,10 @@ opens the **group details** joined to it: the user's groups, one to a row, the c
 one checked. A click on another makes it the current group; a click elsewhere, Escape or
 the name again closes the group details. The choice is kept in the browser's storage
 until the user changes it, and it is the group a newly opened tab starts in. The change
-is made in one tab: another open tab goes on with its own group and its own plate.
+is made in one tab: another open tab goes on with its own group and its own plate. The
+tab opens the page again in the new group, a moment's navigation, so that the new group's
+configuration and printer are read as at any opening; nothing is lost by it, since the
+plate has just been emptied.
 
 **Changing the current group clears everything:** the parts, the layout, the settings
 and the slice, since all of them were made for the other group's configuration and
@@ -731,7 +734,10 @@ printer.
 empty plate as after any change of group, and says so in a notification: the front
 server's sentence that the user is not in that group ("You are no longer in 6238 (Popcorn
 Penguins)."), then the wizard's own of what it did, "PenguinSlicer now uses FRC 1678's
-configuration and printer."
+configuration and printer." The same is said when the page opens and finds that the group
+it was working in is no longer among the user's, as after signing in again once the user
+has left that company: the page asks the front server about that group once, and shows
+the front server's sentence with its own.
 
 ### To be confirmed inside Onshape, in phase 4
 
@@ -3241,6 +3247,25 @@ joined suite runs it over the real chain (the last item below). Built:
   plate's, an empty slot that cannot be chosen, and the step as before when the printer reports no
   filament sources. What the printer reports of its nozzle and its spools is read as believed until
   it is seen from the H2S; the page only shows the verdict it is given.
+
+Of phase 3, what the page does about signing in, signing out and the group is built, tested
+against stand-ins for the front server and not yet joined with the real front server's sign-in
+through Onshape. A page whose requests are refused for want of a sign-in makes the trip by itself
+at a quiet moment, which now also waits while a box, a menu or a question is open over the panel;
+a page that comes back from the trip still refused shows the message with Sign in with Onshape in
+place of the step and does not leave again by itself. Sign out sits under Back and Next on every
+step. A user in several groups has the configuration's name as a button that opens the group
+details; changing the group asks first when there is work to lose and then opens the page again in
+the new group with an empty plate, which is a moment's navigation. A group the user no longer
+belongs to, whether a request is refused for it or the page finds it gone when it opens, is
+replaced by the first of the user's groups and said in a notification. Where the page runs is one
+piece of its own that says how the trip is made, whether there is a Sign out link and how the
+current group is chosen, so that the page in Onshape's panel in phase 4 changes those three
+things and nothing else. Both stand-ins for the front server now refuse a request that changes
+something without the wizard's mark, as the front server does from this phase, so every test shows
+the page sends it. Whether progress reaches the page unheld through the hosts is measured by a
+command run by hand against the hosted address, which follows one slice two ways at once; its
+answer waits for the hosted service.
 
 What waits for the real printer. Everything else above is built and joined against the simulated
 printer, and unproven at the H2S. What a real printer reports while it heats, waits and fails, and
