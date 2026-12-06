@@ -339,7 +339,7 @@ type, or off its list, is left out of the written line; a field not named here i
 | `message_sent` | Every message to Onshape's page | `target_origin`. `message`: as above. `cut` | yes (the Connect page's `applicationInit`) |
 | `user_guard` | The loop guard | `state`: `fired` (after Connect the signed-in user is still not the panel context's), `used` (a load that sent no user because of a kept finding), `cleared` (a kept finding dropped, a different user having signed in). `panel_user` and `user`: each id's [shape](#the-shape-of-a-value) | no |
 | `group_chosen` | Once the current group is chosen | `how`: `company` (the panel context's company is among the user's groups), `not_in_company` (it was named and is not), `remembered` (not named: the browser remembers the user is not in it), `no_company` (the panel context has none) | no |
-| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, or `STOPPED` for the answer to a stop). `picks`: how many entries its list held | no |
+| `pick_heard` | A `REQUESTED_SELECTION` answer accepted | `message_id`: at most 64 characters. `status`: its `status.statusCode`, at most 40 characters (`SUCCESS`, `PENDING`, `STOPPED` for the answer to a stop, or `CANCELLED` for a request a newer one replaced). `picks`: how many entries its list held | no |
 | `pick_sent` | A pick's request sent, each attempt | `pick_number` | no |
 | `pick_repeat` | A click that says what an earlier click of a part on the plate said: the part's quantity raised, no request sent | `pick_number` | no |
 | `pick_ended` | A pick's end | `pick_number`. `outcome`: `part`, `refused` or `stopped` (the page left before the answer). `code`: with `refused`, at most 64 characters. `ms`: from heard to ended | no |
@@ -600,8 +600,9 @@ What `createOnshapePanel` gives:
 | Member | Meaning |
 |---|---|
 | `start()` | Sends `applicationInit`. Called once, when the page's code starts |
-| `enterParts()` | The Parts step is shown: sends `requestSelection`, and again after every answer |
+| `enterParts()` | The Parts step is shown: sends `requestSelection`, one open at most. After a click (`SUCCESS` with an entry) for the open request it asks again at once; after any other ending of the open request (`CANCELLED`, an empty answer, a status not yet seen) only after the retry policy's next wait (`retry`, handed in by the wizard), at most 12 in any 60 s; an answer for a request that is not the open one asks nothing again |
 | `leaveParts()` | The Parts step is left: sends `stopRequest`. A pick already heard still ends |
+| `pageLeft()` | The page is hidden for good or unloaded: sends `stopRequest` for the open request, so that a page reloaded in the same panel inherits none, and every pick not ended ends as stopped |
 | `subscribe(listener)` | The listener is told, for each pick, `{ type: 'heard', pick }` the moment it is heard, `{ type: 'waiting', pick }` at its request's first failure while it is retried, then exactly one of `{ type: 'part', pick, partSet, click }` (`click` the click's memory, or `null`), `{ type: 'refused', pick, report }` (an error report, shown as it is; `NOT_ANSWERED`'s sentences when the three tries are spent) and `{ type: 'stopped', pick }`. A click that `repeat` raised gives only `{ type: 'repeat', pick }`. `pick` is the pick's number. Gives a function that ends the subscription |
 | `pending()` | How many picks are heard and not ended |
 | `idle()` | A promise that resolves once none is |
@@ -635,6 +636,7 @@ of answers:
   frame as Onshape does and answers its messages in the shapes of
   [examples/onshape-front/](examples/onshape-front/README.md) (`selection-answer-*.json`),
   answers a stop with the two messages seen (`REQUESTED_SELECTION` with status `STOPPED`,
-  then `STOPPED_REQUEST`), and carries a user and a company in the panel's address, as
+  then `STOPPED_REQUEST`), answers a second request while one is open with `CANCELLED` for
+  the open one (the shape seen, the cancelling believed), and carries a user and a company in the panel's address, as
   Onshape's page was seen to. It refuses a message without the three ids, saying so on its
   own page.

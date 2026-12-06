@@ -17,10 +17,11 @@ of the fake Onshape's interface in [onshape-interface/](../onshape-interface/REA
 | [selection-answer-part-studio.json](selection-answer-part-studio.json) | Onshape's page's answer to `requestSelection` in a Part Studio: one pick |
 | [selection-answer-assembly.json](selection-answer-assembly.json) | The same in an Assembly: the pick carries an occurrence path |
 | [selection-answer-pending.json](selection-answer-pending.json) | The answer while nothing is picked yet, which is not a pick |
+| [selection-answer-cancelled.json](selection-answer-cancelled.json) | The answer for a request a newer one replaced: no pick, and asked again only on the retry policy's waits when it was the page's open request |
 
 ## What is seen and what is believed
 
-The three `selection-answer-*.json` files stand for Onshape's page, and are what the fake
+The four `selection-answer-*.json` files stand for Onshape's page, and are what the fake
 Onshape's page sends.
 
 | Behaviour | Mark | From |
@@ -31,4 +32,7 @@ Onshape's page sends.
 | An entry in an Assembly carries `occurrencePath`, a list of instance ids from the top level down to the part; an instance id may hold a slash | SEEN Sun 2026-12-06 | The same use |
 | A stop answered by `REQUESTED_SELECTION` with `status.statusCode` `STOPPED` and no selections, then `STOPPED_REQUEST` | SEEN Sun 2026-12-06 | The same use; played by the fake Onshape's page, with no file here |
 | An entry names its part as `partId`, `bodyId`, `occurrence.path` or `path` | BELIEVED | The CNC panel and PenguinCAM's print prototype; the front server's reader keeps them as other names |
-| `status.statusCode` `SUCCESS` on a pick, and the three ids and `messageId` on the answer | BELIEVED | The prototype's made-up messages |
+| `status.statusCode` `SUCCESS` on a pick, with the request's `messageId` | SEEN Sun 2026-12-06 | The owner's second use, that afternoon |
+| The three ids on a `SUCCESS` answer | BELIEVED | The prototype's made-up messages |
+| A cancelled request answered by `REQUESTED_SELECTION` with its `messageId` and `status.statusCode` `CANCELLED`, nothing else (`selection-answer-cancelled.json`) | SEEN Sun 2026-12-06 | The owner's second use: a page reloaded for a new version was told the request of the page before it was cancelled |
+| A second `requestSelection` while one is open cancels the open one | BELIEVED | The order of that day's lines; played by the fake Onshape's page |

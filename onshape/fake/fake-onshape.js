@@ -33,6 +33,13 @@
 //     stoppedRequestId                                                          SEEN Sun 2026-12-06
 //   - the panel's address carries the user (userId) and the company (companyId)
 //                                                                               SEEN Sun 2026-12-06
+//   - a request cancelled is answered REQUESTED_SELECTION with its messageId and status
+//     CANCELLED, no `selections` and none of the three ids                        SEEN Sun 2026-12-06
+//     (the second use: a page reloaded for a new version, docs/specs/2026-12-06-phase-4-after-
+//     first-use-design.md, "What is believed still")
+//   - a second requestSelection while one is open cancels the open one: the fake answers
+//     CANCELLED for it                                    BELIEVED (the order of the lines that day:
+//     each CANCELLED came right after the panel's next request)
 
 export const IDS = ['documentId', 'workspaceId', 'elementId'];
 
@@ -106,8 +113,15 @@ export function createFakeOnshape() {
       if (missing.length) return { refused: `${message.messageName ?? 'a message'} without ${missing.join(', ')}` };
       ids = Object.fromEntries(IDS.map((id) => [id, message[id]]));
       if (message.messageName === 'applicationInit') initialised = true;
-      else if (message.messageName === 'requestSelection' && initialised) open = message.messageId;
-      else if (message.messageName === 'stopRequest' && message.messageId === open) {
+      else if (message.messageName === 'requestSelection' && initialised) {
+        const before = open;
+        open = message.messageId;
+        // a second request while one is open cancels the open one (BELIEVED, from the order of
+        // the lines of Sun 2026-12-06; the CANCELLED answer's shape is SEEN)
+        if (before !== null && before !== open) {
+          return { answers: [{ messageName: 'REQUESTED_SELECTION', messageId: before, status: { statusCode: 'CANCELLED' } }] };
+        }
+      } else if (message.messageName === 'stopRequest' && message.messageId === open) {
         open = null;
         const head = { messageId: message.messageId, ...ids };
         return {

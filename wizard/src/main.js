@@ -35,7 +35,7 @@ import { createParts, sha256Hex } from './parts.js';
 import { createSettings } from './settings.js';
 import { createReports, watchUncaught } from './reports.js';
 import { createReloader } from './reloading.js';
-import { retryFirstWaitOf, setRetryFirstWaitS } from './retry.js';
+import { retryFirstWaitOf, retryWaitS, setRetryFirstWaitS, windowOpensAt } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
 import { goTo, pageAddress, reloadPage } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
@@ -307,6 +307,8 @@ if (onshape) {
     listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, fromParent: event.source === window.parent })),
     // a click that says what an earlier one said raises its part, and nothing is sent
     repeat: (click) => parts.repeatClick(click),
+    // a selection request that ended with no click is asked again on the one retry policy's waits
+    retry: { waitS: (index) => retryWaitS(index, Math.random), opensAt: windowOpensAt },
   });
   joinPicks({ onshapePanel, parts, panel });
   onshapePanel.start();

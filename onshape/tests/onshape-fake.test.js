@@ -52,6 +52,12 @@ test('nothing is answered before applicationInit, nor without an open request; a
   assert.equal(stopped.answer('part'), null);
 });
 
+test('a second request while one is open cancels the open one, in the shape seen on Sun 2026-12-06', () => {
+  const fake = armed('penguinslicer-1');
+  assert.deepEqual(fake.receive({ messageName: 'requestSelection', messageId: 'penguinslicer-2', ...IDS }), { answers: [example('selection-answer-cancelled.json')] });
+  assert.equal(fake.openRequest(), 'penguinslicer-2');
+});
+
 test('a click is the shape seen on Sun 2026-12-06: BODY, the selectionId and the workspace\'s microversion', () => {
   assert.deepEqual(armed().answer('part').selections, [{ selectionType: 'BODY', selectionId: 'JHD', workspaceMicroversionId: '5f0c2a9e1b7d4c3a8e6f00a1' }]);
   const assembly = armed().answer('assembly-part').selections[0];
