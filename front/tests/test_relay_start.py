@@ -12,7 +12,7 @@ import pytest
 import relay_fake
 import secret_watch
 from front_fakes import BACKSTOP_S
-from front_helpers import RELAY_KEY, Lines, environ, front
+from front_helpers import ONSHAPE_MADE_UP, RELAY_KEY, Lines, environ, front
 from penguin_front.app import create_app
 from penguin_front.relay_store import RelayStore
 from penguin_front.relaying import SlicedFiles, relay_log
@@ -23,7 +23,7 @@ from penguin_front.settings import Settings, SettingError
 #: A previous relay key only the tests use; never a real one.
 RELAY_KEY_PREVIOUS = "c3" * 32
 COOKIE_KEY = "a-cookie-key-only-the-tests-use-7f3a"
-OFF = {"PENGUIN_COOKIE_KEY": COOKIE_KEY}
+OFF = {"PENGUIN_COOKIE_KEY": COOKIE_KEY, **ONSHAPE_MADE_UP}
 
 
 # The two settings.

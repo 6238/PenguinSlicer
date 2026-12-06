@@ -21,6 +21,7 @@ from urllib.parse import quote
 
 from flask import Response, redirect, request
 
+from . import plain_pages
 from .answers import page_file, target_path
 from .context import context
 from .errors import FrontError
@@ -113,12 +114,19 @@ def register(app):
     app.add_url_rule("/assets/<file>", "wizard_asset", asset, methods=["GET"])
 
 
-def _policy():
-    hosted = context()["settings"].base_url.startswith("https://")
+def policy(settings):
+    """The content security policy of every page answer: `frame-ancestors` Onshape's address
+    alone hosted (an `https` `PENGUIN_BASE_URL`), so that only Onshape's panel may show a
+    page in a frame, and `'self'` on one machine."""
+    hosted = settings.base_url.startswith("https://")
     return CSP_HOSTED if hosted else CSP_ONE_MACHINE
 
 
 def page():
+    if plain_pages.is_safari(request.headers.get("User-Agent")):
+        # Before the sign-in: a user of Safari, signed in or not, gets the plain page and
+        # none of the wizard's code, which cannot be relied on there.
+        return plain_pages.needs_chrome()
     if identity_or_none() is None:
         # Bytes throughout: WSGI gives the path as Latin-1 text standing for its bytes, and
         # the query is bytes, so each byte is percent-encoded once, as it was sent.
@@ -126,7 +134,7 @@ def page():
         back = target_path().encode("latin-1") + (b"?" + query if query else b"")
         return redirect("/signin?return=" + quote(back, safe=""), 302)
     response = Response(context()["pages"].index, 200, mimetype="text/html")
-    response.headers["Content-Security-Policy"] = _policy()
+    response.headers["Content-Security-Policy"] = policy(context()["settings"])
     return page_file(response, PAGE_CACHE)
 
 

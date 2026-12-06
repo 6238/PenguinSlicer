@@ -27,7 +27,12 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/api/slices/<slice>"), ("GET", "/api/slices/<slice>/events"),
          ("GET", "/api/slices/<slice>/summary"),
          ("GET", "/api/slices/<slice>/file"), ("POST", "/api/reports/failure"),
-         ("POST", "/api/reports/drawing")}
+         ("POST", "/api/reports/drawing"),
+         # Phase 3: signing in with Onshape and signing out.
+         ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out")}
+#: The phase 3 rows of the contract's table that are built.
+BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
+                 ("GET", "/signed-out")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`.
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
@@ -143,15 +148,17 @@ def test_a_to_be_built_table_among_the_requests_at_a_glance_is_not_read():
     assert contract_requests(planted) == {("GET", "/api/printer"): "5"}
 
 
-def test_the_requests_offered_are_every_phase_2_request_of_the_contract(tmp_path, clock, log):
-    # Phase 2 is built: every phase 2 row of the contract's table is offered, and nothing
-    # else, so a request dropped from both the application and BUILT, or a phase 2 row added
-    # to the contract, fails here.
+def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_ones(
+        tmp_path, clock, log):
+    # Phase 2 is built: every phase 2 row of the contract's table is offered, and of phase 3
+    # those of signing in and out, and nothing else, so a request dropped from both the
+    # application and BUILT, or a phase 2 row added to the contract, fails here.
     application = create_app(Settings.from_environ(environ(tmp_path)),
                              clock=clock, log=log, version=VERSION)
-    phase_2 = {request for request, phase in contract_requests().items()
-               if phase.startswith("2")}
-    assert offered(application) == BUILT == phase_2
+    rows = contract_requests()
+    phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
+    assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
+    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3
 
 
 @pytest.mark.parametrize("method, path", [

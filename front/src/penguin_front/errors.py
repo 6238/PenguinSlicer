@@ -42,6 +42,31 @@ FRONT_REPORTS = {
         "message": "You are not signed in to PenguinSlicer in this browser.",
         "remedy": "Sign in again; your parts, layout and settings are kept in this browser.",
     },
+    "front.sign_in_refused": {
+        # On the failed sign-in page, under "PenguinSlicer could not sign you in with
+        # Onshape." (signing_in.py), as the wizard's guide gives it.
+        "status": 401, "retryable": False, "kind": USER,
+        "message": "You did not allow PenguinSlicer to read your account in your CAD "
+                   "program. It reads your name, the companies and classrooms you belong "
+                   "to, and your documents, and it never changes anything there.",
+        "remedy": "Sign in again, and allow PenguinSlicer when you are asked.",
+    },
+    "front.sign_in_failed": {
+        "status": 401, "retryable": False, "kind": USER,
+        "message": "Your sign-in could not be finished: what came back from your CAD "
+                   "program was not the answer to this browser's own sign-in, or could not "
+                   "be used.",
+        "remedy": "Sign in again.",
+    },
+    "front.onshape_unreachable": {
+        "status": 503, "retryable": True, "kind": USER,
+        "message": "Your CAD program did not answer when PenguinSlicer asked who you are.",
+        "remedy": "Wait a moment, then sign in again.",
+    },
+    "front.not_from_wizard": {
+        "status": 403, "retryable": False, "kind": SERVICE,
+        "own": "A changing request came without the wizard's mark, or from another site.",
+    },
     "front.group_not_allowed": {
         "status": 403, "retryable": False, "kind": USER,
         "message": "This was asked for a group your sign-in does not include.",

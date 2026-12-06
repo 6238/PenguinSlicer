@@ -1,4 +1,4 @@
-.PHONY: install test test-parallel coverage
+.PHONY: install test test-parallel coverage onshape-calibration
 
 UV ?= uv
 # Parallel test workers: this machine's rules allow two.
@@ -30,6 +30,16 @@ test:
 # The fast suite on WORKERS worker processes.
 test-parallel:
 	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
+
+# The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
+# Onshape app's credentials are in ONSHAPE_CLIENT_ID and ONSHAPE_CLIENT_SECRET: serves on
+# PORT until one real sign-in comes back to PENGUIN_BASE_URL/signin/callback, then writes the
+# record of its shapes (README-details.md, "The calibration run").
+#   PENGUIN_BASE_URL=http://localhost:6240 make -C front onshape-calibration PORT=6240
+CALIBRATION_HOST ?= 0.0.0.0
+onshape-calibration:
+	@test -n "$(PORT)" || { echo "give PORT, the port PENGUIN_BASE_URL names"; exit 2; }
+	$(PYTHON) -m penguin_front onshape-calibration --host $(CALIBRATION_HOST) --port $(PORT)
 
 # Branch coverage of the package under the fast suite.
 coverage:

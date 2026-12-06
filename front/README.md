@@ -435,9 +435,12 @@ whose they are.
 
 This setting would be a way past the sign-in if it were ever on in the hosted service.
 Two independent things prevent that. The command that starts the hosted front server
-never turns it on. And the front server refuses to start at all with it on when it
-finds itself running on Railway, or finds an Onshape app's credentials among its
-settings; it writes one log line saying why and stops.
+never turns it on, which a test reads from the repository. And the front server refuses
+to start at all with it on when it finds itself running on Railway, which it knows by the
+values Railway gives every container it runs; it writes one log line saying why and stops.
+An Onshape app's credentials among its settings are no reason to refuse: the machines the
+owner and the coding agents work on carry PenguinCAM's, under the same names, and with the
+development identity on the front server never reads them.
 
 On one machine the setting is just as much a way past the sign-in for anyone who can reach
 the front server's address, and from phase 5 that means anyone who can reach it can pair a
@@ -466,8 +469,9 @@ A browser attaches a site's cookie to requests that other sites cause, and insid
 Onshape's panel PenguinSlicer's cookie has to be of the kind that is attached most
 freely. A hostile page a signed-in user happens to visit could therefore try to make
 the user's browser send, say, a print to their group's printer. Four defences stand
-against it. They are built in phase 3, with the sign-in: on one machine there is no
-other site and no real cookie to protect.
+against it. They are built in phase 3, with the sign-in, and the first holds in the hosted
+service only: on one machine there is no other site and no real cookie to protect, and the
+address a browser uses there need not be the one the front server is told it has.
 
 - **Every request that changes something must carry a mark that only the wizard's own
   page can add, and must come from the front server's own address.** A browser will not
@@ -1908,6 +1912,38 @@ token after the relay's secret key is replaced ([Secrets](#secrets)), and the wa
 front server with the development identity gives when it listens on more than the machine
 itself ([The development identity](#the-development-identity)).
 
+**Built of phase 3,** against a stand-in for Onshape, since there was not yet an Onshape app
+of PenguinSlicer's own to try it with:
+
+- signing in with Onshape outside Onshape: the trip with its random value, checked when the
+  browser comes back and good for ten minutes and one use; the three permissions, and none to
+  write; the user and their companies and classrooms read at every sign-in, a user in none
+  being a group of one; the failed sign-in page for each way a trip fails, with one button,
+  Sign in with Onshape, back to the same step; the thirty days extended by use, as before;
+- every call to Onshape written to the log, one line each, so the year's calls can be
+  counted;
+- signing out and the signed-out page;
+- the second cookie key, a cookie read with the previous key being written again with the
+  current one and its use logged, and the written steps for replacing the cookie key and the
+  Onshape app's secret;
+- the defences against requests from other sites in the hosted service: the wizard's mark and
+  the front server's own address on every request that changes something, no answer
+  readable by another site, and only Onshape allowed to show a page in a frame;
+- the plain page for Safari;
+- the refusal to start with the development identity on Railway, and the test that no
+  command in the repository that starts the hosted front server turns it on;
+- a calibration run of the stand-in for Onshape: one command, run by hand once the app's
+  credentials exist, that makes one real sign-in and records what Onshape answered (the
+  names and kinds of its fields, the tokens' lengths, the cookie's resulting size, the calls
+  made), never a token or anything that names a person. The stand-in says, for each thing it
+  does, whether it was seen from the real Onshape (by PenguinCAM's working code or Onshape's
+  documentation) or is only believed, and the calibration run is how the believed ones are
+  checked.
+
+The plain pages (the failed sign-in page, the signed-out page and the Safari page) are not
+yet in the wizard's look: they carry the name PenguinSlicer as a heading, their sentences
+and their button, unstyled.
+
 What the joining found between the front server and the relay is in its record, and each
 mismatch was settled on the side that departed from the written seam. Hosted, the client's
 address as Cloudflare reports it is phase 3's.
@@ -2149,7 +2185,9 @@ To be learned, with a real account in phase 3: how long Onshape's tokens are. To
 1,000 characters each would take about 2,700 bytes of the cookie and leave room for few
 groups. If they do, the next step is to take the tokens out of the cookie until phase 4
 needs them, which removes most of its size; any design that keeps part of the sign-in on
-the server instead would give up "no sessions" for that part.
+the server instead would give up "no sessions" for that part. Since phase 4 follows soon
+and needs the tokens, they are kept in the cookie as built; the calibration run records
+their real lengths and the cookie's size before anyone else signs in.
 
 ### Left open by the design
 

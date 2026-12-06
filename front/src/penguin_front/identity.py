@@ -30,18 +30,13 @@ _LINE_VALUE_CHARS = 200
 
 
 def register(app):
-    app.add_url_rule("/signin", "signin", signin, methods=["GET"])
     app.add_url_rule("/api/me", "me", me, methods=["GET"])
 
 
-def signin():
-    """`GET /signin`: with the development identity on, its cookie at once and straight to
-    `return`; signing in with Onshape is phase 3's."""
+def sign_in_dev_identity():
+    """`GET /signin` with the development identity on: its cookie at once and straight to
+    `return`, with no call to Onshape."""
     ctx = context()
-    if not ctx["settings"].dev_identity:
-        raise FrontError("front.no_such_request",
-                         "GET /signin: signing in with Onshape is built in phase 3, and the "
-                         "development identity is off")
     identity = DEV_IDENTITY.used(ctx["clock"].now())
     response = redirect(safe_return(request.args.get("return", "")), 302)
     set_cookie_for(response, identity)
@@ -49,6 +44,17 @@ def signin():
                      groups=[{"id": gid, "name": name} for gid, name in identity.groups],
                      dev_identity=True)
     return response
+
+
+def cookie_attributes(settings):
+    """The attributes of every cookie the front server sets, the one decision of them
+    (README-details.md, "The cookie"): `HttpOnly` and `Path=/` always; hosted (an `https`
+    `PENGUIN_BASE_URL`) `Secure; SameSite=None`, the kind a browser sends to a page embedded
+    in another site, as Onshape's panel needs from phase 4 (PenguinCAM's `EMBED_COOKIES`); on
+    one machine over plain HTTP `SameSite=Lax` without `Secure`."""
+    hosted = settings.base_url.startswith("https://")
+    return {"path": "/", "httponly": True, "secure": hosted,
+            "samesite": "None" if hosted else "Lax"}
 
 
 def safe_return(value):
@@ -68,12 +74,22 @@ def me():
 
 
 def identity_or_none():
-    """The signed-in user's `Identity`, or None; notes a cookie due to be extended."""
+    """The signed-in user's `Identity`, or None; notes a cookie due to be extended. A cookie
+    only the previous cookie key reads is due at once: its answer writes it again with the
+    current key, and the use writes the line `cookie_previous_key` (README-details.md, "Two
+    cookie keys, and replacing one")."""
+    if "penguin_identity" in g:
+        return g.penguin_identity
     ctx = context()
     now = ctx["clock"].now()
-    identity = ctx["cookie_key"].open(request.cookies.get(COOKIE_NAME, ""), now)
+    identity, previous = ctx["cookie_key"].open_noting_key(
+        request.cookies.get(COOKIE_NAME, ""), now)
     g.penguin_identity = identity
-    if identity is not None and now - identity.used_at > COOKIE_EXTEND_AFTER_S:
+    if identity is not None and previous:
+        ctx["log"].write("cookie_previous_key", user_key=identity.user_id,
+                         path=target_path())
+        g.penguin_extend = identity.used(now)
+    elif identity is not None and now - identity.used_at > COOKIE_EXTEND_AFTER_S:
         g.penguin_extend = identity.used(now)
     return identity
 
@@ -131,9 +147,8 @@ def set_cookie_for(response, identity):
     reaches the line (a first group that alone passes it)."""
     ctx = context()
     value, kept = ctx["cookie_key"].seal_fitted(identity)
-    hosted = ctx["settings"].base_url.startswith("https://")
-    response.set_cookie(COOKIE_NAME, value, max_age=COOKIE_LIFETIME_S, path="/",
-                        httponly=True, secure=hosted, samesite="None" if hosted else "Lax")
+    response.set_cookie(COOKIE_NAME, value, max_age=COOKIE_LIFETIME_S,
+                        **cookie_attributes(ctx["settings"]))
     size = cookie_size(value)
     dropped = len(identity.groups) - len(kept.groups)
     if dropped:
@@ -142,6 +157,7 @@ def set_cookie_for(response, identity):
     if size >= COOKIE_SIZE_LINE_BYTES:
         ctx["log"].write("cookie_large", bytes=size, user_key=identity.user_id,
                          groups=len(kept.groups))
+    response.penguin_cookie = {"bytes": size, "kept": len(kept.groups), "dropped": dropped}
     return response
 
 

@@ -84,15 +84,36 @@ class Settings:
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
     retry_first_wait_s: float | None = None
+    #: The previous cookie key, kept for reading only during a replacement (from phase 3).
+    cookie_key_previous: str | None = field(default=None, repr=False)
+    #: The Onshape app's client id and secret (from phase 3); None with the development
+    #: identity on, which signs in without Onshape and ignores them.
+    onshape_client_id: str | None = field(default=None, repr=False)
+    onshape_client_secret: str | None = field(default=None, repr=False)
+    #: Onshape's addresses: its approval page, its token exchange and its interface, each a
+    #: constant of onshape.py unless a setting replaces it (the tests' stand-in does).
+    onshape_authorize_url: str | None = None
+    onshape_token_url: str | None = None
+    onshape_api_url: str | None = None
+    #: A file the sign-in's calibration record is written to (PENGUIN_ONSHAPE_RECORD), given
+    #: only by the calibration command (calibration.py); None, nothing recorded.
+    onshape_record: Path | None = None
 
     @classmethod
     def from_environ(cls, environ=None):
         env = os.environ if environ is None else environ
         dev_identity = _flag(env, "PENGUIN_DEV_IDENTITY")
+        if dev_identity:
+            _not_on_railway(env)
         cookie_key = env.get("PENGUIN_COOKIE_KEY") or None
         if cookie_key is None and not dev_identity:
             raise SettingError("PENGUIN_COOKIE_KEY", "the cookie key is required unless the "
                                                      "development identity is on")
+        cookie_key_previous = env.get("PENGUIN_COOKIE_KEY_PREVIOUS") or None
+        if cookie_key_previous is not None and cookie_key is None:
+            raise SettingError("PENGUIN_COOKIE_KEY_PREVIOUS",
+                               "a previous key is set without PENGUIN_COOKIE_KEY, the current "
+                               "one it is replaced by")
         relay_key = _relay_key(env, "PENGUIN_RELAY_SECRET_KEY")
         if relay_key is None and not dev_identity:
             raise SettingError("PENGUIN_RELAY_SECRET_KEY", "the relay's secret key is "
@@ -103,7 +124,16 @@ class Settings:
             raise SettingError("PENGUIN_RELAY_SECRET_KEY_PREVIOUS",
                                "a previous key is set without PENGUIN_RELAY_SECRET_KEY, the "
                                "current one it is replaced by")
-        version = env.get("PENGUIN_VERSION") or None
+        onshape_id = onshape_secret = None
+        if not dev_identity:
+            onshape_id = env.get("ONSHAPE_CLIENT_ID") or None
+            onshape_secret = env.get("ONSHAPE_CLIENT_SECRET") or None
+            for name, value in (("ONSHAPE_CLIENT_ID", onshape_id),
+                                ("ONSHAPE_CLIENT_SECRET", onshape_secret)):
+                if value is None:
+                    raise SettingError(name, "the Onshape app's credentials are required "
+                                             "unless the development identity is on")
+        version =env.get("PENGUIN_VERSION") or None
         if version is not None and not _real_version(version):
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
                                                   "YYYYMMDDTHHMMSSZ-<seven hex digits> "
@@ -131,7 +161,49 @@ class Settings:
             relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
             retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
+            cookie_key_previous=cookie_key_previous,
+            onshape_client_id=onshape_id,
+            onshape_client_secret=onshape_secret,
+            onshape_authorize_url=_url(env, "PENGUIN_ONSHAPE_AUTHORIZE_URL"),
+            onshape_token_url=_url(env, "PENGUIN_ONSHAPE_TOKEN_URL"),
+            onshape_api_url=_url(env, "PENGUIN_ONSHAPE_API_URL"),
+            onshape_record=_folder(env, "PENGUIN_ONSHAPE_RECORD", None),
         )
+
+
+#: Variables Railway gives every deployment's container (docs.railway.com/variables/reference,
+#: "Railway-provided variables", read Sat 2026-12-05): any one of them present means the front
+#: server runs on Railway. `RAILWAY_API_TOKEN` and `RAILWAY_TOKEN` are not among them: they are
+#: a person's credentials for Railway's command line, found on machines that are not Railway.
+RAILWAY_VARIABLES = ("RAILWAY_PROJECT_ID", "RAILWAY_ENVIRONMENT_ID", "RAILWAY_ENVIRONMENT_NAME",
+                     "RAILWAY_SERVICE_ID", "RAILWAY_DEPLOYMENT_ID", "RAILWAY_REPLICA_ID")
+
+
+def _not_on_railway(env):
+    """The development identity is never on in the hosted service: on Railway the start stops
+    (README-details.md, "The development identity")."""
+    found = [name for name in RAILWAY_VARIABLES if env.get(name)]
+    if found:
+        raise SettingError("PENGUIN_DEV_IDENTITY",
+                           f"the development identity is on, and this front server runs on "
+                           f"Railway ({found[0]} is set): the hosted service never signs in "
+                           "the made-up user; unset PENGUIN_DEV_IDENTITY")
+
+
+def _url(env, name):
+    """An http or https address with a path (one of Onshape's), or None when unset."""
+    value = env.get(name) or None
+    if value is None:
+        return None
+    try:
+        parts = urlsplit(value)
+        parts.port  # noqa: B018 - raises for a port that is not a number
+    except ValueError:
+        raise SettingError(name, f"{value!r} is not an address") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc \
+            or parts.query or parts.fragment:
+        raise SettingError(name, f"{value!r} is not an http or https address without a query")
+    return value.rstrip("/")
 
 
 def _flag(env, name):
