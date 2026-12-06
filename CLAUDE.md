@@ -15,6 +15,11 @@ says.
   lives, restarts and deploys, security and the log. The owner's review guides, linked from
   [README.md](README.md), say what each phase left open; phase 3's is
   [the guide for the owner's review of phase 3](docs/phase-3-review-guide.md).
+- **There is one backlog:** the plan's section
+  [Known future work](docs/plans/penguin-slicer-plan.md#known-future-work). Every idea,
+  deferred change or feature the owner asks to have recorded goes there as an entry, with why
+  it waits or what it needs, and nowhere else; another document that mentions such work
+  links to its entry.
 - **Before changing a component, read its `README-details.md`.** A component's `README.md`
   is its guide, written for the person who decides: a product manager and an engineering
   manager at once, who must be able to tell from it whether the component is being built
