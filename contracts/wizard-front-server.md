@@ -437,6 +437,7 @@ Onshape.
 | `200` | The same, in the small window (`window=1`) | A small page that tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself |
 | `401` | The user refused Onshape's request | The **failed sign-in page**, with `front.sign_in_refused` |
 | `401` | The value is not the one sent out, or Onshape refused the code | The failed sign-in page, with `front.sign_in_failed` |
+| `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
 | `503` | Onshape did not answer | The failed sign-in page, with `front.onshape_unreachable` |
 
 The **failed sign-in page** is a plain page served by the front server, since the wizard's
@@ -1965,6 +1966,7 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.not_signed_in` | `401` | No cookie, one neither cookie key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape | false | Makes the trip to Onshape at a quiet moment; inside the panel, Connect |
 | `front.sign_in_refused` | `401` | The user refused Onshape's request (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code (the failed sign-in page) | false | Sign in with Onshape |
+| `front.sign_in_limited` | `429` | More failed sign-ins in a minute from the client's address (an IPv6 address by its /64), or from every address, than the front server's limit; Onshape is not asked (the failed sign-in page, with `Retry-After`) | true | Sign in with Onshape, after a minute |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in (the failed sign-in page) or while reading a user's groups again | true | On an `/api/` request, a quiet retry |
 | `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list, even after reading the groups again | false | Takes the first group and says so |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |

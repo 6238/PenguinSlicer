@@ -153,7 +153,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 
 | Code | Kind | Note |
 |---|---|---|
-| `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed` | Can act on | |
+| `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed`, `front.sign_in_limited` | Can act on | |
 | `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
 | `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
 | `front.not_from_wizard` | The service's | |

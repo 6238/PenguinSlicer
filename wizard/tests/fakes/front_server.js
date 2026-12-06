@@ -24,6 +24,7 @@ export const FRONT_CODES = {
   'front.not_signed_in': [401, false],
   'front.sign_in_refused': [401, false],
   'front.sign_in_failed': [401, false],
+  'front.sign_in_limited': [429, true],
   'front.onshape_unreachable': [503, true],
   'front.group_not_allowed': [403, false],
   'front.not_from_wizard': [403, false],

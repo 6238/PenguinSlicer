@@ -333,11 +333,11 @@ def test_an_argument_of_the_wrong_form_is_status_2(logged, clock, bad, said):
     assert status == 2 and report == [] and said in err
 
 
-def test_without_a_folder_it_reads_with_the_log_readers_credential(clock):
+def test_without_a_folder_it_reads_with_keys_from_the_agents_token(clock):
     status, report, err = check(["--url", "https://a.example", "--expect", COMMIT,
                                  "--expect-slice", SLICE_COMMIT],
                                 clock=clock, client=answers())
-    assert status == 2 and "PENGUIN_LOG_READER_ENDPOINT is not set" in err
+    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN is not set" in err
     # Both commits are needed: a release may leave either service as it was.
     assert check(["--url", "https://a.example", "--expect", COMMIT, "--folder", "x"],
                  clock=clock)[0] == 2
