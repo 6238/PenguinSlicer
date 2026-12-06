@@ -1,10 +1,13 @@
 # The PETG profiles of PenguinSlicer, and why each setting is what it is
 
 PenguinSlicer is the web tool of FRC Team 6238, the Popcorn Penguins, that slices parts with
-Orca Slicer for the team's Bambu Lab H2S, which carries a 0.6 mm nozzle. Instead of the
-slicer's full settings it offers a short menu of named profiles for each filament. This guide
+Orca Slicer for the team's Bambu Lab H2S, which carries a 0.6 mm nozzle. For each
+filament it offers a short menu of named profiles, the settings most parts should be printed
+with; every setting can still be changed for a plate in its Advanced settings. This guide
 explains the four profiles offered for PETG: Structural, Pulley, Mount and Draft. PETG is
-offered because it is what FRC teams put on robots: one team's report on Chief Delphi says
+offered first because it is the team's default filament and the one it uses most. The team
+prints other filaments too; PETG is where PenguinSlicer starts. It is also a common choice
+across FRC: one team's report on Chief Delphi says
 "Most printed parts that make it onto the robot are either PETG or PETG-CF"
 ([Chief Delphi, what filaments does your team use and why](https://www.chiefdelphi.com/t/3d-printing-what-filaments-does-your-team-use-and-why/504557)).
 
@@ -23,9 +26,7 @@ The guide has two parts. The first part, from [The four profiles](#the-four-prof
 through [What is left out, and why](#what-is-left-out-and-why), explains the profiles as
 they are. The second part,
 [Tests that would settle what is not confirmed](#tests-that-would-settle-what-is-not-confirmed),
-describes the tests, and ends with the part-cooling fan. Every slice and the reasoning in
-more detail are in
-[the full record of slices and sources](../research/2026-12-05-print-profiles-for-robot-parts.md).
+describes the tests, and ends with the part-cooling fan.
 
 ## Terms
 
@@ -407,42 +408,39 @@ The sliced parts:
   sliced parts is a camera mount. On the robot the Clamp Plate Inner would be printed with
   Structural; it is used here only to show what Mount costs on a small flat part.
 
-The table below is **the cost table**. Each figure is for the part alone, in the
-orientation it is printed in: once with its profile and once as a stock slice of the
-process profile that profile starts from. Time is Orca Slicer's estimate in minutes and
-filament its estimate in grams, supports included. Each change is computed from the
-unrounded time and weight, so it can differ from what the rounded figures in its row give:
-by a point in most rows, and by three points in the Clamp Plate Inner's time, where the
-figures are small.
+The table below is **the cost table**. Each row is one part, alone on the plate in the
+orientation it is printed in, and each column is that same part sliced another way: as a
+stock slice of 0.24mm Balanced Quality, then with each of the four profiles. Every slice has
+supports on. Each figure is Orca Slicer's estimate of the print time in minutes and of the
+filament in grams, supports included. Read along a row to compare the profiles on one part.
 
-| Part | Profile | Time | Stock time | Filament | Stock filament | Change in time | Change in filament |
-|---|---|---|---|---|---|---|---|
-| Elevator Block Bottom Inner | Structural | 208 | 137 | 123.8 | 69.3 | +51% | +79% |
-| Elevator Block Carriage | Structural | 125 | 73 | 75.1 | 40.7 | +72% | +84% |
-| Elevator Block Top | Structural | 161 | 100 | 95.1 | 53.7 | +61% | +77% |
-| Pulley v3 | Pulley | 30 | 30 | 4.25 | 3.79 | +1% | +12% |
-| Clamp Plate Inner | Mount | 20 | 18 | 9.35 | 7.79 | +14% | +20% |
-| Elevator Block Bottom Inner | Draft | 102 | 121 | 47.8 | 68.8 | −15% | −31% |
-| Elevator Block Carriage | Draft | 54 | 69 | 28.5 | 41.0 | −21% | −30% |
-| Elevator Block Top | Draft | 70 | 89 | 37.6 | 53.1 | −21% | −29% |
+| Part | Stock 0.24 mm | Structural | Mount | Pulley | Draft |
+|---|---|---|---|---|---|
+| Elevator Block Bottom Inner | 137 min, 69.3 g | 208 min, 123.8 g | 182 min, 105.5 g | 259 min, 112.7 g | 102 min, 47.8 g |
+| Elevator Block Top | 100 min, 53.7 g | 161 min, 95.1 g | 140 min, 80.9 g | 195 min, 85.6 g | 70 min, 37.6 g |
+| Elevator Block Carriage | 73 min, 40.7 g | 125 min, 75.1 g | 107 min, 63.4 g | 150 min, 67.0 g | 54 min, 28.5 g |
+| Clamp Plate Inner | 18 min, 7.8 g | 21 min, 9.9 g | 20 min, 9.4 g | 25 min, 9.4 g | 16 min, 6.7 g |
+| Pulley v3 | 19 min, 2.4 g | 20 min, 2.8 g | 20 min, 2.8 g | 30 min, 4.3 g | 16 min, 2.2 g |
 
 What the table shows:
 
-- **Structural** costs roughly half as much time again to three quarters more, and about
-  four fifths more filament, on the elevator blocks. That is the price of six walls and 40%
-  infill.
-- **Pulley** costs no time and half a gram on the Pulley v3. On a larger part its fine
-  layers and slow outer wall cost more: the same profile on the Elevator Block Carriage takes
-  150 minutes against Structural's 125.
-- **Mount** costs a couple of minutes and a gram and a half on a small flat part. On a part the
-  size of the Elevator Block Top it takes 140 minutes and 80.9 g, between the stock slice
-  (100 minutes, 53.7 g) and Structural (161 minutes, 95.1 g).
-- **Draft** saves about a fifth of the time and three tenths of the filament on the
-  elevator blocks. On small parts it saves little: the Pulley v3 takes 16 minutes and 2.24 g
-  with Draft, 16 minutes and 2.39 g as a stock slice at 0.30 mm.
-
-Every slice, one line each, with further variants, is in
-[the slices](../orchestration/print-profiles/slices-2026-12-06.jsonl).
+- **Structural** is the heaviest profile on every part. On the elevator blocks it takes
+  51 to 72 percent more time than the stock slice and 77 to 84 percent more filament. That
+  is the price of six walls and 40% infill.
+- **Mount** sits between the stock slice and Structural: on the elevator blocks about a
+  third to a half more time than the stock slice, and about 13 percent less time and 15 percent less
+  filament than Structural. On the Clamp Plate Inner it costs two minutes and a gram and a half over
+  the stock slice.
+- **Pulley** is the slowest profile on a large part, slower than Structural with less
+  filament: its 0.18 mm layers and slow outer wall cost time, not plastic. On the Pulley v3
+  it takes 30 minutes against the stock slice's 19 at 0.24 mm; nearly half of its 4.3 g is
+  the support under the top flange
+  ([The top flange of the Pulley v3](#the-top-flange-of-the-pulley-v3)). Against a stock
+  slice at its own 0.18 mm layer height the Pulley profile costs no time and half a gram
+  (30 minutes and 3.8 g).
+- **Draft** is the fastest and lightest on every part: on the elevator blocks under half
+  of Structural's time and under two fifths of its filament, and a quarter to three tenths
+  less time and filament than the stock slice. On small parts it saves little.
 
 ## What is left out, and why
 
@@ -702,9 +700,7 @@ The sources also show what the fan is for: detail, overhangs and less stringing.
 measured what less fan gains or costs on the H2S with 0.62 mm lines.
 
 Less fan is therefore an option for a future PenguinSlicer feature: one that would let
-variations on a profile be tested, the fan among them. It is described in the plan's
-[known future work](../plans/penguin-slicer-plan.md#known-future-work), under "Cooling for
-stronger PETG layers".
+variations on a profile be tested, the fan among them. It is on PenguinSlicer's list of future work as "Cooling for stronger PETG layers".
 
 **Question.** Does a lower part-cooling fan make the bonds between layers stronger on the
 H2S, and what does it cost on overhangs and bridges?

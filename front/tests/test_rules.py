@@ -30,10 +30,13 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("POST", "/api/reports/drawing"),
          # Phase 3: signing in with Onshape and signing out; the health route.
          ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out"),
-         ("GET", "/health"), ("GET", "/health/joints")}
+         ("GET", "/health"), ("GET", "/health/joints"),
+         # A guide page, for anyone with its address.
+         ("GET", "/guides/<guide>")}
 #: The phase 3 rows of the contract's table that are built.
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
-                 ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints")}
+                 ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints"),
+                 ("GET", "/guides/<guide>")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`.
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
@@ -129,8 +132,9 @@ def assert_error_report(answer, code, status):
 def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     # 30 since the print stop was built (PR-11).
-    # 31 since the health route was built (phase 3); 32 with the report of the joints.
-    assert len(table) == 32 and table[("GET", "/api/me")] == "2"
+    # 31 since the health route was built (phase 3); 32 with the report of the joints;
+    # 33 with the guide pages.
+    assert len(table) == 33 and table[("GET", "/api/me")] == "2"
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
