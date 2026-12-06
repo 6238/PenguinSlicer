@@ -127,6 +127,17 @@ UNITS_HEADER = "X-PenguinSlicer-Part-Units"
 SHA_HEADER = "X-PenguinSlicer-Part-Sha256"
 
 
+class _Fetch:
+    """One fetch of a kept answer under way: its end, its answer or its failure, and how many
+    picks wait on it."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.value = None
+        self.error = None
+        self.waiters = 0
+
+
 class Memory:
     """What the front server keeps of Onshape's answers about elements, in its memory only:
     `kind` for as long as it runs, the rest for `KEPT_S`; of each kind at most
@@ -140,6 +151,7 @@ class Memory:
         self._bytes = {}
         self._lock = threading.Lock()
         self._fetching = {}
+        self._changed = threading.Condition()
 
     def _expired(self, table, at, now):
         return table not in KEPT_WHILE_RUNNING and now - at >= KEPT_S
@@ -151,25 +163,45 @@ class Memory:
         to Onshape twice. A fetch that fails leaves nothing kept, and the next to ask
         fetches."""
         while True:
-            with self._lock:
+            with self._changed:
                 fetching = self._fetching.get((table, key))
                 if fetching is None:
-                    self._fetching[(table, key)] = threading.Event()
+                    mine = self._fetching[(table, key)] = _Fetch()
+                else:
+                    fetching.waiters += 1
+                    self._changed.notify_all()
             if fetching is not None:
                 # bounded by the calls' own time-outs; this is a hang guard only
-                fetching.wait(SHARED_WAIT_S)
-                found = self.get(table, key)
-                if found is not None:
-                    return found, True
-                continue
+                fetching.done.wait(SHARED_WAIT_S)
+                if not fetching.done.is_set():
+                    continue
+                # the fetcher's failure is its waiters' too, and its answer theirs, whether or not
+                # it was kept: the tries of one answer are made once for picks at once
+                if fetching.error is not None:
+                    raise fetching.error
+                return fetching.value, True
             try:
                 found = self.get(table, key)
                 if found is not None:
+                    mine.value = found
                     return found, True
-                return fetch(), False
+                mine.value = fetch()
+                return mine.value, False
+            except BaseException as exc:
+                mine.error = exc
+                raise
             finally:
-                with self._lock:
-                    self._fetching.pop((table, key)).set()
+                with self._changed:
+                    self._fetching.pop((table, key))
+                mine.done.set()
+
+    def waiting(self, table, key, count, timeout_s):
+        """Whether `count` picks came to wait on the fetch of `key` within `timeout_s` (for the
+        tests, which wait on this event rather than a duration)."""
+        with self._changed:
+            return self._changed.wait_for(
+                lambda: (f := self._fetching.get((table, key))) is not None
+                and f.waiters >= count, timeout_s)
 
     def _drop(self, table, key):
         _value, _at, size = self._tables[table].pop(key)
@@ -789,11 +821,9 @@ class Pick:
     def units(self):
         """The document's units; any failure but `402` gives millimetres, with the reason."""
         key = self._key()
-        found = self.ctx["onshape_memory"].get("units", key)
-        if found is not None:
-            self.kept.append("units")
-            units, why = found
-        else:
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
             try:
                 answer = self.ask("units", f"/documents/d/{self.document_id}/{self.wvm}/"
                                            f"{self.wvm_id}/unitinfo", timeout_s=CALL_TIMEOUT_S)
@@ -804,10 +834,15 @@ class Pick:
             if answer is not None and answer.status == 402:
                 self.refuse_status("units", answer)
             if answer is None or not 200 <= answer.status < 300:
-                units, why = "mm", "failed"
-            else:
-                units, why = pick_reading.units_of(answer.json())
-                self.ctx["onshape_memory"].put("units", key, (units, why))
+                return "mm", "failed"
+            found = pick_reading.units_of(answer.json())
+            memory.put("units", key, found)
+            return found
+
+        # shared with picks at once, a failed read's millimetres included
+        (units, why), kept = memory.shared("units", key, fetch)
+        if kept:
+            self.kept.append("units")
         self.line["units"], self.line["units_why"] = units, why
         return units
 

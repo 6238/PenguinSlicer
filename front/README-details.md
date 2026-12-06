@@ -1254,8 +1254,12 @@ materials itself is kept for `KEPT_S` per user and element, across pages.
 **Each call once.** A `5xx` to any other call of a pick is `onshape.unreachable`, the call
 made once in the request; the page's three tries are the page's. **Picks at once** share one
 call of the same answer (`Memory.shared`: while one pick fetches a key, another asking for it
-waits, at most `SHARED_WAIT_S` (330) as a hang guard, and reads what was kept; a failed fetch
-keeps nothing and the next to ask fetches); a pick's own state (`Pick`, its `UserCalls`, its
+waits, at most `SHARED_WAIT_S` (330) as a hang guard, and takes the fetcher's answer, kept or
+not (the units' millimetres after a failed read), or its failure, raised again: the tries of one
+answer are made once for picks at once, so three picks of a failing bill of materials make its
+five tries once; a fetch that failed keeps nothing, and a pick that asks after it fetches
+again). The kind, a Part Studio's parts, a definition, the bill of materials, a sub-assembly's
+definition and the units are all read so; a pick's own state (`Pick`, its `UserCalls`, its
 line) is its own, and a user's renewals are one at a time (`Renewals`). Tests:
 `tests/test_pick_calls.py` (one call counted for each step; picks at once share one call),
 `tests/test_pick_second_route.py`, `tests/test_pick_second_route_waits.py`.
