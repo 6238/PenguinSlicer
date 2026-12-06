@@ -178,12 +178,24 @@ function defaultStep(method, path, body) {
   if (method === 'GET' && /^\/api\/slices\/[\w-]+\/summary$/.test(route)) return steps.answer(200, example('wizard-front/slice-summary.json'));
   if (method === 'GET' && /^\/api\/slices\/[\w-]+$/.test(route)) return steps.answer(200, example('wizard-front/slice-done.json'));
   if (method === 'POST' && /^\/api\/reports\/(failure|drawing)$/.test(route)) return { kind: 'answer', status: 204, body: '', headers: {} };
+  if (method === 'POST' && route === '/api/signout') return steps.answer(200, example('wizard-front/signout.json'));
   return steps.report(errorReport('front.no_such_request'));
 }
 
+// The requests that change something, which carry the wizard's mark (the contract's "The wizard's
+// mark and the origin"); the front server checks it from phase 3.
+const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
+export const MARK = 'x-penguinslicer-wizard';
+
 export class FakeFrontServer {
-  constructor({ version = VERSION } = {}) {
+  // checksMark: the front server's check of the wizard's mark, from phase 3: a changing request
+  // without `X-PenguinSlicer-Wizard: 1` is answered 403 front.not_from_wizard before any script or
+  // default answer, so that every test through this fake shows the page sends the mark. BELIEVED:
+  // the contract's rule, built by the front server's own lane; the joined run shows it. (The origin
+  // half of the check is the browser's to send and is not modelled: the page has no say in it.)
+  constructor({ version = VERSION, checksMark = true } = {}) {
     this.version = version;
+    this.checksMark = checksMark;
     this.requests = [];
     this.scripts = [];            // [{method, path, steps: []}]
     this.waiters = [];
@@ -294,6 +306,9 @@ export class FakeFrontServer {
     const record = { method, path, headers: lower, body, at: this.requests.length + 1, held: null };
     this.requests.push(record);
     this.waiters = this.waiters.filter((w) => (this.requests.length >= w.count ? (w.resolve(this.requests[w.count - 1]), false) : true));
+    if (this.checksMark && CHANGING.has(method) && lower[MARK] !== '1') {
+      return this.play(steps.report(errorReport('front.not_from_wizard')), record, signal);
+    }
     return this.play(this.stepFor(method, path, body, lower), record, signal);
   }
 

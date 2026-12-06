@@ -118,7 +118,7 @@ export function createPanel(root, { api, clock, store }) {
   }
 
   function drawSteps(state) {
-    for (const section of root.querySelectorAll('section.step')) section.hidden = section.dataset.step !== state.step;
+    for (const section of root.querySelectorAll('section.step[data-step]')) section.hidden = section.dataset.step !== state.step;
     const last = state.step === STEPS[STEPS.length - 1].id;
     $('#btn-back').disabled = state.step === STEPS[0].id;
     $('#btn-next').hidden = last;
@@ -216,10 +216,26 @@ export function createPanel(root, { api, clock, store }) {
   store.subscribe(draw);
   draw(store.get(), null);
 
+  // A message in place of the step's content (a trip to sign in that failed): the header keeps
+  // its first line, and the rest of the panel is not shown (css/wizard.css, `#wizard.in-place`).
+  function showInPlace(node) {
+    let place = $('#in-place');
+    if (!place) {
+      place = el('section', 'step');
+      place.id = 'in-place';
+      $('#wiz-body').append(place);
+    }
+    place.replaceChildren(node);
+    place.hidden = false;
+    if (changeDetails) changeDetails.close();
+    root.classList.add('in-place');
+  }
+
   return {
     goTo,
     notify,
     dropNotice,
+    showInPlace,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
     // the printer details close the change details when they open (decision 44)
     closeChangeDetails() { if (changeDetails) changeDetails.close(); },
