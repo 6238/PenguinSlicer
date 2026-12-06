@@ -124,7 +124,8 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
 NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
-              "/connector.py", "/connector/<wheel>", "/health", "/health/joints"}
+              "/connector.py", "/connector/<wheel>", "/health", "/health/joints",
+              "/guides/<guide>"}
 
 
 @pytest.mark.parametrize("relay", [False, True])
@@ -138,7 +139,7 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
     # The printer connector's file and its code are offered only with a relay.
     assert {path for _method, path in found} & NO_SIGN_IN == {
         "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
-        "/health/joints"} | (
+        "/health/joints", "/guides/<guide>"} | (
         {"/connector.py", "/connector/<wheel>"} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:

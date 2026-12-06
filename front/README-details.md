@@ -75,7 +75,8 @@ procedure for replacing the cookie key and the Onshape app's secret; every
 [requests from other sites](#requests-from-other-sites); the plain page for Safari
 ([Serving the wizard's pages](#serving-the-wizards-pages)); and
 [the development identity](#the-development-identity)'s refusal to start on Railway or on an
-`https` address. And of phase 3's review fixes: the limit on failed sign-ins
+`https` address. Also built: [guide pages](#guide-pages), documents served to anyone with
+their address. And of phase 3's review fixes: the limit on failed sign-ins
 ([Signing in](#signing-in)), the cookie keys held to the relay's keys' form and the Onshape
 app's settings under `PENGUIN_ONSHAPE_` names ([Secrets and settings](#secrets-and-settings)),
 the report of the joints, the deploy check that reads it and no bucket, and the check of the
@@ -539,8 +540,9 @@ takes their place.
 
 ### Which requests need a signed-in user
 
-Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout` and
-`/signed-out`, which each say what they do without one, and, from phase 5, the connector's own
+Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout`,
+`/signed-out` and `/guides/<guide>` ([Guide pages](#guide-pages)), which each say what they
+do without one, and, from phase 5, the connector's own
 requests to the relay, which carry the relay's token instead, the offer of a pairing
 code by a connector not yet paired, which carries neither
 ([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
@@ -3263,7 +3265,8 @@ The front server:
   runs, so a body the relay refuses "unread" has still been received and held (spooled) by
   the web server, up to 7,864,320 bytes a request; a bound of the relay's paths' own at the
   web server is not built. These are the only requests besides `/`,
-  `/signin`, `/signin/callback`, `/api/signout` and `/signed-out` that need no sign-in.
+  `/signin`, `/signin/callback`, `/api/signout`, `/signed-out` and `/guides/<guide>` that
+  need no sign-in.
 - **Says whether printer messages are taken** (PR-3, built): the setting
   `PENGUIN_PRINTER_MESSAGES`, `on` or `off`, unset or empty meaning `on`
   (`Settings.printer_messages`), is passed to the relay as `RelaySettings.printer_messages`
@@ -3572,6 +3575,41 @@ fix it):
   of the front server's;
 - [a connector through Cloudflare](README.md#a-connector-through-cloudflare): no exception at
   Cloudflare.
+
+### Guide pages
+
+Built (`penguin_front.guides`; contract:
+[`GET /guides/<guide>`](../contracts/wizard-front-server.md#get-guidesguide--a-guide-page)).
+A guide page is a document for people who use PenguinSlicer, served at `GET /guides/<guide>`
+to anyone with the address, with no sign-in, so that a link to it can be passed around. The
+one page today is `petg-profiles`, made from
+[the PETG profiles guide](../docs/guides/petg-profiles.md).
+
+- **Where the pages are.** One file each in `src/penguin_front/guide_pages/`, named
+  `<guide>.html`, a name of lower-case letters, digits and single hyphens (`guides.NAME`);
+  `guides.load` reads them once at start, and a file of any other name is not served. The
+  front server's image holds them because it holds `front/src`.
+- **How a page is made.** `python3 front/scripts/render_guide.py docs/guides/<guide>.md`
+  writes the page and it is committed; the image's build never runs the script. The look is
+  the owner's house style for documents, not the wizard's: the script uses the renderer and
+  the stylesheet of the owner's document viewer, read from the machine it is run on
+  (`--viewer`, `--share`), so it is run where those exist. The page is whole in its one file:
+  the stylesheet in its head, the four fonts in the stylesheet as `data:` addresses, no
+  script. The script refuses a guide that links to a file beside it or holds a diagram,
+  since neither works from the served page.
+- **Kept true to the guide.** The page records the SHA-256 of the Markdown it was made from
+  (`<meta name="penguin-guide-source-sha256">`, `guides.source_of`), and a test fails while
+  that differs from the guide as it stands: change the guide, render it again.
+- **The answer.** `200`, `text/html; charset=utf-8`, with the policy `guides.CSP`
+  (`default-src 'none'`, inline styles, fonts and images from `data:` only,
+  `frame-ancestors 'none'`: it is the one page answer no other page may show in a frame),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and, like every answer
+  that is not a page file, `Cache-Control: no-store`. A name that is no guide page answers
+  `404` `front.no_such_request`. No cookie is read or set beyond what every answer does.
+- **Tests** (`tests/test_guides.py`): each page served without a sign-in, byte for byte,
+  with those headers; each page whole in its file (no script, nothing fetched, every link to
+  `https://` or to a place in the page that exists); each page made from the guide as it
+  stands; names that are no guide page; which files are loaded.
 
 ### The printer connector's file and its code
 

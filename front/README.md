@@ -2197,6 +2197,12 @@ of PenguinSlicer's own to try it with:
   documentation) or is only believed, and the calibration run is how the believed ones are
   checked.
 
+Guide pages are served too: documents for people who use PenguinSlicer, such as why the PETG
+profiles are set as they are, each at an address of its own that anyone can open without
+signing in, so that a link can be passed around. A guide page is a single file that fetches
+nothing and runs no script, and no other page may show it in a frame. It is set in the
+owner's house style for documents, which is dark, not in the wizard's look.
+
 The plain pages (the failed sign-in page, the signed-out page and the Safari page) are not
 yet in the wizard's look: they carry the name PenguinSlicer as a heading, their sentences
 and their button, unstyled.

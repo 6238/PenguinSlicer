@@ -26,7 +26,7 @@ from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, configuration, connector_files, connector_routes, from_wizard,
-               hosting, identity, joints, pages, parts, printer, reports, settings_table,
+               guides, hosting, identity, joints, pages, parts, printer, reports, settings_table,
                signing_in,
                slices, streams)
 from .onshape import Onshape
@@ -101,6 +101,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     ctx = app.extensions[EXTENSION]
     # The printer connector's file and code, packed once, here, before the relay is made: a
     # folder that cannot be packed stops the start (a `SettingError`).
+    ctx["guide_pages"] = guides.load()
     ctx["connector_files"] = None if relay_package is None else \
         connector_files.pack(relay_package, settings)
     # The relay, made here and started by the running server before it serves.
@@ -150,7 +151,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         newest.on_stand_down(ctx["relay"].stand_down)
         newest.on_take_up(ctx["relay"].take_up)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
-                 asking, streams, reports, printer, hosting, joints):
+                 asking, streams, reports, printer, hosting, joints, guides):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)

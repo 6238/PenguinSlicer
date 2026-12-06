@@ -84,6 +84,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
+| `GET` | `/guides/<guide>` | A guide page, a document for people who use PenguinSlicer; no sign-in | 3 |
 
 The page makes no request of `/health`: it answers `200` with `{"version": "<the front
 server's version>"}` once the front server serves, and is not the page's
@@ -144,8 +145,8 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout`, `/signed-out`, `/health` and `/health/joints`, which each say what they do
-without one. The sign-in is the **cookie**, one
+`/api/signout`, `/signed-out`, `/health`, `/health/joints` and `/guides/<guide>`, which each
+say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
 `/assets/` request without a readable cookie in date is answered `401` with the error report
@@ -546,6 +547,22 @@ PenguinSlicer.", and one button, Sign in with Onshape, a link to `/signin`. Noth
 leaves for Onshape by itself. It needs no sign-in and holds none of the wizard's code.
 
 **Repeat:** safe. **Phase:** 3.
+
+### `GET /guides/<guide>` — a guide page
+
+**For:** a document for people who use PenguinSlicer, such as why the PETG profiles are set as
+they are, readable by anyone who is given its address. The page's code makes no request of
+it.
+
+**Answers.** `200`: the guide page named `<guide>`, one HTML file that is whole in itself:
+its stylesheet is in its head, its fonts are in the stylesheet, and it holds no script and
+fetches nothing. It carries a content security policy of its own, which allows exactly that
+(`default-src 'none'`, inline styles, fonts and images from `data:` addresses) and
+`frame-ancestors 'none'`, with `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: no-referrer`. `404` `front.no_such_request`: no guide page has that name.
+
+**Signed in:** not needed. **Group:** none. **Repeat:** safe.
+**Phase:** 3.
 
 ## Who the user is
 
