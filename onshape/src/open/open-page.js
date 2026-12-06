@@ -66,3 +66,30 @@ export const steadyClock = {
   after: (ms, fn) => setTimeout(fn, ms),
   cancel: (handle) => clearTimeout(handle),
 };
+
+// The line `width`: the page's width when it changes, at most once in WIDTH_LINE_S seconds; a
+// change within that time is told at its end, as the width then is.
+export const WIDTH_LINE_S = 5;
+
+// createWidthLine({clock, readWidth, record}) gives resized(), called at each resize of the page.
+export function createWidthLine({ clock, readWidth, record }) {
+  let last = readWidth();
+  let toldAt = -Infinity;
+  let timer = null;
+  const tell = () => {
+    timer = null;
+    const now = readWidth();
+    if (now === last) return;
+    last = now;
+    toldAt = clock.now();
+    record('width', { width_px: now });
+  };
+  return {
+    resized() {
+      if (timer !== null) return;
+      const wait = toldAt + WIDTH_LINE_S * 1000 - clock.now();
+      if (wait <= 0) tell();
+      else timer = clock.after(wait, tell);
+    },
+  };
+}

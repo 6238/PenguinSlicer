@@ -162,3 +162,14 @@ test('a trip ends once: later messages and closings change nothing; a second pre
   await clock.advance(WATCH_MS);
   assert.equal(events.length, 2);
 });
+
+test('no code, token or report detail of a trip reaches a line: only the report\'s code', async () => {
+  const { trip, lines, hear, clock, window } = make();
+  trip.press();
+  hear({ penguinslicer: 'sign_in_failed', report: { ...FAILED, detail: 'code=SECRETCODE state=SECRETSTATE token=SECRETTOKEN' } });
+  await settle();
+  window.closed = true;
+  await clock.advance(WATCH_MS);
+  const text = JSON.stringify(lines.lines);
+  for (const secret of ['SECRETCODE', 'SECRETSTATE', 'SECRETTOKEN']) assert.equal(text.includes(secret), false, secret);
+});

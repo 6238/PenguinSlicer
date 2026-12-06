@@ -7,7 +7,6 @@
 // document as opened, or as failed with a page_failed report when the opening throws (endOpening). The running wizard is this module's export, so the browser tests reach it
 // by importing this module, never through a global.
 import { createApi } from './api.js';
-import { WIDTH_LINE_S } from './page-constants.js';
 import { browserEnvironment, randomId, softwareDrawing } from './environment.js';
 import { createGeometryClient } from './geometry-client.js';
 import { createHoldMeter } from './hold-meter.js';
@@ -61,7 +60,7 @@ import { createLines, everySecondsOf } from '../../onshape/src/onshape-lines.js'
 import { createOnshapePanel } from '../../onshape/src/onshape-panel.js';
 import { ARRIVING, CLICK_A_PART, NO_DOCUMENT } from '../../onshape/src/onshape-sentences.js';
 import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from '../../onshape/src/open/connect-trip.js';
-import { faultText, openedFields, pageIdOf } from '../../onshape/src/open/open-page.js';
+import { createWidthLine, faultText, openedFields, pageIdOf } from '../../onshape/src/open/open-page.js';
 import { fetchTransport } from './seams/transport.js';
 import { geometryWorker } from './seams/worker.js';
 import { createStore } from './state.js';
@@ -330,22 +329,9 @@ if (onshape) {
   // a fault the page's code did not catch is a line too, beside its report about itself
   window.addEventListener('error', (event) => record('script_fault', { where: 'browser_half', detail: faultText(event.error ?? { name: 'Error', message: event.message }) }));
   window.addEventListener('unhandledrejection', (event) => record('script_fault', { where: 'browser_half', detail: faultText(event.reason) }));
-  // the page's width, when it changes, at most once in WIDTH_LINE_S
-  let widthAt = -Infinity;
-  let widthTimer = null;
-  let lastWidth = document.documentElement.clientWidth;
-  const tellWidth = () => {
-    widthTimer = null;
-    const now = document.documentElement.clientWidth;
-    if (now === lastWidth) return;
-    lastWidth = now;
-    widthAt = realClock.now();
-    record('width', { width_px: now });
-  };
-  window.addEventListener('resize', () => {
-    if (widthTimer !== null) return;
-    widthTimer = realClock.after(Math.max(0, widthAt + WIDTH_LINE_S * 1000 - realClock.now()), tellWidth);
-  });
+  // the page's width, when it changes, at most once in 5 seconds
+  const widthLine = createWidthLine({ clock: realClock, readWidth: () => document.documentElement.clientWidth, record });
+  window.addEventListener('resize', () => widthLine.resized());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lines.flush(); });
   window.addEventListener('pagehide', () => { onshapePanel.pageLeft(); lines.flush(); });
 }

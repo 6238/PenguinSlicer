@@ -85,8 +85,9 @@ def test_building_twice_gives_the_same_files_and_drops_stale_ones(tmp_path):
 
 
 def test_the_real_page_builds(tmp_path):
-    # the page's Layout view imports three.js, so the real page builds with the vendor folder
-    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor")
+    # the page's Layout view imports three.js, and its home in Onshape's panel the Onshape
+    # integration's browser half, so the real page builds with both folders
+    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor", onshape=WIZARD.parent / "onshape" / "src")
     html = (tmp_path / "dist" / "index.html").read_text()
     assert html.count(VERSION_META) == 1
     assert re.search(r'src="/assets/main\.[0-9a-f]{12}\.js"', html)
@@ -339,7 +340,7 @@ def test_a_page_file_and_a_vendored_file_of_the_same_name_are_refused(tmp_path):
 
 
 def test_the_real_page_builds_with_the_real_vendor_folder_and_every_name_resolves(tmp_path):
-    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor")
+    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor", onshape=WIZARD.parent / "onshape" / "src")
     assets = {p.name for p in (tmp_path / "dist" / "assets").iterdir()}
     for path in (tmp_path / "dist" / "assets").iterdir():
         if path.suffix in (".js", ".css"):

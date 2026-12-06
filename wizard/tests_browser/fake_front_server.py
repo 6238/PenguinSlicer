@@ -22,10 +22,13 @@ shows it. With it, `set_printer`, `set_mine`, `set_delivery`, `feed_delivery`, `
 `restart` drive the printer's answers as the Node fake's methods of those names do.
 """
 import hashlib
+import html
 import json
 import queue
+import struct
 import threading
 import urllib.parse
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -107,6 +110,74 @@ def part_record_of(path, body):
             "units": units, "warnings": []}
 
 
+# ---- phase 4, inside Onshape's panel (contracts/onshape-front-server.md)
+
+def box_stl(header=b"onshape part", size=(20.0, 10.0, 5.0)):
+    """A binary STL of a box, as Onshape's export of a part gives one."""
+    x, y, z = size
+    corners = [(0, 0, 0), (x, 0, 0), (x, y, 0), (0, y, 0), (0, 0, z), (x, 0, z), (x, y, z), (0, y, z)]
+    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5),
+             (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    data = header.ljust(80, b" ")[:80] + struct.pack("<I", len(faces))
+    for face in faces:
+        data += struct.pack("<3f", 0, 0, 0)
+        for i in face:
+            data += struct.pack("<3f", *corners[i])
+        data += b"\x00\x00"
+    return data
+
+
+def part_answer(name="Shooter Hood Rib", units="in", data=None, sha256=None):
+    """The answer to POST /api/onshape/parts for a part: the STL's bytes, its name percent-encoded
+    as encodeURIComponent reads it back, its units and the SHA-256 the front server reckoned (by
+    default the bytes'; a test gives another to make the page's hash differ)."""
+    data = box_stl() if data is None else data
+    return (200, data, {
+        "X-PenguinSlicer-Part-Name": urllib.parse.quote(name, safe="-._~!*'()"),
+        "X-PenguinSlicer-Part-Units": units,
+        "X-PenguinSlicer-Part-Sha256": sha256 or hashlib.sha256(data).hexdigest(),
+    })
+
+
+# The Connect page and the small window's last page, as the contract fixes their markup; the text
+# in angle brackets there is filled in here.
+CONNECT_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PenguinSlicer</title>
+<meta name="penguinslicer-version" content="{version}">
+<meta name="penguinslicer-page-id" content="{page_id}">{tags}
+<link rel="stylesheet" href="/open/open.css"></head>
+<body data-penguinslicer-page="connect">
+<header><h1>PenguinSlicer</h1></header>
+<main>
+<p id="connect-message" hidden></p>
+<p id="connect-remedy" hidden></p>
+<p><button id="connect" type="button">Connect</button></p>
+</main>
+<script type="module" src="/open/connect.js"></script>
+</body></html>
+"""
+WINDOW_END_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PenguinSlicer</title>
+<link rel="stylesheet" href="/open/open.css"></head>
+<body data-penguinslicer-page="window-end" data-outcome="{outcome}">
+<header><h1>PenguinSlicer</h1></header>
+<main>{sentences}</main>
+{report}<script type="module" src="/open/window-end.js"></script>
+</body></html>
+"""
+SIGNED_IN_SENTENCE = "You are signed in to PenguinSlicer. This window closes by itself."
+
+
+def window_end_page(report=None):
+    """The small window's last page: signed in, or failed with `report`."""
+    if report is None:
+        return WINDOW_END_PAGE.format(outcome="signed_in", sentences=f"<p>{SIGNED_IN_SENTENCE}</p>", report="")
+    sentences = "".join(f"<p>{html.escape(s)}</p>" for s in (report["message"], report["remedy"]))
+    held = json.dumps(report).replace("<", "\\u003c")
+    return WINDOW_END_PAGE.format(outcome="sign_in_failed", sentences=sentences,
+                                  report=f'<script type="application/json" id="window-end-report">{held}</script>\n')
+
+
 def default_answer(method, path, body=b""):
     route = path.split("?")[0]
     if method == "GET" and route == "/api/me":
@@ -131,11 +202,26 @@ def default_answer(method, path, body=b""):
         return 200, example("wizard-front/slice-done.json")
     if method == "POST" and route in ("/api/reports/failure", "/api/reports/drawing"):
         return 204, None
+    if method == "POST" and route == "/api/onshape/parts":
+        return part_answer()
     return 404, error_report("front.no_such_request")
 
 
 class FakeFrontServer:
-    def __init__(self, dist, version="20261127T221405Z-0000000", printer=False):
+    def __init__(self, dist, version="20261127T221405Z-0000000", printer=False, extra_origin=None, panel_lines_s=None):
+        # Phase 4, inside Onshape's panel: `extra_origin` is the fake Onshape's page's origin (the
+        # front server's PENGUIN_ONSHAPE_EXTRA_ORIGIN), allowed to frame the pages and written into
+        # them; `panel_lines_s` the seconds between the page's batches of lines
+        # (PENGUIN_PANEL_LINES_S). Every load of `/` with in=onshape gets a page id, kept in
+        # `page_ids`; without a sign-in it is the Connect page. `/signin?window=1` answers the small
+        # window's last page, failed with `window_report` when a test sets one.
+        self.extra_origin = extra_origin
+        self.panel_lines_s = panel_lines_s
+        self.page_ids = []
+        self.lines = []                 # each batch of POST /api/onshape/lines: (its headers, its body)
+        self.lock = threading.Lock()
+        self.lines_arrived = threading.Condition(self.lock)   # told of each batch, for a test to wait on
+        self.window_report = None
         # the printer's requests (phase 5), and each delivery job's open streams: a queue each,
         # fed the job's reports, ended by the final one, by a restart or by the stop
         self.printer = FakePrinter(error_report) if printer else None
@@ -150,7 +236,6 @@ class FakeFrontServer:
         self.bodies = []                # (method, path, the request's body as bytes)
         self.files = {}                 # path: bytes, served to a test's own fetch (a part's STL file)
         self.scripts = {}
-        self.lock = threading.Lock()
         self.stopping = threading.Event()        # set at the stop, which ends every stream held open
         self.held = []
         self.printer_gate = None                 # hold_printer_status(): the next GET /api/printer waits on it
@@ -191,6 +276,65 @@ class FakeFrontServer:
                     test_file = server.files.get(self.path) if method == "GET" else None
                 if test_file is not None:
                     self.answer(200, "application/octet-stream", test_file)
+                    return
+                route = self.path.split("?")[0]
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                if method == "GET" and route.startswith("/open/"):
+                    # The small scripts of the Connect page and the small window's last page, from
+                    # the build's open/ folder, with no sign-in (phase 4).
+                    name = route.removeprefix("/open/")
+                    found = server.dist / "open" / name
+                    if "/" not in name and found.is_file():
+                        self.answer(200, TYPES.get(found.suffix, "application/octet-stream"), found.read_bytes(),
+                                    cache="no-cache", headers={"X-Content-Type-Options": "nosniff"})
+                    else:
+                        self.json(404, error_report("front.no_such_request"))
+                    return
+                if method == "POST" and route == "/api/onshape/lines":
+                    # The page's lines, signed in or not, never 401 (phase 4): kept for the test.
+                    if server.checks_mark and self.headers.get("X-PenguinSlicer-Wizard") != "1":
+                        self.json(403, error_report("front.not_from_wizard"))
+                        return
+                    page_id = self.headers.get("X-PenguinSlicer-Page-Id") or ""
+                    try:
+                        batch = json.loads(body)
+                    except ValueError:
+                        batch = None
+                    if len(page_id) != 36 or not isinstance(batch, dict) or not batch.get("lines"):
+                        self.json(400, error_report("front.bad_request"))
+                        return
+                    with server.lines_arrived:
+                        server.lines.append(({k.lower(): v for k, v in self.headers.items()}, batch))
+                        server.lines_arrived.notify_all()
+                    self.answer(204, "application/json", b"")
+                    return
+                if method == "GET" and self.path.startswith("/signin") and query.get("window") == ["1"]:
+                    # The trip in the small window (phase 4), the development identity's: the small
+                    # window's last page, signed in with its cookie, or failed with the test's report.
+                    report = server.window_report
+                    if report is not None:
+                        self.answer(401, TYPES[".html"], window_end_page(report).encode("utf-8"), page=True)
+                    else:
+                        self.answer(200, TYPES[".html"], window_end_page().encode("utf-8"), page=True, headers={
+                            "Set-Cookie": f"penguinslicer={server.cookie}; HttpOnly; Path=/; SameSite=Lax"})
+                    return
+                if method == "GET" and route == "/" and query.get("in") == ["onshape"]:
+                    # Inside Onshape's panel (phase 4): a page id for every load, written into the
+                    # page answered; without a sign-in, the Connect page.
+                    page_id = str(uuid.uuid4())
+                    with server.lock:
+                        server.page_ids.append(page_id)
+                    tags = f'\n<meta name="penguinslicer-page-id" content="{page_id}">'
+                    if server.extra_origin:
+                        tags += f'\n<meta name="penguinslicer-onshape-extra-origin" content="{server.extra_origin}">'
+                    if server.panel_lines_s:
+                        tags += f'\n<meta name="penguinslicer-panel-lines-s" content="{server.panel_lines_s}">'
+                    if server.sign_in_required and not self.signed_in():
+                        page = CONNECT_PAGE.format(version=server.version, page_id=page_id, tags=tags)
+                    else:
+                        version_tag = f'<meta name="penguinslicer-version" content="{server.version}">'
+                        page = server.page.replace(version_tag, version_tag + tags, 1)
+                    self.answer(200, TYPES[".html"], page.encode("utf-8"), page=True)
                     return
                 if method == "GET" and self.path.startswith("/signin"):
                     # The development identity's trip: its cookie at once, and back to `return`.
@@ -366,7 +510,10 @@ class FakeFrontServer:
                 for name, value in (headers or {}).items():
                     self.send_header(name, value)
                 if page:
-                    self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+                    policy = CONTENT_SECURITY_POLICY
+                    if server.extra_origin:
+                        policy = policy.replace("frame-ancestors 'self'", f"frame-ancestors 'self' {server.extra_origin}")
+                    self.send_header("Content-Security-Policy", policy)
                 self.end_headers()
                 self.wfile.write(body)
 

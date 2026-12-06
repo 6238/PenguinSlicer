@@ -46,7 +46,7 @@ class Node {
   getAttribute(name) { return this.attributes[name] ?? null; }
 }
 
-function connectPage({ opens = true, meta = {} } = {}) {
+function connectPage({ opens = true, meta = {}, search = '?in=onshape&documentId=5f0c2a9e1b7d4c3a8e6f0001&after=old' } = {}) {
   const ids = { connect: new Node(), 'connect-message': new Node(), 'connect-remedy': new Node() };
   ids['connect-message'].hidden = true;
   ids['connect-remedy'].hidden = true;
@@ -69,7 +69,7 @@ function connectPage({ opens = true, meta = {} } = {}) {
   const small = { closed: false };
   const win = Object.assign(new Node(), {
     location: {
-      search: '?in=onshape&documentId=5f0c2a9e1b7d4c3a8e6f0001&after=old', pathname: '/', origin: OWN,
+      search, pathname: '/', origin: OWN,
       ancestorOrigins: ['https://cad.onshape.com'], replace: (a) => replaced.push(a),
     },
     innerWidth: 320,
@@ -200,4 +200,12 @@ test('a window with no opener sends nothing and still closes', async () => {
   await clock.advance(CLOSE_MS);
   assert.deepEqual(sent, []);
   assert.equal(closed, true);
+});
+
+test('the Connect page\'s lines hold the names of the panel context\'s fields, never a value of the address', async () => {
+  const { requests, clock } = connectPage({ search: '?in=onshape&documentId=5f0c2a9e1b7d4c3a8e6f0001&code=SECRETCODE&state=SECRETSTATE' });
+  await settle();
+  await clock.advance(5000);
+  const text = JSON.stringify(requests.filter((r) => r.json).map((r) => r.json));
+  assert.equal(text.includes('SECRET'), false);
 });
