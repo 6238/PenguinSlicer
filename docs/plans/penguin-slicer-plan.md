@@ -481,12 +481,13 @@ As of Fri 2026-12-04, with phase 3 brought up to the evening of Sat 2026-12-05:
   services' empty entries in the Railway project's `staging` environment are for the Railway
   project's owner to remove or leave
   ([the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging)).
-- **The joined suite** is, from Sat 2026-12-05, a smoke run of twelve tests that wait on no
+- **The joined suite** is, from Sat 2026-12-05, a smoke run of thirteen tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
   wizard in Chromium over them (the walk to a download, signing in again across a restart,
-  and signing in with a stand-in for Onshape, signing out and a refused trip);
+  and signing in with a stand-in for Onshape, signing out and a refused trip); the deploy
+  command's walk over them as the test identity;
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
   pairing to a finished print, a restart of the front server during a print, and
@@ -694,8 +695,10 @@ because it has the three things the design needs of its object store
     [Old and new versions together](../architecture.md#old-and-new-versions-together)
     that phase 2 does not build: the test that a record written by the previous front
     server is read by the new one. (Its rule for an installed connector applies from phase 5.)
-  - The command that reads the log bucket, the deploy check, and the
-    hosting itself, which is new: [the hosting design](../specs/2026-12-05-phase-3-hosting-design.md),
+  - The command that reads the log bucket, the deploy check, the walk after every deploy
+    (a made-up user, the test identity, signs in with the cookie key and slices a tiny
+    part, so that every deploy proves the basics work with nobody signing in by hand), and
+    the hosting itself, which is new: [the hosting design](../specs/2026-12-05-phase-3-hosting-design.md),
     [its plan](2026-12-05-phase-3-hosting-plan.md) and the commands in `deploy/`
     ([the hosting guide](../guides/hosting.md)). One hosted environment, the Railway
     project's `production`: the owner decided on Sat 2026-12-05 against a staging

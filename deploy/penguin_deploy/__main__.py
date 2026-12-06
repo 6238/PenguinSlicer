@@ -6,15 +6,18 @@ production).
     python -m penguin_deploy check
     python -m penguin_deploy check-credentials
     python -m penguin_deploy r2-calibration
+    python -m penguin_deploy walk
 
 Everything comes from the settings file and the environment (RAILWAY_API_TOKEN,
 POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID and the owner's
 secrets the settings file names); nothing is asked, so a workflow can run them. Each command
 first checks that everything it needs is present (each variable, Railway's command-line tool,
 the front server's environment the checks run in) and stops naming what is missing before
-it changes anything. Status: 0 done; 1 failed (a deploy or a check failed, something is
-missing, Railway or Cloudflare refused or was asked too often); 2 refused (an argument, a
-name or a state the commands will not act on). Guide: docs/guides/hosting.md.
+it changes anything. The deploy command runs the deploy check, then the walk (walk.py).
+Status: 0 done; 1 failed (a deploy, a check or the walk failed, something is missing,
+Railway or Cloudflare refused or was asked too often); 2 refused (an argument, a name or a
+state the commands will not act on); 3 the walk not finished because the slicer was busy
+with a user's slice, which is not a failure of the release. Guide: docs/guides/hosting.md.
 """
 
 import argparse
@@ -24,6 +27,7 @@ import sys
 import time
 
 from . import config, deploy as deploy_module, r2_calibration, setup as setup_module
+from . import walk as walk_module
 from .cloudflare import Cloudflare, CloudflareError
 from .git import Git
 from .railway import RAILWAY_CLI, Railway, RailwayError, RateLimited
@@ -38,10 +42,12 @@ NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          "deploy": (TOKENS["railway"],),
          "check": (TOKENS["railway"],),
          "check-credentials": (ACCOUNT,),
-         "r2-calibration": (TOKENS["cloudflare"], ACCOUNT)}
-#: The tools each command runs.
+         "r2-calibration": (TOKENS["cloudflare"], ACCOUNT),
+         # The walk reads the cookie key at Railway with the same token.
+         "walk": (TOKENS["railway"],)}
+#: The tools each command runs (the walk has the front server's code make its cookie).
 TOOLS = {"setup": ("front",), "deploy": ("railway", "front"), "check": ("front",),
-         "check-credentials": ("front",), "r2-calibration": ("front",)}
+         "check-credentials": ("front",), "r2-calibration": ("front",), "walk": ("front",)}
 TOOL_WORDS = {
     "railway": f"{RAILWAY_CLI} (Railway's command-line tool, not found on this machine: see "
                "docs/guides/hosting.md, \"What you need\")",
@@ -68,6 +74,7 @@ def parse(argv):
     commands.add_parser("r2-calibration",
                         help="run the bucket interface's tests against a throwaway bucket of "
                              "the run's own")
+    commands.add_parser("walk", help="walk the hosted service as the test identity")
     try:
         return parser.parse_args(argv)
     except SystemExit as exc:
@@ -92,10 +99,10 @@ def missing_for(command, settings, environ, found=_found):
 
 
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
-         try_credentials=None, calibrate=None, found=_found, clock=time.monotonic,
+         try_credentials=None, calibrate=None, found=_found, walk=None, clock=time.monotonic,
          sleep=time.sleep, settings=None):
-    """The command; its status. `clients`, `git`, `check`, `try_credentials`, `calibrate`
-    and `found` are replaced in tests."""
+    """The command; its status. `clients`, `git`, `check`, `try_credentials`, `calibrate`,
+    `found` and `walk` (`walk(railway)`, the walk's status) are replaced in tests."""
     environ = dict(os.environ) if environ is None else environ
     out = out or sys.stdout
 
@@ -117,6 +124,10 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             whole=setup_module.owner_values_complete(settings, environ)))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
+        walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
+        if args.command == "walk":
+            railway.resolve(settings.project_id)
+            return _walked(walk(railway), say)
         if args.command == "setup":
             setup_module.setup(settings, railway, cloudflare, environ, say=say,
                                try_credentials=try_credentials)
@@ -134,6 +145,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             deploy_module.deploy(settings, args.commit, railway, git, check, say=say,
                                  clock=clock, sleep=sleep, allow_unmerged=args.allow_unmerged,
                                  every_service=args.every_service)
+            # After the deploy check passed: the walk, which fails the command as a failed
+            # check does (nothing is rolled back by itself).
+            return _walked(walk(railway), say)
         else:
             railway.resolve(settings.project_id)
             commits = {name: railway.variables(name, settings.environment.name).get(
@@ -163,10 +177,21 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         return 1
 
 
+def _walked(status, say):
+    """The command's status after the walk: 0 passed, 1 failed, 3 the slicer was busy."""
+    if status == walk_module.FAILED:
+        raise deploy_module.DeployFailed("the walk failed (its report is above)")
+    if status == walk_module.BUSY:
+        say("the walk did not finish: the slicer was busy (its report is above)")
+        return walk_module.BUSY
+    say("the walk passed")
+    return 0
+
+
 def _clients(command, environ):
     """The clients a command uses (its variables are present: `missing_for`)."""
     railway = Railway(environ[TOKENS["railway"]]) \
-        if command in ("setup", "deploy", "check") else None
+        if command in ("setup", "deploy", "check", "walk") else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
     return railway, cloudflare

@@ -243,13 +243,14 @@ def command(argv, railway, *, check_status=0, environ=None, found=lambda tool: T
                   clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
                   check=lambda commits: check_status,
                   try_credentials=lambda: credentials_status, calibrate=calibrate,
-                  found=found, clock=clock, sleep=clock.sleep, settings=SETTINGS)
+                  found=found, walk=lambda railway: 0, clock=clock, sleep=clock.sleep,
+                  settings=SETTINGS)
     return status, out.getvalue()
 
 
 def test_the_command_deploys_and_says_so():
     status, text = command(["deploy", "--commit", NEW[:7]], ready(OLD))
-    assert status == 0 and text.endswith("the deploy check passed\n")
+    assert status == 0 and text.endswith("the deploy check passed\nthe walk passed\n")
 
 
 @pytest.mark.parametrize("argv, status, words", [
@@ -307,8 +308,8 @@ def test_the_deploy_command_makes_the_check_fail_a_reduced_front_server_once_it_
     clock = Clock()
     assert main(["deploy", "--commit", NEW], environ=environ, out=out,
                 clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
-                found=lambda tool: True, clock=clock, sleep=clock.sleep,
-                settings=SETTINGS) == 0
+                found=lambda tool: True, walk=lambda railway: 0, clock=clock,
+                sleep=clock.sleep, settings=SETTINGS) == 0
     assert seen == [whole]
 
 

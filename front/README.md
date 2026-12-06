@@ -1258,7 +1258,19 @@ that report is the front server's own clock, so no two clocks are compared. A fr
 shows it all within a minute or two, so the deploy check asks again for up to two and a
 half minutes. It ends failing, with one plain line naming each joint still broken (the
 front server cannot reach R2, or does not reach the slice service), and the deploy ends
-failing with it. While a faulty release serves, users may see the page's retrying and, after 300
+failing with it.
+
+Once the deploy check passes, the walk uses the hosted service as a signed-in user would:
+a made-up user, the test identity, signs in with a cookie the front server's own code makes
+with the cookie key, reads the configuration, uploads a tiny part, slices it, downloads the
+sliced file and signs out. It never starts a sign-in, so it works the same while the front
+server runs in its reduced form, before the owner's values exist. The front server does
+nothing special for it; no real user can be the test identity or act for its group, whose
+ids are of a form Onshape never gives; and the command that reads the log leaves its lines
+out of the reports of who uses the service
+([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-walk)).
+
+While a faulty release serves, users may see the page's retrying and, after 300
 seconds, its message that the server could not be reached; their work stays in the
 browser, and a print already at the printer goes on.
 

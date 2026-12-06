@@ -1,4 +1,4 @@
-.PHONY: install test coverage setup deploy check check-credentials r2-calibration
+.PHONY: install test coverage setup deploy check check-credentials r2-calibration walk
 
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -39,3 +39,7 @@ check-credentials:
 # bucket of its own, with keys derived from POPCORNPENGUINS_CLOUDFLARE_API_TOKEN.
 r2-calibration:
 	cd $(CURDIR) && python3 -m penguin_deploy r2-calibration
+
+# The walk alone (penguin_deploy/walk.py): needs `make -C front install`.
+walk:
+	cd $(CURDIR) && python3 -m penguin_deploy walk
