@@ -179,6 +179,7 @@ sentences are in
 |---|---|---|
 | `onshape.export_failed`, `onshape.not_a_solid`, `onshape.standard_content`, `onshape.part_too_detailed`, `onshape.document_not_readable` | Can act on | The part is mended, or shared, in Onshape |
 | `onshape.pick_unreadable` | Can act on | The user clicks again; it is also a fault to fix, which its line says |
+| `onshape.path_not_followed` | Can act on | The user clicks the part in its own Part Studio; clicking again in the assembly cannot help. It is also a fault to fix, which the pick's line `walk` says |
 | `onshape.unreachable`, `onshape.asked_too_often` | Can act on | Onshape's, not PenguinSlicer's: a quiet retry first |
 | `onshape.took_too_long` | Can act on | `retryable` true, and never retried by the page by itself |
 | `onshape.allowance_spent` | The service's | The year's allowance of calls to Onshape is spent; said only in the `detail` |

@@ -125,9 +125,12 @@ def test_a_sub_assemblys_definition_that_fails_ends_unreadable_naming_its_step(c
 
 @pytest.mark.parametrize("path", [["MLinkedAssembly01", "MNoSuchInstance01"],
                                   ["MLinkedAssembly01", "MLinkedGusset0000001", "MMore"]])
-def test_a_path_the_sub_assemblys_definition_does_not_hold_is_unreadable(client, failing,
-                                                                        path):
-    unreadable(client, path, "sub_definition")
+def test_a_path_the_sub_assemblys_definition_does_not_hold_is_not_followed(client, failing,
+                                                                          path, log):
+    report = post_pick(client, assembly(path)).get_json()
+    assert report["code"] == "onshape.path_not_followed"
+    assert "the sub-assembly's definition" in report["detail"]
+    assert log.events("pick")[0]["second_route"]["failed_step"] == "sub_definition"
 
 
 def sub_instance(failing, **change):

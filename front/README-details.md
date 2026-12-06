@@ -1165,9 +1165,10 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    `entityId`; `PATH_ROWS`: `occurrencePath`, `occurrence.path`, `path`; `selectionId` and
    `occurrencePath` SEEN Sun 2026-12-06, the others BELIEVED, from PenguinCAM's CNC panel and
    print prototype) finds the part id (`PART_ID`: 1 to 100 of `[A-Za-z0-9_:+=-]`) and an
-   occurrence path (1 to 32 instance ids, `INSTANCE_ID`: the part id's form, then at most one
-   `/` and more of it, of the form seen, such as `MQx7Kp2Lr9vB4sT/3`; an instance id is only compared,
-   never put in an address). No part id is `onshape.pick_unreadable`, its `detail` naming
+   occurrence path (1 to 32 instance ids, each any text of 1 to `MAX_INSTANCE_ID` (200)
+   characters: an instance id is only compared, never put in an address, so nothing about
+   its characters is assumed; SEEN Sun 2026-12-06: a slash after the first letter, a slash
+   and a plus in one id, ids beginning with `I`). No part id is `onshape.pick_unreadable`, its `detail` naming
    the pick's keys and saying it is a fault.
 3. `kind`: `GET /documents/d/{d}/{wvm}/elements?elementId={e}`, `elementType`
    `PARTSTUDIO` or `ASSEMBLY`; anything else, or an element not listed, is
@@ -1177,13 +1178,20 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    `bodyType` is not `solid`. An Assembly: `definition`, `GET /assemblies/d/{d}/{wvm}/e/{e}`
    (with the panel's configuration), the path walked through `rootAssembly.instances` and
    the `subAssemblies` matched by document, element, microversion and configuration
-   (`pick_reading.walk`), the last instance a part's; `isStandardContent` is
+   (`pick_reading.walk`), the last instance a part's; an id not among a level's `instances`
+   but made by one of its `patterns` (`seedToPatternInstances`) names its seed's instance
+   (BELIEVED: what an id beginning with `I` is). A path not followed to a part is
+   `onshape.path_not_followed` (`Pick.path_not_followed`), the definition asked again once,
+   its line's `walk` from `pick_reading.walk_trace` (the leading ids matched, their
+   instances' `type`, the occurrences counted, whether an occurrence's path holds the first
+   id not matched, its first letter, the first letters of the ids at the level where the
+   walk stopped and that level's patterns; no id); `isStandardContent` is
    `onshape.standard_content`; a `bodyType` in the definition's `parts` other than `solid`
    is `onshape.not_a_solid`; the name is the instance's without ` <n>`; the source is the
    open document's place, else the instance's `documentVersion` (`v`), else its
    `documentMicroversion` (`m`), with the open document as `linkDocumentId`, and the
-   instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part or
-   path not in a kept list asks for the list again once; still missing, it is
+   instance's own configuration cut to 2,000 (`pick_reading.instance_source`). A part not
+   in a kept list asks for the list again once; still missing, it is
    `onshape.pick_unreadable`. A definition answered 500 or above takes the second route
    (below).
 5. `units`: `GET /documents/d/{d}/{wvm}/unitinfo`; `defaultUnits.units` with `key`

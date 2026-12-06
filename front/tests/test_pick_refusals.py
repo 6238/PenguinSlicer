@@ -44,6 +44,20 @@ def test_an_instance_of_standard_content_is_refused(client):
     assert_example(post_pick(client, body), "standard-content", 422)
 
 
+def test_a_path_the_definition_does_not_follow_to_a_part_says_where_the_walk_stopped(
+        client, log):
+    # clicking again cannot help (SEEN Sun 2026-12-06: the same pick refused five times), so
+    # its own code and sentences; the line says where the walk stopped, holding no id
+    body = pick_body("pick-request-assembly.json")
+    body["pick"]["occurrencePath"] = ["MSubAssembly1Instance00", "INoSuchInstance0001"]
+    report = assert_example(post_pick(client, body), "path-not-followed", 422)
+    assert report["detail"] == example("pick-path-not-followed.json")["detail"]
+    walk = log.events("pick")[0]["walk"]
+    assert walk["matched"] == 1 and walk["types"] == ["Assembly"]
+    assert walk["unmatched_letter"] == "I" and walk["unmatched_in_occurrences"] is False
+    assert "INoSuchInstance0001" not in str(walk)
+
+
 def test_a_pick_with_no_part_id_is_unreadable_and_says_it_is_a_fault(client, onshape):
     answer = post_pick(client, with_pick(elementId="5f0c2a9e1b7d4c3a8e6f0003",
                                          entityType="BODY", selectionType="ENTITY"))

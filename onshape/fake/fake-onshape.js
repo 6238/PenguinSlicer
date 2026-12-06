@@ -78,6 +78,11 @@ const withoutPartId = () => { const { selectionId, ...rest } = ENTRY(); return r
 export const PICKS = {
   part: () => ENTRY(),
   'assembly-part': () => ({ ...ENTRY(), occurrencePath: PATH }),
+  // SEEN Sun 2026-12-06, made-up ids: an instance a pattern made, its id beginning with I (the
+  // fake Onshape's interface follows it to its seed, BELIEVED), and an id with a slash after
+  // its first letter and a plus, which no definition of the fake's holds
+  'assembly-pattern-copy': () => ({ ...ENTRY(), selectionId: 'JHH', occurrencePath: [PATH[0], 'IGussetCopy00000001'] }),
+  'assembly-slash-id': () => ({ ...ENTRY(), occurrencePath: ['M/Qp+7rX2nR1sV6wC', 'IBp7Lm2Qx9Rt4Vz8K'] }),
   // the same part after a change: its microversion is another (BELIEVED)
   'part-changed': () => ({ ...ENTRY(), workspaceMicroversionId: CHANGED_MICROVERSION }),
   // no name the reader's table knows: the front server answers onshape.pick_unreadable
@@ -135,7 +140,7 @@ export function createFakeOnshape() {
     },
     answer(name) {
       if (!initialised || open === null) return null;
-      const element = name === 'assembly-part' || name.startsWith('path-') ? ELEMENTS.assembly : ELEMENTS.partstudio;
+      const element = name.startsWith('assembly-') || name.startsWith('path-') ? ELEMENTS.assembly : ELEMENTS.partstudio;
       const head = { messageName: 'REQUESTED_SELECTION', messageId: open, documentId: ids.documentId, workspaceId: ids.workspaceId, elementId: element };
       if (name === 'pending') return { ...head, selections: [], status: { statusCode: 'PENDING' } };
       const make = PICKS[name === 'other-origin' ? 'part' : name];

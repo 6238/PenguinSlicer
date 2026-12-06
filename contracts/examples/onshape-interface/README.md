@@ -38,6 +38,7 @@ path, the query, the `Accept` value and whether the token went with it.
 | Part `JHF`, "Hood Surface", `bodyType` `sheet` | [parts.json](parts.json) | `onshape.not_a_solid` |
 | Instance `MRibInstance000000001`, of `JHD`, in the open document | [assembly-definition.json](assembly-definition.json) | A pick in an Assembly: exported from the open document's workspace |
 | Instances `MSubAssembly1Instance00`, then `MGussetInstance0000002` ("Gusset <2>") | The same | An occurrence path through a sub-assembly; the name without its number |
+| Instance `IGussetCopy00000001` in `MSubAssembly1Instance00`, made by the sub-assembly's pattern `FGussetPattern01` from the seed `MGussetInstance0000002` (BELIEVED: a level's `patterns` with `seedToPatternInstances`, the instances a pattern made not among `instances`; SEEN Sun 2026-12-06: paths with ids beginning with `I` that the definition's instances did not hold) | The same | A path through an instance a pattern made names its seed's instance, part `JHH` |
 | Instance `MConfiguredInstance003`, with a configuration of its own | The same | The export names the instance's configuration, not the panel context's |
 | Instance `MScrewInstance00000004`, `isStandardContent` true | The same | `onshape.standard_content` |
 | Instance `MLinkedInstance0000005`, of another document, with `documentVersion` | The same | Exported from that version, with the open document as `linkDocumentId` |

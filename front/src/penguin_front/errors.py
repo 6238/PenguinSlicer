@@ -200,6 +200,11 @@ ONSHAPE_REPORTS = {
         "message": "PenguinSlicer could not tell which part was clicked in Onshape.",
         "remedy": "Click the part again.",
     },
+    "onshape.path_not_followed": {
+        "status": 422, "retryable": False, "kind": USER,
+        "message": "PenguinSlicer cannot yet read this kind of part in an assembly.",
+        "remedy": "Open the part's own Part Studio in Onshape and click the part there.",
+    },
     "onshape.part_too_detailed": {
         "status": 413, "retryable": False, "kind": USER,
         "named": "{name} is too detailed to print here: it is larger than 7.5 MB, so it was "

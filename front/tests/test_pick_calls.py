@@ -66,7 +66,7 @@ def test_a_path_not_in_a_kept_definition_asks_for_it_again_once(client, onshape)
     onshape.requests.clear()
     body = assembly()
     body["pick"]["occurrencePath"] = ["MNewInstance"]
-    assert post_pick(client, body).get_json()["code"] == "onshape.pick_unreadable"
+    assert post_pick(client, body).get_json()["code"] == "onshape.path_not_followed"
     assert steps(onshape) == ["definition"]
 
 

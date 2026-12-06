@@ -224,7 +224,10 @@ back to the panel: `REQUESTED_SELECTION` with `status.statusCode` `STOPPED` and 
 `button[data-fake-pick=<name>]` plays each pick: `part` and `assembly-part` (equal to
 `contracts/examples/onshape-front/selection-answer-*.json`: `{selectionType: 'BODY',
 selectionId: 'JHD', workspaceMicroversionId}`, and in the Assembly `occurrencePath`),
-`part-changed` (the same with another microversion), `pending` (equal to
+`part-changed` (the same with another microversion), `assembly-pattern-copy` (a path through
+an instance a pattern made, its id beginning with `I`, which the fake interface follows to its
+seed), `assembly-slash-id` (an id with a slash after its first letter and a plus, then one
+beginning with `I`, which no definition of the fake's holds), `pending` (equal to
 `selection-answer-pending.json`), `no-part-id`, `part-id-partId`, `part-id-bodyId`,
 `part-id-entityId`, `path-occurrence.path`, `path-path`, and `other-origin`, posted through
 `iframe#stranger` (sandboxed, an opaque origin, not the panel's parent). Every message heard is
@@ -248,6 +251,8 @@ Onshape's interface knows, not those of the owner's documents.
 | The three ids on a `SUCCESS` answer | BELIEVED | The prototype's made-up messages (`testbed/host/onshape_shapes.js`) |
 | A cancelled request answered `REQUESTED_SELECTION` with its `messageId` and `status.statusCode` `CANCELLED`, no `selections` and no ids | SEEN Sun 2026-12-06 | The owner's second use: a page reloaded for a new version |
 | A second `requestSelection` while one is open cancels the open one | BELIEVED | The order of that day's lines: each `CANCELLED` came right after the panel's next request |
+| Instance ids of any characters: a slash after the first letter, a slash and a plus, ids beginning with `I` (`assembly-slash-id`, `assembly-pattern-copy`, made-up ids) | SEEN Sun 2026-12-06 | A tester's clicks in an ordinary Assembly |
+| An id beginning with `I` is an instance a pattern made, followed to its seed | BELIEVED | Onshape's assembly definition's `patterns`; the definition's instances did not hold such ids |
 | The microversion changes when the part changes (`part-changed`) | BELIEVED | The design of Sun 2026-12-06, "What is believed still" |
 | An entry naming its part as `partId`, `bodyId` or `entityId` in place of `selectionId` | BELIEVED | The CNC panel reads `partId` else `bodyId`; the prototype's `_SELECTION_ID_KEYS` |
 | An Assembly's path as `occurrence.path` or `path` | BELIEVED | The prototype (`print/static/print_onshape.js`) |

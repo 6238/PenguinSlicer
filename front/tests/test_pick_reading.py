@@ -50,14 +50,27 @@ def test_the_occurrence_path_is_found_under_each_believed_name_in_order(pick, fo
     ("MQx7Kp2Lr9vB4sT/3", True),            # the form SEEN Sun 2026-12-06
     ("MBomRibInstance/1", True),
     ("A/b_:+=-", True),
-    ("/9", False), ("A/", False), ("A//9", False), ("A/9/9", False), ("A/../b", False),
-    ("A\\9", False), ("A?9", False), ("A.9", False), ("A 9", False), ("A%2F9", False),
-    ("x" * 101 + "/9", False),
+    # SEEN Sun 2026-12-06 (made-up ids of the shapes seen): a slash after the first letter, a
+    # slash and a plus in one id, and an id beginning with I
+    ("M/BqZ3kP9xW2rT7vD", True), ("M/Qp+7rX2nR1sV6wC", True), ("IBp7Lm2Qx9Rt4Vz8K", True),
+    # nothing about an id's characters is assumed: ids go into no address, only compared
+    ("/9", True), ("A//9", True), ("A.9", True), ("A 9", True), ("A%2F9", True),
+    ("", False), ("x" * (reading.MAX_INSTANCE_ID + 1), False),
 ])
-def test_an_instance_id_may_hold_one_slash_and_nothing_else_of_an_address(instance_id, read):
+def test_an_instance_id_is_any_text_of_1_to_200_characters(instance_id, read):
     _part, _from, path, _path_from = reading.read_pick({"partId": "JHD",
                                                         "occurrencePath": [instance_id]})
     assert (path == [instance_id]) is read
+
+
+def test_the_seen_paths_refused_before_are_read():
+    # the shapes the reader refused on Sun 2026-12-06 08:47 PT, made-up ids: four ids, the
+    # first with a slash and the last beginning with I; three, the middle one with a slash
+    # and a plus and the last beginning with I
+    for path in (["M/BqZ3kP9xW2rT7vD", "MbN4cX8vZ1qW5eR9t", "MhJ6kL2mN8pQ4rS0u", "IBp7Lm2Qx9Rt4Vz8K"],
+                 ["MbN4cX8vZ1qW5eR9t", "M/Qp+7rX2nR1sV6wC", "Ib3Hg7Fd2Sa9Pq5Lm"]):
+        assert reading.read_pick({"selectionId": "JHD", "occurrencePath": path})[2:] == \
+            (path, "occurrencePath")
 
 
 def test_a_part_id_still_holds_no_slash():
@@ -154,6 +167,43 @@ def test_an_occurrence_path_is_walked_through_a_sub_assembly():
         is None
     assert reading.walk(DEFINITION, ["MSubAssembly1Instance00", "Nope"]) is None
     assert reading.walk(DEFINITION, []) is None
+
+
+SUB = {"documentId": DOCUMENT, "elementId": "5f0c2a9e1b7d4c3a8e6f00e1",
+       "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f00e2", "configuration": "default"}
+PART = {"documentId": DOCUMENT, "elementId": "5f0c2a9e1b7d4c3a8e6f0003", "partId": "JHD"}
+#: A made-up definition with patterns (BELIEVED: Onshape's assembly definition gives a level's
+#: patterns as `patterns`, each with `seedToPatternInstances`, and leaves the instances a
+#: pattern made out of `instances`; a path through one names the instance of its seed). The
+#: shapes SEEN Sun 2026-12-06: a path whose last id begins with I, and a path M, M, I, M.
+PATTERNED = {
+    "rootAssembly": {
+        "instances": [{"id": "MTopSub00000000001", "type": "Assembly", **SUB},
+                      {"id": "MTopRib00000000001", "type": "Part", **PART}],
+        "patterns": [{"id": "FPat1", "seedToPatternInstances": {"MTopRib00000000001": ["ITopRibCopy000001"]}}],
+        "occurrences": [{"path": ["MTopSub00000000001"]}, {"path": ["ITopRibCopy000001"]}],
+    },
+    "subAssemblies": [{**SUB, "instances": [
+        {"id": "MInnerSub000000001", "type": "Assembly", **SUB},
+        {"id": "MInnerRib000000001", "type": "Part", **PART}],
+        "patterns": [{"id": "FPat2", "seedToPatternInstances": {"MInnerSub000000001": ["IInnerSubCopy0001"]}}]}],
+}
+
+
+def test_a_path_through_an_instance_a_pattern_made_names_its_seeds_instance():
+    assert reading.walk(PATTERNED, ["ITopRibCopy000001"])["id"] == "MTopRib00000000001"
+    found = reading.walk(PATTERNED, ["MTopSub00000000001", "IInnerSubCopy0001", "MInnerRib000000001"])
+    assert found["partId"] == "JHD"
+    assert reading.walk(PATTERNED, ["MTopSub00000000001", "INoSuchCopy000001"]) is None
+
+
+def test_where_a_walk_stopped_is_told_for_the_line():
+    trace = reading.walk_trace(PATTERNED, ["MTopSub00000000001", "INoSuchCopy000001", "MInnerRib000000001"])
+    assert trace == {
+        "matched": 1, "types": ["Assembly"], "occurrences": 2, "unmatched_in_occurrences": False,
+        "level_letters": {"M": 2}, "level_patterns": 1, "unmatched_letter": "I",
+    }
+    assert reading.walk_trace(PATTERNED, ["ITopRibCopy000001", "MMore"])["types"] == ["Part"]
 
 
 def test_a_sub_assembly_of_another_configuration_is_not_the_instances():

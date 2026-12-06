@@ -78,6 +78,14 @@ test('a stop of the open request is answered by the two messages seen: STOPPED, 
   assert.deepEqual(fake.receive({ messageName: 'stopRequest', messageId: 'penguinslicer-9', ...IDS }), {}, 'a stop of no open request is not answered');
 });
 
+test('the seen shapes of instance ids have their picks: an instance a pattern made, and an id with a slash and a plus', () => {
+  const copy = armed().answer('assembly-pattern-copy');
+  assert.equal(copy.elementId, ELEMENTS.assembly);
+  assert.deepEqual(copy.selections[0].occurrencePath, ['MSubAssembly1Instance00', 'IGussetCopy00000001']);
+  const [first, last] = armed().answer('assembly-slash-id').selections[0].occurrencePath;
+  assert.ok(first.startsWith('M/') && first.includes('+') && last.startsWith('I'));
+});
+
 test('every believed name of the part id and of an occurrence path has its pick, and one has none', () => {
   const fake = () => armed();
   assert.equal(fake().answer('part-id-partId').selections[0].partId, 'JHD');
@@ -88,7 +96,7 @@ test('every believed name of the part id and of an occurrence path has its pick,
   assert.deepEqual(fake().answer('path-path').selections[0].path, ['MSubAssembly1Instance00', 'MGussetInstance0000002']);
   const none = fake().answer('no-part-id').selections[0];
   for (const name of ['partId', 'bodyId', 'selectionId', 'entityId']) assert.equal(none[name], undefined, name);
-  assert.deepEqual(Object.keys(PICKS).sort(), ['assembly-part', 'no-part-id', 'part', 'part-changed', 'part-id-bodyId', 'part-id-entityId', 'part-id-partId', 'path-occurrence.path', 'path-path']);
+  assert.deepEqual(Object.keys(PICKS).sort(), ['assembly-part', 'assembly-pattern-copy', 'assembly-slash-id', 'no-part-id', 'part', 'part-changed', 'part-id-bodyId', 'part-id-entityId', 'part-id-partId', 'path-occurrence.path', 'path-path']);
 });
 
 test('the panel\'s address carries the user and the company, the examples\' unless named (SEEN Sun 2026-12-06)', () => {

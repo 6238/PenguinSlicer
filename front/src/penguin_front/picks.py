@@ -600,11 +600,18 @@ class Pick:
             self._remember_definition_fails(exc.status)
             return self.by_bill_of_materials(path, exc.status)
         if instance is None or not isinstance(instance.get("partId"), str):
-            self.refuse("onshape.pick_unreadable",
-                        f"the occurrence path {' > '.join(path)} names no instance of a part "
-                        "in the assembly's definition")
+            self.path_not_followed(definition, path, "the assembly's definition")
         return self.of_instance(definition, instance, path,
                                 (self.document_id, self.wvm, self.wvm_id))
+
+    def path_not_followed(self, definition, path, where):
+        """The refusal of a path the definition does not lead to a part along: clicking again
+        cannot help, so its own code; the line's `walk` says where the walk stopped."""
+        trace = pick_reading.walk_trace(definition, path)
+        self.line["walk"] = trace
+        self.refuse("onshape.path_not_followed",
+                    f"the occurrence path {' > '.join(path)} names no instance of a part in "
+                    f"{where}; the walk stopped after {trace['matched']} of {len(path)} ids")
 
     def of_instance(self, definition, instance, path, home):
         """The source of the part of `instance`, found in `definition` by `path`; `home` is
@@ -676,9 +683,8 @@ class Pick:
             "sub_definition", sub_key, sub_api, sub_query,
             lambda body: pick_reading.walk(body, path[1:]))
         if instance is None or not isinstance(instance.get("partId"), str):
-            self.route_failed("sub_definition",
-                              f"the occurrence path {' > '.join(path[1:])} names no instance "
-                              "of a part in the sub-assembly's definition")
+            self.line["second_route"]["failed_step"] = "sub_definition"
+            self.path_not_followed(definition, path[1:], "the sub-assembly's definition")
         try:
             return self.of_instance(definition, instance, path,
                                     (place["document_id"], place["wvm"], place["wvm_id"]))
