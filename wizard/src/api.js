@@ -14,6 +14,8 @@ import { badAnswer } from './sentences.js';
 
 // The refusal that sends the page on the sign-in trip (signing-in.js).
 const NOT_SIGNED_IN = 'front.not_signed_in';
+// The refusal of the current group, which makes the page take the first of the user's groups (groups.js).
+const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none").
 const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout']);
 const CHANGING = new Set(['POST', 'PUT', 'DELETE']);
@@ -127,6 +129,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //   signIn (signing-in.js): told an answer front.not_signed_in, `refused(report)`, which is true
 //     when the page leaves on the sign-in trip (the request then never resolves), and every other
 //     answer of the front server, `answered()`. Not told on a report about the page (`once`).
+//   groupRefused (groups.js): told an answer front.group_not_allowed to a request that acts for
+//     the current group, `refused(report)`, which is true when the page takes the first of the
+//     user's groups (the request then never resolves).
 //   request(method, path, options) resolves to {ok: true, status, body} or
 //     {ok: false, status, report}, the report an error report shown as it is. It retries every
 //     quiet failure until it is answered, never giving up: after RETRY_TOTAL_S it waits for Try
@@ -140,7 +145,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     the clock's milliseconds: the request counts as failing since then before its first
 //     attempt, as a progress stream that has been silent too long does, so that the panel line
 //     follows from that moment), onAttempt (told before each attempt, so that a caller knows a
-//     request was sent again after an answer was lost: a pairing and a send, phase 5). A refusal
+//     request was sent again after an answer was lost: a pairing and a send, phase 5), group (a
+//     group's id sent as X-PenguinSlicer-Group in place of the current group, by a caller that
+//     reads a refusal of it itself; groupRefused is not told). A refusal
 //     whose answer has a Retry-After header carries its seconds as `retryAfterS`. With expect 'stream' (a progress stream) a success resolves
 //     once its headers arrive to {ok: true, status, stream}, stream.chunks(onChunk) reading its
 //     body piece by piece until it ends, and `signal` ending it.
@@ -152,7 +159,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //   heard(version): a version heard otherwise, as a progress stream's `version` event, told the same way.
 //   onSettled(listener): told each time the last pending request ends.
 //   board: the retry board, for the panel line.
-export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null }) {
+export function createApi({ transport, clock, version, currentGroup = () => null, random = Math.random, signIn = null, groupRefused = null }) {
   const board = createRetryBoard(clock);
   const versionListeners = new Set();
   const settledListeners = new Set();
@@ -161,7 +168,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
 
   function headersFor(method, path, options) {
     const headers = { 'X-PenguinSlicer-Page': version };
-    const group = currentGroup();
+    const group = options.group !== undefined ? options.group : currentGroup();
     if (group && !NO_GROUP.has(path.split('?')[0])) headers['X-PenguinSlicer-Group'] = group;
     if (CHANGING.has(method)) headers['X-PenguinSlicer-Wizard'] = '1';
     if (options.json !== undefined) headers['Content-Type'] = 'application/json';
@@ -233,12 +240,17 @@ export function createApi({ transport, clock, version, currentGroup = () => null
             board.answered();
             const refusal = outcome.answer.ok ? null : outcome.answer.report;
             if (signIn && refusal && refusal.code === NOT_SIGNED_IN) {
-              // the page leaves on the sign-in trip: the request waits for nothing, and nothing
-              // is shown; a trip that already failed is shown as the refusal it is
+              // the page leaves on the sign-in trip, or shows the failed trip's message: the
+              // request waits for nothing, and nothing is shown where it was made
               if (signIn.refused(refusal)) return new Promise(() => {});
             } else if (signIn) {
               signIn.answered();
             }
+            // the current group refused: the page takes the first of the user's groups and opens
+            // again in it (groups.js), so the request waits for nothing; not for a request that
+            // named its own group, which reads the refusal itself
+            if (groupRefused && refusal && refusal.code === GROUP_NOT_ALLOWED && options.group === undefined
+                && groupRefused.refused(refusal)) return new Promise(() => {});
             return outcome.answer;
           }
           const now = clock.now();

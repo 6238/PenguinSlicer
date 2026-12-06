@@ -283,3 +283,43 @@ def test_with_the_version_unset_the_page_carries_the_start_moment(tmp_path, cloc
     client = app.test_client()
     sign_in(client)
     assert 'content="20261127T221405Z-0000000"' in client.get("/").get_data(as_text=True)
+
+
+# Safari (phase 3).
+
+SAFARI = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like "
+          "Gecko) Version/18.1 Safari/605.1.15")
+SAFARI_IPAD = ("Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like "
+               "Gecko) Version/18.1 Mobile/15E148 Safari/604.1")
+CHROME = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like "
+          "Gecko) Chrome/131.0.0.0 Safari/537.36")
+EDGE = CHROME + " Edg/131.0.0.0"
+CHROME_IOS = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 "
+              "(KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1")
+
+
+@pytest.mark.parametrize("agent", [SAFARI, SAFARI_IPAD])
+@pytest.mark.parametrize("signed", [False, True])
+def test_safari_gets_the_plain_page_signed_in_or_not_with_no_wizard_code(tmp_path, clock, agent,
+                                                                        signed):
+    client = front(tmp_path, clock,
+                   PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com").test_client()
+    if signed:
+        sign_in(client)
+    for target in ("/", "/?in=onshape"):
+        answer = client.get(target, headers={"User-Agent": agent})
+        assert answer.status_code == 200 and answer.mimetype == "text/html"
+        body = answer.get_data()
+        assert b"PenguinSlicer needs Chrome." in body
+        assert not any(piece in body for piece in wizard_bytes())
+        assert answer.headers["Content-Security-Policy"].endswith(
+            "frame-ancestors https://cad.onshape.com")
+
+
+@pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, None])
+def test_chrome_and_edge_get_the_wizard(client, agent):
+    headers = {} if agent is None else {"User-Agent": agent}
+    assert client.get("/", headers=headers).status_code == 302
+    sign_in(client)
+    answer = client.get("/", headers=headers)
+    assert answer.status_code == 200 and b"/assets/panel.3f9a1c2b7e04.js" in answer.get_data()

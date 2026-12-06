@@ -76,16 +76,16 @@ def test_a_secret_in_an_answer_is_found_and_the_cookie_in_set_cookie_is_not(tmp_
 def test_a_token_the_stand_in_for_onshape_issues_is_watched(watch):
     import httpx
 
-    from onshape_standin import OnshapeStandIn
+    from onshape_standin import CLIENT_ID, CLIENT_SECRET, OnshapeStandIn
 
     onshape = OnshapeStandIn()
     url = onshape.start()
     try:
         approval = httpx.get(f"{url}/oauth/authorize", params={
-            "response_type": "code", "client_id": "c", "redirect_uri": "http://127.0.0.1/cb",
-            "state": "s"}, follow_redirects=False)
+            "response_type": "code", "client_id": CLIENT_ID,
+            "redirect_uri": "http://127.0.0.1/cb", "state": "s"}, follow_redirects=False)
         code = approval.headers["Location"].split("code=")[1].split("&")[0]
-        tokens = httpx.post(f"{url}/oauth/token", data={
+        tokens = httpx.post(f"{url}/oauth/token", auth=(CLIENT_ID, CLIENT_SECRET), data={
             "grant_type": "authorization_code", "code": code,
             "redirect_uri": "http://127.0.0.1/cb"}).json()
     finally:

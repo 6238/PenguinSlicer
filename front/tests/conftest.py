@@ -121,15 +121,21 @@ def _no_secret_written(monkeypatch):
     from penguin_front.cookie import CookieKey
     from penguin_front.log import Log, line_text
 
+    from front_helpers import ONSHAPE_MADE_UP
+
     watch = secret_watch.Watch()
     secret_watch.current = watch
+    # The Onshape app's secret every test's settings carry: never in a line or an answer.
+    watch.secret(ONSHAPE_MADE_UP["ONSHAPE_CLIENT_SECRET"])
     real_init, real_seal = CookieKey.__init__, CookieKey.seal_bytes
     real_print, real_gather = Log._print, Log.gather
     real_process = Flask.process_response
 
-    def init(self, secret):
+    def init(self, secret, previous=None):
         watch.secret(secret)
-        real_init(self, secret)
+        if previous is not None:
+            watch.secret(previous)
+        real_init(self, secret, previous)
 
     def seal(self, plain):
         value = real_seal(self, plain)

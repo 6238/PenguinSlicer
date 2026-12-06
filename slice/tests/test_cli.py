@@ -11,8 +11,10 @@ import os
 import queue
 import runpy
 import signal
+import socket
 import sys
 import threading
+import urllib.request
 
 import pytest
 
@@ -90,7 +92,10 @@ def test_usage_errors_exit_two(argv, capsys):
 def test_module_entry_point_runs_serve(tmp_path, monkeypatch, servers):
     monkeypatch.setattr(sys, "argv", ["penguin_slice", "serve", "--work", str(tmp_path / "work"), "--port", "0"])
     monkeypatch.delitem(sys.modules, "penguin_slice.__main__", raising=False)   # run it fresh, as -m does
-    monkeypatch.setattr("werkzeug.serving.make_server", lambda *a, **k: FakeServer(*a, on_serve=signalling(), **k))
+    class Threaded(FakeServer):           # what the fresh module's server class is made from
+        def __init__(self, host, port, app, handler=None):
+            super().__init__(host, port, app, threaded=True, on_serve=signalling(), request_handler=handler)
+    monkeypatch.setattr("werkzeug.serving.ThreadedWSGIServer", Threaded)
     # The module run fresh takes its TIMER from threading: the bound passes at once.
     monkeypatch.setattr(threading, "Timer", PassedBoundTimer)
     with pytest.raises(SystemExit) as caught:
@@ -127,6 +132,16 @@ def test_serve_refuses_a_bad_memory_ceiling_at_start(tmp_path, monkeypatch, raw,
     assert (code, servers) == (2, [])                             # it never listens
     assert err.startswith("penguin_slice serve: The setting PENGUIN_SLICE_MAX_PEAK_MB is ")
     assert not (tmp_path / "work").exists()                       # refused before anything else
+
+
+@pytest.mark.parametrize("env, raw", [("PENGUIN_SLICE_TIME_LIMIT_S", "0"), ("PENGUIN_SLICE_MAX_RUNNING", "²"),
+                                      ("PENGUIN_SLICE_MAX_WAITING", "101")])
+def test_serve_refuses_a_bad_place_or_time_limit_at_start(tmp_path, monkeypatch, servers, env, raw):
+    monkeypatch.setenv(env, raw)
+    code, err = run(["serve", "--work", str(tmp_path / "work")])
+    assert (code, servers) == (2, [])
+    assert err.startswith(f"penguin_slice serve: The setting {env} is {raw!r}")
+    assert not (tmp_path / "work").exists()
 
 
 def test_serve_refuses_a_bad_part_store_limit_at_start(tmp_path, monkeypatch, servers):
@@ -240,6 +255,19 @@ class TestTheWebServersOwnMessages:
         lines = []
         cli._ToTheLog(lines.append).emit(self.record(logging.WARNING, "a %s", "warning"))
         assert lines == [{"event": "http_server_message", "level": "warning", "message": "a warning"}]
+
+    def test_an_exception_the_web_server_caught_carries_its_stack_trace(self):
+        # Phase 3, item 9: a line for every exception, whichever route; one raised while an
+        # answer is streamed reaches only werkzeug, which logs it with its exc_info.
+        lines = []
+        try:
+            raise RuntimeError("the stream broke")
+        except RuntimeError:
+            record = logging.LogRecord("werkzeug", logging.ERROR, __file__, 1, "Error on request:", (),
+                                       sys.exc_info())
+        cli._ToTheLog(lines.append).emit(record)
+        assert lines[0]["message"] == "Error on request:"
+        assert "RuntimeError: the stream broke" in lines[0]["traceback"] and "Traceback" in lines[0]["traceback"]
 
     def test_a_message_that_cannot_be_formatted_is_still_a_line(self):
         lines = []
@@ -453,3 +481,32 @@ class TestRunUntilStopped:
         events.put(STOP)
         thread.join(FAILSAFE_S)
         assert outcome == ["drained"] and logs[0]["drained"] is True
+
+
+def _ipv6_loopback():
+    try:
+        with socket.socket(socket.AF_INET6) as probe:
+            probe.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _ipv6_loopback(), reason="this machine has no IPv6 loopback")
+def test_on_the_ipv6_any_address_serve_answers_ipv4_and_ipv6():
+    # Phase 3, item 7: the slice container listens with `--host ::`, and Railway's private
+    # name resolves to IPv4 and IPv6 in new environments; one socket answers both.
+    def app(environ, start_response):
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        return [environ["REMOTE_ADDR"].encode()]
+    server = cli.make_server("::", 0, app, threaded=True)
+    listening = threading.Thread(target=server.serve_forever, daemon=True)
+    listening.start()
+    try:
+        port = server.server_port
+        seen = [urllib.request.urlopen(f"http://{host}:{port}/", timeout=FAILSAFE_S).read().decode()
+                for host in ("127.0.0.1", "[::1]")]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen[0] in ("127.0.0.1", "::ffff:127.0.0.1") and seen[1] == "::1"

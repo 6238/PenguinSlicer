@@ -3,6 +3,7 @@ be given a new token after the relay's secret key is replaced.
 
     uv run --project front python -m penguin_front serve [--host 127.0.0.1] [--port 8600]
     uv run --project front python -m penguin_front previous-key-connectors
+    uv run --project front python -m penguin_front onshape-calibration [--host] [--port] [--out]
     uv run --project front python -m penguin_front log [--report NAME] [filters]
     uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT
 
@@ -28,6 +29,15 @@ def parse_args(argv):
     commands.add_parser("previous-key-connectors",
                         help="list the connectors still to be given a new token after the "
                              "relay's secret key is replaced")
+    from .calibration import DEFAULT_OUT
+
+    calibrate = commands.add_parser(
+        "onshape-calibration",
+        help="serve until one real sign-in with Onshape is made, and record its answers' "
+             "shapes for the stand-in's author (calibration.py)")
+    calibrate.add_argument("--host", default=DEFAULT_HOST)
+    calibrate.add_argument("--port", type=int, default=DEFAULT_PORT)
+    calibrate.add_argument("--out", default=str(DEFAULT_OUT))
     # Named here for the help; `main` hands their arguments to their own modules
     # (log_reading, deploy_check).
     commands.add_parser("log", help="read the log bucket")
@@ -57,6 +67,14 @@ def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
 
         return renewing.run(environ=environ, stdout=stdout, stderr=stderr,
                             clock=clock or RealClock(), relay_package=penguin_delivery_relay)
+    if args.command == "onshape-calibration":
+        import os
+
+        from . import calibration
+
+        return calibration.run(args, environ=os.environ if environ is None else environ,
+                               stdout=stdout, stderr=stderr,
+                               relay_package=penguin_delivery_relay)
     from . import server
 
     # Printer delivery's relay, run inside this process (contracts/relay-caller.md).

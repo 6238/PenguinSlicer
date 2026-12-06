@@ -62,6 +62,15 @@ client's address behind Railway's edge and the public scheme, the image, the che
 deploy and the measurements' commands; [the command that reads the log bucket](#the-log);
 and the test that the previous front server's records are read, as far as it can be built
 before a second release ([The version](#the-version-and-old-and-new-versions-together)).
+Also of phase 3, against the stand-in for Onshape only: [signing in](#signing-in)
+with Onshape outside Onshape, with the failed sign-in page; [signing out](#signing-out) and
+the signed-out page; [the two cookie keys](#two-cookie-keys-and-replacing-one) and the
+procedure for replacing the cookie key and the Onshape app's secret; every
+[call to Onshape](#calls-to-onshape) counted, with
+[the calibration run](#the-calibration-run) of the stand-in; the defences against
+[requests from other sites](#requests-from-other-sites); the plain page for Safari
+([Serving the wizard's pages](#serving-the-wizards-pages)); and
+[the development identity](#the-development-identity)'s refusal to start on Railway.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -357,11 +366,15 @@ percent-encoded whole. An asset answers with its kind from a fixed table (`.js` 
 `text/javascript`, `.css`, `.woff2`, `.woff`, `.svg`, `.png`, `.json`, `.wasm`, `.map`), and
 otherwise the machine's, and `X-Content-Type-Options: nosniff`. The policy's
 `frame-ancestors` is Onshape's address whenever `PENGUIN_BASE_URL` is `https`, and `'self'`
-otherwise (`CSP_HOSTED`, `CSP_ONE_MACHINE`).
+otherwise (`CSP_HOSTED`, `CSP_ONE_MACHINE`, `pages.policy`), on the plain pages too. The Safari
+page (phase 3, `plain_pages.needs_chrome`) is decided before the sign-in, on the proposed
+rule (`plain_pages.is_safari`), and says "PenguinSlicer needs Chrome." and that it does not
+work in Safari, Edge working too.
 
 ### Tests
 
-Built: `tests/test_pages.py`, except the Safari page (phase 3) and the Connect page (phase 4).
+Built: `tests/test_pages.py`, the Safari page among them (phase 3), except the Connect page
+(phase 4).
 
 - `GET /` with no cookie answers `302` to `/signin` with `return`, and the answer holds no
   byte of the wizard's built files; `GET /assets/<file>` with no cookie answers `401`
@@ -442,6 +455,49 @@ back still not signed in does not leave again by itself
 cookie in date, and `302` to `/signin` for `GET /`. Nothing offers a user a way to sign in
 again by hand.
 
+**As built** (`penguin_front.signing_in`, `penguin_front.onshape`,
+`penguin_front.plain_pages`; phase 3, against the stand-in for Onshape only). `/signin`
+makes a random value of 32 bytes (`STATE_BYTES`, 43 base64url characters) and seals it, with
+the checked `return` and the trip's start in whole seconds, under the cookie key into the
+trip's cookie `penguinslicer_trip` (`TRIP_COOKIE`), `Path=/signin`, `Max-Age` of
+`SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise (`identity.cookie_attributes`,
+the one place they are decided). It answers `302` to Onshape's approval page,
+`https://oauth.onshape.com/oauth/authorize` (`onshape.AUTHORIZE_URL`, replaced by the setting
+`PENGUIN_ONSHAPE_AUTHORIZE_URL`) with `response_type=code`, `client_id`, `redirect_uri`
+(`PENGUIN_BASE_URL` followed by `/signin/callback`, the address registered with the Onshape
+app), `scope=OAuth2ReadPII OAuth2Read` (`onshape.SCOPES`: who the user is with their
+companies and classrooms, and their documents; nothing to write) and `state`, and writes
+`sign_in_trip` (`return_path`). The callback opens the trip's cookie with either cookie key and
+compares the value in constant time; a cookie it cannot read (none, another browser's, one
+removed by an earlier callback) or a trip of 600 s or more is `front.sign_in_failed`. Then, in
+order: Onshape's `error=access_denied` is `front.sign_in_refused` and any other `error`, or no
+`code`, `front.sign_in_failed`; the code is exchanged at
+`https://oauth.onshape.com/oauth/token` (`onshape.TOKEN_URL`, `PENGUIN_ONSHAPE_TOKEN_URL`) by a
+`POST` of `grant_type=authorization_code`, `code` and `redirect_uri`, the client
+authenticating with HTTP Basic as PenguinCAM's working code does, which writes
+`onshape_token` (`status`, `ms`; the exchange is not a call of the allowance); then the two
+calls, `GET /users/sessioninfo` and `GET /companies?activeOnly=true&includeAll=false` under
+`https://cad.onshape.com/api/v13` (`onshape.API_URL`, `PENGUIN_ONSHAPE_API_URL`), with the
+access token as a bearer. The user is the session's `id`, named by its `name` (by the id when
+it has none); the groups are the listing's `items` in its order, an item without a text `id`,
+or repeating one, left out, and one without a name named by its id; no group at all, or a
+listing with no `items` list, is the group of one. Onshape not answering within
+`ONSHAPE_TIMEOUT_S` (10 s, *proposed*), or answering `429` or `5xx`, is
+`front.onshape_unreachable`; any other answer outside `2xx`, an exchange with no access token,
+an answer that is not JSON, or a session with no `id`, is `front.sign_in_failed`. The tokens
+kept in the cookie are `{"access", "refresh", "expires_at"}`, `expires_at` the sign-in's moment
+plus Onshape's `expires_in` (3600 when it gives none). The sign-in's line `sign_in` holds
+`user_key`, `user_name`, `groups`, `dev_identity` false, `onshape_calls` (2), `cookie_bytes`
+and `groups_kept`. Every answer of the callback removes the trip's cookie, which is what spends
+a value. A failure answers the failed sign-in page with its status and writes the `error` line
+every report writes (`path` without the query, which holds Onshape's code). The plain pages
+hold the header's first line, "PenguinSlicer", as a heading, their sentences and at most one
+link; no script and no style, since the content security policy allows neither inline; they
+are unstyled, not yet in the wizard's look. With the development identity on, `/signin` signs
+it in as before and `/signin/callback` answers `404` `front.no_such_request`. The callback's
+two endings are one function each (`_signed_in`, `_failed`), where phase 4's small window
+takes their place.
+
 ### Which requests need a signed-in user
 
 Every request needs one except `/`, `/signin`, `/signin/callback`, `/api/signout` and
@@ -453,6 +509,9 @@ connector's file and its code, `/connector.py` and `/connector/<wheel>`, which a
 download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 ### Tests
+
+Built: `tests/test_signing_in.py` and `tests/test_onshape.py` (phase 3), except those marked
+phase 4.
 
 On the stand-in for Onshape, with a fake clock:
 
@@ -544,7 +603,36 @@ replacement (`PREVIOUS_COOKIE_KEY_KEPT`, 7 days; *proposed*; the removal is the 
 change of settings). A user who does not open PenguinSlicer in that week signs in again, for
 two calls to Onshape. A leaked key is replaced and not kept as the previous key, and every
 user signs in again. The steps are written in the repository as a procedure
-([the architecture](../docs/architecture.md#security)). Phase 2 has one cookie key.
+([the architecture](../docs/architecture.md#security)), below.
+
+**As built** (phase 3, `CookieKey(secret, previous)`): a cookie is sealed with the current key
+alone and opened with the current key, then the previous one
+(`CookieKey.open_noting_key`). A cookie only the previous key reads is moved on at once,
+whatever its last use: its answer carries it sealed with the current key, and the use writes
+`cookie_previous_key` (`user_key`, `path`). The trip's cookie is opened the same way, so a
+trip begun before the restart that replaces the key ends well. `PENGUIN_COOKIE_KEY_PREVIOUS`
+set without `PENGUIN_COOKIE_KEY` stops the start; neither key is in the settings' printed form.
+
+**Replacing the cookie key** (the procedure):
+
+1. Make a new key: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. In Railway's settings of the front server, set `PENGUIN_COOKIE_KEY_PREVIOUS` to the value
+   `PENGUIN_COOKIE_KEY` holds now, and `PENGUIN_COOKIE_KEY` to the new key, in one change, so
+   that one restart takes both. Nobody is signed out: each cookie is renewed under the new key
+   at its user's next request, which the log shows as `cookie_previous_key`.
+3. One week later, remove `PENGUIN_COOKIE_KEY_PREVIOUS`. A user who did not open PenguinSlicer
+   in that week signs in again, for two calls to Onshape.
+4. In an emergency (the key leaked), set only the new `PENGUIN_COOKIE_KEY` and no previous
+   key: every user signs in again.
+
+**Replacing the Onshape app's secret** (the procedure): in Onshape's developer portal, on the
+app's Keys and secret tab, make a new secret; at once set `ONSHAPE_CLIENT_SECRET` in Railway's
+settings of the front server to it, which restarts it. No cookie depends on the secret, so
+nobody is signed out. Whether a sign-in fails between Onshape making the new secret and the
+front server having it is not known
+([Replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret)): do it at a
+quiet hour, and note in the log reader whether any `onshape_token` line of status `401` falls
+in that minute.
 
 **Open (phase 4):** [what Chrome allows an embedded page](README.md#what-chrome-allows-an-embedded-page),
 whether Chrome always sends this cookie to the page embedded in Onshape. Build the cookie
@@ -575,7 +663,7 @@ cookie is far under the line; a user in sixty groups of 80-character names, with
 
 ### Tests
 
-Built: `tests/test_identity.py`, except the previous cookie key (phase 3).
+Built: `tests/test_identity.py`, the previous cookie key among them (phase 3).
 
 On a fake clock:
 
@@ -618,7 +706,14 @@ nothing on it leaves for Onshape by itself, it needs no sign-in and holds none o
 wizard's code. Signing out of PenguinSlicer does not sign the user out of Onshape (accepted:
 on a shared computer the next person is one click from the previous user's sign-in).
 
+**As built** (`penguin_front.signing_in`): the answer removes the cookie with the cookie's own
+attributes (so hosted `Secure; SameSite=None`) and writes `sign_out` (`user_key`, null without a
+readable cookie). Hosted, like every changing request, it needs the wizard's mark and the
+front server's origin ([Requests from other sites](#requests-from-other-sites)).
+
 ### Tests
+
+Built: `tests/test_signing_in.py` (phase 3).
 
 - Sign-out removes the cookie, makes no call to the stand-in, and answers the same with no
   cookie.
@@ -751,12 +846,60 @@ key), and the command that reads the log reports the year's total.
 and [whether a second Onshape app shares the allowance](README.md#whether-a-second-onshape-app-shares-the-allowance);
 nothing to build depends on either.
 
+**As built** (`penguin_front.onshape.Onshape`, one for the application, `ctx["onshape"]`, None
+with the development identity on): every request to Onshape's interface goes through
+`Onshape.call`, which writes one `onshape_call` line (`endpoint`, the path without the query;
+`status`, null when Onshape did not answer; `user_key`, the session's own id for
+`/users/sessioninfo`; `ms`; and `detail` when Onshape did not answer), whatever the answer.
+The token exchange writes `onshape_token` instead: Onshape's limits page counts calls to its
+interface, and the exchange is at its OAuth address (believed not to count; the calibration
+run and Onshape's usage view confirm). Phase 4's calls for a user's documents are added as
+methods over `call`, and the renewal of tokens beside `exchange`, so each is counted by the
+same line. No line holds a token, a code or the client's secret.
+
+### The calibration run
+
+The stand-in for Onshape (`tests/onshape_standin.py`) is a model of Onshape, kept like code:
+each of its behaviours is marked SEEN (from PenguinCAM's working integration, or Onshape's
+OAuth guide and OpenAPI description, cited) or BELIEVED. The calibration run compares it with
+the real Onshape. It is not a test and no suite runs it; it is run by hand once the Onshape
+app's credentials exist, and again whenever there is reason to think the stand-in wrong:
+
+```
+PENGUIN_BASE_URL=http://localhost:<port> make -C front onshape-calibration PORT=<port>
+```
+
+with `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` the PenguinSlicer app's, and
+`<PENGUIN_BASE_URL>/signin/callback` among the app's registered redirect addresses. The
+command (`python -m penguin_front onshape-calibration`, `penguin_front.calibration`) starts a
+front server of its own on `--host 0.0.0.0` and `PORT`, with signing in with Onshape, throwaway
+keys and folders and a one-line page where none is given, and an address for the slice service
+that nobody listens on; prints the address to open; and waits for one sign-in to come back to
+its callback. The client for Onshape tells the record (`PENGUIN_ONSHAPE_RECORD`) the shape of
+every answer; the callback tells it the outcome. It then writes the record and stops, with
+status 0 when the sign-in succeeded and 1 when it failed. The record, JSON, by default
+`docs/orchestration/phase-3/trials/onshape-calibration.json` (`--out` to change), holds: the
+callback's query names with each value's length (Onshape's `error` as it is); the lengths of
+the access and refresh tokens; for the token answer and each call, its status and its shape,
+every field's name with its type, a text's length in place of the text, and the values of
+the fields that name no one (`calibration.KEPT_VALUES`: `expires_in`, `token_type`, `scope`
+and the like); the calls made; and the cookie's resulting size with the groups read, kept and
+dropped. No secret, token, code, name, address or id is in it. What the stand-in's author does
+with it: compare each answer's shape and each BELIEVED mark with the stand-in, correct the
+stand-in where they differ, and mark SEEN what the record shows.
+
 ### Tests
+
+Built: `tests/test_onshape.py`, `tests/test_signing_in.py`, `tests/test_calibration.py`
+(phase 3).
 
 - The whole fast suite runs with no route to Onshape: the client for Onshape is given the
   stand-in, and a test fails if any other client is built or any real address is called.
 - Each call to the stand-in writes exactly one log line naming it; a sign-in writes two and
   the stand-in counts two.
+- The calibration command against the stand-in, over loopback: one sign-in recorded with its
+  tokens' lengths, the cookie's size and two calls, and no personal value in the record; a
+  refused sign-in recorded with status 1.
 
 ## Requests from other sites
 
@@ -778,7 +921,24 @@ phase 3.
 - **The sign-in checks the random value it sent out** ([Signing in](#signing-in)).
 - **Only Onshape may frame the pages** ([Serving the wizard's pages](#serving-the-wizards-pages)).
 
+**As built** (`penguin_front.from_wizard`, phase 3): the check runs before every request the
+application offers whose method is not `GET` or `HEAD`, after the check of what is offered
+(so a request not offered is `404`) and before the sign-in; the connector's requests under
+`/printer/` reach the relay before it. It applies hosted only, when `PENGUIN_BASE_URL` is
+`https`: on one machine there is no other site and no real cookie to protect, and the address
+a browser uses there (`localhost`, a forwarded port) need not be `PENGUIN_BASE_URL`, so an
+origin check would refuse every honest request; the page sends the mark everywhere from
+phase 2. Hosted, the mark must be exactly `1`, and the `Origin` exactly `PENGUIN_BASE_URL`
+(`null`, another site or an explicit port all refused); with no `Origin`, `Sec-Fetch-Site`
+must be `same-origin`, so a request with neither header is refused. A refusal writes
+`refused` (`reason` `not_from_wizard`, `why`, `method`, `path`, `origin` and `sec_fetch_site`
+each cut to 200 characters) before the `error` line. No answer carries an
+`Access-Control-*` header; Flask's own answer to `OPTIONS` is never given, since every
+`OPTIONS` is `404`.
+
 ### Tests
+
+Built: `tests/test_from_wizard.py` (phase 3).
 
 - Each changing request, enumerated from the application as every route whose method is not
   `GET` or `HEAD`, refuses one with a valid cookie but no mark, one whose `Origin` is
@@ -800,15 +960,21 @@ group's check, the user key. Built in phase 2 (`penguin_front.identity.DEV_IDENT
 `/signin` sets the cookie, writes `sign_in` (`user_key`, `user_name`, `groups`,
 `dev_identity` true) and answers `302` to `return` when it is a path of this site (a single
 leading `/`, no `\`, which a browser reads as a slash, and no control character), and to `/`
-otherwise. With the development identity off, `/signin` answers `404`
-`front.no_such_request` until phase 3 builds signing in with Onshape.
+otherwise. With the development identity off, `/signin` makes the trip to Onshape
+([Signing in](#signing-in)).
 
-**It can never be on in the hosted service** (phase 3). The command that starts the hosted
-front server never sets it, and the front server refuses to start with it on when it finds
-itself on Railway (*proposed*: any of the variables Railway sets, such as
-`RAILWAY_ENVIRONMENT`) or finds an Onshape app's credentials among its settings
-(`ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET`); it writes one log line saying why and
-exits with a failure status.
+**It can never be on in the hosted service** (built, phase 3). The command that starts the
+hosted front server never sets it, and the front server refuses to start with it on when it
+finds itself on Railway: any of the variables Railway gives every deployment
+(`settings.RAILWAY_VARIABLES`: `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`,
+`RAILWAY_ENVIRONMENT_NAME`, `RAILWAY_SERVICE_ID`, `RAILWAY_DEPLOYMENT_ID`,
+`RAILWAY_REPLICA_ID`, from Railway's reference read Sat 2026-12-05) set and not empty. It
+writes `start_refused` (`setting` `PENGUIN_DEV_IDENTITY`, the variable named in `detail`) and
+exits with status 2. `RAILWAY_API_TOKEN` and `RAILWAY_TOKEN`, a person's credentials for
+Railway's command line found on machines that are not Railway, are not among them. An Onshape
+app's credentials among the settings are not a reason to refuse (the builder's ruling of
+Sat 2026-12-05): an agent's machine, and the owner's, carry PenguinCAM's under the same names
+for its own development, and with the development identity on they are never read.
 
 **On one machine it listens on loopback only, or it says so** (built). With the development
 identity on, anyone who reaches the front server is signed in, and from phase 5 can pair a
@@ -834,9 +1000,11 @@ Without the development identity no line is written, whatever the host.
 - With the setting on, `/signin` sets the development identity's cookie and the stand-in
   for Onshape receives no call; `/api/me` answers its user and group.
 - With the setting on and a Railway variable present, the front server does not start,
-  writes the one line and exits with a failure status; the same with an Onshape client id
-  or secret present (phase 3).
-- The hosted start command, read from the repository, does not set the setting (phase 3).
+  writes the one line and exits with a failure status (built, phase 3:
+  `tests/test_dev_identity_hosted.py`).
+- The hosted start command, read from the repository, does not set the setting (built,
+  phase 3: every tracked image, Railway or process file is read; until the front server's
+  image is committed the list is empty).
 - With the setting on and `--host` `0.0.0.0`, `::` or another machine's address, the start
   writes `dev_identity_reachable` just after `start`, naming the host, and says it on
   standard error; with `127.0.0.1`, `localhost` or `::1`, or with the setting off on any
@@ -3255,7 +3423,17 @@ development identity is off, must be set to 64 hexadecimal digits (either case),
 (`relay_key_previous`), and only beside the first; a value of another form is refused
 naming its length, never quoting it, and neither key appears in the settings' printed
 form. With the development identity on and no relay key, one is made at start
-([Running the relay](#running-the-relay-from-phase-5)). **Which form each bucket takes**
+([Running the relay](#running-the-relay-from-phase-5)). From phase 3 (built):
+`PENGUIN_COOKIE_KEY_PREVIOUS`, when set, only beside `PENGUIN_COOKIE_KEY`; `ONSHAPE_CLIENT_ID`
+and `ONSHAPE_CLIENT_SECRET`, each required when the development identity is off (after the
+cookie key and the relay's key are checked) and never read when it is on; neither they nor
+the cookie keys appear in the settings' printed form. `PENGUIN_ONSHAPE_AUTHORIZE_URL`,
+`PENGUIN_ONSHAPE_TOKEN_URL` and `PENGUIN_ONSHAPE_API_URL`, unset for Onshape's addresses of
+[Calls to Onshape](#calls-to-onshape), are `http` or `https` addresses with a path and no
+user, query or fragment; `PENGUIN_ONSHAPE_RECORD`, an absolute path, is given only by the
+calibration command ([The calibration run](#the-calibration-run)). With the development
+identity on, any variable Railway gives a deployment stops the start
+([The development identity](#the-development-identity)). **Which form each bucket takes**
 (built in phase 3, `settings._buckets`): a bucket whose folder (`PENGUIN_STATE_DIR`,
 `PENGUIN_LOG_DIR`) is set is that folder. A bucket whose folder is unset is at R2 when the
 front server is hosted (`PENGUIN_BASE_URL` `https`) or any of `PENGUIN_R2_ENDPOINT`,
@@ -3458,6 +3636,10 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_VERSION` | unset: the start moment in UTC, then `-0000000` | set by the release build |
 | `PENGUIN_BASE_URL` | `http://127.0.0.1:8600` | `https://penguinslicer.popcornpenguins.com` |
 | `PENGUIN_COOKIE_KEY` | unset with the development identity on: a key made at start and kept in memory | required |
+| `PENGUIN_COOKIE_KEY_PREVIOUS` (phase 3) | unset | set during a replacement only, one week |
+| `ONSHAPE_CLIENT_ID`, `ONSHAPE_CLIENT_SECRET` (phase 3) | not read with the development identity on | required: the PenguinSlicer Onshape app's |
+| `PENGUIN_ONSHAPE_AUTHORIZE_URL`, `PENGUIN_ONSHAPE_TOKEN_URL`, `PENGUIN_ONSHAPE_API_URL` (phase 3) | unset: Onshape's own | unset |
+| `PENGUIN_ONSHAPE_RECORD` (phase 3) | unset; given by the calibration command | unset |
 | `PENGUIN_GROUPS_REREAD` | as [Groups](#groups-and-the-current-group) says | the same |
 | `PENGUIN_FRONT_THREADS` | 100 | 100 |
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
@@ -3987,8 +4169,13 @@ order, any number of times. A test that fails once is fixed at its cause, never 
   `ask_to_stop()` ends it at once (`how` `second_stop`). `exited` and `exit_reason`
   (`receipt`, `bound` or `second_stop`) tell a test how it ended.
 - `onshape_standin.py`: `OnshapeStandIn`, Onshape's approval page and token exchange and the
-  two calls of a sign-in, counting each call (`calls`); `refuse_approval`, `refuse_codes`,
-  `unreachable`.
+  two calls of a sign-in under `/api/v13`, each behaviour marked SEEN or BELIEVED
+  ([The calibration run](#the-calibration-run)), counting each call (`calls`), each exchange
+  (`exchanges`) and each approval asked (`approvals`); it checks the client's id at the
+  approval page and its HTTP Basic credentials and the same `redirect_uri` at the exchange;
+  `token_chars` sets the tokens' length; `refuse_approval`, `refuse_codes`, `next_call` and
+  `next_exchange` (one planted answer), `unreachable`; `settings()` gives the front server's
+  settings that point at it. Every token and code it issues is noted for the watch.
 - `relay_fake.py` (phase 5): the stand-in relay, a package of every name
   [the relay and its caller](../contracts/relay-caller.md) imports. Each page's call answers
   an example file of `contracts/examples/wizard-front/`, whole, with the status and
@@ -4226,15 +4413,19 @@ First, before anything else of this phase,
   hosting's to set);
 - signing in with Onshape outside Onshape: `/signin` and `/signin/callback`, the failed
   sign-in page, the three permissions, the thirty days extended by use, every call counted,
-  signing out and `/signed-out`, and the plain page for Safari;
+  signing out and `/signed-out`, and the plain page for Safari (built against the stand-in for
+  Onshape, with [the calibration run](#the-calibration-run) for when the app's credentials
+  exist; unproven against real Onshape);
 - the defences against requests from other sites: the wizard's mark, the origin check, and
-  `frame-ancestors` naming Onshape;
-- the second cookie key, and the written procedure for replacing each secret;
+  `frame-ancestors` naming Onshape (built);
+- the second cookie key (built), and the written procedure for replacing each secret (the
+  cookie key's and the Onshape app's secret's built, under
+  [Two cookie keys](#two-cookie-keys-and-replacing-one));
 - the test that a record written by the previous front server is read by the new one (the
   format number is written from phase 2; built as far as it can be before a second
   release, `tests/test_previous_records.py`);
 - finishing work in flight when asked to stop (built, [Stopping](#stopping));
-- the refusal to start with the development identity on Railway;
+- the refusal to start with the development identity on Railway (built);
 - the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
   after each deploy (built, [Running hosted](#running-hosted)) and tells the owner when it
   fails (how it tells the owner is the hosting's);

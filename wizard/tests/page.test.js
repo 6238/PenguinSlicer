@@ -90,8 +90,10 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   const mockup = ids(readFileSync(join(MOCKUP, 'index.html'), 'utf8'));
   const ours = ids(html);
   // (the Send step's card of the last print and the heading over sending again are the owner's,
-  // after his testing on Sat 2026-12-05)
-  assert.deepEqual(ours.filter((id) => !mockup.includes(id)), ['config-status', 'config-name', 'config-refresh', 'send-ended', 'send-again']);
+  // after his testing on Sat 2026-12-05; the group details' name and box, and the Sign out line,
+  // are phase 3's, which the mockup never drew)
+  assert.deepEqual(ours.filter((id) => !mockup.includes(id)),
+    ['config-status', 'config-name', 'group-name', 'config-refresh', 'group-pop', 'send-ended', 'send-again', 'nav-foot', 'sign-out']);
   const shared = ours.filter((id) => mockup.includes(id));
   // The Send step departs from the mockup's order on the owner's word: one column, the card of what
   // will be printed first, then a red refusal, then the step's messages, the plate-clear line last.
