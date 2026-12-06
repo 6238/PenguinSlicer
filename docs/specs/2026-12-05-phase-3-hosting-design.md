@@ -440,7 +440,9 @@ served; the wizard's page and one of its files are served; a tiny part, a box of
 2 mm in 12 triangles, is uploaded; a plate configuration with one instance of it is
 submitted with the first profile of the configuration; the slice job is followed on its
 progress stream to its end, checking that the reports arrive as they are written and are not
-held back on the way; the sliced file's details are read, and the sliced file is downloaded
+held back on the way (judged against the slice service's own times in the reports, and only
+when they span long enough to tell, a fifth of a second: the real Orca slices the tiny part
+so fast that they usually do not, and the walk says so); the sliced file's details are read, and the sliced file is downloaded
 and opened (a zip holding the plate's G-code, its layer count and its moves); a request that
 changes something without the wizard's mark is refused; signing out removes the cookie and
 the next request is answered "not signed in".

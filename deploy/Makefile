@@ -1,4 +1,4 @@
-.PHONY: install test coverage setup deploy check
+.PHONY: install test coverage setup deploy check walk
 
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -29,3 +29,7 @@ deploy:
 
 check:
 	cd $(CURDIR) && python3 -m penguin_deploy check
+
+# The walk alone (penguin_deploy/walk.py): needs `make -C front install`.
+walk:
+	cd $(CURDIR) && python3 -m penguin_deploy walk

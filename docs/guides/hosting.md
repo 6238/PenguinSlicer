@@ -222,7 +222,7 @@ code and its two sentences, and the detail the service logged.
 | `page`, `asset` | The wizard's page and one of its files are served to a signed-in user |
 | `part` | The tiny part (a 10 by 10 by 2 mm box) is uploaded and checked |
 | `submit` | A plate of one instance of it is accepted for slicing |
-| `progress` | The slice ends done, its progress followed on its stream, the reports arriving as they are written; "held back" means Cloudflare or Railway's edge kept the stream's events and sent them together |
+| `progress` | The slice ends done, its progress followed on its stream, the reports arriving as they are written; "held back" means Cloudflare or Railway's edge kept the stream's events and sent them together. The tiny part slices in a few tenths of a second, usually too quickly to tell, which the step then says; whether a long slice's progress arrives unheld is measured by hand with `make -C wizard measure-progress-hosted` |
 | `summary`, `file` | The sliced file's details are served, and the sliced file downloads whole and holds the plate's G-code |
 | `mark` | A request that changes something without the wizard's mark is refused |
 | `sign-out`, `signed-out` | Signing out removes the cookie, and the next request is answered "not signed in" |

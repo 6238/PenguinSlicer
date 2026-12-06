@@ -128,7 +128,6 @@ class FrontStandIn:
                 standin.answer(self)
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.server.daemon_threads = True
         # A short poll, so that the stand-in's shutdown at the end of a test is quick.
         threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
         return self

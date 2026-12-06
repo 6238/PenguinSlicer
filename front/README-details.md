@@ -62,7 +62,8 @@ connection after a stopping slice service
 ([The slice service's requests](#the-slice-services-requests)), and
 [running hosted](#running-hosted): the health route, the
 client's address behind Railway's edge and the public scheme, the image, the check after each
-deploy and the measurements' commands; [the command that reads the log bucket](#the-log);
+deploy and the measurements' commands; [the command that reads the log bucket](#the-log),
+with the test identity the walk after each deploy signs in as;
 and the test that the previous front server's records are read, as far as it can be built
 before a second release ([The version](#the-version-and-old-and-new-versions-together)).
 Also of phase 3, against the stand-in for Onshape only: [signing in](#signing-in)
@@ -2506,7 +2507,24 @@ whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_
 passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
 them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
 naming the oldest moment the log holds, since it keeps ninety days). Statuses: 0, 1 the
-bucket unreadable, 2 a setting or argument refused.
+bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`
+and `hours` leave out the test identity's lines (a line whose `user_key` or `group` is the
+test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
+"(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
+figures count users alone; without `--report` every line is printed, and `--user
+penguinslicer-walk` finds the walk's (`tests/test_log_reading_walk.py`).
+
+**The test identity** (`walk_identity.py`, built in phase 3) is the made-up user the walk
+after every deploy signs in as (`deploy/penguin_deploy/walk.py`;
+[the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-walk)): user id
+`penguinslicer-walk`, name "PenguinSlicer's deploy walk (a made-up user, not a person)", one
+group `penguinslicer-walk-group`, and Onshape tokens made up and marked
+`NOT-AN-ONSHAPE-TOKEN`. Its ids cannot be Onshape's, which are 24 hexadecimal digits. `python
+-m penguin_front.walk_identity --hosted|--local` reads the cookie key on its standard input
+and prints the test identity's cookie, sealed by `CookieKey.seal_fitted` as every sign-in
+is, with its name and the identity, as JSON; the key is never printed, and an absent key is
+status 2. The front server treats the test identity as any user: no route, setting or
+secret is added for it (`tests/test_walk_identity.py`).
 
 Accepted: users' names and parts' names stay ninety days, and removing one user's lines on
 request is not designed.
@@ -4706,6 +4724,9 @@ First, before anything else of this phase,
 - the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
   after each deploy, given both services' commits (built, [Running hosted](#running-hosted))
   and tells the owner when it fails (how it tells the owner is the hosting's);
+- the test identity the walk after each deploy signs in as, its cookie made by
+  `python -m penguin_front.walk_identity`, and its lines left out of the log's reports of who
+  uses the service (built, [The log](#the-log));
 - the measurements only the hosted service can make, as commands (built, not run,
   [Running hosted](#running-hosted)).
 

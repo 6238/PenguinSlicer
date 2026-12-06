@@ -16,7 +16,7 @@ and the table of settings are served; the wizard's page and one of its files are
 tiny part (`walk_part`, a 10 x 10 x 2 mm box of 12 triangles) is uploaded; a plate
 configuration with one instance of it is submitted; the slice job is followed on its
 progress stream to its end, checking that progress reports arrive as they are written and
-are not held back; the sliced file's details are read, and the sliced file is downloaded and
+are not held back, when they span long enough to tell (`held_back`); the sliced file's details are read, and the sliced file is downloaded and
 opened (a zip holding the plate's G-code with its layer count and moves); hosted, a request
 that changes something without the wizard's mark is refused; signing out removes the cookie
 and the next request is answered "not signed in".

@@ -1224,7 +1224,15 @@ three things at once: the front server writes to R2, reaches the slice service o
 private network, and gathers its lines. The front server writes the log bucket about once
 a minute, so the deploy check waits up to two and a half minutes for those lines. It ends
 failing, with one plain line for each thing that was wrong, and the deploy ends failing
-with it. While a faulty release serves, users may see the page's retrying and, after 300
+with it.
+
+Once the deploy check passes, the walk uses the hosted service as a signed-in user would:
+a made-up user, the test identity, signs in with a cookie the front server's own code makes
+with the cookie key, reads the configuration, uploads a tiny part, slices it, downloads the
+sliced file and signs out. The front server does nothing special for it; no real user can be
+the test identity or act for its group, whose ids are of a form Onshape never gives; and the
+command that reads the log leaves its lines out of the reports of who uses the service
+([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-walk)). While a faulty release serves, users may see the page's retrying and, after 300
 seconds, its message that the server could not be reached; their work stays in the
 browser, and a print already at the printer goes on.
 
