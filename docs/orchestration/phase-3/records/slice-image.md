@@ -174,9 +174,11 @@ Every plate `ok`. The six reference plates: memory within 7 percent of the aarch
   `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=300`. No secret, no public domain, no volume, no
   replica limit set by hand (Railway's merged limit: 8 vCPU, 8 GB), source: `railway up`
   uploads (no repository connected, so no deploy on push).
-- Deployed: the branch's head (see the pull request), running and idle, one slice service
-  process; the measurement's rows remain in `/work/measured.jsonl` of that container until
-  its next deploy.
+- Deployed: the branch's commit `d9bff62` (deployment `fbe374df`, Sat 2026-12-05 18:19 PT),
+  running and idle, one slice service process; `check-container.sh` passed on it again.
+  The deploy replaced the measured container (its stop logged `slice_service_stopped`,
+  `drained`, two seconds after the new one started, as before), so the measurement's rows
+  live only in this record.
 - No other service, variable, setting, domain or volume of the project was touched; the
   only reads of others were the project's list of services and environments.
 
