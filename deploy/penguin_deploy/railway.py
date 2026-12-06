@@ -198,8 +198,10 @@ class Railway:
         return edges[0]["node"] if edges else None
 
     def up(self, name, environment, folder, message):
-        """Upload `folder` (the commit's files) and start its build and deploy; returns once
-        the build has ended (`--ci`). Railway's tool reads RAILWAY_API_TOKEN itself."""
+        """Upload `folder` (the commit's files), build and deploy it; with `--ci` the tool
+        returns once the deploy has passed or failed its health check (SEEN Sat 2026-12-05:
+        it ended "Deploy failed: Healthcheck failure", status 1), so the wait after it asks
+        Railway once or twice. Railway's tool reads RAILWAY_API_TOKEN itself."""
         self._known(name)
         done = self._run([RAILWAY_CLI, "up", str(folder), "--path-as-root", "--ci",
                           "--project", self.project_id, "--environment", environment,
