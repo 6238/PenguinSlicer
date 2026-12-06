@@ -112,12 +112,9 @@ def wait_for_deploy(railway, name, environment, before, *, clock, sleep):
         sleep(railway_module.POLL_S)
 
 
-def run_check(settings, commits, environ, since=None, *, run=subprocess.run,
-              front=config.REPOSITORY / "front"):
-    """The deploy check (the front server's `check-deploy`), given the commit each service
-    runs; its status. Reads the log bucket with the read-only credential
-    (`config.MissingSecret` when absent)."""
-    env = settings.environment
+def _log_reader(settings, environ):
+    """The log bucket's read-only credential and the account's endpoint, as the front
+    server's commands read them (`config.MissingSecret` when one is absent)."""
     names = settings.check
     missing = [names[k] for k in ("log_access_key_id", "log_secret_access_key")
                if not environ.get(names[k])]
@@ -126,12 +123,47 @@ def run_check(settings, commits, environ, since=None, *, run=subprocess.run,
         missing.append("POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID")
     if missing:
         raise config.MissingSecret(missing)
-    child = {k: v for k, v in environ.items() if not k.startswith("PENGUIN_LOG_READER_")}
+    return {"PENGUIN_LOG_READER_ENDPOINT": settings.r2_endpoint_for(account),
+            "PENGUIN_LOG_READER_ACCESS_KEY_ID": environ[names["log_access_key_id"]],
+            "PENGUIN_LOG_READER_SECRET_ACCESS_KEY": environ[names["log_secret_access_key"]],
+            "PENGUIN_LOG_READER_BUCKET": settings.environment.log_bucket}
+
+
+def run_credentials_check(settings, environ, *, run=subprocess.run,
+                          front=config.REPOSITORY / "front"):
+    """The owner's R2 credentials tried (the front server's `check-credentials`): the front
+    server's pair writes and deletes one small file under the reserved prefix in each of its
+    buckets, and the read-only pair lists the log bucket and is shown unable to write there.
+    Its status; its plain report goes to the standard output."""
+    reader = _log_reader(settings, environ)
+    sources = settings.owner_secrets(FRONT)
+    missing = [sources[k] for k in ("PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY")
+               if not environ.get(sources[k])]
+    if missing:
+        raise config.MissingSecret(missing)
+    child = {k: v for k, v in environ.items() if not k.startswith("PENGUIN_")}
+    child.update(reader)
     child.update({
-        "PENGUIN_LOG_READER_ENDPOINT": settings.r2_endpoint_for(account),
-        "PENGUIN_LOG_READER_ACCESS_KEY_ID": environ[names["log_access_key_id"]],
-        "PENGUIN_LOG_READER_SECRET_ACCESS_KEY": environ[names["log_secret_access_key"]],
-        "PENGUIN_LOG_READER_BUCKET": env.log_bucket})
+        "PENGUIN_R2_ENDPOINT": reader["PENGUIN_LOG_READER_ENDPOINT"],
+        "PENGUIN_R2_ACCESS_KEY_ID": environ[sources["PENGUIN_R2_ACCESS_KEY_ID"]],
+        "PENGUIN_R2_SECRET_ACCESS_KEY": environ[sources["PENGUIN_R2_SECRET_ACCESS_KEY"]],
+        "PENGUIN_STATE_BUCKET": settings.environment.state_bucket,
+        "PENGUIN_LOG_BUCKET": settings.environment.log_bucket})
+    python = Path(front) / ".venv" / "bin" / "python"
+    done = run([str(python), "-m", "penguin_front", "check-credentials"], env=child,
+               stdout=sys.stdout, stderr=sys.stderr)
+    return done.returncode
+
+
+def run_check(settings, commits, environ, since=None, *, run=subprocess.run,
+              front=config.REPOSITORY / "front"):
+    """The deploy check (the front server's `check-deploy`), given the commit each service
+    runs; its status. Reads the log bucket with the read-only credential
+    (`config.MissingSecret` when absent)."""
+    env = settings.environment
+    reader = _log_reader(settings, environ)
+    child = {k: v for k, v in environ.items() if not k.startswith("PENGUIN_LOG_READER_")}
+    child.update(reader)
     python = Path(front) / ".venv" / "bin" / "python"
     done = run([str(python), "-m", "penguin_front", "check-deploy", "--url", env.address,
                 "--expect", commits[FRONT], "--expect-slice", commits[SLICE],

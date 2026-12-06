@@ -195,6 +195,26 @@ def test_the_upload_runs_railways_tool_on_the_commits_folder():
                           "penguinslicer-slice", "--message", "release abc"]
 
 
+def test_without_railways_tool_the_upload_says_so_plainly():
+    def run(argv, **kwargs):
+        raise FileNotFoundError(argv[0])
+
+    client = Railway("t", opener=Opener(PROJECT), run=run)
+    client.resolve(config.PROJECT_ID)
+    with pytest.raises(RailwayError, match="command-line tool .* is not installed"):
+        client.up("penguinslicer-slice", "production", "/tmp/r", "m")
+
+
+def test_a_services_tcp_proxies_are_asked_of_this_environment():
+    client, opener = railway({"data": {"tcpProxies": [{"domain": "x", "proxyPort": 1}]}},
+                             {"data": {}})
+    assert client.tcp_proxies("penguinslicer-slice", "production") == [
+        {"domain": "x", "proxyPort": 1}]
+    assert opener.body()["variables"] == {"env": "e-p", "svc": "s-slice"}
+    assert "tcpProxies(environmentId" in opener.body()["query"]
+    assert client.tcp_proxies("penguinslicer-slice", "production") is None
+
+
 @pytest.mark.parametrize("output, error", [("Build failed", RailwayError),
                                            ("You are being ratelimited", RateLimited)])
 def test_an_upload_that_fails_says_why(output, error):
@@ -249,14 +269,63 @@ def test_a_bucket_and_its_rule():
 
 
 def test_dns_records_of_the_zone():
+    name = "_railway-verify.penguinslicer.popcornpenguins.com"
     client, opener = cloudflare(ok([{"id": "z1"}]), ok([{"id": "r1", "type": "TXT"}]),
                                 ok({}), ok({}))
-    assert client.records("popcornpenguins.com", "a.popcornpenguins.com") == [
-        {"id": "r1", "type": "TXT"}]
-    client.create_record("popcornpenguins.com", {"type": "TXT"})
-    client.update_record("popcornpenguins.com", "r1", {"type": "TXT"})
+    assert client.records("popcornpenguins.com", name) == [{"id": "r1", "type": "TXT"}]
+    client.create_record("popcornpenguins.com", {"type": "TXT", "name": name})
+    client.update_record("popcornpenguins.com", "r1", {"type": "TXT", "name": name})
     assert [r.get_method() for r in opener.requests] == ["GET", "GET", "POST", "PATCH"]
     assert opener.requests[-1].full_url.endswith("/zones/z1/dns_records/r1")
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.records("popcornpenguins.com", "www.popcornpenguins.com"),
+    lambda c: c.create_record("popcornpenguins.com", {"type": "CNAME",
+                                                      "name": "www.popcornpenguins.com"}),
+    lambda c: c.update_record("popcornpenguins.com", "r", {"type": "CNAME", "name": None}),
+    lambda c: c.records("example.org", "penguinslicer.popcornpenguins.com"),
+    lambda c: c.delete_bucket("penguinslicer-state"),
+    lambda c: c.delete_bucket("penguinslicer-calibration-trial"),
+])
+def test_the_client_itself_refuses_any_record_zone_or_bucket_not_penguinslicers(call):
+    client, opener = cloudflare()
+    with pytest.raises(config.Refused):
+        call(client)
+    assert opener.requests == []
+
+
+def test_a_calibration_bucket_is_deleted():
+    client, opener = cloudflare(ok(None))
+    client.delete_bucket("penguinslicer-calibration-0a1b2c3d")
+    assert opener.requests[0].get_method() == "DELETE"
+    assert opener.requests[0].full_url.endswith("/r2/buckets/penguinslicer-calibration-0a1b2c3d")
+
+
+def test_the_tokens_id_is_read_from_cloudflares_check_of_it():
+    client, opener = cloudflare(ok({"id": "tok-1", "status": "active"}))
+    assert client.token() == "tok-1"
+    assert opener.requests[0].full_url.endswith("/user/tokens/verify")
+    # An account's token: the user's check refuses it, the account's answers.
+    client, opener = cloudflare((401, "Invalid API Token"), ok({"id": "tok-2"}))
+    assert client.token() == "tok-2"
+    assert opener.requests[1].full_url.endswith("/accounts/acct/tokens/verify")
+    client, _ = cloudflare(ok({"status": "active"}))
+    with pytest.raises(CloudflareError, match="no id"):
+        client.token()
+
+
+def test_no_refusal_of_cloudflares_names_the_account():
+    # The security review's F7.
+    client = Cloudflare("made-up", "acct-0123456789", opener=Opener(
+        {"success": False, "errors": [{"code": 10006}]}, (403, "denied"),
+        urllib.error.URLError("no route")))
+    for call in (client.buckets, lambda: client.lifecycle("penguinslicer-log"),
+                 client.buckets):
+        with pytest.raises(CloudflareError) as refused:
+            call()
+        assert "acct-0123456789" not in str(refused.value)
+        assert "<account>" in str(refused.value) or "denied" in str(refused.value)
 
 
 def test_a_zone_the_token_cannot_reach_is_said():

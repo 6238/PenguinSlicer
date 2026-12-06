@@ -4,8 +4,9 @@ environment: the services' settings and variables, the buckets, the domain.
 PenguinSlicer has one hosted environment, the Railway project's `production` (the owner's
 decision of Sat 2026-12-05: no staging environment). Every name the commands act on comes
 from here, and only these names pass the `guard_*` functions: one project, one environment,
-two services, two buckets, two DNS records. A command given anything else stops before it
-reaches Railway or Cloudflare."""
+two services, two buckets (and the R2 calibration run's own throwaway buckets), one zone and
+two DNS records, the zone and the records constants of this module. A command given anything
+else stops before it reaches Railway or Cloudflare."""
 
 import re
 import tomllib
@@ -22,6 +23,20 @@ PROJECT_ID = "5efcca6a-ec51-449a-8bd2-e5d42569d74f"
 BUCKET_PREFIX = "penguinslicer-"
 #: Buckets the commands never touch whatever the file says (a trial is watching it).
 UNTOUCHABLE_BUCKETS = ("penguinslicer-trial-1206",)
+#: The DNS zone and the hosted address's name: constants here, never taken from the settings
+#: file, which may only repeat them (the security review's F1: a name taken from the file it
+#: guards let one mistaken line overwrite another site of the zone).
+ZONE = "popcornpenguins.com"
+HOST = "penguinslicer.popcornpenguins.com"
+ADDRESS = f"https://{HOST}"
+#: The only DNS records the setup command touches: the hosted address's CNAME and the TXT
+#: that verifies it for Railway.
+DNS_NAMES = (HOST, f"_railway-verify.{HOST}")
+#: Variable names no service of PenguinSlicer's may be given from the settings file: the
+#: development identity (never on when hosted), and the names that carry another product's
+#: Onshape credentials in the owner's shells and the agents' containers (PenguinSlicer's are
+#: PENGUIN_ONSHAPE_CLIENT_ID and PENGUIN_ONSHAPE_CLIENT_SECRET).
+REFUSED_VARIABLES = ("PENGUIN_DEV_IDENTITY", "ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET")
 #: The variable each service carries: the full commit it runs (set by the deploy command,
 #: read by its image's build for the version).
 RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
@@ -66,10 +81,28 @@ def guard_bucket(name):
     return name
 
 
-def guard_dns_name(name, zone, address):
-    """Only the hosted address's name and its `_railway-verify.` name."""
-    host = address.split("://", 1)[1]
-    if name not in (host, f"_railway-verify.{host.removesuffix('.' + zone)}.{zone}"):
+#: The R2 calibration run's own throwaway buckets: the only buckets a command deletes.
+CALIBRATION_BUCKET_PREFIX = "penguinslicer-calibration-"
+_CALIBRATION_BUCKET = re.compile(re.escape(CALIBRATION_BUCKET_PREFIX) + r"[0-9a-f]{8}")
+
+
+def guard_calibration_bucket(name):
+    """Only a bucket the R2 calibration run makes for itself, `penguinslicer-calibration-`
+    and eight hexadecimal digits: never the state bucket or the log bucket."""
+    if not _CALIBRATION_BUCKET.fullmatch(name):
+        raise Refused(f"the bucket {name!r} is not one of the R2 calibration run's own")
+    return guard_bucket(name)
+
+
+def guard_zone(zone):
+    if zone != ZONE:
+        raise Refused(f"the DNS zone {zone!r} is not PenguinSlicer's: only {ZONE} is touched")
+    return zone
+
+
+def guard_dns_name(name):
+    """Only the hosted address's name and its `_railway-verify.` name (`DNS_NAMES`)."""
+    if name not in DNS_NAMES:
         raise Refused(f"the DNS record {name!r} is not one of PenguinSlicer's")
     return name
 
@@ -95,10 +128,6 @@ class Environment:
     address: str
     state_bucket: str
     log_bucket: str
-
-    @property
-    def host(self):
-        return self.address.split("://", 1)[1]
 
 
 @dataclass(frozen=True)
@@ -161,9 +190,10 @@ def load(path=SETTINGS):
             raise Refused(f"the bucket name {bucket!r} is not of R2's form")
     if env["state_bucket"] == env["log_bucket"]:
         raise Refused("the state bucket and the log bucket must differ")
-    if not env["address"].startswith("https://") or not env["address"].endswith(
-            "." + cloud["zone"]):
-        raise Refused(f"the address {env['address']!r} is not an https name in the zone")
+    guard_zone(cloud["zone"])
+    if env["address"] != ADDRESS:
+        raise Refused(f"the address {env['address']!r} is not PenguinSlicer's: the settings "
+                      f"file may only name {ADDRESS}")
     environment = Environment(env["name"], env["address"], env["state_bucket"],
                               env["log_bucket"])
     services = {}
@@ -173,6 +203,10 @@ def load(path=SETTINGS):
             for variable in svc.get(table, {}):
                 if not _NAME.fullmatch(variable) or variable.startswith("RAILWAY_"):
                     raise Refused(f"{name}: the variable name {variable!r} is refused")
+                if variable in REFUSED_VARIABLES:
+                    raise Refused(f"{name}: {variable} is never set from the settings file "
+                                  "(the development identity is never on when hosted; "
+                                  "ONSHAPE_CLIENT_* are another product's names)")
         if svc["public"] and name != "penguinslicer-front":
             raise Refused(f"{name}: only the front service may have a public domain")
         services[name] = Service(

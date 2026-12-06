@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from penguin_deploy import config
+from penguin_deploy.cloudflare import CloudflareError
 
 #: A made-up Onshape client id, as the owner will fill it into the settings file.
 CLIENT_ID = "made-up-client-id"
@@ -19,9 +20,10 @@ CLIENT_ID = "made-up-client-id"
 def filled_settings():
     """The settings file as it is, with the Onshape app's client id filled in."""
     text = config.SETTINGS.read_text()
-    assert 'ONSHAPE_CLIENT_ID = ""' in text
+    assert 'PENGUIN_ONSHAPE_CLIENT_ID = ""' in text
     path = Path(tempfile.mkdtemp(prefix="penguin-deploy-test-")) / "settings.toml"
-    path.write_text(text.replace('ONSHAPE_CLIENT_ID = ""', f'ONSHAPE_CLIENT_ID = "{CLIENT_ID}"'))
+    path.write_text(text.replace('PENGUIN_ONSHAPE_CLIENT_ID = ""',
+                                 f'PENGUIN_ONSHAPE_CLIENT_ID = "{CLIENT_ID}"'))
     return config.load(path)
 from penguin_deploy.railway import RailwayError
 
@@ -44,6 +46,7 @@ class FakeRailway:
         self.ups = []
         self.deploy_outcome = "SUCCESS"
         self.custom_domain_records = {}
+        self.proxies = {}                            # (service id, environment id) -> list
         self._ids = itertools.count(1)
         self.project_id = None
 
@@ -92,8 +95,18 @@ class FakeRailway:
         self.calls.append(("add_to_environment", name, environment))
 
     def instance(self, name, environment):
-        """SEEN: `serviceInstance` answers the settings read here (Sat 2026-12-05)."""
+        """SEEN: `serviceInstance` answers the settings read here (Sat 2026-12-05), its
+        `domains` an object of two lists. BELIEVED: any other shape (`null`, a list missing),
+        which a test plants to see the setup command fail closed."""
         return self.instances.get(self._key(name, environment))
+
+    def tcp_proxies(self, name, environment):
+        """BELIEVED (Railway's public GraphQL schema as the builder knew it; in no research
+        brief and never called in a trial): `tcpProxies(environmentId, serviceId)`
+        lists the service's TCP proxies, each a public `domain:proxyPort` reaching
+        `applicationPort`; a service with none answers an empty list. A test plants one, or
+        an answer that is not a list."""
+        return self.proxies.get(self._key(name, environment), [])
 
     def update_instance(self, name, environment, fields):
         """SEEN: `serviceInstanceUpdate` set the health check's path and timeout
@@ -153,6 +166,25 @@ class FakeCloudflare:
         self.bucket_rules = {name: [] for name in buckets}
         self.dns = []
         self.calls = []
+        #: The token's id, as Cloudflare's check of a token answers it.
+        self.token_id = "made-up-token-id"
+
+    def token(self):
+        """SEEN (trials/r2.md: the keys of the trial were derived from the token's id):
+        Cloudflare's check of the token answers its id."""
+        self.calls.append(("token",))
+        return self.token_id
+
+    def delete_bucket(self, name):
+        """BELIEVED (Cloudflare's documentation): an empty bucket is deleted; one holding
+        files is refused, which a test plants by leaving a file (`held`)."""
+        config.guard_calibration_bucket(name)
+        if name in self.held:
+            raise CloudflareError(f"Cloudflare refused DELETE of {name}: the bucket is not empty")
+        del self.bucket_rules[name]
+        self.calls.append(("delete_bucket", name))
+
+    held = ()
 
     def buckets(self):
         """SEEN (trials/r2.md): the account's buckets by name."""
@@ -176,15 +208,23 @@ class FakeCloudflare:
         self.bucket_rules[name] = list(rules)
         self.calls.append(("set_lifecycle", name))
 
+    # The guards are the real client's, kept here so a test that bypasses one is caught.
+
     def records(self, zone, name):
+        config.guard_zone(zone)
+        config.guard_dns_name(name)
         return [dict(r) for r in self.dns if r["name"] == name]
 
     def create_record(self, zone, record):
         """SEEN (trials/railway.md, D): a proxied CNAME and a TXT are created by the API."""
+        config.guard_zone(zone)
+        config.guard_dns_name(record["name"])
         self.dns.append(dict(record, id=f"rec-{len(self.dns)}"))
         self.calls.append(("create_record", record["type"], record["name"]))
 
     def update_record(self, zone, record_id, record):
+        config.guard_zone(zone)
+        config.guard_dns_name(record["name"])
         for found in self.dns:
             if found["id"] == record_id:
                 found.update(record)

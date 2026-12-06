@@ -18,6 +18,8 @@ restart_policy = "ON_FAILURE"
 restart_retries = 10
 
 [cloudflare]
+# The zone and the address below are also constants of the commands' code, which refuse any
+# other: they may be read here, not changed here.
 zone = "popcornpenguins.com"
 r2_endpoint = "https://{account}.r2.cloudflarestorage.com"
 
@@ -78,12 +80,14 @@ PENGUIN_FRONT_STOP_S = "30"
 PENGUIN_BEHIND_RAILWAY_EDGE = "1"
 # The PenguinSlicer Onshape app's client identifier: not a secret (every signing-in user sees
 # it in the address bar). TO BE FILLED with the owner's value: while it is empty the setup
-# command stops, naming it.
-ONSHAPE_CLIENT_ID = ""
+# command stops, naming it. The Onshape calibration run (`make -C front onshape-calibration`)
+# reads it from here too. Never ONSHAPE_CLIENT_ID: that name carries another product's
+# credentials in the owner's shells and the agents' containers, and the loader refuses it.
+PENGUIN_ONSHAPE_CLIENT_ID = ""
 
 [services.penguinslicer-front.owner_secrets]
 # The variable at Railway = the variable the owner's secret arrives in where the commands run.
-ONSHAPE_CLIENT_SECRET = "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"
+PENGUIN_ONSHAPE_CLIENT_SECRET = "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"
 PENGUIN_R2_ACCESS_KEY_ID = "PENGUINSLICER_R2_ACCESS_KEY_ID"
 PENGUIN_R2_SECRET_ACCESS_KEY = "PENGUINSLICER_R2_SECRET_ACCESS_KEY"
 

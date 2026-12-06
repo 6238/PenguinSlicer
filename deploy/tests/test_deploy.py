@@ -8,7 +8,8 @@ import pytest
 from fakes import FakeCloudflare, FakeGit, FakeRailway, filled_settings
 from penguin_deploy import config, railway as railway_module
 from penguin_deploy.__main__ import _clients, main
-from penguin_deploy.deploy import DeployFailed, changed_services, deploy, run_check, wait_for_deploy
+from penguin_deploy.deploy import (DeployFailed, changed_services, deploy, run_check,
+                                   run_credentials_check, wait_for_deploy)
 from penguin_deploy.setup import setup
 
 SETTINGS = filled_settings()
@@ -38,7 +39,7 @@ def ready(running=None):
     railway = FakeRailway()
     with pytest.raises(config.MissingSecret):
         setup(SETTINGS, railway, FakeCloudflare(), {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"},
-              say=lambda s: None, allow_missing_secrets=True)
+              say=lambda s: None, allow_missing_secrets=True, try_credentials=lambda: 0)
     for name in (FRONT, SLICE):
         if running:
             railway.set_variable(name, ENV, config.RELEASE_VARIABLE, running)
@@ -202,13 +203,24 @@ def test_the_check_without_its_credential_names_what_is_missing():
 
 # The command as a workflow would run it.
 
-def command(argv, railway, *, check_status=0, environ=None):
+#: Everything the commands need, made up.
+EVERYTHING = {"RAILWAY_API_TOKEN": "t", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "c",
+              "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
+              "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
+              "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v",
+              "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID": "lk",
+              "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY": "lv"}
+
+
+def command(argv, railway, *, check_status=0, environ=None, found=lambda tool: True,
+            credentials_status=0, calibrate=None):
     out = io.StringIO()
     clock = Clock()
-    status = main(argv, environ=environ or {}, out=out, clients=(railway, FakeCloudflare()),
-                  git=FakeGit(GIT, main=[OLD, NEW]),
-                  check=lambda commits, since=None: check_status, clock=clock, sleep=clock.sleep,
-                  settings=SETTINGS)
+    status = main(argv, environ=EVERYTHING if environ is None else environ, out=out,
+                  clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                  check=lambda commits, since=None: check_status,
+                  try_credentials=lambda: credentials_status, calibrate=calibrate,
+                  found=found, clock=clock, sleep=clock.sleep, settings=SETTINGS)
     return status, out.getvalue()
 
 
@@ -246,36 +258,92 @@ def test_the_command_stops_plainly_when_railway_says_it_was_asked_too_often():
 
 
 def test_the_setup_command_names_each_missing_secret():
-    status, text = command(["setup"], FakeRailway(),
-                           environ={"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"})
+    environ = {k: v for k, v in EVERYTHING.items() if not k.startswith("PENGUINSLICER_")}
+    status, text = command(["setup"], FakeRailway(), environ=environ)
     assert status == 1
     assert "PENGUINSLICER_R2_ACCESS_KEY_ID" in text and "PENGUINSLICER_ONSHAPE" in text
 
 
 def test_the_setup_command_says_when_done():
-    environ = {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
-               "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
-               "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v"}
-    status, text = command(["setup"], FakeRailway(), environ=environ)
+    status, text = command(["setup"], FakeRailway())
     assert status == 0 and text.endswith("the hosting is set up as the settings file says\n")
+
+
+def test_the_setup_command_stops_when_the_credentials_fail_their_check():
+    railway = FakeRailway()
+    status, text = command(["setup"], railway, credentials_status=1)
+    assert status == 1 and "failed: the owner's R2 credentials did not pass" in text
+    assert railway.calls == []
 
 
 def test_the_setup_command_refuses_an_unsafe_state():
     railway = ready(OLD)
     railway.instances[("svc-penguinslicer-slice", "env-production")]["domains"][
         "serviceDomains"].append({"id": "d", "domain": "x.up.railway.app"})
-    status, text = command(["setup", "--allow-missing-secrets"], railway,
-                           environ={"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"})
+    status, text = command(["setup", "--allow-missing-secrets"], railway)
     assert status == 2 and "public domain" in text
 
 
-def test_without_the_tokens_the_command_names_them():
-    out = io.StringIO()
-    assert main(["setup"], environ={}, out=out) == 1
-    assert "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_API_TOKEN" in out.getvalue()
-    out = io.StringIO()
-    assert main(["check"], environ={}, out=out) == 1
-    assert "RAILWAY_API_TOKEN" in out.getvalue()
+@pytest.mark.parametrize("argv, words", [
+    (["setup"], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, "
+                "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"),
+    (["check"], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
+                "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID, PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"),
+    (["deploy", "--commit", NEW], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
+                                  "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID"),
+    (["check-credentials"], "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
+                            "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID, "
+                            "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY, "
+                            "PENGUINSLICER_R2_ACCESS_KEY_ID, PENGUINSLICER_R2_SECRET_ACCESS_KEY"),
+    (["r2-calibration"], "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, "
+                         "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID")])
+def test_without_what_it_needs_each_command_stops_naming_it_before_anything(argv, words):
+    # The documents review's S5 and S8: everything is checked at the start, so a deploy is
+    # never made and then found unable to be checked.
+    railway = ready(OLD)
+    railway.calls.clear()
+    status, text = command(argv, railway, environ={})
+    assert status == 1 and words in text and text.startswith("stopped before anything")
+    assert railway.calls == [] and railway.ups == []
+
+
+def test_without_railways_tool_the_deploy_stops_before_anything_naming_it():
+    railway = ready(OLD)
+    railway.calls.clear()
+    status, text = command(["deploy", "--commit", NEW], railway,
+                           found=lambda tool: tool != "railway")
+    assert status == 1 and "railway (Railway's command-line tool, not found" in text
+    assert railway.calls == [] and "Traceback" not in text
+    status, text = command(["check"], railway, found=lambda tool: tool != "front")
+    assert status == 1 and "make -C front install" in text
+
+
+def test_the_tools_are_looked_for_where_the_commands_run_them(monkeypatch, tmp_path):
+    from penguin_deploy import __main__ as cli
+
+    monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    assert cli._found("railway") is False
+    monkeypatch.setattr(cli.shutil, "which", lambda name: f"/usr/bin/{name}")
+    assert cli._found("railway") is True
+    monkeypatch.setattr(cli.config, "REPOSITORY", tmp_path)
+    assert cli._found("front") is False
+    (tmp_path / "front" / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / "front" / ".venv" / "bin" / "python").write_text("")
+    assert cli._found("front") is True
+
+
+@pytest.mark.parametrize("status, words", [(0, "the owner's R2 credentials passed"),
+                                           (1, "failed: the owner's R2 credentials did not")])
+def test_the_credentials_check_command(status, words):
+    got, text = command(["check-credentials"], FakeRailway(), credentials_status=status)
+    assert got == status and words in text
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_the_r2_calibration_command(status):
+    got, _ = command(["r2-calibration"], FakeRailway(),
+                     calibrate=lambda settings, cloudflare, environ, say: status)
+    assert got == status
 
 
 def test_with_the_tokens_the_real_clients_are_made():
@@ -287,3 +355,34 @@ def test_with_the_tokens_the_real_clients_are_made():
     railway, cloudflare = _clients("setup", environ)
     assert isinstance(railway, Railway) and isinstance(cloudflare, Cloudflare)
     assert _clients("deploy", environ)[1] is None
+    assert _clients("r2-calibration", environ)[0] is None
+    assert _clients("check-credentials", environ) == (None, None)
+
+
+def test_the_credentials_check_is_given_both_pairs_and_both_buckets():
+    seen = []
+
+    def run(argv, env, **kwargs):
+        seen.append((argv, env))
+        return subprocess.CompletedProcess(argv, 0)
+
+    environ = dict(EVERYTHING, PENGUIN_DEV_IDENTITY="1")
+    assert run_credentials_check(SETTINGS, environ, run=run) == 0
+    [(argv, env)] = seen
+    assert argv[1:] == ["-m", "penguin_front", "check-credentials"]
+    assert (env["PENGUIN_STATE_BUCKET"], env["PENGUIN_LOG_BUCKET"],
+            env["PENGUIN_LOG_READER_BUCKET"]) == ("penguinslicer-state", "penguinslicer-log",
+                                                  "penguinslicer-log")
+    assert (env["PENGUIN_R2_ACCESS_KEY_ID"], env["PENGUIN_R2_SECRET_ACCESS_KEY"]) == ("k", "v")
+    assert (env["PENGUIN_LOG_READER_ACCESS_KEY_ID"],
+            env["PENGUIN_LOG_READER_SECRET_ACCESS_KEY"]) == ("lk", "lv")
+    assert env["PENGUIN_R2_ENDPOINT"] == "https://acct.r2.cloudflarestorage.com"
+    assert "PENGUIN_DEV_IDENTITY" not in env
+
+
+def test_the_credentials_check_without_the_front_servers_pair_names_it():
+    environ = {k: v for k, v in EVERYTHING.items() if not k.startswith("PENGUINSLICER_R2_")}
+    with pytest.raises(config.MissingSecret) as stopped:
+        run_credentials_check(SETTINGS, environ, run=None)
+    assert stopped.value.names == ["PENGUINSLICER_R2_ACCESS_KEY_ID",
+                                   "PENGUINSLICER_R2_SECRET_ACCESS_KEY"]

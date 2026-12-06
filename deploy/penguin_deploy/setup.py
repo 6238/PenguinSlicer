@@ -6,10 +6,14 @@ the two buckets and their rules; the two services, their settings and non-secret
 the owner's secrets copied from the environment; the custom domain and its two DNS records.
 It makes the cookie key and the relay's secret key only when it creates the front service;
 either absent from a front service that already exists stops it, since a new key signs every
-user out or unpairs every printer. It fails when the slice service has a public domain.
+user out or unpairs every printer. It fails when either service can be reached from outside
+but through the front service's one address: a public domain or a TCP proxy, or an answer
+about them it cannot read (fail closed). Before it gives Railway anything it tries the owner's
+R2 credentials (`try_credentials`: the front server's `check-credentials`).
 
-It prints what it changed, by name; never a value of a secret. It changes no service, bucket
-or record but PenguinSlicer's (`config.guard_*`).
+It prints what it changed, by name; never a value of a secret, nor the Cloudflare account's
+id. It reports, and leaves, a variable at Railway the settings file does not name. It changes
+no service, bucket or record but PenguinSlicer's (`config.guard_*`).
 """
 
 import secrets as random_source
@@ -25,26 +29,39 @@ class Unsafe(Exception):
     what and what to do."""
 
 
+class CredentialsFailed(Exception):
+    """The owner's R2 credentials did not pass their check; its report was printed."""
+
+
 def owner_secrets_missing(settings, environ):
     """What the owner has still to give: a setting left empty in the settings file (named
-    with the file), or a variable an owner's secret arrives in that is absent."""
+    with the file), or a variable an owner's secret arrives in that is absent (the log
+    bucket's read-only credential among them, which the deploy check needs)."""
     missing = [f"{name} (empty in deploy/settings.toml)"
                for service in settings.ordered_services()
                for name, value in sorted(service.variables.items()) if value == ""]
-    for service in settings.ordered_services():
-        for source in settings.owner_secrets(service.name).values():
-            if not environ.get(source) and source not in missing:
-                missing.append(source)
+    sources = [source for service in settings.ordered_services()
+               for source in settings.owner_secrets(service.name).values()]
+    sources += [settings.check[k] for k in ("log_access_key_id", "log_secret_access_key")]
+    for source in sources:
+        if not environ.get(source) and source not in missing:
+            missing.append(source)
     return missing
 
 
-def setup(settings, railway, cloudflare, environ, *, say,
+def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
           allow_missing_secrets=False, make_key=random_source.token_hex):
     """Bring the hosted environment to the settings file. `say(text)` reports each change.
     Raises `config.MissingSecret` before changing anything when an owner's secret is absent,
-    unless `allow_missing_secrets`, when it does everything else and raises it at the end."""
+    unless `allow_missing_secrets`, when it does everything else (but try the credentials)
+    and raises it at the end. `try_credentials()` gives the status of the owner's
+    credentials' check, run once the buckets exist and before Railway is asked anything;
+    not 0 raises `CredentialsFailed`."""
     env = settings.environment
     environment = config.guard_environment(env.name)
+    config.guard_zone(settings.zone)
+    if env.address != config.ADDRESS:
+        raise config.Refused(f"the address {env.address!r} is not PenguinSlicer's")
     account = environ.get(ACCOUNT_VARIABLE)
     if not account:
         raise config.MissingSecret([ACCOUNT_VARIABLE])
@@ -52,6 +69,11 @@ def setup(settings, railway, cloudflare, environ, *, say,
     if missing and not allow_missing_secrets:
         raise config.MissingSecret(missing)
     _buckets(settings, env, cloudflare, say)
+    if missing:
+        say("the owner's R2 credentials were not tried: something is still to be given")
+    elif try_credentials() != 0:
+        raise CredentialsFailed("the owner's R2 credentials did not pass their check (its "
+                                "report is above); nothing was given to Railway")
     railway.resolve(settings.project_id)
     for service in settings.ordered_services():
         _service(settings, environment, service, railway, environ, say, make_key)
@@ -108,26 +130,64 @@ def _service(settings, environment, service, railway, environ, say, make_key):
         railway.set_variable(service.name, environment, variable, make_key(size))
         say(f"{service.name}: {variable} made at random and set (never shown)")
     instance = railway.instance(service.name, environment)
-    domains = (instance or {}).get("domains") or {}
-    if not service.public and domains.get("serviceDomains"):
-        raise Unsafe(f"{service.name} has a public domain at Railway "
-                     f"({', '.join(d['domain'] for d in domains['serviceDomains'])}). Its HTTP "
-                     "interface has no sign-in and must be reachable only over the private "
-                     "network: remove the domain in Railway's dashboard (the service's "
-                     "Settings, Networking), then run the setup command again.")
-    if not service.public and domains.get("customDomains"):
-        raise Unsafe(f"{service.name} has a custom domain at Railway; remove it.")
+    _reachable_only_as_designed(service, instance, railway, environment)
     _settings(settings, environment, service, instance, railway, say)
-    want = settings.variables(service.name, environ[ACCOUNT_VARIABLE])
+    account = environ[ACCOUNT_VARIABLE]
+    want = settings.variables(service.name, account)
     for variable, value in sorted(want.items()):
         if value != "" and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
-            say(f"{service.name}: {variable} set to {value}")
+            if account in value:
+                # The security review's F7: a run's output may be pasted where the public
+                # repository's readers see it.
+                say(f"{service.name}: {variable} set (it holds the Cloudflare account's id, "
+                    "not shown)")
+            else:
+                say(f"{service.name}: {variable} set to {value}")
     for variable, source in sorted(settings.owner_secrets(service.name).items()):
         value = environ.get(source)
         if value and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set from {source} (never shown)")
+    named = set(want) | set(settings.owner_secrets(service.name)) | set(service.made_keys) \
+        | {config.RELEASE_VARIABLE}
+    for variable in sorted(current):
+        # Railway's own variables (RAILWAY_*) are Railway's, not a setting changed by hand.
+        if variable not in named and not variable.startswith("RAILWAY_"):
+            say(f"{service.name}: {variable} is set at Railway and not named in the settings "
+                "file; left as it is")
+
+
+def _reachable_only_as_designed(service, instance, railway, environment):
+    """Fail unless Railway's answers show the service reachable from outside only as the
+    settings file says: the slice service by no domain at all, neither by any TCP proxy. An
+    answer of a shape not expected cannot show it safe, so it fails too (the security
+    review's F2)."""
+    domains = (instance or {}).get("domains")
+    if not isinstance(domains, dict) or not all(
+            isinstance(domains.get(kind), list) for kind in ("serviceDomains", "customDomains")):
+        raise Unsafe(f"Railway's answer about {service.name}'s domains could not be read, so "
+                     "it is not shown to be unreachable from outside; run the setup command "
+                     "again, and if it repeats, look at the service's Settings, Networking in "
+                     "Railway's dashboard.")
+    if not service.public and domains["serviceDomains"]:
+        raise Unsafe(f"{service.name} has a public domain at Railway "
+                     f"({', '.join(str(d.get('domain')) for d in domains['serviceDomains'])}). "
+                     "Its HTTP interface has no sign-in and must be reachable only over the "
+                     "private network: remove the domain in Railway's dashboard (the "
+                     "service's Settings, Networking), then run the setup command again.")
+    if not service.public and domains["customDomains"]:
+        raise Unsafe(f"{service.name} has a custom domain at Railway; remove it.")
+    proxies = railway.tcp_proxies(service.name, environment)
+    if not isinstance(proxies, list) or not all(isinstance(p, dict) for p in proxies):
+        raise Unsafe(f"Railway's answer about {service.name}'s TCP proxies could not be read, "
+                     "so it is not shown to be unreachable from outside; run the setup "
+                     "command again.")
+    if proxies:
+        where = ", ".join(f"{p.get('domain')}:{p.get('proxyPort')}" for p in proxies)
+        raise Unsafe(f"{service.name} has a TCP proxy at Railway ({where}), a public way in "
+                     "that the design has none of: remove it in Railway's dashboard (the "
+                     "service's Settings, Networking), then run the setup command again.")
 
 
 #: The settings sent on every run (Railway's interface takes the same value again without a
@@ -153,23 +213,26 @@ def _settings(settings, environment, service, instance, railway, say):
 
 def _domain(settings, env, railway, cloudflare, say):
     front = next(s for s in settings.ordered_services() if s.public)
+    # The name and the zone are the code's constants, never the settings file's (F1).
+    host, zone = config.HOST, config.ZONE
     instance = railway.instance(front.name, env.name)
     customs = ((instance or {}).get("domains") or {}).get("customDomains") or []
-    if not any(d["domain"] == env.host for d in customs):
-        railway.create_custom_domain(front.name, env.name, env.host,
-                                     int(front.variables["PORT"]))
-        say(f"{front.name}: custom domain {env.host} added at Railway")
+    if not any(d["domain"] == host for d in customs):
+        railway.create_custom_domain(front.name, env.name, host, int(front.variables["PORT"]))
+        say(f"{front.name}: custom domain {host} added at Railway")
         customs = (railway.instance(front.name, env.name)["domains"]["customDomains"])
-    [domain] = [d for d in customs if d["domain"] == env.host]
-    for record in dns_records(domain, settings.zone):
-        config.guard_dns_name(record["name"], settings.zone, env.address)
-        found = [r for r in cloudflare.records(settings.zone, record["name"])
+    [domain] = [d for d in customs if d["domain"] == host]
+    records = dns_records(domain, zone)
+    for record in records:          # every name checked before any record is written
+        config.guard_dns_name(record["name"])
+    for record in records:
+        found = [r for r in cloudflare.records(zone, record["name"])
                  if r["type"] == record["type"]]
         if not found:
-            cloudflare.create_record(settings.zone, record)
+            cloudflare.create_record(zone, record)
             say(f"DNS {record['type']} {record['name']}: created")
         elif not _same(found[0], record):
-            cloudflare.update_record(settings.zone, found[0]["id"], record)
+            cloudflare.update_record(zone, found[0]["id"], record)
             say(f"DNS {record['type']} {record['name']}: corrected")
 
 

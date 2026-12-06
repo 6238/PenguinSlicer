@@ -49,12 +49,65 @@ def test_a_bucket_not_penguinslicers_or_the_trials_is_refused(name):
     ("www.popcornpenguins.com", False),
     ("popcornpenguins.com", False)])
 def test_only_the_hosted_addresss_dns_names_pass(name, allowed):
-    address = SETTINGS.environment.address
     if allowed:
-        assert config.guard_dns_name(name, "popcornpenguins.com", address) == name
+        assert config.guard_dns_name(name) == name
     else:
         with pytest.raises(config.Refused):
-            config.guard_dns_name(name, "popcornpenguins.com", address)
+            config.guard_dns_name(name)
+
+
+def test_the_dns_names_and_the_zone_are_constants_of_the_code_not_of_the_file():
+    # The security review's F1: names taken from the file they guard let a mistaken line
+    # overwrite another site's record.
+    assert (config.ZONE, config.HOST) == ("popcornpenguins.com",
+                                          "penguinslicer.popcornpenguins.com")
+    assert config.DNS_NAMES == ("penguinslicer.popcornpenguins.com",
+                                "_railway-verify.penguinslicer.popcornpenguins.com")
+    with pytest.raises(config.Refused, match="zone"):
+        config.guard_zone("example.org")
+    assert config.guard_zone("popcornpenguins.com") == "popcornpenguins.com"
+
+
+@pytest.mark.parametrize("address", [
+    "https://www.popcornpenguins.com", "https://cam.popcornpenguins.com",
+    "https://evil.com/.popcornpenguins.com", "https://penguinslicer.popcornpenguins.com/",
+    "https://penguinslicer.popcornpenguins.com/x", "https://penguinslicer.popcornpenguins.com:8443",
+    "https://user@penguinslicer.popcornpenguins.com", "https://PENGUINSLICER.popcornpenguins.com"])
+def test_a_settings_file_whose_address_is_not_penguinslicers_is_refused(tmp_path, address):
+    path = edited(tmp_path, 'address = "https://penguinslicer.popcornpenguins.com"',
+                  f'address = "{address}"')
+    with pytest.raises(config.Refused, match="https://penguinslicer.popcornpenguins.com"):
+        config.load(path)
+
+
+def test_a_settings_file_naming_another_zone_is_refused(tmp_path):
+    path = edited(tmp_path, 'zone = "popcornpenguins.com"', 'zone = "example.org"')
+    with pytest.raises(config.Refused, match="zone"):
+        config.load(path)
+
+
+@pytest.mark.parametrize("table", ["penguinslicer-front.variables", "penguinslicer-slice.variables",
+                                   "penguinslicer-front.owner_secrets"])
+def test_the_development_identity_is_refused_in_the_settings_file(tmp_path, table):
+    # The security review's F3: the hosted service never signs in the made-up user.
+    text = config.SETTINGS.read_text()
+    header = f"[services.{table}]\n"
+    assert header in text
+    path = tmp_path / "settings.toml"
+    path.write_text(text.replace(header, header + 'PENGUIN_DEV_IDENTITY = "1"\n', 1))
+    with pytest.raises(config.Refused, match="PENGUIN_DEV_IDENTITY"):
+        config.load(path)
+
+
+@pytest.mark.parametrize("name", ["ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET"])
+def test_another_products_onshape_names_are_refused_in_the_settings_file(tmp_path, name):
+    # Those two names carry PenguinCAM's credentials in the owner's shells and the agents'
+    # containers; PenguinSlicer's are PENGUIN_ONSHAPE_CLIENT_ID and _SECRET.
+    header = "[services.penguinslicer-front.variables]\n"
+    path = tmp_path / "settings.toml"
+    path.write_text(config.SETTINGS.read_text().replace(header, header + f'{name} = "x"\n', 1))
+    with pytest.raises(config.Refused, match=name):
+        config.load(path)
 
 
 def edited(tmp_path, old, new):
@@ -75,7 +128,8 @@ def edited(tmp_path, old, new):
      "PENGUIN_BEHIND_RAILWAY_EDGE"),
     ('PENGUIN_FRONT_STOP_S = "30"', 'RAILWAY_DOCKERFILE_PATH = "x"', "refused"),
     ('name = "production"', 'name = "staging"', "not PenguinSlicer's"),
-    ('address = "https://penguinslicer', 'address = "http://penguinslicer', "https name"),
+    ('address = "https://penguinslicer', 'address = "http://penguinslicer',
+     "penguinslicer.popcornpenguins.com"),
 ])
 def test_a_settings_file_naming_anything_else_is_refused(tmp_path, old, new, why):
     with pytest.raises(config.Refused, match=why):
@@ -117,7 +171,7 @@ def test_the_front_services_variables_are_filled():
 
 def test_the_owner_secrets_names():
     assert SETTINGS.owner_secrets("penguinslicer-front") == {
-        "ONSHAPE_CLIENT_SECRET": "PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
+        "PENGUIN_ONSHAPE_CLIENT_SECRET": "PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
         "PENGUIN_R2_ACCESS_KEY_ID": "PENGUINSLICER_R2_ACCESS_KEY_ID",
         "PENGUIN_R2_SECRET_ACCESS_KEY": "PENGUINSLICER_R2_SECRET_ACCESS_KEY"}
     assert SETTINGS.owner_secrets("penguinslicer-slice") == {}

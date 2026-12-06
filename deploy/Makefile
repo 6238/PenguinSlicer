@@ -1,4 +1,4 @@
-.PHONY: install test coverage setup deploy check
+.PHONY: install test coverage setup deploy check check-credentials r2-calibration
 
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -29,3 +29,12 @@ deploy:
 
 check:
 	cd $(CURDIR) && python3 -m penguin_deploy check
+
+# The owner's R2 credentials tried on the two buckets (the setup command also runs it).
+check-credentials:
+	cd $(CURDIR) && python3 -m penguin_deploy check-credentials
+
+# The R2 calibration run, an agent's: the front server's bucket tests against a throwaway
+# bucket of its own, with keys derived from POPCORNPENGUINS_CLOUDFLARE_API_TOKEN.
+r2-calibration:
+	cd $(CURDIR) && python3 -m penguin_deploy r2-calibration
