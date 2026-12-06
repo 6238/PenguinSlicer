@@ -16,6 +16,9 @@ from penguin_front.signing_in import SIGNIN_TRIP_S, TRIP_COOKIE
 #: Werkzeug warns of a cookie past the browsers' 4 KB, which one test makes on purpose.
 too_large = pytest.mark.filterwarnings("ignore:The 'penguinslicer' cookie is too large")
 BASE = "http://127.0.0.1:8600"
+HOSTED = "https://penguinslicer.popcornpenguins.com"
+HOSTED_COOKIE = "__Host-" + COOKIE_NAME
+HOSTED_TRIP = "__Host-" + TRIP_COOKIE
 
 
 @pytest.fixture
@@ -127,13 +130,57 @@ def test_a_return_that_is_not_a_path_of_this_site_comes_back_as_slash(client, on
 
 def test_the_hosted_trip_cookie_is_secure_and_of_the_embedded_kind(tmp_path, clock, log,
                                                                    onshape):
-    app = signing_in_app(tmp_path, clock, log, onshape,
-                         PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
+    app = signing_in_app(tmp_path, clock, log, onshape, PENGUIN_BASE_URL=HOSTED)
     answer, approval = begin(app.test_client())
-    parts = [p.strip() for p in set_cookie(answer, TRIP_COOKIE).split(";")]
+    parts = [p.strip() for p in set_cookie(answer, HOSTED_TRIP).split(";")]
+    # The prefix's rule: Secure, Path=/ and no Domain, or a browser drops it.
     assert "Secure" in parts and "SameSite=None" in parts and "HttpOnly" in parts
-    assert query_of(approval)["redirect_uri"] == \
-        "https://penguinslicer.popcornpenguins.com/signin/callback"
+    assert "Path=/" in parts and not any(p.lower().startswith("domain=") for p in parts)
+    assert set_cookie(answer, TRIP_COOKIE) is None
+    assert query_of(approval)["redirect_uri"] == HOSTED + "/signin/callback"
+
+
+def test_a_hosted_sign_in_sets_the_host_only_cookie_and_reads_no_other(tmp_path, clock, log,
+                                                                      onshape):
+    # Hosted, both cookies' names carry __Host-, so no other site of popcornpenguins.com can
+    # set either for the whole zone (the hosting design's "Cloudflare"; spec review S4).
+    app = signing_in_app(tmp_path, clock, log, onshape, PENGUIN_BASE_URL=HOSTED)
+    client = app.test_client()
+    answer, approval = begin(client, "/?plate=2")
+    with loopback_client(onshape.url) as http:
+        back = http.get(approval[len(onshape.url):]).headers["Location"]
+    assert back.startswith(HOSTED + "/signin/callback?")
+    answer = client.get("/signin/callback", query_string=query_of(back))
+    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    parts = [p.strip() for p in set_cookie(answer, HOSTED_COOKIE).split(";")]
+    assert {"Secure", "HttpOnly", "Path=/", "SameSite=None"} <= set(parts)
+    assert not any(p.lower().startswith("domain=") for p in parts)
+    assert set_cookie(answer, COOKIE_NAME) is None
+    removed = set_cookie(answer, HOSTED_TRIP)
+    assert "Path=/" in removed and ("Max-Age=0" in removed or "1970" in removed)
+    # The cookie's size, and so the groups it keeps, counts the name it is set under.
+    value = parts[0].split("=", 1)[1]
+    assert log.events("sign_in")[0]["cookie_bytes"] == len(HOSTED_COOKIE) + 1 + len(value)
+    assert client.get("/api/me").status_code == 200
+    # The same value under the name without the prefix, as another site of the zone could
+    # set it, is no sign-in when hosted.
+    other = app.test_client()
+    other.set_cookie(COOKIE_NAME, value)
+    assert other.get("/api/me").status_code == 401
+
+
+def test_a_trip_cookie_without_the_prefix_ends_no_hosted_callback(tmp_path, clock, log,
+                                                                  onshape):
+    app = signing_in_app(tmp_path, clock, log, onshape, PENGUIN_BASE_URL=HOSTED)
+    planted = app.test_client()
+    answer, approval = begin(app.test_client())
+    trip_value = set_cookie(answer, HOSTED_TRIP).split(";", 1)[0].split("=", 1)[1]
+    planted.set_cookie(TRIP_COOKIE, trip_value, path="/signin")
+    with loopback_client(onshape.url) as http:
+        back = http.get(approval[len(onshape.url):]).headers["Location"]
+    refused = planted.get("/signin/callback", query_string=query_of(back))
+    assert refused.status_code == 401 and set_cookie(refused, HOSTED_COOKIE) is None
+    report_on(refused, "front.sign_in_failed")
 
 
 # A sign-in.
@@ -406,6 +453,16 @@ def test_sign_out_removes_the_cookie_and_calls_no_one(client, onshape, log):
     assert log.events("sign_out")[-1]["user_key"] == onshape.user["id"]
 
 
+def test_a_sign_out_with_a_cookie_due_to_move_on_only_removes_it(client, onshape, clock):
+    # The cookie read is due to move its thirty days on, but the answer already removes it:
+    # no second Set-Cookie of the same name brings it back.
+    trip(client, onshape)
+    clock.advance(2 * 86_400)
+    answer = client.post("/api/signout", headers={"X-PenguinSlicer-Wizard": "1"})
+    assert set_cookie(answer, COOKIE_NAME).startswith(COOKIE_NAME + "=;")
+    assert client.get("/api/me").status_code == 401
+
+
 def test_a_second_sign_out_or_one_without_a_cookie_answers_the_same(client, log):
     for _ in range(2):
         answer = client.post("/api/signout")
@@ -419,8 +476,9 @@ def test_the_hosted_sign_out_removes_the_cookie_of_the_embedded_kind(tmp_path, c
                 PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
     answer = app.test_client().post("/api/signout", headers={
         "X-PenguinSlicer-Wizard": "1", "Origin": "https://penguinslicer.popcornpenguins.com"})
-    parts = [p.strip() for p in set_cookie(answer, COOKIE_NAME).split(";")]
-    assert "Secure" in parts and "SameSite=None" in parts
+    parts = [p.strip() for p in set_cookie(answer, HOSTED_COOKIE).split(";")]
+    assert "Secure" in parts and "SameSite=None" in parts and "Path=/" in parts
+    assert set_cookie(answer, COOKIE_NAME) is None
 
 
 def test_the_signed_out_page_holds_its_sentence_and_the_link_and_no_wizard_code(client):

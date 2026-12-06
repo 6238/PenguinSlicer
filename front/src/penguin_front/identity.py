@@ -15,8 +15,8 @@ from flask import g, redirect, request
 
 from .answers import target_path
 from .context import context
-from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_NAME,
-                     COOKIE_SIZE_LINE_BYTES, Identity, cookie_size)
+from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_SIZE_LINE_BYTES,
+                     Identity, cookie_name, cookie_size)
 from .errors import FrontError
 
 #: The development identity's four fixed values (README-details.md, "Running phase 2 on one
@@ -51,10 +51,21 @@ def cookie_attributes(settings):
     (README-details.md, "The cookie"): `HttpOnly` and `Path=/` always; hosted (an `https`
     `PENGUIN_BASE_URL`) `Secure; SameSite=None`, the kind a browser sends to a page embedded
     in another site, as Onshape's panel needs from phase 4 (PenguinCAM's `EMBED_COOKIES`); on
-    one machine over plain HTTP `SameSite=Lax` without `Secure`."""
-    hosted = settings.base_url.startswith("https://")
+    one machine over plain HTTP `SameSite=Lax` without `Secure`. No `Domain`, ever: a
+    hosted cookie's name carries `__Host-` (`session_cookie_name`), which a browser accepts
+    only with `Secure`, `Path=/` and no `Domain`."""
+    hosted = _hosted(settings)
     return {"path": "/", "httponly": True, "secure": hosted,
             "samesite": "None" if hosted else "Lax"}
+
+
+def _hosted(settings):
+    return settings.base_url.startswith("https://")
+
+
+def session_cookie_name(settings):
+    """The cookie's name: `__Host-penguinslicer` hosted, `penguinslicer` on one machine."""
+    return cookie_name(_hosted(settings))
 
 
 def safe_return(value):
@@ -83,7 +94,7 @@ def identity_or_none():
     ctx = context()
     now = ctx["clock"].now()
     identity, previous = ctx["cookie_key"].open_noting_key(
-        request.cookies.get(COOKIE_NAME, ""), now)
+        request.cookies.get(session_cookie_name(ctx["settings"]), ""), now)
     g.penguin_identity = identity
     if identity is not None and previous:
         ctx["log"].write("cookie_previous_key", user_key=identity.user_id,
@@ -146,10 +157,11 @@ def set_cookie_for(response, identity):
     `groups_dropped` when any is dropped, and a line `cookie_large` when the cookie still
     reaches the line (a first group that alone passes it)."""
     ctx = context()
-    value, kept = ctx["cookie_key"].seal_fitted(identity)
-    response.set_cookie(COOKIE_NAME, value, max_age=COOKIE_LIFETIME_S,
+    name = session_cookie_name(ctx["settings"])
+    value, kept = ctx["cookie_key"].seal_fitted(identity, name)
+    response.set_cookie(name, value, max_age=COOKIE_LIFETIME_S,
                         **cookie_attributes(ctx["settings"]))
-    size = cookie_size(value)
+    size = cookie_size(value, name)
     dropped = len(identity.groups) - len(kept.groups)
     if dropped:
         ctx["log"].write("groups_dropped", user_key=identity.user_id, kept=len(kept.groups),
@@ -165,7 +177,9 @@ def extend_cookie(response):
     """After every answer: the new cookie moving the thirty days on, when one is due and the
     answer does not already set the cookie."""
     extended = g.get("penguin_extend")
-    if extended is not None and not any(value.startswith(COOKIE_NAME + "=") for value in
-                                        response.headers.getlist("Set-Cookie")):
+    if extended is None:
+        return response
+    name = session_cookie_name(context()["settings"])
+    if not any(value.startswith(name + "=") for value in response.headers.getlist("Set-Cookie")):
         set_cookie_for(response, extended)
     return response
