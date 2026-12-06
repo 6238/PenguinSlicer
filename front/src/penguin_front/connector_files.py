@@ -64,11 +64,13 @@ class ConnectorFolderUnusable(SettingError):
 @dataclass(frozen=True)
 class Served:
     """What the two requests answer, packed at start: `connector.py`'s template, filled in
-    per request, and the wheel."""
+    per request, and the wheel; with the code id and build time of the code packed, which
+    the start line names."""
     template: str
     wheel_name: str
     wheel: bytes
     code_of: str
+    build_time: str | None
 
 
 def _usable(address):
@@ -108,7 +110,7 @@ def pack(relay_package, settings):
         raise ConnectorFolderUnusable(f"the printer connector's folder {folder} holds a "
                                       f"connector.py without {ADDRESS_PLACEHOLDER}")
     return Served(template=files.script_template, wheel_name=files.wheel_name,
-                  wheel=files.wheel, code_of=files.code_of)
+                  wheel=files.wheel, code_of=files.code_of, build_time=files.build_time)
 
 
 def register(app):

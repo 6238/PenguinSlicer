@@ -53,6 +53,14 @@ for the builders of both sides: no contract leaves a name for one builder to set
   `--self-test` plants the old name in a field, a test's name, a file's name, a JavaScript
   attribute, a module path, a Python parameter, another receiver's attribute, another
   call's keyword and a string, and fails unless the check fails on each.
+- **A field is retired, never removed.** When a sender stops sending a field that was
+  released, the field stays in its contract's table, marked retired with the day, saying
+  what a sender of before sent in it and what a reader of each side does now: a reader of
+  now goes on taking a body that carries it, and a reader of before, given nothing, reads
+  the field's meaning when it is left out. Its name is never given to anything else. The
+  telemetry body's `version`, retired on Sat 2026-12-05 when the printer connector's code id
+  and build time took the place of its version number
+  ([the connector and the relay](connector-relay.md#old-and-new-together)), is the first.
 - **A change in one commit.** Example files for each contract are in `examples/`. A change
   to a contract changes its definition, its examples and the tests of every component that
   uses it, in one commit.

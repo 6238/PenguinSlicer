@@ -1904,7 +1904,8 @@ printer delivery gave the print up after a day without news, "Gave up following 
 print after 24 hours without news. How it ended is not known." (with "your" for the user's
 own), which is the recommendation of
 [After a print is no longer followed](#after-a-print-is-no-longer-followed) and what is
-built until the owner rules. And when the connector is older than the current one: "The
+built until the owner rules. And when the connector cannot do something PenguinSlicer can
+(it was started before PenguinSlicer was last updated): "The
 printer connector for Shop H2S is out of date.",
 with the link "How to update it" to the
 [page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md), as printer
@@ -3506,8 +3507,9 @@ showing the sentence.
   finished within fifteen minutes is removed. Those are printer delivery's
   recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).
-- **An old connector.** The printer details tell the group when its connector is older than the
-  current one, with how to install the new one. That is printer delivery's
+- **An old connector.** The printer details tell the group when its connector cannot do
+  something PenguinSlicer can, with how to bring it up to date. They show no code id or
+  build time: those are for support, in the log. That is printer delivery's
   recommendation, and what is built
   ([Connector versions](../delivery/README.md#connector-versions)).
 - **What the printer's required mode costs a group,** which the page on how to pair a

@@ -951,7 +951,12 @@ called uv. The front server writes an address into that file, and at every start
 fetches the printer connector's code from that address, so a deploy reaches every connector
 at its next start and nobody installs anything again. The code comes from the front server's
 own copy of the repository, packed once at its start; a front server whose copy cannot be
-packed does not start. Which address is written depends on where the front server runs:
+packed does not start. The printer connector has no version number: the code is known by
+its code id, worked out from the code itself, and its build time, when the last change to
+it was committed. The front server's first line in its log names both for the code it hands
+out, and each connector shows them when it starts, so the two can be compared; a front
+server whose copy of the repository has no history, or has changes not committed, names no
+build time. Which address is written depends on where the front server runs:
 
 - **On one machine** it writes the address the file was downloaded from, whatever that is,
   and needs no setting for it. Anything that reaches a front server run on one machine is on
@@ -964,7 +969,8 @@ packed does not start. Which address is written depends on where the front serve
   never hands out a file that fetches its code unencrypted.
 
 When hosted, the front server's image holds the printer connector's code beside its own, so
-a deploy serves the code of the same version; phase 3 builds that image.
+a deploy serves the code of the same commit; phase 3 builds that image, and an image without
+the repository's history serves the code id alone.
 
 **A connector on another computer.** On one machine the connector and the front server
 share the machine. For a connector on another computer of the printer's network, the front

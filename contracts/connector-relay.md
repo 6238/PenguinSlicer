@@ -28,11 +28,21 @@ is a contract like any other, and a change to it follows the rules of
   over HTTPS, always, and no answer depends on which: a connector given an address that
   begins `http://` sends its token and fetches sliced files unencrypted, which the owner
   accepts for whoever sets one up; the hosted service's address begins `https://`.
-- **Who.** Every request carries `User-Agent: penguinslicer-connector/<version>`, the
-  connector's version (`1.1.0` as built). The relay reads the version from it, and also from
-  `penguincam-printer/<version>`, the name of the first attempt; any other value is the
-  version `unknown`. The version is kept for display and decides nothing: no version is
-  refused, and being out of date is a matter of abilities.
+- **Who.** The connector has no version number. What identifies the code it runs is its
+  **code id**, twelve lowercase hexadecimal digits of the hash of its packed code, and its
+  **build time**, the UTC moment of the last commit that changed that code
+  ([the connector's code, as served](#the-connectors-code-as-served)). Every request carries
+  `User-Agent: penguinslicer-connector/<code id> (built <build time>)`, the build time in the
+  form `2026-12-05T22:03:11Z`: for example
+  `penguinslicer-connector/fd9f31483dc2 (built 2026-12-05T22:03:11Z)`. A connector whose
+  build time is not known leaves out the space and the parenthesis; one run from a checkout,
+  with no code id, sends `penguinslicer-connector/unpacked`. The relay reads the two from the
+  `User-Agent` only when it has exactly this form, the build time only when it names a real
+  moment; anything else, a connector of before code ids (which sent
+  `penguinslicer-connector/1.1.0`) among them, is a code id and a build time not known. They
+  are written on the relay's lines (no telemetry report's own field replaces them) and
+  shown in the printer object, and decide nothing: no
+  connector is refused for them, and being out of date is a matter of abilities.
 - **Abilities.** Every request of the connector and every answer of the relay, a refusal and
   the sliced file included, carries the header `X-PenguinSlicer-Abilities`: the sender's own
   abilities, names joined by commas in alphabetical order. No header means none, a name the
@@ -260,7 +270,7 @@ written as unproven and only the events allowed before pairing are kept.
 |---|---|
 | `connector` | The connector id |
 | `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
-| `version` | The connector's version, at most 32 characters |
+| `version` | Retired on Sat 2026-12-05 ([old and new together](#old-and-new-together)): sent by a connector of before code ids, `"1.1.0"`; a connector of now leaves it out, and the relay reads it from no one. The code id and build time travel in the `User-Agent` |
 | `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`), each at most 64 characters |
 | `reports` | 1 to 50 telemetry reports, in rising `n`; it may be empty when `printer_messages` is not |
 | `reports[].n` | The report's number in this `boot`, from 1, at most 10¹² |
@@ -430,11 +440,30 @@ file ever downloaded, so every later connector accepts exactly these keyword arg
 `address` is the server the file came from, `script` the file's path as started, `home` the
 settings folder, `fetched` whether this start's fetch of the code succeeded, and
 `fetch_error` the last lines of `uv`'s error when it failed, else `None`; `argv` is the
-command and its options. The package's version is 1.1.0 for good, since every file names
-the wheel by that version. The wheel holds a constant `CODE_OF`, twelve hexadecimal digits
-of the hash of its files, which the `connector_started` telemetry report carries as
+command and its options.
+
+The wheel's file name and metadata carry the version `1.1.0`, a placeholder that never
+changes and is never shown or compared: a wheel must carry a version, and every file ever
+downloaded names the wheel by this one. New code still reaches each connector at its next
+start, since the file fetches the wheel again and the wheel's bytes differ whenever the code
+does. The wheel holds two constants its packing writes, in
+`penguin_delivery_connector/_code_of.py`:
+
+- `CODE_OF`, the **code id**: the first twelve hexadecimal digits of the SHA-256 of the
+  package's files, each name and its bytes in sorted order. It is the same for the same code
+  on every machine.
+- `BUILD_TIME`, the **build time**: the commit time, in UTC (`2026-12-05T22:03:11Z`), of the
+  last commit that changed those files, read from the git history of the folder the front
+  server packs at its start; `None` when that history cannot be read (no git, no repository,
+  a shallow clone) or the files differ from that commit. It changes only when the code
+  does, and is the same on every machine that packs the same commit.
+
+The connector shows both on its start line and in `status` (the build time in its own
+computer's time zone, `code fd9f31483dc2, built Sat 2026-12-05 14:03 PST`), sends both in
+its `User-Agent`, and its `connector_started` telemetry report carries the code id again as
 `code_of`, with `fetched` and `fetch_error`, so a line of the log says whether a connector
-runs the code this deploy serves.
+runs the code this deploy serves; the front server's `start` line names the code id and build
+time it serves.
 
 Since the connector's code comes from the front server it talks to, a connector meets an
 older relay only when the front server is rolled back; the rules below still hold, for the
@@ -447,7 +476,9 @@ administrator leaves the connector as it is. So:
 
 - A route, a field or a value is never removed or renamed once released, and never changes
   its meaning. A new field has a meaning when it is left out, which is what a sender of an
-  earlier version means.
+  earlier version means. A field a sender stops sending is retired as
+  [the contracts' rules](README.md#rules) say: it stays in its table, marked retired with
+  the day.
 - A reader ignores a key it does not know: the relay a snapshot's, the connector an answer's
   or a job's.
 - The relay asks nothing of a connector that the connector has not said it can do, and the
@@ -465,6 +496,20 @@ passes on every message, as it did; a relay of before the filter gives none, whi
 connector reads as no filter; and the entry's `unchanged_left_out` is a key a relay of
 before the filter ignores. Every pairing of old and new behaves as one of the two did.
 
+The code id and the build time, which took the version number's place on Sat 2026-12-05,
+need no ability either, since they decide nothing:
+
+- **A connector of before code ids against a relay of now.** It sends
+  `penguinslicer-connector/1.1.0` and the telemetry field `version`. The relay reads neither:
+  its lines and the printer object show the code id and the build time as not known. The
+  connector's `connector_started` report still carries its own `code_of`, which that report's
+  line shows when it is twelve lowercase hexadecimal digits. It pairs and prints as before.
+- **A connector of now against a relay of before code ids** (a front server rolled back, the
+  connector's fetch having failed). That relay reads no version from the new `User-Agent`,
+  so its lines and the printer object show the version `unknown`, and the telemetry body
+  without `version` reads as `unknown` too. Its `connector_started` line still shows the
+  report's `code_of`. It pairs and prints as before.
+
 ## Tests on each side
 
 Printer delivery's fast suite holds both halves to this file
@@ -479,8 +524,11 @@ by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
 `delivery/connector/tests/test_connector_printer_messages.py`), and the two halves are run
 together on them by `delivery/tests/test_telemetry_together.py`, which also runs the real
 relay's filter through the real connector to the count on the log line. Abilities are held across the two halves
-by `delivery/tests/test_abilities_together.py` (a connector of this version and one that
-lists none, against the relay), by the deploys and keys tests with a client that lists none,
-and through the front server by `front/tests/test_connector_routes.py`. The places a start
+by `delivery/tests/test_abilities_together.py` (a connector of now, whose code id and build
+time reach the printer object, and one that lists none, against the relay), by the deploys and keys tests with a client that lists none,
+and through the front server by `front/tests/test_connector_routes.py`. The relay's reading of
+the `User-Agent`, hostile values and a connector of before code ids among them, is
+`delivery/relay/tests/test_relay_code_id.py`; the connector's, `test_connector_code_id.py`
+beside its other tests. The places a start
 can name are read by `delivery/relay/tests/test_relay_printer_reading.py` and
 `delivery/connector/tests/test_connector_filament_source.py`.

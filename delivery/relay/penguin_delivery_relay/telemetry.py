@@ -59,8 +59,7 @@ MAX_PROVEN_BODY_BYTES = 1_048_576
 MAX_PRINTER_MESSAGE_BYTES = 262_144
 #: The most reports in one request.
 MAX_REPORTS = 50
-#: The most characters of the connector's version, and of each platform field.
-MAX_VERSION_CHARS = 32
+#: The most characters of each platform field.
 MAX_PLATFORM_CHARS = 64
 #: The lengths of a report's texts: a plain text, a `detail` and a `trace`.
 MAX_TEXT_CHARS = 300
@@ -211,8 +210,21 @@ def own_field_kind(name, value):
 _LENGTHS = {TEXT: MAX_TEXT_CHARS, DETAIL: MAX_DETAIL_CHARS, TRACE: MAX_TRACE_CHARS}
 
 
+#: A code id's form: twelve lowercase hexadecimal digits.
+CODE_ID_RE = re.compile(r'[0-9a-f]{12}')
+
+
+def _code_id_in_place(name, fields, value):
+    """Whether a report's own `code_of` (`connector_started`'s) may stand on its line: only
+    when the User-Agent named none (a connector of before code ids, which sends one there),
+    and only of the code id's exact form. Every other field the relay puts on the line, the
+    connector, its group, `verified` and the head, no report replaces."""
+    return (name == 'code_of' and fields.get('code_of') is None
+            and isinstance(value, str) and CODE_ID_RE.fullmatch(value) is not None)
+
+
 def ascii_text(value, limit):
-    """A version or a platform field as its line carries it: a string of at most `limit`
+    """A platform field as its line carries it: a string of at most `limit`
     characters, each outside printable ASCII written `?`; 'unknown' for anything else."""
     if not isinstance(value, str) or not value:
         return 'unknown'
@@ -397,8 +409,9 @@ def parse(body):
             fields = {}
         if not isinstance(fields, dict):
             raise BadRequest(f'report {n}\'s fields are not an object')
-    head = {'connector_version': ascii_text(body.get('version'), MAX_VERSION_CHARS),
-            'os': ascii_text(platform.get('os'), MAX_PLATFORM_CHARS),
+    # The body's `version`, sent by a connector of before code ids, is retired and not read
+    # (contracts/connector-relay.md); the route puts the code id and build time first.
+    head = {'os': ascii_text(platform.get('os'), MAX_PLATFORM_CHARS),
             'os_version': ascii_text(platform.get('os_version'), MAX_PLATFORM_CHARS),
             'machine': ascii_text(platform.get('machine'), MAX_PLATFORM_CHARS),
             'runtime': ascii_text(platform.get('runtime'), MAX_PLATFORM_CHARS)}
@@ -686,6 +699,8 @@ class Intake:
         for name, kind in kinds.items():
             if name not in sent:
                 continue
+            if name in fields and not _code_id_in_place(name, fields, sent[name]):
+                continue        # never replaces what the relay puts on the line itself
             kept, value = field_value(kind, sent[name])
             if kept:
                 own[name] = value

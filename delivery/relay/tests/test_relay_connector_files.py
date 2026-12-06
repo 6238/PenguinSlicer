@@ -7,9 +7,12 @@ import base64
 import csv
 import hashlib
 import io
+import os
 import pathlib
 import re
 import shutil
+import subprocess
+import time
 import tomllib
 import zipfile
 
@@ -17,6 +20,7 @@ import pytest
 
 from penguin_delivery_relay import (ADDRESS_PLACEHOLDER, WHEEL_NAME, ConnectorFiles,
                                     ConnectorUnusable, pack_connector)
+from penguin_delivery_relay.connector_files import build_time_of
 
 CONNECTOR = pathlib.Path(__file__).resolve().parents[2] / 'connector'
 TEMPLATE = ('#!/usr/bin/env -S uv run --quiet --script\n'
@@ -97,8 +101,110 @@ def test_the_wheel_holds_every_module_and_no_test_and_no_cache(folder):
                    or name.endswith('.pyc') or name == 'connector.py' for name in names)
     for module in modules:
         assert opened(files).read(module) == (folder / module).read_bytes()
-    assert opened(files).read(code).decode() == f'CODE_OF = "{files.code_of}"\n'
+    # The test's folder is in no repository: no build time.
+    assert files.build_time is None
+    assert opened(files).read(code).decode() == (f'CODE_OF = "{files.code_of}"\n'
+                                                 'BUILD_TIME = None\n')
     assert not (folder / 'penguin_delivery_connector' / '_code_of.py').exists()
+
+
+# -- the build time ---------------------------------------------------------------------------
+
+def git(folder, *args, when='2026-12-05T22:03:11Z', authored='2026-11-01T08:00:00Z'):
+    """Run git in `folder`, a commit made at `when` of a change authored at `authored`
+    (as a rebased or merged commit is), with no setting of this machine's."""
+    environment = {'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_NOSYSTEM': '1',
+                   'GIT_AUTHOR_DATE': authored, 'GIT_COMMITTER_DATE': when,
+                   'HOME': str(folder),
+                   'PATH': os.environ.get('PATH', '')}
+    subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c',
+                    'commit.gpgsign=false', *args], cwd=folder, env=environment, check=True,
+                   capture_output=True)
+
+
+@pytest.fixture
+def committed(folder):
+    """The connector's folder, committed whole at 2026-12-05T22:03:11Z."""
+    git(folder, 'init', '-q')
+    git(folder, 'add', '-A')
+    git(folder, 'commit', '-q', '-m', 'the connector')
+    return folder
+
+
+def test_the_build_time_is_the_last_commit_of_the_packed_files_in_utc(committed):
+    files = pack_connector(committed)
+    assert files.build_time == '2026-12-05T22:03:11Z'
+    assert f'BUILD_TIME = "2026-12-05T22:03:11Z"\n' in opened(files).read(
+        'penguin_delivery_connector/_code_of.py').decode()
+    # Two packings of the same commit are the same bytes, the build time with them.
+    assert pack_connector(committed) == files
+
+
+def test_a_commit_that_changes_nothing_packed_leaves_the_build_time(committed):
+    (committed / 'notes.txt').write_text('not packed\n')
+    (committed / 'connector.py').write_text(TEMPLATE + '# changed\n')
+    git(committed, 'add', '-A')
+    git(committed, 'commit', '-q', '-m', 'other files', when='2026-12-06T09:00:00Z')
+    assert pack_connector(committed).build_time == '2026-12-05T22:03:11Z'
+
+
+def test_a_changed_packed_file_has_no_build_time_until_it_is_committed(committed):
+    module = committed / 'penguin_delivery_connector' / 'entry.py'
+    module.write_text(module.read_text() + '\n# changed\n')
+    assert pack_connector(committed).build_time is None
+    git(committed, 'commit', '-q', '-am', 'the change', when='2026-12-06T09:00:00Z')
+    assert pack_connector(committed).build_time == '2026-12-06T09:00:00Z'
+
+
+def test_a_new_module_not_yet_committed_has_no_build_time(committed):
+    (committed / 'penguin_delivery_connector' / 'added.py').write_text('X = 1\n')
+    assert pack_connector(committed).build_time is None
+
+
+def test_a_module_an_ignore_rule_hides_is_packed_and_so_has_no_build_time(committed):
+    (committed / '.gitignore').write_text('hidden.py\n')
+    git(committed, 'add', '.gitignore')
+    git(committed, 'commit', '-q', '-m', 'ignore', when='2026-12-06T09:00:00Z')
+    (committed / 'penguin_delivery_connector' / 'hidden.py').write_text('X = 1\n')
+    assert pack_connector(committed).build_time is None
+
+
+def test_the_build_time_is_utc_whatever_the_machines_zone(committed, monkeypatch):
+    monkeypatch.setenv('TZ', 'America/Los_Angeles')
+    time.tzset()
+    try:
+        assert pack_connector(committed).build_time == '2026-12-05T22:03:11Z'
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+class Git:
+    """A stand-in for `subprocess.run`, answering each git command as given."""
+
+    def __init__(self, shallow='false\n', changed='', stamp='1796508191\n', fails=None):
+        self.answers = {'rev-parse': shallow, 'status': changed, 'log': stamp}
+        self.fails = fails
+
+    def __call__(self, command, **kwargs):
+        if self.fails is not None:
+            raise self.fails
+        out = self.answers[command[3]]
+        return subprocess.CompletedProcess(command, 0 if out is not None else 128,
+                                           stdout=out or '', stderr='')
+
+
+@pytest.mark.parametrize('run', [
+    Git(fails=FileNotFoundError('git')), Git(fails=subprocess.TimeoutExpired('git', 10)),
+    Git(shallow='true\n'), Git(shallow=None), Git(changed=' M x.py\n'), Git(changed=None),
+    Git(stamp=''), Git(stamp=None), Git(stamp='soon\n'), Git(stamp='١٢٣\n'),
+    Git(stamp='-5\n')], ids=lambda run: repr(run.answers) + repr(run.fails))
+def test_no_git_a_shallow_history_or_an_answer_not_understood_gives_no_build_time(folder, run):
+    assert pack_connector(folder, run=run).build_time is None
+
+
+def test_the_build_time_is_the_commit_time_in_utc(folder):
+    assert build_time_of(folder, run=Git(stamp='1796508191\n')) == '2026-12-05T22:03:11Z'
 
 
 def test_a_code_of_module_left_in_the_folder_is_replaced_by_the_packings(folder):

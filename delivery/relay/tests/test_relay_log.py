@@ -15,7 +15,8 @@ import pytest
 from penguin_delivery_relay import RelaySettings, SecretKeys
 from penguin_delivery_relay.service import MAX_TRACE_CHARS, trace_text
 
-from service_fakes import ALEX, GROUP, SAM, Bench, running, sliced_file
+from service_fakes import (ALEX, BUILD_TIME, CODE_OF, GROUP, SAM, Bench, running,
+                           sliced_file)
 
 #: The fields the caller adds itself; the relay never hands them.
 CALLERS = {'time', 'component', 'event'}
@@ -170,7 +171,7 @@ def test_the_lines_of_a_connectors_requests_name_the_connector_and_the_group(ben
     assert authorised
     for fields in authorised:
         assert fields['connector'] == 'd3f8a61c09b27e450' and fields['group'] == GROUP
-        assert fields['connector_version'] == '1.1.0'
+        assert (fields['code_of'], fields['build_time']) == (CODE_OF, BUILD_TIME)
 
 
 def test_the_line_of_each_previous_key_use_and_of_each_key_move_is_the_relays():

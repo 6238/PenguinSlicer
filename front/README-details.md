@@ -2141,7 +2141,9 @@ digits, an object whose text fails), a list, tuple or mapping whose items cannot
 file fails, `log_bucket_unwritable` gives in `lines_kept` the lines kept for the next
 minute, not counting the `log_lines_dropped` line, which is made again for the next file. `start()` runs the minute's loop on the front server's clock;
 `stop()` ends it and writes what is gathered. The running front server writes `start`
-(with `version`, `host`, `port`, `threads`, `dev_identity`) and, when stopped, `stop`.
+(with `version`, `host`, `port`, `threads`, `dev_identity`, and with a relay
+`connector_code_of` and `connector_build_time`, the code id and build time of the printer
+connector's code it serves) and, when stopped, `stop`.
 
 **Reading** (phase 3). The owner and the owner's coding agents read the log bucket with a
 credential that can read it and nothing else, through one command kept in the repository
@@ -2933,7 +2935,14 @@ checkout) once with the relay package's `pack_connector`, so a change of the fol
 the front server runs changes nothing it serves; a restart serves the new code. A folder that
 cannot be packed (`ConnectorUnusable`, or a template without `__PENGUINSLICER_ADDRESS__`) is
 `ConnectorFolderUnusable`, a `SettingError` of `PENGUIN_CONNECTOR_DIR`, which stops the start
-with `start_refused` as an unusable page folder does.
+with `start_refused` as an unusable page folder does. The packing gives the code id and the
+build time of the code served (`Served.code_of`, `Served.build_time`,
+[the connector's code, as served](../contracts/connector-relay.md#the-connectors-code-as-served)):
+the build time comes from the git history of `PENGUIN_CONNECTOR_DIR`, so a deploy that packs
+a folder with no history, or one with changes not committed, serves none. The `start` line
+names both, `connector_code_of` and `connector_build_time` (`null` when not known), so that a
+connector's `connector_started` line can be held against the code this start serves
+(`tests/test_server.py`).
 
 The template is packed once and filled in per request (`Served.template`,
 `connector_files.address_to_write`), in one of two ways:

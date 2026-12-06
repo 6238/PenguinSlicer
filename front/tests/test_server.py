@@ -61,7 +61,7 @@ def test_the_built_front_server_uses_the_folders_of_its_settings(tmp_path, clock
     assert context["version"] == VERSION
 
 
-def run_served(tmp_path, clock, environment, use, with_server=False):
+def run_served(tmp_path, clock, environment, use, with_server=False, relay_package=None):
     """Serve on a port the system chooses, call `use(port)` (`use(port, server)` with
     `with_server`), stop; gives the lines written on standard output and the exit status."""
     stdout = io.StringIO()
@@ -75,7 +75,8 @@ def run_served(tmp_path, clock, environment, use, with_server=False):
     result = []
     thread = threading.Thread(target=lambda: result.append(serve(
         parse_args(["serve", "--port", "0"]), environ=environment, stdout=stdout,
-        stderr=io.StringIO(), clock=clock, on_listening=ready)))
+        stderr=io.StringIO(), clock=clock, on_listening=ready,
+        relay_package=relay_package)))
     thread.start()
     assert listening.wait(10)
     port = int(servers[0].effective_port)
@@ -103,11 +104,26 @@ def test_the_front_server_answers_over_http_writes_its_start_line_and_stops(tmp_
     start = lines[0]
     assert start["event"] == "start" and start["version"] == VERSION
     assert start["port"] == port and start["threads"] == 4
+    assert "connector_code_of" not in start and "connector_build_time" not in start
     assert lines[-1]["event"] == "stop"
     written = sorted((tmp_path / "log").rglob("*.jsonl"))
     events = [json.loads(line)["event"] for path in written
               for line in path.read_text().splitlines()]
     assert events[0] == "start" and "error" in events and events[-1] == "stop"
+
+
+def test_with_a_relay_the_start_line_names_the_code_id_and_build_time_of_the_connector_served(
+        tmp_path, clock):
+    import relay_fake
+    from front_helpers import environ as relay_environ
+
+    lines, result, _port = run_served(
+        tmp_path, clock, relay_environ(tmp_path, PENGUIN_VERSION=VERSION), lambda port: None,
+        relay_package=relay_fake)
+    assert result == [0]
+    packed = relay_fake.pack_connector(tmp_path / "connector")
+    assert (lines[0]["connector_code_of"], lines[0]["connector_build_time"]) == (
+        packed.code_of, relay_fake.BUILD_TIME)
 
 
 @pytest.mark.parametrize("threads, followed, during", [(4, 2, 2), (2, 3, 1)])

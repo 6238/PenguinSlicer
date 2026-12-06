@@ -1049,7 +1049,7 @@ the answer.
 | `silent_at_least` | boolean or null | With `offline` only: `true` when the front server has no recorded time of the connector's last sync (the connector went silent before the front server started, and its offline time was never written), so that `silent_for_s` is a lower bound ("Not heard from for at least 3 minutes."); `false` when `silent_for_s` is exact. `null` in every other state |
 | `current` | object or null | The print going on now, below |
 | `last_print` | object or null | The group's last delivery job that has ended, below |
-| `connector` | object or null | `{"version": "1.1.0", "outdated": false}`: the version the connector sent with its last request (`"unknown"` when it sent none), kept for display and deciding nothing, and whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
+| `connector` | object or null | `{"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false}`: the code id and build time the connector named in its last request ([the connector and the relay](connector-relay.md#every-request)), each `null` when not known, kept for support and deciding nothing; the page shows neither. Its `version`, which no page read, is retired on Sat 2026-12-05 and no longer sent. Then whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 | `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
 
 **`state`.** The rules are tried in order; the first that holds decides.
@@ -1782,7 +1782,7 @@ after which the relay gives a print up starts again at a restart.
 | The time of a connector's last sync before it went offline | `GET /api/printer`: `silent_for_s`, `silent_at_least` |
 | A print started at the printer's screen | `GET /api/printer`: `current.from_penguinslicer` false |
 | How a print that is no longer followed ended | `GET /api/printer`: `last_print.ended` `stopped_following` or `given_up` |
-| A connector too old | `GET /api/printer`: `connector.outdated` |
+| A printer connector out of date | `GET /api/printer`: `connector.outdated` |
 | When the sliced file expires after a print | The final report's `sliced_file_kept` |
 | The share of a plate sent, while it is on its way | `GET /api/printer`: `current.sent_percent`; the sender's own print card also from its report's `bytes_sent` and `bytes_total` |
 | Every user's card for the print going on, and every user's Cancel sending and Stop following | `GET /api/printer`: `current.delivery`, for every user of the group |
@@ -1934,6 +1934,10 @@ wizard's mark, and neither is limited (each answer is a file held in memory). Bo
   packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
   is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
   `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`.
+  The `1.1.0` in it is a placeholder that never changes and is never shown: what tells one
+  packing of the code from another is its code id and build time, inside the wheel
+  ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)),
+  which the front server's `start` line names.
 
 ## The front server's error reports
 

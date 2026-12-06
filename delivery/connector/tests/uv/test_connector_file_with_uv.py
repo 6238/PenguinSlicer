@@ -204,12 +204,20 @@ def test_the_file_fetched_and_run_prints_the_first_mark(setup):
     assert f'/connector/{WHEEL_NAME}' in setup.served.asked
 
 
-def test_started_again_with_the_code_changed_it_prints_the_new_mark(setup):
-    assert started(*setup.start('run'))['mark'] == 'first'
-    setup.deploy(mark='second')
+def test_started_again_with_the_code_changed_it_runs_the_new_code_under_the_same_name(setup):
+    """The wheel's placeholder version never changes, so its file name and metadata are the
+    same across deploys; only the code, and so the code id, differs. `uv` still installs
+    the new wheel at the next start."""
+    first = setup.deploy(mark='first')
+    said = started(*setup.start('run'))
+    assert (said['mark'], said['code_of']) == ('first', first.code_of)
+    second = setup.deploy(mark='second')
+    assert second.wheel_name == first.wheel_name == WHEEL_NAME
+    assert second.code_of != first.code_of
     done, said = setup.start('run')
     said = started(done, said)
-    assert said['mark'] == 'second' and said['fetched'] is True
+    assert (said['mark'], said['code_of']) == ('second', second.code_of)
+    assert said['fetched'] is True
     assert FALLBACK not in done.stderr
 
 

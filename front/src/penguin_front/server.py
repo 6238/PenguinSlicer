@@ -228,9 +228,14 @@ class RelayStartFailed(Exception):
 
 def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     """The start line, and everything that runs beside the web server, started."""
+    served = ctx["connector_files"]
+    # With a relay, the code id and build time of the printer connector's code it serves, so
+    # that a connector's `connector_started` line can be held against them.
+    connector = {} if served is None else {"connector_code_of": served.code_of,
+                                           "connector_build_time": served.build_time}
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
-              dev_identity=settings.dev_identity)
+              dev_identity=settings.dev_identity, **connector)
     if settings.dev_identity and not is_loopback(args.host):
         # Not refused: a person may mean it (a container whose ports only their own computer
         # reaches), so it is said, in the log and to whoever typed the command.

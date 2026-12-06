@@ -26,7 +26,7 @@
       "stale_age_s": null
     },
     "last_print": null,
-    "connector": {"version": "1.1.0", "outdated": false},
+    "connector": {"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false},
     "nozzle": null,
     "filament_sources": null,
     "for_plate": null

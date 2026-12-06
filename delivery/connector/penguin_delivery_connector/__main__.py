@@ -33,7 +33,7 @@ import tempfile
 import time
 from urllib.parse import urlparse
 
-from penguin_delivery_connector import CODE_OF, VERSION
+from penguin_delivery_connector import CODE_OF, code_words
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import connection_check, pairing, paths, printer_report
@@ -85,7 +85,7 @@ def _check_telemetry(backend, identity, home, *, clock, wall):
     once at the end (`flush`). `identity` holds the connector id and the access code, which
     every text is cleaned of."""
     return telemetry_module.Telemetry(
-        _WithoutToken(RelayClient(backend)), identity, version=VERSION, clock=clock,
+        _WithoutToken(RelayClient(backend)), identity, clock=clock,
         wall=wall, homes=(home, os.path.expanduser('~')))
 
 
@@ -520,7 +520,7 @@ def _make_telemetry(config, relay, args, *, clock, wall, boot, download_dir):
     the homes it removes from every text, its downloads folder the other folder."""
     home = os.path.dirname(os.path.abspath(config.path or args.config))
     return telemetry_module.Telemetry(
-        relay, config, version=VERSION, clock=clock, wall=wall, boot=boot,
+        relay, config, clock=clock, wall=wall, boot=boot,
         homes=(home, os.path.expanduser('~')),
         folders=(os.path.abspath(download_dir), tempfile.gettempdir()))
 
@@ -632,11 +632,12 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
                    sync_taking_seconds=args.sync_taking_seconds,
                    start_poll_seconds=args.start_poll_seconds,
                    retry_seconds=args.retry_seconds)
-    log(f"The printer connector, version {VERSION}, is running for PenguinSlicer at "
+    code = code_words()
+    log(f"The printer connector ({code}) is running for PenguinSlicer at "
         f"{config.backend_url}, for {_printer_named(config)}.")
     began = clock()
     telling.note('connector_started',
-                 f"the printer connector, version {VERSION} ({CODE_OF}), started for "
+                 f"the printer connector ({code}) started for "
                  f"PenguinSlicer at {config.backend_url}; printer at {config.printer_ip}; "
                  f"files in {os.path.dirname(args.config)}",
                  paired=bool(config.token),
@@ -704,7 +705,7 @@ def cmd_status(args, *, out=None, clock=time.monotonic, sleep=time.sleep, wall=t
             "to write a new one.")
         return 1
 
-    say(f"The printer connector, version {VERSION}")
+    say(f"The printer connector ({code_words()})")
     say(f"PenguinSlicer's address: {config.backend_url or '(none)'}")
     say(f"printer IP: {config.printer_ip}")
     say(f"serial: {config.printer_serial}")

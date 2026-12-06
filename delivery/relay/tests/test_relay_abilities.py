@@ -1,8 +1,10 @@
 """Abilities, the relay's side (contracts/connector-relay.md, "Abilities"): the relay lists its own
 abilities in the header `X-PenguinSlicer-Abilities` on every answer of every connector route,
 reads the connector's from the same header on every request, and calls a connector out of date
-when the relay lists an ability the connector did not. The version in the `User-Agent` is kept on
-lines and in the printer object, and decides nothing: no version is refused."""
+when the relay lists an ability the connector did not. The code id and build time in the
+`User-Agent` are kept on lines and in the printer object (test_relay_code_id.py), and decide
+nothing: no connector is refused for them, nor for the version number a connector of before
+code ids names there."""
 
 import json
 
@@ -10,13 +12,15 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings, abilities, printer_reading
 
-from service_fakes import ALEX, CODE, CONNECTOR, IDLE, Bench
+from service_fakes import AGENT, ALEX, BUILD_TIME, CODE, CODE_OF, CONNECTOR, IDLE, Bench
 
 HEADER = 'X-PenguinSlicer-Abilities'
 ALL = ','.join(sorted(abilities.RELAYS))
+#: A connector of before code ids.
+OLD_AGENT = 'penguinslicer-connector/1.1.0'
 
 
-def heard_from(bench, header, *, agent='penguinslicer-connector/1.1.0', route='sync'):
+def heard_from(bench, header, *, agent=AGENT['User-Agent'], route='sync'):
     """A request of the paired connector naming `header` as its abilities (None: no header)."""
     headers = {'Authorization': f'Bearer {bench.token}'}
     if agent is not None:
@@ -30,7 +34,7 @@ def heard_from(bench, header, *, agent='penguinslicer-connector/1.1.0', route='s
 
 def telemetry_body():
     """A telemetry request of one telemetry report, as the connector sends it."""
-    return {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
+    return {'connector': CONNECTOR, 'boot': 'b71c0e2a',
             'platform': {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
                          'runtime': 'CPython 3.12.7'},
             'reports': [{'n': 1, 'at': '2026-11-28T18:02:09.880Z', 'event': 'computer_slept',
@@ -175,27 +179,28 @@ def test_a_name_the_relay_does_not_know_is_ignored_and_a_long_header_is_cut():
 
 def test_the_printer_object_says_outdated_when_the_connector_lacks_an_ability_the_relay_lists():
     bench = Bench().paired()
-    heard_from(bench, None, agent='penguinslicer-connector/9.0.0')
-    assert connector_object(bench) == {'version': '9.0.0', 'outdated': True}
-    heard_from(bench, 'fault_codes', agent='penguinslicer-connector/9.0.0')
-    assert connector_object(bench) == {'version': '9.0.0', 'outdated': True}
+    heard_from(bench, None)
+    assert connector_object(bench) == {'code_of': CODE_OF, 'build_time': BUILD_TIME,
+                                       'outdated': True}
+    heard_from(bench, 'fault_codes')
+    assert connector_object(bench)['outdated'] is True
 
 
 def test_the_printer_object_says_not_outdated_when_it_lists_them_all():
     bench = Bench().paired()
-    heard_from(bench, ALL, agent='penguinslicer-connector/0.0.1')
-    assert connector_object(bench) == {'version': '0.0.1', 'outdated': False}
-    # A connector that names no version but lists every ability is not out of date.
+    heard_from(bench, ALL, agent=OLD_AGENT)
+    assert connector_object(bench) == {'code_of': None, 'build_time': None, 'outdated': False}
+    # A connector that names no code but lists every ability is not out of date.
     heard_from(bench, ALL + ',teleport', agent=None)
-    assert connector_object(bench) == {'version': 'unknown', 'outdated': False}
+    assert connector_object(bench) == {'code_of': None, 'build_time': None, 'outdated': False}
 
 
-def test_no_version_is_refused():
+def test_a_connector_of_before_code_ids_is_refused_nothing():
     with pytest.raises(TypeError):
         RelaySettings(oldest_connector_version='1.1.0')   # the setting is gone
     assert not hasattr(RelaySettings(), 'current_connector_version')
     bench = Bench()
-    old = {'User-Agent': 'penguinslicer-connector/0.0.1'}
+    old = {'User-Agent': OLD_AGENT}
     assert bench.client.post('/printer/connector/pair', json={'code': CODE,
                                                               'connector': CONNECTOR},
                              headers=old).status_code == 404
@@ -218,7 +223,7 @@ def test_no_version_is_refused():
                              headers=auth).status_code == 200
     assert not [line for line in bench.log.events('connector_request')
                 if line.get('code') == 'outdated']
-    assert bench.log.events('connector_request')[-1]['connector_version'] == '0.0.1'
+    assert 'code_of' not in bench.log.events('connector_request')[-1]
 
 
 def test_after_a_restart_of_the_relay_a_connector_is_not_called_outdated_before_it_is_heard():
@@ -229,7 +234,8 @@ def test_after_a_restart_of_the_relay_a_connector_is_not_called_outdated_before_
     assert connector_object(after) is None
     assert after.relay.connector_can(CONNECTOR, 'printer_messages') is False
     heard_from(after, ALL)
-    assert connector_object(after) == {'version': '1.1.0', 'outdated': False}
+    assert connector_object(after) == {'code_of': CODE_OF, 'build_time': BUILD_TIME,
+                                       'outdated': False}
 
 
 # -- the sync answer says whether to send printer messages ------------------------------------

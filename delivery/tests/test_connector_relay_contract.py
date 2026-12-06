@@ -173,7 +173,7 @@ def test_the_telemetry_request_has_the_examples_shape(tmp_path):
     config = ConnectorConfig(backend_url='https://relay.test', connector_id=expected['connector'],
                              path=str(tmp_path / 'config.toml'))
     clock = connector_fakes.FakeClock()
-    telemetry = tm.Telemetry(client, config, version='1.1.0', clock=clock,
+    telemetry = tm.Telemetry(client, config, clock=clock,
                              wall=bench.clock.now, rand=lambda: 0.0)
     for report in expected['reports']:
         telemetry.note(report['event'], **report['fields'])
@@ -186,7 +186,8 @@ def test_the_telemetry_request_has_the_examples_shape(tmp_path):
     # The relay takes the example as it stands: a connector with no token, its reports
     # accepted through the last `n`.
     answer = bench.client.post('/printer/connector/telemetry', json=expected,
-                               headers={'User-Agent': 'penguinslicer-connector/1.1.0'})
+                               headers={'User-Agent': 'penguinslicer-connector/fd9f31483dc2 '
+                                                      '(built 2026-12-05T22:03:11Z)'})
     assert answer.status_code == 200
     assert answer.get_json() == {'accepted_through': expected['reports'][-1]['n']}
 
@@ -210,7 +211,7 @@ def test_the_connection_checks_report_has_the_examples_shape_and_is_taken_withou
     client = RelayClient('https://relay.test', session=session)
     config = ConnectorConfig(backend_url='https://relay.test', connector_id='d3f8a61c09b27e450',
                              path=str(tmp_path / 'config.toml'))
-    telemetry = tm.Telemetry(client, config, version='1.1.0',
+    telemetry = tm.Telemetry(client, config,
                              clock=connector_fakes.FakeClock(), wall=bench.clock.now,
                              rand=lambda: 0.0)
     telemetry.note(shown['event'], **shown['fields'])
