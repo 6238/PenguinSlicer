@@ -74,7 +74,8 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
 - **The check's `mark` step needs the defences against requests from other sites**, which
   are lane `front-signin`'s: on this branch alone it fails (`401` instead of `403`), and its
   test asks the application which answer to expect, so it passes before and after the merge.
-  It assumes the mark is checked before the sign-in for an unsigned request.
+  It assumes the mark is checked before the sign-in for an unsigned request. (Made exact at
+  the joining, below: sign-in's ruling 14 checks the mark first.)
 - **The slice service's start line** has no version yet; the check matches its version only
   when the line names one, and asks for it only with `--slice`.
 - **The previous release's records** are written by hand to the first release's form (no
@@ -131,3 +132,92 @@ make -C front image-check-local
 python3 contracts/scripts/check_user_words.py && python3 contracts/scripts/check_to_be_built.py \
   && python3 contracts/scripts/check_no_old_name.py
 ```
+
+## Joining
+
+Sat 2026-12-05, about 18:00 to 18:20 PT: `origin/phase-3/hosting`, holding the lanes `wizard`
+(PR 126), `front-signin` (PR 127) and `slice` (PR 128), merged into this branch.
+
+**What conflicted, and how each was resolved** (both lanes' behaviour kept in each):
+
+- `front/Makefile`: the `.PHONY` line; both lanes' targets listed.
+- `front/src/penguin_front/__main__.py`: the docstring and the subcommands; `onshape-calibration`
+  beside `log` and `check-deploy`.
+- `front/src/penguin_front/app.py`: the imports and the blueprints; `signing_in` and
+  `from_wizard` beside `hosting`, the state bucket from `hosting.state_bucket`.
+- `front/src/penguin_front/settings.py`: the dataclass fields (the R2 settings, `hosted`,
+  `behind_railway_edge`, beside the cookie's previous key and Onshape's settings) and the
+  helpers (`_buckets` beside `_not_on_railway` and `_url`).
+- `front/tests/test_identity.py`: `NO_SIGN_IN`'s offered set is sign-in's four and `/health`.
+- `front/tests/test_rules.py`: `BUILT` and `BUILT_PHASE_3` hold sign-in's rows and `/health`.
+- `front/README-details.md`: the opening paragraph (both lanes' phase 3 lists), "Secrets and
+  settings" (sign-in's settings, then which form each bucket takes; the stale phase 2 sentence
+  about the folders dropped) and "By phase" (both lanes' "built").
+
+**The coordinator's items:**
+
+1. **Onshape's addresses**: the defaults are now `https://cad.onshape.com/oauth/authorize`
+   and `/oauth/token` (`onshape.AUTHORIZE_URL`, `TOKEN_URL`), where PenguinCAM's integration
+   is seen working, with the credentials in HTTP Basic as PenguinCAM sends them (the exchange
+   was already so). The documented `https://oauth.onshape.com/oauth/...` are
+   `onshape.DOCUMENTED_AUTHORIZE_URL` and `DOCUMENTED_TOKEN_URL`, what the two settings switch
+   to. The stand-in's marks say SEEN at `cad.onshape.com`, BELIEVED at the documented host;
+   `tests/test_onshape.py` holds both; both documents changed ("Signing in" in the details, a
+   paragraph "Which of Onshape's addresses" in the guide). `front-signin`'s record, a dated
+   record, still says the documented host is the default (its rulings 4 and item 3 of what
+   Onshape must confirm); this section supersedes them.
+2. **The post-deploy check's `mark` step is exact**: its test runs the local front server with
+   an `https` `PENGUIN_BASE_URL` (the defences are hosted only, sign-in's ruling 1) and asserts
+   every step `ok`, in order. The `file` step now looks for the address's host and port in
+   `connector.py` (hosted, the address checked is `PENGUIN_BASE_URL`, so nothing loosened
+   there). **`front-signin`'s start-command test** now asserts `front/Dockerfile` is among the
+   start files read, and a new test runs the Dockerfile's own `CMD` with the image's paths
+   taken to a test folder and a stand-in `python`: no `PENGUIN_DEV_IDENTITY` reaches it, the
+   version is read from the build's file, the arguments are `serve --host :: --port 8080`, and
+   the shell replaced itself (`exec`: the same process id).
+3. **The slice lane's `.dockerignore` and `: keep-alive`**: the ignore file keeps every folder
+   the front image copies (`front/`, `delivery/`, `wizard/`); it excludes `.git`, so the image's
+   printer connector serves **build time not known** (`connector_build_time` `null`). Ruled to
+   leave it so: the connector's code id identifies the code, and the front server's version
+   its release; Railway gives the commit's SHA, not the connector's last change, so a build
+   argument could give only the build's moment, which would make an unchanged connector look
+   new at each deploy. Written in the details' image paragraph. The keep-alive comment line
+   needed nothing of this lane (the front server already passed comment lines over).
+4. **The suites**, run after the merge and the fixes:
+   - `make -C front test`: 2,776 passed in 23.3 s on one worker; coverage 100%; the three
+     contract scripts pass.
+   - `make -C slice test`: 2,203 passed in 25.9 s.
+   - `make -C wizard test`: the Node suite 1,541 passed in 8.1 s; the tools 360 passed in
+     18.1 s.
+   - `make -C together test`: 12 passed in 25.2 s (`PLAYWRIGHT_BROWSERS_PATH=~/.cache/ms-playwright`).
+
+**What the joining found, each fixed at its cause:**
+
+- **`front/tests/test_rules.py`, the version and marking of every request**, failed in about
+  one random order in three after the merge: it signed in once and walked the offered
+  requests in set order, and sign-in's new `POST /api/signout`, met before the page files,
+  removed the cookie, so `/assets/<file>` answered `401` with `no-store`. It now signs in
+  before each request.
+- **The wizard's Sign out was cut short and signed the user straight back in**, found by the
+  new joined test (about one run in three): a request of the page's in flight as the cookie
+  went (the printer's status) was answered `front.not_signed_in`, the page set off on the
+  trip, which aborted the navigation to `/signed-out`, and with a user signed in to Onshape
+  the trip signed them in again. Fixed in the wizard: `createSignOut` tells the sign-in trip
+  it is leaving before its request (`signIn.signingOut()`), so no trip starts meanwhile, and
+  undoes it on a refusal; two Node tests (`tests/signing-out.test.js`) hold it, and the
+  wizard's details and guide say so. Ten runs of the joined test in a row passed after.
+- **The joined test of signing in** (`together/tests/test_browser_onshape_sign_in.py`, with
+  `together/joined/onshape.py`, a stand-in for Onshape on the standard library's HTTP
+  server): items 2, 3 and the sign-in of 1 of the wizard's record's "What the joined test
+  should walk". What it shows that no fast test can is written at the test: Chromium follows
+  the real redirects across two origins and keeps the trip's cookie by its real rules. Not
+  joined: item 4 (the mark and the origin, hosted only, so off over plain HTTP; the front
+  server's fast tests hold them), item 5 (a user removed from a company, which needs the
+  stand-in to change its companies between two sign-ins: left, with no fault seen) and item 6
+  (the measurement command against loopback).
+
+**Files outside this lane's folders changed by the joining:** `wizard/src/signing-in.js`,
+`wizard/src/signing-out.js`, `wizard/src/main.js`, `wizard/tests/signing-out.test.js`,
+`wizard/README-details.md`, `wizard/README.md`; `together/joined/onshape.py`,
+`together/tests/test_browser_onshape_sign_in.py`, `together/README.md`; the root `CLAUDE.md`
+(the `front/`, `wizard/` and `together/` rows) and the plan's "Where things stand".

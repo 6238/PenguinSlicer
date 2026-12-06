@@ -669,7 +669,9 @@ Outside Onshape the page has a quiet **Sign out** link at its foot, under Back a
 on every step; inside Onshape's panel there is none. It ends the sign-in and shows a
 plain page with the header's first line, one sentence, "You are signed out of
 PenguinSlicer.", and one button, **Sign in with Onshape**. From that page nothing leaves
-for Onshape by itself, since the trip would sign the user straight back in. The stored
+for Onshape by itself, since the trip would sign the user straight back in; nor does the
+page start one while it is leaving, even if another of its requests is told meanwhile that
+nobody is signed in. The stored
 work is left where it is: it is shown again only to the same user, it is dropped after
 12 hours without use like any stored plate, and it is cleared when a different user
 signs in

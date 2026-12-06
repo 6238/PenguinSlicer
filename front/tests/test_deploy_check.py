@@ -12,7 +12,7 @@ import pytest
 
 import relay_fake
 from front_fakes import START
-from front_helpers import VERSION, environ
+from front_helpers import VERSION, environ, nobody_listens
 from penguin_front import deploy_check
 from penguin_front.buckets import FolderBucket
 
@@ -50,10 +50,14 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
         servers.append(server)
         listening.set()
 
+    # Its public address https, as hosted, so that the defences against requests from other
+    # sites are on (signing in's rule: hosted only); over plain HTTP on loopback all the same.
+    port = int(nobody_listens().rsplit(":", 1)[1])
     thread = threading.Thread(target=lambda: result.append(server_module.serve(
-        parse_args(["serve", "--port", "0"]),
+        parse_args(["serve", "--port", str(port)]),
         environ=environ(tmp_path, PENGUIN_FRONT_THREADS="3", PENGUIN_VERSION=VERSION,
-                        PENGUIN_SLICE_URL=standin.url),
+                        PENGUIN_SLICE_URL=standin.url,
+                        PENGUIN_BASE_URL=f"https://127.0.0.1:{port}"),
         stdout=io.StringIO(), stderr=io.StringIO(), clock=clock, on_listening=ready,
         relay_package=relay_fake)))
     thread.start()
@@ -75,23 +79,15 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
             ["--url", url, "--expect", COMMIT, "--since", SINCE, "--slice",
              "--folder", str(tmp_path / "log"), "--wait-s", "600", "--round-s", "60"],
             clock=clock, wait=a_minute_passes)
-        # Whether this front server refuses a changing request without the wizard's mark
-        # (the defences against requests from other sites are another item of phase 3).
-        refused = app.test_client().post("/api/parts?units=mm", data=b"x",
-                                         headers={"Origin": deploy_check.ELSEWHERE})
-        marked = refused.status_code == 403
     finally:
         server_module.stop_server(servers[0])
         thread.join(10)
     assert result == [0]
-    steps = {line.split(":")[0]: line for line in report[:-1]}
-    for step in ("ok    health", "ok    page", "ok    signed-out", "ok    log"):
-        assert step in steps, report
-    assert [line for line in report if line.startswith("ok    file")] and not [
-        line for line in report if line.startswith("FAIL  file")]
-    assert ("ok    mark" in steps) is marked and ("FAIL  mark" in steps) is not marked
-    assert status == (0 if marked else 1)
-    assert report[-1].startswith("The hosted service at http://127.0.0.1:")
+    assert status == 0, report
+    assert [line.split(":")[0] for line in report[:-1]] == [
+        "ok    health", "ok    page", "ok    file", "ok    file", "ok    mark",
+        "ok    signed-out", "ok    log"]
+    assert report[-1] == f"The hosted service at {url} is healthy."
 
 
 # Each failure, against answers the test chooses.

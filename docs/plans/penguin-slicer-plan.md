@@ -436,7 +436,12 @@ As of Fri 2026-12-04:
   card with the share sent and a failed print's Details, Stop following, the last-print note,
   coming back to the Send step) and joined with the real front server, relay and connector
   against the simulated printer, unproven at the H2S; not built is the paired printer's name
-  on the Layout step's line of figures, which still names the printer profile. Its state is in [its guide](../../wizard/README.md).
+  on the Layout step's line of figures, which still names the printer profile. Of phase 3,
+  built against fake front servers and joined with the real front server and a stand-in for
+  Onshape (Sat 2026-12-05): signing in with Onshape by the page's own trip, a page that comes
+  back from a failed trip, Sign out (which makes no trip while it leaves, a fault the joining
+  found), choosing a group for a user in several, the wizard's mark on every changing request,
+  and the measurement of progress through the hosts as a command. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
   the relay only, all but the last step: the relay's records, keys, start and stop, the
@@ -445,12 +450,21 @@ As of Fri 2026-12-04:
   telemetry in the log; and then printer delivery's real relay joined, which the front
   server's command runs, with the stop answering held syncs before it closes
   ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
-  is not built. Its state is in [its guide](../../front/README.md).
-- **The joined suite** is, from Fri 2026-12-04, a smoke run of eleven tests that wait on no
+  is not built. Of phase 3, built and joined on one machine (Sat 2026-12-05), not yet hosted:
+  signing in with Onshape against a stand-in for Onshape only (its addresses those seen
+  working in PenguinCAM), signing out, the second cookie key, the defences against requests
+  from other sites, the Safari page and the development identity's refusal on Railway; the R2
+  form of the buckets against a fake of R2, its run against a real bucket not yet made; the
+  health route, the client's address behind Railway's edge, finishing work in flight at a
+  stop, the image (never built: no docker where it was written), the command that reads the
+  log bucket, the check after each deploy and the hosted measurements as commands. Its state
+  is in [its guide](../../front/README.md).
+- **The joined suite** is, from Sat 2026-12-05, a smoke run of twelve tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
-  wizard in Chromium over them (the walk to a download, signing in again across a restart);
+  wizard in Chromium over them (the walk to a download, signing in again across a restart,
+  and signing in with a stand-in for Onshape, signing out and a refused trip);
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
   pairing to a finished print, a restart of the front server during a print, and

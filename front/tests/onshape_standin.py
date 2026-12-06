@@ -121,8 +121,10 @@ class OnshapeStandIn:
 
         @app.get("/oauth/authorize")
         def authorize():
-            # SEEN (PenguinCAM): `response_type=code`, `client_id`, `redirect_uri`, `scope`
-            # and `state`; Onshape sends the browser back to `redirect_uri` with `code` and
+            # The stand-in plays `https://cad.onshape.com/oauth/authorize`, the front server's
+            # default. SEEN there (PenguinCAM): `response_type=code`, `client_id`,
+            # `redirect_uri`, `scope` and `state`; the same at the documented host,
+            # `oauth.onshape.com`, which the setting switches to: BELIEVED, never seen; Onshape sends the browser back to `redirect_uri` with `code` and
             # `state`. A refusal comes back as `error=access_denied` with `state`: BELIEVED
             # (OAuth 2's rule; Onshape's guide only names a denied grant).
             standin.approvals.append(dict(request.args))
@@ -147,9 +149,11 @@ class OnshapeStandIn:
                 status, body = standin.next_exchange
                 standin.next_exchange = None
                 return jsonify(body), status
-            # SEEN (PenguinCAM): the client authenticates with HTTP Basic, and the form holds
+            # SEEN (PenguinCAM, at `https://cad.onshape.com/oauth/token`, the front server's
+            # default): the client authenticates with HTTP Basic, and the form holds
             # `grant_type`, `code` and `redirect_uri`; the OAuth guide asks that the
-            # `redirect_uri` given to the approval page be given again here.
+            # `redirect_uri` given to the approval page be given again here. HTTP Basic at
+            # the documented host, `oauth.onshape.com`: BELIEVED, never seen.
             if not standin._basic_ok(request.headers.get("Authorization", "")):
                 return jsonify(error="invalid_client"), 401
             if form.get("grant_type") == "refresh_token":

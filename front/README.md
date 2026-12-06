@@ -195,6 +195,13 @@ like this.
 The first time, Onshape shows the user its approval page. After that a user who is
 signed in to Onshape passes through the trip without being asked anything.
 
+**Which of Onshape's addresses.** Onshape's own guide gives one address for its approval page
+and its exchange of the returned code for tokens, and PenguinCAM has used another, Onshape's
+main address, in production against real Onshape. The front server uses the one seen
+working, with the app's credentials sent the way PenguinCAM sends them, and a setting
+switches it to the documented one should the first stop answering. Neither has yet met
+PenguinSlicer's own Onshape app.
+
 **What starts a trip.** A request for one of the wizard's pages with no signed-in user
 starts one at once; inside Onshape's panel the first trip in a browser starts from a
 button instead

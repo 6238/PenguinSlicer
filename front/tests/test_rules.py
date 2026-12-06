@@ -321,8 +321,10 @@ def test_a_page_file_keeps_its_own_cache_control_and_still_carries_the_version(c
 
 def test_every_request_the_application_offers_carries_the_version_and_its_marking(app):
     client = app.test_client()
-    client.get("/signin")  # the page files are answered as such only to a signed-in user
     for method, rule in offered(app):
+        # The page files are answered as such only to a signed-in user, signed in again
+        # before each request: `POST /api/signout`, met in any order, removes the cookie.
+        client.get("/signin")
         path = re.sub(r"<[^>]+>", "x", rule).replace("/assets/x",
                                                     "/assets/panel.3f9a1c2b7e04.js")
         answer = client.open(path, method=method, data=b"{}")

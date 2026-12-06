@@ -116,10 +116,13 @@ class Check:
                      f"{code}, expected 401 front.not_signed_in")
         answer = self.ask("file", "GET", "/connector.py")
         if answer is not None:
-            named = self.url in answer.text
+            # The host (and port) checked: a hosted front server writes its public address,
+            # PENGUIN_BASE_URL, which is the address checked.
+            host = "//" + self.url.split("://", 1)[1]
+            named = host in answer.text
             self.say("file", answer.status_code == 200 and named and self._versioned(answer),
                      f"GET /connector.py answered {answer.status_code}"
-                     + ("" if named else f", not naming {self.url}"))
+                     + ("" if named else f", not naming {host[2:]}"))
 
     def mark(self):
         answer = self.ask("mark", "POST", "/api/parts?units=mm", content=b"x",

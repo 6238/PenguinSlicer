@@ -462,8 +462,11 @@ the checked `return` and the trip's start in whole seconds, under the cookie key
 trip's cookie `penguinslicer_trip` (`TRIP_COOKIE`), `Path=/signin`, `Max-Age` of
 `SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise (`identity.cookie_attributes`,
 the one place they are decided). It answers `302` to Onshape's approval page,
-`https://oauth.onshape.com/oauth/authorize` (`onshape.AUTHORIZE_URL`, replaced by the setting
-`PENGUIN_ONSHAPE_AUTHORIZE_URL`) with `response_type=code`, `client_id`, `redirect_uri`
+`https://cad.onshape.com/oauth/authorize` (`onshape.AUTHORIZE_URL`, the host SEEN working in
+PenguinCAM's integration; the setting `PENGUIN_ONSHAPE_AUTHORIZE_URL` switches it to the host
+Onshape's OAuth guide documents, `https://oauth.onshape.com/oauth/authorize`
+(`onshape.DOCUMENTED_AUTHORIZE_URL`), never seen working with this client) with
+`response_type=code`, `client_id`, `redirect_uri`
 (`PENGUIN_BASE_URL` followed by `/signin/callback`, the address registered with the Onshape
 app), `scope=OAuth2ReadPII OAuth2Read` (`onshape.SCOPES`: who the user is with their
 companies and classrooms, and their documents; nothing to write) and `state`, and writes
@@ -472,9 +475,11 @@ compares the value in constant time; a cookie it cannot read (none, another brow
 removed by an earlier callback) or a trip of 600 s or more is `front.sign_in_failed`. Then, in
 order: Onshape's `error=access_denied` is `front.sign_in_refused` and any other `error`, or no
 `code`, `front.sign_in_failed`; the code is exchanged at
-`https://oauth.onshape.com/oauth/token` (`onshape.TOKEN_URL`, `PENGUIN_ONSHAPE_TOKEN_URL`) by a
-`POST` of `grant_type=authorization_code`, `code` and `redirect_uri`, the client
-authenticating with HTTP Basic as PenguinCAM's working code does, which writes
+`https://cad.onshape.com/oauth/token` (`onshape.TOKEN_URL`; `PENGUIN_ONSHAPE_TOKEN_URL`
+switches it to the documented `https://oauth.onshape.com/oauth/token`,
+`onshape.DOCUMENTED_TOKEN_URL`) by a `POST` of `grant_type=authorization_code`, `code` and
+`redirect_uri`, the client authenticating with HTTP Basic, the pairing of host and credentials
+SEEN working in PenguinCAM's integration (Basic at the documented host is BELIEVED only), which writes
 `onshape_token` (`status`, `ms`; the exchange is not a call of the allowance); then the two
 calls, `GET /users/sessioninfo` and `GET /companies?activeOnly=true&includeAll=false` under
 `https://cad.onshape.com/api/v13` (`onshape.API_URL`, `PENGUIN_ONSHAPE_API_URL`), with the
@@ -3527,8 +3532,20 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
   the checkout's own layout (`/app/front`, `/app/delivery/relay`, `/app/delivery/connector`,
   `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
   (`PENGUIN_WIZARD_DIST`, `PENGUIN_CONNECTOR_DIR`) hold unchanged; nothing of `contracts/` is
-  read at run time, so none is held; the image holds no git history, so the connector's
-  build time is not known;
+  read at run time, so none is held. The build's context is the repository's root under the
+  root `.dockerignore` (lane slice's; it excludes `.git`, `.worktrees`, every `.venv` and the
+  slice service's tests, tools and trials, and keeps `front/`, `delivery/`, `wizard/` and
+  `contracts/` whole), which leaves this image everything it copies. **The printer
+  connector's build time in the hosted image is "not known"** (`connector_build_time`
+  `null` on the `start` line, and the connector's own `BUILD_TIME` `None`): printer
+  delivery's `pack_connector` reads it from git, and the image holds no history. Ruled
+  (Sat 2026-12-05): left so. The connector's code id (a hash of the code served) already
+  says which code runs, and the front server's version (its build moment and commit) says
+  which release served it; Railway gives a build its commit's SHA but not the time of the
+  connector's last change, so a build argument could give only the build's moment, which is
+  not the connector's build time and would make a connector whose code did not change look
+  new at every deploy. To record it, printer delivery's packing would take the commit's
+  time from a build argument filled from a fetch of the history at build time: not built;
 - the version: `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
   docs.railway.com/variables/reference, "Git variables"; build arguments must be declared,
   docs.railway.com/builds/dockerfiles), written at build as `<build moment in UTC>-<its first
@@ -3579,8 +3596,11 @@ names one; read again every `--round-s` 10 s for at most `--wait-s` 150 s). It r
 bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or `--folder`. One line a
 step, `ok` or `FAIL` with what was seen, then a sentence; status 0 healthy, 1 not, 2 an
 argument or setting refused. The `mark` step holds the defences against requests from other
-sites, which are signing in's item of phase 3; the check is right only once they are built.
-Tested in `tests/test_deploy_check.py`: whole against a local front server on the folder
+sites ([Requests from other sites](#requests-from-other-sites)), which are on only when the
+front server is hosted (`PENGUIN_BASE_URL` `https`), as it is wherever this check is run, and
+which come before the sign-in check, so an unsigned request without the mark is `403`.
+Tested in `tests/test_deploy_check.py`: whole, every step `ok`, against a local front server
+whose `PENGUIN_BASE_URL` is `https` (its defences on), on the folder
 form with the stand-in slice service and the stand-in relay, the log read on the front
 server's minute, and each failure against answers a test chooses.
 
@@ -3714,7 +3734,7 @@ and the folders it gave them, never by importing their code. As built:
   in, `X-PenguinSlicer-Group`, `X-PenguinSlicer-Page`, `X-PenguinSlicer-Wizard` on each
   changing request, and the progress stream read as server-sent events on a thread of its
   own.
-- **The tests** (`together/tests/`) are a smoke run of eleven, each for what only real
+- **The tests** (`together/tests/`) are a smoke run of twelve, each for what only real
   processes show, listed in [its README](../together/README.md#what-the-run-holds); every
   other behaviour is held by a fast suite. Over HTTP: the walk from upload to download on
   real parts; a slice service killed mid-slice, one stopped as a deploy stops it, and a slice
