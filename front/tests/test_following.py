@@ -16,12 +16,12 @@ from front_fakes import BACKSTOP_S, START, Announcer, FakeClock
 from front_helpers import Lines, environ, shut
 from penguin_front import following, sliced
 from penguin_front.app import create_app
-from penguin_front.buckets import BucketUnavailable, FolderBucket, NotFound
+from penguin_front.buckets import BucketUnavailable, ConditionFailed, FolderBucket, NotFound
 from penguin_front.following import Follower, held_back, reports_of
 from penguin_front.keeping import Keeping
 from penguin_front.records import read_record, write_record
 from penguin_front.settings import Settings
-from penguin_front.slice_client import SliceUnreachable, json_object
+from penguin_front.slice_client import SliceClient, SliceUnreachable, json_object
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples"
 SUMMARY = json.loads((EXAMPLES / "sliced-file.json").read_text())
@@ -478,6 +478,112 @@ def test_a_sliced_file_gone_from_the_slice_service_ends_the_following(standin, f
     assert record_of(bucket, "j1") == {"format": 1, "slice": "j1", "group": GROUP,
                                        "state": "lost", "lost_at": sliced.utc(START),
                                        "slice_ended_at": sliced.utc(START)}
+
+
+class StoredMeanwhile(Watched):
+    """The folder form, in which another front server (a deploy's old one or new one) writes
+    the slice job's `stored` record at the `when`-th read of that record by this one: 1, just
+    after this following's check found none; 2, just after its read before writing `lost`."""
+
+    def __init__(self, root, clock, standin, when, job="j1"):
+        super().__init__(root, clock, standin)
+        self.when, self.reads = when, 0
+        self._name = sliced.record_name(USER, job)
+
+    def get(self, name):
+        try:
+            return super().get(name)
+        finally:
+            if name == self._name:
+                self.reads += 1
+                if self.reads == self.when:
+                    write_record(self, self._name, sliced.KIND, stored_by_the_other())
+
+    def stored(self):
+        return [n for n, _seen in self.writes if n == self._name]
+
+
+def stored_by_the_other(job="j1"):
+    return {"slice": job, "group": GROUP, "state": "stored", "file": SUMMARY["file"],
+            "size_bytes": len(FILE), "summary": SUMMARY, "slice_ended_at": sliced.utc(START),
+            "stored_at": sliced.utc(START), "report": done(job, 2),
+            "sha256": hashlib.sha256(FILE).hexdigest()}
+
+
+@pytest.mark.parametrize("when", [1, 2], ids=["after_the_check", "after_the_read_for_lost"])
+def test_a_stored_record_is_never_replaced_by_lost(tmp_path, clock, log, standin, when):
+    """Spec review M3: the other front server stores the sliced file, writes its record and
+    tells the slice service, which then answers this one `slice.file_gone`. Whether its record
+    came before this following's read for `lost` or between that read and the write, `lost`
+    is never written over it, and the pages get the stored `done` report."""
+    bucket = StoredMeanwhile(tmp_path / "state", clock, standin, when)
+    bucket.put(sliced.file_name(USER, "j1"), FILE)
+    slice_client = SliceClient(standin.url)
+    follower = Follower(clock=clock, slice_client=slice_client, bucket=bucket, log=log)
+    try:
+        page = start(standin, follower)
+        watch(follower, "j1", page)
+        standin.jobs["j1"].file = None           # deleted on the other front server's word
+        standin.report("j1", done("j1", 2))
+        page.wait(lambda p: p.closed, "the following ending")
+    finally:
+        follower.stop()
+        follower.join()                          # ended already: its page was closed
+        slice_client.close()
+    assert record_of(bucket, "j1")["state"] == "stored"
+    assert page.reports[-1]["state"] == "done"
+    assert page.reports[-1]["sliced_file"]["size_bytes"] == len(FILE)
+    assert log.events("sliced_file_already_stored")[-1]["state"] == "stored"
+    assert len(bucket.stored()) == 1               # the other's, and no `lost` over it
+
+
+def test_a_lost_record_replaces_a_submitted_one_and_keeps_its_group(standin, follower, bucket):
+    write_record(bucket, sliced.record_name(USER, "j1"), sliced.KIND,
+                 {"slice": "j1", "group": GROUP, "state": "submitted",
+                  "submitted_at": sliced.utc(START)})
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.jobs["j1"].file = None
+    standin.report("j1", done("j1", 2))
+    page.wait(lambda p: p.closed, "the following ending")
+    assert record_of(bucket, "j1")["state"] == "lost"
+
+
+def test_a_record_of_a_newer_format_is_not_written_over_by_lost(standin, follower, bucket,
+                                                                log):
+    newer = json.dumps({"format": 99, "slice": "j1", "state": "stored"}).encode()
+    bucket.put(sliced.record_name(USER, "j1"), newer)
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.jobs["j1"].file = None
+    standin.report("j1", done("j1", 2))
+    page.wait(lambda p: p.closed, "the following ending")
+    assert bucket.get(sliced.record_name(USER, "j1"))[0] == newer
+    assert log.events("sliced_file_lost")[-1]["recorded"] is False
+
+
+def test_a_record_changing_under_every_lost_write_is_tried_again_after_a_wait(
+        standin, follower, bucket, clock, log):
+    page = start(standin, follower)
+    watch(follower, "j1", page)
+    standin.jobs["j1"].file = None
+    real_put, refusals = bucket.put, []
+
+    def changing(name, data, **condition):
+        if name == sliced.record_name(USER, "j1") and len(refusals) < following.LOST_WRITE_TRIES:
+            refusals.append(condition)
+            raise ConditionFailed("changed, by the test")
+        return real_put(name, data, **condition)
+
+    bucket.put = changing
+    standin.report("j1", done("j1", 2))
+    clock.next_wait()
+    assert log.events("sliced_file_retry")[-1]["why"].startswith(
+        f"it changed {following.LOST_WRITE_TRIES} times")
+    assert refusals == [{"if_absent": True}] * following.LOST_WRITE_TRIES
+    clock.advance(1)
+    page.wait(lambda p: p.closed, "the following ending")
+    assert record_of(bucket, "j1")["state"] == "lost"
 
 
 def test_a_lost_files_record_that_fails_is_written_again(standin, follower, bucket, clock,
