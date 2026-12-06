@@ -23,13 +23,28 @@ On the Parts step the panel says "Click a part in Onshape." Each click on a whol
 Onshape's graphics area or list adds that part to the plate, with quantity 1; a second click
 on the same part raises its quantity. The part arrives in the units of its document, inches
 or millimetres, so the user never says which. A row saying "Arriving from Onshape…" appears
-the moment the click is heard, and becomes the part when its file has come.
+the moment the click is heard, and becomes the part when its file has come; while its
+request is being tried again, the row says "Taking longer than usual; still trying…".
+
+A click that says exactly what an earlier click on a part of the plate said (the same
+document, place, element, configuration, part, instance and state of the workspace) costs
+nothing: the part's quantity rises and its row flashes at once, and nothing is asked of the
+server or of Onshape. Any difference, a change to the part included, makes it a new click,
+whose part is fetched again. The page keeps that memory with the plate in the browser.
+
+The panel asks Onshape for a click only once the user's sign-in is known to work: when the
+panel opens, the server renews the sign-in if its hour is ending, and when that fails the
+panel shows Connect at once, centred where the step would be with its sentence above it, as
+on the Connect page.
 
 A click that cannot become a part says why in a sentence of this integration's, which are the
 only sentences of PenguinSlicer that name Onshape: a surface or several bodies is not a solid
 part; a part from Onshape's standard content cannot be added; a part too detailed to print
 here; Onshape not answering or not letting PenguinSlicer read the document; and so on, each
-with what to do.
+with what to do. Since every try costs calls against Onshape's yearly allowance, a click is
+tried at most three times when Onshape does not answer; then its row goes and the panel says
+that Onshape did not answer about the part, naming it when its name is known, and to click it
+again later.
 
 ## How it is built, and why
 
@@ -84,32 +99,35 @@ in, and a fault of a script.
 No test reaches Onshape, whose calls are counted against a yearly allowance. Tests use the
 fake Onshape: its interface stands in the front server's suite, and its page is here, a
 plain page that embeds the wizard's page in a frame as Onshape's panel does, answers its
-messages in the shapes Onshape is believed to use, and has a button for each click a test
-can play: a part in a Part Studio, a part in an Assembly, a pending answer, an answer with no
-part in it, a message from another origin, and the part named in each of the other ways the
-server's table tries. It refuses, and lists, any message that lacks the three ids Onshape asks
-for. Every behaviour of Onshape it plays is marked as seen (in PenguinCAM's panel in use) or
-believed, with where the belief comes from, so that the first real use shows which beliefs
-to correct.
+messages in the shapes Onshape uses, and has a button for each click a test can play: a part in
+a Part Studio, a part in an Assembly, the same part after a change, a pending answer, an
+answer with no part in it, a message from another origin, and the part named in each of the
+other ways the server's table tries. It answers a stop as Onshape does, with two messages, and
+always gives the panel a user and a company. It refuses, and lists, any message that lacks the
+three ids Onshape asks for. Every behaviour of Onshape it plays is marked as seen (in
+PenguinCAM's panel in use, or in the owner's first use of this panel in real Onshape on Sun
+2026-12-06) or believed, with where the belief comes from.
 
 ## What is believed, and what follows if it is wrong
 
-Built without a probe of real Onshape, on the owner's direction. Each is recorded at its first
-use, so the log shows which way it went.
+The owner's first use in real Onshape, on Sun 2026-12-06, showed a click's shape in a Part
+Studio and in an Assembly (the part, the instance path in an Assembly, the workspace's state),
+the two answers to a stop, and the user and company in the panel's address. What is still
+believed, each recorded at its use so that the log shows which way it went:
 
 | Believed | If wrong |
 |---|---|
-| Onshape answers a request for a whole solid body as it answers one for a face, naming the part | The server's table is corrected from the recorded message |
-| An Assembly's click carries the path to the instance | The same |
-| Onshape names the user and company in the panel's address | The person is followed only at the next sign-in; the group is the one a tab would open in |
 | The user Onshape names is the user the sign-in reads | The loop guard stops naming the user, and the page works as the person signed in |
 | A small window can be opened from Onshape's panel, and Chrome gives the embedded page its cookie and storage | The blocked-window sentences; Connect each time, which the server's line for the load shows |
+| The workspace's state in a click changes whenever the part changes | A changed part keeps its old shape on a repeat click; removing it and clicking it again mends that |
 
 ## Limits
 
 | Limit | Figure |
 |---|---|
 | One attempt of a click, from sending until the answer begins | 90 seconds |
+| Tries of a click when Onshape does not answer | 3 |
+| Clicks remembered for one part | The 20 newest |
 | Lines held unsent | 200 |
 | A batch of lines | 50 lines and 64 kB, at most every 2 seconds |
 | A message kept in a line | Its first 16,384 characters |

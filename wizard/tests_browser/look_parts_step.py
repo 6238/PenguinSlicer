@@ -229,7 +229,7 @@ def wizard_pictures(browser, server, width, words):
     shoot(page, f"{width}-slow-wizard.png")
     page.unroute("**/api/parts*")
     server.script("POST", "/api/parts", (201, record_of(files[FILES[3]], words["dims"][FILES[3]])))
-    run(page, "wizard.api.board.retryNow();")
+    run(page, "wizard.api.board.tryNow();")
     settled(page, 4)
 
     qty = page.locator("#parts-list .part-qty").nth(0)

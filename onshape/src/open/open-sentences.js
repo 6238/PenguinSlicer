@@ -14,6 +14,14 @@ export const WINDOW_BLOCKED = {
   message: 'Your browser blocked the sign-in window.',
   remedy: 'Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.',
 };
+// A pick whose three tries are spent, Onshape not answering: the part's name when the front
+// server's report gave one.
+export const NOT_ANSWERED = (name) => ({
+  message: name
+    ? `Onshape did not answer about ${name}, so it was not added.`
+    : 'Onshape did not answer about the part you clicked, so it was not added.',
+  remedy: 'Click the part again later.',
+});
 // The Connect button, inside Onshape's panel, and the button of a failed trip, outside it.
 export const CONNECT = 'Connect';
 export const SIGN_IN_WITH_ONSHAPE = 'Sign in with Onshape';

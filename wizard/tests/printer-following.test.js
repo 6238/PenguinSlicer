@@ -193,8 +193,8 @@ test('a rate-limited poll stopped by its caller ends at once', async () => {
 
 test('a rate-limited poll is an answer of the front server: a request waiting to retry is sent again at once, as for any answer', async () => {
   const { clock, server, api } = setUp();
-  // the attempts at 0, 1, 3, 7 and 15 s fail; the next would be at 31 s
-  server.script('GET', '/api/me', ...Array.from({ length: 5 }, () => steps.drop()));
+  // the attempts at 0, 1, 2.4, 4.4, 7.2, 11.2 and 16.9 s fail; the next would be at 24.9 s
+  server.script('GET', '/api/me', ...Array.from({ length: 7 }, () => steps.drop()));
   api.get('/api/me');
   await clock.advance(RETRY_QUIET_S * 1000);
   assert.equal(api.board.state().kind, 'slow');

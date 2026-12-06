@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ELEMENTS, PICKS, createFakeOnshape, panelAddress } from '../fake/fake-onshape.js';
+import { COMPANY, ELEMENTS, PICKS, USER, createFakeOnshape, panelAddress } from '../fake/fake-onshape.js';
 
 const EXAMPLES = new URL('../../contracts/examples/onshape-front/', import.meta.url);
 const example = (name) => JSON.parse(readFileSync(new URL(name, EXAMPLES), 'utf8'));
@@ -52,16 +52,46 @@ test('nothing is answered before applicationInit, nor without an open request; a
   assert.equal(stopped.answer('part'), null);
 });
 
+test('a click is the shape seen on Sun 2026-12-06: BODY, the selectionId and the workspace\'s microversion', () => {
+  assert.deepEqual(armed().answer('part').selections, [{ selectionType: 'BODY', selectionId: 'JHD', workspaceMicroversionId: '5f0c2a9e1b7d4c3a8e6f00a1' }]);
+  const assembly = armed().answer('assembly-part').selections[0];
+  assert.deepEqual(Object.keys(assembly), ['selectionType', 'selectionId', 'workspaceMicroversionId', 'occurrencePath']);
+  const changed = armed().answer('part-changed').selections[0];
+  assert.equal(changed.selectionId, 'JHD');
+  assert.notEqual(changed.workspaceMicroversionId, assembly.workspaceMicroversionId, 'a changed part names another microversion');
+});
+
+test('a stop of the open request is answered by the two messages seen: STOPPED, then STOPPED_REQUEST', () => {
+  const fake = armed();
+  const { answers } = fake.receive({ messageName: 'stopRequest', messageId: 'penguinslicer-1', ...IDS });
+  assert.deepEqual(answers, [
+    { messageName: 'REQUESTED_SELECTION', messageId: 'penguinslicer-1', ...IDS, selections: [], status: { statusCode: 'STOPPED' } },
+    { messageName: 'STOPPED_REQUEST', messageId: 'penguinslicer-1', ...IDS, stoppedRequestId: 'penguinslicer-1', status: { statusCode: 'SUCCESS' } },
+  ]);
+  assert.equal(fake.openRequest(), null);
+  assert.deepEqual(fake.receive({ messageName: 'stopRequest', messageId: 'penguinslicer-9', ...IDS }), {}, 'a stop of no open request is not answered');
+});
+
 test('every believed name of the part id and of an occurrence path has its pick, and one has none', () => {
   const fake = () => armed();
+  assert.equal(fake().answer('part-id-partId').selections[0].partId, 'JHD');
   assert.equal(fake().answer('part-id-bodyId').selections[0].bodyId, 'JHD');
-  assert.equal(fake().answer('part-id-selectionId').selections[0].selectionId, 'JHD');
   assert.equal(fake().answer('part-id-entityId').selections[0].entityId, 'JHD');
+  assert.equal(fake().answer('part-id-bodyId').selections[0].selectionId, undefined);
   assert.deepEqual(fake().answer('path-occurrence.path').selections[0].occurrence, { path: ['MSubAssembly1Instance00', 'MGussetInstance0000002'] });
   assert.deepEqual(fake().answer('path-path').selections[0].path, ['MSubAssembly1Instance00', 'MGussetInstance0000002']);
   const none = fake().answer('no-part-id').selections[0];
   for (const name of ['partId', 'bodyId', 'selectionId', 'entityId']) assert.equal(none[name], undefined, name);
-  assert.deepEqual(Object.keys(PICKS).sort(), ['assembly-part', 'no-part-id', 'part', 'part-id-bodyId', 'part-id-entityId', 'part-id-selectionId', 'path-occurrence.path', 'path-path']);
+  assert.deepEqual(Object.keys(PICKS).sort(), ['assembly-part', 'no-part-id', 'part', 'part-changed', 'part-id-bodyId', 'part-id-entityId', 'part-id-partId', 'path-occurrence.path', 'path-path']);
+});
+
+test('the panel\'s address carries the user and the company, the examples\' unless named (SEEN Sun 2026-12-06)', () => {
+  const q = Object.fromEntries(new URL(panelAddress('http://127.0.0.1:5000/?in=onshape', { origin: 'http://127.0.0.1:6000' })).searchParams);
+  assert.equal(q.companyId, COMPANY);
+  assert.equal(q.userId, USER);
+  const without = Object.fromEntries(new URL(panelAddress('http://127.0.0.1:5000/?in=onshape', { origin: 'http://127.0.0.1:6000', company: null, user: null })).searchParams);
+  assert.equal(without.companyId, undefined);
+  assert.equal(without.userId, undefined);
 });
 
 test('the panel\'s address carries Onshape\'s parameters, server the fake\'s own origin, and keeps the page\'s own query', () => {

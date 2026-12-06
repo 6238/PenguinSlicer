@@ -2,5 +2,5 @@
 // (contracts/onshape-front-server.md, "The browser half and the wizard"). The text is in
 // open/open-sentences.js, the folder the Connect page's script may import from.
 export {
-  ARRIVING, CLICK_A_PART, CONNECT, NO_ANSWER, NO_DOCUMENT, SIGN_IN_WITH_ONSHAPE, WINDOW_BLOCKED,
+  ARRIVING, CLICK_A_PART, CONNECT, NO_ANSWER, NO_DOCUMENT, NOT_ANSWERED, SIGN_IN_WITH_ONSHAPE, WINDOW_BLOCKED,
 } from './open/open-sentences.js';

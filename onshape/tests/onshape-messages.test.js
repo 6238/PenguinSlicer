@@ -84,6 +84,26 @@ test('leaving the Parts step sends stopRequest for the open request; a pick hear
   assert.equal(win.sent[2].message.messageId, 'penguinslicer-2', 'coming back asks again');
 });
 
+// SEEN Sun 2026-12-06: a stop is answered by two messages, a REQUESTED_SELECTION with status
+// STOPPED and no selections, then a STOPPED_REQUEST with status SUCCESS and stoppedRequestId.
+test('the two answers to a stop are no pick and ask nothing again, on the Parts step or off it', async () => {
+  const { panel, win, lines } = make();
+  const told = [];
+  panel.subscribe((e) => told.push(e));
+  panel.enterParts();
+  panel.leaveParts();
+  panel.enterParts();                                         // back on the step before the answers come
+  const stopped = { messageName: 'REQUESTED_SELECTION', messageId: 'penguinslicer-1', ...IDS, selections: [], status: { statusCode: 'STOPPED' } };
+  const done = { messageName: 'STOPPED_REQUEST', messageId: 'penguinslicer-1', stoppedRequestId: 'penguinslicer-1', ...IDS, status: { statusCode: 'SUCCESS' } };
+  win.hear(stopped);
+  win.hear(done);
+  await settle();
+  assert.deepEqual(told, []);
+  assert.deepEqual(win.names(), ['requestSelection', 'stopRequest', 'requestSelection'], 'the open request stays open');
+  assert.deepEqual(lines.of('pick_heard').map((l) => [l.status, l.picks]), [['STOPPED', 0]]);
+  assert.equal(lines.of('message_heard').length, 2);
+});
+
 test('without a usable context the Parts step asks Onshape for nothing', () => {
   const { panel, win } = make({ search: '?in=onshape' });
   panel.start();

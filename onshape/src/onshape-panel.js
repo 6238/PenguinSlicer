@@ -6,20 +6,31 @@
 // What Onshape's page says is read as little as possible: a pick is one entry of the
 // `selections` of a REQUESTED_SELECTION answer, kept whole and sent to the front server, whose
 // reader finds the part in it. The shapes this module relies on, each SEEN in PenguinCAM's CNC
-// panel in production (static/source_onshape.js) unless marked:
+// panel in production (static/source_onshape.js) unless marked; "SEEN Sun 2026-12-06" is the
+// owner's first use of PenguinSlicer's own panel in real Onshape:
 //   - applicationInit with the three ids, sent once at the start                         SEEN
 //   - requestSelection with a messageId, filterType simple, requiredSelectionCount 1   SEEN (for FACE)
-//   - entityTypeSpecifier ['BODY'] for a whole part                    BELIEVED (the print prototype,
-//     print/static/print_onshape.js; Onshape's documentation lists BODY)
-//   - stopRequest {messageId} when the Parts step is left            BELIEVED (the print prototype)
+//   - entityTypeSpecifier ['BODY'] for a whole part                       SEEN Sun 2026-12-06 (a click
+//     in a Part Studio and in an Assembly answered)
+//   - stopRequest {messageId} when the Parts step is left                SEEN Sun 2026-12-06 (answered)
+//   - a stop answered by two messages: REQUESTED_SELECTION with status.statusCode STOPPED and
+//     no selections, then STOPPED_REQUEST with status SUCCESS and stoppedRequestId: no pick,
+//     and nothing asked again                                              SEEN Sun 2026-12-06
 //   - the answer's messageName REQUESTED_SELECTION, its list `selections`, and
-//     status.statusCode PENDING while nothing is picked                                    SEEN
+//     status.statusCode PENDING with `selections` empty while nothing is picked
+//                                                                SEEN (the CNC panel; Sun 2026-12-06)
+//   - a click's entry {selectionType: 'BODY', selectionId: <the part's id>,
+//     workspaceMicroversionId}, and in an Assembly occurrencePath, the instance ids from the top
+//     level down to the part (an id may hold a slash)                       SEEN Sun 2026-12-06
 //   - SUCCESS and the answer's messageId                     BELIEVED (the prototype's made-up messages)
 //   - every message carrying documentId, workspaceId and elementId as they arrived, the
 //     unfilled text included (Onshape's page refuses an empty workspace id)                SEEN
+//   - workspaceMicroversionId changes whenever the part changes                BELIEVED (the design
+//     of Sun 2026-12-06, "What is believed still"): a repeat click relies on it
 // Every message heard and sent is a line, so that a calibration run can correct this from the log.
 import { isOnshapeOrigin } from './open/open-context.js';
 import { messageText } from './open/open-lines.js';
+import { NOT_ANSWERED } from './open/open-sentences.js';
 
 export const PICK_PATH = '/api/onshape/parts';
 // One attempt of a pick, from sending until the answer's headers arrive: longer than the front
@@ -29,10 +40,42 @@ export const PICK_ATTEMPT_TIMEOUT_S = 90;
 const MESSAGE_ID_CHARS = 64;
 const STATUS_CHARS = 40;
 const SELECTION_ANSWER = 'REQUESTED_SELECTION';
-const PENDING = 'PENDING';
+// The statuses of a selection answer that bring no pick and ask Onshape's page nothing again:
+// nothing picked yet, and the answer to a stop.
+const NO_PICK = new Set(['PENDING', 'STOPPED']);
 
 const cut = (value, max) => (typeof value === 'string' ? Array.from(value).slice(0, max).join('') : undefined);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// The place in Onshape the panel context names: the workspace, version or microversion and its id.
+function placeOf(request) {
+  if (request.workspace_or_version && request.workspace_or_version_id) return [request.workspace_or_version, request.workspace_or_version_id];
+  if (request.workspace_id) return ['w', request.workspace_id];
+  if (request.version_id) return ['v', request.version_id];
+  return [null, null];
+}
+
+// A click's memory, as text: what the click said of the part (the document, the workspace or
+// version, the element, the configuration, the pick's selectionId, its occurrencePath and its
+// workspaceMicroversionId). Two clicks that say the same have the same memory; any difference,
+// the microversion's included, is a new click. Null when the pick lacks a selectionId or a
+// microversion, so that such a click is always exported.
+export function clickOf(context, pick) {
+  if (!isObject(pick) || typeof pick.selectionId !== 'string' || typeof pick.workspaceMicroversionId !== 'string') return null;
+  const request = context.request ?? {};
+  const path = Array.isArray(pick.occurrencePath) ? pick.occurrencePath : null;
+  return JSON.stringify([
+    request.document_id ?? null, ...placeOf(request), request.element_id ?? null, request.configuration ?? null,
+    pick.selectionId, path, pick.workspaceMicroversionId,
+  ]);
+}
+
+// The refusal of a pick whose tries are spent, Onshape not answering: the Onshape integration's
+// sentences, naming the part when the front server's report did; its code and detail kept.
+function notAnswered(report) {
+  const name = isObject(report?.where) && typeof report.where.part === 'string' ? report.where.part : null;
+  return { code: report?.code, ...NOT_ANSWERED(name), retryable: true, detail: `three tries spent: ${report?.detail ?? ''}` };
+}
 
 // The wizard's own report for an answer it cannot use (wizard.bad_answer), in its sentences; the
 // wizard hands its own maker in, and this stands in where it does not.
@@ -51,7 +94,9 @@ function plainBadAnswer(detail) {
 //   lines     the page's lines: add(kind, fields)
 //   hash(bytes)  the SHA-256 of the bytes as 64 lowercase hexadecimal characters
 //   badAnswer(path, status, text)  the wizard's report for an answer it cannot use (optional)
-export function createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer = null }) {
+//   repeat(click)  the wizard's memory of clicks (optional): given a click's memory (clickOf), true
+//                  when it raised the part that click brought before, so that nothing is sent
+export function createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer = null, repeat = null }) {
   const listeners = new Set();
   const queue = [];               // picks heard and not yet sent: {number, pick, messageId, heardAt}
   const open = new Map();         // number: the pick, until it ends
@@ -121,16 +166,20 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
       const answer = await api.post(PICK_PATH, {
         json: body, expect: 'bytes', timeoutS: PICK_ATTEMPT_TIMEOUT_S,
         onAttempt: () => { if (!left) lines.add('pick_sent', { pick_number: entry.number }); },
+        // its row says it is waiting from the first failure: a pick's tries pass in seconds
+        slowAfterS: 0,
+        onSlow: () => { if (!left && open.has(entry.number)) tell({ type: 'waiting', pick: entry.number }); },
       });
       if (left || !open.has(entry.number)) return;
       if (answer.stopped || answer.dropped) { end(entry.number, { type: 'stopped' }, { outcome: 'stopped' }); return; }
       if (!answer.ok) {
-        end(entry.number, { type: 'refused', report: answer.report }, { outcome: 'refused', code: cut(answer.report?.code, MESSAGE_ID_CHARS) });
+        const refusal = answer.triesSpent ? notAnswered(answer.report) : answer.report;
+        end(entry.number, { type: 'refused', report: refusal }, { outcome: 'refused', code: cut(answer.report?.code, MESSAGE_ID_CHARS) });
         return;
       }
       const outcome = await read(answer);
       if (left || !open.has(entry.number)) return;
-      if (outcome.partSet) { end(entry.number, { type: 'part', partSet: outcome.partSet }, { outcome: 'part' }); return; }
+      if (outcome.partSet) { end(entry.number, { type: 'part', partSet: outcome.partSet, click: entry.click }, { outcome: 'part' }); return; }
       if (outcome.report) {
         end(entry.number, { type: 'refused', report: outcome.report }, { outcome: 'refused', code: outcome.report.code });
         return;
@@ -168,13 +217,21 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
       ...(typeof status === 'string' ? { status: cut(status, STATUS_CHARS) } : {}),
       picks: selections.length,
     });
-    // off the Parts step a stray answer is no pick; a pending one leaves the request open
-    if (!active || status === PENDING) return;
+    // off the Parts step a stray answer is no pick; a pending one leaves the request open, and the
+    // answer to a stop brings nothing (the request it answers is no longer the open one)
+    if (!active || NO_PICK.has(status)) return;
     openRequest = null;
     for (const pick of selections) {
       if (!isObject(pick)) continue;
       picks += 1;
-      const entry = { number: picks, pick, messageId: typeof data.messageId === 'string' ? cut(data.messageId, MESSAGE_ID_CHARS) : undefined, heardAt: clock.now() };
+      const click = clickOf(context, pick);
+      // a click that says what an earlier one said: the wizard raised its part, nothing is sent
+      if (click !== null && repeat && repeat(click)) {
+        lines.add('pick_repeat', { pick_number: picks });
+        tell({ type: 'repeat', pick: picks });
+        continue;
+      }
+      const entry = { number: picks, pick, click, messageId: typeof data.messageId === 'string' ? cut(data.messageId, MESSAGE_ID_CHARS) : undefined, heardAt: clock.now() };
       open.set(entry.number, entry);
       queue.push(entry);
       tell({ type: 'heard', pick: entry.number });

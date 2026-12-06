@@ -51,7 +51,9 @@ servers and the fake Onshape's page, as "As built, phase 4" under
 [Inside Onshape's panel](#inside-onshapes-panel-phase-4) says, with the panel's rows of
 [The current group](#the-current-group) and [The Parts step](#the-parts-step) and the third
 source of the build in [The project and its tools](#the-project-and-its-tools); the joined run
-with the real front server is unit JOIN's, and nothing of it has met real Onshape.
+with the real front server is unit JOIN's. It met real Onshape on Sun 2026-12-06; what that use
+changed is built against the fakes, as the end of [Phase 4, inside Onshape](#phase-4-inside-onshape)
+says, with [Retrying](#retrying) as built for the one policy.
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -201,7 +203,7 @@ figures the measurements and the style sheet hold the page to, not names in its 
 line's 11 px is the mockup's style sheet's). The names are the builder's (*proposed*) except those the plate configuration's
 contract fixes (`MAX_*`, `MARGIN_MM`, `SPACING_*`). As built, the figures of the panel, of
 retrying and of a part's picture (`PANEL_MIN_PX` to `PANEL_LINE_PASSING_S`, `ROW_SLOW_S` to
-`ATTEMPT_TIMEOUT_S`, `PICTURE_CSS_PX`, `PART_COLOURS`, `MAIN_THREAD_HOLD_MS`), of progress
+`ATTEMPT_TIMEOUT_S` with `ONSHAPE_TRIES`, `PICTURE_CSS_PX`, `PART_COLOURS`, `MAIN_THREAD_HOLD_MS`), of progress
 streams (`STREAM_REOPEN_FAIL_S`, `STREAM_SILENT_S`, `POLL_S`) and of submitting a plate
 (`MAX_PLATE_CONFIGURATION_BYTES`, `PART_MISSING_TRIES`, `SLICED_FILE_KEEP_S`,
 `RECONNECTED_LINE_S`), of reloading (`RELOAD_IDLE_S`) and of the printer (`PRINTER_POLL_S`,
@@ -221,8 +223,11 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `ROW_SLOW_S` | 4 | A part's row says "Taking longer than usual; still trying…" | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | `RETRY_QUIET_S` | 20 | Failed retries before the panel line shows | The guide |
 | `RETRY_TOTAL_S` | 300 | Retrying in all, before "could not be reached"; also the resubmitting while the slice service stops | The guide |
-| `RETRY_FIRST_WAIT_S`, `RETRY_MAX_WAIT_S` | 1, 30 | The waits between attempts, doubling from the first to the cap; a page whose `<meta name="penguinslicer-retry-first-wait-s">` holds seconds above zero, which the front server writes only when its `PENGUIN_RETRY_FIRST_WAIT_S` is given (a joined run that waits on no real time), doubles from that instead (`retry.js`, `retryFirstWaitOf` and `setRetryFirstWaitS`, set once by `main.js`) | The guide; [the contract](../contracts/wizard-front-server.md#the-wizards-built-files) |
-| `RETRY_SPREAD` | 0.1 | A random spread on each wait, up to a tenth either way, so that many pages do not retry in step after a restart | This file |
+| `RETRY_FIRST_WAIT_S`, `RETRY_RATIO`, `RETRY_MAX_WAIT_S` | 1, 1.414, 60 | The waits between attempts, each the one before it times the ratio, from the first to the ceiling (1, 1.4, 2, 2.8, 4, 5.7, 8, 11, 16, 23, 32, 45, then 60); a page whose `<meta name="penguinslicer-retry-first-wait-s">` holds seconds above zero, which the front server writes only when its `PENGUIN_RETRY_FIRST_WAIT_S` is given (a joined run that waits on no real time), grows from that instead (`retry.js`, `retryFirstWaitOf` and `setRetryFirstWaitS`, set once by `main.js`) | [The policy of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy), rules 1 and 2; [the contract](../contracts/wizard-front-server.md#the-wizards-built-files) |
+| `RETRY_SPREAD` | 0.1 | A random spread on each wait, up to a tenth either way, so that many pages do not retry in step after a restart | The policy, rule 1 |
+| `RETRY_WINDOW_ATTEMPTS`, `RETRY_WINDOW_S` | 12, 60 | The most attempts one failing request makes in any 60 seconds, whatever wakes it | The policy, rule 8 |
+| `RETRY_LONG_WAIT_S` | 15 | While the wait before the next attempt is longer than this, the amber line offers Try now and Stop | The policy, rule 9 |
+| `ONSHAPE_TRIES` | 3 | The tries of a request that spends a call to Onshape, for the four codes of Onshape or the sign-in not answering | The policy, rule 5 |
 | `ATTEMPT_TIMEOUT_S`, `UPLOAD_ATTEMPT_TIMEOUT_S` | 15, 60 | An attempt whose headers do not arrive in this time from sending, or whose body then brings no bytes for this time, counts as failed ("the time the builder sets" in the contract) | This file |
 | `STREAM_REOPEN_FAIL_S` | 20 | A progress stream failing to reopen this long counts as a failed request | The guide |
 | `STREAM_SILENT_S` | 45 | An open progress stream carrying nothing, not even a comment line, this long counts as failed | The guide; three times the front server's 15 seconds |
@@ -736,8 +741,8 @@ again once its `Retry-After` has passed, as the contract's table of codes says, 
 the page's own polling; it neither counts toward `RETRY_TOTAL_S` nor brings up the panel line.
 The same code to a send, cancel, stop-following, unpairing or pairing is shown, as below.
 As built (`isRateLimitedPoll` in `wizard/src/api.js`): the request leaves the retry board, the
-answer counts as the front server's answer (the panel line goes and every waiting request is sent
-again, as for any answer), and the same request is made again after the `Retry-After`, or after one
+answer counts as the front server's answer (a waiting request not yet woken is sent again, as for
+any answer), and the same request is made again after the `Retry-After`, or after one
 second (`RATE_LIMITED_FALLBACK_S`, *proposed*) when the header is missing or cannot be read; its
 caller's `signal` ends the wait at once. Tested in `tests/printer-following.test.js`.
 For those shown, a refusal whose answer has a `Retry-After` carries its seconds to the caller
@@ -751,15 +756,50 @@ reports about itself are never retried, and a progress stream is reopened, not r
 | Time since the request first failed | What the user sees |
 |---|---|
 | Up to `RETRY_QUIET_S` (20 s) | Nothing, except on the thing that is waiting: a part's row says "Taking longer than usual; still trying…" after `ROW_SLOW_S` (4 s) |
-| 20 to 300 s | The panel line, in amber: "The server is being slow. Your browser is retrying in 28 s.", the figure counting down each second to the next attempt, with a link, **Retry now** |
-| After `RETRY_TOTAL_S` (300 s) | The panel line, in red: "The server could not be reached.", with one button, **Try again**, which makes an attempt at once and starts the 300 seconds afresh |
+| 20 to 300 s | The panel line, in amber: "The server is being slow. Your browser is retrying in 28 s.", the figure counting down each second to the next attempt; while that attempt's whole wait is longer than `RETRY_LONG_WAIT_S` (15 s), two links after it, **Try now** and **Stop**, the mockup's `linkish` with a middle dot between them |
+| After `RETRY_TOTAL_S` (300 s), or after Stop | The panel line, in red: "The server could not be reached.", with one button, **Try again**, which makes an attempt at once and starts the 300 seconds afresh |
 
-- **Waits** between attempts: 1, 2, 4, 8, 16, then 30 seconds, capped at `RETRY_MAX_WAIT_S`,
-  each with a random spread of up to `RETRY_SPREAD`. So attempts fall at about 1, 3, 7, 15,
-  31, 61, 91 … 271 seconds after the first failure; the message appears at 20 seconds,
-  counting down to the attempt at 31. A wait that would pass the 300 seconds is shortened
-  to end at them, so the last attempt is at 300 seconds and the line always counts down to
-  an attempt that will be made; no attempt is made after 300.
+The rules are [the one policy of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy);
+its rule numbers are cited below.
+
+- **Waits** between attempts (rules 1 and 2): each is the one before it times
+  `RETRY_RATIO` (1.414), from `RETRY_FIRST_WAIT_S` (1 s), up to `RETRY_MAX_WAIT_S` (60 s),
+  each with a random spread of up to `RETRY_SPREAD`: 1, 1.4, 2, 2.8, 4, 5.7, 8, 11.3, 16,
+  22.6, 32, 45.2, then 60 seconds. So attempts fall at about 1, 2.4, 4.4, 7.2, 11.2, 16.9,
+  24.9, 36.2, 52.2, 74.8, 107, 152, 212 and 272 seconds after the first failure; the message
+  appears at 20 seconds, counting down to the attempt at 24.9, and the links first show
+  from 36.2 seconds, the wait after it being 16 seconds. A wait that would pass the 300
+  seconds is shortened to end at them, so the last attempt is at 300 seconds and the line
+  always counts down to an attempt that will be made; no attempt is made after 300.
+- **One wake in a request's life** (rule 7): when some request of the page's is answered
+  (`board.answered()`), each request waiting between attempts that no answer has woken yet
+  is sent at once, and is marked woken for the rest of its life (`life.woken`, kept across
+  its entries on the board, so Try again does not renew it). A request whose attempt is being
+  made is not woken and keeps its wake; a request past its 300 seconds or stopped by Stop is
+  never woken. The panel line goes at that answer only when nothing is left on the board but
+  what it woke and attempts being made; it comes back at the next failure.
+- **No sequence fast for long** (rule 8): before every attempt, a request that has made
+  `RETRY_WINDOW_ATTEMPTS` (12) attempts in the last `RETRY_WINDOW_S` (60 s) waits until the
+  oldest of them leaves that minute (`windowOpensAt`), whatever woke it: its waits, another's
+  answer, Try now or Try again. The waits alone make at most 10 attempts in the first minute
+  and the one wake an eleventh, so the window binds only on a user pressing Try now or Try
+  again faster than the waits.
+- **Three tries for a request that spends a call to Onshape** (rule 5): an attempt whose own
+  headers make it `spendsOnshapeCall` (`POST /api/onshape/parts`, and `GET /api/me` carrying
+  `X-PenguinSlicer-Onshape-Company`) and that is answered `onshape.unreachable`,
+  `onshape.asked_too_often`, `front.onshape_unreachable` or `front.sign_in_renewing`
+  (`ONSHAPE_NOT_ANSWERING`) counts one try; at the third (`ONSHAPE_TRIES`) the request
+  resolves to `{ok: false, status, report, triesSpent: true}` with the last answer's report,
+  and leaves the board. An attempt with no answer, or answered with another quiet code, is
+  not counted: it spends no call. Its caller writes the sentence (a pick: the Onshape
+  integration's, [its details](../onshape/README-details.md#the-exchange-with-onshapes-page-and-the-picks);
+  the opening's `/api/me`: the report shown as a notification, as any failure of the
+  opening).
+- **Try now and Stop** (rule 9): Try now (`board.tryNow()`) makes the next attempt of every
+  waiting request at once and does not restart the 300 seconds. Stop (`board.stopWaiting()`)
+  parks every waiting request as at 300 seconds, marked stopped by the user so the red line
+  shows at once whatever its age; a request whose attempt is being made parks when that
+  attempt fails. Try again then sends each at once, its count afresh.
 - **A `Retry-After`** is whole seconds or an HTTP date, reckoned on the page's clock from the
   moment the answer arrived; one the page cannot read is ignored. When it holds the next
   attempt past the 300 seconds, no attempt is left to count down to: the request waits for
@@ -782,21 +822,16 @@ reports about itself are never retried, and a progress stream is reopened, not r
   A part of 7.5 MB (the most allowed) needs about 1 Mbit/s of upload speed
   (7.5 MB × 8 / 60 s); below that every attempt of the largest parts fails and is retried
   quietly ([Targets missed](../docs/orchestration/phase-2/records/wizard-2-skeleton-panel.md#targets-missed)).
-- **Retry now** makes the next attempt of every waiting request at once and does not restart
-  the 300 seconds; the countdown then runs to the following wait. It never wakes a request
-  that waits for Try again. **Try again** makes an
-  attempt at once of every request past its 300 seconds, each starting its count afresh at
-  its next failure; a request whose last attempt is still being made when Try again is
-  pressed is sent again the moment that attempt fails.
+- **Try now** never wakes a request that waits for Try again. **Try again** makes an
+  attempt at once of every request past its 300 seconds or stopped, each starting its count
+  afresh at its next failure; a request whose last attempt is still being made when Try
+  again is pressed is sent again the moment that attempt fails.
 - **The 300 seconds are counted for each request;** the panel line shows the countdown of
-  the request that failed earliest, and goes the moment any request of the page's is
-  answered. Since the server has then answered, every request still waiting makes its next
-  attempt at once (as Retry now, its count kept), and every request past its 300 seconds as
-  Try again; one that fails again brings the line back at that failure.
+  the request that failed earliest.
 - While an attempt of the request shown is being made, the line says "The server is being
-  slow. Your browser is retrying now." in place of a countdown at 0.
-- A request is never dropped: past 300 seconds it waits, pending, for Try again or for
-  another request's answer.
+  slow. Your browser is retrying now." in place of a countdown at 0, with no links.
+- A request is never dropped by the page by itself, but for rule 5: past 300 seconds, or
+  after Stop, it waits, pending, for Try again.
 - The message is the wizard's own, since no component answered to write one; "the server"
   is the front server. It is on the panel line, not a notification, because it concerns the
   whole panel and must stay as the user moves between steps.
@@ -813,10 +848,13 @@ its side: a part is uploaded again with the same bytes and units; a submission i
 with the same `submission_id`; a pairing or a send repeated after a lost answer is
 recovered as [Pairing a printer](#pairing-a-printer) and [After Send](#after-send) say.
 
-As built: the waits, the quiet-retry codes and the retry board that gives the panel line its
-state are `wizard/src/retry.js`; the board is `api.board` (`state()`, `subscribe`,
-`retryNow()`, `tryAgain()`), and `panel/panel-line.js` draws it. A caller's `onSlow` is told
-once, `ROW_SLOW_S` after its request first failed, for the part's row. `api.pending()` counts the requests not yet answered, for reloading for a new
+As built: the waits, the quiet-retry codes, `spendsOnshapeCall`, `windowOpensAt` and the
+retry board that gives the panel line its state are `wizard/src/retry.js`; the board is
+`api.board` (`state()`, its `slow` state carrying `long` for the links, `subscribe`,
+`tryNow()`, `stopWaiting()`, `tryAgain()`), and `panel/panel-line.js` draws it, its links
+marked `data-retry` `now` and `stop`. A caller's `onSlow` is told once, `slowAfterS`
+(`ROW_SLOW_S` unless the caller gives another; a pick gives 0) after its request first
+failed, for the part's row. `api.pending()` counts the requests not yet answered, for reloading for a new
 version, and `api.waiting()` those waiting between attempts.
 
 Tests (fake clock; the fake front server dropping, holding or refusing answers), in
@@ -831,16 +869,33 @@ again, and leaves the panel line (`board.stop`); tested in `tests/retry.test.js`
 
 - A request that fails once and succeeds on the attempt at 1 s shows nothing.
 - At 19.9 s of failures the panel line is empty; at 20 s the amber line shows, counting down
-  to the attempt at 31 s, the figure falling by one each second the clock moves.
-- The waits are 1, 2, 4, 8, 16, 30, 30 … seconds within the spread, the last one shortened
-  to end at 300 s; no attempt after 300 s.
-- From the attempt at 271 s the line counts down to the attempt at 300 s (20 s at 280 s, 1 s
-  at 299 s), and Retry now at 280 s or 299 s makes an attempt at once.
+  to the attempt at 24.9 s, the figure falling by one each second the clock moves.
+- The waits are 1, 1.4, 2 … 45, 60 seconds within the spread (each within 3 percent of the
+  policy's own list), the last one shortened to end at 300 s; no attempt after 300 s.
+- The links show only while the whole wait is longer than 15 s, and stay while its countdown
+  passes under 15.
+- From the attempt at 272 s the line counts down to the attempt at 300 s (20 s at 280 s, 1 s
+  at 299 s), and Try now at 280 s or 299 s makes an attempt at once.
 - At 300 s the red line and Try again; Try again attempts at once and restarts the count (a
-  further 20 s of failures shows the amber line again). Retry now attempts at once and does
+  further 20 s of failures shows the amber line again). Try now attempts at once and does
   not restart the count, and never wakes a request past its 300 s. Try again pressed while a
   request is still within its 300 s leaves that request's count alone. Try again pressed while
   the attempt at 300 s is still being made sends the request again when that attempt fails.
+- Stop shows the red line at once; nothing more is sent, by the waits or by another request's
+  answer, until Try again, which sends each request at once. A request whose attempt is being
+  made when Stop is pressed stops when that attempt fails.
+- Another request's answer wakes a waiting request once in its life, and not again after Try
+  again; a request past its 300 s is not woken, and its red line stays.
+- With other requests answered every second and Try now and Try again pressed every second
+  for 1,200 s, a failing request makes at most 12 attempts in any 60 s.
+- The record of the loop of Sun 2026-12-06
+  ([the retry audit](../docs/orchestration/phase-4/records/retry-audit.md)): a pick answered
+  `onshape.unreachable` while the page's lines are answered every 2 s makes at most three
+  attempts in 120 s and fails with that answer; with other requests answered every second,
+  at most three in 1,200 s.
+- Each of the four codes, three times to a pick, resolves to `triesSpent` after the third
+  attempt, with no fourth; an attempt with no answer does not count; `GET /api/me` naming a
+  company is tried three times, and without one goes on.
 - `Retry-After: 7` holds the next attempt for 7 s; a `Retry-After` given as an HTTP date
   holds it until that moment; one that cannot be read is ignored; `Retry-After: 400` gives
   no line before 20 s and the red line with Try again from 20 s.
@@ -852,7 +907,7 @@ again, and leaves the panel line (`board.stop`); tested in `tests/retry.test.js`
   `slice.busy`, a `delivery.*` refusal and an unknown code are shown at once.
 - A part's row says "Taking longer than usual; still trying…" at 4 s and not at 3.9 s; after
   300 s the row keeps its part and Try again retries it.
-- The line goes the moment any request is answered.
+- The line goes the moment any request is answered that wakes every waiting request.
 - The stored parts, layout and settings are unchanged after 300 s of failures, and the
   Layout step works throughout.
 - A repeated request (the answer lost, the request sent again) leaves the page in the state
@@ -923,8 +978,8 @@ reopening); within a stream a report not above the last is still ignored. Tests:
 Tests (the fake front server closing, silencing and refusing streams at chosen moments): a
 stream closed mid-slice is reopened and the page shows the latest report at once; a repeated
 `sequence` is ignored; the close is never shown; a stream that keeps closing after repeating the
-report the page holds is reopened after 1 s, 2 s, 4 s, 8 s and 16 s, then every
-`RETRY_MAX_WAIT_S` (30 s), each reopening coming at its wait and not before, and a new report
+report the page holds is reopened after the waits of retrying, 1 s, 1.4 s, 2 s … 45 s, then every
+`RETRY_MAX_WAIT_S` (60 s), each reopening coming at its wait and not before, and a new report
 starts the waits afresh; failing to reopen for 19.9 s shows nothing
 and 20 s shows the panel line; an open stream silent for 44.9 s shows nothing and 45 s counts
 as failed; comment lines every 15 s keep it alive indefinitely; a `version` event newer than
@@ -1107,7 +1162,9 @@ run with the real front server is unit JOIN's).
   `extraHeaders`. `/api/onshape/lines` acts for no group.
 - **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
   `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt as before.
-  `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again.
+  `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again. A
+  request that spends a call to Onshape is tried at most three times for those codes and
+  `front.onshape_unreachable` ([Retrying](#retrying), rule 5).
 - **The page's lines**: `createLines` of the Onshape integration over the page's api (`once`,
   `keepalive`), every `PANEL_LINES_S` or the tag `penguinslicer-panel-lines-s`; `opened`
   (`home` `wizard`), `script_fault` (`browser_half`, every uncaught error and unhandled
@@ -1116,9 +1173,43 @@ run with the real front server is unit JOIN's).
   own lines; sent at once when the page is hidden or left (`pagehide` also ends each pick in
   flight as `stopped`).
 
+**After the first use** (Sun 2026-12-06,
+[the design](../docs/specs/2026-12-06-phase-4-after-first-use-design.md); against the fake
+front servers and the fake Onshape's page):
+
+- **The sign-in checked at opening.** The opening's `GET /api/me`, sent with
+  `X-PenguinSlicer-In: onshape` as every request from the panel, is the one the front server
+  renews the user's tokens on when their hour has passed or is within 300 seconds of passing
+  ([the contract's `GET /api/me`](../contracts/wizard-front-server.md#get-apime)). `main.js`
+  calls `onshapePanel.enterParts()`, the first `requestSelection`, only once the opening has
+  resolved `opened`, which needs that request answered 200; a `401` `front.not_signed_in`
+  goes to `createPanelSignIn.refused`, which shows Connect in place of the step at once
+  (straight after the Connect page's trip, the loop guard asks who is signed in first, as
+  before). Only `applicationInit` reaches Onshape's page before then.
+- **Connect in place of a step** is `panel.showInPlace(node, {centred: true})`: the section
+  `#in-place.centred` a column centred both ways in `#wiz-body`, the message without its box,
+  its sentences above the button (`css/wizard.css`). The Connect page's `open.css` centres its
+  sentences and button under its header the same way.
+- **A repeat click that costs nothing.** `createOnshapePanel`'s `repeat` is
+  `parts.repeatClick`: a pick whose memory (`clickOf`, the Onshape integration's) is among a
+  part's `clicks` raises that part's quantity by one and flashes its row, nothing is sent, and
+  the browser half writes `pick_repeat`. A part's `clicks` (the newest `CLICKS_KEPT`, 20,
+  *proposed*) are kept with it in the stored plate; a stored part without them opens with
+  none. A part that arrives from a click keeps that click's memory, a merge adding it to the
+  listed part's.
+- **A row that is waiting** is told `{type: 'waiting'}` from the pick's first failure
+  (`slowAfterS: 0`), and `parts.pickWaiting` sets its `slow`, so it shows `ROW_SLOW`. A pick
+  whose tries are spent ends `refused` with the Onshape integration's `NOT_ANSWERED`
+  sentences, and its row goes.
+- The join of the picks to the Parts step is `joinPicks` (`src/panel-picks.js`), which
+  `main.js` and `tests/panel-parts-step.test.js` share.
+
 Tests: `tests/panel-headers.test.js`, `tests/panel-group.test.js`,
-`tests/panel-user-guard.test.js`, `tests/panel-sign-in.test.js` and the phase 4 tests at the
-end of `tests/retry.test.js` and `tests/user-words.test.js`; in Chromium
+`tests/panel-user-guard.test.js`, `tests/panel-sign-in.test.js`, `tests/panel-parts-step.test.js`
+and the phase 4 tests at the end of `tests/retry.test.js` and `tests/user-words.test.js`; in
+Chromium, beside what follows, the sign-in checked at opening with Connect's place at 320 and
+680 px, a repeat click with no request and a changed part exported, and a stop's two answers
+bringing no pick; in Chromium
 `tests_browser/test_onshape_panel.py`, the page in the fake Onshape's page
 (`onshape/fake/`) on another port, which shows what Node cannot: a real frame of another
 origin, messages both ways, a real small window telling a real opener, the Connect page's own
@@ -4785,7 +4876,7 @@ the other components, by phase or as known future work:
 |---|---|---|---|
 | Narrowest panel | 320 px, no sideways scroll, nothing cut off | The plan | Every screen at 320 px, looked at |
 | Tooltip delay; printer details close | 150 ms; 300 ms | The mockup | Fake clock |
-| Quiet retrying; retrying in all | 20 s; 300 s, waits doubling 1 to 30 s | The guide | Fake clock |
+| Quiet retrying; retrying in all | 20 s; 300 s, waits growing 1.414 times from 1 s to 60 s; at most 12 attempts of one request in any 60 s | The guide; the policy of Sun 2026-12-06 | Fake clock |
 | A progress stream counted as failed | 20 s failing to reopen, 45 s open and silent | The guide | Fake clock, fake front server |
 | The main thread held | Never over 250 ms, any step, any plate up to the limits, on the machine without a graphics card | Set; measured for reading a part and drawing its picture: at most 12 ms in Chromium on that machine, `hub-150k.stl` included; for a malformed file of the largest size, under 250 ms; while dragging at 150 instances (missed), 0.28 to 0.29 s for the real mix, 0.21 to 0.23 s for 150 spacers and 0.07 to 0.09 s for 150 of `hub-150k.stl` drawn coarse (`make -C wizard measure-layout`, three runs on Sat 2026-11-28 with coarse copies at rest from 250,000 triangles, the machine's load average 1.5 to 4.4; the hold is the two frames at rest a press draws back to back, before the drag moves; with coarse copies at rest from 500,000 it was 0.39 to 0.49 s); in six runs on Wed 2026-12-02 on a machine shared with other builders, load average 2.3 to 5.3: 0.27 to 0.46 s for the real mix, 0.22 to 0.27 s for the spacers, 0.22 to 0.26 s for 150 L's nested by hand, 0.09 to 0.10 s for `hub-150k.stl`; the layer preview on `blocks-12-supports` (`make -C wizard measure-preview`, five runs on Sat 2026-11-28), the longest hold by the heartbeat over loading, turning and dragging the bar was 205, 251 (loading), 340 (turning), 235 (loading) and 155 ms (loading), so missed in two runs of five | Measured by the page in tests and real use |
 | A part's row says it is slow | 4 s | The mockup | Fake clock |
@@ -5285,6 +5376,18 @@ document, the page's lines, and the build taking `onshape/src/`. The tab's page 
 tests pass as before. Its record:
 [the record of unit BROWSER](../docs/orchestration/phase-4/records/browser.md).
 
+After the first use in real Onshape
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md)),
+built Sun 2026-12-06 against the fake front servers and the fake Onshape's page: the one policy
+for retrying in the page ([Retrying](#retrying): the waits, the one wake, the window of 12
+attempts, three tries for a call to Onshape, Try now and Stop), the same waits for sending a
+plate again while the slice service stops and for opening a progress stream again; and, as
+"After the first use" under [Inside Onshape's panel](#inside-onshapes-panel-phase-4) says, the
+sign-in checked at opening, Connect centred in place of a step, a repeat click that costs
+nothing, and an arriving row that says it is waiting. The tab's page is unchanged but for the
+new waits and the two links. Its record:
+[the record of unit PAGE](../docs/orchestration/phase-4/records/after-first-use-page.md).
+
 ### Phase 5, the real printer
 
 Built against the fake front server answering the printer's example files of
@@ -5422,7 +5525,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced settings](#advanced-settings)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2) | The changes made in the view of every setting last for this page load | The changes are in the browser's storage and outlast a refresh; only the open and closed sections live in memory ([Advanced settings](#advanced-settings)) |
 | Fake 13 | The view of every setting shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced settings](#advanced-settings)) |
-| [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | After 20 seconds of failed retries, a notification that the part was not added, to be clicked or uploaded again | Quiet retries; from 20 seconds the panel line with its countdown and Retry now; up to 300 seconds, then "The server could not be reached." with Try again; nothing dropped, the part keeps its row ([Retrying](#retrying)) |
+| [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | After 20 seconds of failed retries, a notification that the part was not added, to be clicked or uploaded again | Quiet retries; from 20 seconds the panel line with its countdown, and Try now and Stop while the wait is longer than 15 seconds; up to 300 seconds, then "The server could not be reached." with Try again; nothing dropped, the part keeps its row ([Retrying](#retrying)) |
 | [decision 22](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | Quantities clamp at 150 | One part's quantity clamps at 150; parts that together pass 150 get a red message and Next is off; at most 25 different parts ([The limits on a plate](#the-limits-on-a-plate)) |
 | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value and kept in the browser's storage ([The Parts step](#the-parts-step)) |
 | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step); fake 11 | A plate is numbered ("Plate 1, 16 instances, on Shop H2S"; "Downloaded the sliced file of Plate 1") | No plate is numbered and no count of plates is kept; the plate is named by what it holds ("16 instances, on Shop H2S"); a Remove all parts button starts afresh ([The Parts step](#the-parts-step), [After Send](#after-send)) |

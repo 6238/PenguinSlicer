@@ -7,8 +7,8 @@ html, body { margin: 0; height: 100%; }
 body { background: #f6f8fa; }
 
 /* The panel line's lasting use (designed in the guide): amber while the browser retries, with
-   its link Retry now; red, the line's own colour, once the server could not be reached, with
-   its button Try again. */
+   its links Try now and Stop while the wait is longer than 15 s; red, the line's own colour, once
+   the server could not be reached or the user stopped the retries, with its button Try again. */
 /* The panel line is drawn over the top of the body, hanging from the header's lower edge, so the
    header keeps its height when the line comes and when it goes, whatever its number of lines,
    and nothing under it moves (the final review, round 3: the Layout step's view never moves on
@@ -367,3 +367,11 @@ body { background: #f6f8fa; }
 #wizard.in-place #last-print, #wizard.in-place #notices, #wizard.in-place section.step:not(#in-place),
 #wizard.in-place #wiz-nav, #wizard.in-place #advanced, #wizard.in-place #group-pop, #wizard.in-place #chg-pop { display: none !important; }
 #wizard #in-place .msg { margin-top: 0; }
+/* Connect in place of a step, inside Onshape's panel: as on the Connect page, the sentences above
+   the button, the whole centred in the step's area at every width from 320 px. */
+#wizard.in-place #in-place.centred {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  height: 100%; text-align: center;
+}
+#wizard #in-place.centred .msg { border: 0; background: none; padding: 0; margin: 0; max-width: 360px; font-size: 14px; }
+#wizard #in-place.centred .msg .acts { justify-content: center; margin-top: 12px; }

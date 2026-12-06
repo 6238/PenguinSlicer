@@ -247,18 +247,19 @@ def until_waiting(page):
 
 
 def retry_pictures(browser, server, width):
-    # amber: every attempt fails at once; attempts at 1, 3, 7 and 15 s, then 20 s
+    # amber: every attempt fails at once; attempts at 1, 2.4, 4.4 … 24.9 and 36.2 s, the wait
+    # after it 16 s, so the line offers Try now and Stop; then 37.2 s
     page = paused_page(browser, server, width)
     run(page, "wizard.store.set({configName: '6238 (Popcorn Penguins)'});")
     page.route("**/api/me", lambda route: route.abort())
     with page.expect_event("requestfailed"):
         run(page, "wizard.api.get('/api/me'); return null;")
-    for wait in [1000, 2000, 4000, 8000]:
+    for wait in [1000, 1414, 2000, 2828, 3998, 5653, 7993, 11302]:
         until_waiting(page)
         with page.expect_event("requestfailed"):
             page.clock.run_for(wait)
     until_waiting(page)
-    page.clock.run_for(5000)
+    page.clock.run_for(1000)
     page.wait_for_selector("#step-why.slow:not([hidden])")
     shoot(page, f"{width}-retry-amber-wizard.png", "#wiz-header")
     page.close()
