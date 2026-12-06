@@ -13,7 +13,13 @@ Phase 5's printer work is built and joined on one machine against a simulated pr
 and unproven at the real printer, the Bambu Lab H2S; it awaits the owner's review too, from
 [the guide for the owner's review of the printer work](docs/printer-review-guide.md), read
 after the phase 2 guide.
-How the components fit together when hosted is in [the architecture](docs/architecture.md).
+Phase 3, PenguinSlicer hosted at Railway behind Cloudflare with Onshape sign-in, is built and
+set up as far as it goes before the owner's Onshape app and storage credentials exist; it
+awaits the owner's review from
+[the guide for the owner's review of phase 3](docs/phase-3-review-guide.md).
+How the components fit together when hosted is in [the architecture](docs/architecture.md),
+and how the hosted service is set up, deployed and fixed in
+[the hosting guide](docs/guides/hosting.md).
 
 The repository holds five components. Each is developed as its own project: it has its own
 folder, its own tests and its own guide, and it runs without the other four, but for the
@@ -26,8 +32,12 @@ holds everything someone changing the component needs.
 | [slice/](slice/README.md) | Slice service | Takes a plate configuration, runs Orca Slicer, returns a sliced file, through its HTTP interface |
 | [delivery/](delivery/README.md) | Printer delivery | Sends a sliced file to a printer and reports how the print goes: the relay inside the front server and the connector on a computer that reaches the printer (built, and tested against a simulated printer only; unproven at the H2S) |
 | [wizard/](wizard/README.md) | Wizard | The step-by-step user interface: the code in the browser (built for phase 2: all five steps, opened directly in a browser with parts from files, ending in a downloaded sliced file; and for phase 5, the printer-status icon, pairing, sending to the printer and the print card, joined against a simulated printer and unproven at the H2S) |
-| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket; and for phase 5, running the relay, joined against a simulated printer and unproven at the H2S) |
+| [front/](front/README.md) | Front server | Serves the wizard's pages, signs users in, calls the slice service, keeps sliced files and configurations, and runs the relay (built for phase 2: on one machine, with a made-up development identity and a folder for each bucket; and for phase 5, running the relay, joined against a simulated printer and unproven at the H2S; and for phase 3, hosted at Railway with Onshape sign-in and the buckets at Cloudflare R2, built against stand-ins for Onshape and R2 and waiting for the owner's credentials) |
 | `onshape/` | Onshape integration | Makes PenguinSlicer work inside Onshape: the Onshape app and its panel, what is selected, and the export of the selected parts with the document's units to the wizard (not started) |
+
+Beside the five components, `deploy/` is a project of its own that is not a component: the
+hosting's settings and the commands that set up the hosted service, deploy a release to it
+and check it ([the hosting guide](docs/guides/hosting.md)).
 
 The shapes that pass between the components are the [contracts](contracts/README.md):
 [the part set](contracts/part-set.md),

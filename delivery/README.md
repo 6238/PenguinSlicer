@@ -1495,9 +1495,10 @@ behind it, is limited to sixty a minute for the whole relay, which at one offer 
 each unpaired connector every six seconds is room for six unpaired connectors offering
 at once. One unpaired connector uses the whole of its address's ten offers a minute, so a
 second one behind the same address waits for the time the relay tells it. Offers are also counted for the address they came from, so that one stranger
-cannot use up everyone's offers. As built, that address is the one the connection comes
-from; once the front server is hosted behind Cloudflare, it is to be the address
-Cloudflare reports, which is the front server's to work out in phase 3. The front server's own limits, such
+cannot use up everyone's offers. On one machine, that address is the one the connection
+comes from; hosted, it is the address Railway's edge reports, which the front server works
+out and hands the relay. Cloudflare's own header is never believed, since anyone who goes
+around Cloudflare to Railway can invent it. The front server's own limits, such
 as the progress streams one user may hold, are in
 [its guide](../front/README.md).
 

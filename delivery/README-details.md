@@ -378,8 +378,8 @@ Everything in this section is not code yet.
 - **What waits for the hosted front server** (phase 3): a connector reaching the relay from
   another machine; the held wait and progress streams through Cloudflare and Railway;
   [Whether Cloudflare challenges a connector](README.md#whether-cloudflare-challenges-a-connector);
-  the client's address as Cloudflare reports it, for which offers and telemetry without a
-  token are counted (on one machine the connection's own); and the front server's memory
+  the client's address as Railway's edge reports it, for which offers and telemetry without a
+  token are counted (on one machine the connection's own; Cloudflare's header is never read); and the front server's memory
   with fifty held syncs ([Capacity](README.md#capacity)). Each is a measurement or the
   front server's work; nothing of printer delivery's code is known to need changing for it.
 - **Printer delivery after the first prints at the H2S**:

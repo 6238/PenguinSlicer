@@ -1471,7 +1471,7 @@ from the log bucket, and those too are in the host's log view
 
 **Its version on its lines.** The slice service's version, the moment its image was built
 and the commit it was built from, is on its line at start and on its line once a minute,
-as it is on its answer to Railway's health check. The check after each deploy finds the
+as it is on its answer to Railway's health check. The deploy check finds the
 slice service's release by it in the log bucket, whether or not the slice service was
 deployed just then. On one machine it has no version.
 
@@ -1595,10 +1595,11 @@ what a single user with no privileges, which the fast suite runs as, cannot.
 requests and answers and checks that the new slice service still answers them as the
 previous front server expects, so that either container can be deployed before the other.
 
-**What only the host can prove.** How Orca behaves on Railway's machines; the memory and
-time of plates between 2,600 MB and the hosted ceiling; that Railway's runtime grants the
-slice container the abilities its start command asks for; how long a stopping container is
-given.
+**What only the host can prove.** The memory and time of plates between 2,600 MB and the
+hosted ceiling, and a stop at a deploy while a slice runs. What the host has already shown,
+on Sat 2026-12-05: Orca slices there, eleven plates measured; Railway's runtime grants the
+slice container the abilities its start command asks for; and a stopping container is given
+the draining time set for it.
 
 From phase 2, each row of the table "The slice container restarts" in
 [the architecture](../docs/architecture.md#what-a-restart-does) is tested in two ways. The
@@ -1703,8 +1704,10 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 - the previous release's requests and answers kept, so either container can be deployed
   first;
 - the log's figures for sizing and its three new kinds of line;
-- of the hosting design, built in the fast suite, its container's part not yet run on
-  Railway: the answer to Railway's health check, at once and with nothing else done; the
+- of the hosting design, built in the fast suite and run on Railway (its container
+  deployed in the Railway project's production environment and its checks passed there,
+  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, at once and with nothing
+  else done; the
   slice service's version, written when its image is built, on that answer and on its lines
   at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
   draining time of 30, at which a stop at a deploy ends the running slice and with which it

@@ -333,7 +333,14 @@ tries hostile inputs wherever the change reads something from outside.
 
 ## Where things stand
 
-As of Fri 2026-12-04:
+As of Fri 2026-12-04, with phase 3 brought up to the evening of Sat 2026-12-05:
+
+- **Phase 3 is built and set up at Railway as far as it goes without the owner,** and awaits
+  the owner's review from
+  [the guide for the owner's review of phase 3](../phase-3-review-guide.md): what to look
+  at, what exists at Railway and Cloudflare, the owner's steps before the first deploy, what
+  was never seen on the real services, and the builders' rulings. Its "Done when" is the
+  owner's to declare.
 
 - **Phase 2 is built and reviewed.** The owner reviewed it on Wed 2026-12-02 from
   [the guide for the owner](../phase-2-review-guide.md); the feedback, in
@@ -412,8 +419,10 @@ As of Fri 2026-12-04:
   phase 2: the front server and the slice service with a folder for each bucket, the
   browser's storage, coming back, restarts of either server and the log gathered into
   the folder that stands in for the log bucket; and, in phase 5, the printer's part of it
-  on one machine against the simulated printer. Hosting and Onshape are not built, and
-  nothing of the printer's part has met the H2S; each component's guide says what the
+  on one machine against the simulated printer; and, in phase 3, the hosting at Railway and
+  Cloudflare, waiting for the owner's Onshape app and R2 credentials, with the sign-in built
+  against a stand-in for Onshape. The printer's part has met the H2S only in the first
+  prints; each component's guide says what the
   design asks of that component and which phase builds it.
 - **The four guides** (the slice service's, printer delivery's, the front server's and
   the wizard's) were reviewed by the owner on Fri 2026-11-27, except printer delivery's,
@@ -457,7 +466,7 @@ As of Fri 2026-12-04:
   form of the buckets against a fake of R2, its run against a real bucket not yet made; the
   health route, the client's address behind Railway's edge, finishing work in flight at a
   stop, the image, the command that reads the
-  log bucket, the check after each deploy and the hosted measurements as commands; and two
+  log bucket, the deploy check and the hosted measurements as commands; and two
   front servers alive at once on one set of buckets, as at every deploy at Railway, the
   sign-in cookie's `__Host-` prefix when hosted and a new connection to the slice service
   after its stopping answer. Its image was first built at Railway on Sat 2026-12-05 and
@@ -468,7 +477,10 @@ As of Fri 2026-12-04:
   ([the hosting guide](../guides/hosting.md)). Set up in the Railway project's `production`:
   both buckets, both services with their settings and generated keys, the custom domain and
   its DNS records; the slice service deployed and its container's checks passed there; the
-  front service built and waiting for the owner's Onshape app and R2 credentials.
+  front service built and waiting for the owner's Onshape app and R2 credentials. The two
+  services' empty entries in the Railway project's `staging` environment are for the Railway
+  project's owner to remove or leave
+  ([the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging)).
 - **The joined suite** is, from Sat 2026-12-05, a smoke run of twelve tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
@@ -666,7 +678,7 @@ because it has the three things the design needs of its object store
   coding agents can read what happened from the log bucket.
 - **Components:**
   - The front server, as [its guide](../../front/README.md) lists: its own container at
-    the public address; the two buckets at R2, the log bucket among them; Onshape sign-in,
+    the hosted address; the two buckets at R2, the log bucket among them; Onshape sign-in,
     with groups read from Onshape; the second cookie key; finishing work when asked to
     stop; the checks that matter only when hosted, on requests from other sites and the
     refusal to start with the development identity on Railway.
@@ -682,7 +694,7 @@ because it has the three things the design needs of its object store
     [Old and new versions together](../architecture.md#old-and-new-versions-together)
     that phase 2 does not build: the test that a record written by the previous front
     server is read by the new one. (Its rule for an installed connector applies from phase 5.)
-  - The command that reads the log bucket, the check that runs after each deploy, and the
+  - The command that reads the log bucket, the deploy check, and the
     hosting itself, which is new: [the hosting design](../specs/2026-12-05-phase-3-hosting-design.md),
     [its plan](2026-12-05-phase-3-hosting-plan.md) and the commands in `deploy/`
     ([the hosting guide](../guides/hosting.md)). One hosted environment, the Railway
