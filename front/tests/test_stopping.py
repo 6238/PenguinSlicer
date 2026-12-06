@@ -307,3 +307,28 @@ def test_a_connection_with_nothing_in_progress_is_closed_by_the_stop(tmp_path, c
         stop()
     page.close()
     assert "stop_requests_cut" not in [line["event"] for line in lines()]
+
+
+def test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep(
+        tmp_path, clock, monkeypatch, standin):
+    """At a deploy the old front server lives on beside the new one for the draining time
+    (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service"): from the moment
+    it is asked to stop, while a request in progress still holds the stop, it starts no new
+    following, and its gathering, collecting and sweep run no more however long it waits."""
+    started, let_go = held_drain(monkeypatch)
+    with running_server(tmp_path, clock, monkeypatch,
+                        PENGUIN_SLICE_URL=standin.url) as (_port, app, stop, _lines):
+        ctx = app.extensions["penguin_front"]
+        gatherer, sweeper = ctx["gatherer"].loop, ctx["sweeper"].every
+        gatherer.wait_for_runs(1)
+        sweeper.wait_for_runs(1)
+        stop()
+        assert started.wait(10)
+        gathered, swept, asked = gatherer.runs, sweeper.runs, len(standin.requests)
+        for _ in range(3):
+            clock.advance(3600)
+        assert ctx["follower"].follow("dev-user", "j9", "dev-group") is False
+        assert (gatherer.runs, sweeper.runs) == (gathered, swept)
+        assert len(standin.requests) == asked
+        assert ctx["collector"]._stopping.is_set()
+        let_go.set()

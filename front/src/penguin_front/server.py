@@ -367,6 +367,15 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     # No new connection is taken from here on: the listening socket only is closed, and the
     # connections already open stay, so that what is in progress on them can finish.
     wasyncore.dispatcher.close(server)
+    # From here on a new front server may already hold the address and work on the same
+    # buckets (at Railway the old one lives on for the draining time): this one starts no new
+    # following of a slice job, collects none, gathers no more of the slice service's lines
+    # and runs no sweep; a run of one in progress finishes, and their threads are waited for
+    # at the end (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service").
+    follower.halt()
+    ctx["collector"].halt()
+    ctx["gatherer"].halt()
+    ctx["sweeper"].halt()
     # The relay first, while the web server still holds its connections: it answers its
     # held syncs at once and calls each delivery job's listener with None, so its progress
     # streams end with the pages' others below; then the connectors' answers are sent before

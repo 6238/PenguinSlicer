@@ -146,6 +146,8 @@ class Follower:
         #: does not grow for the life of the process.
         self._threads = set()
         self._stopping = threading.Event()
+        #: Set by `halt` (and `stop`): no new following starts.
+        self._halted = threading.Event()
         #: The followings storing a sliced file now, and an event set while there are none.
         self._storing = 0
         self._none_storing = threading.Event()
@@ -172,7 +174,7 @@ class Follower:
                 # service's own end time (the collector's) is the one the record keeps, if it
                 # is not yet written.
                 existing.ended_at = ended_at
-            if existing is not None or self._stopping.is_set():
+            if existing is not None or self._halted.is_set():
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at,
                                  description=description)
@@ -270,8 +272,14 @@ class Follower:
         """Follow nothing more: every following ends at its next wait or when its stream
         next closes. A slice job is never touched; a front server started later follows it
         again."""
+        self._halted.set()
         self._stopping.set()
         self._clock.wake()
+
+    def halt(self):
+        """Start no new following (the front server asked to stop); the followings in
+        progress go on until `stop`."""
+        self._halted.set()
 
     def finish_storing(self, bound_s):
         """After `stop`: wait, for at most `bound_s` on the front server's clock, until no

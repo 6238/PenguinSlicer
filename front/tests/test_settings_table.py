@@ -172,7 +172,7 @@ def test_the_front_servers_own_requests_to_the_slice_service_carry_slice_timeout
     # wrapped so that each request's time limits, as httpx hands them to the network, are
     # seen on the way to the stand-in.
     seen = []
-    slice_client = app.extensions["penguin_front"]["slice"]._client
+    slice_client = app.extensions["penguin_front"]["slice"]._current.client
     network = slice_client._transport
 
     class Recording(httpx.BaseTransport):

@@ -56,16 +56,72 @@ class Raw:
     body: bytes
 
 
+class _Connections:
+    """One set of open connections to the slice service (an httpx client and its pool), with
+    the count of the requests using it, so that a set given up (`SliceClient._renew`) is
+    closed only once the last request on it has ended: a progress stream of a slice job that
+    the old slice service process is finishing is never cut by the renewal."""
+
+    def __init__(self, client):
+        self.client = client
+        self.using = 0
+        self.given_up = False
+
+
 class SliceClient:
+    """The slice service's client. Its connections are kept open and reused; an open
+    connection still reaches the old slice service process after a deploy has moved the
+    slice service's name to the new one (docs/specs/2026-12-05-phase-3-hosting-design.md,
+    "The slice service at Railway"). So when a request's connection fails, or the slice
+    service answers that it is stopping (`503` `slice.stopping`), the client gives up its
+    open connections and sends the request once more on a new one, which reaches whatever
+    holds the name now; only that second answer, or its failure, is the caller's. A request
+    whose body cannot be sent twice (an upload passed on as it comes) is not sent again."""
+
     def __init__(self, base_url, timeout_s=SLICE_TIMEOUT_S, transport=None):
         """`transport` replaces the network in a test, which then raises what a silent or
-        cut-off slice service would make the network raise."""
+        cut-off slice service would make the network raise; every set of connections uses
+        it."""
+        self._base_url, self._timeout_s, self._transport = base_url, timeout_s, transport
+        self._lock = threading.Lock()
+        self._current = self._connections()
+        #: How many times the connections were given up.
+        self.renewals = 0
+
+    def _connections(self):
         # trust_env off: the slice service's address is used as given, never through a proxy
         # or with credentials that the environment names (HTTP_PROXY, .netrc). One TLS
         # context serves every client: making one reads the system's certificates, about
         # 8 ms, which the fast suite would otherwise pay for each application it builds.
-        self._client = httpx.Client(base_url=base_url, timeout=timeout_s, trust_env=False,
-                                    transport=transport, verify=_tls_context())
+        return _Connections(httpx.Client(base_url=self._base_url, timeout=self._timeout_s,
+                                         trust_env=False, transport=self._transport,
+                                         verify=_tls_context()))
+
+    def _take(self):
+        with self._lock:
+            self._current.using += 1
+            return self._current
+
+    def _let_go(self, connections):
+        with self._lock:
+            connections.using -= 1
+            close = connections.given_up and connections.using == 0
+        if close:
+            connections.client.close()
+
+    def _renew(self, failed):
+        """Give up `failed` (the set a request just failed on), unless it was given up
+        already by another request's failure: new requests take a new set; `failed` is
+        closed once its last request ends."""
+        with self._lock:
+            if failed is not self._current:
+                return
+            failed.given_up = True
+            self._current = self._connections()
+            self.renewals += 1
+            close = failed.using == 0
+        if close:
+            failed.client.close()
 
     def get_raw(self, path, headers=None):
         """`GET path`, its answer's bytes as sent, not decompressed."""
@@ -75,33 +131,77 @@ class SliceClient:
         """`method path` with `content` (bytes, or an iterable of byte pieces passed on as
         they come, which then needs `Content-Length` in `headers`), its answer's bytes as
         sent. Unless `headers` says otherwise the answer is asked for uncompressed. A failure
-        of `content` itself (the browser's upload cut short) is raised as it is."""
+        of `content` itself (the browser's upload cut short) is raised as it is. A failed
+        connection or a stopping answer is tried once more on a new connection, when
+        `content` is None or bytes (see the class)."""
         headers = {"Accept-Encoding": "identity", **(headers or {})}
-        try:
-            with self._client.stream(method, path, headers=headers, params=params,
-                                     content=content) as answer:
-                return Raw(answer.status_code, answer.headers, b"".join(answer.iter_raw()))
-        except httpx.TransportError as exc:
-            raise SliceUnreachable(f"{method} {path}: {type(exc).__name__}: {exc}") from None
+        again = content is None or isinstance(content, (bytes, bytearray))
+        for last in (not again, True):
+            connections = self._take()
+            try:
+                with connections.client.stream(method, path, headers=headers, params=params,
+                                               content=content) as answer:
+                    raw = Raw(answer.status_code, answer.headers,
+                              b"".join(answer.iter_raw()))
+            except httpx.TransportError as exc:
+                self._renew(connections)
+                if last:
+                    raise SliceUnreachable(
+                        f"{method} {path}: {type(exc).__name__}: {exc}") from None
+                continue
+            finally:
+                self._let_go(connections)
+            if not is_stopping(raw):
+                return raw
+            self._renew(connections)
+            if last:
+                return raw
+        raise AssertionError("unreachable")  # pragma: no cover - the loop always returns
 
     @contextmanager
     def stream(self, path, headers=None):
         """`GET path` held open: the httpx answer, to read in pieces (a progress stream, a
-        sliced file). Not answering, before the answer starts, is `SliceUnreachable`; a
-        failure while it is read is httpx's own `TransportError`, for the reader."""
+        sliced file). Not answering, before the answer starts, is tried once more on a new
+        connection, then `SliceUnreachable`; a failure while it is read is httpx's own
+        `TransportError`, for the reader."""
         headers = {"Accept-Encoding": "identity", **(headers or {})}
-        try:
-            context = self._client.stream("GET", path, headers=headers)
-            answer = context.__enter__()
-        except httpx.TransportError as exc:
-            raise SliceUnreachable(f"GET {path}: {type(exc).__name__}: {exc}") from None
+        opened = self._open(path, headers, last=False) or self._open(path, headers, last=True)
+        connections, context, answer = opened
         try:
             yield answer
         finally:
-            context.__exit__(None, None, None)
+            try:
+                context.__exit__(None, None, None)
+            finally:
+                self._let_go(connections)
+
+    def _open(self, path, headers, *, last):
+        """`GET path` begun: (the connections, httpx's context, the answer); None when it did
+        not connect, or `SliceUnreachable` when that was the `last` try."""
+        connections = self._take()
+        try:
+            context = connections.client.stream("GET", path, headers=headers)
+            return connections, context, context.__enter__()
+        except httpx.TransportError as exc:
+            self._let_go(connections)
+            self._renew(connections)
+            if last:
+                raise SliceUnreachable(f"GET {path}: {type(exc).__name__}: {exc}") from None
+            return None
 
     def close(self):
-        self._client.close()
+        with self._lock:
+            connections = self._current
+            connections.given_up = True
+        connections.client.close()
+
+
+def is_stopping(raw):
+    """Whether an answer is the slice service's stopping answer (`503` `slice.stopping`)."""
+    if raw.status != 503 or raw.headers.get("Content-Encoding") is not None:
+        return False
+    report = slice_report(raw.body)
+    return report is not None and report["code"] == "slice.stopping"
 
 
 def user_key_header(user_key):

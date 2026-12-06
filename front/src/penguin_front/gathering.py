@@ -31,7 +31,7 @@ import threading
 from collections import OrderedDict
 
 from . import sliced
-from .buckets import BadName, BucketUnavailable, NotFound
+from .buckets import BadName, BucketUnavailable, ConditionFailed, NotFound
 from .every import Every
 from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object
@@ -49,6 +49,8 @@ MAX_ASKS = 100
 #: The groups remembered by slice job, so that a record is read once (*proposed*).
 GROUPS_KEPT = 10_000
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+#: The cursor's marker when a cursor was there but could not be read: it is written over.
+_ANY = object()
 
 
 class _NotTheLog(Exception):
@@ -67,6 +69,9 @@ class Gatherer:
         self._after = 0
         self._cursor_read = False
         self._saved = None
+        # The cursor's marker as last read or written: None when there was none (the next
+        # write only if still absent); `_ANY` when one was there but unreadable (overwritten).
+        self._marker = None
         self._unavailable = False
         self._resumed = False   # the line `slice_log_resumed` written, once for each start
         self._gathered = 0
@@ -75,6 +80,10 @@ class Gatherer:
 
     def start(self):
         self.loop.start()
+
+    def halt(self):
+        """Gather no more (the front server asked to stop); returns at once."""
+        self.loop.halt()
 
     def stop(self):
         self.loop.stop()
@@ -212,13 +221,16 @@ class Gatherer:
         if self._cursor_read:
             return True
         try:
-            record, _marker = read_record(self._bucket, CURSOR, CURSOR_KIND, self._log)
-        except (NotFound, UnreadableRecord):
-            record = None
+            record, marker = read_record(self._bucket, CURSOR, CURSOR_KIND, self._log)
+        except NotFound:
+            record, marker = None, None
+        except UnreadableRecord:
+            record, marker = None, _ANY
         except BucketUnavailable as exc:
             self._log.write("slice_log_cursor_unreadable", detail=str(exc))
             return False
         self._cursor_read = True
+        self._marker = marker
         if record is not None:
             process, after = record.get("process"), record.get("after")
             if isinstance(process, str) and isinstance(after, int) \
@@ -231,11 +243,27 @@ class Gatherer:
         now = (self._process, self._after)
         if self._process is None or now == self._saved:
             return
+        # Written only if nobody wrote it since this front server read or wrote it: at a
+        # deploy two front servers are alive for the draining time, and the one stopping must
+        # never move the cursor back past lines the new one has gathered
+        # (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service").
+        condition = {} if self._marker is _ANY else \
+            {"if_absent": True} if self._marker is None else {"if_marker": self._marker}
         try:
-            write_record(self._bucket, CURSOR, CURSOR_KIND,
-                         {"process": self._process, "after": self._after})
+            marker = write_record(self._bucket, CURSOR, CURSOR_KIND,
+                                  {"process": self._process, "after": self._after},
+                                  **condition)
+        except ConditionFailed:
+            # Another front server moved it: read it again at the next gathering, which goes
+            # on from there (a line gathered by both is in the log twice, told apart by
+            # nothing worse than its repetition).
+            self._log.write("slice_log_cursor_moved", process=self._process,
+                            after=self._after)
+            self._cursor_read = False
+            self._saved = None
+            return
         except BucketUnavailable as exc:
             self._log.write("slice_log_cursor_unwritten", process=self._process,
                             after=self._after, detail=str(exc))
             return
-        self._saved = now
+        self._saved, self._marker = now, marker

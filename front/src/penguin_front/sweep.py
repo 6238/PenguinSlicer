@@ -77,6 +77,10 @@ class Sweeper:
     def start(self):
         self.every.start()
 
+    def halt(self):
+        """Sweep no more (the front server asked to stop); returns at once."""
+        self.every.halt()
+
     def stop(self):
         self.every.stop()
 

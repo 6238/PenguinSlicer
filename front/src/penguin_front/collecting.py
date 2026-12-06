@@ -57,10 +57,14 @@ class Collector:
         self._thread = threading.Thread(target=self.run, name="collect", daemon=True)
         self._thread.start()
 
-    def stop(self):
-        """End the collection at its next wait, and wait for it."""
+    def halt(self):
+        """Collect no more (the front server asked to stop); returns at once."""
         self._stopping.set()
         self._clock.wake()
+
+    def stop(self):
+        """End the collection at its next wait, and wait for it."""
+        self.halt()
         if self._thread is not None:
             self._thread.join()
 
