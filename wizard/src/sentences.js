@@ -176,6 +176,20 @@ export function tooManyInstances(count, cap) {
 // The panel line's reason on the Parts step past the limit: "Parts first: up to 150 …".
 export const INSTANCES_HELD = (cap) => `up to ${cap} instances can be printed together.`;
 
+// Signing in and out (the guide's "Signing in" and "Sign-out", from phase 3). A trip that failed
+// shows the front server's two sentences, then this one, then the button.
+export const WORK_KEPT = 'Your parts, layout and settings are kept in this browser.';
+export const SIGN_IN_WITH_ONSHAPE = 'Sign in with Onshape';
+export const SIGN_OUT = 'Sign out';
+
+// The current group, for a user in several groups (the guide's "A user in several groups,
+// outside Onshape"): the name's button, the group details, the confirmation when there is work to
+// lose, and what the page says after taking the first group in place of one the user left.
+export const GROUP_DETAILS_TIP = 'Choose which configuration and printer to use';
+export const CHANGE_GROUP_QUESTION = (name) => `Change to ${name}? Your parts, layout and settings are cleared.`;
+export const CHANGE_GROUP = 'Change';
+export const NOW_USES = (name) => `PenguinSlicer now uses ${name}'s configuration and printer.`;
+
 // A notification's close button.
 export const CLOSE_NOTIFICATION = 'Close this notification';
 // A closable message's close button.

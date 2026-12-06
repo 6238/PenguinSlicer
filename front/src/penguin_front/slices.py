@@ -83,7 +83,8 @@ def submit():
         raise passed(413, over_size(f"a plate configuration of more than {limit:,} bytes, "
                                     "sent without Content-Length"))
     try:
-        raw = ctx["slice"].send("POST", "/slices", content=body, headers={
+        # Safe twice: a repeated submission is answered with the first attempt's slice job.
+        raw = ctx["slice"].send("POST", "/slices", again=True, content=body, headers={
             **user_key_header(identity.user_id), "Content-Type": "application/json"})
     except SliceUnreachable as exc:
         raise FrontError("front.slice_unreachable", str(exc)) from None

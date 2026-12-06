@@ -317,8 +317,8 @@ def test_the_progress_stream_answers_the_example(standin, http):
         received.append(next(chunks))
         for report in reports[1:4]:
             standin.report("j7c1d03ae", report)
-        standin.repeat("j7c1d03ae")
-        standin.report("j7c1d03ae", reports[5])
+        standin.keep_alive("j7c1d03ae")
+        standin.report("j7c1d03ae", reports[4])
         received.extend(chunks)
     assert "".join(received) == (EXAMPLES / "slice-http" / "events.txt").read_text()
 

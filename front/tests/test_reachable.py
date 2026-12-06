@@ -10,12 +10,12 @@ import threading
 import pytest
 import waitress
 
-from front_helpers import make_dist, nobody_listens
+from front_helpers import ONSHAPE_MADE_UP, make_dist, nobody_listens
 from penguin_front.__main__ import parse_args
 from penguin_front.server import is_loopback, serve, stop_server
 
 VERSION = "20261127T221405Z-1a2b3c4"
-COOKIE_KEY = "a-cookie-key-only-the-tests-use-7f3a"
+COOKIE_KEY = "7f3a" * 16
 RELAY_KEY = "ab" * 32
 
 
@@ -23,7 +23,8 @@ def environ(tmp_path, **extra):
     return {"PENGUIN_DEV_IDENTITY": "1", "PENGUIN_STATE_DIR": str(tmp_path / "state"),
             "PENGUIN_LOG_DIR": str(tmp_path / "log"), "PENGUIN_VERSION": VERSION,
             "PENGUIN_WIZARD_DIST": str(make_dist(tmp_path / "dist")),
-            "PENGUIN_SLICE_URL": nobody_listens(), "PENGUIN_FRONT_THREADS": "2", **extra}
+            "PENGUIN_SLICE_URL": nobody_listens(), "PENGUIN_FRONT_THREADS": "2",
+            **ONSHAPE_MADE_UP, **extra}
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.2", "127.255.255.254", "::1",
@@ -47,6 +48,11 @@ def started_on(tmp_path, clock, monkeypatch, host, **extra):
     made = waitress.create_server
 
     def on_loopback(app, **kwargs):
+        # For `::` the front server hands waitress a socket of both families, bound and not
+        # yet listening: it is closed unused, and loopback taken in its place.
+        for sock in kwargs.pop("sockets", []):
+            sock.close()
+            kwargs["port"] = 0
         return made(app, **{**kwargs, "host": "127.0.0.1"})
 
     monkeypatch.setattr(waitress, "create_server", on_loopback)
@@ -55,7 +61,7 @@ def started_on(tmp_path, clock, monkeypatch, host, **extra):
                    environ=environ(tmp_path, **extra), stdout=stdout, stderr=stderr,
                    clock=clock, on_listening=lambda server: threading.Thread(
                        target=stop_server, args=(server,)).start())
-    assert status == 0
+    assert status == 0, stdout.getvalue()[-2000:]
     return [json.loads(line) for line in stdout.getvalue().splitlines()], stderr.getvalue()
 
 

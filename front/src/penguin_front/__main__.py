@@ -3,6 +3,11 @@ be given a new token after the relay's secret key is replaced.
 
     uv run --project front python -m penguin_front serve [--host 127.0.0.1] [--port 8600]
     uv run --project front python -m penguin_front previous-key-connectors
+    uv run --project front python -m penguin_front onshape-calibration [--host] [--out]
+    uv run --project front python -m penguin_front check-credentials
+    uv run --project front python -m penguin_front log [--report NAME] [filters]
+    uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT \\
+        --expect-slice COMMIT
 
 The settings come from the environment (settings.py); a setting it refuses stops the command
 before it does anything, with a message naming the setting on standard error and exit
@@ -26,20 +31,58 @@ def parse_args(argv):
     commands.add_parser("previous-key-connectors",
                         help="list the connectors still to be given a new token after the "
                              "relay's secret key is replaced")
+    from .calibration import DEFAULT_OUT, PORT as CALIBRATION_PORT
+
+    calibrate = commands.add_parser(
+        "onshape-calibration",
+        help="serve until one real sign-in with Onshape is made, and record its answers' "
+             "shapes for the stand-in's author (calibration.py)")
+    calibrate.add_argument("--host", default=DEFAULT_HOST)
+    # 6238 is the only development address registered with the app; another port is for
+    # the tests' stand-in only.
+    calibrate.add_argument("--port", type=int, default=CALIBRATION_PORT,
+                           help=argparse.SUPPRESS)
+    calibrate.add_argument("--out", default=str(DEFAULT_OUT))
+    # Named here for the help; `main` hands their arguments to their own modules
+    # (log_reading, deploy_check).
+    commands.add_parser("log", help="read the log bucket")
+    commands.add_parser("check-deploy", help="check the hosted service after a deploy")
+    commands.add_parser("check-credentials",
+                        help="try the owner's R2 credentials on the two buckets")
     return parser.parse_args(argv)
 
 
 def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
+    import os
+
     import penguin_delivery_relay
 
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
+    if argv and argv[0] in ("log", "check-deploy", "check-credentials"):
+        # Their arguments, options among them, are read by their own modules.
+        from . import credentials_check, deploy_check, log_reading
+        from .clock import RealClock
+
+        run = {"log": log_reading.main, "check-deploy": deploy_check.main,
+               "check-credentials": credentials_check.main}[argv[0]]
+        return run(list(argv[1:]), environ=os.environ if environ is None else environ,
+                   stdout=stdout, stderr=stderr, clock=clock or RealClock())
+    args = parse_args(argv)
     if args.command == "previous-key-connectors":
         from . import renewing
         from .clock import RealClock
 
         return renewing.run(environ=environ, stdout=stdout, stderr=stderr,
                             clock=clock or RealClock(), relay_package=penguin_delivery_relay)
+    if args.command == "onshape-calibration":
+        import os
+
+        from . import calibration
+
+        return calibration.run(args, environ=os.environ if environ is None else environ,
+                               stdout=stdout, stderr=stderr,
+                               relay_package=penguin_delivery_relay)
     from . import server
 
     # Printer delivery's relay, run inside this process (contracts/relay-caller.md).

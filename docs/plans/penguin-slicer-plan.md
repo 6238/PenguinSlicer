@@ -333,7 +333,14 @@ tries hostile inputs wherever the change reads something from outside.
 
 ## Where things stand
 
-As of Fri 2026-12-04:
+As of Fri 2026-12-04, with phase 3 brought up to the evening of Sat 2026-12-05:
+
+- **Phase 3 is built and set up at Railway as far as it goes without the owner,** and awaits
+  the owner's review from
+  [the guide for the owner's review of phase 3](../phase-3-review-guide.md): what to look
+  at, what exists at Railway and Cloudflare, the owner's steps before the first deploy, what
+  was never seen on the real services, and the builders' rulings. Its "Done when" is the
+  owner's to declare.
 
 - **Phase 2 is built and reviewed.** The owner reviewed it on Wed 2026-12-02 from
   [the guide for the owner](../phase-2-review-guide.md); the feedback, in
@@ -412,8 +419,10 @@ As of Fri 2026-12-04:
   phase 2: the front server and the slice service with a folder for each bucket, the
   browser's storage, coming back, restarts of either server and the log gathered into
   the folder that stands in for the log bucket; and, in phase 5, the printer's part of it
-  on one machine against the simulated printer. Hosting and Onshape are not built, and
-  nothing of the printer's part has met the H2S; each component's guide says what the
+  on one machine against the simulated printer; and, in phase 3, the hosting at Railway and
+  Cloudflare, waiting for the owner's Onshape app and R2 credentials, with the sign-in built
+  against a stand-in for Onshape. The printer's part has met the H2S only in the first
+  prints; each component's guide says what the
   design asks of that component and which phase builds it.
 - **The four guides** (the slice service's, printer delivery's, the front server's and
   the wizard's) were reviewed by the owner on Fri 2026-11-27, except printer delivery's,
@@ -436,7 +445,12 @@ As of Fri 2026-12-04:
   card with the share sent and a failed print's Details, Stop following, the last-print note,
   coming back to the Send step) and joined with the real front server, relay and connector
   against the simulated printer, unproven at the H2S; not built is the paired printer's name
-  on the Layout step's line of figures, which still names the printer profile. Its state is in [its guide](../../wizard/README.md).
+  on the Layout step's line of figures, which still names the printer profile. Of phase 3,
+  built against fake front servers and joined with the real front server and a stand-in for
+  Onshape (Sat 2026-12-05): signing in with Onshape by the page's own trip, a page that comes
+  back from a failed trip, Sign out (which makes no trip while it leaves, a fault the joining
+  found), choosing a group for a user in several, the wizard's mark on every changing request,
+  and the measurement of progress through the hosts as a command. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
   the relay only, all but the last step: the relay's records, keys, start and stop, the
@@ -445,12 +459,35 @@ As of Fri 2026-12-04:
   telemetry in the log; and then printer delivery's real relay joined, which the front
   server's command runs, with the stop answering held syncs before it closes
   ([the seam of the two](../orchestration/printer/seam-front-relay.md)). What needs the H2S
-  is not built. Its state is in [its guide](../../front/README.md).
-- **The joined suite** is, from Fri 2026-12-04, a smoke run of eleven tests that wait on no
+  is not built. Of phase 3, built and joined on one machine (Sat 2026-12-05), not yet hosted:
+  signing in with Onshape against a stand-in for Onshape only (its addresses those seen
+  working in PenguinCAM), signing out, the second cookie key, the defences against requests
+  from other sites, the Safari page and the development identity's refusal on Railway; the R2
+  form of the buckets against a fake of R2, its run against a real bucket not yet made; the
+  health route, the client's address behind Railway's edge, finishing work in flight at a
+  stop, the image, the command that reads the
+  log bucket, the deploy check and the hosted measurements as commands; and two
+  front servers alive at once on one set of buckets, as at every deploy at Railway, the
+  sign-in cookie's `__Host-` prefix when hosted and a new connection to the slice service
+  after its stopping answer. Its image was first built at Railway on Sat 2026-12-05 and
+  started there, refusing to start, as it must, until the owner's secrets exist. Its state
+  is in [its guide](../../front/README.md).
+- **The hosting** (`deploy/`, Sat 2026-12-05): the settings file and the setup, deploy and
+  check commands, with a fast suite against stand-ins for Railway and Cloudflare
+  ([the hosting guide](../guides/hosting.md)). Set up in the Railway project's `production`:
+  both buckets, both services with their settings and generated keys, the custom domain and
+  its DNS records; the slice service deployed and its container's checks passed there; the
+  front service built and waiting for the owner's Onshape app and R2 credentials. The two
+  services' empty entries in the Railway project's `staging` environment are for the Railway
+  project's owner to remove or leave
+  ([the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging)).
+- **The joined suite** is, from Sat 2026-12-05, a smoke run of thirteen tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
-  wizard in Chromium over them (the walk to a download, signing in again across a restart);
+  wizard in Chromium over them (the walk to a download, signing in again across a restart,
+  and signing in with a stand-in for Onshape, signing out and a refused trip); the deploy
+  command's walk over them as the test identity;
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
   pairing to a finished print, a restart of the front server during a print, and
@@ -642,7 +679,7 @@ because it has the three things the design needs of its object store
   coding agents can read what happened from the log bucket.
 - **Components:**
   - The front server, as [its guide](../../front/README.md) lists: its own container at
-    the public address; the two buckets at R2, the log bucket among them; Onshape sign-in,
+    the hosted address; the two buckets at R2, the log bucket among them; Onshape sign-in,
     with groups read from Onshape; the second cookie key; finishing work when asked to
     stop; the checks that matter only when hosted, on requests from other sites and the
     refusal to start with the development identity on Railway.
@@ -658,31 +695,35 @@ because it has the three things the design needs of its object store
     [Old and new versions together](../architecture.md#old-and-new-versions-together)
     that phase 2 does not build: the test that a record written by the previous front
     server is read by the new one. (Its rule for an installed connector applies from phase 5.)
-  - The command that reads the log bucket, the check that runs after each deploy, and the
-    hosting itself, which is new.
-  - Tests on the hosted service showing that a deploy which updates both the front server
-    and the slice service loses no log line in practice: every line each wrote around the
-    deploy is in the log bucket
+  - The command that reads the log bucket, the deploy check, the walk after every deploy
+    (a made-up user, the test identity, signs in with the cookie key and slices a tiny
+    part, so that every deploy proves the basics work with nobody signing in by hand), and
+    the hosting itself, which is new: [the hosting design](../specs/2026-12-05-phase-3-hosting-design.md),
+    [its plan](2026-12-05-phase-3-hosting-plan.md) and the commands in `deploy/`
+    ([the hosting guide](../guides/hosting.md)). One hosted environment, the Railway
+    project's `production`: the owner decided on Sat 2026-12-05 against a staging
+    environment, the suites inside the container, kept true by the records of what
+    production did, being what stands before it.
+  - After each deploy, the deploy check shows that every line the new processes write
+    reaches the log bucket; a stopping slice service's last lines stay in Railway's log view
     ([The slice service's lines at a deploy](../architecture.md#the-slice-services-lines-at-a-deploy)).
-    The slice service's wait for its lines to be gathered, at most 10 seconds, must fit
-    inside the time Railway allows a stopping container, which this phase measures first.
-- **First, what Railway does at a deploy,** since the standing requirement on deploys
-  rests on it: whether one of the two containers can be deployed without the other, and
-  how long a stopping container is given.
-- **Then the measurements that set the limits:** plates of rising weight sliced on the
-  slice container, each measured for memory and time, which set the memory ceiling, the
-  time limit and the estimates ([the slice service's guide](../../slice/README.md#unmeasured)). Every
-  measurement so far is from aarch64 Linux and from plates far lighter than the starting
-  ceiling of 6,000 MB.
+- **What Railway does at a deploy** is seen (Sat 2026-12-05,
+  [the trial](../orchestration/phase-3/trials/railway.md)): each service is deployed alone;
+  the new container starts first and takes the name once its health check answers; the old
+  one lives on for the draining time.
+- **The measurements that set the limits:** eleven plates sliced in the slice container at
+  Railway, from 317 to 2,562 MB ([the record](../orchestration/phase-3/records/slice-image.md)).
+  Still unmeasured: a plate between 2,600 and 6,000 MB, anywhere
+  ([the slice service's guide](../../slice/README.md#unmeasured)).
 - **Onshape's allowance of calls.** The owner intends to make the Onshape app public;
   until then its calls count against a yearly allowance, and development and testing
   with users must fit inside it with room to spare. The figures and the count are in
   [the front server's guide](../../front/README.md#onshapes-yearly-allowance-of-calls).
-- **Risks:** feasibility: everything listed in the architecture under
-  [To confirm before building on it](../architecture.md#to-confirm-before-building-on-it)
-  is believed and not checked, Railway's behaviour at a deploy and Orca's on Railway's
-  machines first among them; resources: an Onshape app registered for the hosted address,
-  a Railway account and a Cloudflare R2 account, with their secrets.
+- **Risks:** feasibility: what is listed in the architecture under
+  [To confirm before building on it](../architecture.md#to-confirm-before-building-on-it),
+  real Onshape first among it (the sign-in is built against a stand-in); resources: the
+  PenguinSlicer Onshape app and the two R2 credentials, which the owner makes
+  ([the hosting guide](../guides/hosting.md#the-owners-secrets)).
 
 ### Phase 4: inside Onshape
 

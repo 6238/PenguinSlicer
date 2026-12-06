@@ -1,0 +1,386 @@
+"""The command that reads the log bucket (README-details.md, "The log", "Reading"; the
+architecture's "Reading it"):
+
+    python -m penguin_front log [filters] [--report NAME] [--since WHEN] [--until WHEN]
+    make -C front log ARGS="..."
+
+It reads the log bucket with R2 keys derived from the agents' Cloudflare token
+(`POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID`; the owner's
+decision of Sat 2026-12-05, `token_keys.py`), never the front server's credential; the bucket
+is `PENGUIN_LOG_READER_BUCKET`, by default `penguinslicer-log`. Keys may instead be given
+outright (`PENGUIN_LOG_READER_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` and
+`_BUCKET`), which is how the tests reach the fake of R2. With `--folder PATH` it reads a
+folder that stands for the log bucket instead (on one machine, `PENGUIN_LOG_DIR`).
+
+Every time it shows is in Pacific time, with its weekday and date (`Sat 12-05 17:03:00.123
+PT`). It picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`,
+`--job` (a slice job or a delivery job) and `--event`, over `--since` and `--until` (a date
+`2026-12-05`, read in Pacific time, an RFC 3339 time, or `7d`, `12h` or `30m` ago; by default
+the last day). Without `--report` it prints each line; `--json` prints each as JSON with
+`time_pacific` added. The reports:
+
+- `errors`: the errors shown to users, counted by code (each `error` line of the front
+  server's, and each line carrying an `error_code` or an `error` with a `code`);
+- `active`: for each Pacific day, the users and the groups that did anything;
+- `groups`: for each group, its slices (`slice_ended` by state) and prints (`delivery_ended`
+  by how they ended);
+- `hours`: lines with a user, by hour of the Pacific day, busiest first;
+- `near-limit`: the slices that came near a limit: a line marked as a warning, or a slice
+  job whose peak passed 80 percent of its memory ceiling or whose time passed 80 percent of
+  its time limit, where the line carries both figures;
+- `onshape`: the calls to Onshape (`onshape_call`) since the start of the Pacific year, by
+  month; the log keeps ninety days, so the count starts at the oldest day the log holds,
+  which it names.
+
+Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
+"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from . import token_keys, walk_identity
+from .buckets import BucketUnavailable, FolderBucket
+from .r2 import R2Bucket
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+#: Keys given outright (the tests' fake of R2 is reached so); without all four, the keys are
+#: derived from the agents' Cloudflare token.
+READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY_ID",
+                   "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
+#: The hosted log bucket (deploy/settings.toml), read when no other is named.
+LOG_BUCKET = "penguinslicer-log"
+REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape")
+#: A log file's name: the UTC moment it was written, then a random part.
+FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
+#: A file holds what was gathered up to about a minute before its name's moment, and a
+#: slice service's lines may be gathered seconds after they were written: so a file named
+#: this long after the end of the time asked may still hold lines of it.
+FILE_REACH = timedelta(minutes=5)
+#: The share of a limit past which a slice came near it, as the slice service's warning.
+NEAR = 0.8
+COMMAND = "penguin_front log"
+
+
+class Refused(Exception):
+    """An argument or a setting the command cannot run with."""
+
+
+def pacific(moment):
+    """A moment (an aware datetime) as the owner reads it: `Sat 12-05 17:03:00.123 PT`."""
+    local = moment.astimezone(PACIFIC)
+    return local.strftime("%a %m-%d %H:%M:%S.") + f"{local.microsecond // 1000:03d} PT"
+
+
+def moment_of(text):
+    """The aware datetime of a line's `time` (RFC 3339, UTC), or None."""
+    if not isinstance(text, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
+def when(text, now):
+    """A moment asked for: `2026-12-05` (midnight, Pacific), an RFC 3339 time with its zone,
+    or `<n>d`, `<n>h` or `<n>m` before `now`."""
+    ago = re.fullmatch(r"(\d{1,5})([dhm])", text)
+    if ago:
+        unit = {"d": "days", "h": "hours", "m": "minutes"}[ago.group(2)]
+        return now - timedelta(**{unit: int(ago.group(1))})
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            return datetime.fromisoformat(text).replace(tzinfo=PACIFIC)
+        except ValueError:
+            raise Refused(f"{text!r} is not a date") from None
+    moment = moment_of(text)
+    if moment is None:
+        raise Refused(f"{text!r} is not a date (2026-12-05), a time with its zone "
+                      "(2026-12-05T17:03:00-08:00) or a time ago (7d, 12h, 30m)")
+    return moment
+
+
+def file_moment(name):
+    found = FILE_NAME.fullmatch(name)
+    if not found:
+        return None
+    try:
+        return datetime(*map(int, found.groups()), tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def read_lines(bucket, since, until, unreadable=None):
+    """Every line of the log files written from `since` to `until` (and a few minutes past),
+    whose own time is from `since` to `until`, in the order of their files and within each
+    file as written. A line that is not a JSON object with a time is counted in
+    `unreadable` (a Counter, by file) and skipped; a file not of the log's own form is left
+    alone."""
+    for _entry, moment, line in read_stored_lines(bucket, since, until, unreadable):
+        yield moment, line
+
+
+def read_stored_lines(bucket, since, until, unreadable=None):
+    """As `read_lines`, each line with the listing's entry of the file that holds it, whose
+    `stored_at` is the moment the bucket stored that file, on the bucket's own clock."""
+    unreadable = unreadable if unreadable is not None else Counter()
+    day = since.astimezone(timezone.utc).date()
+    last = (until + FILE_REACH).astimezone(timezone.utc).date()
+    while day <= last:
+        for entry in bucket.list(day.strftime("%Y/%m/%d/")):
+            written = file_moment(entry.name)
+            if written is None or written < since or written > until + FILE_REACH:
+                continue
+            body, _marker = bucket.get(entry.name)
+            for text in body.decode("utf-8", "replace").splitlines():
+                try:
+                    line = json.loads(text)
+                except ValueError:
+                    unreadable[entry.name] += 1
+                    continue
+                moment = moment_of(line.get("time")) if isinstance(line, dict) else None
+                if moment is None:
+                    unreadable[entry.name] += 1
+                    continue
+                if since <= moment <= until:
+                    yield entry, moment, line
+        day += timedelta(days=1)
+
+
+def matches(line, args):
+    """Whether a line is one the filters ask for."""
+    jobs = {line.get(field) for field in ("slice", "job", "delivery")}
+    return all((
+        args.component is None or line.get("component") == args.component,
+        args.group is None or line.get("group") == args.group,
+        args.user is None or line.get("user_key") == args.user,
+        args.connector is None or line.get("connector") == args.connector,
+        args.job is None or args.job in jobs,
+        args.event is None or line.get("event") == args.event))
+
+
+def shown(moment, line):
+    rest = {key: value for key, value in line.items()
+            if key not in ("time", "component", "event")}
+    return (f"{pacific(moment)}  {line.get('component', '?')}  {line.get('event', '?')}  "
+            f"{json.dumps(rest, ensure_ascii=False, sort_keys=True)}")
+
+
+# The reports: each takes [(moment, line)] and gives the lines to print.
+
+def report_errors(lines):
+    codes = Counter()
+    for _moment, line in lines:
+        error = line.get("error")
+        if line.get("event") == "error" and isinstance(line.get("code"), str):
+            codes[line["code"]] += 1
+        elif isinstance(line.get("error_code"), str):
+            codes[line["error_code"]] += 1
+        elif isinstance(error, dict) and isinstance(error.get("code"), str):
+            codes[error["code"]] += 1
+    if not codes:
+        return ["No error in this time."]
+    return [f"{count:7d}  {code}" for code, count in
+            sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
+
+
+def report_active(lines):
+    users, groups = defaultdict(set), defaultdict(set)
+    for moment, line in lines:
+        day = moment.astimezone(PACIFIC).strftime("%a %Y-%m-%d")
+        if isinstance(line.get("user_key"), str):
+            users[day].add(line["user_key"])
+        if isinstance(line.get("group"), str):
+            groups[day].add(line["group"])
+    days = sorted(set(users) | set(groups), key=lambda d: d[4:])
+    if not days:
+        return ["No user or group did anything in this time."]
+    out = []
+    for day in days:
+        out.append(f"{day}  {len(users[day])} users, {len(groups[day])} groups")
+        out.append(f"    users: {', '.join(sorted(users[day])) or '-'}")
+        out.append(f"    groups: {', '.join(sorted(groups[day])) or '-'}")
+    return out
+
+
+def report_groups(lines):
+    slices, prints = defaultdict(Counter), defaultdict(Counter)
+    for _moment, line in lines:
+        group = line.get("group") if isinstance(line.get("group"), str) else "(no group)"
+        if line.get("event") == "slice_ended":
+            slices[group][str(line.get("state", "?"))] += 1
+        elif line.get("event") == "delivery_ended":
+            how = line.get("how") or line.get("ended") or line.get("state") or "?"
+            prints[group][str(how)] += 1
+    if not slices and not prints:
+        return ["No slice and no print ended in this time."]
+    out = []
+    for group in sorted(set(slices) | set(prints)):
+        each = lambda c: ", ".join(f"{k} {v}" for k, v in sorted(c.items())) or "none"  # noqa: E731
+        out.append(f"{group}  slices: {sum(slices[group].values())} ({each(slices[group])})"
+                   f"  prints: {sum(prints[group].values())} ({each(prints[group])})")
+    return out
+
+
+def report_hours(lines):
+    hours = Counter(moment.astimezone(PACIFIC).hour for moment, line in lines
+                    if isinstance(line.get("user_key"), str))
+    if not hours:
+        return ["No line with a user in this time."]
+    return [f"{hour:02d}:00-{hour:02d}:59 PT  {count}" for hour, count in
+            sorted(hours.items(), key=lambda item: (-item[1], item[0]))]
+
+
+def _near(line):
+    """Why a line is a slice near a limit, or None."""
+    if line.get("level") == "warning" or line.get("warning") is True \
+            or "near_limit" in str(line.get("event", "")):
+        return str(line.get("detail") or line.get("event"))
+    peak, ceiling = line.get("peak_rss_kb"), line.get("memory_ceiling_mb")
+    if _number(peak) and _number(ceiling) and ceiling > 0 and peak / 1024 > NEAR * ceiling:
+        return f"peak {peak / 1024:.0f} MB of a ceiling of {ceiling} MB"
+    took, limit = line.get("orca_wall_s"), line.get("time_limit_s")
+    if _number(took) and _number(limit) and limit > 0 and took > NEAR * limit:
+        return f"Orca ran {took:.0f} s of a limit of {limit} s"
+    return None
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def report_near_limit(lines):
+    out = []
+    for moment, line in lines:
+        why = _near(line)
+        if why is not None:
+            out.append(f"{pacific(moment)}  {line.get('group', '-')}  "
+                       f"{line.get('job') or line.get('slice') or '-'}  {why}")
+    return out or ["No slice came near a limit in this time."]
+
+
+#: The reports of who uses the service and how, from which the test identity's lines (the
+#: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
+#: users alone. Every line is still printed without `--report`, and `--user` finds them.
+WHO_USES = ("errors", "active", "groups", "hours")
+
+
+def without_test_identity(lines):
+    """(the lines but the test identity's, how many were left out)."""
+    kept = [(moment, line) for moment, line in lines
+            if not walk_identity.is_test_identity(line.get("user_key"), line.get("group"))]
+    return kept, len(lines) - len(kept)
+
+
+def report_onshape(lines, oldest):
+    months = Counter(moment.astimezone(PACIFIC).strftime("%Y-%m") for moment, line in lines
+                     if line.get("event") == "onshape_call")
+    held = f"the log holds lines from {pacific(oldest)}" if oldest else "the log holds no line"
+    out = [f"{sum(months.values())} calls to Onshape this year in the log ({held})."]
+    out.extend(f"    {month}  {count}" for month, count in sorted(months.items()))
+    return out
+
+
+# The command.
+
+def parser():
+    parse = argparse.ArgumentParser(prog=f"python -m {COMMAND}",
+                                    description=__doc__.splitlines()[0])
+    parse.add_argument("--folder", help="read this folder, not the log bucket")
+    for name in ("component", "group", "user", "connector", "job", "event"):
+        parse.add_argument(f"--{name}")
+    parse.add_argument("--since", default="1d")
+    parse.add_argument("--until")
+    parse.add_argument("--report", choices=REPORTS)
+    parse.add_argument("--json", action="store_true")
+    return parse
+
+
+def bucket_of(args, environ, clock, *, transport=None):
+    """The log bucket to read: the folder asked for; or R2, with keys given
+    (`PENGUIN_LOG_READER_*`, all four) or else derived from the agents' Cloudflare token
+    (`token_keys`), the bucket `PENGUIN_LOG_READER_BUCKET` or `penguinslicer-log`.
+    `transport` reaches stand-ins in tests."""
+    if args.folder:
+        return FolderBucket(args.folder, clock)
+    extra = {} if transport is None else {"transport": transport}
+    if all(environ.get(name) for name in READER_SETTINGS):
+        return R2Bucket(*(environ[name] for name in (
+            "PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_BUCKET",
+            "PENGUIN_LOG_READER_ACCESS_KEY_ID", "PENGUIN_LOG_READER_SECRET_ACCESS_KEY")),
+            clock, **extra)
+    for name in (token_keys.TOKEN_VARIABLE, token_keys.ACCOUNT_VARIABLE):
+        if not environ.get(name):
+            raise Refused(f"{name} is not set: the log bucket is read with keys derived from "
+                          "the agents' Cloudflare token (or give --folder)")
+    try:
+        key_id, secret, endpoint = token_keys.s3_keys(
+            environ[token_keys.TOKEN_VARIABLE], environ[token_keys.ACCOUNT_VARIABLE],
+            transport=transport)
+    except token_keys.TokenRefused as exc:
+        raise Refused(str(exc)) from None
+    return R2Bucket(endpoint, environ.get("PENGUIN_LOG_READER_BUCKET") or LOG_BUCKET, key_id,
+                    secret, clock, **extra)
+
+
+def oldest_held(bucket):
+    """The moment of the oldest file of the log's own form, or None."""
+    for entry in bucket.list(""):
+        written = file_moment(entry.name)
+        if written is not None:
+            return written
+    return None
+
+
+def main(argv, *, environ, stdout, stderr, clock):
+    try:
+        args = parser().parse_args(argv)
+    except SystemExit as exit_:
+        return 2 if exit_.code else 0
+    now = datetime.fromtimestamp(clock.now(), timezone.utc)
+    try:
+        since = when(args.since, now)
+        until = when(args.until, now) if args.until else now
+        if args.report == "onshape":
+            since = datetime(now.astimezone(PACIFIC).year, 1, 1, tzinfo=PACIFIC)
+        bucket = bucket_of(args, environ, clock)
+    except Refused as exc:
+        print(f"{COMMAND}: {exc}", file=stderr)
+        return 2
+    unreadable = Counter()
+    try:
+        lines = [(moment, line) for moment, line in read_lines(bucket, since, until, unreadable)
+                 if matches(line, args)]
+        oldest = oldest_held(bucket) if args.report == "onshape" else None
+    except BucketUnavailable as exc:
+        print(f"{COMMAND}: the log bucket could not be read: {exc}", file=stderr)
+        return 1
+    if args.report is None:
+        for moment, line in lines:
+            if args.json:
+                print(json.dumps(dict(line, time_pacific=pacific(moment)), ensure_ascii=False),
+                      file=stdout)
+            else:
+                print(shown(moment, line), file=stdout)
+    else:
+        print(f"{args.report}: {pacific(since)} to {pacific(until)}", file=stdout)
+        if args.report in WHO_USES:
+            lines, walked = without_test_identity(lines)
+            if walked:
+                print(f"({walked} lines of the test identity, the walk after each deploy, "
+                      "left out)", file=stdout)
+        made = {"errors": report_errors, "active": report_active, "groups": report_groups,
+                "hours": report_hours, "near-limit": report_near_limit}
+        result = report_onshape(lines, oldest) if args.report == "onshape" \
+            else made[args.report](lines)
+        for text in result:
+            print(text, file=stdout)
+    if unreadable:
+        print(f"{COMMAND}: {sum(unreadable.values())} lines that are not the log's were "
+              f"skipped, in {len(unreadable)} files", file=stderr)
+    return 0

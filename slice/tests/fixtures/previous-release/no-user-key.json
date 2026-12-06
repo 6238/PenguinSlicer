@@ -1,0 +1,8 @@
+{
+  "code": "slice.no_user_key",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "where": {"stage": "checking"},
+  "remedy": "Tell the PenguinSlicer team what you were doing when it happened.",
+  "retryable": false,
+  "detail": "The slicer was not told whose request this is.\nPOST /parts without X-Penguin-User-Key"
+}

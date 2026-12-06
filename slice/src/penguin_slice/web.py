@@ -68,14 +68,18 @@ from werkzeug.exceptions import HTTPException
 
 from . import limits, part_store, settings_table
 from .errors import error_report, of_the_service, report_for_code
-from .jobs import FINAL, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
+from .jobs import FINAL, KEEP_ALIVE, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
 from .log_buffer import LogBuffer
 from .mesh import MeshError
 from .service import (BAD_CONFIGURATION_MESSAGE, UPLOAD_REMEDIES, clean_stale_scratch, make_scratch, parts_missing,
                       read_plate_configuration, slice_plate_configuration, upload_part)
-from .slicer import CANCELLED_MESSAGE, SCRATCH_UNWRITABLE_MESSAGE
+from .slicer import (CANCELLED_MESSAGE, SCRATCH_UNWRITABLE_MESSAGE, check_orca_user, orca_user, service_memory_kb,
+                     sweep_after_orca)
 
 USER_KEY_HEADER = "X-Penguin-User-Key"
+# What a quiet progress stream sends when nothing has changed for jobs.WAIT_S: a comment line
+# (contracts/slice-http-interface.md, the progress stream), which a client passes over.
+KEEP_ALIVE_LINE = ": keep-alive\n\n"
 UNKNOWN_JOB_MESSAGE = "The slicer does not know this slice; it may have expired."
 NOT_READY_MESSAGE = "The sliced file is not ready yet."
 NOT_OFFERED_MESSAGE = "The slicer does not offer {method} {path}."
@@ -152,7 +156,8 @@ def slice_worker(job_id, configuration, context):
     sliced = slice_plate_configuration(configuration, out, stop=context.stop, on_progress=context.progress)
     shutil.rmtree(configuration.work_dir / JOB_PARTS, ignore_errors=True)
     result = {"path": str(sliced.path), "summary": sliced.summary, "file": sliced.path.name,
-              "peak_rss_kb": sliced.peak_rss_kb, "orca_wall_s": sliced.wall_s,
+              "sliced_bytes": sliced.path.stat().st_size, "peak_rss_kb": sliced.peak_rss_kb,
+              "orca_wall_s": sliced.wall_s, "orca_cpu_s": sliced.cpu_s,
               "work_dir": str(configuration.work_dir)}
     for key in ("memory_note", "stop_note"):
         if getattr(sliced, key):
@@ -175,9 +180,19 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     (JobPool.log_failures). Raises limits.SettingError, before anything else, for a setting
     it refuses."""
     limits.max_peak_mb(environ)          # a bad setting stops the service at start
+    limits.time_limit_s(environ)
+    limits.stop_bound_s(environ)         # read again by serve, which uses it
+    version = limits.release_version(environ)
+    places = {"max_running": limits.max_running(environ), "max_queued": limits.max_waiting(environ)}
     store_bytes = part_store.max_bytes(environ)
+    user = orca_user(environ)
+    check_orca_user(user)
     work_dir = Path(work_dir or tempfile.mkdtemp(prefix="penguin-slice-")).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
+    if user is not None:
+        # What an earlier process's Orca left (a restart within the container) is made
+        # removable, and any process of Orca's user still running is ended.
+        sweep_after_orca(work_dir, user)
     # Every line goes into the buffer the front server collects (GET /log) and on to `log`;
     # a failing buffer or sink is counted (SafeLog) and changes no answer.
     buffer = log if isinstance(log, LogBuffer) else LogBuffer(sink=log)
@@ -186,15 +201,18 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     if store is None:
         store = part_store.PartStore(make_scratch(work_dir, STORE_LABEL), store_bytes)
 
-    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log)
+    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log, **places)
     if start_sweeper:
         pool.start_sweeper(also=(store.sweep,))
+        pool.start_load_lines(service_memory_kb, version=version)
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
     app.extensions["penguin_slice_pool"] = pool
     app.extensions["penguin_slice_store"] = store
     app.extensions["penguin_slice_log"] = log
     app.extensions["penguin_slice_log_buffer"] = buffer
+    app.extensions["penguin_slice_version"] = version
+    health = json.dumps({"version": version})     # made once: the route reads nothing
     every_line = log
 
     def log(entry):
@@ -487,6 +505,13 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     def gone(job_id, exc):
         return _report("slice.file_gone", FILE_GONE_MESSAGE, f"job {job_id}: {type(exc).__name__}: {exc}", 410)
 
+    @app.get("/health")
+    def healthy():
+        """Railway's health check of the slice service at Railway (phase 3): 200 at once with
+        the version, for any caller. It reads nothing, takes no lock a slice, a stop or a
+        gathering holds, and writes no line, so a check every few seconds fills no log."""
+        return Response(health, mimetype="application/json")
+
     @app.get("/settings-table")
     def settings():
         """The table of settings whole, gzip-encoded when the request accepts it. It answers
@@ -542,7 +567,10 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
 
         def stream():
             for report in pool.follow(job_id):
-                yield f"id: {report['sequence']}\nevent: progress\ndata: {json.dumps(report)}\n\n"
+                if report is KEEP_ALIVE:
+                    yield KEEP_ALIVE_LINE          # nothing new: a comment line keeps the connection open
+                else:
+                    yield f"id: {report['sequence']}\nevent: progress\ndata: {json.dumps(report)}\n\n"
         return Response(stream(), mimetype="text/event-stream", headers={"Cache-Control": "no-store"})
 
     @app.delete("/slices/<job_id>")

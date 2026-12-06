@@ -1,0 +1,20 @@
+# The context of every image built from this repository (the slice container's,
+# slice/Dockerfile, and the front server's, front/Dockerfile): the repository's root, without
+# what is made on one machine. front/, delivery/, wizard/ and contracts/ are kept whole.
+.git
+.worktrees
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.hypothesis
+**/.coverage
+**/htmlcov
+**/node_modules
+# Orca, installed by slice/scripts/install-orca.sh inside the image; the slice service's
+# tests, which the image does not run.
+slice/tools
+slice/tests
+slice/tests_orca
+slice/trials
+together/.connector-wheels

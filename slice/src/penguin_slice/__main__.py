@@ -2,6 +2,10 @@
 
     uv run python -m penguin_slice serve --work <dir> [--host 127.0.0.1] [--port 8640]
 
+`--host ::` listens on every address of both families, IPv6 and IPv4, as the slice container
+does on Railway's private network (slice/container/as-the-service.sh); the default is the
+loopback address only.
+
 `serve` runs the HTTP interface (web.py) on a threaded server, writing one JSON log line for
 each slice job transition and each of its own on stderr, until it is asked to stop. Ctrl-C
 and SIGTERM (what a container host sends) are the same request to stop
@@ -12,9 +16,14 @@ and SIGTERM (what a container host sends) are the same request to stop
    answering every request until no done slice job still holds a sliced file the front
    server has not collected (DELETE /slices/<job>/file); then, its last line written, it
    goes on answering until the front server has received every line it wrote (GET /log), at
-   most GATHER_BOUND_S, and exits 0.
+   most GATHER_BOUND_S, and exits 0. With the stop's own bound, PENGUIN_SLICE_STOP_S (set
+   hosted), the drain is waited for at most that long, and the lines are not waited for.
 2. A second also ends the running slice job early ("shutdown") and exits 0 once Orca is gone,
    without waiting for any sliced file to be collected; such a file is lost with the process.
+   The stop's own bound, passed, stops it the same way.
+3. With the stop's own bound, the end of the stop after its drain (the wait for Orca to go and
+   the wait for the answers being written) shares STOP_END_S, so the whole stop fits inside
+   the slice service's draining time.
 
 A setting it refuses (limits.SettingError) stops it at start, before it listens, with a
 message naming the setting on stderr and exit status 2; an address it cannot listen on, with
@@ -28,11 +37,15 @@ import logging
 import os
 import queue
 import signal
+import socket
 import sys
 import threading
+import time
+import traceback
 
-from werkzeug.serving import WSGIRequestHandler, make_server
+from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
+from . import limits
 from .limits import SettingError
 
 DEFAULT_PORT = 8640
@@ -40,15 +53,24 @@ STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 M_ARENA_MAX = -8          # glibc's mallopt parameter for the most malloc arenas
 MALLOC_ARENAS = 2         # the request threads' and the slice jobs' threads share these
 STOP, DRAINED = "stop", "drained"     # what run_until_stopped waits for, in its queue
+STOP_BOUND = "stop_bound"             # the stop's own bound passed (PENGUIN_SLICE_STOP_S)
 GATHERED, BOUND = "gathered", "bound"  # what wait_until_gathered waits for, in the same queue
 # Once stopped, the longest serve waits for the answers being written to finish (*proposed*):
 # every answer after the drain is short (each slice job has ended), so this bounds a hang.
 STOP_ANSWERS_S = 10
+# With the stop's own bound (PENGUIN_SLICE_STOP_S, hosted), the longest the end of the stop
+# takes once the wait for the drain is over, however it ended (*proposed*): the wait for Orca
+# to go (SIGTERM, slicer.STOP_GRACE_S of 5 s, then SIGKILL) and the wait for the answers being
+# written share it. Hosted, the whole stop is then held to 20 + 8 = 28 s, inside the slice
+# service's draining time of 30 s; what is still running past it is left to the end of the
+# process, every line already written.
+STOP_END_S = 8
 # Once stopped, the longest serve waits for the front server to receive its last log line
 # (contracts/slice-http-interface.md, "Gathered before it exits"): the front server's interval
 # of 5 s, and 5 s for one late or failed gathering and the round trips.
 GATHER_BOUND_S = 10
 TIMER = threading.Timer       # the bound's timer; the fast suite replaces it
+MONOTONIC = time.monotonic    # what is left of STOP_END_S is read on it
 # A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
 HTTP_SERVER_MESSAGE_CHARS = 2000
 
@@ -73,8 +95,13 @@ class _ToTheLog(logging.Handler):
             message = record.getMessage()
         except Exception as exc:                  # noqa: BLE001 - a bad format never stops the server
             message = f"(unformattable: {exc!r})"
-        self._log({"event": "http_server_message", "level": record.levelname.lower(),
-                   "message": message[:HTTP_SERVER_MESSAGE_CHARS]})
+        entry = {"event": "http_server_message", "level": record.levelname.lower(),
+                 "message": message[:HTTP_SERVER_MESSAGE_CHARS]}
+        if record.exc_info:
+            # An exception the web server caught (one raised while an answer was being
+            # streamed, for one): every exception's line carries its stack trace.
+            entry["traceback"] = "".join(traceback.format_exception(*record.exc_info))[-HTTP_SERVER_MESSAGE_CHARS:]
+        self._log(entry)
 
 
 @contextlib.contextmanager
@@ -122,12 +149,18 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
-def run_until_stopped(pool, events, log, before_stopped=lambda: None):
+def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, stop_bound_s=None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
     put into), then stop as the module says: "drained" once the pool is drained, or
-    "second_stop" at a second STOP. Either way the pool is shut down, and `before_stopped()`
-    has run (serve's wait for the answers being written) before the line
-    `slice_service_stopped` is written and it returns."""
+    "second_stop" at a second STOP, or "stop_bound" when `stop_bound_s` (PENGUIN_SLICE_STOP_S)
+    passes first on TIMER, which stops as a second stop does. Either way the pool is shut
+    down, and `before_stopped(seconds)` has run (serve's wait for the answers being written,
+    for at most `seconds`) before the line `slice_service_stopped` is written and it returns.
+    With `stop_bound_s`, the shutdown and `before_stopped` share STOP_END_S from the end of
+    the wait for the drain: a shutdown still running past it writes
+    `slice_service_orca_not_gone` and is left running, and `before_stopped` is given what is
+    left (at most STOP_ANSWERS_S); without, the shutdown is waited for and `before_stopped`
+    is given STOP_ANSWERS_S."""
     while events.get() != STOP:
         pass
     ended = pool.stop()
@@ -139,14 +172,53 @@ def run_until_stopped(pool, events, log, before_stopped=lambda: None):
             pool.wait_drained()
             events.put(DRAINED)
         threading.Thread(target=tell_when_drained, name="slice-stop-drain", daemon=True).start()
-        if events.get() == STOP:
+        deadline = None
+        if stop_bound_s is not None:
+            deadline = TIMER(stop_bound_s, lambda: events.put(STOP_BOUND))
+            deadline.daemon = True
+            deadline.start()
+        try:
+            got = events.get()
+        finally:
+            if deadline is not None:
+                deadline.cancel()
+        if got == STOP:
             how = "second_stop"
             log({"event": "slice_service_stopping", "stop": 2})
-    pool.shutdown()          # at a second stop, ends the running slice job early and waits until Orca is gone
-    before_stopped()
-    lost = [entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
+        elif got == STOP_BOUND:
+            how = "stop_bound"
+            log({"event": "slice_service_stopping", "stop": "bound", "bound_s": stop_bound_s})
+    if stop_bound_s is None:
+        pool.shutdown()      # at a second stop, ends the running slice job early and waits until Orca is gone
+        before_stopped(STOP_ANSWERS_S)
+    else:
+        end = MONOTONIC() + STOP_END_S
+        if not _within(pool.shutdown, STOP_END_S):
+            log({"event": "slice_service_orca_not_gone", "waited_s": STOP_END_S})
+        before_stopped(max(0, min(STOP_ANSWERS_S, end - MONOTONIC())))
+    lost =[entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
     log({"event": "slice_service_stopped", "how": how, "files_lost": lost})
     return how
+
+
+def _within(action, seconds):
+    """Run `action()` on a thread of its own and wait for it at most `seconds`: whether it
+    ended. A failure it raised within them is raised here."""
+    ended, failed = threading.Event(), []
+
+    def run():
+        try:
+            action()
+        except BaseException as exc:             # noqa: BLE001 - handed back to the caller
+            failed.append(exc)
+        finally:
+            ended.set()
+    threading.Thread(target=run, name="slice-stop-end", daemon=True).start()
+    if not ended.wait(seconds):
+        return False
+    if failed:
+        raise failed[0]
+    return True
 
 
 def wait_until_gathered(buffer, events, log):
@@ -222,6 +294,22 @@ class InFlight:
             return self._changed.wait_for(lambda: not self._answering, seconds)
 
 
+class _Server(ThreadedWSGIServer):
+    """werkzeug's threaded server, which on an IPv6 address (`--host ::`, as the slice
+    container listens on Railway's private network) also takes IPv4: IPV6_V6ONLY is cleared
+    before it binds, whatever the machine's default (net.ipv6.bindv6only)."""
+
+    def server_bind(self):
+        if self.address_family == socket.AF_INET6:
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+def make_server(host, port, app, threaded=True, request_handler=None):
+    """The threaded server `serve` listens on (werkzeug's make_server, but for _Server)."""
+    return _Server(host, port, app, request_handler)
+
+
 def serve(args, stderr):
     from .web import create_app
 
@@ -246,19 +334,24 @@ def serve(args, stderr):
             return 1
         listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True)
         listening.start()
-        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid()})
-        def answers_written():
-            if not answering.wait_idle(STOP_ANSWERS_S):
+        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
+             "version": app.extensions["penguin_slice_version"]})
+        def answers_written(seconds=STOP_ANSWERS_S):
+            if not answering.wait_idle(seconds):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),
-                     "waited_s": STOP_ANSWERS_S})
+                     "waited_s": seconds})
         try:
             # The answers being written are finished before slice_service_stopped: above all
             # the front server's DELETE of the last sliced file, which is what drained it, and
             # whose answer tells the front server its file is stored.
-            how = run_until_stopped(pool, events, log, before_stopped=answers_written)
-            if how == "drained":
-                # Then it goes on answering until the front server holds every line it wrote,
-                # and the answer that was the receipt is written before it exits.
+            stop_bound_s = limits.stop_bound_s()
+            how = run_until_stopped(pool, events, log, before_stopped=answers_written,
+                                    stop_bound_s=stop_bound_s)
+            if how == "drained" and stop_bound_s is None:
+                # On one machine it then goes on answering until the front server holds every
+                # line it wrote, and the answer that was the receipt is written before it exits.
+                # With the stop's own bound (hosted) it does not: Railway has moved the name to
+                # the new container, so nothing can count on reaching this one to gather.
                 wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log)
                 answers_written()
         finally:

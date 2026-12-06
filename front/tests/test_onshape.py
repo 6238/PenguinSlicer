@@ -1,0 +1,117 @@
+"""The front server's client for Onshape on its own (README-details.md, "Calls to Onshape"),
+against the stand-in: what it asks, what it counts, and how it reads an answer it did not
+expect."""
+
+import io
+
+import pytest
+
+from front_helpers import Lines
+from onshape_standin import CLIENT_ID, CLIENT_SECRET, OnshapeStandIn, query_of
+from penguin_front import onshape as onshape_module
+from penguin_front.__main__ import main
+from penguin_front.onshape import Onshape, OnshapeRefused
+
+
+@pytest.fixture
+def standin():
+    s = OnshapeStandIn()
+    s.start()
+    yield s
+    s.stop()
+
+
+@pytest.fixture
+def log():
+    return Lines()
+
+
+@pytest.fixture
+def client(standin, log, clock):
+    return Onshape(client_id=CLIENT_ID, client_secret=CLIENT_SECRET,
+                   redirect_uri="http://127.0.0.1:1/signin/callback", log=log, clock=clock,
+                   authorize_url=standin.url + "/oauth/authorize",
+                   token_url=standin.url + "/oauth/token", api_url=standin.url + "/api/v13")
+
+
+def tokens_from(standin, client):
+    import httpx
+
+    back = httpx.get(client.approval_address("s"), follow_redirects=False).headers["Location"]
+    return client.exchange(query_of(back)["code"])
+
+
+def test_a_client_id_ending_in_an_equals_sign_reaches_onshape_intact(client, standin):
+    # The PenguinSlicer app's id ends in `=` (registered Sat 2026-12-05): encoded as %3D in
+    # the approval address, and whole in HTTP Basic; the stand-in compares both.
+    from urllib.parse import parse_qs, urlsplit
+
+    assert CLIENT_ID.endswith("=")
+    address = client.approval_address("s")
+    assert "client_id=" + CLIENT_ID[:-1] + "%3D&" in address
+    assert parse_qs(urlsplit(address).query)["client_id"] == [CLIENT_ID]
+    assert tokens_from(standin, client)["access"]
+
+
+def test_onshapes_addresses_are_those_seen_working_unless_a_setting_replaces_them(log, clock):
+    # SEEN working in PenguinCAM: cad.onshape.com, the credentials in HTTP Basic. The
+    # documented host is what the settings switch to.
+    client = Onshape(client_id="i", client_secret="s", redirect_uri="https://x/signin/callback",
+                     log=log, clock=clock)
+    assert client.authorize_url == "https://cad.onshape.com/oauth/authorize"
+    assert client.token_url == "https://cad.onshape.com/oauth/token"
+    assert onshape_module.DOCUMENTED_AUTHORIZE_URL == "https://oauth.onshape.com/oauth/authorize"
+    assert onshape_module.DOCUMENTED_TOKEN_URL == "https://oauth.onshape.com/oauth/token"
+    documented = Onshape(client_id="i", client_secret="s", redirect_uri="https://x/cb", log=log,
+                         clock=clock, authorize_url=onshape_module.DOCUMENTED_AUTHORIZE_URL,
+                         token_url=onshape_module.DOCUMENTED_TOKEN_URL)
+    assert documented.approval_address("st").startswith(
+        "https://oauth.onshape.com/oauth/authorize?")
+    assert documented.token_url == "https://oauth.onshape.com/oauth/token"
+    assert client.api_url == "https://cad.onshape.com/api/v13"
+    assert onshape_module.SCOPES == "OAuth2ReadPII OAuth2Read"
+    query = query_of(client.approval_address("st"))
+    assert query == {"response_type": "code", "client_id": "i",
+                     "redirect_uri": "https://x/signin/callback",
+                     "scope": "OAuth2ReadPII OAuth2Read", "state": "st"}
+
+
+def test_an_answer_without_expires_in_or_a_refresh_token_is_read_with_the_defaults(standin,
+                                                                                    client):
+    standin.next_exchange = (200, {"access_token": "a" * 30, "expires_in": True})
+    assert client.exchange("any") == {"access": "a" * 30, "refresh": None, "expires_in": 3600}
+
+
+def test_an_answer_that_is_not_json_is_a_refusal(standin, client, log):
+    tokens = tokens_from(standin, client)
+    standin.app.view_functions["sessioninfo"] = lambda: ("<html>not json</html>", 200)
+    with pytest.raises(OnshapeRefused, match="no JSON"):
+        client.who(tokens)
+    assert log.events("onshape_call")[-1]["status"] == 200
+
+
+def test_a_listing_that_is_not_an_object_reads_as_no_group(standin, client):
+    tokens = tokens_from(standin, client)
+    standin.app.view_functions["companies"] = lambda: ("[1, 2]", 200,
+                                                       {"Content-Type": "application/json"})
+    assert client.groups(tokens, "u") == []
+
+
+def test_each_call_writes_one_line_naming_it_and_the_exchange_one_of_its_own(standin, client,
+                                                                             log):
+    tokens = tokens_from(standin, client)
+    client.who(tokens)
+    client.groups(tokens, "u1")
+    assert [(line["endpoint"], line["user_key"]) for line in log.events("onshape_call")] == [
+        ("/users/sessioninfo", standin.user["id"]), ("/companies", "u1")]
+    assert [line["status"] for line in log.events("onshape_token")] == [200]
+    assert len(standin.calls) == 2
+
+
+def test_the_calibration_command_is_a_command_of_its_own(tmp_path):
+    stdout = io.StringIO()
+    status = main(["onshape-calibration", "--port", "0", "--out", str(tmp_path / "r.json")],
+                  environ={}, stdout=stdout, stderr=io.StringIO())
+    # The settings file's client identifier (empty until the owner gives it) or the secret
+    # is missing here: the command says which, and serves nothing.
+    assert status == 2 and "onshape-calibration: stopped: PENGUIN" in stdout.getvalue()

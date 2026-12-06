@@ -14,9 +14,7 @@ id: 17
 event: progress
 data: {"job": "j7c1d03ae", "state": "running", "stage": "generating_supports", "stage_label": "Checking and generating supports", "fraction": 0.42, "elapsed_s": 31.5, "expected_s": 75, "sequence": 17}
 
-id: 17
-event: progress
-data: {"job": "j7c1d03ae", "state": "running", "stage": "generating_supports", "stage_label": "Checking and generating supports", "fraction": 0.42, "elapsed_s": 31.5, "expected_s": 75, "sequence": 17}
+: keep-alive
 
 id: 38
 event: progress

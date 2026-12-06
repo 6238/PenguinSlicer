@@ -25,8 +25,11 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_files, connector_routes, identity, pages,
-               parts, printer, reports, settings_table, slices, streams)
+from . import (asking, configuration, connector_files, connector_routes, from_wizard,
+               hosting, identity, joints, pages, parts, printer, reports, settings_table,
+               signing_in,
+               slices, streams)
+from .onshape import Onshape
 from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
@@ -38,9 +41,11 @@ from .errors import FrontError, PassedReport, error_report
 from .following import Follower
 from .gathering import Gatherer
 from .keeping import Keeping
+from .newest import Newest
 from .ratelimit import RateLimit
 from .relaying import make_relay
 from .slice_client import SliceClient
+from .settings import REDUCED_WORDS
 from .version import is_version, version_at
 
 VERSION_HEADER = "X-PenguinSlicer-Version"
@@ -69,21 +74,29 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     app = Flask("penguin_front", static_folder=None)
     version = version or settings.version or version_at(clock.now())
     if settings.cookie_key is not None:
-        cookie_key = CookieKey(settings.cookie_key)
+        cookie_key = CookieKey(settings.cookie_key, settings.cookie_key_previous)
     else:
         cookie_key = CookieKey(secrets.token_bytes(MADE_KEY_BYTES))
     app.extensions[EXTENSION] = {
         "settings": settings, "clock": clock, "log": log, "version": version,
+        # This process's start, for the report of its joints (joints.py).
+        "started_at": clock.now(),
         "cookie_key": cookie_key,
         "pages": pages.load_pages(settings.wizard_dist, version,
                                   printer_poll_s=settings.printer_poll_s,
                                   retry_first_wait_s=settings.retry_first_wait_s),
-        "state_bucket": state_bucket or FolderBucket(settings.state_dir, clock),
+        "state_bucket": state_bucket or hosting.state_bucket(settings, clock),
         "slice": slice_client or SliceClient(settings.slice_url),
         "part_uploads": RateLimit(clock, parts.PART_UPLOADS_PER_MINUTE),
         "part_uploads_per_minute": parts.PART_UPLOADS_PER_MINUTE,
         "submissions": RateLimit(clock, slices.SUBMISSIONS_PER_MINUTE),
         "submissions_per_minute": slices.SUBMISSIONS_PER_MINUTE,
+        # Failed sign-ins, from phase 3: by the client's address and for the whole service.
+        "sign_in_failures": RateLimit(clock, signing_in.SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE),
+        "sign_in_failures_all": RateLimit(clock, signing_in.SIGN_IN_FAILURES_PER_MINUTE),
+        # The client for Onshape, from phase 3; None with the development identity on, which
+        # signs in without Onshape.
+        "onshape": onshape_client(settings, clock=clock, log=log),
     }
     ctx = app.extensions[EXTENSION]
     # The printer connector's file and code, packed once, here, before the relay is made: a
@@ -95,10 +108,22 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
                    log=log)
     ctx["relay_package"] = relay_package
+    # The reduced form is never silent: once nothing more can refuse the start, one warning
+    # line for each thing this front server runs without (settings.reductions), printed and
+    # in the log, at every start.
+    for what in settings.reductions:
+        log.write("reduced_form", what=what, detail=REDUCED_WORDS[what])
     # The relay's word on a sliced file's prints, wherever the front server reckons expiry.
     ctx["keeping"] = Keeping(ctx["relay"], relay_package, log)
+    # Whether this front server is the newest of those alive on the buckets, asked before each
+    # round of background work; armed by the running server at its start and claimed once
+    # Railway gives it traffic (`server.serve`), and until then nothing is read. Its own
+    # rounds, which refresh its record or watch another's, run at the gathering's interval.
+    ctx["newest"] = newest = Newest(bucket=ctx["state_bucket"], clock=clock, log=log,
+                                    version=version, every_s=settings.log_gather_s)
     ctx["follower"] = Follower(clock=clock, slice_client=ctx["slice"],
-                               bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"])
+                               bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"],
+                               newest=newest)
     ctx["streams"] = Streams(clock)
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
@@ -106,17 +131,26 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                              follower=ctx["follower"], log=log,
                              log_bucket=getattr(log, "bucket", None), keeping=ctx["keeping"],
                              keep_log_within=isinstance(getattr(log, "bucket", None),
-                                                        FolderBucket))
+                                                        FolderBucket), newest=newest)
     # Started by the running server too: what the slice service holds, found again at start.
     ctx["collector"] = Collector(clock=clock, slice_client=ctx["slice"],
-                                 bucket=ctx["state_bucket"], follower=ctx["follower"], log=log)
+                                 bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
+                                 newest=newest)
     # And the gathering of the slice service's log lines, every 5 seconds (LOG_GATHER_S, or
     # PENGUIN_LOG_GATHER_S).
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
-                               every_s=settings.log_gather_s)
-    for part in (pages, identity, configuration, settings_table, parts, slices, asking,
-                 streams, reports, printer):
+                               every_s=settings.log_gather_s, newest=newest)
+    # A front server that finds a newer one stops its background work at once and goes on
+    # answering requests: each following, collecting, gathering and sweep asks `may_work`
+    # first and is refused, and the relay does no more of its own rounds' writing. Standing
+    # down is undone when the newer one's record goes stale (`Newest.round`): the relay is
+    # told, and the running server starts the background work again (`server._begin`).
+    if ctx["relay"] is not None:
+        newest.on_stand_down(ctx["relay"].stand_down)
+        newest.on_take_up(ctx["relay"].take_up)
+    for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
+                 asking, streams, reports, printer, hosting, joints):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)
@@ -138,6 +172,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                 or "%2f" in sent.lower() or "//" in request.environ.get("PATH_INFO", ""):
             raise FrontError("front.no_such_request",
                              f"{request.method} {_path()} is not offered")
+
+    # After the check of what is offered, so that a request not offered is answered `404`.
+    from_wizard.register(app)
 
     @app.errorhandler(FrontError)
     def refused(error):
@@ -174,6 +211,25 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         return response
 
     return app
+
+
+def onshape_client(settings, *, clock, log):
+    """The client for Onshape of `settings`, its callback at `<PENGUIN_BASE_URL>/signin/
+    callback`, the address registered with the Onshape app; None with the development identity
+    on. With PENGUIN_ONSHAPE_RECORD given (the calibration command), it tells the record the
+    shape of every answer."""
+    if settings.dev_identity or "sign_in" in settings.reductions:
+        return None                  # no trip is made: the development identity, or none set up
+    recorder = None
+    if settings.onshape_record is not None:
+        from .calibration import recording_for
+        recorder = recording_for(settings.onshape_record)
+    return Onshape(client_id=settings.onshape_client_id,
+                   client_secret=settings.onshape_client_secret,
+                   redirect_uri=settings.base_url + "/signin/callback", log=log, clock=clock,
+                   authorize_url=settings.onshape_authorize_url,
+                   token_url=settings.onshape_token_url, api_url=settings.onshape_api_url,
+                   recorder=recorder)
 
 
 def _answer_report(log, status, report, body=None, **extra):

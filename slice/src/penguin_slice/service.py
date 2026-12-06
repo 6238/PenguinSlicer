@@ -147,6 +147,7 @@ class SlicedFile:
     summary: dict
     peak_rss_kb: int | None = None
     wall_s: float | None = None
+    cpu_s: float | None = None          # slicer.SliceResult.cpu_s: Orca's processor time
     memory_note: str | None = None      # slicer.SliceResult.memory_note: the peak passed the ceiling
     stop_note: str | None = None        # slicer.SliceResult.stop_note: a stop reached Orca after the file was complete
 
@@ -612,6 +613,7 @@ def read_plate_configuration(data, find, environ=None):
                               filament=filament, process=process, printer=data.get("printer"), labels=labels,
                               supports_on=supports, estimated_peak_mb=limits.estimate_peak_mb(volumes, supports),
                               memory_ceiling_mb=limits.max_peak_mb(environ),
+                              time_limit_s=limits.time_limit_s(environ),
                               expected_s=limits.estimate_seconds(volumes, supports),
                               delivered_name=delivered_file_name([e.name for e in entries.values()],
                                                                  data.get("local_time")),
@@ -690,8 +692,14 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
         try:
             # The scratch folder is inside out_dir, so this is a rename on one file system:
             # it replaces a file of the same name and fails on a folder of that name, so
-            # `final` is always the sliced file itself.
-            os.replace(result.output_path, final)
+            # `final` is always the sliced file itself. A sliced file Orca's own user wrote
+            # is first copied into one of this process's own, which no later Orca can alter.
+            source = Path(result.output_path)
+            if source.stat().st_uid != os.getuid():
+                own = scratch / f"{source.name}.own"
+                shutil.copyfile(source, own)
+                source = own
+            os.replace(source, final)
         except OSError as exc:
             raise _unwritable(exc) from None
     finally:
@@ -699,4 +707,5 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
     summary = {"file": configuration.delivered_name, "instances": len(configuration.instances), **result.summary(),
                "part_warnings": configuration.part_warnings(), **plate_needs(configuration.profiles)}
     return SlicedFile(path=final, summary=summary, peak_rss_kb=result.peak_rss_kb, wall_s=result.wall_s,
+                      cpu_s=result.cpu_s,
                       memory_note=result.memory_note, stop_note=result.stop_note)

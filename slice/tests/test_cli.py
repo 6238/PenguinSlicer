@@ -11,8 +11,10 @@ import os
 import queue
 import runpy
 import signal
+import socket
 import sys
 import threading
+import urllib.request
 
 import pytest
 
@@ -90,7 +92,10 @@ def test_usage_errors_exit_two(argv, capsys):
 def test_module_entry_point_runs_serve(tmp_path, monkeypatch, servers):
     monkeypatch.setattr(sys, "argv", ["penguin_slice", "serve", "--work", str(tmp_path / "work"), "--port", "0"])
     monkeypatch.delitem(sys.modules, "penguin_slice.__main__", raising=False)   # run it fresh, as -m does
-    monkeypatch.setattr("werkzeug.serving.make_server", lambda *a, **k: FakeServer(*a, on_serve=signalling(), **k))
+    class Threaded(FakeServer):           # what the fresh module's server class is made from
+        def __init__(self, host, port, app, handler=None):
+            super().__init__(host, port, app, threaded=True, on_serve=signalling(), request_handler=handler)
+    monkeypatch.setattr("werkzeug.serving.ThreadedWSGIServer", Threaded)
     # The module run fresh takes its TIMER from threading: the bound passes at once.
     monkeypatch.setattr(threading, "Timer", PassedBoundTimer)
     with pytest.raises(SystemExit) as caught:
@@ -119,6 +124,43 @@ def test_serve_runs_the_http_interface_until_stopped_and_shuts_its_pool_down(tmp
     assert (started["host"], started["port"], started["pid"]) == ("127.0.0.1", 43210, os.getpid())
 
 
+@pytest.mark.parametrize("raw, version", [("20261205T221405Z-1a2b3c4", "20261205T221405Z-1a2b3c4"),
+                                          ("", None), (None, None)])
+def test_the_version_is_on_the_start_line_and_the_load_lines(tmp_path, monkeypatch, servers, raw, version):
+    # PENGUIN_VERSION, which the slice container's start command sets from the build's file;
+    # null when unset or empty, as on one machine.
+    from penguin_slice.jobs import JobPool
+    if raw is None:
+        monkeypatch.delenv("PENGUIN_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("PENGUIN_VERSION", raw)
+    given = []
+    monkeypatch.setattr(JobPool, "start_load_lines", lambda self, memory_kb, **kw: given.append(kw.get("version")))
+    code, err = run(["serve", "--work", str(tmp_path / "work"), "--port", "0"])
+    assert code == 0
+    started = lines(err)[0]
+    assert started["event"] == "slice_service_started" and started["version"] == version
+    assert given == [version]
+
+
+def test_with_the_stops_own_bound_it_exits_without_waiting_for_its_lines_to_be_gathered(
+        tmp_path, monkeypatch, servers):
+    # Hosted (PENGUIN_SLICE_STOP_S set), Railway has moved the name to the new container before
+    # the stop, so nothing can count on reaching this process to gather its lines
+    # (contracts/slice-http-interface.md, "Gathered before it exits"): a drained stop exits at
+    # once, its last lines in its standard error (Railway's log view). Nothing gathers here: a
+    # serve that waited would meet the gathering's bound (passed at once) and say so.
+    monkeypatch.setenv("PENGUIN_SLICE_STOP_S", "20")
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+    code, err = run(["serve", "--work", str(tmp_path / "work"), "--port", "0"])
+    assert code == 0
+    assert [line["event"] for line in lines(err)] == ["slice_service_started", "slice_service_stopping",
+                                                      "slice_service_stopped"]
+    assert lines(err)[-1]["how"] == "drained"
+    assert BoundTimer.made == []                # drained at once: neither bound was made
+
+
 @pytest.mark.parametrize("raw", ["²", "٣", "0", "lots", "9" * 30])
 def test_serve_refuses_a_bad_memory_ceiling_at_start(tmp_path, monkeypatch, raw, servers):
     # "²" once made every slice fail with slice.unexpected; "٣" was read as 3 MB.
@@ -127,6 +169,17 @@ def test_serve_refuses_a_bad_memory_ceiling_at_start(tmp_path, monkeypatch, raw,
     assert (code, servers) == (2, [])                             # it never listens
     assert err.startswith("penguin_slice serve: The setting PENGUIN_SLICE_MAX_PEAK_MB is ")
     assert not (tmp_path / "work").exists()                       # refused before anything else
+
+
+@pytest.mark.parametrize("env, raw", [("PENGUIN_SLICE_TIME_LIMIT_S", "0"), ("PENGUIN_SLICE_MAX_RUNNING", "²"),
+                                      ("PENGUIN_SLICE_MAX_WAITING", "101"), ("PENGUIN_SLICE_STOP_S", "0"),
+                                      ("PENGUIN_SLICE_STOP_S", "thirty")])
+def test_serve_refuses_a_bad_place_or_time_limit_at_start(tmp_path, monkeypatch, servers, env, raw):
+    monkeypatch.setenv(env, raw)
+    code, err = run(["serve", "--work", str(tmp_path / "work")])
+    assert (code, servers) == (2, [])
+    assert err.startswith(f"penguin_slice serve: The setting {env} is {raw!r}")
+    assert not (tmp_path / "work").exists()
 
 
 def test_serve_refuses_a_bad_part_store_limit_at_start(tmp_path, monkeypatch, servers):
@@ -240,6 +293,19 @@ class TestTheWebServersOwnMessages:
         lines = []
         cli._ToTheLog(lines.append).emit(self.record(logging.WARNING, "a %s", "warning"))
         assert lines == [{"event": "http_server_message", "level": "warning", "message": "a warning"}]
+
+    def test_an_exception_the_web_server_caught_carries_its_stack_trace(self):
+        # Phase 3, item 9: a line for every exception, whichever route; one raised while an
+        # answer is streamed reaches only werkzeug, which logs it with its exc_info.
+        lines = []
+        try:
+            raise RuntimeError("the stream broke")
+        except RuntimeError:
+            record = logging.LogRecord("werkzeug", logging.ERROR, __file__, 1, "Error on request:", (),
+                                       sys.exc_info())
+        cli._ToTheLog(lines.append).emit(record)
+        assert lines[0]["message"] == "Error on request:"
+        assert "RuntimeError: the stream broke" in lines[0]["traceback"] and "Traceback" in lines[0]["traceback"]
 
     def test_a_message_that_cannot_be_formatted_is_still_a_line(self):
         lines = []
@@ -453,3 +519,152 @@ class TestRunUntilStopped:
         events.put(STOP)
         thread.join(FAILSAFE_S)
         assert outcome == ["drained"] and logs[0]["drained"] is True
+
+    def test_the_stops_own_bound_stops_as_a_second_stop_does(self, monkeypatch):
+        # At Railway the draining time is shorter than a slice: the bound ends the stop
+        # before Railway kills the container, saying what was lost.
+        made, set_up = [], threading.Event()
+
+        class HeldTimer:
+            def __init__(self, seconds, fire):
+                self.seconds, self.fire, self.cancelled, self.daemon = seconds, fire, False, False
+                made.append(self)
+                set_up.set()
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                self.cancelled = True
+
+        monkeypatch.setattr(cli, "TIMER", HeldTimer)
+        pool, events, logs, outcome = FakePool(files=["j1"]), queue.SimpleQueue(), [], []
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, logs.append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        assert set_up.wait(FAILSAFE_S)           # the bound is set once the first stop is taken
+        assert made[0].seconds == 20
+        made[0].fire()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
+        assert logs[1] == {"event": "slice_service_stopping", "stop": "bound", "bound_s": 20}
+        assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
+        assert made[0].cancelled
+
+    def test_with_the_bound_a_shutdown_that_never_ends_and_the_answers_share_the_end_of_the_stop(
+            self, monkeypatch):
+        # Hosted, the whole stop fits inside the draining time of 30 s: the bound (20 s), then
+        # Orca's going and the answers being written within STOP_END_S. Here the pool's
+        # shutdown never returns (Orca that will not go) and the time read moves only as the
+        # test says: the stopped line is written all the same, the answers given what is left.
+        assert (cli.STOP_END_S, cli.STOP_ANSWERS_S) == (8, 10)
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        moments = iter([100.0, 103.0])               # the end's start, then after the shutdown
+        monkeypatch.setattr(cli, "MONOTONIC", lambda: next(moments))
+        monkeypatch.setattr(cli, "STOP_END_S", 0)    # the wait for the shutdown ends at once
+        pool, events, logs, outcome, given = FakePool(files=["j1"]), queue.SimpleQueue(), [], [], []
+        released = threading.Event()
+
+        def never_ends():
+            pool.calls.append("shutdown")
+            released.wait(FAILSAFE_S)
+        pool.shutdown = never_ends
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, logs.append, before_stopped=given.append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        thread.join(FAILSAFE_S)
+        released.set()
+        assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
+        assert {"event": "slice_service_orca_not_gone", "waited_s": 0} in logs
+        assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
+        assert given == [0]                          # nothing left of the end for the answers
+
+    def test_with_the_bound_the_answers_get_what_is_left_of_the_end_at_most_their_own_figure(
+            self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        for moments, left in (([100.0, 103.0], 5.0), ([100.0, 100.0], 8)):
+            readings = iter(moments)
+            monkeypatch.setattr(cli, "MONOTONIC", lambda: next(readings))
+            monkeypatch.setattr(cli, "STOP_ANSWERS_S", 10 if left == 5.0 else 7)
+            given = []
+            run_until_stopped(FakePool(), _stopped_queue(), [].append,
+                              before_stopped=given.append, stop_bound_s=20)
+            assert given == [min(left, cli.STOP_ANSWERS_S)]
+
+    def test_a_shutdown_that_fails_within_the_end_raises(self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        pool = FakePool()
+
+        def failing():
+            raise RuntimeError("the pool's own fault")
+        pool.shutdown = failing
+        with pytest.raises(RuntimeError, match="own fault"):
+            run_until_stopped(pool, _stopped_queue(), [].append, stop_bound_s=20)
+
+    def test_without_the_bound_the_answers_get_their_own_figure(self):
+        given = []
+        run_until_stopped(FakePool(drained=True), _stopped_queue(), [].append,
+                          before_stopped=given.append)
+        assert given == [cli.STOP_ANSWERS_S]
+
+    def test_a_drain_before_the_bound_cancels_it(self, monkeypatch):
+        made = []
+
+        class HeldTimer:
+            def __init__(self, seconds, fire):
+                self.cancelled, self.daemon = False, False
+                made.append(self)
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                self.cancelled = True
+
+        monkeypatch.setattr(cli, "TIMER", HeldTimer)
+        pool, events, outcome = FakePool(), queue.SimpleQueue(), []
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, [].append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        pool.drain.set()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["drained"] and made[0].cancelled
+
+
+def _stopped_queue():
+    """The events of a slice service asked to stop once."""
+    events = queue.SimpleQueue()
+    events.put(STOP)
+    return events
+
+
+def _ipv6_loopback():
+    try:
+        with socket.socket(socket.AF_INET6) as probe:
+            probe.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _ipv6_loopback(), reason="this machine has no IPv6 loopback")
+def test_on_the_ipv6_any_address_serve_answers_ipv4_and_ipv6():
+    # Phase 3, item 7: the slice container listens with `--host ::`, and Railway's private
+    # name resolves to IPv4 and IPv6 in new environments; one socket answers both.
+    def app(environ, start_response):
+        start_response("200 OK", [("Content-Type", "text/plain")])
+        return [environ["REMOTE_ADDR"].encode()]
+    server = cli.make_server("::", 0, app, threaded=True)
+    listening = threading.Thread(target=server.serve_forever, daemon=True)
+    listening.start()
+    try:
+        port = server.server_port
+        seen = [urllib.request.urlopen(f"http://{host}:{port}/", timeout=FAILSAFE_S).read().decode()
+                for host in ("127.0.0.1", "[::1]")]
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen[0] in ("127.0.0.1", "::ffff:127.0.0.1") and seen[1] == "::1"

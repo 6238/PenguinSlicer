@@ -63,8 +63,9 @@ def test_names_match_passes_with_the_slice_jobs_own_process_file(configuration, 
     model, profiles, output_dir, args, kwargs = calls[0]
     assert model == scratch / 'plate.3mf' and model.is_file()
     assert output_dir == scratch / 'slice'
-    # slice_plate's own timeout, PLATE_SLICE_TIMEOUT_S; no stop and no progress callback given
-    assert (args, kwargs) == ((), {"stop": None, "on_progress": None, "memory_ceiling_mb": None})
+    # A plate configuration with no time limit of its own slices under PLATE_SLICE_TIMEOUT_S;
+    # no stop and no progress callback given
+    assert (args, kwargs) == ((), {"stop": None, "on_progress": None, "memory_ceiling_mb": None, "timeout_s": 240})
     # The process file is the slice job's own, written in scratch with the overrides merged.
     assert (profiles.printer, profiles.filament) == (DEFAULT_PROFILES.printer, DEFAULT_PROFILES.filament)
     assert profiles.process == scratch / 'process.json'

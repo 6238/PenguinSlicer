@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of eleven tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of thirteen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -13,7 +13,7 @@ architecture's [Keeping it true](../docs/architecture.md#keeping-it-true).
 make -C together install     # once: this suite's environment, the servers', the wizard's tools and Chromium
 make -C together test        # the joined suite, with the slice service's stand-in Orca (runs test-guard and builds the wizard first)
 make -C together test-guard  # the Makefile's guard on TESTS, with no server
-make -C together test-orca   # the three walks with the real Orca, under the real-Orca lock
+make -C together test-orca   # the three walks and the deploy command's walk with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
@@ -37,6 +37,8 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_log.py`, the last lines at a stop | a stopping slice service exits only once the front server has gathered its last lines, each once |
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
+| `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
+| `test_deploy_walk.py` (phase 3) | the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) whole against the shared servers: the test identity's cookie made by the front server's own code in a process of its own opens in the running front server, and every request the walk makes, written against a stand-in in `deploy/`'s suite, is accepted and answered as it expects, from who is signed in to the sliced file downloaded and signing out; about 0.2 s. It imports the walk from the checkout, the one module of another project the suite imports |
 | `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |
@@ -190,5 +192,5 @@ slice service sets Orca's own.
 | `joined/` | The fixtures: the servers, the page, the wizard in the browser, the printer's processes, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
 | `tests_guard/` | The fast tests of the Makefile's guard on `TESTS` (`make -C together test-guard`, ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
-| `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received |
+| `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; beside them the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) with the real Orca, which slices its tiny part in about 0.2 s; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received |
 | `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

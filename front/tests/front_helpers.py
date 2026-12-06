@@ -12,9 +12,16 @@ from penguin_front.settings import Settings
 
 VERSION = "20261127T221405Z-1a2b3c4"
 #: A cookie key only the tests use; never a real one.
-KEY = "a-cookie-key-only-the-tests-use-7f3a"
+#: A cookie key only the tests use, of the form the setup command makes (64 hexadecimal
+#: digits), which the front server holds every cookie key to.
+KEY = "7f3a" * 16
 #: A relay secret key only the tests use (64 hexadecimal digits); never a real one.
 RELAY_KEY = "5a" * 32
+#: An Onshape app's credentials only the tests use; never a real one.
+#: The id is of the real one's form, ending in `=`, which every sign-in against the stand-in
+#: (which compares it at the approval page and in HTTP Basic) carries through intact.
+ONSHAPE_MADE_UP = {"PENGUIN_ONSHAPE_CLIENT_ID": "TESTCLIENTIDNOTAREALONE00000000000000AB=",
+                   "PENGUIN_ONSHAPE_CLIENT_SECRET": "test-client-secret-not-a-real-one"}
 #: The placeholder the wizard's build leaves in its page (contracts/wizard-front-server.md,
 #: "The wizard's built files").
 PLACEHOLDER = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
@@ -109,6 +116,14 @@ def nobody_listens():
         return f"http://127.0.0.1:{probe.getsockname()[1]}"
 
 
+def health_checked(port):
+    """Railway's health check of a running front server on `port`, answered: the front
+    server claims its background work (README-details.md, "Two front servers at once")."""
+    import httpx
+
+    assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=10).status_code == 200
+
+
 def environ(tmp_path, **extra):
     """The settings of a front server on fresh folders under `tmp_path`, with the development
     identity on, a fixed cookie key and a stand-in printer connector's folder; a value of None
@@ -123,7 +138,17 @@ def environ(tmp_path, **extra):
                 "PENGUIN_STATE_DIR": str(tmp_path / "state"),
                 "PENGUIN_LOG_DIR": str(tmp_path / "log"),
                 "PENGUIN_WIZARD_DIST": str(dist), "PENGUIN_SLICE_URL": nobody_listens(),
-                "PENGUIN_CONNECTOR_DIR": str(connector)}
+                "PENGUIN_CONNECTOR_DIR": str(connector),
+                # Made up, and ignored with the development identity on; with it off, a test
+                # that signs in points the front server at the stand-in for Onshape
+                # (`onshape_settings`), and one that does not reaches nothing by them.
+                **ONSHAPE_MADE_UP}
+    if str(extra.get("PENGUIN_BASE_URL") or "").startswith("https://") \
+            and "PENGUIN_DEV_IDENTITY" not in extra:
+        # Hosted, the development identity is refused (the security review's F3): a hosted
+        # front server of the tests signs in with Onshape's stand-in or a planted cookie
+        # (`planted_sign_in`), and is given the relay's key the development identity made.
+        settings.update(PENGUIN_DEV_IDENTITY=None, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
     settings.update(extra)
     return {name: value for name, value in settings.items() if value is not None}
 
@@ -137,9 +162,25 @@ def front(tmp_path, clock, log=None, *, version=VERSION, relay_package=None, **e
 
 
 def sign_in(client):
-    """Sign the development identity in through `/signin`, as the page's trip does."""
-    answer = client.get("/signin")
-    assert answer.status_code == 302, answer.get_data(as_text=True)
+    """Sign the development identity's user in: through `/signin`, as the page's trip does;
+    or, on a hosted front server, which refuses the development identity, by the cookie the
+    front server itself sets for that user (`set_cookie_for`), planted in `client`. Gives the
+    answer that set the cookie."""
+    from flask import Response
+
+    from penguin_front.identity import DEV_IDENTITY, set_cookie_for
+
+    app = client.application
+    ctx = app.extensions["penguin_front"]
+    if ctx["settings"].dev_identity:
+        answer = client.get("/signin")
+        assert answer.status_code == 302, answer.get_data(as_text=True)
+        return answer
+    with app.test_request_context("/"):
+        answer = Response(status=302)
+        set_cookie_for(answer, DEV_IDENTITY.used(ctx["clock"].now()))
+    name, _, rest = answer.headers["Set-Cookie"].partition("=")
+    client.set_cookie(name, rest.split(";", 1)[0])
     return answer
 
 

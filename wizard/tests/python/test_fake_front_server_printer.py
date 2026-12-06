@@ -37,6 +37,8 @@ def server(tmp_path):
 
 def ask(server, method, path, body=None, group=True):
     headers = {"X-PenguinSlicer-Group": "g"} if group else {}
+    if method != "GET":
+        headers["X-PenguinSlicer-Wizard"] = "1"     # the wizard's mark, as the page sends it
     data = None if body is None else json.dumps(body).encode("utf-8")
     if data is not None:
         headers["Content-Type"] = "application/json"

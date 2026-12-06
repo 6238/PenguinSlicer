@@ -42,7 +42,9 @@ export function notification({ kind = 'info', what, todo, onClose }) {
 // `details` is the folded part, opened by the word "Details". With `onClose`, a × at its top right
 // closes it, as a notification's does: a message that holds the user for something that happened
 // once (a part refused for the limit on different parts) rather than for a state that lasts.
-export function message({ kind = 'info', what, hint, todo, actions = [], details, onClose }) {
+// `more` are further sentences after what to do, each on its own line (a trip to sign in that
+// failed: that the user's work is kept in this browser).
+export function message({ kind = 'info', what, hint, todo, more = [], actions = [], details, onClose }) {
   const box = el('div', `msg ${kind}`);
   if (onClose) {
     box.classList.add('closable');
@@ -54,6 +56,7 @@ export function message({ kind = 'info', what, hint, todo, actions = [], details
   // A hint of PenguinSlicer's own beside a printer's sentence: its own line, apart from it.
   if (hint) box.append(el('div', 'ours', hint));
   if (todo) box.append(el('div', 'todo', todo));
+  for (const sentence of more) box.append(el('div', 'todo', sentence));
   if (actions.length) {
     const row = el('div', 'acts');
     for (const action of actions) row.append(button(action.label, `btn small${action.primary ? ' primary' : ''}`, action.onClick));

@@ -23,7 +23,12 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+#: The cookie's name on one machine. Hosted it carries `HOSTED_PREFIX` (`cookie_name`).
 COOKIE_NAME = "penguinslicer"
+#: The prefix a hosted cookie's name carries: a browser accepts a cookie of that name only
+#: from the address itself (`Secure`, `Path=/`, no `Domain`), so no other site of the zone
+#: `popcornpenguins.com` can set it for the whole zone and put a user into another sign-in.
+HOSTED_PREFIX = "__Host-"
 #: A sign-in lasts thirty days from its last use.
 COOKIE_LIFETIME_S = 2_592_000
 #: An answer moves the thirty days on only when more than a day has passed since the
@@ -67,14 +72,21 @@ class Identity:
         return None
 
 
-class CookieKey:
-    """The cookie key: `secret` is the setting's text, or bytes made at start."""
+def _aead(secret):
+    material = secret.encode() if isinstance(secret, str) else bytes(secret)
+    return AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+                       info=_KEY_INFO).derive(material))
 
-    def __init__(self, secret):
-        material = secret.encode() if isinstance(secret, str) else bytes(secret)
-        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
-                       info=_KEY_INFO).derive(material)
-        self._aead = AESGCM(derived)
+
+class CookieKey:
+    """The cookie key: `secret` is the setting's text, or bytes made at start. `previous`,
+    from phase 3, is the previous cookie key, kept for reading only during a replacement: a
+    cookie is sealed with `secret` alone and opened with either (README-details.md, "Two
+    cookie keys, and replacing one")."""
+
+    def __init__(self, secret, previous=None):
+        self._aead = _aead(secret)
+        self._previous = None if previous is None else _aead(previous)
 
     def seal(self, identity):
         return self.seal_fields({
@@ -85,26 +97,26 @@ class CookieKey:
             "used_at": identity.used_at,
         })
 
-    def seal_fitted(self, identity):
+    def seal_fitted(self, identity, name=COOKIE_NAME):
         """(the sealed cookie, the identity it holds): the user's groups kept in their order
-        for as long as the cookie (`name=value`) stays under `COOKIE_SIZE_LINE_BYTES`, the
-        rest dropped; the first group is always kept, even when it alone takes the cookie
-        past the line, so that a sign-in never ends with no group. A sealed cookie's length
-        depends on the fields alone, never on its random nonce, so the number kept is the
-        most whose cookie is under the line."""
+        for as long as the cookie (`name=value`, under the `name` it is set with) stays under
+        `COOKIE_SIZE_LINE_BYTES`, the rest dropped; the first group is always kept, even when
+        it alone takes the cookie past the line, so that a sign-in never ends with no group.
+        A sealed cookie's length depends on the fields alone, never on its random nonce, so
+        the number kept is the most whose cookie is under the line."""
         def sealed(count):
             kept = replace(identity, groups=identity.groups[:count])
             return self.seal(kept), kept
 
         value, kept = sealed(len(identity.groups))
-        if cookie_size(value) < COOKIE_SIZE_LINE_BYTES or len(identity.groups) == 1:
+        if cookie_size(value, name) < COOKIE_SIZE_LINE_BYTES or len(identity.groups) == 1:
             return value, kept
         # The most groups whose cookie is under the line, at least one: `low` always fits
         # (or is the one group that is always kept), `high` never does.
         low, high = 1, len(identity.groups)
         while high - low > 1:
             middle = (low + high) // 2
-            if cookie_size(sealed(middle)[0]) < COOKIE_SIZE_LINE_BYTES:
+            if cookie_size(sealed(middle)[0], name) < COOKIE_SIZE_LINE_BYTES:
                 low = middle
             else:
                 high = middle
@@ -120,28 +132,50 @@ class CookieKey:
 
     def open(self, text, now):
         """The `Identity` the cookie holds, or None if it is no sign-in at `now`."""
+        return self.open_noting_key(text, now)[0]
+
+    def open_noting_key(self, text, now):
+        """(the `Identity` the cookie holds or None, whether only the previous key read it)."""
+        fields, previous = self.open_fields(text)
+        identity = None if fields is None else _identity(fields)
+        if identity is None or now - identity.used_at >= COOKIE_LIFETIME_S:
+            return None, False
+        return identity, previous
+
+    def open_fields(self, text):
+        """(the JSON value sealed in `text` or None, whether only the previous key read it):
+        the current key is tried first, then the previous one."""
         if not text or len(text) > _MAX_TEXT or not text.isascii():
-            return None
+            return None, False
         try:
             sealed = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
         except (binascii.Error, ValueError):
-            return None
+            return None, False
         if len(sealed) <= _NONCE_BYTES:
-            return None
-        try:
-            plain = self._aead.decrypt(sealed[:_NONCE_BYTES], sealed[_NONCE_BYTES:], None)
-            fields = json.loads(plain)
-        except (InvalidTag, ValueError):
-            return None
-        identity = _identity(fields)
-        if identity is None or now - identity.used_at >= COOKIE_LIFETIME_S:
-            return None
-        return identity
+            return None, False
+        for aead, previous in ((self._aead, False), (self._previous, True)):
+            if aead is None:
+                continue
+            try:
+                plain = aead.decrypt(sealed[:_NONCE_BYTES], sealed[_NONCE_BYTES:], None)
+            except InvalidTag:
+                continue
+            try:
+                return json.loads(plain), previous
+            except ValueError:
+                return None, False
+        return None, False
 
 
-def cookie_size(value):
+def cookie_name(hosted, name=COOKIE_NAME):
+    """The name a cookie of the front server's is set and read under: `name` on one machine,
+    and with `HOSTED_PREFIX` when hosted (an `https` `PENGUIN_BASE_URL`)."""
+    return HOSTED_PREFIX + name if hosted else name
+
+
+def cookie_size(value, name=COOKIE_NAME):
     """The size of the cookie holding `value`, as a browser counts it: `name=value`."""
-    return len(COOKIE_NAME) + 1 + len(value)
+    return len(name) + 1 + len(value)
 
 
 def _text(value):

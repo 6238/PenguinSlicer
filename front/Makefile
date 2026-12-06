@@ -1,4 +1,5 @@
-.PHONY: install test test-parallel coverage
+.PHONY: install test test-parallel coverage onshape-calibration test-r2 test-hosted log image \
+	image-check image-check-local measure-hosted
 
 UV ?= uv
 # Parallel test workers: this machine's rules allow two.
@@ -24,14 +25,70 @@ install:
 # The fast suite: no real Orca, no network beyond loopback, no waiting, no fixed ports.
 # Random order on every run (pytest-randomly prints the seed; rerun one order with
 # `--randomly-seed=<seed>`).
+# Quiet (-q), so a passing run stays under a hundred lines; the seed is printed here, since -q
+# hides pytest-randomly's own header.
 test:
-	$(PYTEST) $(CURDIR)/tests
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(PYTEST) -q -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 # The fast suite on WORKERS worker processes.
 test-parallel:
 	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
 
+# The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
+# PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and
+# its secret in PENGUINSLICER_ONSHAPE_CLIENT_SECRET. Serves at http://localhost:6238 (the only
+# development address registered with the app; it stops, saying so, when the port is taken,
+# as it is while the owner's running copy or PenguinCAM's development server runs) until one
+# real sign-in comes back, then writes the record of its shapes (README-details.md, "The
+# calibration run").
+CALIBRATION_HOST ?= 0.0.0.0
+onshape-calibration:
+	$(PYTHON) -m penguin_front onshape-calibration --host $(CALIBRATION_HOST)
+
 # Branch coverage of the package under the fast suite.
 coverage:
 	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) -q -p no:randomly $(CURDIR)/tests
 	$(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
+
+# Outside every suite, run by hand. Each reaches a real service or runs real processes.
+
+# The calibration run of the fake of R2: the bucket interface's tests against a real, empty,
+# throwaway R2 bucket (PENGUIN_R2_ENDPOINT, PENGUIN_R2_ACCESS_KEY_ID,
+# PENGUIN_R2_SECRET_ACCESS_KEY, PENGUIN_R2_CALIBRATION_BUCKET), deleting what it wrote.
+test-r2:
+	$(PYTEST) -q -p no:randomly $(CURDIR)/calibration
+
+# The check after each deploy: URL=<the service's address> EXPECT=<the front service's commit
+# or version> EXPECT_SLICE=<the slice service's commit or version>; asks only what needs no
+# sign-in, the report of the joints among it, and holds no credential. Exits 1 with a plain
+# report when not healthy, 2 for an argument refused.
+test-hosted:
+	$(PYTHON) -m penguin_front check-deploy --url "$(URL)" --expect "$(EXPECT)" \
+		--expect-slice "$(EXPECT_SLICE)"
+
+# The command that reads the log bucket: ARGS="--report errors --since 7d", and the rest of
+# `python -m penguin_front log --help`.
+log:
+	$(PYTHON) -m penguin_front log $(ARGS)
+
+# The front server's image, built as Railway builds it: the repository's root as its context.
+IMAGE ?= penguin-front:local
+ROOT = $(abspath $(CURDIR)/..)
+image:
+	docker build -f $(CURDIR)/Dockerfile --build-arg PENGUIN_RELEASE_COMMIT=$$(git -C $(ROOT) rev-parse HEAD) -t $(IMAGE) $(ROOT)
+
+# The image started with made-up settings against the fake of R2 and the stand-in slice
+# service: its health route, the wizard's page and a file, its user, process 1, its stop.
+image-check:
+	$(PYTHON) $(CURDIR)/scripts/image_check.py --image $(IMAGE)
+
+# The same checks of the image's own start command, run from the checkout, where docker
+# cannot run.
+image-check-local:
+	$(PYTHON) $(CURDIR)/scripts/image_check.py --local
+
+# The measurements only the hosted service can make: ARGS="upload --url ... --group ..."
+# (scripts/measure_hosted.py says each).
+measure-hosted:
+	$(PYTHON) $(CURDIR)/scripts/measure_hosted.py $(ARGS)

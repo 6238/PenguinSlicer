@@ -22,15 +22,28 @@ class Every:
         self._log = log
         self._name = name
         self._stop = threading.Event()
+        #: Set when the loop's thread ends.
+        self._ended = threading.Event()
         self._thread = None
         self._ran = threading.Condition()
         self.runs = 0
 
     def start(self):
-        self._thread = threading.Thread(target=self._run, name=self._name, daemon=True)
+        """Begin the loop; once only, a second call does nothing."""
+        with self._ran:
+            if self._thread is not None:
+                return
+            self._thread = threading.Thread(target=self._run, name=self._name, daemon=True)
         self._thread.start()
 
     def _run(self):
+        try:
+            self._loop()
+        finally:
+            self._ended.set()
+            self._clock.wake()
+
+    def _loop(self):
         while not self._stop.is_set():
             try:
                 self._action()
@@ -43,12 +56,23 @@ class Every:
             if self._clock.sleep(self.seconds, self._stop):
                 return
 
-    def stop(self):
-        """End the loop at its next wait, and wait for it."""
+    def halt(self):
+        """Start no new run: a run in progress finishes, and the loop ends at its next wait.
+        Returns at once (`stop` waits for the loop)."""
         self._stop.set()
         self._clock.wake()
-        if self._thread is not None:
+
+    def stop(self, bound_s=None):
+        """End the loop at its next wait, and wait for it: for as long as it takes, or with
+        `bound_s` for at most that long on the clock. Gives whether it ended (a loop never
+        started has)."""
+        self.halt()
+        if self._thread is None:
+            return True
+        if bound_s is None:
             self._thread.join()
+            return True
+        return self._ended.is_set() or self._clock.sleep(bound_s, self._ended)
 
     def wait_for_runs(self, count, backstop_s=BACKSTOP_S):
         with self._ran:

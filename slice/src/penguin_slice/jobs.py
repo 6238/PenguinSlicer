@@ -1,16 +1,17 @@
 """The in-process job queue for slices, with progress reports, cancellation and cleanup.
 
 A job table in process memory plus a thread pool. The pool size is the number of Orca
-processes allowed at once (MAX_RUNNING); the queue beyond it is small (four, the owner's
-figure), because queued work nobody will wait for is worse than an honest refusal, and
-large enough not to turn away users the slice service could serve.
+processes allowed at once (`max_running`, the setting PENGUIN_SLICE_MAX_RUNNING, one by
+default); the queue beyond it is small (`max_queued`, the setting PENGUIN_SLICE_MAX_WAITING,
+four by default, the owner's figure), because queued work nobody will wait for is worse than
+an honest refusal, and large enough not to turn away users the slice service could serve.
 
 Every job's latest progress report (contracts/progress-report.md) is kept, with a
 sequence number that rises by one with every report, so a follower can tell a missed
 report from a repeated one and a late follower gets the latest at once. A job ends in
 one of the final states done, failed or cancelled, and sends nothing after it.
 
-The places: MAX_RUNNING running and MAX_QUEUED waiting, counted together over every user
+The places: `max_running` running and `max_queued` waiting, counted together over every user
 key. A job being stopped (asked to end early) holds no place, though it may still hold an
 Orca until that Orca is gone. A further job is refused (QueueFull).
 
@@ -53,11 +54,16 @@ One structured log line (a dict passed to `log`) per job transition: the job id,
 state, the plate configuration's description (profiles, overrides, parts, instances), the outcome, the
 error code and Orca's reason, Orca's peak memory (with the worker's memory_note when a
 delivered slice's peak passed the ceiling, and its stop_note when a stop reached Orca after
-its sliced file was complete) and the wall time. The log sink is called through SafeLog:
-a sink that raises is counted (log_failures) and never changes what a job does.
+its sliced file was complete) and the wall time; a final line also carries how long the
+job waited before it ran (`waited_s`), and a slice that came near its memory ceiling or its
+time limit writes a line marked as a warning (`slice_near_limit`). The log sink is called
+through SafeLog: a sink that raises is counted (log_failures) and never changes what a job
+does.
 
-MAX_RUNNING stays at one until the production host is measured. The rule when
-revisiting: min(vCPU count, memory / peak resident memory of one slice), never below one.
+How many run at once is decided by memory: never more Orcas than fit in the slice
+container's memory with each at the memory ceiling (slice/README.md, "Run one slice at a
+time, and let a few wait"). start_load_lines writes once a minute the memory the slice
+service process and its Orcas hold and the slices running and waiting.
 """
 import secrets
 import threading
@@ -66,13 +72,16 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
+from .limits import DEFAULT_MAX_RUNNING, DEFAULT_MAX_WAITING, near_limit
 from .slicer import SliceCancelled, Stop
 
-MAX_RUNNING = 1          # Orca processes at once
-MAX_QUEUED = 4           # jobs waiting beyond the running ones (the owner's figure, Wed 2026-12-02)
 RECORD_TTL_S = 7200      # a final record expires this long after its final report: two hours
-WAIT_S = 15.0            # a follower's wait when nothing changes (a keep-alive cadence)
+# A follower's wait when nothing changes: follow then yields KEEP_ALIVE, which the progress
+# stream sends as a comment line, so that a quiet stream is never silent for longer.
+WAIT_S = 15.0
+KEEP_ALIVE = None        # what follow yields when WAIT_S passes with no new report
 SWEEP_INTERVAL_S = 10    # the sweeper's cadence
+LOAD_LINE_INTERVAL_S = 60    # the line with the memory held and the slices running and waiting (*proposed*)
 # Why a slice job ended early (contracts/progress-report.md, cancel_reason): the same plate's
 # later slice job replaced it; the slice service was asked to stop; DELETE /slices/<job>.
 CANCEL_REASONS = ("replaced", "shutdown", "requested")
@@ -104,7 +113,7 @@ STAGES = {
 
 
 class QueueFull(Exception):
-    """Every place is taken: MAX_RUNNING running and MAX_QUEUED waiting."""
+    """Every place is taken: `max_running` running and `max_queued` waiting."""
 
 
 STOPPING_DETAIL = "asked to stop; finishing the running slice job before exiting"
@@ -190,7 +199,7 @@ class JobPool:
     is thrown away; `cleanup(payload)` removes what a job's payload holds (its uploaded
     files) once the job ends failed or cancelled, or its record expires."""
 
-    def __init__(self, worker, *, executor=None, max_running=MAX_RUNNING, max_queued=MAX_QUEUED,
+    def __init__(self, worker, *, executor=None, max_running=DEFAULT_MAX_RUNNING, max_queued=DEFAULT_MAX_WAITING,
                  ttl_s=RECORD_TTL_S, clock=time.monotonic, log=None, error_report=None, on_discard=None,
                  cleanup=None, wall_clock=None):
         self._worker = worker
@@ -333,16 +342,22 @@ class JobPool:
             record = self._jobs.get(job_id)
             return self._snapshot(record) if record else None
 
-    def follow(self, job_id, wait_s=WAIT_S):
-        """Every report of a job from the latest on, ending with its final report. A report
-        repeats only when `wait_s` passes with no change (a keep-alive). Following a job, or
-        ceasing to, changes nothing about the job."""
+    def follow(self, job_id, wait_s=None):
+        """Every report of a job from the latest on, ending with its final report. When
+        `wait_s` (WAIT_S, read when following starts) passes with no new report it yields
+        KEEP_ALIVE (the stream's comment line) and never repeats a report. Following a job,
+        or ceasing to, changes nothing about the job."""
+        wait_s = WAIT_S if wait_s is None else wait_s
         report = self.get(job_id)
         while report is not None:
             yield report
             if report["state"] in FINAL:
                 return
-            report = self.wait(job_id, report["sequence"], timeout=wait_s)
+            sequence = report["sequence"]
+            report = self.wait(job_id, sequence, timeout=wait_s)
+            while report is not None and report["sequence"] == sequence:
+                yield KEEP_ALIVE
+                report = self.wait(job_id, sequence, timeout=wait_s)
 
     def cancel(self, job_id, reason=REQUESTED):
         """End a job early, with `reason` (one of CANCEL_REASONS) as its cancel_reason.
@@ -543,7 +558,8 @@ class JobPool:
         kept = {} if state == "cancelled" else {"stage": None, "stage_label": None}
         self._send(record, state=state, fraction=None, error=error, ahead=None,
                    cancel_reason=record["cancel_asked"] if state == "cancelled" else None, **kept)
-        self._log_transition(job_id, state, exc=exc, discarded=discarded)
+        entry = self._log_transition(job_id, state, exc=exc, discarded=discarded)
+        self._log_near_limit(job_id, record, entry)
         self._refresh_ahead()
 
     def _log_transition(self, job_id, state, exc=None, reason=None, record=None, discarded=None):
@@ -552,8 +568,12 @@ class JobPool:
         report = record["report"]
         if record["started"] is not None:
             entry["wall_s"] = round((record["finished"] or self._clock()) - record["started"], 3)
+        if state in FINAL:
+            # How long it waited before it ran; for one ended while waiting, until it ended.
+            ran = record["started"] if record["started"] is not None else record["finished"]
+            entry["waited_s"] = round(ran - record["submitted"], 3)
         result = record["result"] or {}
-        for key in ("peak_rss_kb", "orca_wall_s", "file", "memory_note", "stop_note"):
+        for key in ("peak_rss_kb", "orca_wall_s", "orca_cpu_s", "file", "sliced_bytes", "memory_note", "stop_note"):
             if key in result:
                 entry[key] = result[key]
         if discarded is not None:
@@ -562,14 +582,28 @@ class JobPool:
             entry["error_code"] = report["error"]["code"]
             entry["error_detail"] = report["error"]["detail"]
         if exc is not None:
-            for name in ("reason", "peak_rss_kb"):
+            for name, key in (("reason", "orca_reason"), ("peak_rss_kb", "peak_rss_kb"), ("wall_s", "orca_wall_s"),
+                              ("cpu_s", "orca_cpu_s")):
                 if getattr(exc, name, None):
-                    entry["orca_reason" if name == "reason" else name] = getattr(exc, name)
+                    entry[key] = getattr(exc, name)
         if record["cancel_asked"]:
             entry["cancel_reason"] = record["cancel_asked"]
         if reason:
             entry["cancel_reason"] = reason
         self._log(entry)
+        return entry
+
+    def _log_near_limit(self, job_id, record, entry):
+        """A line marked as a warning for each limit the ended slice came near without
+        reaching (limits.near_limit): its peak over NEAR_LIMIT_SHARE of the memory ceiling,
+        or Orca's time over that share of the time limit, both from its final log line."""
+        describe = record["describe"]
+        for limit, value, bound in near_limit(entry.get("peak_rss_kb"), describe.get("memory_ceiling_mb"),
+                                              entry.get("orca_wall_s"), describe.get("time_limit_s")):
+            self._log({"event": "slice_near_limit", "level": "warning", "job": job_id,
+                       "user_key": describe.get("user_key"), "state": entry["state"], "limit": limit,
+                       "value": value, "bound": bound, "share": round(value / bound, 3),
+                       "unit": "kB" if limit == "memory" else "s"})
 
     def _run_next(self):
         """One task of the executor: run the oldest waiting job, if any. Every submit gives
@@ -617,6 +651,27 @@ class JobPool:
             self._on_discard(discard)
         if state != "done":
             self._cleanup(payload, job_id)
+
+    def start_load_lines(self, memory_kb, interval_s=LOAD_LINE_INTERVAL_S, wait=None, version=None):
+        """A background thread that writes, every `interval_s` until shutdown(), the line
+        `slice_service_load`: `memory_kb()` (the memory the slice service process and its
+        Orcas hold together, None when unreadable), the slices running and waiting, and
+        `version`, the slice service's (limits.release_version; None as on one machine).
+        `wait(interval_s)` as for start_sweeper."""
+        wait = wait or self._closing.wait
+
+        def loop():
+            while not wait(interval_s) and not self._closing.is_set():
+                try:
+                    held = memory_kb()
+                except Exception:   # never let the line's thread die  # noqa: BLE001
+                    held = None
+                counts = self.counts()
+                self._log({"event": "slice_service_load", "memory_kb": held, "running": counts["running"],
+                           "waiting": counts["queued"], "version": version})
+        thread = threading.Thread(target=loop, name="slice-load-lines", daemon=True)
+        thread.start()
+        return thread
 
     def _cleanup(self, payload, job_id):
         try:

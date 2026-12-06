@@ -1,0 +1,264 @@
+"""Signing in with Onshape, and signing out (README-details.md, "Signing in", "Signing out";
+contracts/wizard-front-server.md, "Signing in and signing out").
+
+A sign-in is a **trip**: `GET /signin` sends the browser to Onshape's approval page with a
+random value (OAuth's `state`), which it also seals with the cookie key into a short-lived
+cookie of the trip's own, `penguinslicer_trip` (hosted `__Host-penguinslicer_trip`), with
+the `return` path and the moment the
+trip began; `GET /signin/callback` opens that cookie, compares the value, exchanges the code
+for the user's two tokens, asks Onshape who the user is and which companies and classrooms
+they belong to (the only two calls of a sign-in), sets the cookie and goes back to `return`.
+The trip's cookie is removed by every answer of the callback, so a callback used a second
+time finds its value spent. Nothing of a trip is kept on the server.
+
+With the development identity on, `/signin` signs in the made-up user at once and nothing
+here calls Onshape (`identity.sign_in_dev_identity`).
+
+The callback's two endings are each one function, `_signed_in` and `_failed`: from phase 4
+the small window's (`window=1`) self-closing page takes their place there, with no other
+change to the trip.
+"""
+
+import hmac
+import secrets
+
+from flask import g, jsonify, redirect, request
+
+from . import plain_pages
+from .answers import target_path
+from .connector_routes import client_of
+from .context import context
+from .cookie import Identity, cookie_name
+from .errors import FrontError
+from .identity import (cookie_attributes, identity_or_none, safe_return, session_cookie_name,
+                       set_cookie_for, sign_in_dev_identity)
+from .onshape import OnshapeRefused, OnshapeUnreachable
+from .ratelimit import address_key
+
+#: The trip's own cookie on one machine, sent only to `/signin` and below it (so to the
+#: callback). Hosted it is `__Host-penguinslicer_trip` with `Path=/` (`_trip_cookie`), as the
+#: prefix requires: no other site of the zone can then plant a trip of its own making (one
+#: begun in its own browser) and end a user's callback in its sign-in.
+TRIP_COOKIE = "penguinslicer_trip"
+TRIP_PATH = "/signin"
+#: How long a trip may take, from `/signin` to the callback (*proposed*): ten minutes.
+SIGNIN_TRIP_S = 600
+#: The random value's bytes: 256 bits, written as 43 base64url characters.
+STATE_BYTES = 32
+#: The most of a value from Onshape's return a line holds.
+_LINE_VALUE_CHARS = 200
+#: Failed sign-ins (callbacks that end on the failed sign-in page) allowed in any minute from
+#: one client's address (an IPv6 address by its /64), and from every address together
+#: (*proposed*, the security review's F4). A person makes one trip, and a second after a
+#: mistake; past either figure a callback is refused `front.sign_in_limited` before Onshape
+#: is asked, so a script cannot make the front server send token exchanges without end. A
+#: sign-in that succeeds is not counted, nor a refused one.
+SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE = 10
+SIGN_IN_FAILURES_PER_MINUTE = 100
+#: The key the whole service's failures are counted under.
+_EVERY_ADDRESS = "every address"
+
+
+def register(app):
+    app.add_url_rule("/signin", "signin", signin, methods=["GET"])
+    app.add_url_rule("/signin/callback", "signin_callback", callback, methods=["GET"])
+    app.add_url_rule("/api/signout", "signout", signout, methods=["POST"])
+    app.add_url_rule("/signed-out", "signed_out", signed_out, methods=["GET"])
+
+
+def signin():
+    """`GET /signin?return=<path>`: the trip's start."""
+    ctx = context()
+    if ctx["settings"].dev_identity:
+        return sign_in_dev_identity()
+    return_to = safe_return(request.args.get("return", ""))
+    if ctx["onshape"] is None:
+        return _not_set_up(ctx, return_to)
+    state = secrets.token_urlsafe(STATE_BYTES)
+    trip = ctx["cookie_key"].seal_fields({"state": state, "return": return_to,
+                                          "began": int(ctx["clock"].now())})
+    response = redirect(ctx["onshape"].approval_address(state), 302)
+    name, attributes = _trip_cookie(ctx)
+    response.set_cookie(name, trip, max_age=SIGNIN_TRIP_S, **attributes)
+    ctx["log"].write("sign_in_trip", return_path=return_to[:_LINE_VALUE_CHARS])
+    return response
+
+
+def callback():
+    """`GET /signin/callback`: Onshape's return. Every answer removes the trip's cookie."""
+    ctx = context()
+    if ctx["settings"].dev_identity:
+        # No trip is made to Onshape with the development identity on: nothing comes back.
+        raise FrontError("front.no_such_request",
+                         "GET /signin/callback: the development identity is on, and no trip "
+                         "to Onshape is made")
+    if ctx["onshape"] is None:
+        return _not_set_up(ctx, "/")
+    recorder = ctx["onshape"].recorder
+    if recorder is not None:
+        recorder.callback(request.args)
+    trip, why = _open_trip(ctx)
+    return_to = trip["return"] if trip is not None else "/"
+    address = address_key(client_of(request.environ, ctx["settings"])[0])
+    try:
+        # Counted first, given back below when the sign-in succeeds: what stays counted is
+        # the failures.
+        _take_a_failure(ctx, address)
+        if why is not None:
+            raise FrontError("front.sign_in_failed", why)
+        error = request.args.get("error")
+        if error is not None:
+            if error == "access_denied":
+                raise FrontError("front.sign_in_refused",
+                                 "Onshape answered access_denied: the user refused")
+            raise FrontError("front.sign_in_failed",
+                             f"Onshape answered the error {error[:_LINE_VALUE_CHARS]!r}")
+        code = request.args.get("code", "")
+        if not code:
+            raise FrontError("front.sign_in_failed", "Onshape's return carries no code")
+        identity, calls = _ask_onshape(ctx, code)
+    except FrontError as exc:
+        return _failed(ctx, exc, return_to)
+    ctx["sign_in_failures"].give_back(address)
+    ctx["sign_in_failures_all"].give_back(_EVERY_ADDRESS)
+    response = _signed_in(ctx, identity, return_to, calls)
+    _remove_trip(ctx, response)
+    return response
+
+
+def _take_a_failure(ctx, address):
+    """Count one possible failure for `address` and for the whole service, or raise
+    `front.sign_in_limited` past either limit, counting nothing (the address's is given back
+    when the whole service's refuses)."""
+    wait = ctx["sign_in_failures"].take(address)
+    which = "this client's address"
+    if wait is None:
+        wait = ctx["sign_in_failures_all"].take(_EVERY_ADDRESS)
+        which = "the whole service"
+        if wait is not None:
+            ctx["sign_in_failures"].give_back(address)
+    if wait is not None:
+        limit = SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE if which.startswith("this") \
+            else SIGN_IN_FAILURES_PER_MINUTE
+        raise FrontError("front.sign_in_limited",
+                         f"more than {limit} failed sign-ins in a minute from {which}; "
+                         "Onshape was not asked", headers={"Retry-After": str(wait)})
+
+
+def _open_trip(ctx):
+    """(the trip's sealed fields, None) when the trip's cookie is ours, in date and its value
+    is the one Onshape returned; otherwise (the fields or None, why not)."""
+    fields, _previous = ctx["cookie_key"].open_fields(
+        request.cookies.get(_trip_cookie(ctx)[0], ""))
+    if not isinstance(fields, dict) or not isinstance(fields.get("state"), str) \
+            or not isinstance(fields.get("return"), str) \
+            or not isinstance(fields.get("began"), int):
+        return None, "no trip's cookie this front server can read: the trip was not begun " \
+                     "in this browser, or its callback was used already"
+    trip = {**fields, "return": safe_return(fields["return"])}
+    if ctx["clock"].now() - fields["began"] >= SIGNIN_TRIP_S:
+        return trip, f"the trip began more than {SIGNIN_TRIP_S} s ago"
+    if not hmac.compare_digest(request.args.get("state", "").encode(),
+                               fields["state"].encode()):
+        return trip, "the returned value is not the one sent out"
+    return trip, None
+
+
+def _ask_onshape(ctx, code):
+    """(the signed-in `Identity`, the calls made): the code exchanged for tokens, then who
+    the user is and their groups. A user in no company or classroom is a group of one: their
+    own Onshape id, named by their name."""
+    onshape = ctx["onshape"]
+    # The calls of the interface made so far, each counted as it is made (the token exchange
+    # is not one of them), for the sign-in's line and the calibration's record.
+    g.penguin_onshape_calls = 0
+    try:
+        tokens = onshape.exchange(code)
+        g.penguin_onshape_calls += 1
+        user_id, user_name = onshape.who(tokens)
+        g.penguin_onshape_calls += 1
+        groups = onshape.groups(tokens, user_id)
+    except OnshapeUnreachable as exc:
+        raise FrontError("front.onshape_unreachable", str(exc)) from None
+    except OnshapeRefused as exc:
+        raise FrontError("front.sign_in_failed", str(exc)) from None
+    if not groups:
+        groups = [(user_id, user_name)]
+    now = int(ctx["clock"].now())
+    stored = {"access": tokens["access"], "refresh": tokens["refresh"],
+              "expires_at": now + tokens["expires_in"]}
+    return Identity(user_id, user_name, tuple(groups), stored, now), 2
+
+
+def _signed_in(ctx, identity, return_to, calls):
+    """The ending of a sign-in: the cookie, the `sign_in` line, and back to `return`."""
+    response = redirect(return_to, 302)
+    set_cookie_for(response, identity)
+    cookie = response.penguin_cookie
+    ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
+                     groups=[{"id": gid, "name": name} for gid, name in identity.groups],
+                     dev_identity=False, onshape_calls=calls, cookie_bytes=cookie["bytes"],
+                     groups_kept=cookie["kept"])
+    recorder = ctx["onshape"].recorder
+    if recorder is not None:
+        recorder.signed_in(cookie, calls, len(identity.groups))
+    return response
+
+
+def _not_set_up(ctx, return_to):
+    """The reduced form's answer to `/signin` and its callback: signing in is not set up (the
+    Onshape app's identifier or secret not given), so the failed sign-in page at once, with
+    `front.sign_in_unavailable` and its `error` line; nothing is sent to Onshape."""
+    return _failed(ctx, FrontError(
+        "front.sign_in_unavailable",
+        f"{request.path}: signing in with Onshape is not set up on this front server "
+        "(PENGUIN_ONSHAPE_CLIENT_ID or PENGUIN_ONSHAPE_CLIENT_SECRET not given); nothing was "
+        "sent to Onshape"), return_to)
+
+
+def _failed(ctx, exc, return_to):
+    """The ending of a failed trip: the failed sign-in page with the report, its `error`
+    line, and the trip's cookie removed."""
+    report = exc.report
+    # The `error` line every error report answered writes (app.py), here for a page: never
+    # the query, which carries Onshape's code.
+    ctx["log"].write("error", code=report["code"], status=exc.status, method=request.method,
+                     path=target_path(), detail=report["detail"])
+    recorder = ctx["onshape"].recorder if ctx["onshape"] is not None else None
+    if recorder is not None:
+        recorder.failed(report["code"], g.get("penguin_onshape_calls", 0))
+    response = plain_pages.failed_sign_in(report, exc.status, return_to)
+    response.headers.update(exc.headers)
+    _remove_trip(ctx, response)
+    return response
+
+
+def _trip_cookie(ctx):
+    """(the trip's cookie's name, its attributes): hosted `__Host-penguinslicer_trip` at
+    `Path=/`, which the prefix requires; on one machine `penguinslicer_trip` at `/signin`."""
+    attributes = cookie_attributes(ctx["settings"])
+    if attributes["secure"]:
+        return cookie_name(True, TRIP_COOKIE), attributes
+    return TRIP_COOKIE, {**attributes, "path": TRIP_PATH}
+
+
+def _remove_trip(ctx, response):
+    name, attributes = _trip_cookie(ctx)
+    response.delete_cookie(name, **attributes)
+
+
+def signout():
+    """`POST /api/signout`: the cookie removed. No call to Onshape, no sign-in needed; a
+    second sign-out answers the same."""
+    ctx = context()
+    identity = identity_or_none()
+    response = jsonify({})
+    response.delete_cookie(session_cookie_name(ctx["settings"]),
+                           **cookie_attributes(ctx["settings"]))
+    ctx["log"].write("sign_out", user_key=None if identity is None else identity.user_id)
+    return response
+
+
+def signed_out():
+    """`GET /signed-out`: the plain page after signing out."""
+    return plain_pages.signed_out()

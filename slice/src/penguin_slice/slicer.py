@@ -62,6 +62,7 @@ Orca's own failure.
 """
 import collections
 import ctypes
+import itertools
 import json
 import os
 import re
@@ -228,6 +229,140 @@ _ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplem
 # scratch folder. The wrapper tools/orca/orca-slicer sets APPDIR and LD_LIBRARY_PATH itself.
 ENV_ALLOWLIST = ("PATH", "TMPDIR", "LANG", "USER", "LOGNAME")
 _PR_SET_PDEATHSIG = 1
+_PR_SET_NO_NEW_PRIVS = 38
+_PR_CAP_AMBIENT, _PR_CAP_AMBIENT_CLEAR_ALL = 47, 4
+# capset(2) with no capability in any set, made before any fork: the child set-up may not
+# allocate. Version 3 takes two 32-bit words per set (effective, permitted, inheritable).
+_LINUX_CAPABILITY_VERSION_3 = 0x20080522
+_CAP_HEADER = (ctypes.c_uint32 * 2)(_LINUX_CAPABILITY_VERSION_3, 0)
+_CAP_NONE = (ctypes.c_uint32 * 6)()
+
+# Orca as a Unix user of its own (slice/README-details.md, "Orca as a Unix user of its own").
+# PENGUIN_SLICE_ORCA_USER names it; unset, Orca runs as the slice service's own user (one
+# machine). Set, the slice service starts Orca as that user and group with no other groups
+# and the umask ORCA_UMASK, shares with that group only what the one slice needs (its
+# output folder, read and written; its input files, read; the folders above them, passed
+# through), and once Orca is gone runs ORCA_SWEEP as that user: every process left of that
+# user is killed when no other Orca runs, and everything in the output folder is made the
+# group's to read, write and remove, whatever Orca did to its modes. Starting Orca as another
+# user and stopping it need CAP_SETUID, CAP_SETGID and CAP_KILL, which the slice container's
+# start command gives the slice service (slice/container/as-the-service.sh).
+ORCA_USER_ENV = "PENGUIN_SLICE_ORCA_USER"
+ORCA_UMASK = 0o007            # what Orca writes, its group may read, write and remove
+NEEDED_CAPABILITIES = {"CAP_KILL": 5, "CAP_SETGID": 6, "CAP_SETUID": 7}
+ORCA_SWEEP = ("/bin/sh", "-c", 'if [ "$1" = kill ]; then kill -s KILL -- -1 2>/dev/null; fi; '
+              'exec chmod -R g+rwX -- "$2"', "orca-sweep")
+ORCA_SWEEP_TIMEOUT_S = 60     # a hang guard: a chmod of one slice's folder takes milliseconds
+BAD_ORCA_USER_MESSAGE = ("The setting {env} is {value}, {problem}; set it to the Unix user Orca runs as, or unset it "
+                         "to run Orca as the slice service's own user.")
+
+
+@dataclass(frozen=True)
+class OrcaUser:
+    """The Unix user Orca runs as: its name, uid and primary group's gid."""
+    name: str
+    uid: int
+    gid: int
+
+
+def orca_user(environ=None):
+    """The OrcaUser PENGUIN_SLICE_ORCA_USER names, or None when it is unset or empty.
+    Raises limits.SettingError (naming the setting) for a user this machine does not know."""
+    import pwd
+    from .limits import SettingError
+    raw = (os.environ if environ is None else environ).get(ORCA_USER_ENV, "")
+    if raw == "":
+        return None
+    try:
+        entry = pwd.getpwnam(raw)
+    except (KeyError, ValueError):
+        raise SettingError(BAD_ORCA_USER_MESSAGE.format(env=ORCA_USER_ENV, value=repr(raw[:40]),
+                                                        problem="a user this machine does not know")) from None
+    return OrcaUser(entry.pw_name, entry.pw_uid, entry.pw_gid)
+
+
+def effective_capabilities(status_path="/proc/self/status"):
+    """The capabilities this process holds now, as a bit mask (CapEff); 0 when unreadable."""
+    try:
+        with open(status_path, "rb") as fh:
+            match = re.search(rb"^CapEff:\s*([0-9a-fA-F]+)$", fh.read(), re.M)
+    except OSError:
+        return 0
+    return int(match.group(1), 16) if match else 0
+
+
+def check_orca_user(user, capabilities=None, uid=None, groups=None):
+    """Refuse (limits.SettingError, naming the setting) an Orca user the slice service cannot
+    run Orca as: its own user, one whose group it is not a member of (it would not read what
+    Orca writes), or any while it lacks CAP_SETUID, CAP_SETGID or CAP_KILL (it could neither
+    start Orca as that user nor stop it). None for no Orca user: nothing to check."""
+    from .limits import SettingError
+    if user is None:
+        return
+    capabilities = effective_capabilities() if capabilities is None else capabilities
+    uid = os.getuid() if uid is None else uid
+    groups = set(os.getgroups()) | {os.getgid()} if groups is None else set(groups)
+    missing = [name for name, bit in NEEDED_CAPABILITIES.items() if not capabilities & (1 << bit)]
+    problem = None
+    if user.uid == uid:
+        problem = "the slice service's own user"
+    elif user.gid not in groups:
+        problem = f"a user whose group (gid {user.gid}) the slice service is not a member of"
+    elif missing:
+        problem = f"but the slice service lacks {', '.join(missing)} to run Orca as another user"
+    if problem:
+        raise SettingError(BAD_ORCA_USER_MESSAGE.format(env=ORCA_USER_ENV, value=repr(user.name), problem=problem))
+
+
+def _give_group(path, gid, add_mode):
+    """Make `path`, when this process owns it, the group `gid`'s and add `add_mode` to its mode."""
+    info = os.lstat(path)
+    if info.st_uid != os.getuid():
+        return
+    if info.st_gid != gid:
+        os.chown(path, -1, gid)
+    os.chmod(path, (info.st_mode & 0o7777) | add_mode)
+
+
+def share_with_orca(output_dir, inputs, user):
+    """Let `user`'s group into one slice and nothing else: `output_dir` read, written and
+    passed through, its new entries the group's (set-group-ID); each input file read; and
+    every folder above them that this process owns passed through (not listed). Folders
+    and files this process does not own are left as they are."""
+    output_dir = Path(output_dir)
+    _give_group(output_dir, user.gid, 0o2770)
+    for path in inputs:
+        path = Path(path).resolve()
+        if path.is_file():
+            _give_group(path, user.gid, 0o040)
+    for path in {output_dir, *(Path(p).resolve() for p in inputs)}:
+        for folder in itertools.takewhile(lambda f: f.stat().st_uid == os.getuid(), path.parents):
+            _give_group(folder, user.gid, 0o010)
+
+
+_ORCAS = {"running": 0}           # Orcas of this process running as an Orca user, under _ORCAS_LOCK
+_ORCAS_LOCK = threading.Lock()
+
+
+def sweep_after_orca(output_dir, user, kill_left=True, run=subprocess.run):
+    """Once an Orca run as `user` is gone: as that user, kill every process of it left
+    (`kill_left`: only when no other Orca runs) and make everything in `output_dir` its
+    group's to read, write and remove. Returns the sweep's exit status, or None when it
+    could not run; never raises, since a slice's outcome is already decided."""
+    try:
+        done = run([*ORCA_SWEEP, "kill" if kill_left else "keep", str(output_dir)], stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=ORCA_SWEEP_TIMEOUT_S,
+                   **_as_user(user))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.returncode
+
+
+def _as_user(user):
+    """Popen's arguments that start a process as `user`: its uid and gid, no other groups,
+    ORCA_UMASK, and a child set-up that drops every capability it could inherit."""
+    return {"user": user.uid, "group": user.gid, "extra_groups": [], "umask": ORCA_UMASK,
+            "preexec_fn": _child_setup if _LIBC is not None else None}
 
 
 def orca_bin():
@@ -265,6 +400,7 @@ class SliceError(Exception):
         self.reason = reason
         self.peak_rss_kb = run.peak_kb if run else None
         self.wall_s = run.wall_s if run else None
+        self.cpu_s = run.cpu_s if run else None
         self.remedy = None
         self.no_action = False
         self.orca_sentence = None       # Orca's own sentence, kept for the two failures about a gap
@@ -292,6 +428,7 @@ class SliceResult:
     warnings: list = field(default_factory=list)
     peak_rss_kb: int | None = None
     wall_s: float | None = None
+    cpu_s: float | None = None          # Orca's processor time, user and system
     memory_note: str | None = None      # set when Orca's peak passed the ceiling and it finished first
     stop_note: str | None = None        # set when a stop reached Orca after its sliced file was complete
 
@@ -357,6 +494,7 @@ class OrcaExit:
     escalated: bool = False
     peak_rss_kb: int | None = None      # the kernel's ru_maxrss: also counts this process at the fork; not reported
     wall_s: float | None = None
+    cpu_s: float | None = None          # Orca's processor time, user and system, from wait4
     oom_kills: int | None = None
     memory_peak_kb: int | None = None
     memory_ceiling_kb: int | None = None
@@ -419,27 +557,45 @@ def _tail(text, n=DETAIL_LINES):
     return "\n".join(text.splitlines()[-n:])
 
 
-def orca_env(output_dir):
+def orca_env(output_dir, shared=False):
     """Orca's environment: the allowlist, plus a private HOME and private XDG directories
-    under output_dir (short names: Wayland's socket path must stay under 108 bytes)."""
+    under output_dir (short names: Wayland's socket path must stay under 108 bytes). When
+    Orca runs as a user of its own (`shared`), those folders are its group's to write
+    (output_dir's group, set-group-ID), and its TMPDIR is a folder of its own there too,
+    since it can write nowhere else."""
     output_dir = Path(output_dir)
     home = output_dir / "home"
     config_home = output_dir / "xdg-config"
     runtime_dir = output_dir / "xdg-runtime"
-    for directory in (home, config_home, runtime_dir):
+    tmp_dir = output_dir / "tmp"
+    folders = (home, config_home, runtime_dir, tmp_dir) if shared else (home, config_home, runtime_dir)
+    for directory in folders:
         directory.mkdir(exist_ok=True)
-    os.chmod(runtime_dir, 0o700)
+        if shared:
+            os.chmod(directory, 0o2770)
+    if not shared:
+        os.chmod(runtime_dir, 0o700)
     env = {name: os.environ[name] for name in ENV_ALLOWLIST if name in os.environ}
     env.update({"HOME": str(home), "XDG_CONFIG_HOME": str(config_home), "XDG_RUNTIME_DIR": str(runtime_dir),
                 "LC_ALL": "C"})
+    if shared:
+        env["TMPDIR"] = str(tmp_dir)
     return env
 
 
 def _child_setup():  # pragma: no cover  (runs in the forked child, which coverage does not see)
-    """Runs in the child between fork and exec: die with the parent thread (Linux).
-    tests/test_orca_runner.py's test_orca_does_not_outlive_a_service_that_is_killed
-    fails without it."""
+    """Runs in the child between fork and exec, after Popen has switched it to Orca's user
+    when there is one (Linux): die with the parent thread (set after the switch, which would
+    clear it); clear the ambient capabilities, so the program it execs holds none of the
+    slice service's, and empty its inheritable set, which the switch of user leaves as the
+    slice service's (seen on Railway, Sat 2026-12-05: CapInh 0xe0 in Orca until this); and
+    never gain a privilege by exec. tests/test_orca_runner.py's
+    test_orca_does_not_outlive_a_service_that_is_killed fails without the first; the slice
+    container's checks show the others (slice/container/check-container.sh)."""
     _LIBC.prctl(_PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+    _LIBC.prctl(_PR_CAP_AMBIENT, _PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0)
+    _LIBC.capset(_CAP_HEADER, _CAP_NONE)
+    _LIBC.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
 
 
 _LIBC = ctypes.CDLL(None, use_errno=True) if sys.platform.startswith("linux") else None
@@ -487,6 +643,31 @@ def group_memory_kb(pgid, proc="/proc"):
 
 
 MEMORY_READER = group_memory_kb   # the watchdog's reader; the fast suite injects one
+
+
+def service_memory_kb(pid=None, proc="/proc"):
+    """The resident memory (VmRSS, kB) the slice service process `pid` (this one by default)
+    and its Orcas hold together: its own, and that of every process in the process group of
+    each of its children (each Orca leads a group of its own, with whatever it started).
+    None when `proc` cannot be read. A process that exits while the table is read is
+    skipped."""
+    pid = os.getpid() if pid is None else pid
+    try:
+        entries = [name for name in os.listdir(proc) if name.isdigit()]
+    except OSError:
+        return None
+    table = {}
+    for name in entries:
+        try:
+            with open(os.path.join(proc, name, "stat"), "rb") as fh:
+                fields = fh.read().rsplit(b")", 1)[-1].split()
+            with open(os.path.join(proc, name, "status"), "rb") as fh:
+                values = dict(_STATUS_KB_RE.findall(fh.read()))
+            table[int(name)] = (int(fields[1]), int(fields[2]), int(values.get(b"VmRSS", 0)))
+        except (OSError, ValueError, IndexError):
+            continue
+    groups = {child for child, (ppid, _pgid, _rss) in table.items() if ppid == pid}
+    return sum(rss for other, (_ppid, pgid, rss) in table.items() if other == pid or pgid in groups)
 
 _PF_EXITING = 0x4                 # the kernel's task flag for a process in exit (stat field 9)
 # Signals whose default action does not end a process.
@@ -612,7 +793,7 @@ def _progress_line(line, on_progress):
 
 def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_s=None,
                 timer=None, progress_fifo=None, clock=time.monotonic, memory_ceiling_kb=None,
-                memory_reader=None, sample_s=None):
+                memory_reader=None, sample_s=None, user=None):
     """Run Orca and wait for it and its whole process group to be gone. Returns OrcaExit.
 
     `stop` (a Stop) ends the run early; `timer(timeout_s, fn)` (threading.Timer by
@@ -627,8 +808,9 @@ def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_
     ceiling. A stop is sent only when Orca is still running once it has been asked, and is
     reported in `stopped` only when it is what ended Orca: when Orca was already ending
     (DYING_PROBE, read just before the SIGTERM) or, sent only SIGTERM, ended on another
-    signal, the reason goes into `overtaken` instead. Raises OSError when Orca cannot be
-    started."""
+    signal, the reason goes into `overtaken` instead. With `user` (an OrcaUser), Orca is
+    started as that user (_as_user). Raises OSError when Orca cannot be started, as that
+    user too."""
     stop = stop or Stop()
     on_progress = on_progress or (lambda stage, fraction, message: None)
     tail = collections.deque(maxlen=TAIL_LINES)
@@ -672,9 +854,9 @@ def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_
     oom_before = _oom_kills()
     started = clock()
     try:
+        as_user = _as_user(user) if user is not None else {"preexec_fn": _child_setup if _LIBC is not None else None}
         proc = subprocess.Popen(cmd, env=env, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, start_new_session=True,
-                                preexec_fn=_child_setup if _LIBC is not None else None)
+                                stderr=subprocess.STDOUT, start_new_session=True, **as_user)
     except BaseException:
         for fd in fifo_fds:
             os.close(fd)
@@ -760,7 +942,8 @@ def run_process(cmd, *, cwd, env, timeout_s, stop=None, on_progress=None, grace_
         overtaken, stopped = stopped, None
     return OrcaExit(returncode=proc.returncode, output="\n".join(tail), stopped=stopped, escalated=escalated,
                     peak_rss_kb=usage.ru_maxrss // (1024 if sys.platform == "darwin" else 1),
-                    wall_s=round(clock() - started, 3), oom_kills=oom, memory_peak_kb=memory["peak_kb"],
+                    wall_s=round(clock() - started, 3), cpu_s=round(usage.ru_utime + usage.ru_stime, 3),
+                    oom_kills=oom, memory_peak_kb=memory["peak_kb"],
                     memory_ceiling_kb=memory_ceiling_kb, overtaken=overtaken, overtaken_dying=dying)
 
 
@@ -781,7 +964,8 @@ def _signal_group(pgid, sig):
         pass
 
 
-def _run_orca(cmd, output_dir, archive, timeout_s, stop=None, on_progress=None, memory_ceiling_mb=None):
+def _run_orca(cmd, output_dir, archive, timeout_s, stop=None, on_progress=None, memory_ceiling_mb=None,
+              inputs=()):
     """Run Orca in output_dir with its private environment, under the memory watchdog with
     `memory_ceiling_mb` (limits.max_peak_mb() when None); its OrcaExit, for settle() to
     judge. Whatever an earlier run left in output_dir that settle() reads (the sliced file
@@ -789,11 +973,15 @@ def _run_orca(cmd, output_dir, archive, timeout_s, stop=None, on_progress=None, 
     run stopped before Orca writes anything is never handed an old file. A `stop` already
     set by a cancel (a replacement, a shutdown, a requested cancel) that came before Orca raises
     SliceCancelled and Orca is never started (a timeout or a watchdog stop is set only by
-    the run itself, once Orca runs). Raises RuntimeError when the binary is missing,
-    SliceError when the scratch folder cannot be written or Orca cannot start."""
+    the run itself, once Orca runs). With an Orca user (orca_user()), Orca runs as that
+    user, given output_dir and `inputs` (the files it reads) and nothing more
+    (share_with_orca), and sweep_after_orca follows the run. Raises RuntimeError when the
+    binary is missing, SliceError when the scratch folder cannot be written or Orca cannot
+    start (slice.orca_unstartable, also when it cannot be started as its user)."""
     if stop is not None and stop.is_set() and stop.reason not in KEEPING_STOPS:
         raise SliceCancelled(f"stopped by the slice service ({stop.reason}) before Orca was started")
     _require_binary()
+    user = orca_user()
     output_dir = Path(output_dir)
     fifo = output_dir / PROGRESS_FIFO
     try:
@@ -801,19 +989,37 @@ def _run_orca(cmd, output_dir, archive, timeout_s, stop=None, on_progress=None, 
         for stale in (archive, archive.with_name(archive.name + ".tmp"), output_dir / RESULT_JSON,
                       output_dir / ORCA_LOG):
             stale.unlink(missing_ok=True)
-        env = orca_env(output_dir)
+        if user is not None:
+            share_with_orca(output_dir, inputs, user)
+        env = orca_env(output_dir, shared=user is not None)
         os.mkfifo(fifo, 0o600)
+        if user is not None:
+            os.chmod(fifo, 0o660)                 # Orca, of the group, writes its progress into it
     except OSError as exc:
         raise SliceError(SCRATCH_UNWRITABLE_MESSAGE, f"{type(exc).__name__}: {exc}",
                          error_code="slice.scratch_unwritable") from None
     ceiling_mb = max_peak_mb() if memory_ceiling_mb is None else memory_ceiling_mb
+    if user is not None:
+        with _ORCAS_LOCK:
+            _ORCAS["running"] += 1
     try:
         run = run_process(cmd, cwd=output_dir, env=env, timeout_s=timeout_s, stop=stop, on_progress=on_progress,
-                          progress_fifo=fifo, memory_ceiling_kb=ceiling_mb * 1024)
+                          progress_fifo=fifo, memory_ceiling_kb=ceiling_mb * 1024, user=user)
     except OSError as exc:
-        # The wrapper is missing, not executable, or not this architecture.
-        raise SliceError(UNSTARTABLE_MESSAGE, f"{type(exc).__name__}: {exc}",
+        # The wrapper is missing, not executable, or not this architecture; or it cannot be
+        # started as Orca's user (the slice service lacks the capabilities to switch).
+        raise SliceError(UNSTARTABLE_MESSAGE, f"{type(exc).__name__}: {exc}"
+                         + (f" (starting Orca as the user {user.name})" if user is not None else ""),
                          error_code="slice.orca_unstartable") from None
+    finally:
+        if user is not None:
+            with _ORCAS_LOCK:                     # no Orca starts while the processes left are killed
+                _ORCAS["running"] -= 1
+                alone = _ORCAS["running"] == 0
+                if alone:
+                    sweep_after_orca(output_dir, user, kill_left=True)
+            if not alone:
+                sweep_after_orca(output_dir, user, kill_left=False)
     return run
 
 
@@ -952,8 +1158,8 @@ def _result(archive, output_dir, run, entries=(GCODE_ENTRY,)):
                      f" the sliced file is delivered")
         if not (Path(output_dir) / RESULT_JSON).is_file():
             stop_note += "; Orca had not written result.json, so its warnings are only those its debug log held by then"
-    return SliceResult(output_path=archive, peak_rss_kb=run.peak_kb, wall_s=run.wall_s, memory_note=note,
-                       stop_note=stop_note, **summary)
+    return SliceResult(output_path=archive, peak_rss_kb=run.peak_kb, wall_s=run.wall_s, cpu_s=run.cpu_s,
+                       memory_note=note, stop_note=stop_note, **summary)
 
 
 def _exit_error(run, output_dir, supports_on=None):
@@ -967,7 +1173,7 @@ def _exit_error(run, output_dir, supports_on=None):
                           error_code="slice.orca_unstartable", reason=_tail(run.output, 1), run=run)
     if not read_result_json(output_dir) and _exit_status_signal(run) is not None:
         return _signal_failure(OrcaExit(-_exit_status_signal(run), run.output, peak_rss_kb=run.peak_rss_kb,
-                                        wall_s=run.wall_s, oom_kills=run.oom_kills,
+                                        wall_s=run.wall_s, cpu_s=run.cpu_s, oom_kills=run.oom_kills,
                                         memory_peak_kb=run.memory_peak_kb))
     return orca_failure(run, output_dir, supports_on)
 
@@ -1156,7 +1362,8 @@ def slice_stl(stl_path, output_dir, timeout_s=DEFAULT_TIMEOUT_S, stop=None, on_p
     stl_path = Path(stl_path).resolve()
     output_dir = Path(output_dir).resolve()
     archive = output_dir / (stl_path.stem + ARCHIVE_SUFFIX)
-    run = _run_orca(build_command(stl_path, output_dir), output_dir, archive, timeout_s, stop, on_progress)
+    run = _run_orca(build_command(stl_path, output_dir), output_dir, archive, timeout_s, stop, on_progress,
+                    inputs=(stl_path,))
     return settle(run, archive, output_dir)
 
 
@@ -1204,7 +1411,8 @@ def slice_plate(model_3mf, profiles, output_dir, timeout_s=PLATE_SLICE_TIMEOUT_S
     output_dir = Path(output_dir).resolve()
     archive = output_dir / PLATE_ARCHIVE
     run = _run_orca(build_plate_command(model_3mf, profiles, output_dir), output_dir, archive, timeout_s, stop,
-                    on_progress, memory_ceiling_mb)
+                    on_progress, memory_ceiling_mb,
+                    inputs=(model_3mf, profiles.printer, profiles.filament, profiles.process))
     return settle(run, archive, output_dir, process_supports_on(profiles.process), entries=PLATE_ENTRIES)
 
 

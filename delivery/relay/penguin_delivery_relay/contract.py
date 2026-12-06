@@ -141,6 +141,13 @@ class RelaySettings:
     record_keep_s: float = 24 * 60 * 60.0
     #: How often the relay's own thread does its round (`tick`).
     tick_s: float = 5.0
+    #: How long after its start another front server's relay may still write the store (a
+    #: deploy: the old front server lives on for the draining time, 45 seconds, after the new
+    #: one serves; README-details.md, "Two relays at once"). Until then, and for good once it
+    #: has stood down, the relay reads the store before it answers that it does not know a
+    #: delivery job, a connector or a pairing; once it is over, a round reads every group it
+    #: holds once more.
+    overlap_s: float = 120.0
     #: No word from the connector for longer than this while a print runs, and its report is
     #: marked stale (deliveries.STALE_AFTER_SECONDS). Shorter only for a joined run whose
     #: connector syncs a running print more often than its ten seconds.

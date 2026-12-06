@@ -39,6 +39,13 @@ servers (the print card's ticks, "not known yet" and the wait in the printer's w
 for a user who did not send the print; one line for how a print ended; Stop print; the nozzle
 turning Send off; "Print from"), in the sections named there. What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
+Of phase 3, everything its item in [By phase](#by-phase) lists is built against the fake front
+servers, each as its "As built, phase 3" paragraph says: the page's home, a trip that failed and the
+quiet moment ([Signing in and signing out](#signing-in-and-signing-out)), [Sign-out](#sign-out), and the
+group details with changing the group and a group the user no longer belongs to
+([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)); with the
+command that measures progress through the hosts
+([How the trials and measurements are run](#how-the-trials-and-measurements-are-run)).
 The owner's review of phase 2 (Wed 2026-12-02), items 1 to 9 and 27, is built in the Parts step,
 the Settings step and advanced settings as their sections say, each departure from the mockup
 listed under [Departures on the owner's order](#departures-on-the-owners-order); and items 15,
@@ -439,7 +446,9 @@ step saying why; a part still arriving never holds Next; Back off on the Parts s
 
 As built: the configuration line is hidden until the store has the configuration's `name`;
 the name is plain text in the line's own colour, filled when the page opens and wired to the
-reload glyph through `panel.onReloadConfiguration` ([The current group](#the-current-group)). The reasons a step gives for a
+reload glyph through `panel.onReloadConfiguration` ([The current group](#the-current-group));
+from phase 3, for a user in several groups, the name is the button `#group-name` that opens the
+group details ([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)). The reasons a step gives for a
 held click are, until each step brings its own rules, the mockup's: the Parts step "add a
 part." with no part, arrived or arriving, and "up to 150 instances can be printed together."
 (`INSTANCES_HELD`) over the limit, the parts still arriving counted; the Layout step
@@ -929,8 +938,8 @@ The trip of an open page is built (`src/signing-in.js`, joined to every request 
 that makes them, `src/api.js`). A request answered `front.not_signed_in` notes the trip in the
 tab's `sessionStorage` (`penguinslicer.sign_in_trip`, the moment: the record `signInTrip`) and
 goes to `/signin?return=<the page's path and query>` at the next quiet moment (no pointer down,
-the focus in no field one types in: `quietMoments`; an open menu or confirmation is not yet
-counted), and the request is left unanswered, so nothing is shown, as is every other request
+the focus in no field one types in, and from phase 3 nothing open over the panel: `quietMoments`,
+below), and the request is left unanswered, so nothing is shown, as is every other request
 refused while the page waits to leave. The development identity's `/signin` sends the browser
 straight back, and the page opens on its stored step with the plate as it was, uploading again
 any part whose upload was refused. A load that began with the note standing is the page's own
@@ -967,6 +976,45 @@ against the real front server, while following a slice job.
 A sign-in outside Onshape lasts thirty days from its last use, moved on by the front server's
 `Set-Cookie`, which the page ignores.
 
+**As built, phase 3** (against the fake front servers; the joined run with the real front server's
+sign-in waits for the orchestrator, [the lane's record](../docs/orchestration/phase-3/records/wizard.md)).
+
+- **The page's home** (`src/home.js`) holds the three things about signing in and the group that
+  differ between a tab and Onshape's panel, each one replaceable piece: `trip(returnPath)`, how the
+  trip is made (`fullPageTrip`: the whole tab goes to `signInAddress(returnPath)`, which is
+  `/signin?return=<encoded>`); `signOut`, whether there is a Sign out link; `offersGroups` and
+  `chooseGroup({own, stored, groups})`, whether the user chooses the current group and how the
+  group a page opens in is found (`chooseByUser`: the tab's own plate's group while listed, else the
+  stored `currentGroup` while listed, else the first). `src/main.js` uses `tabHome`. Phase 4 adds a
+  home for the panel: a `trip` that shows Connect and opens the small window, no Sign out, no group
+  details, and a `chooseGroup` that follows the document; nothing else changes for it.
+- **A quiet moment** (`quietMoments` in `src/signing-in.js`) is now also one with nothing open over
+  the panel: no element of `OPEN_OVER_THE_PANEL` (a confirmation, the Send button's menu, the
+  printer details, the change details, the group details, the colour key, the layer preview's "?")
+  shown. A waiting trip is tried again at each pointer lifted, focus leaving a field, click and key
+  released. The menu of a `<select>` is the browser's own and cannot be seen from the page; the
+  trip does not wait for it.
+- **A trip that failed** (the page comes back and a request is again `front.not_signed_in` while
+  `signInTrip` stands): `createSignInTrip`'s `onFailed(report, again)` is told once, and every
+  refused request from then on waits for nothing. The page shows, in place of the step's content
+  (`panel.showInPlace`, the class `in-place` on `#wizard`, which hides everything but the header's
+  first line), a red message (`signInFailedMessage` in `src/panel/signing.js`): the report's
+  `message`, its `remedy`, `WORK_KEPT` ("Your parts, layout and settings are kept in this
+  browser.") and **Sign in with Onshape** (`SIGN_IN_WITH_ONSHAPE`), which makes the trip again by
+  the home's `trip` with the note set afresh. The printer-status icon, once it had an answer, shows
+  the grey dot and "…". The note is not cleared while the message shows.
+- The rest of the table above (opening with no sign-in, the failed sign-in page, Safari) is the
+  front server's, and the stored work of a different user is cleared by the storage module's
+  `owner`, built in phase 2.
+
+Tests: `tests/signing-in.test.js` (the quiet moment with something open, the failed trip told once
+and made again only by the button, the home's trip and group choice), and in Chromium
+`tests_browser/test_signing_in.py`'s
+`test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_of_the_step_and_does_not_leave_again`,
+which shows what Node cannot: a real navigation keeping the tab's note, and the style sheet hiding
+the step (the fake front server's `withhold_cookie`, every `/api/` request refused while the page
+loads).
+
 ### Sign-out
 
 Outside Onshape, from phase 3, a quiet **Sign out** link sits at the foot of every step,
@@ -976,6 +1024,23 @@ header's first line, "You are signed out of PenguinSlicer.", and **Sign in with 
 Nothing on that page leaves for Onshape by itself. The stored work is left where it is: it is
 shown again only to the same user, dropped after `PLATE_UNUSED_H` without use like any stored
 plate, and cleared when a different user signs in.
+
+**As built, phase 3.** `#nav-foot` in `src/index.html`, a line of its own under Back and Next on
+every step (`css/wizard.css`: `#wiz-nav` wraps, the line is the footer's full width, centred,
+12 px, muted, ink on hover), holds `#sign-out`, shown when the home's `signOut` is true
+(`createSignOutLink` in `src/panel/signing.js`). A click, once while under way, runs `createSignOut`
+(`src/signing-out.js`): `POST /api/signout` through the module that makes every request (the mark,
+no group), then `storage.written()`, then the location seam's `goTo('/signed-out')`
+(`SIGNED_OUT_PAGE`). A refusal is a red notification with its sentences and the link works again.
+Before the request it tells the sign-in trip that the page is leaving (`signIn.signingOut()`,
+`src/signing-in.js`), so a request answered `front.not_signed_in` meanwhile (the printer's
+status asked as the cookie is removed) makes no trip, and on a refusal it undoes that
+(`stay()`): the joined suite found the trip cutting the leaving short and signing the user
+straight back in (Sat 2026-12-05,
+`together/tests/test_browser_onshape_sign_in.py`).
+Tests: `tests/signing-out.test.js`, and in Chromium
+`test_sign_out_sits_under_back_and_next_on_every_step_and_leaves_for_the_signed_out_page_keeping_the_work`
+(the link's place under Back and Next and the navigation, which Node cannot show).
 
 ### Inside Onshape's panel (phase 4)
 
@@ -1047,10 +1112,9 @@ every request that acts for a group
 for `user.id` ([What the browser keeps](#what-the-browser-keeps)), then `GET /api/configuration`
 with `X-PenguinSlicer-Group`, after which the document is marked `data-opened`. The current group
 is the tab's own plate's group while `/api/me` still lists it (a refreshed tab goes on in its
-group), otherwise the stored `currentGroup` when listed, otherwise the first of the user's groups;
-nothing writes `currentGroup` until choosing a group is built in phase 3, so in phase 2 it is the
-first. The configuration's name is plain text for every user, also one in several groups, until the
-group details are built in phase 3. The store (`wizard/src/state.js`) holds `user`, `groups`,
+group), otherwise the stored `currentGroup` when listed, otherwise the first of the user's groups:
+the page's home's `chooseGroup` (`chooseByUser`, `src/home.js`), given to `storage.begin`. From
+phase 3 the name is a button for a user in several groups ("As built, phase 3" below). The store (`wizard/src/state.js`) holds `user`, `groups`,
 `group`, `plateId`, `configuration`, `configSource`, `configName`, `settingsTable` and `printer`
 (the table's catalog entry of the configuration's printer, from `catalogPrinter` in
 `wizard/src/configuration.js`). The reload glyph reads the configuration again, once however often
@@ -1065,6 +1129,49 @@ retry, or an answer of a shape the page cannot use, which is `wizard.bad_answer`
 its `detail`) is a notification in red with the report's sentences; when it is `/api/me`'s, the page
 asks nothing for a group and stores nothing. Tests: `tests/opening.test.js` and
 `tests/configuration.test.js` on Node, `tests_browser/test_storage.py` in Chromium.
+
+**As built, phase 3** (`src/groups.js`, `src/panel/group-details.js`; against the fake front servers).
+
+- **The name and the group details.** `#config-name` (plain text) and `#group-name` (a button, in
+  the mockup's own look for the name: the accent colour, underlined on hover) sit on the
+  configuration line; `#group-name` shows when `groups.offered()`, the home's `offersGroups` and two
+  or more groups in `/api/me`. A click opens `#group-pop`, a joined box (`joinedBox`, 300 px, inside
+  `#wiz-header`, in the printer details' look) of one full-width row a group (`.gp-row`,
+  `role="menuitemradio"`, a ✓ column, the current one semi-bold and focused on opening); the name
+  again, Escape or a click elsewhere closes it. A click on the current row closes it.
+- **Changing.** A click on another row closes the box; when `groups.hasWork()` (parts on the plate
+  or still arriving, or a stored slice job) the confirmation `CHANGE_GROUP_QUESTION` ("Change to FRC
+  1678? Your parts, layout and settings are cleared.") with Cancel and Change, Cancel handing the
+  focus back to the name. `groups.change(id)` then stops the plate's work in this page
+  (`parts.newPlate`), drops the plate and begins an empty one in the new group
+  (`storage.newPlate({group})`), stores `currentGroup`, waits for the storage and **reloads the
+  page**, which opens in the tab's new plate and so in the new group, reading its configuration and
+  printer as any opening does. The reload loses nothing: the plate was just emptied. Nothing is said
+  after it.
+- **A group the user no longer belongs to.** The module that makes every request tells
+  `groups.refused(report)` a `front.group_not_allowed` to any request that acts for the current
+  group (not to one that names its own group with the `group` option), and that request waits for
+  nothing. Once per page, the page reads `/api/me` afresh, notes in the tab (`GROUP_NOTICE`,
+  `penguinslicer.group_notice`) the front server's `message` and the wizard's `NOW_USES(name)`
+  ("PenguinSlicer now uses FRC 1678's configuration and printer."), and changes to the first group
+  as above. The next load shows the note as an amber notification and clears it. If the first group
+  is the one refused, the page does not reload (it would be refused again) and shows the refusal as
+  a red notification.
+- **Found on opening.** `storage.begin` returns `lost`, a group the tab's own plate or the stored
+  choice named that `/api/me` no longer lists; the tab's plate in it is dropped unless another tab
+  holds it. The opening then asks `GET /api/configuration` naming that group
+  (`groups.lostOnOpening`); answered `front.group_not_allowed`, it shows the same two sentences, with
+  the group the page opened in. The stored choice is written afresh either way, so the next tab does
+  not ask again.
+
+Tests: `tests/groups.test.js` (offered, a change with a reload into the new group and a new tab
+starting in it, no change to the current or an unknown group, the work to lose, a refusal with the
+fresh `/api/me` and the notice after the reload said once, the first group refused, a request naming
+its own group, a lost group found on opening, a lost stored choice that the front server answers, and
+a home that chooses another group), `tests/signing-in.test.js` (`chooseByUser`), and in Chromium
+`test_the_group_details_open_from_the_name_close_three_ways_and_a_change_with_work_asks_then_opens_in_the_new_group`
+(the joined box's focus and its three ways of closing, the confirmation and the reload, which Node
+cannot show).
 
 Tests: a user with one group sees plain text and no button; a user with two sees the button,
 and the group details by each of their ways; changing group with parts shows the
@@ -4945,9 +5052,21 @@ browser refuses; after that, the `storage_refused` and `storage_cleared` reports
 how often.
 
 **Whether progress reaches the page unheld when hosted** (phase 3). With one slice on the hosted
-service, compare the moment each report is sent by the front server (its log) with the moment the
-page receives it; a lag of more than a second on any report means the stream is held and the page asks
-instead.
+service, compare the moment each report reaches the page by its stream with the moment asking
+(`GET /api/slices/<slice>`, a short request no host holds) first sees it; a lag of more than a second
+on any report means the stream is held and the page asks instead. Built as a command, run by hand
+against the hosted address and never by a suite:
+`PENGUINSLICER_COOKIE=<the browser's __Host-penguinslicer cookie> make -C wizard measure-progress-hosted BASE=https://penguinslicer.popcornpenguins.com`
+(`scripts/measure_progress_hosted.py`, standard library only; `--poll-s`, `--held-after-s`,
+`--part`, `--group`, `--limit-s`). It reads `/api/me` and the current group's configuration,
+uploads `contracts/examples/parts/spacer.stl`, submits one instance of it with the group's first
+profile, then follows the slice job by its stream and by asking every 0.25 s at once, printing for
+each report the seconds from the submission at which each way first saw it, on this machine's own
+steady clock (no two clocks compared). It exits 0 for unheld, 1 for held, 2 when the run cannot be
+made (the cookie not read, a refusal), and never prints the cookie, which it sends under the front server's name for it,
+`__Host-penguinslicer` to an `https` address and `penguinslicer` otherwise. Comparing with the front
+server's log is not needed. Tests: `tests/python/test_measure_progress_hosted.py`, against a fake
+front server on loopback that sends its stream chunked and closes it once early.
 
 ## By phase
 
@@ -5053,6 +5172,21 @@ changing the current group, and a group the user no longer belongs to; the front
 mark, which the page has sent since phase 2; the measurement of progress through the hosts
 ([Signing in](#signing-in-and-signing-out), [The current group](#the-current-group);
 [Signing in and signing out](../contracts/wizard-front-server.md#signing-in-and-signing-out)).
+
+Built on Sat 2026-12-05, against the fake front servers, each as its "As built, phase 3" paragraph
+says: the page's home with its trip, Sign out and group choice as replaceable pieces; the quiet
+moment counting what is open over the panel; the failed trip's message in place of the step
+([Signing in and signing out](#signing-in-and-signing-out)); Sign out
+([Sign-out](#sign-out)); the group details, changing the group, and a group the user no longer
+belongs to, on a request and on opening
+([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)). The mark:
+checked against the contract (every `POST`, `PUT` and `DELETE` carries `X-PenguinSlicer-Wizard: 1`,
+no `GET` does), and both fake front servers now refuse a changing request without it with
+`front.not_from_wizard`, so every test through them shows the page sends it. The measurement of
+progress through the hosts is a command run by hand
+([How the trials and measurements are run](#how-the-trials-and-measurements-are-run)); its result
+waits for the hosted service. The joined walk with the real front server's sign-in is the
+orchestrator's, once the front server's phase 3 is merged.
 
 ### Phase 4, inside Onshape
 

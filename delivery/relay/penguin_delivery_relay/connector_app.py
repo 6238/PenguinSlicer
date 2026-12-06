@@ -40,7 +40,7 @@ from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
                      report_for_code)
-from .limits import Limit
+from .limits import Limit, address_key
 from .relay import bounded_snapshot
 from .service import code_from_agent, trace_text
 
@@ -124,6 +124,11 @@ def make_connector_app(relay):
     def address():
         return request.remote_addr or 'unknown'
 
+    def counted():
+        """The address as the limits counted by address count it (an IPv6 one by its
+        /64)."""
+        return address_key(address())
+
     def json_object():
         body = request.get_json(silent=True)
         return body if isinstance(body, dict) else {}
@@ -142,7 +147,7 @@ def make_connector_app(relay):
         identity = relay.read_token_and_key(bearer())
         connector, group, which, paired_at = identity if identity else (None, None, None, None)
         refusal = limited(name, f'connector:{group}/{connector}' if connector
-                          else f'address:{address()}', count)
+                          else f'address:{counted()}', count)
         if refusal is not None:
             line(route, 429, connector=connector, group=group, code='rate_limited')
             return connector, group, refusal
@@ -201,7 +206,7 @@ def make_connector_app(relay):
         # nothing toward the whole relay's sixty: one stranger offering without pause from
         # one address cannot use up every other address's offers. An offer the whole relay
         # refuses is given back to its address.
-        own = f'address:{address()}'
+        own = f'address:{counted()}'
         refusal = limited('offer_address', own, settings.offers_per_address_per_minute)
         if refusal is None:
             refusal = limited('offer', 'relay', settings.offers_per_minute)
@@ -428,7 +433,7 @@ def make_connector_app(relay):
         head = {**code(), **head}
         named = identity is not None and identity[0] == connector
         group = identity[1] if named else None
-        retry = relay.telemetry.limited(named, connector, address(), group=group)
+        retry = relay.telemetry.limited(named, connector, counted(), group=group)
         if retry is not None:
             line('telemetry', 429, connector=connector if named else None, group=group,
                  code='rate_limited')
@@ -470,7 +475,7 @@ def make_connector_app(relay):
 
     @app.route('/printer/download/<delivery_id>/<download>')
     def fetch(delivery_id, download):
-        refusal = limited('download', f'address:{address()}',
+        refusal = limited('download', f'address:{counted()}',
                           settings.downloads_per_address_per_minute)
         if refusal is not None:
             line('download', 429, code='rate_limited')

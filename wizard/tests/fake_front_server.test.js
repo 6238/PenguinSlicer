@@ -8,10 +8,29 @@ import { join } from 'node:path';
 
 import { EXAMPLES, FRONT_CODES, FakeFrontServer, errorReport, errorReportProblems, example, exampleEvents, steps } from './fakes/front_server.js';
 
-async function ask(server, method, path) {
-  const answer = await server.transport.send({ method, path, headers: {} });
+// A request as the page sends it: a changing one carries the wizard's mark.
+const MARKED = { 'X-PenguinSlicer-Wizard': '1' };
+
+async function ask(server, method, path, headers = MARKED) {
+  const answer = await server.transport.send({ method, path, headers });
   return { status: answer.status, version: answer.header('X-PenguinSlicer-Version'), body: answer.status === 204 ? null : await answer.json() };
 }
+
+test('from phase 3 a changing request without the wizard\'s mark is refused front.not_from_wizard, before any script', async () => {
+  const server = new FakeFrontServer();
+  server.script('POST', '/api/slices', steps.answer(202, { scripted: true }));
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const refused = await ask(server, method, '/api/slices', {});
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.code, 'front.not_from_wizard');
+    assert.deepEqual(errorReportProblems(refused.body), []);
+  }
+  assert.equal((await ask(server, 'POST', '/api/slices', { 'X-PenguinSlicer-Wizard': '0' })).status, 403, 'the mark is exactly 1');
+  assert.deepEqual((await ask(server, 'POST', '/api/slices')).body, { scripted: true }, 'the script is still there for the marked request');
+  assert.equal((await ask(server, 'GET', '/api/me', {})).status, 200, 'no GET needs the mark');
+  assert.equal((await ask(new FakeFrontServer({ checksMark: false }), 'POST', '/api/slices', {})).status, 202, 'a front server of phase 2');
+  assert.deepEqual(await ask(server, 'POST', '/api/signout'), { status: 200, version: server.version, body: example('wizard-front/signout.json') });
+});
 
 test('the default answers are the contract examples, whole, with their statuses', async () => {
   const server = new FakeFrontServer();
@@ -58,7 +77,7 @@ test('a stream the test feeds gives each piece in order, then ends, or is cut of
 test('an upload is answered with the record of the bytes sent: their hash, the query\'s units, no warning, the example\'s measurements', async () => {
   const server = new FakeFrontServer();
   const bytes = new Uint8Array([1, 2, 3, 4]);
-  const answer = await server.transport.send({ method: 'POST', path: '/api/parts?units=mm', headers: {}, body: bytes.buffer });
+  const answer = await server.transport.send({ method: 'POST', path: '/api/parts?units=mm', headers: MARKED, body: bytes.buffer });
   const record = await answer.json();
   assert.equal(answer.status, 201);
   assert.equal(record.sha256, createHash('sha256').update(bytes).digest('hex'));

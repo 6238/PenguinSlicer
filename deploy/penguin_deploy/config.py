@@ -1,0 +1,233 @@
+"""The settings file (`deploy/settings.toml`) read and checked, and what it asks of the hosted
+environment: the services' settings and variables, the buckets, the domain.
+
+PenguinSlicer has one hosted environment, the Railway project's `production` (the owner's
+decision of Sat 2026-12-05: no staging environment). Every name the commands act on comes
+from here, and only these names pass the `guard_*` functions: one project, one environment,
+two services, two buckets (and the R2 calibration run's own throwaway buckets), one zone and
+two DNS records, the zone and the records constants of this module. A command given anything
+else stops before it reaches Railway or Cloudflare."""
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SETTINGS = Path(__file__).resolve().parents[1] / "settings.toml"
+REPOSITORY = Path(__file__).resolve().parents[2]
+#: The only names the commands touch (docs/specs/2026-12-05-phase-3-hosting-design.md,
+#: "Where it runs"). A settings file naming another is refused.
+SERVICES = ("penguinslicer-slice", "penguinslicer-front")
+ENVIRONMENT = "production"
+PROJECT_ID = "5efcca6a-ec51-449a-8bd2-e5d42569d74f"
+BUCKET_PREFIX = "penguinslicer-"
+#: Buckets the commands never touch whatever the file says (a trial is watching it).
+UNTOUCHABLE_BUCKETS = ("penguinslicer-trial-1206",)
+#: The DNS zone and the hosted address's name: constants here, never taken from the settings
+#: file, which may only repeat them (the security review's F1: a name taken from the file it
+#: guards let one mistaken line overwrite another site of the zone).
+ZONE = "popcornpenguins.com"
+HOST = "penguinslicer.popcornpenguins.com"
+ADDRESS = f"https://{HOST}"
+#: The only DNS records the setup command touches: the hosted address's CNAME and the TXT
+#: that verifies it for Railway.
+DNS_NAMES = (HOST, f"_railway-verify.{HOST}")
+#: Variable names no service of PenguinSlicer's may be given from the settings file: the
+#: development identity (never on when hosted), and the names that carry another product's
+#: Onshape credentials in the owner's shells and the agents' containers (PenguinSlicer's are
+#: PENGUIN_ONSHAPE_CLIENT_ID and PENGUIN_ONSHAPE_CLIENT_SECRET).
+REFUSED_VARIABLES = ("PENGUIN_DEV_IDENTITY", "ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET")
+#: The variable each service carries for its build: the full commit being built (set by the
+#: deploy command before the upload, read by its image's build for the version).
+RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
+#: The record of the full commit each service runs: written by the deploy command only once
+#: Railway reports that commit's deploy succeeded, so a deploy cut short, refused or failed
+#: leaves the record at what still runs, and the next deploy deploys that service again (the
+#: deploys review's finding 2).
+DEPLOYED_VARIABLE = "PENGUIN_DEPLOYED_COMMIT"
+
+
+class Refused(Exception):
+    """A name, setting or argument the commands will not act on; the message says which."""
+
+
+class MissingSecret(Exception):
+    """A secret is absent from the environment the command runs in: `names` lists each."""
+
+    def __init__(self, names):
+        self.names = list(names)
+        super().__init__("missing: " + ", ".join(self.names))
+
+
+def guard_service(name):
+    if name not in SERVICES:
+        raise Refused(f"the service {name!r} is not PenguinSlicer's: only "
+                      f"{' and '.join(SERVICES)} are touched")
+    return name
+
+
+def guard_environment(name):
+    if name != ENVIRONMENT:
+        raise Refused(f"the environment {name!r} is not PenguinSlicer's: everything of "
+                      f"PenguinSlicer's at Railway is in {ENVIRONMENT!r}")
+    return name
+
+
+def guard_project(project_id):
+    if project_id != PROJECT_ID:
+        raise Refused(f"the project {project_id!r} is not the Railway project "
+                      "\"Popcorn Penguins\"")
+    return project_id
+
+
+def guard_bucket(name):
+    if not name.startswith(BUCKET_PREFIX) or name in UNTOUCHABLE_BUCKETS:
+        raise Refused(f"the bucket {name!r} is not one the commands may touch")
+    return name
+
+
+#: The R2 calibration run's own throwaway buckets: the only buckets a command deletes.
+CALIBRATION_BUCKET_PREFIX = "penguinslicer-calibration-"
+_CALIBRATION_BUCKET = re.compile(re.escape(CALIBRATION_BUCKET_PREFIX) + r"[0-9a-f]{8}")
+
+
+def guard_calibration_bucket(name):
+    """Only a bucket the R2 calibration run makes for itself, `penguinslicer-calibration-`
+    and eight hexadecimal digits: never the state bucket or the log bucket."""
+    if not _CALIBRATION_BUCKET.fullmatch(name):
+        raise Refused(f"the bucket {name!r} is not one of the R2 calibration run's own")
+    return guard_bucket(name)
+
+
+def guard_zone(zone):
+    if zone != ZONE:
+        raise Refused(f"the DNS zone {zone!r} is not PenguinSlicer's: only {ZONE} is touched")
+    return zone
+
+
+def guard_dns_name(name):
+    """Only the hosted address's name and its `_railway-verify.` name (`DNS_NAMES`)."""
+    if name not in DNS_NAMES:
+        raise Refused(f"the DNS record {name!r} is not one of PenguinSlicer's")
+    return name
+
+
+@dataclass(frozen=True)
+class Service:
+    name: str
+    order: int
+    dockerfile: str
+    folders: tuple
+    public: bool
+    health_path: str
+    health_timeout_s: int
+    draining_s: int
+    variables: dict
+    owner_secrets: dict = field(default_factory=dict)
+    made_keys: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Environment:
+    name: str
+    address: str
+    state_bucket: str
+    log_bucket: str
+
+
+@dataclass(frozen=True)
+class Settings:
+    project_id: str
+    project_name: str
+    region: str
+    restart_policy: str
+    restart_retries: int
+    zone: str
+    r2_endpoint: str
+    environment: Environment
+    services: dict
+    buckets: dict
+
+    def ordered_services(self):
+        return sorted(self.services.values(), key=lambda s: s.order)
+
+    def r2_endpoint_for(self, account):
+        return self.r2_endpoint.format(account=account)
+
+    def variables(self, service, account):
+        """The non-secret variables `service` holds, every placeholder filled, Railway's own
+        variables for the Dockerfile and the draining time among them."""
+        env = self.environment
+        fill = {"address": env.address, "state_bucket": env.state_bucket,
+                "log_bucket": env.log_bucket, "r2_endpoint": self.r2_endpoint_for(account)}
+        values = {name: value.format(**fill)
+                  for name, value in self.services[service].variables.items()}
+        values["RAILWAY_DOCKERFILE_PATH"] = self.services[service].dockerfile
+        values["RAILWAY_DEPLOYMENT_DRAINING_SECONDS"] = str(self.services[service].draining_s)
+        return values
+
+    def owner_secrets(self, service):
+        """{variable at Railway: variable the owner's secret arrives in}."""
+        return dict(self.services[service].owner_secrets)
+
+    def service_of(self, path):
+        """The services whose image a changed file (a path from the repository's root)
+        belongs to."""
+        return [s.name for s in self.ordered_services()
+                if any(path == f or (f.endswith("/") and path.startswith(f)) for f in s.folders)]
+
+
+_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+_BUCKET = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
+
+
+def load(path=SETTINGS):
+    """The settings file, checked: the environment, every service and every bucket one of
+    PenguinSlicer's, every variable name of the plain form."""
+    raw = tomllib.loads(Path(path).read_text())
+    rail, cloud, env = raw["railway"], raw["cloudflare"], raw["environment"]
+    guard_project(rail["project_id"])
+    guard_environment(env["name"])
+    for bucket in (env["state_bucket"], env["log_bucket"]):
+        guard_bucket(bucket)
+        if not _BUCKET.fullmatch(bucket):
+            raise Refused(f"the bucket name {bucket!r} is not of R2's form")
+    if env["state_bucket"] == env["log_bucket"]:
+        raise Refused("the state bucket and the log bucket must differ")
+    guard_zone(cloud["zone"])
+    if env["address"] != ADDRESS:
+        raise Refused(f"the address {env['address']!r} is not PenguinSlicer's: the settings "
+                      f"file may only name {ADDRESS}")
+    environment = Environment(env["name"], env["address"], env["state_bucket"],
+                              env["log_bucket"])
+    services = {}
+    for name, svc in raw["services"].items():
+        guard_service(name)
+        for table in ("variables", "owner_secrets", "made_keys"):
+            for variable in svc.get(table, {}):
+                if not _NAME.fullmatch(variable) or variable.startswith("RAILWAY_"):
+                    raise Refused(f"{name}: the variable name {variable!r} is refused")
+                if variable in REFUSED_VARIABLES:
+                    raise Refused(f"{name}: {variable} is never set from the settings file "
+                                  "(the development identity is never on when hosted; "
+                                  "ONSHAPE_CLIENT_* are another product's names)")
+        if svc["public"] and name != "penguinslicer-front":
+            raise Refused(f"{name}: only the front service may have a public domain")
+        services[name] = Service(
+            name=name, order=svc["order"], dockerfile=svc["dockerfile"],
+            folders=tuple(svc["folders"]), public=svc["public"],
+            health_path=svc["health_path"], health_timeout_s=svc["health_timeout_s"],
+            draining_s=svc["draining_s"], variables=dict(svc.get("variables", {})),
+            owner_secrets=dict(svc.get("owner_secrets", {})),
+            made_keys=dict(svc.get("made_keys", {})))
+    if set(services) != set(SERVICES):
+        raise Refused("the settings file must name exactly the services " + " and ".join(SERVICES))
+    front = services["penguinslicer-front"]
+    if front.variables.get("PENGUIN_BEHIND_RAILWAY_EDGE") != "1":
+        # Without it every stranger counts as one address (the spec, "Cloudflare").
+        raise Refused("penguinslicer-front: PENGUIN_BEHIND_RAILWAY_EDGE must be \"1\"")
+    return Settings(project_id=rail["project_id"], project_name=rail["project_name"],
+                    region=rail["region"], restart_policy=rail["restart_policy"],
+                    restart_retries=rail["restart_retries"], zone=cloud["zone"],
+                    r2_endpoint=cloud["r2_endpoint"], environment=environment,
+                    services=services, buckets=dict(raw["buckets"]))

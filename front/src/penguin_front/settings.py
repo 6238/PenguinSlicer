@@ -28,6 +28,32 @@ DEFAULT_THREADS = 100
 MAX_THREADS = 1000
 
 
+#: The PenguinSlicer Onshape app's client id and secret. Never `ONSHAPE_CLIENT_ID` or
+#: `ONSHAPE_CLIENT_SECRET`, which carry another product's credentials in the owner's shells
+#: and the agents' containers (tests/test_settings.py holds that nothing reads them).
+ONSHAPE_CLIENT_ID = "PENGUIN_ONSHAPE_CLIENT_ID"
+ONSHAPE_CLIENT_SECRET = "PENGUIN_ONSHAPE_CLIENT_SECRET"
+
+#: Each reduction of the reduced form (`Settings.reductions`) in plain words, as the start's
+#: warning line and the deploy check say it.
+REDUCED_WORDS = {
+    "sign_in": "signing in with Onshape is not set up: PENGUIN_ONSHAPE_CLIENT_ID or "
+               "PENGUIN_ONSHAPE_CLIENT_SECRET is not given, so nobody can sign in; a browser "
+               "already signed in goes on working",
+    "buckets": "the buckets are on this container's own disk: no R2 credential is given, so "
+               "sliced files, configurations, paired printers and the log beyond the host's "
+               "own log view are lost at every deploy or restart",
+}
+
+#: The settings of the R2 form of the buckets (README-details.md, "Secrets and settings"),
+#: in the order a missing one is named.
+R2_SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY",
+               "PENGUIN_STATE_BUCKET", "PENGUIN_LOG_BUCKET")
+#: A bucket's name as R2 takes it: 3 to 63 lowercase letters, digits and hyphens, a hyphen
+#: neither first nor last.
+_BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
+
+
 class SettingError(ValueError):
     """A setting the front server cannot start with. The message starts with its name."""
 
@@ -37,11 +63,25 @@ class SettingError(ValueError):
 
 
 @dataclass(frozen=True)
+class R2:
+    """Where the R2 form of the buckets reaches R2, and with which credential."""
+
+    endpoint: str
+    access_key_id: str = field(repr=False)
+    secret_access_key: str = field(repr=False)
+    #: The bucket's name, or None for a bucket in its folder form.
+    state_bucket: str | None
+    log_bucket: str | None
+
+
+@dataclass(frozen=True)
 class Settings:
     dev_identity: bool
     slice_url: str
-    state_dir: Path
-    log_dir: Path
+    #: The folder that stands for the state bucket; None: the state bucket at R2 (`r2`).
+    state_dir: Path | None
+    #: The folder that stands for the log bucket; None: the log bucket at R2 (`r2`).
+    log_dir: Path | None
     wizard_dist: Path
     #: None: made from the start moment (version.version_at).
     version: str | None
@@ -84,15 +124,67 @@ class Settings:
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
     retry_first_wait_s: float | None = None
+    #: The R2 form's endpoint, credential and buckets; None when both buckets are folders.
+    r2: R2 | None = None
+    #: Whether the front server is reached through Railway's edge (PENGUIN_BEHIND_RAILWAY_EDGE,
+    #: `1`): a client's address is then the one Railway's edge writes in `X-Real-IP`
+    #: (`connector_routes.client_of`).
+    behind_railway_edge: bool = False
+
+    @property
+    def hosted(self):
+        """Whether the front server serves its public address over HTTPS: the notion of
+        hosted that the cookie, the pages and the connector's file already use."""
+        return self.base_url.startswith("https://")
+
+    @property
+    def reductions(self):
+        """What this front server runs without, in its reduced form (the owner's decision of
+        Sat 2026-12-05: production brought up and tested before the owner's values exist),
+        each said at start, in the report of its joints and by the deploy check, never
+        silently: `sign_in`, the Onshape app's identifier or secret absent with the
+        development identity off (no sign-in can be made; a valid cookie still works);
+        `buckets`, hosted with no R2 credential (both buckets on the container's own disk,
+        which nothing outlasts a deploy or a restart of)."""
+        found = []
+        if not self.dev_identity and (self.onshape_client_id is None
+                                      or self.onshape_client_secret is None):
+            found.append("sign_in")
+        if self.hosted and self.r2 is None:
+            found.append("buckets")
+        return tuple(found)
+
+    #: The previous cookie key, kept for reading only during a replacement (from phase 3).
+    cookie_key_previous: str | None = field(default=None, repr=False)
+    #: The Onshape app's client id and secret (from phase 3); None with the development
+    #: identity on, which signs in without Onshape and ignores them.
+    onshape_client_id: str | None = field(default=None, repr=False)
+    onshape_client_secret: str | None = field(default=None, repr=False)
+    #: Onshape's addresses: its approval page, its token exchange and its interface, each a
+    #: constant of onshape.py unless a setting replaces it (the tests' stand-in does).
+    onshape_authorize_url: str | None = None
+    onshape_token_url: str | None = None
+    onshape_api_url: str | None = None
+    #: A file the sign-in's calibration record is written to (PENGUIN_ONSHAPE_RECORD), given
+    #: only by the calibration command (calibration.py); None, nothing recorded.
+    onshape_record: Path | None = None
 
     @classmethod
     def from_environ(cls, environ=None):
         env = os.environ if environ is None else environ
         dev_identity = _flag(env, "PENGUIN_DEV_IDENTITY")
-        cookie_key = env.get("PENGUIN_COOKIE_KEY") or None
+        base_url = _address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL)
+        if dev_identity:
+            _not_hosted(env, base_url)
+        cookie_key = _cookie_key(env, "PENGUIN_COOKIE_KEY")
         if cookie_key is None and not dev_identity:
             raise SettingError("PENGUIN_COOKIE_KEY", "the cookie key is required unless the "
                                                      "development identity is on")
+        cookie_key_previous = _cookie_key(env, "PENGUIN_COOKIE_KEY_PREVIOUS")
+        if cookie_key_previous is not None and cookie_key is None:
+            raise SettingError("PENGUIN_COOKIE_KEY_PREVIOUS",
+                               "a previous key is set without PENGUIN_COOKIE_KEY, the current "
+                               "one it is replaced by")
         relay_key = _relay_key(env, "PENGUIN_RELAY_SECRET_KEY")
         if relay_key is None and not dev_identity:
             raise SettingError("PENGUIN_RELAY_SECRET_KEY", "the relay's secret key is "
@@ -103,19 +195,32 @@ class Settings:
             raise SettingError("PENGUIN_RELAY_SECRET_KEY_PREVIOUS",
                                "a previous key is set without PENGUIN_RELAY_SECRET_KEY, the "
                                "current one it is replaced by")
+        onshape_id = onshape_secret = None
+        if not dev_identity:
+            # PenguinSlicer's own names only: ONSHAPE_CLIENT_ID and ONSHAPE_CLIENT_SECRET
+            # carry another product's credentials on the owner's and the agents' machines.
+            # Either absent: the reduced form, signing in not set up (`reductions`), never a
+            # refusal to start (the owner's decision of Sat 2026-12-05).
+            onshape_id = env.get(ONSHAPE_CLIENT_ID) or None
+            onshape_secret = env.get(ONSHAPE_CLIENT_SECRET) or None
+            if onshape_id is None or onshape_secret is None:
+                onshape_id = onshape_secret = None
         version = env.get("PENGUIN_VERSION") or None
         if version is not None and not _real_version(version):
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
                                                   "YYYYMMDDTHHMMSSZ-<seven hex digits> "
                                                   "with a real date and time")
+        state_dir, log_dir, r2 = _buckets(env, hosted=base_url.startswith("https://"))
         return cls(
             dev_identity=dev_identity,
             slice_url=_address(env, "PENGUIN_SLICE_URL", DEFAULT_SLICE_URL),
-            state_dir=_folder(env, "PENGUIN_STATE_DIR", DEFAULT_STATE_DIR),
-            log_dir=_folder(env, "PENGUIN_LOG_DIR", DEFAULT_LOG_DIR),
+            state_dir=state_dir,
+            log_dir=log_dir,
+            r2=r2,
+            behind_railway_edge=_flag(env, "PENGUIN_BEHIND_RAILWAY_EDGE"),
             wizard_dist=_folder(env, "PENGUIN_WIZARD_DIST", CHECKOUT / "wizard" / "dist"),
             version=version,
-            base_url=_address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL),
+            base_url=base_url,
             cookie_key=cookie_key,
             groups_reread_s=_seconds_or_never(env, "PENGUIN_GROUPS_REREAD"),
             threads=_whole(env, "PENGUIN_FRONT_THREADS", DEFAULT_THREADS, 1, MAX_THREADS),
@@ -131,7 +236,115 @@ class Settings:
             relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
             retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
+            cookie_key_previous=cookie_key_previous,
+            onshape_client_id=onshape_id,
+            onshape_client_secret=onshape_secret,
+            onshape_authorize_url=_url(env, "PENGUIN_ONSHAPE_AUTHORIZE_URL"),
+            onshape_token_url=_url(env, "PENGUIN_ONSHAPE_TOKEN_URL"),
+            onshape_api_url=_url(env, "PENGUIN_ONSHAPE_API_URL"),
+            onshape_record=_folder(env, "PENGUIN_ONSHAPE_RECORD", None),
         )
+
+
+def _buckets(env, *, hosted):
+    """(state folder, log folder, R2) of the settings. A bucket whose folder is set is that
+    folder. A bucket whose folder is unset is at R2 when the front server is hosted
+    (`PENGUIN_BASE_URL` https) or any R2 setting is given, and is otherwise the folder of the
+    table on one machine. A bucket at R2 needs the endpoint, the credential and its bucket's
+    name; the first missing one stops the start, named. A secret is never quoted."""
+    state_dir = _folder(env, "PENGUIN_STATE_DIR", None)
+    log_dir = _folder(env, "PENGUIN_LOG_DIR", None)
+    at_r2 = hosted or any(env.get(name) for name in R2_SETTINGS)
+    if not at_r2 or (state_dir is not None and log_dir is not None):
+        return state_dir or DEFAULT_STATE_DIR, log_dir or DEFAULT_LOG_DIR, None
+    if hosted and not env.get("PENGUIN_R2_ACCESS_KEY_ID") \
+            and not env.get("PENGUIN_R2_SECRET_ACCESS_KEY"):
+        # The reduced form (the owner's decision of Sat 2026-12-05): hosted with no R2
+        # credential at all, both buckets in their folder form on the container's own disk,
+        # which nothing outlasts a deploy or a restart of; `REDUCED_BUCKETS` says so at start.
+        return state_dir or DEFAULT_STATE_DIR, log_dir or DEFAULT_LOG_DIR, None
+    which = " and ".join(name for name, folder in (("the state bucket", state_dir),
+                                                   ("the log bucket", log_dir))
+                         if folder is None)
+    why = ("the front server is hosted (PENGUIN_BASE_URL is https)" if hosted
+           else "an R2 setting is given")
+
+    def needed(name):
+        value = env.get(name)
+        if not value:
+            unset = " and ".join(folder for folder, given in (("PENGUIN_STATE_DIR", state_dir),
+                                                              ("PENGUIN_LOG_DIR", log_dir))
+                                 if given is None)
+            raise SettingError(name, f"is needed for {which} at R2: {why} and {unset} "
+                                     "unset")
+        return value
+
+    endpoint = _address({"PENGUIN_R2_ENDPOINT": needed("PENGUIN_R2_ENDPOINT")},
+                        "PENGUIN_R2_ENDPOINT", "https://<account>.r2.cloudflarestorage.com")
+    key_id = needed("PENGUIN_R2_ACCESS_KEY_ID")
+    if not re.fullmatch(r"[!-~]{1,256}", key_id):
+        raise SettingError("PENGUIN_R2_ACCESS_KEY_ID", f"a value of {len(key_id)} characters "
+                                                       "that is not printable without spaces")
+    secret = needed("PENGUIN_R2_SECRET_ACCESS_KEY")
+    if not re.fullmatch(r"[!-~]{1,256}", secret):
+        raise SettingError("PENGUIN_R2_SECRET_ACCESS_KEY",
+                           f"a value of {len(secret)} characters that is not printable "
+                           "without spaces")
+    names = {}
+    for name, folder in (("PENGUIN_STATE_BUCKET", state_dir), ("PENGUIN_LOG_BUCKET", log_dir)):
+        if folder is None:
+            names[name] = needed(name)
+            if not _BUCKET_NAME.fullmatch(names[name]):
+                raise SettingError(name, f"{names[name]!r} is not a bucket's name: 3 to 63 "
+                                         "lowercase letters, digits and hyphens")
+    if names.get("PENGUIN_STATE_BUCKET") is not None and \
+            names.get("PENGUIN_STATE_BUCKET") == names.get("PENGUIN_LOG_BUCKET"):
+        raise SettingError("PENGUIN_LOG_BUCKET", "names the state bucket: the log bucket is "
+                                                 "a bucket of its own")
+    return state_dir, log_dir, R2(endpoint, key_id, secret,
+                                  names.get("PENGUIN_STATE_BUCKET"),
+                                  names.get("PENGUIN_LOG_BUCKET"))
+
+
+#: Variables Railway gives every deployment's container (docs.railway.com/variables/reference,
+#: "Railway-provided variables", read Sat 2026-12-05): any one of them present means the front
+#: server runs on Railway. `RAILWAY_API_TOKEN` and `RAILWAY_TOKEN` are not among them: they are
+#: a person's credentials for Railway's command line, found on machines that are not Railway.
+RAILWAY_VARIABLES = ("RAILWAY_PROJECT_ID", "RAILWAY_ENVIRONMENT_ID", "RAILWAY_ENVIRONMENT_NAME",
+                     "RAILWAY_SERVICE_ID", "RAILWAY_DEPLOYMENT_ID", "RAILWAY_REPLICA_ID")
+
+
+def _not_hosted(env, base_url):
+    """The development identity is never on in the hosted service: the start stops when the
+    front server is hosted (`PENGUIN_BASE_URL` https, the code's own notion of hosted) and,
+    whatever the address, on Railway (README-details.md, "The development identity")."""
+    if base_url.startswith("https://"):
+        raise SettingError("PENGUIN_DEV_IDENTITY",
+                           "the development identity is on, and this front server is hosted "
+                           "(PENGUIN_BASE_URL is https): the hosted service never signs in "
+                           "the made-up user; unset PENGUIN_DEV_IDENTITY")
+    found = [name for name in RAILWAY_VARIABLES if env.get(name)]
+    if found:
+        raise SettingError("PENGUIN_DEV_IDENTITY",
+                           f"the development identity is on, and this front server runs on "
+                           f"Railway ({found[0]} is set): the hosted service never signs in "
+                           "the made-up user; unset PENGUIN_DEV_IDENTITY")
+
+
+def _url(env, name):
+    """An http or https address with a path (one of Onshape's), or None when unset."""
+    value = env.get(name) or None
+    if value is None:
+        return None
+    try:
+        parts = urlsplit(value)
+        parts.port  # noqa: B018 - raises for a port that is not a number
+    except ValueError:
+        raise SettingError(name, f"{value!r} is not an address") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc \
+            or parts.query or parts.fragment:
+        raise SettingError(name, f"{value!r} is not an http or https address without a query")
+    return value.rstrip("/")
 
 
 def _flag(env, name):
@@ -168,6 +381,17 @@ def _relay_key(env, name):
         raise SettingError(name, f"a value of {len(value)} characters that is not 64 "
                                  "hexadecimal digits")
     return bytes.fromhex(value)
+
+
+def _cookie_key(env, name):
+    """A cookie key's text, or None when unset or empty. Held to the form of the relay's keys,
+    which the setup command makes (64 hexadecimal digits, 32 random bytes): a short or
+    mistyped key could be guessed from one cookie. Refused without quoting it."""
+    value = env.get(name) or None
+    if value is not None and not _RELAY_KEY.fullmatch(value):
+        raise SettingError(name, f"a value of {len(value)} characters that is not 64 "
+                                 "hexadecimal digits")
+    return value
 
 
 def _real_version(text):

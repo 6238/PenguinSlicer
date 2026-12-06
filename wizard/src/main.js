@@ -39,6 +39,11 @@ import { retryFirstWaitOf, setRetryFirstWaitS } from './retry.js';
 import { realClock, steadyClock } from './seams/clock.js';
 import { goTo, pageAddress, reloadPage } from './seams/location.js';
 import { createSignInTrip, quietMoments } from './signing-in.js';
+import { createSignOut } from './signing-out.js';
+import { createGroups } from './groups.js';
+import { tabHome } from './home.js';
+import { createGroupDetails } from './panel/group-details.js';
+import { createSignOutLink, signInFailedMessage } from './panel/signing.js';
 import { webLocks } from './seams/locks.js';
 import { openIndexedDb, sessionTab } from './seams/browser-storage.js';
 import { fetchTransport } from './seams/transport.js';
@@ -54,13 +59,32 @@ const retryMeta = document.querySelector('meta[name="penguinslicer-retry-first-w
 setRetryFirstWaitS(retryFirstWaitOf(retryMeta ? retryMeta.content : null));
 
 const store = createStore();
-// A request answered front.not_signed_in sends the page on the sign-in trip, once a tab.
+// The page's home (home.js): in a browser tab, outside Onshape. It says how the trip to Onshape is
+// made, whether there is a Sign out link, and how the current group is chosen; phase 4 gives the
+// page in Onshape's panel a home of its own.
+const home = tabHome({ go: (address) => goTo(address) });
+// The panel, once made below: the failed trip's message is drawn in it.
+let panel = null;
+// A request answered front.not_signed_in sends the page on the sign-in trip, once a tab; refused
+// again after the trip, the page shows the failed trip's message in place of the step, and the
+// printer-status icon a grey dot and "…", since the page cannot ask.
 const signIn = createSignInTrip({
-  tab: sessionTab, clock: realClock, here: () => pageAddress(), go: (address) => goTo(address),
+  tab: sessionTab, clock: realClock, here: () => pageAddress(), trip: home.trip,
   whenQuiet: quietMoments(window, document),
+  onFailed: (report, again) => {
+    panel.showInPlace(signInFailedMessage(report, again));
+    // not yet answered, the icon already shows the grey dot and "…"
+    const status = store.get().printerStatus;
+    if (status) store.set({ printerStatus: { ...status, printer: null, answeredAt: realClock.now() } });
+  },
 });
-const api = createApi({ transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn });
-const panel = createPanel(document.getElementById('wizard'), { api, clock: realClock, store });
+// A request answered front.group_not_allowed makes the page take the first of the user's groups.
+let groupChoice = null;
+const api = createApi({
+  transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn,
+  groupRefused: { refused: (report) => groupChoice.refused(report) },
+});
+panel = createPanel(document.getElementById('wizard'), { api, clock: realClock, store });
 const reports = createReports({
   api, clock: realClock, page: randomId(), environment: browserEnvironment(),
   step: () => (store.get().advanced ? 'advanced' : store.get().step),
@@ -79,6 +103,17 @@ warmPreviewWorker();
 const holdMeter = createHoldMeter(steadyClock);
 
 const parts = createParts({ api, storage, geometry, store, panel, report: (what, fields) => reports.failure(what, fields) });
+// The current group (phase 3): the group details for a user in several groups, changing the group,
+// and a group the user no longer belongs to; and Sign out, where the home has it.
+groupChoice = createGroups({
+  api, store, storage, tab: sessionTab, reload: () => reloadPage(), clearWork: () => parts.newPlate(),
+  offered: home.offersGroups, notify: (n) => panel.notify(n),
+});
+const groupDetails = createGroupDetails(document.getElementById('wizard'), {
+  store, groups: groupChoice, confirm: (anchor, spec) => panel.tell.confirm(anchor, spec),
+});
+const signOut = createSignOut({ api, storage, go: (address) => goTo(address), notify: (n) => panel.notify(n), signIn });
+createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), { parts, geometry, panel, window });
 const layout = createLayout({ geometry, storage, store, parts, panel });
 const layoutStep = createLayoutStep(document.querySelector('section.step[data-step="layout"]'), {
@@ -95,7 +130,7 @@ settings.subscribe(() => layout.settingsChanged());
 // The opening, then the stored plate's changes and parts taken up: advanced settings again when it
 // was open, the parts' rows, and an upload again for each part whose upload had not been
 // answered; then the stored layout, which joins the parts on the Layout step.
-const opened = openWizard({ api, store, panel, storage }).then(async (outcome) => {
+const opened = openWizard({ api, store, panel, storage, choose: home.chooseGroup, groupChoice }).then(async (outcome) => {
   if (outcome.opened) {
     await settings.resume();
     await parts.resume();
@@ -179,7 +214,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
+export const wizard = { version, home, signIn, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

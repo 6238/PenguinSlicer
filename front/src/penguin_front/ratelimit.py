@@ -9,11 +9,30 @@ The uses are held in memory only, so a restart of the front server forgets them;
 protects the slice service from one user, and a restart is rare beside a minute.
 """
 
+import ipaddress
 import math
 import threading
 from collections import deque
 
 WINDOW_S = 60
+#: The prefix an IPv6 client is counted by: one machine is commonly given a whole /64, so
+#: counted by its full address it would have as many allowances as it liked (the security
+#: review's F9).
+IPV6_PREFIX = 64
+
+
+def address_key(address):
+    """What a limit counted by the client's address counts: an IPv4 address (or one mapped
+    into IPv6) as it is, an IPv6 address by its /64, anything else unchanged."""
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if parsed.version == 6 and parsed.ipv4_mapped is not None:
+        return str(parsed.ipv4_mapped)
+    if parsed.version == 6:
+        return str(ipaddress.ip_network(f"{parsed}/{IPV6_PREFIX}", strict=False))
+    return str(parsed)
 
 
 class RateLimit:

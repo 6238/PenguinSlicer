@@ -1,0 +1,339 @@
+"""The command that reads the log bucket (penguin_front/log_reading.py; README-details.md, "The
+log", "Reading"), on the folder form, which stands for the log bucket as it does on one
+machine; and the same reading through the R2 form, on the fake of R2."""
+
+import functools
+import io
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from penguin_front import log_reading
+from penguin_front.__main__ import main as command
+from penguin_front.buckets import FolderBucket
+from penguin_front.log_reading import pacific, when
+from r2_fake import FakeR2
+
+#: Sat 2026-12-05 17:03:00 PT, the fake clock's "now" in these tests.
+NOW = datetime(2026, 12, 6, 1, 3, 0, tzinfo=timezone.utc).timestamp()
+
+
+class Clock:
+    def __init__(self, now=NOW):
+        self._now = now
+
+    def now(self):
+        return self._now
+
+
+def utc(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def write(folder, written, *lines, name_part="0a1b2c3d"):
+    """One log file written at `written` (UTC, RFC 3339) holding `lines` (objects or text)."""
+    moment = utc(written)
+    bucket = FolderBucket(folder, Clock())
+    body = "\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines)
+    bucket.put(moment.strftime(f"%Y/%m/%d/%H%M%S-{name_part}.jsonl"), body.encode() + b"\n")
+
+
+def line(time, component="front", event="start", **fields):
+    return {"time": time, "component": component, "event": event, **fields}
+
+
+def run(folder, *args, environ=None, clock=None):
+    out, err = io.StringIO(), io.StringIO()
+    status = log_reading.main(["--folder", str(folder), *args] if folder else list(args),
+                              environ=environ or {}, stdout=out, stderr=err,
+                              clock=clock or Clock())
+    return status, out.getvalue().splitlines(), err.getvalue()
+
+
+@pytest.fixture
+def folder(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:59:00Z",
+          line("2026-12-06T00:58:10.120Z", user_key="u1", group="g1", version="v"),
+          line("2026-12-06T00:58:20.000Z", "slice", "slice_job", job="j1", user_key="u1",
+               group="g1", state="done"),
+          line("2026-12-06T00:58:30.000Z", "relay", "delivery_ended", delivery="d1",
+               group="g1", how="finished", connector="c1"))
+    write(folder, "2026-12-06T01:00:00Z",
+          line("2026-12-06T00:59:30.000Z", event="error", code="front.slice_unreachable",
+               user_key="u2", group="g2"),
+          line("2026-12-06T00:59:40.000Z", event="slice_ended", slice="j1", group="g1",
+               user_key="u1", state="done"))
+    return folder
+
+
+# Times, in Pacific time with their weekday and date.
+
+def test_every_time_is_shown_in_pacific_time_with_its_weekday_and_date():
+    assert pacific(utc("2026-12-06T01:03:00.123Z")) == "Sat 12-05 17:03:00.123 PT"
+    assert pacific(utc("2026-07-04T19:00:00Z")) == "Sat 07-04 12:00:00.000 PT"
+
+
+@pytest.mark.parametrize("text, moment", [
+    ("2026-12-05", "2026-12-05T08:00:00Z"), ("7d", "2026-11-29T01:03:00Z"),
+    ("12h", "2026-12-05T13:03:00Z"), ("30m", "2026-12-06T00:33:00Z"),
+    ("2026-12-05T17:00:00-08:00", "2026-12-06T01:00:00Z")])
+def test_a_moment_asked_for_is_a_pacific_date_a_time_with_its_zone_or_a_time_ago(text,
+                                                                                moment):
+    assert when(text, datetime.fromtimestamp(NOW, timezone.utc)) == utc(moment)
+
+
+@pytest.mark.parametrize("text", ["yesterday", "2026-13-01", "2026-12-05T17:00:00", "1w"])
+def test_a_moment_of_another_form_is_refused_with_status_2(tmp_path, text):
+    status, out, err = run(tmp_path, "--since", text)
+    assert status == 2 and out == [] and "is not a date" in err
+
+
+# Lines, filtered.
+
+def test_every_line_of_the_last_day_is_printed_in_pacific_time(folder):
+    status, out, _err = run(folder)
+    assert status == 0 and len(out) == 5
+    assert out[0].startswith("Sat 12-05 16:58:10.120 PT  front  start  ")
+    assert json.loads(out[0].split("  ", 3)[3]) == {"user_key": "u1", "group": "g1",
+                                                    "version": "v"}
+
+
+@pytest.mark.parametrize("args, events", [
+    (["--component", "slice"], ["slice_job"]),
+    (["--group", "g2"], ["error"]),
+    (["--user", "u1"], ["start", "slice_job", "slice_ended"]),
+    (["--connector", "c1"], ["delivery_ended"]),
+    (["--job", "j1"], ["slice_job", "slice_ended"]),
+    (["--job", "d1"], ["delivery_ended"]),
+    (["--event", "error", "--group", "g2"], ["error"]),
+    (["--event", "error", "--group", "g1"], [])])
+def test_the_lines_are_picked_out_by_component_group_user_connector_job_and_event(
+        folder, args, events):
+    status, out, _err = run(folder, *args, "--json")
+    assert status == 0 and [json.loads(text)["event"] for text in out] == events
+    assert all("time_pacific" in json.loads(text) for text in out)
+
+
+def test_only_the_lines_of_the_time_asked_are_read(folder):
+    write(folder, "2026-12-04T10:00:00Z", line("2026-12-04T09:59:00Z", event="old"))
+    write(folder, "2026-12-06T01:02:00Z", line("2026-12-06T01:04:00Z", event="future"),
+          name_part="ffffffff")
+    status, out, _err = run(folder, "--since", "2026-12-05T16:59:00-08:00",
+                            "--until", "2026-12-05T17:00:00-08:00", "--json")
+    assert status == 0 and [json.loads(t)["event"] for t in out] == ["error", "slice_ended"]
+    status, out, _err = run(folder, "--since", "3d", "--event", "old", "--json")
+    assert [json.loads(t)["event"] for t in out] == ["old"]
+
+
+def test_a_line_that_is_not_the_logs_is_skipped_and_counted_and_a_stray_file_left_alone(
+        tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:59:00Z", "not json", json.dumps([1]),
+          json.dumps({"event": "no time"}), line("2026-12-06T00:58:00Z", event="kept"))
+    FolderBucket(folder, Clock()).put("2026/12/06/notes.txt", b"a person's note")
+    status, out, err = run(folder, "--json")
+    assert status == 0 and [json.loads(t)["event"] for t in out] == ["kept"]
+    assert "3 lines that are not the log's were skipped, in 1 files" in err
+
+
+def test_a_log_bucket_that_cannot_be_read_is_status_1(tmp_path):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_bytes(b"")
+    status, out, err = run(blocker)
+    assert status == 1 and "the log bucket could not be read" in err
+
+
+# The reports.
+
+def test_errors_are_counted_by_code(folder):
+    write(folder, "2026-12-06T01:01:00Z",
+          line("2026-12-06T01:00:10Z", event="error", code="front.slice_unreachable"),
+          line("2026-12-06T01:00:20Z", "slice", "slice_job", error_code="slice.out_of_memory"),
+          line("2026-12-06T01:00:30Z", "wizard", "failure",
+               error={"code": "front.unexpected"}),
+          name_part="11111111")
+    status, out, _err = run(folder, "--report", "errors")
+    assert status == 0 and out[0].startswith("errors: Fri 12-04 17:03:00.000 PT to Sat")
+    assert out[1:] == ["      2  front.slice_unreachable", "      1  front.unexpected",
+                       "      1  slice.out_of_memory"]
+
+
+def test_users_and_groups_active_each_pacific_day(folder):
+    write(folder, "2026-12-06T01:01:00Z", line("2026-12-06T01:00:10Z", user_key="u2"),
+          name_part="44444444")
+    status, out, _err = run(folder, "--report", "active")
+    assert out[1:] == ["Sat 2026-12-05  2 users, 2 groups", "    users: u1, u2",
+                       "    groups: g1, g2"]
+
+
+def test_slices_and_prints_for_each_group(folder):
+    status, out, _err = run(folder, "--report", "groups")
+    assert out[1:] == ["g1  slices: 1 (done 1)  prints: 1 (finished 1)"]
+
+
+def test_the_busiest_hours_of_the_pacific_day(folder):
+    status, out, _err = run(folder, "--report", "hours")
+    assert out[1:] == ["16:00-16:59 PT  4"]
+
+
+def test_the_slices_that_came_near_a_limit(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:59:00Z",
+          line("2026-12-06T00:58:00Z", "slice", "slice_job", job="j1", group="g1",
+               peak_rss_kb=4_900 * 1024, memory_ceiling_mb=6000),
+          line("2026-12-06T00:58:01Z", "slice", "slice_job", job="j2",
+               peak_rss_kb=100 * 1024, memory_ceiling_mb=6000, orca_wall_s=200,
+               time_limit_s=240),
+          line("2026-12-06T00:58:02Z", "slice", "slice_near_limit", job="j3",
+               detail="over 80 percent of the time limit"),
+          line("2026-12-06T00:58:03Z", "slice", "slice_job", job="j4",
+               peak_rss_kb=100, memory_ceiling_mb=6000, orca_wall_s=1, time_limit_s=240))
+    status, out, _err = run(folder, "--report", "near-limit")
+    assert out[1:] == [
+        "Sat 12-05 16:58:00.000 PT  g1  j1  peak 4900 MB of a ceiling of 6000 MB",
+        "Sat 12-05 16:58:01.000 PT  -  j2  Orca ran 200 s of a limit of 240 s",
+        "Sat 12-05 16:58:02.000 PT  -  j3  over 80 percent of the time limit"]
+
+
+def test_the_years_calls_to_onshape_counted_from_the_oldest_day_the_log_holds(folder):
+    # Files not of the log's own form, a moment that is no moment among them, are not the
+    # oldest the log holds.
+    FolderBucket(folder, Clock()).put("0000/notes.txt", b"a person's note")
+    FolderBucket(folder, Clock()).put("2026/02/30/250000-0a1b2c3d.jsonl", b"")
+    write(folder, "2026-11-02T10:00:00Z",
+          line("2026-11-02T09:59:00Z", event="onshape_call"),
+          line("2026-11-02T09:59:01Z", event="onshape_call"), name_part="22222222")
+    write(folder, "2026-12-06T01:01:00Z", line("2026-12-06T01:00:00Z", event="onshape_call"),
+          name_part="33333333")
+    status, out, _err = run(folder, "--report", "onshape")
+    assert out[0].startswith("onshape: Thu 01-01 00:00:00.000 PT")
+    assert out[1:] == ["3 calls to Onshape this year in the log (the log holds lines from "
+                       "Mon 11-02 02:00:00.000 PT).", "    2026-11  2", "    2026-12  1"]
+
+
+@pytest.mark.parametrize("report, said", [
+    ("errors", "No error in this time."),
+    ("active", "No user or group did anything in this time."),
+    ("groups", "No slice and no print ended in this time."),
+    ("hours", "No line with a user in this time."),
+    ("near-limit", "No slice came near a limit in this time."),
+    ("onshape", "0 calls to Onshape this year in the log (the log holds no line).")])
+def test_each_report_of_an_empty_time_says_so(tmp_path, report, said):
+    assert run(tmp_path / "log", "--report", report)[1][1:] == [said]
+
+
+# Where it reads.
+
+def test_without_a_folder_it_needs_the_agents_token_and_names_what_is_missing():
+    # Keys given in part are not keys: the token is asked for.
+    status, _out, err = run(None, environ={"PENGUIN_LOG_READER_ENDPOINT": "https://a.example"})
+    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN is not set" in err
+    # The front server's own credential is not the reader's.
+    status, _out, err = run(None, environ={"PENGUIN_R2_ACCESS_KEY_ID": "x",
+                                           "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "t"})
+    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID is not set" in err
+
+
+TOKEN = "made-up-cloudflare-token"
+
+
+def cloudflare_and_r2(fake, token_ids):
+    """One transport: Cloudflare's check of the token, answering each path of `token_ids`
+    with that id (or refusing), and the fake of R2 for every other host."""
+    import httpx
+
+    r2 = fake.transport()
+
+    def handle(request):
+        if request.url.host == "api.cloudflare.com":
+            assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+            assert request.headers["User-Agent"] == "penguinslicer-front/1"
+            token_id = token_ids.get(request.url.path.split("/client/v4", 1)[1])
+            if token_id is None:
+                return httpx.Response(401, json={"success": False})
+            return httpx.Response(200, json={"success": True, "result": {"id": token_id}})
+        return r2.handle_request(request)
+
+    return httpx.MockTransport(handle)
+
+
+@pytest.mark.parametrize("path", ["/user/tokens/verify", "/accounts/acct/tokens/verify"])
+def test_the_log_bucket_is_read_with_keys_derived_from_the_agents_token(path):
+    # The owner's decision of Sat 2026-12-05: no credential of its own; the access key id is
+    # the token's id, the secret the SHA-256 of its value.
+    import hashlib
+
+    from penguin_front.r2 import R2Bucket
+
+    clock = Clock()
+    secret = hashlib.sha256(TOKEN.encode()).hexdigest()
+    fake = FakeR2(clock, {"tok-id": secret}, buckets=("penguinslicer-log",))
+    R2Bucket("https://acct.r2.cloudflarestorage.com", "penguinslicer-log", "tok-id", secret,
+             clock, transport=fake.transport()).put(
+        "2026/12/06/005900-0a1b2c3d.jsonl",
+        json.dumps(line("2026-12-06T00:58:00Z", event="kept")).encode())
+    transport = cloudflare_and_r2(fake, {path: "tok-id"})
+    environ = {"POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": TOKEN,
+               "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"}
+    args = log_reading.parser().parse_args([])
+    bucket = log_reading.bucket_of(args, environ, clock, transport=transport)
+    assert bucket.bucket == "penguinslicer-log"
+    assert [e.name for e in bucket.list("2026/")] == ["2026/12/06/005900-0a1b2c3d.jsonl"]
+
+
+def test_a_check_of_the_token_that_does_not_answer_or_answers_no_json_is_no_id():
+    import httpx
+
+    from penguin_front import token_keys
+
+    def handle(request):
+        if request.url.path.endswith("/user/tokens/verify"):
+            raise httpx.ConnectError("no route", request=request)
+        return httpx.Response(200, text="<html>not json")
+
+    with pytest.raises(token_keys.TokenRefused, match="gave no id"):
+        token_keys.s3_keys(TOKEN, "acct", transport=httpx.MockTransport(handle))
+
+
+def test_a_token_cloudflare_gives_no_id_for_is_refused_plainly():
+    clock = Clock()
+    transport = cloudflare_and_r2(FakeR2(clock, {}), {})
+    args = log_reading.parser().parse_args([])
+    with pytest.raises(log_reading.Refused, match="gave no id") as refused:
+        log_reading.bucket_of(args, {"POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": TOKEN,
+                                     "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
+                              clock, transport=transport)
+    assert TOKEN not in str(refused.value)
+
+
+def test_it_reads_the_log_bucket_at_r2_with_the_readers_credential(monkeypatch):
+    clock = Clock()
+    fake = FakeR2(clock, {"reader-id": "reader-secret"}, buckets=("penguin-log",))
+    from penguin_front.r2 import R2Bucket
+
+    monkeypatch.setattr(log_reading, "R2Bucket",
+                        functools.partial(R2Bucket, transport=fake.transport()))
+    writer = R2Bucket("https://a.example", "penguin-log", "reader-id", "reader-secret", clock,
+                      transport=fake.transport())
+    writer.put("2026/12/06/005900-0a1b2c3d.jsonl",
+               json.dumps(line("2026-12-06T00:58:00Z", event="kept")).encode())
+    environ = {"PENGUIN_LOG_READER_ENDPOINT": "https://a.example",
+               "PENGUIN_LOG_READER_ACCESS_KEY_ID": "reader-id",
+               "PENGUIN_LOG_READER_SECRET_ACCESS_KEY": "reader-secret",
+               "PENGUIN_LOG_READER_BUCKET": "penguin-log"}
+    status, out, _err = run(None, "--json", environ=environ, clock=clock)
+    assert status == 0 and [json.loads(t)["event"] for t in out] == ["kept"]
+
+
+def test_the_front_servers_command_runs_it(folder, capsys):
+    out = io.StringIO()
+    assert command(["log", "--folder", str(folder), "--report", "groups"], environ={},
+                   stdout=out, stderr=io.StringIO(), clock=Clock()) == 0
+    assert out.getvalue().splitlines()[1] == "g1  slices: 1 (done 1)  prints: 1 (finished 1)"
+
+
+def test_an_argument_it_does_not_take_is_status_2_and_help_is_0(tmp_path, capsys):
+    assert run(tmp_path, "--report", "everything")[0] == 2
+    assert run(tmp_path, "--help")[0] == 0

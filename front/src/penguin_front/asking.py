@@ -129,7 +129,7 @@ def reckon(job, record=_UNREAD):
 def _ask_slice_service(ctx, user_key, group, job):
     path = f"/slices/{job}"
     try:
-        raw = ctx["slice"].send("GET", path, headers=user_key_header(user_key))
+        raw = ctx["slice"].send("GET", path, again=True, headers=user_key_header(user_key))
     except SliceUnreachable as exc:
         raise FrontError("front.slice_unreachable", str(exc)) from None
     if raw.status != 200:

@@ -694,6 +694,22 @@ class TestSlice:
         assert sorted(p.name for p in out.iterdir()) == [sliced.path.name]
         assert sliced.peak_rss_kb > 0
 
+    def test_a_sliced_file_of_orcas_own_user_is_delivered_as_a_copy_of_the_services(self, base, tmp_path,
+                                                                                     monkeypatch):
+        # Phase 3, item 5: the sliced file Orca's user wrote is not the one delivered, so no
+        # later Orca can alter it; here "another user" is this process seen through a uid
+        # that is not its own.
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        made = []
+        real_copy = service.shutil.copyfile
+        monkeypatch.setattr(service.os, "getuid", lambda: os.geteuid() + 1)
+        monkeypatch.setattr(service.shutil, "copyfile", lambda a, b: (made.append((Path(a).name, Path(b).name)),
+                                                                     real_copy(a, b))[1])
+        out = tmp_path / "out"
+        sliced = slice_plate_configuration(sliced_by(base), out)
+        assert made == [("plate.gcode.3mf", "plate.gcode.3mf.own")]
+        assert sorted(p.name for p in out.iterdir()) == [sliced.path.name] and sliced.path.stat().st_size > 0
+
     def test_a_sliced_file_at_the_limit_is_delivered_and_one_byte_over_fails(self, base, tmp_path, monkeypatch):
         """Item 12, the third guard: the limit lowered to the fake Orca's own file."""
         install_fake_orca(tmp_path, monkeypatch, "ok")

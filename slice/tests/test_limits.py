@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers import FAILSAFE_S, bounded, install_fake_orca, kill_fake
+from helpers import FAILSAFE_S, ManualTimer, bounded, install_fake_orca, kill_fake
 from measure_plate import (REFERENCE_PLATES, fit, grid_centres, hub_mesh, hub_stl, main, measure, organic_mesh,
                            plate_definition, plate_layout)
 from penguin_slice import limits
@@ -99,6 +99,36 @@ class TestMemoryModel:
                                   f"number of megabytes")
         assert "unset it for the default of 2000 MB" in message and len(message) < 300
 
+    @pytest.mark.parametrize("reader, env, default, least, most", [
+        (limits.time_limit_s, "PENGUIN_SLICE_TIME_LIMIT_S", 240, 1, 86_400),
+        (limits.max_running, "PENGUIN_SLICE_MAX_RUNNING", 1, 1, 16),
+        (limits.max_waiting, "PENGUIN_SLICE_MAX_WAITING", 4, 0, 100)])
+    def test_the_places_and_the_time_limit_are_settings_with_their_defaults(self, reader, env, default, least, most):
+        assert reader({}) == reader({env: ""}) == default
+        assert (reader({env: str(least)}), reader({env: f"0{most}"})) == (least, most)
+        for raw in (str(least - 1), str(most + 1), "²", "٣", "1e3", " 2", "2\n", "-1", "lots", "9" * 30):
+            with pytest.raises(limits.SettingError) as caught:
+                reader({env: raw})
+            message = str(caught.value)
+            assert message.startswith(f"The setting {env} is {raw[:40]!r}, which is not a whole number of ")
+            assert f"unset it for the default of {default}." in message and len(message) < 300
+
+    def test_the_settings_read_the_process_environment(self, monkeypatch):
+        monkeypatch.setenv("PENGUIN_SLICE_TIME_LIMIT_S", "600")
+        monkeypatch.setenv("PENGUIN_SLICE_MAX_RUNNING", "2")
+        monkeypatch.setenv("PENGUIN_SLICE_MAX_WAITING", "0")
+        assert (limits.time_limit_s(), limits.max_running(), limits.max_waiting()) == (600, 2, 0)
+
+    def test_near_a_limit_is_past_80_percent_and_not_past_the_limit(self):
+        ceiling_kb = 6000 * 1024
+        assert limits.near_limit(4800 * 1024, 6000, 192.0, 240) == []                  # exactly 80 percent
+        assert limits.near_limit(4800 * 1024 + 1, 6000, 192.1, 240) == [
+            ("memory", 4800 * 1024 + 1, ceiling_kb), ("time", 192.1, 240)]
+        assert limits.near_limit(ceiling_kb, 6000, 240, 240) == [("memory", ceiling_kb, ceiling_kb),
+                                                                 ("time", 240, 240)]
+        assert limits.near_limit(ceiling_kb + 1, 6000, 240.1, 240) == []               # the limit's own error
+        assert limits.near_limit(None, 6000, None, 240) == limits.near_limit(10 ** 9, None, 10 ** 6, None) == []
+
     def test_ceiling_reads_the_process_environment(self, monkeypatch):
         monkeypatch.setenv(limits.MAX_PEAK_MB_ENV, "1234")
         assert limits.max_peak_mb() == 1234
@@ -130,7 +160,9 @@ class TestMeasurePlate:
 
     def test_every_reference_plate_is_defined(self):
         assert sorted(REFERENCE_PLATES) == ["full-small", "mechanism", "mechanism-supports", "organic-1",
-                                            "organic-1-supports", "organic-2", "organic-3", "organic-3-supports"]
+                                            "organic-1-supports", "organic-2", "organic-3", "organic-3-supports",
+                                            "organic-x1.5", "organic-x2.0", "organic-x2.5", "organic-x2.8",
+                                            "organic-x2.8-supports"]
         for name in REFERENCE_PLATES:
             parts, instances, supports = plate_definition(name)
             assert supports == name.endswith("-supports")
@@ -174,7 +206,8 @@ class TestMeasurePlate:
         from penguin_slice import slicer
         install_fake_orca(tmp_path, monkeypatch, "hang")
         monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))                      # measure's folder, here
-        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (0, 3 * 1024 * 1024 + 1))   # just over 3 GB
+        stop_kb = limits.MEASURE_STOP_MB * 1024
+        monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (0, stop_kb + 1))   # just over 7 GB
         try:
             row, raised, finished = bounded(lambda: measure("organic-1"))
         finally:
@@ -182,7 +215,65 @@ class TestMeasurePlate:
                 kill_fake(pid_file.parent)
         assert finished, f"the watchdog never stopped Orca within {FAILSAFE_S} s"
         assert raised is None and row["verdict"] == "over" and "error" not in row
-        assert row["peak_mb"] == 3072                                 # the high-water reading, in MB
+        assert row["peak_mb"] == 7168                                 # the high-water reading, in MB
+        assert row["seconds"] is not None and row["cpu_s"] is not None
+
+    def test_the_stop_rule_and_the_time_limit_are_above_the_hosted_ones(self):
+        # Phase 3, item 3: a measurement must reach past the hosted ceiling's 6,000 MB and the
+        # 240 s time limit, which it is there to set.
+        assert limits.MEASURE_STOP_MB == 7168 > 6000 + 502
+        assert limits.MEASURE_MAX_SECONDS == 1800 > limits.PLATE_SLICE_TIMEOUT_S
+
+    def test_a_measurement_at_the_time_limit_is_a_timeout(self, tmp_path, monkeypatch, small_organic):
+        install_fake_orca(tmp_path, monkeypatch, "hang")
+        fired = []
+
+        def fire_when_made(interval, fn):
+            fired.append(interval)
+            fn()                                  # the time limit passes at once
+            return ManualTimer(interval, fn)
+        from penguin_slice import slicer
+        monkeypatch.setattr(slicer, "TIMER", fire_when_made)
+        try:
+            row, raised, finished = bounded(lambda: measure("organic-1", time_limit_s=33, work=tmp_path))
+        finally:
+            for pid_file in tmp_path.rglob("fake-orca.pid"):
+                kill_fake(pid_file.parent)
+        assert finished and raised is None, raised
+        assert fired == [33] and row["verdict"] == "timeout" and "error" not in row
+
+    def test_the_series_rises_and_stops_after_the_first_over_the_stop_rule(self, monkeypatch, tmp_path):
+        import measure_plate
+        verdicts = {"a": "ok", "b": "failed", "c": "over", "d": "ok"}
+        asked, reported = [], []
+        monkeypatch.setattr(measure_plate, "measure", lambda name, stop, limit, work: (
+            asked.append((name, stop, limit, work)), {"plate": name, "verdict": verdicts[name]})[1])
+        rows = measure_plate.series(1, 2, tmp_path, reported.append, names=("a", "b", "c", "d"))
+        assert [r["plate"] for r in rows] == [r["plate"] for r in reported] == ["a", "b", "c"]
+        assert asked[0] == ("a", 1, 2, tmp_path)
+
+    def test_the_series_is_of_rising_weight_up_past_the_hosted_ceiling(self):
+        import measure_plate
+        assert measure_plate.SERIES[0] == "mechanism" and measure_plate.SERIES[-1] == "organic-x2.8-supports"
+        assert all(name in REFERENCE_PLATES for name in measure_plate.SERIES)
+        scaled = [plate_definition(f"organic-x{s}") for s in measure_plate.ORGANIC_SCALES]
+        assert [len(instances) for _parts, instances, _supports in scaled] == [1, 1, 1, 1]
+
+    def test_command_line_measures_the_series_into_a_file(self, tmp_path, monkeypatch, capsys):
+        import measure_plate
+        monkeypatch.setattr(measure_plate, "measure", lambda name, stop, limit, work: {
+            "plate": name, "verdict": "over" if name == "organic-1" else "ok", "stop": stop, "limit": limit,
+            "work": work})
+        out = tmp_path / "rows.jsonl"
+        assert main(["--series", "--out", str(out), "--work", str(tmp_path), "--stop-mb", "9000",
+                     "--time-limit", "60"]) == 0
+        printed = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert printed == [json.loads(line) for line in out.read_text().splitlines()]
+        assert [(r["plate"], r["stop"], r["limit"], r["work"]) for r in printed] == [
+            ("mechanism", 9000, 60, str(tmp_path)), ("organic-1", 9000, 60, str(tmp_path))]
+        monkeypatch.setattr(measure_plate, "measure", lambda *a: {"plate": a[0], "verdict": "failed"})
+        assert main(["--series"]) == 1
+        assert main(["--plate", "mechanism"]) == 1
 
     def test_fit_recovers_the_model_that_made_the_rows(self):
         rows = [{"instances": c, "volume_cm3": v, "supports": False, "verdict": "ok",

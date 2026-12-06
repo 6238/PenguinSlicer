@@ -330,3 +330,40 @@ body { background: #f6f8fa; }
 #wizard.print-ended #final-action .btn.primary { background: var(--panel); color: var(--accent); border-color: var(--accent); }
 #wizard.print-ended #final-action .btn.primary:hover:not(:disabled) { background: #ddf4ff; }
 #wizard.print-ended #final-action .split-caret { border-left: 1px solid var(--accent) !important; }
+
+/* ==== Phase 3: signing in and out, and the current group (never drawn by the mockup; in its
+   patterns, as the guide's "Designed here and not in the mockup" says). ==== */
+
+/* For a user in several groups the configuration's name is a button, in the mockup's own look for
+   that name (decision 2: a link in the accent colour, underlined on hover), which opens the group
+   details joined under it. */
+#wizard .group-name { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: none; }
+#wizard .group-name:hover, #wizard .group-name.open { text-decoration: underline; }
+#wizard .group-name[hidden], #wizard #config-name[hidden] { display: none; }
+#wizard .group-name[aria-busy="true"] { cursor: progress; }
+/* The group details: a joined box in the printer details' look, one row a group, the current one
+   checked; a row is a full-width button, the check in a column of its own so the names line up. */
+.group-pop { position: absolute; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 0 8px 8px 8px;
+             box-shadow: 0 6px 18px rgba(31, 35, 40, 0.14); padding: 4px; font-size: 13px; }
+.group-pop.shifted { border-radius: 8px; }
+.group-pop[hidden] { display: none; }
+.group-pop .gp-list { list-style: none; margin: 0; padding: 0; }
+#wizard .group-pop .gp-row { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; background: none; border: 0;
+  padding: 6px 8px; border-radius: 4px; font: inherit; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+#wizard .group-pop .gp-row:hover, #wizard .group-pop .gp-row:focus-visible { background: var(--panel-2); outline: none; }
+#wizard .group-pop .gp-row.current { font-weight: 600; }
+.group-pop .gp-check { flex: none; width: 14px; color: var(--accent); }
+
+/* Sign out: a quiet link on a line of its own under Back and Next, on every step. */
+#wiz-nav { flex-wrap: wrap; row-gap: 4px; }
+#wizard #wiz-nav .nav-foot { flex: 1 0 100%; margin: 0 0 -4px; text-align: center; font-size: 12px; line-height: 16px; }
+#wizard #wiz-nav .nav-foot[hidden] { display: none; }
+#wizard #wiz-nav .sign-out { color: var(--muted); font-size: inherit; }
+#wizard #wiz-nav .sign-out:hover { color: var(--ink); }
+
+/* A trip to sign in that failed: the message takes the place of the step's content; the header
+   keeps its first line, and nothing else of the panel is shown. */
+#wizard.in-place #config-info, #wizard.in-place #stepbar, #wizard.in-place #step-why, #wizard.in-place .summary-wrap,
+#wizard.in-place #last-print, #wizard.in-place #notices, #wizard.in-place section.step:not(#in-place),
+#wizard.in-place #wiz-nav, #wizard.in-place #advanced, #wizard.in-place #group-pop, #wizard.in-place #chg-pop { display: none !important; }
+#wizard #in-place .msg { margin-top: 0; }

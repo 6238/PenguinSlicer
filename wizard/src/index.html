@@ -26,7 +26,7 @@
       </button>
     </div>
     <div class="config-info" id="config-info">
-      <p class="config-status" id="config-status" hidden>Config: <span id="config-name"></span><a href="#" class="config-refresh" id="config-refresh" role="button" title="Reload the configuration" aria-label="Reload the configuration">↻</a></p>
+      <p class="config-status" id="config-status" hidden>Config: <span id="config-name"></span><button type="button" id="group-name" class="group-name" aria-haspopup="true" aria-expanded="false" aria-controls="group-pop" hidden></button><a href="#" class="config-refresh" id="config-refresh" role="button" title="Reload the configuration" aria-label="Reload the configuration">↻</a></p>
     </div>
     <ol id="stepbar" aria-label="Steps">
       <li data-step="parts" data-num="1" class="active" role="button" tabindex="0" title="1. Parts" aria-label="Step 1: Parts"><span class="sn">Parts</span></li>
@@ -39,6 +39,9 @@
     <p id="step-why" class="step-why" role="status" hidden></p>
     <!-- the printer details, the joined box that grows down from the icon -->
     <div id="pstat-pop" class="pstat-pop" hidden></div>
+    <!-- the group details (phase 3), joined to the configuration's name for a user in several
+         groups outside Onshape: the user's groups, one to a row, the current one checked -->
+    <div id="group-pop" class="group-pop" hidden></div>
   </header>
 
   <main id="wiz-body">
@@ -210,6 +213,8 @@
     <div id="final-action" class="split-btn" hidden>
       <button type="button" id="btn-do" class="btn primary" disabled>Download the sliced file</button>
     </div>
+    <!-- phase 3: the quiet Sign out link under Back and Next, outside Onshape only -->
+    <p id="nav-foot" class="nav-foot" hidden><button type="button" id="sign-out" class="linkish sign-out">Sign out</button></p>
   </footer>
 
   <!-- advanced settings: fills the whole panel; the printer-status icon joins its name line in phase 5 -->

@@ -7,6 +7,7 @@ page's example file.
 Nothing here touches a socket, a file outside pytest's tmp_path, or the real clock.
 """
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -330,18 +331,24 @@ class Log(list):
 class Bench:
     """One relay on fakes, and its connector driven through `connector_app`. With no
     settings given, an end with no sign of a stop is read at once (`end_settle_s` 0): its
-    hold is tested on its own (test_relay_end_settle.py), where the settle's time passes."""
+    hold is tested on its own (test_relay_end_settle.py), where the settle's time passes; and
+    Unless `overlap` is given, there is no overlap after the start (`overlap_s` 0, whatever
+    the settings say): the relay holds what it read, as the store's only writer, and the
+    overlap is tested on its own (test_relay_two_relays.py)."""
 
     def __init__(self, *, store=None, clock=None, files=None, keys=None, settings=None,
-                 start=True):
+                 start=True, overlap=False):
         self.clock = clock or Clock()
         self.store = store if store is not None else MemoryStore()
         self.files = files or SlicedFiles(self.clock)
         self.log = Log()
         self.keys = keys or SecretKeys(current=KEY)
+        self.overlap = overlap
+        settings = settings or RelaySettings(end_settle_s=0.0)
+        if not overlap:
+            settings = dataclasses.replace(settings, overlap_s=0.0)
         self.relay = Relay(store=self.store, sliced_files=self.files, clock=self.clock,
-                           log=self.log, secret_keys=self.keys,
-                           settings=settings or RelaySettings(end_settle_s=0.0))
+                           log=self.log, secret_keys=self.keys, settings=settings)
         self.client = self.relay.connector_app.test_client()
         self.token = None
         #: Whether the connector passes on the printer's report, as a connector of this
@@ -359,7 +366,7 @@ class Bench:
         server. It keeps this relay's settings unless the deploy brings others
         (`settings`), as a deploy that changes a setting does."""
         bench = Bench(store=self.store, clock=self.clock, files=self.files, keys=self.keys,
-                      settings=settings or self.relay.settings)
+                      settings=settings or self.relay.settings, overlap=self.overlap)
         bench.token = self.token
         bench.reports = self.reports
         bench.agent = dict(self.agent)

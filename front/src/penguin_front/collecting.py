@@ -29,6 +29,7 @@ from . import sliced
 from .buckets import BadName, BucketUnavailable
 from .following import FINAL_STATES, FIRST_WAIT_S, LONGEST_WAIT_S  # noqa: F401
 from .following import _Waits
+from .newest import ALWAYS
 from .slice_client import SliceUnreachable, json_object
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -42,7 +43,9 @@ class _Again(Exception):
 
 
 class Collector:
-    def __init__(self, *, clock, slice_client, bucket, follower, log):
+    def __init__(self, *, clock, slice_client, bucket, follower, log, newest=ALWAYS):
+        #: Asked before each pass whether this front server is still the newest.
+        self._newest = newest
         self._clock = clock
         self._slice = slice_client
         self._bucket = bucket
@@ -50,23 +53,52 @@ class Collector:
         self._log = log
         self._stopping = threading.Event()
         self._thread = None
+        self._ended = threading.Event()
+        self._starting = threading.Lock()
         #: Set once the list has been read and every slice job of it handled.
         self.collected = threading.Event()
 
     def start(self):
-        self._thread = threading.Thread(target=self.run, name="collect", daemon=True)
-        self._thread.start()
+        """Collect on a thread of its own: at the front server's claim, and again each time
+        it takes the background work up again; nothing while a collection still runs."""
+        with self._starting:
+            if self._thread is not None and not self._ended.is_set():
+                return
+            self._ended = threading.Event()
+            self._thread = threading.Thread(target=self._run, args=(self._ended,),
+                                            name="collect", daemon=True)
+            self._thread.start()
 
-    def stop(self):
-        """End the collection at its next wait, and wait for it."""
+    def _run(self, ended):
+        try:
+            self.run()
+        finally:
+            ended.set()
+            self._clock.wake()
+
+    def halt(self):
+        """Collect no more (the front server asked to stop); returns at once."""
         self._stopping.set()
         self._clock.wake()
-        if self._thread is not None:
-            self._thread.join()
+
+    def stop(self, bound_s=None):
+        """End the collection at its next wait, and wait for it: for as long as it takes, or
+        at most `bound_s` on the clock. Gives whether it ended."""
+        self.halt()
+        with self._starting:
+            thread, ended = self._thread, self._ended
+        if thread is None:
+            return True
+        if bound_s is None:
+            thread.join()
+            return True
+        return ended.is_set() or self._clock.sleep(bound_s, ended)
 
     def run(self):
         waits = _Waits()
         while not self._stopping.is_set():
+            if not self._newest.may_work("collecting"):
+                return              # a newer front server collects
             try:
                 self._collect_once()
             except _Again as again:
@@ -80,7 +112,7 @@ class Collector:
 
     def _collect_once(self):
         try:
-            raw = self._slice.send("GET", "/slices")
+            raw = self._slice.send("GET", "/slices", again=True)
         except SliceUnreachable as exc:
             raise _Again(str(exc)) from None
         if raw.status != 200:

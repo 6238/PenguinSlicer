@@ -1,6 +1,6 @@
 .PHONY: install check-node sync install-browser test test-page test-tools test-browser build look look-parts look-parts-step \
 	look-layout-step measure-layout look-settings-step look-preview-step look-result-send look-printer look-pairing-send look-print-card look-send-step look-final-fixes look-panel-feedback look-panel-2 look-invalidation look-final-slice look-wizard-r1 look-wizard-r2 look-wizard-r3 look-layout-selection measure-preview \
-	offered-faces trials trials-preview trials-geometry trials-parts trials-serve
+	offered-faces trials trials-preview trials-geometry trials-parts trials-serve measure-progress-hosted
 
 UV ?= uv
 NODE ?= node
@@ -70,6 +70,13 @@ look: build
 # longest hold for each part.
 look-parts: build
 	$(PY) $(CURDIR)/tests_browser/look_parts.py
+
+# Whether progress reaches the page unheld through the hosts (phase 3): one slice on the front
+# server at BASE, followed by its stream and by asking at once. Run by hand, never by a suite; the
+# browser's sign-in cookie in PENGUINSLICER_COOKIE.
+measure-progress-hosted:
+	@test -n "$(BASE)" || { echo "BASE= the front server's address, e.g. https://penguinslicer.popcornpenguins.com"; exit 2; }
+	python3 $(CURDIR)/scripts/measure_progress_hosted.py --base $(BASE)
 
 # Every face the wizard offers on each real part, as one pose each, into
 # contracts/examples/placement/offered-faces/real-parts.json, which the slice service's

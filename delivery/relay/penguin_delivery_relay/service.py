@@ -463,6 +463,14 @@ class Relay:
         #: printer to stop it, until the printer shows a print again: they read free.
         self._stopped_here = set()
         self._started_at = None
+        #: When the last taking up again began its overlap (`take_up`); None: the start's.
+        self._overlap_from = None
+        #: Set by `stand_down`, cleared by `take_up`: a newer front server's relay writes
+        #: the store now.
+        self._stood_down = False
+        #: Whether the round after the overlap (`settings.overlap_s` after the start) has read
+        #: every group held once more.
+        self._reread_after_overlap = False
         self._stopping = threading.Event()
         self._stopped = False
         self._thread = None
@@ -509,7 +517,7 @@ class Relay:
             if self._thread is not None:
                 return
             self._started_at = self.clock.now()
-            self._thread = threading.Thread(target=self._run, name='relay-tick', daemon=True)
+            self._thread =threading.Thread(target=self._run, name='relay-tick', daemon=True)
         self.log('relay_started', started_at=rec.stamp(self._started_at))
         self._thread.start()
 
@@ -550,16 +558,60 @@ class Relay:
     def stopping(self):
         return self._stopped
 
+    def stand_down(self):
+        """The front server found a newer one alive on the same store (a deploy): from now
+        on the relay's rounds write nothing to the store (no deadline's moment, no record
+        removed, no pairing undone, no silence written), the newer relay's rounds doing that
+        work, and it reads the store before it answers that it does not know a delivery job,
+        a connector or a pairing. It goes on answering every request it still receives, until
+        `take_up`. Nothing when stood down already."""
+        with self._lock:
+            if self._stood_down:
+                return
+            self._stood_down = True
+        self.log('relay_stood_down', why='a newer front server\'s relay holds the store')
+
+    def take_up(self):
+        """The front server stood down has taken the background work up again (the newer one
+        stopped writing its record: it died, or never got its traffic): the relay's rounds
+        write again, as after a start, with an overlap of `settings.overlap_s` from now in
+        which it reads the store again at each need, and the first round after it reads
+        every group held again, for what the other relay wrote meanwhile. Nothing when not
+        stood down."""
+        with self._lock:
+            if not self._stood_down:
+                return
+            self._stood_down = False
+            self._overlap_from = self.clock.now()
+            self._reread_after_overlap = False
+        self.log('relay_took_up', why='the newer front server stopped writing its record')
+
+    def _others_may_write(self):
+        """Whether another front server's relay may be writing the store now: for
+        `settings.overlap_s` after the start or after taking up again, and all the while it
+        is stood down."""
+        if self._stood_down:
+            return True
+        since = self._overlap_from if self._overlap_from is not None else self._started_at
+        return since is not None and self.clock.now() - since < self.settings.overlap_s
+
     def tick(self):
         """One round of the relay's own work, at once: every deadline applied, every moment
         the store has not yet taken written again, records past their day removed, a
         pairing whose token was not collected in time undone. A store that fails is
-        written in the log and tried again at the next round."""
-        self.engine.tick()
+        written in the log and tried again at the next round. Once stood down, a round only
+        writes the connectors' telemetry's counts to the log."""
         now = self.clock.now()
+        if self._stood_down:
+            self.telemetry.flush(now)
+            return
+        self.engine.tick()
         self.telemetry.flush(now)
         if not self._all_read:
             self._read_every_group()
+        if (self._all_read and not self._reread_after_overlap and self.settings.overlap_s > 0
+                and not self._others_may_write()):
+            self._read_held_groups_again()
         with self._lock:
             live = [d.id for d in self._deliveries.values() if d.ended is None]
             ended = [d for d in self._deliveries.values() if d.ended is not None]
@@ -601,11 +653,19 @@ class Relay:
                 # A print stop's minute and its thirty seconds, between the syncs and the
                 # status requests that also apply them.
                 self._print_stop_step(group_id)
+        def uncollected(paired):
+            return (paired is not None and paired.get('token_collected_at') is None
+                    and now - rec.seconds_of(paired['paired_at'])
+                    >= self.settings.token_collection_s)
+
         for group_id, group in groups:
             paired = group.paired
-            if (paired is not None and paired.get('token_collected_at') is None
-                    and now - rec.seconds_of(paired['paired_at'])
-                    >= self.settings.token_collection_s):
+            if uncollected(paired) and self._others_may_write():
+                # The token may have been collected through the other front server: the
+                # record is read again before the pairing is undone.
+                self._read_group_again(group_id, group)
+                paired = group.paired
+            if uncollected(paired):
                 try:
                     self._remove_paired(group_id, paired)
                 except StoreUnavailable as error:
@@ -619,8 +679,9 @@ class Relay:
         """The first round after a start reads every group's records, so that a record
         past its day and a pairing whose token was not collected in time are removed in a
         group nobody has asked about since the restart. A store that fails is written in
-        the log and the next round tries again; the relay is the store's only writer, so
-        once every group is read its memory stays whole."""
+        the log and the next round tries again. Once the overlap after the start is over
+        (`_read_held_groups_again`) the relay is the store's only writer, so its memory
+        stays whole."""
         try:
             groups = set()
             for name in self.store.list(rec.PAIRED_PREFIX):
@@ -784,10 +845,14 @@ class Relay:
             raise StoreUnavailable(f'{name}: {error}') from error
 
     def _group(self, group_id):
-        """The group's records, read from the store the first time they are needed."""
+        """The group's records, read from the store the first time they are needed; while
+        another front server's relay may be writing the store (`_others_may_write`), read
+        again at each need for what that one wrote."""
         with self._lock:
             group = self._groups.get(group_id)
         if group is not None:
+            if self._others_may_write():
+                self._read_group_again(group_id, group)
             return group
         paired, paired_marker = self._read(rec.paired_name(group_id), 'paired-printer record')
         found = []
@@ -828,6 +893,99 @@ class Relay:
         if restore:
             self._settle([d.id for d in restore])
         return group
+
+    # -- what another front server's relay wrote (README-details.md, "Two relays at once") --
+
+    def _read_group_again(self, group_id, group):
+        """Take what the store holds of a group this relay holds in memory and another
+        front server's relay wrote: a paired-printer record whose marker is not the one held
+        (made, changed or removed there), and every delivery job's record not held (a send
+        made there). A delivery job this relay is making itself (its engine knows it before
+        its record is written) is left to that call. A store that fails leaves the memory as
+        it is, with a `records_unread` line: the call goes on from what is held."""
+        try:
+            paired, paired_marker = self._read(rec.paired_name(group_id),
+                                               'paired-printer record')
+            found = []
+            for name in self.store.list(rec.deliveries_prefix(group_id)):
+                delivery_id = name[len(rec.deliveries_prefix(group_id)):-len('.json')]
+                with self._lock:
+                    held = delivery_id in self._deliveries
+                if held or self.engine.facts(delivery_id) is not None:
+                    continue
+                record, marker = self._read(name, 'delivery job\'s record')
+                if record is None:
+                    continue
+                try:
+                    self._check_delivery_record(record)
+                except rec.Unreadable as error:
+                    self.log('record_unreadable', name=name, error=str(error))
+                    raise StoreUnavailable(f'{name}: {error}') from error
+                found.append((record, marker))
+        except StoreUnavailable as error:
+            self.log('records_unread', group=group_id, error=str(error),
+                     why='reading again what another front server may have written; the '
+                         'relay goes on from what it holds')
+            return False
+        self._take_paired(group_id, group, paired, paired_marker)
+        restore = []
+        with self._lock:
+            for record, marker in found:
+                if record['id'] in self._deliveries:  # pragma: no cover - a race
+                    continue        # another request's reading took it in between
+                delivery = _Delivery(group=group_id, record=record, marker=marker,
+                                     notified=int(record.get('sequence') or 0),
+                                     ended_logged=record.get('ended') is not None)
+                self._deliveries[delivery.id] = delivery
+                group.deliveries.add(delivery.id)
+                if delivery.ended is None:
+                    restore.append(delivery)
+        for record, _marker in found:
+            self.log('record_found', group=group_id, delivery=record['id'],
+                     why='written by another front server\'s relay')
+        for delivery in restore:
+            self._restore(delivery)
+        if restore:
+            self._settle([d.id for d in restore])
+        return True
+
+    def _take_paired(self, group_id, group, paired, marker):
+        """Hold the paired-printer record read from the store, when it is not the one held,
+        with the index of code hashes and connector ids kept to it."""
+        with self._lock:
+            if marker == group.paired_marker:
+                return
+            current = group.paired
+            group.paired, group.paired_marker = paired, marker
+            if self._hashes is not None:
+                if current is not None and current.get('code_hash'):
+                    self._hashes.pop(current['code_hash'], None)
+                if paired is not None and paired.get('code_hash'):
+                    self._hashes[paired['code_hash']] = (group_id, paired['connector'])
+            if self._connectors is not None:
+                if current is not None and self._connectors.get(current['connector']) == group_id:
+                    del self._connectors[current['connector']]
+                if paired is not None:
+                    self._connectors[paired['connector']] = group_id
+        self.log('record_found', group=group_id,
+                 connector=(paired or current or {}).get('connector'),
+                 paired=paired is not None, why='the paired-printer record in the store is not '
+                                                'the one held')
+        stop = paired.get('print_stop') if paired is not None else None
+        if isinstance(stop, dict) and stop.get('state') == 'sent' and stop.get('job'):
+            self.engine.print_stop_sent(stop['job'], _stop_user(stop))
+
+    def _read_held_groups_again(self):
+        """The first round once the overlap after the start is over: every group held is
+        read again, and the index of code hashes and connector ids is read afresh at its
+        next need, so that what the previous front server's relay wrote in its last seconds
+        is held. From then on this relay is the store's only writer. A group the store fails
+        to give is tried again at the next round."""
+        with self._lock:
+            groups = list(self._groups.items())
+            self._hashes, self._connectors = None, None
+        read = [self._read_group_again(group_id, group) for group_id, group in groups]
+        self._reread_after_overlap = all(read)
 
     @staticmethod
     def _check_delivery_record(record):
@@ -1215,10 +1373,12 @@ class Relay:
         a delivery job is its group's, and there are no permissions inside a group. Another
         group's is answered as one not known."""
         group = self._group(asker.group)
-        with self._lock:
-            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
-                else None
-            known = delivery is not None and delivery.id in group.deliveries
+        delivery, known = self._held_delivery(group, delivery_id)
+        if not known and isinstance(delivery_id, str) and DELIVERY_ID_RE.fullmatch(delivery_id):
+            # Not held: the store is read before the answer that it is not known, for a send
+            # made through another front server alive at the same time (a deploy).
+            self._read_group_again(asker.group, group)
+            delivery, known = self._held_delivery(group, delivery_id)
         if not known or delivery.group != asker.group:
             # The id as the page sent it, cut as the front server cuts it: whatever a page
             # sends, the line stays short.
@@ -1227,6 +1387,12 @@ class Relay:
                      else None)
             raise UnknownDelivery(delivery_id)
         return delivery
+
+    def _held_delivery(self, group, delivery_id):
+        with self._lock:
+            delivery = self._deliveries.get(delivery_id) if isinstance(delivery_id, str) \
+                else None
+            return delivery, delivery is not None and delivery.id in group.deliveries
 
     def _of_group(self, group_id):
         group = self._group(group_id)
@@ -2734,8 +2900,16 @@ class Relay:
         """Is this connector the one the group's paired-printer record names, with its token
         collected, and was the token issued for this pairing? A token that names no
         pairing (issued before tokens did) is taken for the pairing the record holds, and
-        the sync hands its connector one that names it."""
+        the sync hands its connector one that names it. Before a no, the group's records
+        are read again from the store: the pairing may have been made, or its token
+        collected, through another front server alive at the same time (a deploy)."""
         group = self._group(group_id)
+        if self._names_connector(group, connector, paired_at):
+            return True
+        self._read_group_again(group_id, group)
+        return self._names_connector(group, connector, paired_at)
+
+    def _names_connector(self, group, connector, paired_at):
         with self._lock:
             paired = group.paired
             return (paired is not None and paired.get('connector') == connector
@@ -2805,6 +2979,12 @@ class Relay:
             self._offers[(connector, hashed)] = _Offer(hashed, name, model, now, first_at,
                                                     address, proof)
         found = hashes.get(hashed)
+        if (found is None or found[1] != connector) and self._others_may_write():
+            # A pairing made through another front server alive at the same time (a deploy)
+            # is in the store, not in the index: it is read afresh before the answer.
+            with self._lock:
+                self._hashes, self._connectors = None, None
+            found = self._index()[0].get(hashed)
         if found is None or found[1] != connector:
             return None, connector, None, 'not_paired'
         group_id = found[0]

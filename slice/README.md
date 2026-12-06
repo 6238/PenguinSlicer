@@ -583,11 +583,10 @@ and not from a design made by hand for that setting.
 
 ### Run one slice at a time, and let a few wait
 
-*Built: one slice running and four waiting, fixed in the code; a plate's later slice
-replacing its earlier one; a repeated submission answered with the first attempt's slice
-job; and a waiting slice job that says how many are ahead. To be built in phase 3: the two
-counts as settings of the slice service (a **setting of the slice service** is a value
-fixed when the slice service is deployed, not chosen by a user).*
+*Built: one slice running and four waiting, each count a **setting of the slice service** (a
+value fixed when the slice service is deployed, not chosen by a user, from phase 3); a
+plate's later slice replacing its earlier one; a repeated submission answered with the
+first attempt's slice job; and a waiting slice job that says how many are ahead.*
 
 One Orca runs at a time, and four slice jobs may wait behind it. These five are the
 slice service's **places**. A further slice job is not accepted: its user is told the
@@ -597,8 +596,9 @@ take a moment more to stop.
 
 **Memory decides how many run at once.** The slice service never runs more Orcas than fit
 in its memory with each at the **memory ceiling**, the most memory one Orca is allowed.
-Hosted, with the ceiling of 6,000 MB that the hosted service starts from, in a container
-of 8 GB, that is one. Two at once would need a ceiling of about 3,000 MB each, and so
+Hosted, with the ceiling of 6,000 MB that the hosted service starts from, that is one; the
+slice container's own memory limit is set in Railway, above the ceiling and what the slice
+service needs beside Orca (see [The limits](#the-limits)). Two at once would need a ceiling of about 3,000 MB each, and so
 smaller plates: every plate measured so far would still fit, and a plate over about
 3,000 MB would be stopped as too large. Processors do not argue for a second Orca either:
 Orca uses several by itself, so a second would share them, not use idle ones. Whether one
@@ -634,8 +634,8 @@ service does not turn away users it could have served. With one running and four
 the last in line waits for four slices before its own starts: about two and a quarter minutes
 behind four of the slowest plates measured (34.3 seconds each, 137 seconds in all), and in the worst case four
 full time limits, during which its slicing card says how many are ahead. Both counts
-become settings of the slice service in phase 3 and start at one and four, because how
-often several users slice at the same moment is not known.
+are settings of the slice service and start at one and four, because how often several
+users slice at the same moment is not known; the log in use says when to change them.
 
 #### A plate configuration submitted twice
 
@@ -655,7 +655,7 @@ submissions. The front server passes the value in and the answer back
 
 ### Report progress
 
-*Built, except the quiet-line change (phase 3).*
+*Built.*
 
 A slice job is followed on a **progress stream**: a connection on which the slice service
 sends each progress report as it happens. Every report carries the state, the stage in
@@ -704,9 +704,10 @@ left can come back if it proves accurate.
 
 A stream with nothing new to say must not go silent, because the hosts in front of it
 close a quiet connection: Railway after five minutes without data, and Cloudflare after
-125 seconds ([the architecture](../docs/architecture.md#progress-streams)). As built, a quiet stream repeats its latest report every 15 seconds. From phase 3
-it sends an empty comment line at least every 15 seconds, which keeps the connection open
-without pretending something happened. Railway also closes any request after fifteen
+125 seconds ([the architecture](../docs/architecture.md#progress-streams)). So a stream
+with nothing new sends an empty comment line every 15 seconds, which keeps the connection
+open without pretending something happened; the slice service of phase 2 repeated its
+latest report instead, and the front server takes either. Railway also closes any request after fifteen
 minutes, whatever it carries; whoever follows the stream opens it again and gets the
 latest report at once.
 
@@ -828,8 +829,8 @@ largest plate the checks accept.
 
 ### Bounding Orca's memory
 
-*Built, at a ceiling of 2,000 MB. Phase 3 sets the hosted ceiling, starting from
-6,000 MB.*
+*Built, at a ceiling of 2,000 MB on one machine and 6,000 MB in the slice container, the
+hosted figure to start from until it is measured there.*
 
 Memory is the resource that decides everything about this service, and Orca's memory is
 hard to bound for one reason: its peak is a spike. The pinned Orca's memory jumps near the
@@ -1010,9 +1011,9 @@ bytes.
 
 Every figure below is either measured, chosen without a measurement, or someone else's
 limit, and says which.
-All measurements are from aarch64 Linux machines, almost all from one with 4 processors, with the pinned Orca
-2.4.2 and the default set, one slice at a time. The hosted machines are believed to be
-x86_64, and nothing has been measured there.
+All measurements below are from aarch64 Linux machines, almost all from one with 4 processors, with the pinned Orca
+2.4.2 and the default set, one slice at a time. The hosted machines are x86_64; one series
+of plates measured there is under [Unmeasured](#unmeasured).
 
 ### What was measured
 
@@ -1074,10 +1075,10 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | Limit | Figure | What it bounds, and where the figure comes from | How it is checked |
 |---|---|---|---|
 | Memory ceiling, as built | 2,000 MB | The most memory one Orca may reach. Chosen from the measurements: the Popcorn Penguins' heaviest target plate is 585 MB under it. Twelve of the largest block with supports on, and about 95 pulleys or more, pass it and are stopped, with printing some instances later as the remedy | A real slice at a 100 MB ceiling shows the stop; a real slice at a ceiling 5 percent under the plate's own peak shows the spike is caught |
-| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container. Railway allows the container 8 GB, and stops a container that passes it, which would take the waiting slice jobs too. 6,000 MB leaves 2 GB for the slice service itself, its checks on arriving parts and the operating system. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB, under the 8 GB with about 1,100 MB to spare (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
-| Time limit | 240 seconds, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
-| Slices at once | 1 | Orcas running. Decided by memory, as above | A test with two stand-in Orcas, once it is a setting of the slice service |
-| Slice jobs waiting | 4 | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
+| Memory ceiling, hosted | 6,000 MB, the figure to start from on the hosted service, chosen without a measurement there and accepted by the owner as that starting figure on Wed 2026-12-02; phase 3 still measures it | The same, in the slice container, where it is a setting of the slice service. The slice container's own memory limit is set in Railway (its Hobby plan allows one service far more), and Railway stops a container that passes it, which would take the waiting slice jobs too; so that limit is set above the ceiling and what the slice service needs beside Orca. By the measurements: 6,000 MB, plus the 502 MB Orca can rise between two readings, plus 400 MB for the slice service, is 6,902 MB (the sum is a calculation, not a measurement) | Phase 3's measurements on the slice container, which confirm the figure or change it ([Unmeasured](#unmeasured)) |
+| Time limit | 240 seconds, a setting of the slice service, until measured on the host | The longest one Orca may run. It must be long enough that every plate which would finish does finish, and no longer, because a slice that hangs holds up everyone behind it. 240 seconds is about seven times the slowest real plate measured (34.3 s) and about twenty-five times the largest plate of spacers (9.4 s). A plate near 6,000 MB will take longer than anything measured. After phase 3's measurements it is set at a few times the slowest plate that finishes | A test fires the timer by hand; no test waits |
+| Slices at once | 1, a setting of the slice service | Orcas running. Decided by memory, as above | A test with two stand-in Orcas running at once |
+| Slice jobs waiting | 4, a setting of the slice service | Places behind the running slice, shared by all users with no limit for one user; the fifth to arrive while four wait is told "busy". The owner's figure (Wed 2026-12-02), so that users the slice service could serve are not turned away; a starting figure, to be changed from what is seen in use | Tests fill the queue: four wait and the fifth is told "busy" |
 | Instances on a plate | 150 | The work of the placement check and of writing the plate, not memory. 100 spacers is the plate a user needs; 150 used a third of the 2,000 MB ceiling. No real plate came near it | Tests at 150 and 151 |
 | Different parts on a plate | 25 | The upload and the disk: 25 parts of 7.5 MB each is 187.5 MB. Not a measured limit | Tests |
 | One part | 157,284 triangles; 7.5 MB (7,864,320 bytes) | The time to read and check one part, and one upload. The owner set the limit on Wed 2026-12-02 so that the two limits meet, and ruled that the times measured with parts of 150,000 triangles, 4.9 percent fewer, stand without being measured again. Reading all eight real parts (7 MB together) took 0.17 to 0.19 seconds | Tests at each limit and one past it |
@@ -1087,10 +1088,11 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | Margin, spacing, least size | 3 mm; 5 mm and 12 mm; 0.1 mm | See [Check a plate before it is sliced](#check-a-plate-before-it-is-sliced). The spacings are measured between shadows, side by side and nested, with room to spare | The upstream check slices the tightest pairs exactly the spacing apart, and the nested plates that pass by a hundredth of a millimetre |
 | A part in the part store | Two hours after last use; no count for one user | Disk, and how long a stranger's model rests on the server. The part store's overall limit on disk is what bounds the number of parts: 1,024 MB on one machine, a starting figure chosen without a measurement; the slice container's is not set ([Unmeasured](#unmeasured)) | Tests that move a clock; tests that fill a small limit and see the least recently used part go |
 | A slice job remembered | Two hours after it ends; its sliced file only until the front server has stored it | Memory of the slice service process | Tests that move a clock |
-| A quiet progress stream | Something sent at least every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
+| A quiet progress stream | An empty comment line every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
 | Grace when stopping Orca | 5 seconds, then killed | How long a stop can take to be reported | Tests with a stand-in Orca that ignores the request |
-| Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | At a deploy the slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it | Phase 3's trial of a deploy during a slice |
-| Near-miss warning in the log (for a slice that came close to a limit without reaching it) | 80 percent of the memory ceiling or of the time limit, from phase 3 | At 6,000 MB and 240 s: a peak over 4,800 MB, or Orca running over 192 s | Tests |
+| Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | On one machine a stopping slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it. At Railway the new slice service is already running when the old one stops | Phase 3's trial of a deploy during a slice |
+| A stop at Railway | 20 seconds, a setting of the slice service, set only at Railway; Railway's draining time for the slice service is 30 seconds | The stop ends by itself, ending the running slice and saying what it lost, before Railway kills the container. On one machine there is no such bound | Tests of the bound reached and of a drain before it, with a clock the test moves |
+| Near-miss warning in the log (for a slice that came close to a limit without reaching it) | 80 percent of the memory ceiling or of the time limit, chosen without a measurement | At 6,000 MB and 240 s: a peak over 4,800 MB, or Orca running over 192 s | Tests |
 
 ### What the slice service itself costs
 
@@ -1114,7 +1116,9 @@ what was not measured.
 ## Security
 
 **Who can reach it.** Only the front server. Hosted, the slice container is on Railway's
-private network and has no address on the internet. On one machine (phase 2) it listens
+private network and has no address on the internet: it listens there on one fixed port,
+over both IPv6 and IPv4, since Railway's private names resolve to either, and Railway gives
+it no public address. On one machine (phase 2) it listens
 only on that machine's loopback address, as built. Nothing proves that a request
 comes from the front server: the private network, or the loopback address, is the only
 guard. The slice service does not sign anyone
@@ -1163,14 +1167,29 @@ desktop, parsing a file built from a stranger's input. It is confined in layers:
   service wrote itself;
 - it runs with an almost empty environment and a home folder inside its scratch folder;
 - it is bounded in memory and time, and its whole process group is stopped together;
-- from phase 3 it runs as a Unix user of its own that can write only the scratch folder of
-  its slice job, so a flaw in Orca cannot alter the slice service or reach another slice
-  job's files. As built, Orca runs as the same Unix user as the slice service;
+- in the slice container it runs as a Unix user of its own, with no privilege and no way to
+  gain one, that can write only the scratch folder of its slice job: a flaw in Orca cannot
+  alter the slice service, read or alter another slice job's files or another user's parts,
+  or signal the slice service. When Orca is gone, any process it left is ended, and the
+  sliced file delivered is a copy the slice service made, which no later Orca can touch. On
+  one machine Orca runs as the same Unix user as the slice service;
 - the slice container around all of it holds nothing worth stealing but other users'
   parts.
 
-**What a flaw would expose.** A flaw in Orca, once Orca has its own Unix user, reaches one
-slice job's scratch folder. A flaw in the slice service itself is worse: until the slice
+**How the slice container is built for this.** The slice service itself runs as a second
+unprivileged Unix user, never as the administrator of the machine (root): its start command
+switches to that user at once, keeping only the three abilities that starting Orca as
+another user and stopping it need. One of them, changing user, would let a flaw that runs
+code inside the slice service become any user; what the split guards against is a flaw in
+Orca, and a mistake in the slice service that writes where it should not. Each file the
+slice service writes is its own alone, and it lets Orca's user into one slice's folder and
+nothing more. These are checked by running the container's image: a stand-in Orca that
+tries to write outside its scratch folder, read another slice job's file or signal the slice
+service is refused. If Railway's runtime does not grant those three abilities, the slice
+service refuses to start rather than run an Orca it could not stop; Orca's own user can
+then be turned off in Railway's settings until it does, at the cost of this confinement.
+
+**What a flaw would expose.** A flaw in Orca reaches one slice job's scratch folder. A flaw in the slice service itself is worse: until the slice
 container restarts, it could read every part uploaded, and hand the front server any file
 as a sliced file, which the front server would store and a printer would then run. The
 slice container can also call the front server over the private network, where it meets
@@ -1308,7 +1327,17 @@ one loss is time: a slice that was cut off runs again from its start.
 
 ### What a user sees while the slice service stops
 
-*Built in phase 2, except what Railway itself does, which phase 3 measures.*
+*Built in phase 2; the stop at Railway, with its own time bound, built in phase 3.*
+
+**What Railway does at a deploy.** Railway starts the new slice container while the old one
+still runs. When the new one answers Railway's health check, a request the slice service
+answers at once with its version and nothing else, Railway moves the slice service's name to
+it, and within three seconds tells the old one to stop. A new container that cannot start
+never answers its health check and never takes over. So by the time the old slice service
+is asked to stop, every new request of the front server already reaches the new one. Railway
+gives the old container 30 seconds, its draining time, before it kills it; the time was
+chosen short because nothing can count on reaching the old process once the name has moved,
+and a short time frees its memory sooner (Railway took about 45 seconds in practice).
 
 **When asked to stop.** A deploy asks the slice service to stop, and the project is
 deployed continuously, so this happens while people are slicing. It does four things:
@@ -1317,10 +1346,16 @@ deployed continuously, so this happens while people are slicing. It does four th
    answering until the front server has fetched and stored that sliced file. Then it
    finishes writing the answers it is in the middle of, above all the one that tells the
    front server its copy is deleted, waiting at most ten seconds for them, so that the
-   front server is never left asking again for an answer that was cut off. Then it goes on
-   answering until the front server has fetched every line of its log, for at most ten
-   seconds more ([no line is lost at a deploy](#the-log)), finishes writing the answer
-   that told it so, and exits.
+   front server is never left asking again for an answer that was cut off. On one machine it
+   then goes on answering until the front server has fetched every line of its log, for at
+   most ten seconds more ([the log](#the-log)), finishes writing the answer that told it so,
+   and exits. At Railway the stop has a time bound of its own, 20 seconds, under the
+   draining time: a slice not finished and collected by then is stopped as at a second
+   request to stop (below), and the slice service does not wait for its log to be fetched,
+   since the front server's fetches already reach the new one. What follows the 20
+   seconds, waiting for the slicer to go and for the answers being written, shares 8
+   seconds more, so the whole stop takes at most 28 seconds. So the old slice service
+   always ends by itself, saying what it lost, before Railway would kill it.
 2. **It ends the slice jobs still waiting,** each ended early with the reason that the
    slice service was asked to stop, so that its page submits the plate again by itself.
 3. **It answers each new submission with an answer of its own,** different from "busy",
@@ -1338,25 +1373,32 @@ sliced anything waits for the second request to stop.
 Nothing else holds a submission meanwhile. The front server keeps nothing back for
 later: it passes the slice service's answer to the page
 ([the front server's guide](../front/README.md#a-plate-configuration-submitted-while-the-slice-service-stops)).
-The wizard shows the slice as waiting, says that the slicer is restarting, and submits
-again by itself until the new slice service accepts, for up to 300 seconds. The new slice
-service starts with an empty part store, so the page uploads the plate's parts again
-when it is told they are missing.
+At Railway it first makes the request once more on a new connection, which reaches the new
+slice service; only a second "stopping" reaches the page. The wizard shows the slice as
+waiting, says that the slicer is restarting, and submits again by itself until the new
+slice service accepts, for up to 300 seconds. The new slice service starts with an empty
+part store, so the page uploads the plate's parts again when it is told they are missing.
 
-What each user sees, with the time limit of 240 seconds:
+What each user sees at a deploy at Railway, with the time limit of 240 seconds:
 
 | The user | What they see |
 |---|---|
-| Their slice was running | Nothing unusual. The slice goes on to its end and the sliced file arrives as always |
-| Their slice was waiting | Their slice job is ended early and the page submits the plate again, which puts them in the next case |
-| They submit while the slice service is stopping | A slice that is waiting, with words saying the slicer is restarting, and then its ordinary progress once the new slice service has accepted it. The wait is at most the time limit of 240 seconds, the moment the front server takes to store the sliced file, and the time the new slice service takes to start, which was never measured. If it passes 300 seconds, the wizard treats the server as one that cannot be reached: the user is told so and must press to try again. Their plate is kept either way |
-| The running slice outlasts the time Railway allows a stopping container | Railway kills the slice service process and Orca dies with it. The user whose slice was running sees its progress start again from nothing, as after any restart. The users whose pages were submitting again get through as soon as the new slice service has started |
+| Their slice was running | If it ends within the 20 seconds and its sliced file is collected, nothing unusual. Otherwise it is stopped there, and the page, finding the slice gone, submits it to the new slice service by itself: its progress starts again from nothing, as after any restart |
+| Their slice was waiting | Their slice job is ended early and the page submits the plate again; the new slice service, already running, accepts it |
+| They submit while the old slice service is stopping | Their submission reaches the new slice service, which accepts it as usual |
 
-A user is thus shown what is true, a slice that is waiting, and never an error for a
-deploy that goes as designed. The design rests on two things that only the host can
-show: how long Railway allows a stopping container, and how long a new slice service
-takes to start, which with the time limit must stay under the 300 seconds. Both are
-under [Unmeasured](#unmeasured).
+On one machine, where nothing starts a new slice service first and the stop has no bound
+of its own, the running slice goes on to its end and its sliced file arrives as always; a
+user who submits meanwhile sees a slice that is waiting, with words saying the slicer is
+restarting, until the new slice service has started and accepted it. That wait is the rest
+of the running slice (at most the time limit of 240 seconds), the moment the front server
+takes to store its sliced file, and the time the new slice service takes to start. If it
+passes 300 seconds, the wizard treats the server as one that cannot be reached: the user is
+told so and must press to try again. Their plate is kept either way.
+
+A user is thus shown what is true, a slice that is waiting or starting again, and never an
+error for a deploy that goes as designed. At Railway the cost of a deploy is at most one
+running slice done over again.
 
 **Old and new versions together.** A deploy replaces one container and not the other, so
 a new front server meets the previous slice service and the reverse. Each container's
@@ -1369,21 +1411,24 @@ the new front server.
 
 *Built: one line for every change of a slice job's state, written to the process's
 output and kept for the front server to collect, with the name of the component, the time
-and the user key on every line. To be built in phase 3: the three new kinds of line.*
+and the user key on every line, and from phase 3 the figures for sizing and three more kinds
+of line.*
 
 The owner runs the service alone and cannot look at a user's screen, so the log has
 to answer what went wrong and whether the service is the right size. The slice service
 writes one line for every change of a slice job's state, and one for a plate refused
 before any slice job exists. The line that ends a slice job carries the figures for
 sizing: how long it waited, how long Orca ran, Orca's peak memory beside the memory
-ceiling and beside the estimate, the estimated and actual time, and the sizes of the parts
-and of the sliced file (the wait and the sizes in bytes from phase 3).
+ceiling and beside the estimate, the estimated and actual time with Orca's processor time,
+the sizes of the parts and of the sliced file in bytes, and the number of parts and of
+instances.
 
-Phase 3 adds three kinds of line. A warning for a near miss, a slice that passes 80
-percent of the memory ceiling or of the time limit: near misses are what says a limit is
-about to start refusing real plates. One line a minute with the memory the slice service
+Three more kinds of line. A warning for a near miss, a slice that passes 80 percent of the
+memory ceiling or of the time limit without reaching it: near misses are what says a limit
+is about to start refusing real plates. One line a minute with the memory the slice service
 and its Orcas hold together and the number of slices running and waiting, which shows how
-close the container came to its limit. And a line for every exception and every refusal.
+close the container came to its limit. And a line for every exception, with where it
+happened, and every refusal.
 
 The slice service does not store its own log: hosted, it holds no credential to store
 anything with. It keeps its most recent 10,000 lines in memory, each numbered and stamped
@@ -1399,8 +1444,9 @@ the one machine, and from phase 3 into the log bucket. Where the log goes and ho
 read is in [the architecture](../docs/architecture.md#reading-what-happened) and
 [the front server's guide](../front/README.md#the-log).
 
-**No line is lost at a deploy.** *Built.* A slice service asked to stop, once its
-sliced files are collected and its last line written, goes on answering until the front
+**Lines at a stop.** *Built.* On one machine no line is lost at a stop. A slice service
+asked to stop, once its sliced files are collected and its last line written, goes on
+answering until the front
 server has fetched every line it wrote, and only then exits; a line written while it waits
 (a refused plate, for one) must be fetched too. Only lines the slice service has actually
 sent count as fetched: a front server that still holds its place in the previous slice
@@ -1410,20 +1456,32 @@ with every answer about its lines, and the front server then asks again at once,
 wait is normally a fraction of a second and at most about 5 seconds. The wait is bounded
 at 10 seconds, the front server's 5 seconds between fetches and 5 more for one late or
 failed fetch; past it the slice service writes a line saying how far the front server got
-and exits, and its last lines stay only in the host's own log view, for seven days. A
-front server that is itself restarting at that moment, or one of the previous version
-that fetches once a minute, meets that bound. A second request to stop ends the wait at
-once. So a deploy of the slice container loses no line from the log, and a crash of it
-loses at most the last 5 seconds' lines. The owner chose this on Wed 2026-12-02, together
-with the fetch every 5 seconds; whether a deploy on Railway loses no line in practice is
-tested in phase 3, where the time Railway allows a stopping container is measured
+and exits, and its last lines stay only in its own output. A front server that is itself
+restarting at that moment, or one of the previous version that fetches once a minute,
+meets that bound. A second request to stop ends the wait at once. The owner chose this on
+Wed 2026-12-02, together with the fetch every 5 seconds.
+
+At Railway the slice service does not wait for its lines to be fetched. By the time it is
+asked to stop, Railway has moved its name to the new slice container, so the front server's
+fetches reach the new one and nothing can count on reaching the old. Its lines up to the
+last fetch, at most 5 seconds before the stop, are in the log bucket; its last lines (that it
+is stopping, what it ended, that it stopped) stay in Railway's own log view, which keeps
+seven days, and are not in the log bucket. Every line the new slice service writes reaches
+the log bucket. A crash, here as on one machine, loses at most the last 5 seconds' lines
+from the log bucket, and those too are in the host's log view
 ([the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy)).
+
+**Its version on its lines.** The slice service's version, the moment its image was built
+and the commit it was built from, is on its line at start and on its line once a minute,
+as it is on its answer to Railway's health check. The deploy check finds the
+slice service's release by it in the log bucket, whether or not the slice service was
+deployed just then. On one machine it has no version.
 
 ## Taking a new Orca version
 
 *Built: the upgrade command and the checks that guard it, the table of settings taken
-from Orca's source, and the classifying of each setting. To be built in phase 3: the new
-version rolled out as a new image of the slice container.*
+from Orca's source, the classifying of each setting, and the new version rolled out as a
+new image of the slice container.*
 
 The slice service rests on Orca's program, its profiles, its command line, its codes, the
 wording of some of its messages and the format of its debug log. Any of these can change
@@ -1458,7 +1516,12 @@ group's configuration may name one
 ([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
 
 Hosted, a new Orca version is a new image of the slice container, built with the version
-after the upstream check passes, and deployed like any other change.
+after the upstream check passes, and deployed like any other change. The image installs
+Orca from the one place its version is stated, and its build fails when Orca lacks a
+library the image does not have; it ends by slicing a small part with the real Orca, so an
+Orca that does not run on the host's kind of processor never reaches a user. The upstream
+check itself is run when the version moves, not at every build, since it takes minutes and
+a gigabyte or two.
 
 **Where it stands.** The version stays at 2.4.2. Orca 2.5.1 packs the Bambu Lab profiles
 into a single file of a format the catalog's generator cannot read yet, so the catalog
@@ -1522,10 +1585,23 @@ source gives, and it slices with the table's values and with a setting of every 
 changed, and finds each in the settings Orca says it used. It also pins the wording of the
 one sentence of Orca's that a user is shown, with supports off and on.
 
-**What only the host can prove.** How Orca behaves on Railway's machines; the memory and
-time of plates between 2,600 MB and the hosted ceiling; whether the container is really
-allowed 8 GB; how long a stopping container is given; that Orca under its own Unix user
-cannot write outside its scratch folder, which is tested in the container's image.
+**The container's image is checked by running it.** Four checks run the image as the
+host would, outside the fast suite since they need the container tool: it answers on its
+port; its processes run as the intended users with only the intended abilities, and a
+stand-in Orca that tries to write outside its scratch folder, read another slice job's
+file or signal the slice service is refused; the real Orca slices a small part as its own
+user; and a request to stop it, as the host sends at a deploy, ends it cleanly. They show
+what a single user with no privileges, which the fast suite runs as, cannot.
+
+**The previous release is kept.** The fast suite keeps the previous release's example
+requests and answers and checks that the new slice service still answers them as the
+previous front server expects, so that either container can be deployed before the other.
+
+**What only the host can prove.** The memory and time of plates between 2,600 MB and the
+hosted ceiling, and a stop at a deploy while a slice runs. What the host has already shown,
+on Sat 2026-12-05: Orca slices there, eleven plates measured; Railway's runtime grants the
+slice container the abilities its start command asks for; and a stopping container is given
+the draining time set for it.
 
 From phase 2, each row of the table "The slice container restarts" in
 [the architecture](../docs/architecture.md#what-a-restart-does) is tested in two ways. The
@@ -1565,11 +1641,12 @@ change reads something from outside.
 - the table of settings, taken from Orca's source, with every setting classified, and
   supplied to the front server with the profile catalog's names;
 - slicing with Orca, with Orca's own stages and percentages as progress;
-- one slice at a time and four waiting, with "busy" beyond that;
+- one slice at a time and four waiting, with "busy" beyond that, both settings of the slice
+  service;
 - stopping a slice job at any stage, leaving no Orca and no files, with a request that
   cancels a slice job;
-- the memory watchdog at a ceiling of 2,000 MB, the one limit that is already a setting of the slice service;
-- the time limit of 240 seconds, fixed in the code;
+- the memory watchdog at a ceiling of 2,000 MB, a setting of the slice service;
+- the time limit of 240 seconds, a setting of the slice service;
 - Orca's reasons read from its result file, its debug log and its output;
 - one log line for every change of a slice job's state;
 - the upgrade command and the upstream check;
@@ -1611,17 +1688,36 @@ With that, everything phase 2 asks of the slice service is built.
 **Built and left as it is, unused:** the request that cancels a slice job. The
 front server never sends it.
 
-**Phase 3, hosted on Railway, adds:**
+**Phase 3, hosted on Railway, built and tested in the fast suite and, for the container,
+by checks run inside the running container** (run once on Railway on Sat 2026-12-05, where
+every check passed: it answers over both address families on the private network, has no
+public address, runs as the intended users with only the intended privileges, keeps Orca
+to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 
 - the time limit, the number of slices at once and the number waiting as settings of the
   slice service;
 - the memory ceiling set for the slice container, starting from 6,000 MB;
-- the measurements on the slice container that set the ceiling, the time limit and the
-  estimates;
+- the command that measures plates of rising weight inside the slice container;
 - the comment line on a quiet progress stream;
-- Orca as a Unix user of its own;
+- Orca as a Unix user of its own, the slice service as another, and the slice container's
+  image with its start command, listening only on Railway's private network over IPv6 and
+  IPv4;
 - a new Orca version as a new image;
-- the three new kinds of log line.
+- the previous release's requests and answers kept, so either container can be deployed
+  first;
+- the log's figures for sizing and its three new kinds of line;
+- of the hosting design, built in the fast suite and run on Railway (its container
+  deployed in the Railway project's production environment and its checks passed there,
+  Sat 2026-12-05 18:55 PT): the answer to Railway's health check, at once and with nothing
+  else done; the
+  slice service's version, written when its image is built, on that answer and on its lines
+  at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
+  draining time of 30, at which a stop at a deploy ends the running slice and with which it
+  does not wait for its log to be fetched.
+
+**Phase 3 still needs:** the ceiling, the time limit and the estimates set from the
+measurements made on the slice container, and a plate heavier than any measured so far
+([Unmeasured](#unmeasured)).
 
 **Phases 4 and 5 add nothing here.** Parts from Onshape arrive as any part does, and
 printing does not pass through the slice service.
@@ -1637,28 +1733,34 @@ matters and what depends on it. How each measurement is made is in
 These are things only the hosted machines, or the service in use, can show.
 
 **Orca on the hosted machines, up to the hosted ceiling.** *To be learned:* the memory
-and the time Orca takes on the slice container for plates of rising weight, up to the
-starting ceiling of 6,000 MB, and what Orca makes of the processors it is given there.
-Every measurement so far is from aarch64 Linux, almost all from one machine with 4
-processors, and from plates under 2,600 MB; Railway's machines are believed to be x86_64,
-and how many processors the slice container gets is not known. *Why it matters:* every
-limit in this guide was set from machines the service will not run on. Until it is
-measured the time limit is 240 seconds, and a plate near the ceiling may not finish in
-it; its user would be told the slicer took too long on a plate that would have finished.
+and the time Orca takes on the slice container for plates between about 2,600 MB and the
+starting ceiling of 6,000 MB. *What is known:* on Sat 2026-12-05 eleven plates of rising
+weight were sliced in the slice container on Railway, an x86_64 machine on which the
+container sees 8 processors and up to 8 GB of memory. Every one finished. The plates
+measured before on aarch64 took the same memory there, within 7 percent, and 1.2 to 1.8
+times as long; Orca kept about 2.4 to 3.7 processors busy. The heaviest plate, the largest
+single body the plate takes with supports, peaked at 2,562 MB and took 30 seconds, so no
+plate near the ceiling has been measured anywhere. *Why it matters:* the time limit is
+240 seconds, eight times the slowest plate measured on the host, and a plate near the
+ceiling has not been seen to finish in it.
 *What depends on it:* the hosted memory ceiling, which starts at 6,000 MB and is
 confirmed or changed by these measurements; the time limit (a few times the slowest
 plate that finishes); the two estimates; and, with the next item and the log in use,
 whether one Orca at 6,000 MB or two at about 3,000 MB each serves users better. By a
 calculation, not a measurement, two would take 2 × 3,000 MB, plus 2 × 502 MB for the rise
-of each between two readings, plus 400 MB for the slice service, which is 7,404 MB of
-the 8 GB.
+of each between two readings, plus 400 MB for the slice service, which is 7,404 MB, against 6,902 MB for one at
+6,000 MB. *How it is measured:* one command run inside the slice container slices plates
+of rising weight and prints for each Orca's peak memory, its elapsed time and its
+processor time; its plates were meant to pass the starting ceiling but reach about
+2,600 MB on the host, so heavier plates must be added to it.
 
 **What the slice service needs beside Orca.** *To be learned:* the slice service's own
 memory with the part store and the checks of parts on arrival, both of which phase 2
-adds; the 400 MB a host is sized for was measured without them. *Why it matters:* the
-2 GB left above the starting ceiling has to cover it, together with the 502 MB Orca can
-rise between two readings and the operating system. *What depends on it:* the hosted
-memory ceiling, which comes down if the true figure is much larger.
+adds; the 400 MB a host is sized for was measured without them. The log's line once a
+minute now records it in use. *Why it matters:* the slice container's memory limit in
+Railway has to cover it above the ceiling, together with the 502 MB Orca can rise between
+two readings and the operating system. *What depends on it:* the hosted memory ceiling, or
+the container's limit, if the true figure is much larger.
 
 **Disk.** *To be learned:* what the part store takes on the slice container's disk, and
 what finished slice jobs hold. The known figures are 187.5 MB of parts for one full
@@ -1669,23 +1771,25 @@ limit. On one machine in phase 2 the starting figure is 1,024 MB, about five ful
 of the largest parts; the figure for the slice container is set from this measurement
 before phase 3.
 
-**How long Railway allows a stopping container, and whether it starts the new one
-first.** *To be learned:* both. *Why it matters:* finishing the running slice at a deploy
-only helps if Railway allows the time; if it allows less than a slice needs, a deploy
-during a slice costs that user the slice's time over again, as a crash does. And if
-Railway starts the new container before the old one has stopped, two slice service
-processes share one address for a time, which this design does not allow for. *What
-depends on it:* whether the stop described under
+**A stop at Railway during a slice.** *To be learned:* that a deploy during a slice goes as
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
-stands as designed. The item covers both containers and is the front server's
-([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)).
+says: the old slice service ends the running slice at its 20-second bound, says so in
+Railway's log view and exits before the draining time of 30 seconds, and the page's slice
+runs again in the new one. *What is known:* Railway's order at a deploy was seen in ten
+deploys (the new container first, the name moved when it answers its health check, the old
+one told to stop within three seconds after); at one deploy of the idle slice container on
+Sat 2026-12-05 the old one stopped at once, having nothing to finish. A stop during a slice
+has not been seen on Railway, and the stop's bound is built and tested on one machine only.
+*Why it matters:* a stop that outlasts the draining time is killed by Railway without
+saying what it lost.
 
-**How long a new slice service takes to start.** *To be learned:* the time from the old
-slice service's exit to the new one accepting a plate. *Why it matters:* a user who
-submits during a stop waits for the running slice to end and then for this, and the page
-submits again by itself for 300 seconds only. *What depends on it:* how high the time
-limit may be set after phase 3's measurements. If the time limit and the start together
-pass 300 seconds, either the time limit stays lower or the wizard's 300 seconds rises.
+**How long a new slice service takes to start.** *To be learned:* the time from a deploy's
+start to the new slice service accepting a plate. *Why it matters:* on one machine a user
+who submits during a stop waits for the running slice to end and then for this, and the
+page submits again by itself for 300 seconds only. At Railway the new one starts before the
+old one stops, so a deploy makes no user wait for it; a restart after a crash does. *What
+depends on it:* how high the time limit may be set on one machine. *What is known:* on
+Railway a deployed slice container answered about six seconds after its image was ready.
 
 **Railway's limit on the body of a request.** *To be learned:* whether a part of 7.5 MB
 passes it. *What depends on it:* the limit on one part. The item is the front server's,
@@ -1701,8 +1805,11 @@ between one Orca and two
 ([Run one slice at a time, and let a few wait](#run-one-slice-at-a-time-and-let-a-few-wait)).
 
 **Orca's processor time,** as distinct from elapsed time. *Why it matters:* only if a
-second Orca at once is considered, since two would share the processors. *What depends
-on it:* the same choice between one Orca and two.
+second Orca at once is considered, since two would share the processors. *How it is
+measured:* the line that ends each slice job records it, and so does the measuring command
+above; on the lightest reference plate, on an aarch64 machine, Orca used 11.9 seconds of
+processor time in 3.1 seconds. *What depends on it:* the same choice between one Orca and
+two.
 
 ### Undecided
 

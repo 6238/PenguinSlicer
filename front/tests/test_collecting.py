@@ -322,3 +322,33 @@ def test_a_stop_before_the_start_collects_nothing(app, standin):
 
 def test_a_collector_never_started_stops_at_once(clock, log):
     Collector(clock=clock, slice_client=None, bucket=None, follower=None, log=log).stop()
+
+
+def test_a_start_while_a_collection_runs_starts_none_and_one_after_it_ends_starts_again(
+        clock, log):
+    """A front server that takes the work up again collects again, but never twice at once."""
+    import threading
+
+    collector = Collector(clock=clock, slice_client=None, bucket=None, follower=None, log=log)
+    release, runs = threading.Event(), []
+    collector.run = lambda: (runs.append(len(runs)), release.wait(BACKSTOP_S))
+    collector.start()
+    collector.start()
+    release.set()
+    assert collector.stop(BACKSTOP_S) and runs == [0]
+    collector.start()
+    assert collector.stop(BACKSTOP_S) and runs == [0, 1]
+
+
+def test_a_collection_still_running_at_the_bound_is_left(clock, log):
+    import threading
+
+    collector = Collector(clock=clock, slice_client=None, bucket=None, follower=None, log=log)
+    entered, release = threading.Event(), threading.Event()
+    collector.run = lambda: (entered.set(), release.wait(BACKSTOP_S))
+    collector.start()
+    assert entered.wait(BACKSTOP_S)
+    assert collector.stop(0) is False
+    release.set()
+    collector._thread.join(BACKSTOP_S)
+    assert collector.stop() is True

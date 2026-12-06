@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from front_helpers import KEY, RELAY_KEY, Lines, front, sign_in
+from front_helpers import KEY, Lines, front, sign_in
 from onshape_standin import OnshapeStandIn
 from penguin_front.cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_FORMAT, COOKIE_LIFETIME_S,
                                   COOKIE_NAME, COOKIE_SIZE_LINE_BYTES, CookieKey, Identity)
@@ -19,6 +19,7 @@ from penguin_front.identity import DEV_IDENTITY, signed_in
 too_large = pytest.mark.filterwarnings("ignore:The 'penguinslicer' cookie is too large")
 
 DAY = 86_400
+HOSTED_COOKIE = "__Host-" + COOKIE_NAME
 DEV_COOKIE = {"user": ("dev-user", "Development User"),
               "groups": (("dev-group", "Development Group"),)}
 
@@ -54,10 +55,10 @@ def client(app):
     return app.test_client()
 
 
-def cookie_header(answer):
-    """The answer's Set-Cookie for the cookie, or None."""
+def cookie_header(answer, name=COOKIE_NAME):
+    """The answer's Set-Cookie for the cookie (named `name`), or None."""
     found = [value for value in answer.headers.getlist("Set-Cookie")
-             if value.startswith(COOKIE_NAME + "=")]
+             if value.startswith(name + "=")]
     assert len(found) <= 1
     return found[0] if found else None
 
@@ -120,20 +121,10 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
     assert client.get("/api/test-who").status_code == 200
 
 
-def test_with_the_development_identity_off_signin_is_not_offered(tmp_path, clock, log):
-    app = front(tmp_path, clock, log, PENGUIN_DEV_IDENTITY=None,
-                PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
-    answer = app.test_client().get("/signin")
-    assert answer.status_code == 404
-    report = answer.get_json()
-    assert report["code"] == "front.no_such_request" and "phase 3" in report["detail"]
-    assert cookie_header(answer) is None
-
-
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
 NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
-              "/connector.py", "/connector/<wheel>"}
+              "/connector.py", "/connector/<wheel>", "/health", "/health/joints"}
 
 
 @pytest.mark.parametrize("relay", [False, True])
@@ -145,7 +136,9 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
     client = app.test_client()
     found = offered(app)
     # The printer connector's file and its code are offered only with a relay.
-    assert {path for _method, path in found} & NO_SIGN_IN == {"/", "/signin"} | (
+    assert {path for _method, path in found} & NO_SIGN_IN == {
+        "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
+        "/health/joints"} | (
         {"/connector.py", "/connector/<wheel>"} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:
@@ -169,12 +162,24 @@ def test_the_cookie_on_one_machine_is_httponly_lax_and_not_secure(client):
     assert attributes["max-age"] == f"Max-Age={COOKIE_LIFETIME_S}"
 
 
-def test_the_cookie_hosted_is_httponly_secure_samesite_none(tmp_path, clock):
-    app = front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
-    header = cookie_header(sign_in(app.test_client()))
+def test_the_cookie_hosted_is_host_only_httponly_secure_samesite_none(tmp_path, clock):
+    # Named with __Host-, which a browser accepts only with Secure, Path=/ and no Domain, and
+    # then only from the address itself: no other site of the zone can set it.
+    app = planted(front(tmp_path, clock,
+                        PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com"))
+    client = app.test_client()
+    answer = sign_in(client)
+    assert cookie_header(answer) is None
+    header = cookie_header(answer, HOSTED_COOKIE)
     parts = [part.strip() for part in header.split(";")[1:]]
     assert "HttpOnly" in parts and "Secure" in parts and "SameSite=None" in parts
-    assert "Path=/" in parts
+    assert "Path=/" in parts and not any(p.lower().startswith("domain=") for p in parts)
+    # Read under that name, and moved on under it a day later, never under the bare name.
+    assert client.get("/api/test-who").status_code == 200
+    clock.advance(COOKIE_EXTEND_AFTER_S + 1)
+    later = client.get("/api/test-who")
+    assert later.status_code == 200 and cookie_header(later, HOSTED_COOKIE) is not None
+    assert cookie_header(later) is None
 
 
 def test_no_cookie_is_no_sign_in(client):
@@ -268,10 +273,71 @@ def test_a_restart_with_the_same_key_reads_every_cookie_set_before_it(tmp_path, 
 
 def test_a_restart_with_another_key_reads_no_cookie_set_before_it(tmp_path, clock):
     value = cookie_value(sign_in(front(tmp_path, clock).test_client()))
-    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY="a-key-after-the-restart"))
+    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY="0d1e" * 16))
     client = after.test_client()
     client.set_cookie(COOKIE_NAME, value)
     assert client.get("/api/test-who").status_code == 401
+
+
+# Two cookie keys (phase 3).
+
+NEW_KEY = "c41d" * 16
+OLD_KEY = "0b9e" * 16
+
+
+def test_a_cookie_made_with_the_previous_key_is_accepted_and_renewed(tmp_path, clock):
+    # A planned replacement: the key the cookie was made with becomes the previous one.
+    value = cookie_value(sign_in(front(tmp_path, clock).test_client()))
+    log = Lines()
+    after = planted(front(tmp_path, clock, log, PENGUIN_COOKIE_KEY=NEW_KEY,
+                          PENGUIN_COOKIE_KEY_PREVIOUS=KEY))
+    client = after.test_client()
+    client.set_cookie(COOKIE_NAME, value)
+    answer = client.get("/api/test-who")
+    assert answer.status_code == 200 and answer.get_json()["user"] == "dev-user"
+    renewed = cookie_value(answer)
+    assert CookieKey(NEW_KEY).open(renewed, clock.now()).user_id == "dev-user"
+    assert CookieKey(KEY).open(renewed, clock.now()) is None
+    [line] = log.events("cookie_previous_key")
+    assert line["user_key"] == "dev-user" and line["path"] == "/api/test-who"
+    # Renewed, the cookie is read with the current key alone, and its use is not logged again.
+    client.set_cookie(COOKIE_NAME, renewed)
+    again = client.get("/api/test-who")
+    assert again.status_code == 200 and cookie_header(again) is None
+    assert len(log.events("cookie_previous_key")) == 1
+
+
+def test_once_the_previous_key_is_removed_its_cookie_is_no_sign_in(tmp_path, clock):
+    value = cookie_value(sign_in(front(tmp_path, clock).test_client()))
+    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY=NEW_KEY)).test_client()
+    after.set_cookie(COOKIE_NAME, value)
+    assert after.get("/api/test-who").get_json()["code"] == "front.not_signed_in"
+
+
+def test_a_cookie_made_with_the_current_key_is_read_beside_a_previous_one(tmp_path, clock):
+    log = Lines()
+    app = planted(front(tmp_path, clock, log, PENGUIN_COOKIE_KEY_PREVIOUS=OLD_KEY))
+    client = app.test_client()
+    sign_in(client)
+    assert client.get("/api/test-who").status_code == 200
+    assert log.events("cookie_previous_key") == []
+
+
+def test_a_cookie_of_the_previous_key_past_its_thirty_days_is_no_sign_in(tmp_path, clock):
+    value = cookie_value(sign_in(front(tmp_path, clock).test_client()))
+    clock.advance(COOKIE_LIFETIME_S)
+    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY=NEW_KEY,
+                          PENGUIN_COOKIE_KEY_PREVIOUS=KEY)).test_client()
+    after.set_cookie(COOKIE_NAME, value)
+    assert after.get("/api/test-who").status_code == 401
+
+
+def test_a_previous_key_without_a_current_one_stops_the_start():
+    from penguin_front.settings import Settings, SettingError
+
+    with pytest.raises(SettingError, match="^PENGUIN_COOKIE_KEY_PREVIOUS: "):
+        Settings.from_environ({"PENGUIN_DEV_IDENTITY": "1",
+                               "PENGUIN_COOKIE_KEY_PREVIOUS": OLD_KEY})
 
 
 def test_without_a_cookie_key_a_key_is_made_in_memory_and_a_restart_signs_in_again(

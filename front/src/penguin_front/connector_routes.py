@@ -21,9 +21,9 @@ decoded too.
 The front server sets `REMOTE_ADDR` to the client's address as it reckons it and
 `wsgi.url_scheme` to the scheme the client used. On one machine those are the socket's
 address and plain HTTP, as the web server gives them; a header the client sends claiming
-another (`X-Forwarded-For`) is passed on as a header and never believed. Hosted, the address
-Cloudflare reports and whether the request reached the public address over HTTPS are phase
-3's, and are reckoned in `client_of` alone.
+another (`X-Forwarded-For`) is passed on as a header and never believed. Hosted, behind
+Railway's edge, the address is the edge's `X-Real-IP` (never `CF-Connecting-IP`) and the
+scheme `https`, reckoned in `client_of` alone.
 
 An exception escaping `connector_app` before it began its answer is answered `500`
 `front.unexpected`, with its trace in the log under an incident id, as any fault of the front
@@ -31,6 +31,7 @@ server's; the relay answers its own faults itself, so this is a backstop. One af
 its answer is raised to the web server, which ends the connection.
 """
 
+import ipaddress
 import json
 import re
 import secrets
@@ -69,11 +70,30 @@ def logged_path(environ):
     return path[:200]
 
 
-def client_of(environ):
-    """(the client's address, the scheme it used), as the front server reckons them: on one
-    machine, the socket's address and the web server's scheme."""
-    scheme = "https" if environ.get("wsgi.url_scheme") == "https" else "http"
-    return environ.get("REMOTE_ADDR"), scheme
+def client_of(environ, settings):
+    """(the client's address, the scheme it used), as the front server reckons them.
+
+    The address: behind Railway's edge (`PENGUIN_BEHIND_RAILWAY_EDGE`), the address Railway's
+    edge writes in `X-Real-IP`, when that is an IP address; otherwise, and on one machine, the
+    connection's own (behind the edge, a Railway address). Seen on Sat 2026-12-05
+    (docs/orchestration/phase-3/trials/railway.md, C and D): Railway's edge sets `X-Real-IP`
+    itself, on the path through Cloudflare (to the true client's address, not Cloudflare's)
+    and on the path straight to the edge, and drops a client's own. `CF-Connecting-IP` is never
+    read: Railway serves the public name straight from its edge too, without Cloudflare, and a
+    forged `CF-Connecting-IP` reached the container unchanged on that path.
+
+    The scheme: `https` when the front server is hosted (`PENGUIN_BASE_URL` https), whose
+    clients reach it only over HTTPS (Railway's edge ends the TLS), or when the web server
+    says so; otherwise `http`."""
+    address = environ.get("REMOTE_ADDR")
+    if settings.behind_railway_edge:
+        try:
+            address = str(ipaddress.ip_address(environ.get("HTTP_X_REAL_IP", "").strip()))
+        except ValueError:
+            pass
+    hosted = settings.base_url.startswith("https://")
+    scheme = "https" if hosted or environ.get("wsgi.url_scheme") == "https" else "http"
+    return address, scheme
 
 
 def routing(front_app, ctx):
@@ -83,13 +103,14 @@ def routing(front_app, ctx):
         relay = ctx["relay"]
         if relay is None or not is_connector_request(environ):
             return front_app(environ, start_response)
-        return _to_relay(relay, environ, start_response, ctx["version"], ctx["log"])
+        return _to_relay(relay, environ, start_response, ctx["version"], ctx["log"],
+                         ctx["settings"])
 
     return application
 
 
-def _to_relay(relay, environ, start_response, version, log):
-    address, scheme = client_of(environ)
+def _to_relay(relay, environ, start_response, version, log, settings):
+    address, scheme = client_of(environ, settings)
     environ = dict(environ, REMOTE_ADDR=address)
     environ["wsgi.url_scheme"] = scheme
     began = []

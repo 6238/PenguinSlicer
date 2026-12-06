@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, install_fake_orca,
-                     part_entry, sha256, submit, upload)
+                     kill_fake, part_entry, sha256, submit, upload)
 from penguin_slice import limits
 from penguin_slice.errors import error_report
 from penguin_slice.jobs import FINAL, JobPool, RepeatedSubmission
@@ -328,6 +328,11 @@ class TestSubmit:
         assert list(json.loads(summary.data)) == list(SUMMARY_FIELDS)              # the contract's order
         assert [e["state"] for e in logs] == ["queued", "running", "done"]
         assert logs[-1]["parts"]["box"]["triangles"] == 12 and logs[-1]["parts"]["box"]["sha256"] == sha256(BOX)
+        # Phase 3, item 9: the final line's figures for sizing.
+        done = logs[-1]
+        assert (done["parts"]["box"]["bytes"], done["part_count"], done["instance_count"]) == (len(BOX), 1, 1)
+        assert done["sliced_bytes"] == len(fetched.data) and done["orca_cpu_s"] >= 0 and done["waited_s"] >= 0
+        assert (done["memory_ceiling_mb"], done["time_limit_s"]) == (2000, 240)
         assert (logs[-1]["user_key"], logs[-1]["plate_id"], logs[-1]["submission_id"]) == \
             (USER_KEY, PLATE_ID, SUBMISSION_ID)
 
@@ -465,10 +470,60 @@ class TestSubmit:
     def test_a_bad_setting_stops_the_app_at_start(self, work):
         from penguin_slice.limits import SettingError
         for environ, name in (({"PENGUIN_SLICE_MAX_PEAK_MB": "²"}, "PENGUIN_SLICE_MAX_PEAK_MB"),
-                              ({"PENGUIN_SLICE_PART_STORE_MAX_MB": "1"}, "PENGUIN_SLICE_PART_STORE_MAX_MB")):
+                              ({"PENGUIN_SLICE_PART_STORE_MAX_MB": "1"}, "PENGUIN_SLICE_PART_STORE_MAX_MB"),
+                              ({"PENGUIN_SLICE_TIME_LIMIT_S": "0"}, "PENGUIN_SLICE_TIME_LIMIT_S"),
+                              ({"PENGUIN_SLICE_MAX_RUNNING": "0"}, "PENGUIN_SLICE_MAX_RUNNING"),
+                              ({"PENGUIN_SLICE_MAX_WAITING": "-1"}, "PENGUIN_SLICE_MAX_WAITING")):
             with pytest.raises(SettingError, match=name):
                 create_app(work, start_sweeper=False, environ=environ)
             assert not work.exists()
+
+    def test_the_time_limit_set_fires_slice_timeout(self, tmp_path, monkeypatch, work, timers):
+        # Phase 3, item 1: the time limit is the setting, given to Orca's timer (slicer.TIMER,
+        # replaced), which the test fires.
+        install_fake_orca(tmp_path, monkeypatch, "hang")
+        app = create_app(work, start_sweeper=False, log=lambda entry: None,
+                         environ={"PENGUIN_SLICE_TIME_LIMIT_S": "7"})
+        client, pool = app.test_client(), app.extensions["penguin_slice_pool"]
+        assert upload(client, BOX).status_code == 201
+        job_id = submit(client, plate_configuration()).get_json()["job"]
+        try:
+            # Orca's own progress message: the timer is made before the first one is read.
+            wait_for_report(pool, job_id, lambda r: r.get("stage") not in (None, "queued", "building_plate",
+                                                                            "slicing"))
+            (timer,) = [t for t in timers.made if t.interval == 7]
+            timer.fire()
+            report = wait_for_report(pool, job_id, lambda r: r["state"] in FINAL)
+        finally:
+            pool.shutdown()
+        assert (report["state"], report["error"]["code"]) == ("failed", "slice.timeout")
+
+    def test_with_two_running_two_orcas_run_at_once(self, tmp_path, monkeypatch, work):
+        # Phase 3, item 1: PENGUIN_SLICE_MAX_RUNNING 2 runs two stand-in Orcas at the same
+        # time; with no place to wait, a third plate is told busy.
+        install_fake_orca(tmp_path, monkeypatch, "gate")
+        app = create_app(work, start_sweeper=False, log=lambda entry: None,
+                         environ={"PENGUIN_SLICE_MAX_RUNNING": "2", "PENGUIN_SLICE_MAX_WAITING": "0"})
+        client, pool = app.test_client(), app.extensions["penguin_slice_pool"]
+        assert upload(client, BOX).status_code == 201
+        jobs_ = [submit(client, plate_configuration(plate_id=f"plate-{n}")).get_json()["job"] for n in (1, 2)]
+        try:
+            for job_id in jobs_:
+                wait_for_report(pool, job_id, lambda r: r.get("stage") not in (None, "queued", "building_plate",
+                                                                                "slicing"))
+            gates = sorted(work.rglob("fake-orca.gate"))
+            assert len(gates) == 2                         # both Orcas are running now
+            third = submit(client, plate_configuration(plate_id="plate-3"))
+            assert (third.status_code, third.get_json()["code"]) == (503, "slice.busy")
+            for gate in gates:
+                with open(gate, "wb") as fh:
+                    fh.write(b"g")
+            states = [wait_for_report(pool, job_id, lambda r: r["state"] in FINAL)["state"] for job_id in jobs_]
+        finally:
+            for pid_file in work.rglob("fake-orca.pid"):
+                kill_fake(pid_file.parent)
+            pool.shutdown()
+        assert states == ["done", "done"]
 
     def test_progress_and_events(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "ok")
@@ -481,6 +536,26 @@ class TestSubmit:
         events = [json.loads(line[6:]) for line in stream.get_data(as_text=True).splitlines()
                   if line.startswith("data: ")]
         assert [e["state"] for e in events] == ["done"]          # a late follower: the latest at once
+
+    def test_a_quiet_stream_sends_a_comment_line_and_no_repeated_report(self, tmp_path, monkeypatch, work):
+        # Phase 3, item 4: the wait injected (jobs.WAIT_S, 0 s here), a stream with nothing new
+        # sends ": keep-alive" and never the same report twice; the next report follows it.
+        from penguin_slice import jobs
+        monkeypatch.setattr(jobs, "WAIT_S", 0)
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        client, pool, _logs = app_with(work, executor=HeldExecutor())
+        job_id = submit(client, plate_configuration()).get_json()["job"]
+        stream = client.get(f"/slices/{job_id}/events", headers=HEADERS, buffered=False)
+        chunks = iter(stream.response)
+        texts = [next(chunks).decode() for _ in range(3)]
+        assert texts[0].startswith("id: 1\nevent: progress\ndata: ")
+        assert texts[1:] == [": keep-alive\n\n", ": keep-alive\n\n"]
+        pool._executor.run_next()
+        rest = [chunk.decode() for chunk in chunks]
+        stream.close()
+        reports = [json.loads(text.split("data: ", 1)[1]) for text in rest if text.startswith("id: ")]
+        assert reports and reports[-1]["state"] == "done"
+        assert len({r["sequence"] for r in reports}) == len(reports) and min(r["sequence"] for r in reports) > 1
 
     def test_the_stream_follows_a_running_job_to_its_end(self, tmp_path, monkeypatch, work):
         install_fake_orca(tmp_path, monkeypatch, "hang")
@@ -1526,3 +1601,38 @@ class TestSettingsTable:
         assert submit(client, plate_configuration(overrides={name: value})).status_code == 202
         refused = submit(client, plate_configuration(overrides={"post_process": "true"}))
         assert refused.status_code == 422 and refused.get_json()["code"] == "slice.bad_overrides"
+
+
+class TestHealth:
+    """Phase 3: GET /health, Railway's health check of the slice service at Railway
+    (contracts/slice-http-interface.md, "GET /health"): 200 at once with the version, for any
+    caller, writing no line and taking no lock a slice or a stop holds."""
+
+    def test_the_version_as_the_example_gives_it(self, work):
+        example = json.loads((EXAMPLES / "slice-http" / "health.json").read_text())
+        client, _pool, logs = app_with(work, upload_box=False, environ={"PENGUIN_VERSION": example["version"]})
+        answer = client.get("/health")
+        assert answer.status_code == 200 and answer.get_json() == example
+        assert answer.mimetype == "application/json" and answer.headers["Cache-Control"] == "no-store"
+        assert logs == []                                             # no line, the header or not
+        assert client.get("/health", headers=HEADERS).get_json() == example and logs == []
+
+    @pytest.mark.parametrize("environ", [{}, {"PENGUIN_VERSION": ""}])
+    def test_no_version_on_one_machine_is_null(self, work, environ):
+        client, _pool, logs = app_with(work, upload_box=False, environ=environ)
+        assert client.get("/health").get_json() == {"version": None} and logs == []
+
+    def test_it_answers_while_the_pool_and_the_log_are_locked_and_while_stopping(self, work):
+        client, pool, logs = app_with(work, upload_box=False, environ={"PENGUIN_VERSION": "v"})
+        pool.stop()
+        logs.clear()
+        buffer = client.application.extensions["penguin_slice_log_buffer"]
+        with pool._lock, buffer._lock:                                # a slice or a gathering holding them
+            answer = client.get("/health")
+        assert answer.status_code == 200 and answer.get_json() == {"version": "v"} and logs == []
+
+    def test_another_method_is_not_offered(self, work):
+        client, _pool, _logs = app_with(work, upload_box=False)
+        answer = client.post("/health")
+        assert answer.status_code == 405
+        assert_error_report(answer.get_json(), "slice.bad_request")

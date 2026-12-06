@@ -159,7 +159,7 @@ def test_the_slice_client_waits_slice_timeout_s_for_the_next_bytes():
 
     client = SliceClient("http://slice.invalid", transport=httpx.MockTransport(record))
     try:
-        client.get_raw("/settings-table")
+        client.get_raw("/settings-table", again=True)
     finally:
         client.close()
     assert SLICE_TIMEOUT_S == 30
@@ -172,7 +172,7 @@ def test_the_front_servers_own_requests_to_the_slice_service_carry_slice_timeout
     # wrapped so that each request's time limits, as httpx hands them to the network, are
     # seen on the way to the stand-in.
     seen = []
-    slice_client = app.extensions["penguin_front"]["slice"]._client
+    slice_client = app.extensions["penguin_front"]["slice"]._current.client
     network = slice_client._transport
 
     class Recording(httpx.BaseTransport):
