@@ -1,21 +1,23 @@
-"""PenguinSlicer's hosting commands: `setup`, `deploy` and `check`, each for one environment.
+"""PenguinSlicer's hosting commands: `setup`, `deploy` and `check`, for the one hosted
+environment (the Railway project's production).
 
-    python -m penguin_deploy setup staging [--allow-missing-secrets]
-    python -m penguin_deploy deploy staging --commit <commit> [--every-service] [--allow-unmerged]
-    python -m penguin_deploy check staging
+    python -m penguin_deploy setup [--allow-missing-secrets]
+    python -m penguin_deploy deploy --commit <commit> [--every-service] [--allow-unmerged]
+    python -m penguin_deploy check
 
 Everything comes from the settings file and the environment (RAILWAY_API_TOKEN,
 POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID and the owner's
 secrets the settings file names); nothing is asked, so a workflow can run them. Status: 0
 done; 1 failed (a deploy or the check failed, a secret is missing, Railway or Cloudflare
-refused); 2 refused (an argument, a name or a state the commands will not act on).
-Guide: docs/guides/hosting.md.
+refused or was asked too often); 2 refused (an argument, a name or a state the commands will
+not act on). Guide: docs/guides/hosting.md.
 """
 
 import argparse
 import os
 import sys
 import time
+from datetime import datetime, timezone
 
 from . import config, deploy as deploy_module, setup as setup_module
 from .cloudflare import Cloudflare, CloudflareError
@@ -29,20 +31,20 @@ def parse(argv):
     parser = argparse.ArgumentParser(prog="python -m penguin_deploy",
                                      description="PenguinSlicer's hosting commands")
     commands = parser.add_subparsers(dest="command", required=True)
-    setup = commands.add_parser("setup", help="bring an environment to the settings file")
-    setup.add_argument("environment")
+    setup = commands.add_parser("setup", help="bring the hosting to the settings file")
     setup.add_argument("--allow-missing-secrets", action="store_true",
                        help="do everything else when an owner's secret is absent, then fail")
     deploy = commands.add_parser("deploy", help="deploy a commit and run the deploy check")
-    deploy.add_argument("environment")
     deploy.add_argument("--commit", required=True)
     deploy.add_argument("--every-service", action="store_true",
                         help="deploy both services whatever changed")
     deploy.add_argument("--allow-unmerged", action="store_true",
-                        help="staging only: take a commit that is not on main")
-    check = commands.add_parser("check", help="run the deploy check alone")
-    check.add_argument("environment")
-    return parser.parse_args(argv)
+                        help="take a commit that is not on main")
+    commands.add_parser("check", help="run the deploy check alone")
+    try:
+        return parser.parse_args(argv)
+    except SystemExit as exc:
+        raise config.Refused("the command's arguments (see --help)") from exc
 
 
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
@@ -56,31 +58,30 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
 
     try:
         args = parse(argv)
-        config.guard_environment(args.environment)
         settings = settings or config.load()
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
-        check = check or (lambda environment, commits: deploy_module.run_check(
-            settings, environment, commits, environ))
+        check = check or (lambda commits, since=None: deploy_module.run_check(
+            settings, commits, environ, since))
         if args.command == "setup":
-            setup_module.setup(settings, args.environment, railway, cloudflare, environ,
-                               say=say, allow_missing_secrets=args.allow_missing_secrets)
-            say(f"{args.environment} is set up as the settings file says")
+            setup_module.setup(settings, railway, cloudflare, environ, say=say,
+                               allow_missing_secrets=args.allow_missing_secrets)
+            say("the hosting is set up as the settings file says")
         elif args.command == "deploy":
-            deploy_module.deploy(settings, args.environment, args.commit, railway, git, check,
-                                 say=say, clock=clock, sleep=sleep,
-                                 allow_unmerged=args.allow_unmerged,
-                                 every_service=args.every_service)
+            deploy_module.deploy(settings, args.commit, railway, git, check, say=say,
+                                 clock=clock, sleep=sleep, allow_unmerged=args.allow_unmerged,
+                                 every_service=args.every_service,
+                                 since=datetime.now(timezone.utc).isoformat(timespec="seconds"))
         else:
             railway.resolve(settings.project_id)
-            commits = {name: railway.variables(name, args.environment).get(
+            commits = {name: railway.variables(name, settings.environment.name).get(
                 config.RELEASE_VARIABLE) for name in config.SERVICES}
             if not all(commits.values()):
                 raise deploy_module.DeployFailed("no commit is recorded for a service: deploy "
                                                  "it first")
-            if check(args.environment, commits) != 0:
-                raise deploy_module.DeployFailed(f"the deploy check failed in {args.environment}")
-            say(f"the deploy check passed in {args.environment}")
+            if check(commits) != 0:
+                raise deploy_module.DeployFailed("the deploy check failed")
+            say("the deploy check passed")
         return 0
     except (config.Refused, setup_module.Unsafe) as exc:
         say(f"refused: {exc}")

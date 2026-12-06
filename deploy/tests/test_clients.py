@@ -64,7 +64,7 @@ def test_only_penguinslicers_services_ids_are_held():
         with pytest.raises(config.Refused):
             client.service_id(name)
         with pytest.raises(config.Refused):
-            client.variables(name, "staging")
+            client.variables(name, "production")
 
 
 def test_another_project_is_refused_before_any_request():
@@ -76,24 +76,55 @@ def test_another_project_is_refused_before_any_request():
 
 def test_a_variable_is_set_without_a_deploy():
     client, opener = railway({"data": {"variableUpsert": True}})
-    client.set_variable("penguinslicer-slice", "staging", "PORT", "8640")
+    client.set_variable("penguinslicer-slice", "production", "PORT", "8640")
     assert opener.body()["variables"]["input"] == {
-        "projectId": config.PROJECT_ID, "environmentId": "e-s", "serviceId": "s-slice",
+        "projectId": config.PROJECT_ID, "environmentId": "e-p", "serviceId": "s-slice",
         "name": "PORT", "value": "8640", "skipDeploys": True}
 
 
 def test_a_service_is_created_in_one_environment():
     client, opener = railway({"data": {"serviceCreate": {"id": "s-front", "name": "x"}}})
-    assert client.create_service("penguinslicer-front", "staging") == "s-front"
-    assert opener.body()["variables"]["input"]["environmentId"] == "e-s"
+    assert client.create_service("penguinslicer-front", "production") == "s-front"
+    assert opener.body()["variables"]["input"]["environmentId"] == "e-p"
     with pytest.raises(RailwayError, match="exists already"):
-        client.create_service("penguinslicer-front", "staging")
+        client.create_service("penguinslicer-front", "production")
 
 
 def test_a_service_that_does_not_exist_is_said_plainly():
     client, _ = railway()
     with pytest.raises(RailwayError, match="run the setup command first"):
-        client.variables("penguinslicer-front", "staging")
+        client.variables("penguinslicer-front", "production")
+
+
+def test_the_projects_other_environment_is_never_named():
+    # The Railway project has a staging environment of its own (other people's services);
+    # nothing of PenguinSlicer's is there.
+    client, opener = railway()
+    for call in (lambda: client.environment_id("staging"),
+                 lambda: client.variables("penguinslicer-slice", "staging"),
+                 lambda: client.create_service("penguinslicer-front", "staging")):
+        with pytest.raises(config.Refused, match="not PenguinSlicer's"):
+            call()
+    assert len(opener.requests) == 1                 # the listing only
+
+
+def test_the_requests_left_are_read_and_a_floor_kept():
+    class Headed(Opener):
+        def __call__(self, request, timeout):
+            answer = super().__call__(request, timeout)
+            answer.headers = {"x-ratelimit-remaining": self.left.pop(0)}
+            return answer
+
+    opener = Headed(PROJECT, {"data": {"variables": {}}})
+    opener.left = ["542", "99"]
+    client = Railway("t", opener=opener)
+    client.resolve(config.PROJECT_ID)
+    assert client.remaining == 542
+    client.variables("penguinslicer-slice", "production")
+    assert client.remaining == 99
+    with pytest.raises(RateLimited, match="only 99 of the token's requests are left"):
+        client.variables("penguinslicer-slice", "production")
+    assert len(opener.requests) == 2
 
 
 def test_an_environment_the_project_lacks_is_said():
@@ -110,7 +141,7 @@ def test_an_environment_the_project_lacks_is_said():
 def test_asking_too_often_is_rate_limited_with_a_plain_message(answer):
     client, _ = railway(answer)
     with pytest.raises(RateLimited, match="asking too often"):
-        client.latest_deployment("penguinslicer-slice", "staging")
+        client.latest_deployment("penguinslicer-slice", "production")
 
 
 def test_another_refusal_is_railways_error():
@@ -118,7 +149,7 @@ def test_another_refusal_is_railways_error():
                         urllib.error.URLError("no route"))
     for _ in range(3):
         with pytest.raises(RailwayError) as refused:
-            client.instance("penguinslicer-slice", "staging")
+            client.instance("penguinslicer-slice", "production")
         assert not isinstance(refused.value, RateLimited)
 
 
@@ -130,13 +161,13 @@ def test_the_readings_of_a_service():
         {"data": {"deployments": {"edges": []}}},
         {"data": {"serviceInstanceUpdate": True}},
         {"data": {"customDomainCreate": {"id": "c"}}})
-    assert client.instance("penguinslicer-slice", "staging") == {"healthcheckPath": "/health"}
-    assert client.variables("penguinslicer-slice", "staging") == {"PORT": "8640"}
-    assert client.latest_deployment("penguinslicer-slice", "staging")["id"] == "d"
-    assert client.latest_deployment("penguinslicer-slice", "staging") is None
-    client.update_instance("penguinslicer-slice", "staging", {"healthcheckPath": "/health"})
+    assert client.instance("penguinslicer-slice", "production") == {"healthcheckPath": "/health"}
+    assert client.variables("penguinslicer-slice", "production") == {"PORT": "8640"}
+    assert client.latest_deployment("penguinslicer-slice", "production")["id"] == "d"
+    assert client.latest_deployment("penguinslicer-slice", "production") is None
+    client.update_instance("penguinslicer-slice", "production", {"healthcheckPath": "/health"})
     assert opener.body()["variables"]["input"] == {"healthcheckPath": "/health"}
-    client.create_custom_domain("penguinslicer-slice", "staging", "x.popcornpenguins.com", 8080)
+    client.create_custom_domain("penguinslicer-slice", "production", "x.popcornpenguins.com", 8080)
     assert opener.body()["variables"]["input"]["targetPort"] == 8080
 
 
@@ -149,9 +180,9 @@ def test_the_upload_runs_railways_tool_on_the_commits_folder():
 
     client = Railway("t", opener=Opener(PROJECT), run=run)
     client.resolve(config.PROJECT_ID)
-    assert client.up("penguinslicer-slice", "staging", "/tmp/r", "release abc") == "built"
+    assert client.up("penguinslicer-slice", "production", "/tmp/r", "release abc") == "built"
     assert ran[0][1:] == ["up", "/tmp/r", "--path-as-root", "--ci", "--project",
-                          config.PROJECT_ID, "--environment", "staging", "--service",
+                          config.PROJECT_ID, "--environment", "production", "--service",
                           "penguinslicer-slice", "--message", "release abc"]
 
 
@@ -164,7 +195,7 @@ def test_an_upload_that_fails_says_why(output, error):
     client = Railway("t", opener=Opener(PROJECT), run=run)
     client.resolve(config.PROJECT_ID)
     with pytest.raises(error):
-        client.up("penguinslicer-slice", "staging", "/tmp/r", "m")
+        client.up("penguinslicer-slice", "production", "/tmp/r", "m")
 
 
 # Cloudflare.

@@ -12,7 +12,7 @@ from penguin_deploy import config
 from penguin_deploy.railway import RailwayError
 
 PROJECT = config.PROJECT_ID
-ENVIRONMENTS = {"staging": "env-staging", "production": "env-production"}
+ENVIRONMENTS = {"production": "env-production"}
 #: Other people's services in the Railway project (SEEN: the project's listing, Sat
 #: 2026-12-05). Their names are listed by Railway; nothing else of them may be read.
 OTHERS = {"website": "svc-website", "staging-website": "svc-staging-website",

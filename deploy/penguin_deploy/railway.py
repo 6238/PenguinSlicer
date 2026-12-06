@@ -28,6 +28,8 @@ POLL_S = 10
 #: The longest a deploy is waited for: Railway's health check timeout and the build.
 DEPLOY_WAIT_S = 1200
 RAILWAY_CLI = os.environ.get("PENGUIN_RAILWAY_CLI", "railway")
+#: The command stops, rather than ask, when fewer requests than this are left in the hour.
+FLOOR = 100
 #: Railway's states of a deployment that are final.
 FINAL = {"SUCCESS", "FAILED", "CRASHED", "REMOVED", "SKIPPED"}
 
@@ -50,14 +52,26 @@ class Railway:
         self._run = run
         self._ids = {}             # service name -> id, PenguinSlicer's only
         self._environments = {}    # environment name -> id
+        #: The requests left this hour, as Railway's last answer said (`x-ratelimit-remaining`,
+        #: SEEN Sat 2026-12-05); None until an answer says.
+        self.remaining = None
+
+    def _note_limit(self, headers):
+        value = headers.get("x-ratelimit-remaining") if hasattr(headers, "get") else None
+        if value is not None and str(value).strip().isdigit():
+            self.remaining = int(str(value).strip())
 
     # The interface.
 
     def _ask(self, query, variables=None):
+        if self.remaining is not None and self.remaining < FLOOR:
+            raise RateLimited(f"only {self.remaining} of the token's requests are left this "
+                              f"hour, under the floor of {FLOOR} kept for everyone sharing it")
         kwargs = {} if self._opener is None else {"opener": self._opener}
         try:
             answer = web.send("POST", API, headers={"Authorization": f"Bearer {self._token}"},
-                              body={"query": query, "variables": variables or {}}, **kwargs)
+                              body={"query": query, "variables": variables or {}},
+                              on_headers=self._note_limit, **kwargs)
         except web.WebError as exc:
             if exc.status == 429 or _LIMITED.search(exc.text):
                 raise RateLimited(_limited_text(exc.text)) from None

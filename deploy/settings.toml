@@ -1,11 +1,10 @@
-# Every setting of PenguinSlicer's hosting that is not a secret, for both environments: the
-# one place each is written (docs/specs/2026-12-05-phase-3-hosting-design.md, "Secrets and
-# settings"). `python -m penguin_deploy setup <environment>` brings Railway and Cloudflare to
-# it; a setting changed by hand at Railway is put back by the next run. Change a setting here,
-# by pull request, then run the setup command for staging, then for production.
+# Every setting of PenguinSlicer's hosting that is not a secret: the one place each is
+# written (docs/specs/2026-12-05-phase-3-hosting-design.md, "Secrets and settings").
+# `python -m penguin_deploy setup` brings Railway and Cloudflare to it; a setting changed by
+# hand at Railway is put back by the next run. Change a setting here, by pull request, then
+# run the setup command.
 #
-# In a value, {address}, {state_bucket}, {log_bucket} and {r2_endpoint} are the environment's
-# own. The Cloudflare account's id is read from POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, never
+# In a value, {address}, {state_bucket}, {log_bucket} and {r2_endpoint} are the environment's. The Cloudflare account's id is read from POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, never
 # written here: the repository is public.
 
 [railway]
@@ -22,20 +21,13 @@ restart_retries = 10
 zone = "popcornpenguins.com"
 r2_endpoint = "https://{account}.r2.cloudflarestorage.com"
 
-[environments.staging]
-address = "https://penguinslicer-staging.popcornpenguins.com"
-state_bucket = "penguinslicer-staging-state"
-log_bucket = "penguinslicer-staging-log"
-# The names under which the owner's secrets for this environment reach the commands.
-secret_prefix = "PENGUINSLICER_STAGING_"
-
-[environments.production]
+[environment]
+# The one hosted environment: the Railway project's production environment (the owner
+# decided on Sat 2026-12-05 against a staging environment).
+name = "production"
 address = "https://penguinslicer.popcornpenguins.com"
 state_bucket = "penguinslicer-state"
 log_bucket = "penguinslicer-log"
-secret_prefix = "PENGUINSLICER_"
-# Production takes only a commit that passed the deploy check in this environment.
-passed_in = "staging"
 
 [buckets.state]
 # Files under sliced/ go three days after they were last stored.
@@ -86,12 +78,11 @@ PENGUIN_FRONT_STOP_S = "30"
 PENGUIN_BEHIND_RAILWAY_EDGE = "1"
 
 [services.penguinslicer-front.owner_secrets]
-# The variable at Railway = the variable the owner's secret arrives in, with {prefix} the
-# environment's secret_prefix. The Onshape app is one for both environments.
+# The variable at Railway = the variable the owner's secret arrives in where the commands run.
 ONSHAPE_CLIENT_ID = "PENGUINSLICER_ONSHAPE_CLIENT_ID"
 ONSHAPE_CLIENT_SECRET = "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"
-PENGUIN_R2_ACCESS_KEY_ID = "{prefix}R2_ACCESS_KEY_ID"
-PENGUIN_R2_SECRET_ACCESS_KEY = "{prefix}R2_SECRET_ACCESS_KEY"
+PENGUIN_R2_ACCESS_KEY_ID = "PENGUINSLICER_R2_ACCESS_KEY_ID"
+PENGUIN_R2_SECRET_ACCESS_KEY = "PENGUINSLICER_R2_SECRET_ACCESS_KEY"
 
 [services.penguinslicer-front.made_keys]
 # Made at random by the setup command when it creates the front service, sent straight to
@@ -101,5 +92,5 @@ PENGUIN_RELAY_SECRET_KEY = 32
 
 [check]
 # The deploy check's credential for the log bucket, as the owner's secrets name it.
-log_access_key_id = "{prefix}LOG_R2_ACCESS_KEY_ID"
-log_secret_access_key = "{prefix}LOG_R2_SECRET_ACCESS_KEY"
+log_access_key_id = "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID"
+log_secret_access_key = "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"

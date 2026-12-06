@@ -1,4 +1,4 @@
-"""The setup command: one environment brought to the settings file
+"""The setup command: the hosted environment brought to the settings file
 (docs/specs/2026-12-05-phase-3-hosting-design.md, "Setting up, deploying, checking").
 
 It creates what does not exist and corrects what differs, and can be run again at any time:
@@ -18,7 +18,6 @@ from . import config
 from .cloudflare import lifecycle_rule
 
 ACCOUNT_VARIABLE = "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"
-DRAINING_VARIABLE = "RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
 
 
 class Unsafe(Exception):
@@ -26,29 +25,29 @@ class Unsafe(Exception):
     what and what to do."""
 
 
-def owner_secrets_missing(settings, environment, environ):
-    """The variables the owner's secrets for `environment` arrive in that are absent."""
+def owner_secrets_missing(settings, environ):
+    """The variables the owner's secrets arrive in that are absent."""
     missing = []
     for service in settings.ordered_services():
-        for source in settings.owner_secrets(service.name, environment).values():
+        for source in settings.owner_secrets(service.name).values():
             if not environ.get(source) and source not in missing:
                 missing.append(source)
     return missing
 
 
-def setup(settings, environment, railway, cloudflare, environ, *, say,
+def setup(settings, railway, cloudflare, environ, *, say,
           allow_missing_secrets=False, make_key=random_source.token_hex):
-    """Bring `environment` to the settings file. `say(text)` reports each change. Raises
-    `config.MissingSecret` before changing anything when an owner's secret is absent, unless
-    `allow_missing_secrets`, when it does everything else and raises it at the end."""
-    config.guard_environment(environment)
+    """Bring the hosted environment to the settings file. `say(text)` reports each change.
+    Raises `config.MissingSecret` before changing anything when an owner's secret is absent,
+    unless `allow_missing_secrets`, when it does everything else and raises it at the end."""
+    env = settings.environment
+    environment = config.guard_environment(env.name)
     account = environ.get(ACCOUNT_VARIABLE)
     if not account:
         raise config.MissingSecret([ACCOUNT_VARIABLE])
-    missing = owner_secrets_missing(settings, environment, environ)
+    missing = owner_secrets_missing(settings, environ)
     if missing and not allow_missing_secrets:
         raise config.MissingSecret(missing)
-    env = settings.environments[environment]
     _buckets(settings, env, cloudflare, say)
     railway.resolve(settings.project_id)
     for service in settings.ordered_services():
@@ -81,8 +80,8 @@ def _rules(rules):
 
 
 def _service(settings, environment, service, railway, environ, say, make_key):
-    # "Created" is of this environment: a service made in staging has no instance in
-    # production until the setup of production gives it one.
+    # "Created" is of this environment: a Railway service is one object across the project's
+    # environments, and one with no instance in this environment is new here.
     created = False
     if railway.service_id(service.name) is None:
         railway.create_service(service.name, environment)
@@ -115,13 +114,12 @@ def _service(settings, environment, service, railway, environ, say, make_key):
     if not service.public and domains.get("customDomains"):
         raise Unsafe(f"{service.name} has a custom domain at Railway; remove it.")
     _settings(settings, environment, service, instance, railway, say)
-    want = settings.variables(service.name, environment, environ[ACCOUNT_VARIABLE])
-    want[DRAINING_VARIABLE] = str(service.draining_s)
+    want = settings.variables(service.name, environ[ACCOUNT_VARIABLE])
     for variable, value in sorted(want.items()):
         if current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set to {value}")
-    for variable, source in sorted(settings.owner_secrets(service.name, environment).items()):
+    for variable, source in sorted(settings.owner_secrets(service.name).items()):
         value = environ.get(source)
         if value and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
@@ -159,9 +157,8 @@ def _domain(settings, env, railway, cloudflare, say):
         say(f"{front.name}: custom domain {env.host} added at Railway")
         customs = (railway.instance(front.name, env.name)["domains"]["customDomains"])
     [domain] = [d for d in customs if d["domain"] == env.host]
-    addresses = [e.address for e in settings.environments.values()]
     for record in dns_records(domain, settings.zone):
-        config.guard_dns_name(record["name"], settings.zone, addresses)
+        config.guard_dns_name(record["name"], settings.zone, env.address)
         found = [r for r in cloudflare.records(settings.zone, record["name"])
                  if r["type"] == record["type"]]
         if not found:

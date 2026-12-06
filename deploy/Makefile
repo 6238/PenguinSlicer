@@ -19,12 +19,13 @@ coverage:
 	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(CURDIR)/tests
 	$(PYTHON) -m coverage report --rcfile=$(CURDIR)/pyproject.toml --fail-under=100
 
-# The commands (docs/guides/hosting.md): ENV=staging or ENV=production.
+# The commands (docs/guides/hosting.md). `check` and `deploy` run the front server's deploy
+# check, which needs `make -C front install` first.
 setup:
-	cd $(CURDIR) && python3 -m penguin_deploy setup $(ENV) $(ARGS)
+	cd $(CURDIR) && python3 -m penguin_deploy setup $(ARGS)
 
 deploy:
-	cd $(CURDIR) && python3 -m penguin_deploy deploy $(ENV) --commit $(COMMIT) $(ARGS)
+	cd $(CURDIR) && python3 -m penguin_deploy deploy --commit $(COMMIT) $(ARGS)
 
 check:
-	cd $(CURDIR) && python3 -m penguin_deploy check $(ENV)
+	cd $(CURDIR) && python3 -m penguin_deploy check

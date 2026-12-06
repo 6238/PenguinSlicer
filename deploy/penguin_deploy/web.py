@@ -18,13 +18,17 @@ class WebError(Exception):
         super().__init__(f"answered {status}: {text[:300]}" if status else text)
 
 
-def send(method, url, *, headers=None, body=None, opener=urllib.request.urlopen):
-    """The answer's JSON. `opener` is replaced in tests."""
+def send(method, url, *, headers=None, body=None, opener=urllib.request.urlopen,
+         on_headers=None):
+    """The answer's JSON; `on_headers(headers)` is given the answer's headers first.
+    `opener` is replaced in tests."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, method=method, headers={
         "User-Agent": USER_AGENT, "Content-Type": "application/json", **(headers or {})})
     try:
         with opener(request, timeout=TIMEOUT_S) as answer:
+            if on_headers is not None:
+                on_headers(getattr(answer, "headers", None) or {})
             return json.loads(answer.read() or b"null")
     except urllib.error.HTTPError as exc:
         raise WebError(exc.code, exc.read().decode("utf-8", "replace")) from None

@@ -1,8 +1,10 @@
-"""The settings file (`deploy/settings.toml`) read and checked, and what it asks of one
+"""The settings file (`deploy/settings.toml`) read and checked, and what it asks of the hosted
 environment: the services' settings and variables, the buckets, the domain.
 
-Every name the commands act on comes from here, and only these names pass `guard`: one
-project, two environments, two services. A command given anything else stops before it
+PenguinSlicer has one hosted environment, the Railway project's `production` (the owner's
+decision of Sat 2026-12-05: no staging environment). Every name the commands act on comes
+from here, and only these names pass the `guard_*` functions: one project, one environment,
+two services, two buckets, two DNS records. A command given anything else stops before it
 reaches Railway or Cloudflare."""
 
 import re
@@ -15,7 +17,7 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 #: The only names the commands touch (docs/specs/2026-12-05-phase-3-hosting-design.md,
 #: "Where it runs"). A settings file naming another is refused.
 SERVICES = ("penguinslicer-slice", "penguinslicer-front")
-ENVIRONMENTS = ("staging", "production")
+ENVIRONMENT = "production"
 PROJECT_ID = "5efcca6a-ec51-449a-8bd2-e5d42569d74f"
 BUCKET_PREFIX = "penguinslicer-"
 #: Buckets the commands never touch whatever the file says (a trial is watching it).
@@ -23,9 +25,6 @@ UNTOUCHABLE_BUCKETS = ("penguinslicer-trial-1206",)
 #: The variable each service carries: the full commit it runs (set by the deploy command,
 #: read by its image's build for the version).
 RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
-#: On the front service of the environment a commit must pass first: the last commit whose
-#: deploy check passed there.
-PASSED_VARIABLE = "PENGUIN_PASSED_COMMIT"
 
 
 class Refused(Exception):
@@ -33,7 +32,7 @@ class Refused(Exception):
 
 
 class MissingSecret(Exception):
-    """A secret the owner makes is absent from the environment: `names` lists each."""
+    """A secret is absent from the environment the command runs in: `names` lists each."""
 
     def __init__(self, names):
         self.names = list(names)
@@ -48,8 +47,9 @@ def guard_service(name):
 
 
 def guard_environment(name):
-    if name not in ENVIRONMENTS:
-        raise Refused(f"the environment {name!r} is not one of {', '.join(ENVIRONMENTS)}")
+    if name != ENVIRONMENT:
+        raise Refused(f"the environment {name!r} is not PenguinSlicer's: everything of "
+                      f"PenguinSlicer's at Railway is in {ENVIRONMENT!r}")
     return name
 
 
@@ -66,13 +66,10 @@ def guard_bucket(name):
     return name
 
 
-def guard_dns_name(name, zone, addresses):
-    """Only the hosted addresses' names and their `_railway-verify.` names."""
-    allowed = set()
-    for address in addresses:
-        host = address.split("://", 1)[1]
-        allowed |= {host, f"_railway-verify.{host.removesuffix('.' + zone)}.{zone}"}
-    if name not in allowed:
+def guard_dns_name(name, zone, address):
+    """Only the hosted address's name and its `_railway-verify.` name."""
+    host = address.split("://", 1)[1]
+    if name not in (host, f"_railway-verify.{host.removesuffix('.' + zone)}.{zone}"):
         raise Refused(f"the DNS record {name!r} is not one of PenguinSlicer's")
     return name
 
@@ -98,8 +95,6 @@ class Environment:
     address: str
     state_bucket: str
     log_bucket: str
-    secret_prefix: str
-    passed_in: str | None
 
     @property
     def host(self):
@@ -115,7 +110,7 @@ class Settings:
     restart_retries: int
     zone: str
     r2_endpoint: str
-    environments: dict
+    environment: Environment
     services: dict
     buckets: dict
     check: dict
@@ -126,26 +121,21 @@ class Settings:
     def r2_endpoint_for(self, account):
         return self.r2_endpoint.format(account=account)
 
-    def variables(self, service, environment, account):
-        """The non-secret variables `service` holds in `environment`, every placeholder
-        filled, Railway's own settings variable for the Dockerfile among them."""
-        env = self.environments[environment]
+    def variables(self, service, account):
+        """The non-secret variables `service` holds, every placeholder filled, Railway's own
+        variables for the Dockerfile and the draining time among them."""
+        env = self.environment
         fill = {"address": env.address, "state_bucket": env.state_bucket,
                 "log_bucket": env.log_bucket, "r2_endpoint": self.r2_endpoint_for(account)}
         values = {name: value.format(**fill)
                   for name, value in self.services[service].variables.items()}
         values["RAILWAY_DOCKERFILE_PATH"] = self.services[service].dockerfile
+        values["RAILWAY_DEPLOYMENT_DRAINING_SECONDS"] = str(self.services[service].draining_s)
         return values
 
-    def owner_secrets(self, service, environment):
+    def owner_secrets(self, service):
         """{variable at Railway: variable the owner's secret arrives in}."""
-        prefix = self.environments[environment].secret_prefix
-        return {name: source.format(prefix=prefix)
-                for name, source in self.services[service].owner_secrets.items()}
-
-    def check_secrets(self, environment):
-        prefix = self.environments[environment].secret_prefix
-        return {key: value.format(prefix=prefix) for key, value in self.check.items()}
+        return dict(self.services[service].owner_secrets)
 
     def service_of(self, path):
         """The services whose image a changed file (a path from the repository's root)
@@ -159,29 +149,23 @@ _BUCKET = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
 
 
 def load(path=SETTINGS):
-    """The settings file, checked: every service and environment one of PenguinSlicer's,
-    every bucket name allowed, every variable name of the plain form."""
+    """The settings file, checked: the environment, every service and every bucket one of
+    PenguinSlicer's, every variable name of the plain form."""
     raw = tomllib.loads(Path(path).read_text())
-    rail, cloud = raw["railway"], raw["cloudflare"]
+    rail, cloud, env = raw["railway"], raw["cloudflare"], raw["environment"]
     guard_project(rail["project_id"])
-    environments = {}
-    for name, env in raw["environments"].items():
-        guard_environment(name)
-        for bucket in (env["state_bucket"], env["log_bucket"]):
-            guard_bucket(bucket)
-            if not _BUCKET.fullmatch(bucket):
-                raise Refused(f"the bucket name {bucket!r} is not of R2's form")
-        if not env["address"].startswith("https://") or not env["address"].endswith(
-                "." + cloud["zone"]):
-            raise Refused(f"the address {env['address']!r} is not an https name in the zone")
-        passed_in = env.get("passed_in")
-        if passed_in is not None:
-            guard_environment(passed_in)
-        environments[name] = Environment(name, env["address"], env["state_bucket"],
-                                         env["log_bucket"], env["secret_prefix"], passed_in)
-    if set(environments) != set(ENVIRONMENTS):
-        raise Refused("the settings file must name exactly the environments "
-                      + " and ".join(ENVIRONMENTS))
+    guard_environment(env["name"])
+    for bucket in (env["state_bucket"], env["log_bucket"]):
+        guard_bucket(bucket)
+        if not _BUCKET.fullmatch(bucket):
+            raise Refused(f"the bucket name {bucket!r} is not of R2's form")
+    if env["state_bucket"] == env["log_bucket"]:
+        raise Refused("the state bucket and the log bucket must differ")
+    if not env["address"].startswith("https://") or not env["address"].endswith(
+            "." + cloud["zone"]):
+        raise Refused(f"the address {env['address']!r} is not an https name in the zone")
+    environment = Environment(env["name"], env["address"], env["state_bucket"],
+                              env["log_bucket"])
     services = {}
     for name, svc in raw["services"].items():
         guard_service(name)
@@ -207,5 +191,5 @@ def load(path=SETTINGS):
     return Settings(project_id=rail["project_id"], project_name=rail["project_name"],
                     region=rail["region"], restart_policy=rail["restart_policy"],
                     restart_retries=rail["restart_retries"], zone=cloud["zone"],
-                    r2_endpoint=cloud["r2_endpoint"], environments=environments,
+                    r2_endpoint=cloud["r2_endpoint"], environment=environment,
                     services=services, buckets=dict(raw["buckets"]), check=dict(raw["check"]))
