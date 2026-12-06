@@ -642,6 +642,12 @@ slice service's HTTP interface and a seventh secret to replace by procedure. Mov
 PenguinSlicer to a Railway project of its own would close both, against the owner's decision
 to run it where others of FRC Team 6238 can help.
 
+**Recommendation.** Add the shared secret between the front server and the slice service
+before PenguinSlicer has users outside FRC Team 6238. It is the smallest of the three, it
+closes the larger of the two openings (a stranger's parts readable through a flaw in a
+neighbouring service), and it keeps PenguinSlicer where others can help. Leave Orca's
+network as it is until Orca in a network of its own has been tried at Railway.
+
 **What is not known.** Whether Railway isolates services of one environment from each other
 in any way; whether Orca has a flaw that a crafted part can reach; and how the Railway
 project's other services are guarded. Nothing closes it today; whether to close it, and
