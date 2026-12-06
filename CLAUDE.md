@@ -156,6 +156,29 @@ either interface, a dashboard.
   account setting.
 - When work seems to need anything beyond these limits, stop and ask the owner.
 
+## Deploying and reading production
+
+[The hosting guide](docs/guides/hosting.md) is the procedure; these are what a session needs
+at hand.
+
+- **Deploy:** `make -C deploy deploy COMMIT=<commit of main>`, with
+  `ARGS="--every-service"` to deploy both services whatever changed. It needs Railway's tool
+  on the path, `make -C front install` once, and the owner's three values in the shell; it
+  ends with the deploy check and the walk. Nothing starts a deploy by itself yet: after a
+  merge that should reach users, run it.
+- **The log** is `make -C front log ARGS="--since 30m"`, in Pacific time. It reads the log
+  bucket, which runs a minute or two behind; for what happened in the last minutes read the
+  service's own log at Railway (`railway logs -p <project id> -e production -s
+  penguinslicer-front --since 5m --json`, the project id in `deploy/settings.toml`).
+- **A value of the owner's that fails its check:** look at its shape before anything else,
+  without printing it (its length, its character set, whether two values are equal). The
+  first R2 credential stored was the variable's own name in both values.
+- **A guide page** (`https://penguinslicer.popcornpenguins.com/guides/<guide>`, open to
+  anyone) is made from `docs/guides/<guide>.md` with
+  `python3 front/scripts/render_guide.py docs/guides/<guide>.md`, committed, and deployed;
+  the front server's suite fails while a page and its guide disagree
+  ([the front server's details](front/README-details.md#guide-pages)).
+
 ## Terms
 
 One name per thing, in code, documents and the sentences users read: the **user** is the

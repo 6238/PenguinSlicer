@@ -13,9 +13,10 @@ Phase 5's printer work is built and joined on one machine against a simulated pr
 and unproven at the real printer, the Bambu Lab H2S; it awaits the owner's review too, from
 [the guide for the owner's review of the printer work](docs/printer-review-guide.md), read
 after the phase 2 guide.
-Phase 3, PenguinSlicer hosted at Railway behind Cloudflare with Onshape sign-in, is built and
-set up as far as it goes before the owner's Onshape app and storage credentials exist; it
-awaits the owner's review from
+Phase 3, PenguinSlicer hosted at Railway behind Cloudflare with Onshape sign-in, is done
+(the owner, Sat 2026-12-05): it runs at `https://penguinslicer.popcornpenguins.com`. What
+was seen there and what is still to see is in
+[the plan](docs/plans/penguin-slicer-plan.md#where-things-stand) and
 [the guide for the owner's review of phase 3](docs/phase-3-review-guide.md).
 How the components fit together when hosted is in [the architecture](docs/architecture.md),
 and how the hosted service is set up, deployed and fixed in
