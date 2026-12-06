@@ -5,13 +5,13 @@ import subprocess
 
 import pytest
 
-from fakes import FakeCloudflare, FakeGit, FakeRailway
+from fakes import FakeCloudflare, FakeGit, FakeRailway, filled_settings
 from penguin_deploy import config, railway as railway_module
 from penguin_deploy.__main__ import _clients, main
 from penguin_deploy.deploy import DeployFailed, changed_services, deploy, run_check, wait_for_deploy
 from penguin_deploy.setup import setup
 
-SETTINGS = config.load()
+SETTINGS = filled_settings()
 OLD, NEW, SLICE_ONLY, DOCS_ONLY, BRANCH = ("1" * 40, "2" * 40, "3" * 40, "4" * 40, "5" * 40)
 GIT = {OLD: set(), NEW: {"front/src/penguin_front/app.py", "slice/src/penguin_slice/web.py"},
        SLICE_ONLY: {"slice/Dockerfile"}, DOCS_ONLY: {"docs/architecture.md"},
@@ -207,7 +207,8 @@ def command(argv, railway, *, check_status=0, environ=None):
     clock = Clock()
     status = main(argv, environ=environ or {}, out=out, clients=(railway, FakeCloudflare()),
                   git=FakeGit(GIT, main=[OLD, NEW]),
-                  check=lambda commits, since=None: check_status, clock=clock, sleep=clock.sleep)
+                  check=lambda commits, since=None: check_status, clock=clock, sleep=clock.sleep,
+                  settings=SETTINGS)
     return status, out.getvalue()
 
 
@@ -253,7 +254,7 @@ def test_the_setup_command_names_each_missing_secret():
 
 def test_the_setup_command_says_when_done():
     environ = {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
-               "PENGUINSLICER_ONSHAPE_CLIENT_ID": "i", "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
+               "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
                "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v"}
     status, text = command(["setup"], FakeRailway(), environ=environ)
     assert status == 0 and text.endswith("the hosting is set up as the settings file says\n")

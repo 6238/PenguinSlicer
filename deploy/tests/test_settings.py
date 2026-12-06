@@ -117,7 +117,6 @@ def test_the_front_services_variables_are_filled():
 
 def test_the_owner_secrets_names():
     assert SETTINGS.owner_secrets("penguinslicer-front") == {
-        "ONSHAPE_CLIENT_ID": "PENGUINSLICER_ONSHAPE_CLIENT_ID",
         "ONSHAPE_CLIENT_SECRET": "PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
         "PENGUIN_R2_ACCESS_KEY_ID": "PENGUINSLICER_R2_ACCESS_KEY_ID",
         "PENGUIN_R2_SECRET_ACCESS_KEY": "PENGUINSLICER_R2_SECRET_ACCESS_KEY"}

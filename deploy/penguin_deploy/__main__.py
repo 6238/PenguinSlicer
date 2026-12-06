@@ -87,9 +87,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         say(f"refused: {exc}")
         return 2
     except config.MissingSecret as exc:
-        say("stopped: these variables are absent from the environment: "
-            + ", ".join(exc.names) + ". Ask the owner to store each (docs/guides/hosting.md, "
-            "\"The owner's secrets\").")
+        say("stopped: still to be given: " + ", ".join(exc.names) + ". A secret is stored "
+            "by the owner and reaches the shell as that variable; a setting is filled in "
+            "deploy/settings.toml (docs/guides/hosting.md, \"The owner's secrets\").")
         return 1
     except RateLimited as exc:
         say(f"stopped: {exc}")

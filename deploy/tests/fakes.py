@@ -7,8 +7,22 @@ staging, read beside these marks.
 """
 
 import itertools
+import tempfile
+from pathlib import Path
 
 from penguin_deploy import config
+
+#: A made-up Onshape client id, as the owner will fill it into the settings file.
+CLIENT_ID = "made-up-client-id"
+
+
+def filled_settings():
+    """The settings file as it is, with the Onshape app's client id filled in."""
+    text = config.SETTINGS.read_text()
+    assert 'ONSHAPE_CLIENT_ID = ""' in text
+    path = Path(tempfile.mkdtemp(prefix="penguin-deploy-test-")) / "settings.toml"
+    path.write_text(text.replace('ONSHAPE_CLIENT_ID = ""', f'ONSHAPE_CLIENT_ID = "{CLIENT_ID}"'))
+    return config.load(path)
 from penguin_deploy.railway import RailwayError
 
 PROJECT = config.PROJECT_ID

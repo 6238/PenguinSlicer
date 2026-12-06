@@ -2,15 +2,14 @@
 
 import pytest
 
-from fakes import ENVIRONMENTS, FakeCloudflare, FakeRailway
+from fakes import CLIENT_ID, ENVIRONMENTS, FakeCloudflare, FakeRailway, filled_settings
 from penguin_deploy import config
 from penguin_deploy.setup import Unsafe, dns_records, setup
 
-SETTINGS = config.load()
+SETTINGS = filled_settings()
 PROD = ENVIRONMENTS["production"]
 HOST = "penguinslicer.popcornpenguins.com"
 OWNER = {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
-         "PENGUINSLICER_ONSHAPE_CLIENT_ID": "made-up-id",
          "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "made-up-secret",
          "PENGUINSLICER_R2_ACCESS_KEY_ID": "made-up-key-id",
          "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "made-up-key"}
@@ -47,7 +46,8 @@ def test_from_nothing_it_makes_the_buckets_services_variables_domain_and_records
     assert cloudflare.bucket_rules["penguinslicer-trial-1206"] == []      # never touched
     front = front_vars(railway)
     assert front["PENGUIN_COOKIE_KEY"] == "a" * 64 and front["PENGUIN_RELAY_SECRET_KEY"] == "b" * 64
-    assert front["ONSHAPE_CLIENT_ID"] == "made-up-id"
+    assert front["ONSHAPE_CLIENT_ID"] == CLIENT_ID
+    assert front["ONSHAPE_CLIENT_SECRET"] == "made-up-secret"
     assert front["PENGUIN_R2_ACCESS_KEY_ID"] == "made-up-key-id"
     assert front["RAILWAY_DEPLOYMENT_DRAINING_SECONDS"] == "45"
     assert front["PENGUIN_BEHIND_RAILWAY_EDGE"] == "1"
@@ -112,12 +112,26 @@ def test_an_owner_secret_absent_stops_it_before_anything_changes():
     railway, cloudflare = FakeRailway(), FakeCloudflare()
     environ = dict(OWNER)
     del environ["PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
-    del environ["PENGUINSLICER_ONSHAPE_CLIENT_ID"]
+    del environ["PENGUINSLICER_ONSHAPE_CLIENT_SECRET"]
     with pytest.raises(config.MissingSecret) as stopped:
         run(railway, cloudflare, environ)
-    assert stopped.value.names == ["PENGUINSLICER_ONSHAPE_CLIENT_ID",
+    assert stopped.value.names == ["PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
                                    "PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
     assert railway.calls == [] and cloudflare.calls == []
+
+
+def test_the_client_id_left_empty_in_the_settings_file_stops_it_naming_the_file():
+    # The Onshape app's client id is a setting, not a secret (the owner, Sat 2026-12-05):
+    # the settings file as committed holds it empty until the owner gives it.
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    with pytest.raises(config.MissingSecret) as stopped:
+        setup(config.load(), railway, cloudflare, OWNER, say=lambda s: None)
+    assert stopped.value.names == ["ONSHAPE_CLIENT_ID (empty in deploy/settings.toml)"]
+    assert railway.calls == []
+    with pytest.raises(config.MissingSecret):
+        setup(config.load(), railway, cloudflare, OWNER, say=lambda s: None,
+              allow_missing_secrets=True, make_key=keys())
+    assert "ONSHAPE_CLIENT_ID" not in front_vars(railway)          # never set empty
 
 
 def test_without_the_account_it_stops_naming_it():
@@ -132,9 +146,9 @@ def test_allowed_to_go_on_without_owner_secrets_it_does_the_rest_then_names_them
     with pytest.raises(config.MissingSecret) as stopped:
         run(railway, cloudflare, {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
             allow_missing_secrets=True)
-    assert len(stopped.value.names) == 4
+    assert len(stopped.value.names) == 3
     front = front_vars(railway)
-    assert "PENGUIN_COOKIE_KEY" in front and "ONSHAPE_CLIENT_ID" not in front
+    assert "PENGUIN_COOKIE_KEY" in front and "ONSHAPE_CLIENT_SECRET" not in front
     assert len(cloudflare.dns) == 2
 
 

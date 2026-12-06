@@ -26,8 +26,11 @@ class Unsafe(Exception):
 
 
 def owner_secrets_missing(settings, environ):
-    """The variables the owner's secrets arrive in that are absent."""
-    missing = []
+    """What the owner has still to give: a setting left empty in the settings file (named
+    with the file), or a variable an owner's secret arrives in that is absent."""
+    missing = [f"{name} (empty in deploy/settings.toml)"
+               for service in settings.ordered_services()
+               for name, value in sorted(service.variables.items()) if value == ""]
     for service in settings.ordered_services():
         for source in settings.owner_secrets(service.name).values():
             if not environ.get(source) and source not in missing:
@@ -117,7 +120,7 @@ def _service(settings, environment, service, railway, environ, say, make_key):
     _settings(settings, environment, service, instance, railway, say)
     want = settings.variables(service.name, environ[ACCOUNT_VARIABLE])
     for variable, value in sorted(want.items()):
-        if current.get(variable) != value:
+        if value != "" and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set to {value}")
     for variable, source in sorted(settings.owner_secrets(service.name).items()):
