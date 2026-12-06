@@ -68,7 +68,9 @@ reads them.
   when the development copy signs in with Onshape.
 
 Never touch the Railway project's other services, their variables, volumes or domains. The
-commands in `deploy/` refuse every name but PenguinSlicer's own.
+commands in `deploy/` refuse every name but PenguinSlicer's own. The full limits on what
+may be touched at Railway and at Cloudflare are in
+[the notes for agents](../../CLAUDE.md#limits-at-railway-and-cloudflare).
 
 ## The commands
 

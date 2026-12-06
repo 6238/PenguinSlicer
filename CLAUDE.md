@@ -113,6 +113,43 @@ says.
 | `together/` (a smoke run of thirteen tests, each for what only real processes show, the twelfth, phase 3's, `tests/test_browser_onshape_sign_in.py`: signing in with a stand-in for Onshape, Sign out and a refused trip in Chromium; the thirteenth, `tests/test_deploy_walk.py`: the deploy command's walk against a real front server in the reduced hosted form, the test identity's cookie made by the front server's own code; waiting on no real interval, [its README](together/README.md); phase 2, built: the front server and the slice service run together over HTTP, and the wizard's build driven in Chromium over them, with a walk of each with the real Orca; and of phase 5, built and joined against the simulated printer, unproven at the H2S: the front server running the real relay beside the real connector and the simulated printer, over HTTP, `tests/test_printer.py`, the connector's story in the front server's log folder with no secret, with the wizard in Chromium from pairing to a finished print and across a restart of the front server during a print, `tests/test_browser_printer.py`, and `connector.py` downloaded from the real front server and run with this machine's `uv` as far as a paired connector, `tests/test_connector_file.py`; the joined test of a connector of the previous version against the real front server was retired with the connector's rename, since the names on the wire changed with no old form kept and no version had been released, and old and new together are tested again with abilities, in printer delivery's suite and through the front server, a joined test against the real front server not being built ([the design of Thu 2026-12-03](docs/specs/2026-12-03-printer-after-first-prints-design.md), "Old and new together")) | `make -C together test-guard` (the Makefile's guard on `TESTS`, no server); the joined suite is `make -C together test` (runs `test-guard` and builds the wizard first; thirteen tests in about 30 s, the ten slowest printed, and each test over its target of 10 s named at the end as a finding, not a failure) | `install` (also runs `connector-dependencies`, the wheels of the connector's pinned dependencies for the test of `connector.py`), `wizard-build`, `test-orca` (the three walks and the deploy command's walk with the real Orca; it takes the real-Orca lock itself) |
 | `deploy/` (the hosting, built Sat 2026-12-05: `settings.toml`, every non-secret setting of the one hosted environment, the Railway project's `production`, and the folders each image is built from; `python -m penguin_deploy setup`, `deploy --commit`, `check`, `check-credentials`, `r2-calibration`, `walk` (the walk after every deploy, as the test identity, [its README](deploy/README.md#the-walk)), on Python's standard library, refusing every project, environment, service, bucket and DNS name but PenguinSlicer's (the zone and DNS names constants of the code); a value the owner makes that is absent leaves the front server in its stated reduced form; [the hosting guide](docs/guides/hosting.md)) | `make -C deploy test` (random order, seed printed; stand-ins for Railway and Cloudflare in `tests/fakes.py` and for the hosted front server in `tests/front_standin.py`, each behaviour marked SEEN or BELIEVED) | `install`, `coverage`; outside every suite, reaching Railway, Cloudflare and the hosted address: `setup`, `deploy COMMIT=`, `check`, `check-credentials` (the owner's R2 credential tried), `r2-calibration` (an agent's run of the bucket tests on a throwaway bucket of its own), `walk` |
 
+## Limits at Railway and Cloudflare
+
+PenguinSlicer is hosted in accounts it shares with things that are not PenguinSlicer's, and
+the tokens an agent holds reach all of them. `RAILWAY_API_TOKEN` is the owner's account
+token: it reaches every service of the Railway project "Popcorn Penguins", which belongs to
+a co-lead of FRC Team 6238 and also runs the Popcorn Penguins' website, PenguinCAM,
+qualscharts and VibeScout. The agents' Cloudflare token
+(`POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`) can edit every DNS record of the zone
+`popcornpenguins.com` and every R2 bucket of the account. The owner's instruction about the
+Railway project (Sat 2026-12-05): "just don't mess up one of the other services".
+
+The commands in `deploy/` refuse every name but PenguinSlicer's own. The limits below hold
+for everything done outside them too: the `railway` tool run by hand, a direct call to
+either interface, a dashboard.
+
+- **At Railway, in the Railway project "Popcorn Penguins", touch only the services
+  `penguinslicer-front` and `penguinslicer-slice`, and only in the environment
+  `production`.** Never the other services, nor their variables, volumes, domains or
+  deployments; never the Railway project's own settings, members, shared variables or
+  environments. Reading the list of services to find PenguinSlicer's two is fine. Name the
+  service and the environment in every Railway command, never relying on a default. Leave
+  the two services' empty entries in `staging` alone
+  ([the hosting guide](docs/guides/hosting.md#the-two-empty-entries-in-staging)).
+- **Spend Railway's requests sparingly:** 1,000 an hour for the token, shared with every
+  other agent using it (the figure and the floor are under
+  [Gotchas learned the hard way](#gotchas-learned-the-hard-way)).
+- **In the owner's own Railway workspace, touch only the project `penguinslicer-trial`.**
+- **In Cloudflare's zone `popcornpenguins.com`, touch only the two DNS records of the
+  hosted address:** the CNAME `penguinslicer` and the TXT `_railway-verify.penguinslicer`.
+  Never another record (the zone serves the Popcorn Penguins' website and other services),
+  and never a zone setting: none has been changed for PenguinSlicer.
+- **At Cloudflare R2, touch only buckets whose names begin `penguinslicer-`:**
+  `penguinslicer-state`, `penguinslicer-log`, the trial bucket and the throwaway bucket the
+  R2 calibration run makes and deletes. Never another bucket of the account, and never an
+  account setting.
+- When work seems to need anything beyond these limits, stop and ask the owner.
+
 ## Terms
 
 One name per thing, in code, documents and the sentences users read: the **user** is the
