@@ -1137,10 +1137,14 @@ may already be doing that work on the same buckets (below). Railway gives a stop
 server 45 seconds before it kills it, and the front server's own bound on the stop is 30:
 one deadline counted from the moment the stop begins, shared by all of the stop's waits, so
 that the time one wait takes comes off the next, and a wait finds none left once the
-deadline has passed. Two parts of the stop are not under that bound: the relay's own stop,
-which may take up to ten seconds when its background work is slow to end, and the web
-server's own end, which waits up to five seconds for requests still being answered. The
-bound is therefore set fifteen seconds below Railway's. Both figures are written with the
+deadline has passed. A gathering, a collecting or a sweep still in progress is waited for
+up to five seconds, or what is left of the bound. A slice service that neither answers nor
+refuses can hold a gathering for a minute, so that work is left to end with the process,
+and a line says so. The log lines are written whatever is still running. The web server's
+own end, which waits up to five seconds for requests still being answered, also gets only
+what is left of the bound. One part of the stop is not under that bound: the relay's own
+stop, which may take up to ten seconds when its background work is slow to end. The bound
+is therefore set fifteen seconds below Railway's. Both figures are written with the
 hosting's other settings, not in the front server's code; on one machine the stop has no
 bound of its own.
 
@@ -1153,15 +1157,31 @@ a minute two front servers work on the same buckets. Everything a request does i
 there already; what needed care is the work each front server does by itself in the
 background.
 
-- **Only the newest front server does background work.** Each front server writes a record
-  of its start in the state bucket when it starts. Before each piece of background work
-  (following a new slice job, collecting at start, gathering the slice service's lines, the
-  sweep of old sliced files) it reads that record. One that finds a newer front server there
-  stops its background work at once, for good, without waiting to be told to stop, writes
-  a line saying so, tells its relay to do the same, and goes on answering the requests it
-  still receives. The two overlap in background work for at most one round of it, about
-  five seconds. A state bucket that does not answer that read leaves a front server working
-  as it was, since each piece of work is harmless done twice for a round.
+- **Only the newest front server does background work.** A new front server claims the
+  background work only once Railway gives it traffic: when its health check has been
+  answered once, or when it receives any other request. It does not claim at the start of
+  its process, and until it claims it does no background work. A request for the first
+  time goes ahead only after the claim is written, so a page's slice submitted there is
+  followed. The claim is a record in the state bucket naming that front server. Before each
+  piece of background work (following a new slice job, collecting at start, gathering the
+  slice service's lines, the sweep of old sliced files) a front server reads that record.
+  One that finds another named there stands down at once, without waiting to be told to
+  stop. It writes a line saying so, tells its relay to do the same, and goes on answering
+  the requests it still receives. The two overlap in background work for at most one round
+  of it, about five seconds. A state bucket that does not answer that read leaves a front
+  server working as it was, since each piece of work is harmless done twice for a round.
+- **Standing down is undone when the newer one stops.** The front server at work writes its
+  record again every five seconds. One that is stood down reads the record every five
+  seconds as well. If the record has not changed for six of those rounds in a row (thirty
+  seconds), it takes the work up again. It collects what the slice service holds, gathers
+  and sweeps again, and its relay writes again. This covers a deploy that fails after the
+  new front server got its first traffic, for instance a container that crashed. Before
+  this, such a deploy would have left the front server that still served every user doing
+  no background work until the next good deploy. The record is written over only if it is
+  still the stale one, so when two front servers try to take the work up at once, only one
+  does. Once things settle, at most one front server works. A front server of the release
+  before this one never writes its record again, so its record is never taken as stale.
+  Once asked to stop, a front server never takes the work up again.
 - **What both may still write is harmless twice.** A sliced file stored by both is the same
   bytes under the same name. A record that a sliced file is stored is never replaced by one
   that it was lost: the other front server may have stored it and told the slice service to

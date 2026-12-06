@@ -1703,7 +1703,8 @@ A send, a pairing or a token's collection made through the old relay after the n
 the group is in the store and not in the new relay's memory. As built (`service.Relay`):
 
 - **The overlap after a start.** For `RelaySettings.overlap_s` (120 s: the draining time and
-  the three seconds, with room) after `start()`, and for good once stood down
+  the three seconds, with room) after `start()` or after `take_up()`, and all the while it
+  is stood down
   (`_others_may_write`), every need of a group the relay holds reads it again
   (`_read_group_again`): its paired-printer record, taken when its marker is not the one held
   (made, changed or removed there; the index of code hashes and connector ids kept to it, and
@@ -1730,7 +1731,18 @@ the group is in the store and not in the new relay's memory. As built (`service.
   writes `relay_stood_down` once, and from then on its rounds (`tick`) write nothing to the
   store (no deadline's moment, no record removed, no silence written, no pairing undone, no
   print stop's step) and only write the connectors' telemetry's counts to the log; it goes on
-  answering every request it receives, reading the store for what it does not know.
+  answering every request it receives, reading the store for what it does not know. A
+  second `stand_down()` changes nothing.
+- **Taking up again.** The front server calls `take_up()` when it takes its background
+  work up again: the newer front server's record went unchanged for six of its rounds
+  (it died after its claim, or never got its traffic). The relay writes `relay_took_up`
+  once, its rounds write again, the overlap starts again from that moment (`_overlap_from`;
+  every need of a group held reads it again for 120 s), and the first round after it reads
+  every group held again (`_reread_after_overlap` set false), for what the other relay wrote
+  meanwhile. Called on a relay not stood down (at every claim of the front server), it
+  changes nothing. Tests: `relay/tests/test_relay_two_relays.py`
+  (`test_a_relay_taken_up_again_writes_in_its_rounds_after_reading_what_the_other_wrote`,
+  `test_a_relay_never_stood_down_takes_nothing_up`).
 - **What both may write is harmless twice:** every write of a record is conditional on the
   marker last read ([Two processes at once](#the-records-of-delivery-jobs)), so of two gates
   only one gives the yes.
@@ -2300,7 +2312,8 @@ it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the s
 `None` at once. `stop()` also answers every held sync at once, and no sync is held after it
 ([How often a connector talks to the relay](#how-often-a-connector-talks-to-the-relay)).
 `stand_down()` is called by the front server when a newer front server holds the store: the
-relay's rounds write nothing from then on ([Two relays at once](#two-relays-at-once)).
+relay's rounds write nothing from then on, until `take_up()`, called when the front server
+takes the work up again ([Two relays at once](#two-relays-at-once)).
 
 **`RelaySettings`**, every figure a field with its default (the relay takes the
 connector's requests over plain HTTP as over HTTPS, always, and no field changes that):
