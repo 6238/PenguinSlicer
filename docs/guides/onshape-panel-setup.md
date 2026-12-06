@@ -4,8 +4,8 @@ This guide is for the owner of the PenguinSlicer app in Onshape. It says how to 
 right panel to the app, how to open it, and what to try first, in order. Nothing in
 PenguinSlicer's own tests has met real Onshape: everything it knows of Onshape's panel is
 believed, and the first use is what shows it. Each step below says what is believed and what
-to tell the agent when Onshape does something else. The last section is for the agent who
-reads the record afterwards.
+to tell the agent when Onshape does something else. The last section says where the agent
+who reads the record afterwards finds what it needs.
 
 ## Adding the right panel to the app
 
@@ -93,42 +93,9 @@ cost a few dozen in all.
 
 ## For the agent who reads the record
 
-Every load of the page in Onshape's panel has a page id. The front server records the load
-itself, the sign-in's trip, every pick with every call it made and every answer of Onshape's
-but the STL, and the page sends its own lines: every message heard from and sent to
-Onshape's page whole, the small window's steps, the group chosen, each pick heard, sent and
-ended. No token, code, cookie or secret is in any line.
-
-The story command prints, for each page id in a span, its lines in order, one line each,
-with the calls to Onshape counted. The Connect page's load and the wizard's that followed it
-are tied by the second's heading. From the front server's folder:
-
-```
-make -C front log ARGS="--report panel --since 2h"
-make -C front log ARGS="--report panel --since 2026-12-07T19:00:00-08:00 --until 2026-12-07T20:00:00-08:00"
-make -C front log ARGS="--report panel --since 1h --folder /path/to/a/log/folder"
-make -C front log ARGS="--event panel_message_heard --since 2h --json"
-make -C front log ARGS="--report onshape"
-```
-
-The first three print stories; the fourth prints one kind of line whole, for a message the
-story cuts short; the last is the year's calls, the downloads after an export's redirect
-counted apart.
-
-Every reading of Onshape is a table or a file, each row marked believed, so that a
-correction from the record is a change of a row, not of the code around it:
-
-| What is believed | Where it is read |
-|---|---|
-| The names under which a click names its part, and an Assembly's path to it | `front/src/penguin_front/pick_reading.py`, `PART_ID_ROWS` and `PATH_ROWS` |
-| The kind of an element, a Part Studio's parts, an assembly's definition, the instance's number in its name, the units | `front/src/penguin_front/pick_reading.py`: `element_kind`, `part_in_studio`, `walk`, `INSTANCE_NUMBER`, `units_of` |
-| The export's parameters and the redirect it answers | `front/src/penguin_front/picks.py`: `EXPORT_ACCEPT`, `EXPORT_UNITS`, `may_follow`, `token_may_go` |
-| The fake Onshape's answers to those calls | `contracts/examples/onshape-interface/`, with its README marking each |
-| The messages with Onshape's page: asking for a whole part, the answer, a pending answer | `onshape/src/onshape-panel.js`, its opening comment; the fake's in `onshape/fake/fake-onshape.js` and `contracts/examples/onshape-front/selection-answer-*.json` |
-| The address's parameters and their forms | `onshape/src/open/open-context.js`, `PARAMETERS` |
-| The panel's user is the signed-in user; the panel's company is a group | `wizard/src/panel-user-guard.js`, `wizard/src/panel-group.js` |
-
-A calibration run compares a recorded message or answer with the fake's and corrects the
-fake's file and the reading's row together, as
-[the contract's section on the fake Onshape](../../contracts/onshape-front-server.md#the-fake-onshape)
-says.
+Every load of the page in Onshape's panel has its own record: the load itself, the sign-in,
+every click with every call made to Onshape and every answer but the part's bytes, and every
+message the page exchanged with Onshape's page. No token, code, cookie or secret is in it.
+How to print a load's record, and where each believed reading of Onshape is kept so that a
+correction from the record changes that reading alone, is in
+[the front server's details, "Reading a page's story"](../../front/README-details.md#reading-a-pages-story).

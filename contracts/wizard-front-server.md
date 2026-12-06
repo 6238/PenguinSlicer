@@ -703,7 +703,10 @@ groups after a sign-in. A header in any other form, or without
 `front.onshape_unreachable` (Onshape did not answer; a quiet retry) or `503`
 `front.sign_in_renewing` ([Renewing Onshape's tokens](#renewing-onshapes-tokens)). Any
 other refusal of Onshape's to that call leaves the answer as the cookie has it, with the
-line `groups_read_again` saying so.
+line `groups_read_again` saying so. The front server bounds these reads itself, whatever
+the page remembers: a company Onshape did not list for the user is not read again for a
+day, and a user's groups are read again at most 4 times in any hour; past either, the
+answer is as the cookie has it, with no call.
 
 See [examples/wizard-front/me.json](examples/wizard-front/me.json).
 

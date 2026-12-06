@@ -77,7 +77,8 @@ function connectPage({ opens = true, meta = {}, search = '?in=onshape&documentId
     localStorage: { setItem() {}, removeItem() {} },
     open: (...args) => { opened.push({ args, fetchesBefore: requests.length }); return opens ? small : null; },
   });
-  win.parent = {};
+  const posted = [];
+  win.parent = { postMessage: (data, origin) => posted.push({ data, origin }) };
   const requests = [];
   const answers = [];
   const fetch = async (path, init) => {
@@ -88,7 +89,7 @@ function connectPage({ opens = true, meta = {}, search = '?in=onshape&documentId
   const clock = new FakeClock();
   const page = startConnectPage({ doc, win, clock, fetch });
   const hear = (data) => win.fire('message', { data, origin: OWN, source: small });
-  return { page, doc, win, ids, opened, replaced, small, requests, answers, clock, hear };
+  return { page, doc, win, ids, opened, replaced, small, requests, answers, clock, hear, posted };
 }
 
 const lineKinds = (requests) => requests.filter((r) => r.path === '/api/onshape/lines').flatMap((r) => r.json.lines.map((l) => [l.kind, l.state ?? l.home]));
@@ -106,6 +107,20 @@ test('the Connect page sends its opened line with home connect, with the panel\'
     Object.fromEntries(Object.entries(batch.init.headers).filter(([k]) => k !== 'Content-Type')),
     { 'X-PenguinSlicer-Page': '20261206T015410Z-1a2b3c4', 'X-PenguinSlicer-In': 'onshape', 'X-PenguinSlicer-Page-Id': PAGE_ID, 'X-PenguinSlicer-Wizard': '1' },
   );
+});
+
+test('the Connect page sends Onshape\'s page applicationInit at its start, as the wizard does, and a message_sent line', async () => {
+  // PenguinCAM's panel sends it on every load, signed in or not (SEEN in production).
+  const { page, posted, requests } = connectPage();
+  await settle();
+  page.lines.flush();
+  await settle();
+  assert.deepEqual(posted, [{ data: { messageName: 'applicationInit', documentId: '5f0c2a9e1b7d4c3a8e6f0001' }, origin: 'https://cad.onshape.com' }]);
+  const kept = requests.filter((r) => r.path === '/api/onshape/lines').flatMap((r) => r.json.lines);
+  assert.deepEqual(kept.map((l) => l.kind), ['opened', 'message_sent']);
+  const sent = kept[1];
+  assert.equal(sent.target_origin, 'https://cad.onshape.com');
+  assert.deepEqual(JSON.parse(sent.message), posted[0].data);
 });
 
 test('Connect opens the small window, named and sized, in the click and before any request of its own', async () => {

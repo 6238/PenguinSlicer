@@ -5,7 +5,7 @@ contracts/examples/onshape-front/pick-*.json)."""
 import pytest
 
 from front_helpers import Lines, front, sign_in
-from panel_helpers import example, panel_headers, pick_body, post_pick
+from panel_helpers import CountingStream, example, panel_headers, pick_body, post_pick
 from penguin_front.errors import SERVICE_MESSAGE, SERVICE_REMEDY
 from penguin_front.picks import PICK_BOUND_S, PICKS_PER_MINUTE
 from pick_fixtures import *  # noqa: F403 - the fixtures
@@ -312,6 +312,15 @@ def test_a_body_over_64_kb_is_front_bad_request(client):
     body = pick_body()
     body["pick"]["padding"] = "x" * 65_536
     assert post_pick(client, body).get_json()["code"] == "front.bad_request"
+
+
+def test_a_body_whose_length_is_over_64_kb_is_refused_before_it_is_read(client):
+    stream = CountingStream(b"x" * (65_536 + 10))
+    answer = client.post("/api/onshape/parts", input_stream=stream,
+                         environ_overrides={"CONTENT_LENGTH": str(40 * 1024 * 1024)},
+                         headers=panel_headers())
+    assert answer.get_json()["code"] == "front.bad_request"
+    assert stream.read_bytes == 0
 
 
 def test_a_body_that_is_not_json_is_front_bad_request(client):

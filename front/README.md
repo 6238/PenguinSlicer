@@ -358,7 +358,11 @@ the cookie's size. That is how a user just added to a company gets its configura
 printer without doing anything; there is nothing for a user to press to have their groups
 read again. If the fresh list still lacks the company (a document shared with the user by
 another company), the page works in the group a tab would open in, and remembers for a day
-not to ask again, so that a shared document costs its one call once a day at most. No
+not to ask again, so that a shared document costs its one call once a day at most. The
+front server does not rely on the page for that: a browser may refuse the page its storage,
+and a script ignores it. So the front server itself remembers for a day that Onshape did
+not list a company for a user, and reads a user's groups again at most four times in any
+hour; past either it answers from the cookie as it stands, with no call. No
 other request reads the groups again, and a request naming a group the cookie does not
 list is refused and logged, inside the panel as outside it. What the browser says about
 the company is never taken as proof of anything: it can cause one fresh read from Onshape,
@@ -520,12 +524,18 @@ decides. Every id is checked for Onshape's form before it reaches an address.
 - **The export** is the single part's STL, binary, at a chord tolerance of 0.05 mm and an
   angle tolerance of 7.5 degrees. Onshape answers with a redirect; the front server
   follows up to three by hand, sends the user's token only to a secure host under
-  Onshape's name, and stops reading at 7.5 MB, the wizard's largest part.
+  Onshape's name, refuses an address that readers could disagree about (one with a
+  control character, a backslash or a user name in it), and stops reading at 7.5 MB, the
+  wizard's largest part.
 - **What is kept.** An element's kind, its list of parts or definition, and a document's
   units are kept in memory for ten minutes (the kind for as long as the front server
-  runs), at most 256 of each, for the user who asked: a restart, or the second front
-  server of a deploy, asks again. A part not in a kept list makes the list be asked again,
-  once.
+  runs), at most 256 of each and at most 32 MB of Onshape's answers of each kind, for the
+  user who asked; anything past its ten minutes is dropped the next time something is
+  kept, so that large answers from several users cannot pile up and risk the memory limit
+  that would stop the front server for everyone. A restart, or the second front server of
+  a deploy, asks again. A part not in a kept list makes the list be asked again, once. No
+  answer of Onshape's about a part is read past 8 MB; a larger one is refused as one the
+  front server cannot read.
 - **Time and pace.** All the calls of one click together get 60 seconds; past that the
   user reads that Onshape took too long, and the page does not ask again by itself, so
   that an export is never paid for twice. A user may send 30 clicks a minute, a limit
@@ -1337,8 +1347,10 @@ each container should be running, which need not be the same commit, since a rel
 changes one container leaves the other as it was. The front server says it serves, with the
 version of its commit; the wizard's page begins a sign-in; the wizard's code is refused to a
 browser that is not signed in, and the printer connector's file is served naming the hosted
-address; a request that would change something, sent without the wizard's mark from another
-site, is refused; a request with no sign-in is answered "not signed in", not with a failure
+address; the page in Onshape's panel, with no sign-in, is the Connect page, which Onshape may
+show in its panel, and both of its small scripts are served (a hosted front server whose
+build lacks them does not start, since its Connect button would do nothing); a request that
+would change something, sent without the wizard's mark from another site, is refused; a request with no sign-in is answered "not signed in", not with a failure
 of the service. Then the front server's report of its own joints, which it gives to anyone
 beside its health check and which holds only versions, moments and yes or no, nothing of a
 user's: that it is the front server doing the background work; that the state bucket
@@ -1486,12 +1498,15 @@ size, and who is using it.
   their 80-byte header (to show whether two exports of one part differ only there), the
   calls made and the time; every call to Onshape with what it was for, the hop of a
   redirect and Onshape's own count of calls left; every answer of Onshape's to those
-  calls, whole up to 64 kB, but an STL's bytes and a sign-in's own answers, which hold an
-  e-mail address; and each renewal of the tokens. From the page, sent in batches: its
+  calls, whole up to 64 kB, but an STL's bytes, a sign-in's own answers, which hold an
+  e-mail address, and a redirect's body, which may repeat the signed address; in a kept
+  answer the user's tokens and the query of every address are replaced, should Onshape
+  ever repeat them; and each renewal of the tokens. From the page, sent in batches: its
   opening, every message it exchanges with Onshape's page, each step of the small window,
   the loop guard, the group chosen, each click heard, sent and ended, its width and any
   fault of the small scripts. A page without a sign-in may send only its opening, the
-  small window's steps and a fault, each a short fixed list of fields, counted for each
+  messages it sends Onshape's page, the small window's steps and a fault, each a short
+  fixed list of fields, counted for each
   address and for all together; a signed-in page keeps at most 600 lines an hour, and a
   user 3,000 across their pages. What is over is counted and dropped. One report of the
   log command prints each load's story, a line each, with its calls counted, and says when

@@ -147,7 +147,9 @@ def test_the_instances_own_configuration_is_cut_to_2000_characters():
 @pytest.mark.parametrize("change", [{"partId": "a/b"}, {"documentId": "x"},
                                     {"elementId": "../e"},
                                     {"documentId": "5f0c2a9e1b7d4c3a8e6f0006",
-                                     "documentVersion": None, "documentMicroversion": "m"}])
+                                     "documentVersion": None, "documentMicroversion": "m"},
+                                    {"documentId": "5f0c2a9e1b7d4c3a8e6f0006",
+                                     "documentVersion": "../v", "documentMicroversion": None}])
 def test_an_id_not_of_its_form_never_reaches_an_address(change):
     with pytest.raises(Unusable):
         reading.instance_source({**instance(["MRibInstance000000001"]), **change}, DOCUMENT,

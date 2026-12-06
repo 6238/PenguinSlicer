@@ -28,11 +28,13 @@ Every pick that passed the checks of its form ends with one `pick` line, whateve
 
 import hashlib
 import json
+import threading
 from urllib.parse import quote, urljoin, urlsplit
 
+import httpx
 from flask import Response, request
 
-from . import pick_reading
+from . import onshape, pick_reading
 from .context import context
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
@@ -64,6 +66,9 @@ MAX_REDIRECTS = 3
 KEPT_S = 600
 #: The most entries of each kind kept, the oldest dropped first.
 KEPT_ENTRIES = 256
+#: The most bytes of answers kept of each kind, the oldest dropped first (*proposed*: 32 MiB,
+#: four of the largest answers read, `onshape.MAX_JSON_BYTES`).
+KEPT_BYTES = 32 * 1024 * 1024
 #: The `Accept` value of the export and of every hop (BELIEVED: PenguinCAM's prototype).
 EXPORT_ACCEPT = "application/vnd.onshape.v1+octet-stream"
 #: The tolerances as Onshape takes them (BELIEVED: the prototype; the OpenAPI description
@@ -87,28 +92,58 @@ SHA_HEADER = "X-PenguinSlicer-Part-Sha256"
 
 class Memory:
     """What the front server keeps of Onshape's answers about elements, in its memory only:
-    `kind` for as long as it runs, the rest for `KEPT_S`; at most `KEPT_ENTRIES` of each."""
+    `kind` for as long as it runs, the rest for `KEPT_S`; of each kind at most
+    `KEPT_ENTRIES` entries and `KEPT_BYTES` of answers (each entry counted by the bytes of
+    the answer it was read from), the oldest dropped first. Every `put` drops the entries
+    past their time, so an answer nobody reads again does not stay."""
 
     def __init__(self, clock):
         self._clock = clock
         self._tables = {}
+        self._bytes = {}
+        self._lock = threading.Lock()
+
+    def _expired(self, table, at, now):
+        return table != "kind" and now - at >= KEPT_S
+
+    def _drop(self, table, key):
+        _value, _at, size = self._tables[table].pop(key)
+        self._bytes[table] -= size
 
     def get(self, table, key):
-        found = self._tables.get(table, {}).get(key)
-        if found is None:
-            return None
-        value, at = found
-        if table != "kind" and self._clock.now() - at >= KEPT_S:
-            del self._tables[table][key]
-            return None
-        return value
+        with self._lock:
+            found = self._tables.get(table, {}).get(key)
+            if found is None:
+                return None
+            value, at, _size = found
+            if self._expired(table, at, self._clock.now()):
+                self._drop(table, key)
+                return None
+            return value
 
-    def put(self, table, key, value):
-        entries = self._tables.setdefault(table, {})
-        entries.pop(key, None)
-        entries[key] = (value, self._clock.now())
-        while len(entries) > KEPT_ENTRIES:
-            del entries[next(iter(entries))]
+    def put(self, table, key, value, size=0):
+        """Keep `value`, read from an answer of `size` bytes; one larger than `KEPT_BYTES`
+        alone is not kept."""
+        now = self._clock.now()
+        with self._lock:
+            entries = self._tables.setdefault(table, {})
+            self._bytes.setdefault(table, 0)
+            if key in entries:
+                self._drop(table, key)
+            for old in [k for k, (_v, at, _s) in entries.items()
+                        if self._expired(table, at, now)]:
+                self._drop(table, old)
+            if size > KEPT_BYTES:
+                return
+            entries[key] = (value, now, size)
+            self._bytes[table] += size
+            while len(entries) > KEPT_ENTRIES or self._bytes[table] > KEPT_BYTES:
+                self._drop(table, next(iter(entries)))
+
+    def held(self, table):
+        """(how many entries, how many bytes) of `table` are kept (for the tests)."""
+        with self._lock:
+            return len(self._tables.get(table, {})), self._bytes.get(table, 0)
 
 
 def register(app):
@@ -177,6 +212,21 @@ def may_follow(url, api_url):
     return urlsplit(url).scheme == "https" or origin_of(url) == origin_of(api_url)
 
 
+def takeable(url):
+    """Whether a redirect's address can be followed at all: one the HTTP client reads, with
+    no control character, no backslash and no user part (`someone@host`), each of which
+    readers disagree about, so that the host the token rule judges is the host asked."""
+    if any(ord(c) < 0x21 or ord(c) == 0x7f for c in url) or "\\" in url:
+        return False
+    try:
+        parsed = httpx.URL(url)
+        parts = urlsplit(url)
+        parts.port  # noqa: B018 - raises ValueError for a port out of range
+    except (httpx.InvalidURL, ValueError):
+        return False
+    return not parsed.userinfo and "@" not in parts.netloc and bool(parts.hostname)
+
+
 def token_may_go(url, api_url):
     """Whether the user's token goes with a hop to `url`: only to an `https` host under
     `onshape.com`, or to Onshape's interface's own origin as the setting names it. Any other
@@ -205,10 +255,8 @@ def pick_route():
     ctx = context()
     identity = signed_in()
     group = current_group(identity)
-    raw = request.get_data(cache=True)
-    if len(raw) > MAX_PICK_REQUEST_BYTES:
-        _bad(f"a body of {len(raw):,} bytes, over the {MAX_PICK_REQUEST_BYTES:,} allowed")
-    from .answers import json_body
+    from .answers import body_up_to, json_body
+    raw = body_up_to(MAX_PICK_REQUEST_BYTES, f"POST {PATH}")
     form = checked_form(json_body(raw), ctx["settings"].onshape_extra_origin)
     pick = Pick(ctx, identity, group, form, request_page_id(request.headers))
     try:
@@ -308,15 +356,19 @@ class Pick:
         return (self.identity.user_id, self.document_id, self.wvm, self.wvm_id) + rest
 
     def json_call(self, step, path, query=None):
-        """One call that answers JSON, through the user's calls: its JSON, or the refusal its
-        answer makes."""
+        """One call that answers JSON, through the user's calls: (its JSON, the bytes of the
+        answer), or the refusal its answer makes."""
         answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
         self.refuse_status(step, answer)
+        if answer.too_large:
+            self.refuse("onshape.pick_unreadable",
+                        f"the {step} call answered more than {onshape.MAX_JSON_BYTES:,} "
+                        "bytes; reading stopped")
         body = answer.json()
         if body is None:
             self.refuse("onshape.pick_unreadable",
                         f"the {step} call answered {answer.status} with no JSON")
-        return body
+        return body, len(answer.body)
 
     def ask(self, step, target, *, timeout_s, **kwargs):
         """A call within the pick's 60 seconds."""
@@ -327,6 +379,10 @@ class Pick:
             answer = self.calls.ask(target, step=step, timeout_s=min(left, timeout_s),
                                     keep_answer=True, **kwargs)
         except OnshapeUnreachable as exc:
+            if exc.bad_location:
+                self.refuse("onshape.export_failed",
+                            f"the {step} call was redirected to an address that cannot be "
+                            "followed")
             if exc.timed_out and left <= timeout_s:
                 self.too_long(f"in the {step} call, which timed out")
             self.refuse("onshape.unreachable", f"the {step} call: {exc}")
@@ -367,7 +423,7 @@ class Pick:
         if kind is not None:
             self.kept.append("kind")
         else:
-            body = self.json_call(
+            body, _size = self.json_call(
                 "kind", f"/documents/d/{self.document_id}/{self.wvm}/{self.wvm_id}/elements",
                 {"elementId": self.element_id})
             try:
@@ -386,8 +442,8 @@ class Pick:
         found = self.ctx["onshape_memory"].get(table, key)
         if found is not None:
             return found, True
-        body = self.json_call(step, path, query)
-        self.ctx["onshape_memory"].put(table, key, body)
+        body, size = self.json_call(step, path, query)
+        self.ctx["onshape_memory"].put(table, key, body, size)
         return body, False
 
     def _found_in(self, table, key, path, query, read):
@@ -513,6 +569,10 @@ class Pick:
             hop += 1
             url = urljoin(url, location)
             api_url = self.ctx["onshape"].api_url
+            if not takeable(url):
+                self.refuse("onshape.export_failed",
+                            f"the export of part {source['part_id']} was redirected at hop "
+                            f"{hop} to an address that cannot be followed")
             if not may_follow(url, api_url):
                 self.refuse("onshape.export_failed",
                             f"the export of part {source['part_id']} was redirected at hop "

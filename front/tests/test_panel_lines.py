@@ -5,7 +5,7 @@ sign-in; each of the four limits counted and dropped, with `panel_lines_dropped`
 import pytest
 
 from front_helpers import RELAY_KEY, Lines, front, sign_in
-from panel_helpers import PAGE_ID, example
+from panel_helpers import PAGE_ID, CountingStream, example
 from penguin_front.panel_lines import (PANEL_LINES_PER_ADDRESS_PER_HOUR,
                                        PANEL_LINES_PER_PAGE_PER_HOUR,
                                        PANEL_LINES_PER_USER_PER_HOUR,
@@ -84,12 +84,14 @@ def test_without_a_sign_in_only_the_reduced_set_is_kept(client, log):
 
 
 def test_without_a_sign_in_the_other_kinds_are_counted_and_dropped(client, log):
+    # `message_sent` is kept: the Connect page sends Onshape's page applicationInit.
     send(client, example("lines-request.json"))
-    assert [line["event"] for line in written(log)] == ["panel_opened"]
+    assert [line["event"] for line in written(log)] == [
+        "panel_opened", "panel_message_sent", "panel_message_sent"]
     [dropped] = log.events("panel_lines_dropped")
     assert dropped == {"event": "panel_lines_dropped", "page_id": PAGE_ID, "signed_in": False,
                        "by_page": 0, "by_user": 0, "by_address": 0, "by_all": 0,
-                       "not_allowed": 9, "unknown": 0, "page_dropped": 0}
+                       "not_allowed": 7, "unknown": 0, "page_dropped": 0}
 
 
 @pytest.mark.parametrize("field, value, kept", [
@@ -172,6 +174,17 @@ def test_a_batch_of_the_wrong_form_is_front_bad_request_and_never_401(client, lo
 def test_a_body_over_64_kb_is_front_bad_request(client):
     big = {"lines": [{"seq": 1, "at_ms": 1, "kind": "width", "pad": "x" * 70_000}]}
     assert send(client, big).status_code == 400
+
+
+def test_a_body_whose_length_is_over_64_kb_is_refused_before_it_is_read(client):
+    # No sign-in is needed here, so a large body must cost the front server nothing.
+    stream = CountingStream(b"x" * (65_536 + 10))
+    answer = client.post("/api/onshape/lines", input_stream=stream,
+                         environ_overrides={"CONTENT_LENGTH": str(40 * 1024 * 1024)},
+                         headers={"X-PenguinSlicer-Wizard": "1",
+                                  "X-PenguinSlicer-Page-Id": PAGE_ID})
+    assert answer.get_json()["code"] == "front.bad_request"
+    assert "41,943,040 bytes" in answer.get_json()["detail"] and stream.read_bytes == 0
 
 
 def test_hosted_a_batch_without_the_wizards_mark_is_refused(tmp_path, clock, log):

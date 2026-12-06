@@ -177,6 +177,22 @@ def test_an_index_html_without_the_placeholder_cannot_be_loaded(tmp_path):
         load_pages(folder, VERSION)
 
 
+@pytest.mark.parametrize("missing", ["connect.js", "window-end.js", "the folder"])
+def test_hosted_a_folder_without_the_two_small_scripts_stops_the_start(tmp_path, clock,
+                                                                       missing):
+    # Without them the Connect page's button would do nothing inside Onshape's panel.
+    import shutil
+
+    folder = make_dist(tmp_path / "dist")
+    if missing == "the folder":
+        shutil.rmtree(folder / "open")
+    else:
+        (folder / "open" / missing).unlink()
+    with pytest.raises(PagesUnusable, match="open/"):
+        front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.example")
+    assert load_pages(folder, VERSION).open_files is not None
+
+
 def test_a_folder_that_is_not_there_cannot_be_loaded(tmp_path):
     with pytest.raises(PagesUnusable, match="index.html"):
         load_pages(tmp_path / "nothing", VERSION)

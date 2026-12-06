@@ -856,7 +856,14 @@ sign-in, and in two other cases:
   has it. Each read writes `groups_read_again` (`user_key`, `company`, `found`, `groups`
   Onshape gave, `kept` in the cookie, `calls`; or `failed`, the code answered or `refused`
   with `status`). With the development identity, which has no tokens, nothing is read
-  (`penguin_front.groups_again`).
+  (`penguin_front.groups_again`). The front server bounds these reads itself, since the
+  page's memory of a day is in the browser's storage, which a browser may refuse and a
+  script ignores: a company Onshape did not list for the user is not read again for
+  `NOT_IN_COMPANY_S` (a day, *proposed*; at most `NOT_IN_COMPANY_ENTRIES`, 10,000, pairs
+  remembered, in memory only), and a user's groups are read again at most
+  `GROUPS_READS_PER_HOUR` (4, *proposed*) times in any hour; past either, `/api/me` answers
+  as the cookie has it, with no call, and `groups_read_again` has `calls` 0 and `failed`
+  `not_in_company` or `too_often`.
 - **Once a day, once the Onshape app is public.** How often a signed-in user's groups are
   read again on a schedule is a setting (*proposed*: `PENGUIN_GROUPS_REREAD`, `never` or a
   number of seconds; the cookie holds the time of the last read). Until the app is public it
@@ -910,7 +917,9 @@ Built: `tests/test_groups.py`, except those marked phase 4.
 - In the panel, `/api/me` naming a company the cookie does not list makes one read from
   the stand-in; the company is then accepted and the cookie holds it straight after the
   first group through the cut; outside the panel, and on every other request, nothing is
-  read (phase 4, built: `tests/test_groups_read_again.py`).
+  read; twenty companies named by one user make 4 reads in an hour, and a company Onshape
+  did not list is not read again for a day (phase 4, built:
+  `tests/test_groups_read_again.py`).
 - In the panel, an `X-PenguinSlicer-Onshape-User` other than the cookie's user answers `401`
   `front.not_signed_in` (phase 4, built: `tests/test_panel_user.py`).
 
@@ -929,7 +938,7 @@ account (Onshape's figure). **Nothing calls Onshape that can be done without it.
 | The automated tests, which use a stand-in for Onshape | None |
 | A sign-in to the hosted service | 2; for a user who keeps coming back, once for each browser |
 | Reading a signed-in user's groups once a day | None until the app is public |
-| Reading a user's groups again when `/api/me` names a company the cookie does not list, from phase 4 | 1 (`groups`); the page asks at most once a day for a user and a company they are not in |
+| Reading a user's groups again when `/api/me` names a company the cookie does not list, from phase 4 | 1 (`groups`); the page asks at most once a day for a user and a company they are not in, and the front server reads at most once a day for a user and a company Onshape did not list, and at most 4 times an hour for a user |
 | The first part picked in a Part Studio, from phase 4 | 4: `kind`, `parts`, `units`, `export` |
 | The first part picked in an Assembly, from phase 4 | 4: `kind`, `definition`, `units`, `export` |
 | Each further part in the same element within `KEPT_S` (600 s), a part already on the plate included | 1: `export` |
@@ -956,14 +965,18 @@ The token exchange writes `onshape_token` instead: Onshape's limits page counts 
 interface, and the exchange is at its OAuth address (believed not to count; the calibration
 run and Onshape's usage view confirm). From phase 4 every call goes through `Onshape.ask`
 (`call` is built on it), which gives the answer whatever its status, reads at most the bytes
-asked, and writes the `onshape_call` line with `step` (`who`, `groups`, `kind`, `parts`,
+asked (`onshape.MAX_JSON_BYTES`, 8 MiB, *proposed*, unless the call names its own limit, as
+the export does; past it the answer is `too_large`), stops reading an answer still
+arriving once the call's own time limit has passed on the clock (a time-out, as httpx's
+limit bounds each read only), and writes the `onshape_call` line with `step` (`who`, `groups`, `kind`, `parts`,
 `definition`, `units`, `export`, `download`), `hop` (on `export` and `download`), Onshape's
 `X-Rate-Limit-Remaining` as `rate_limit_remaining`, `pick_number` and `page_id`; an
 `endpoint` is the path under the interface without its query, or for a hop elsewhere its
 host and path. With `keep_answer` it writes `onshape_answer` after it (the body as text,
-its first 65,536 characters, `cut`, `bytes`; for a redirect `location_host` and
-`location_path`, never the query; `retry_after` on a `429`), but for a `200` of `export` or
-`download`. A sign-in's own answers are not kept (they hold an e-mail address). The renewal
+its first 65,536 characters, `cut`, `bytes`; the request's two tokens and the query of
+every address in the body replaced, `onshape.hidden`; for a redirect no body at all, since
+it may repeat the signed address, and `location_host` and `location_path`, never the query;
+`retry_after` on a `429`), but for a `200` of `export` or `download`. A sign-in's own answers are not kept (they hold an e-mail address). The renewal
 (`Onshape.renew`, `grant_type=refresh_token`) writes `onshape_token` with `grant`
 `refresh_token`, the exchange `grant` `authorization_code`. No line holds a token, a code,
 the client's secret or a redirect's signed query.
@@ -1145,15 +1158,20 @@ not named dropped), then takes one of `PICKS_PER_MINUTE` (30) for the user
    application/vnd.onshape.v1+octet-stream` on the call and every hop. A redirect is
    followed by hand at most `MAX_REDIRECTS` (3) times, only to `https` or to the interface's
    own origin (`picks.may_follow`), the token sent only to an `https` host under
-   `onshape.com` or that origin (`picks.token_may_go`); no `Location`, a fourth redirect or
-   another address is `onshape.export_failed`. Reading stops past `MAX_STL_BYTES`
+   `onshape.com` or that origin (`picks.token_may_go`); no `Location`, a fourth redirect,
+   another address, or one that cannot be followed (`picks.takeable`: one httpx cannot
+   read, or holding a control character, a backslash or a user part) is
+   `onshape.export_failed`. Reading stops past `MAX_STL_BYTES`
    (7,864,320): `onshape.part_too_detailed`. Bytes that are not a binary STL are
    `onshape.export_failed`.
 
 **What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` for as long as the front
 server runs, `parts`, `definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
-(256) of each, keyed by the user, document, place, element and configuration (*proposed*:
-by the user too, so that no answer of Onshape's reaches a user it was not given to).
+(256) of each and `KEPT_BYTES` (32 MiB, *proposed*) of the answers each was read from, the
+oldest dropped first, and every keeping drops the entries past their time; keyed by the
+user, document, place, element and configuration (*proposed*: by the user too, so that no
+answer of Onshape's reaches a user it was not given to). An answer that answers JSON past
+`onshape.MAX_JSON_BYTES` is `onshape.pick_unreadable`.
 **Time:** the calls together have `PICK_BOUND_S` (60) on the front server's clock; before
 each call and after each the time left is checked, and a call's own time-out is the smaller
 of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *proposed*): a
@@ -1181,7 +1199,9 @@ first 16,384 characters) and `pick_cut`, `outcome` (`part` or the code), `elemen
 ### The page's lines
 
 `POST /api/onshape/lines` (`panel_lines.lines_route`) needs `X-PenguinSlicer-Page-Id` in a
-page id's form, a JSON object of at most 65,536 bytes, `lines` of 1 to 50, each with whole
+page id's form, a JSON object of at most 65,536 bytes (a `Content-Length` over it refused
+before anything is read, and a body without one read to one byte past it,
+`answers.body_up_to`, as `POST /api/onshape/parts` does too), `lines` of 1 to 50, each with whole
 `seq` and `at_ms` and a text `kind`, else `front.bad_request`; the mark and the origin as
 every changing request; never `401`. It writes one line of component `onshape`, event
 `panel_<kind>`, for each line kept: `page_id`, `seq`, `at_ms`, `user_key` (or `signed_in`
@@ -1189,7 +1209,8 @@ false), `page_version` when `X-PenguinSlicer-Page` has the version's form, and t
 own fields as `KINDS` checks them (a string cut to its length, a field of the wrong type or
 off its list left out, a field not named dropped; a `message` over 16,384 characters cut
 and marked `cut`). Without a readable cookie only `UNSIGNED_KINDS` (`opened`,
-`signin_window`, `signin_check`, `script_fault`) are kept; a cookie whose user is not the
+`signin_window`, `signin_check`, `script_fault`, `message_sent`, the last for the Connect
+page's `applicationInit`) are kept; a cookie whose user is not the
 panel's is taken as signed in. The limits, each over an hour of the front server's clock
 (`RateLimit` with `window_s`): `PANEL_LINES_PER_PAGE_PER_HOUR` 600 for the user and the page
 id, `PANEL_LINES_PER_USER_PER_HOUR` 3,000 for the user, `PANEL_LINES_PER_ADDRESS_PER_HOUR`
@@ -1210,6 +1231,44 @@ page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
 out). `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
+
+Every load of the page in Onshape's panel has a page id. The front server records the load
+itself, the sign-in's trip, every pick with every call it made and every answer of Onshape's
+but the STL, and the page sends its own lines: every message heard from and sent to
+Onshape's page whole, the small window's steps, the group chosen, each pick heard, sent and
+ended. No token, code, cookie or secret is in any line. The Connect page's load and the
+wizard's that followed it are tied by the second's heading. The commands, from the
+repository's root:
+
+```
+make -C front log ARGS="--report panel --since 2h"
+make -C front log ARGS="--report panel --since 2026-12-07T19:00:00-08:00 --until 2026-12-07T20:00:00-08:00"
+make -C front log ARGS="--report panel --since 1h --folder /path/to/a/log/folder"
+make -C front log ARGS="--event panel_message_heard --since 2h --json"
+make -C front log ARGS="--report onshape"
+```
+
+The first three print stories; the fourth prints one kind of line whole, for a message the
+story cuts short; the last is the year's calls, the downloads after an export's redirect
+counted apart.
+
+Every reading of Onshape is a table or a file, each row marked believed, so that a
+correction from the record is a change of a row, not of the code around it:
+
+| What is believed | Where it is read |
+|---|---|
+| The names under which a click names its part, and an Assembly's path to it | `front/src/penguin_front/pick_reading.py`, `PART_ID_ROWS` and `PATH_ROWS` |
+| The kind of an element, a Part Studio's parts, an assembly's definition, the instance's number in its name, the units | `front/src/penguin_front/pick_reading.py`: `element_kind`, `part_in_studio`, `walk`, `INSTANCE_NUMBER`, `units_of` |
+| The export's parameters and the redirect it answers | `front/src/penguin_front/picks.py`: `EXPORT_ACCEPT`, `EXPORT_UNITS`, `may_follow`, `token_may_go` |
+| The fake Onshape's answers to those calls | `contracts/examples/onshape-interface/`, with its README marking each |
+| The messages with Onshape's page: asking for a whole part, the answer, a pending answer | `onshape/src/onshape-panel.js`, its opening comment; the fake's in `onshape/fake/fake-onshape.js` and `contracts/examples/onshape-front/selection-answer-*.json` |
+| The address's parameters and their forms | `onshape/src/open/open-context.js`, `PARAMETERS` |
+| The panel's user is the signed-in user; the panel's company is a group | `wizard/src/panel-user-guard.js`, `wizard/src/panel-group.js` |
+
+A calibration run compares a recorded message or answer with the fake's and corrects the
+fake's file and the reading's row together, as
+[the contract's section on the fake Onshape](../contracts/onshape-front-server.md#the-fake-onshape)
+says.
 
 ### The fake Onshape's interface
 
@@ -4292,7 +4351,11 @@ for the slice service, each a commit (seven to forty hexadecimal digits) or a wh
 both required, since a release that changes one service leaves the other on the commit it
 ran. `health` (`200` with the version expected, and that version in the header), `page`
 (`GET /` `302` to `/signin`), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
-and `GET /connector.py` `200` naming the address checked), `mark` (`POST /api/parts`
+and `GET /connector.py` `200` naming the address checked), `onshape` (from phase 4:
+`GET /?in=onshape` `200`, the Connect page with its button, the version and a policy whose
+`frame-ancestors` names Onshape; `GET /open/connect.js` and `/open/window-end.js` `200`;
+a hosted front server whose built folder `open/` lacks either does not start,
+`pages.OPEN_NEEDED`), `mark` (`POST /api/parts`
 without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
 `signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `joints`: the report of the
 joints asked every `--round-s` 10 s for at most `--wait-s` 150 s until

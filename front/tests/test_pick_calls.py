@@ -87,6 +87,47 @@ def test_at_most_256_answers_of_a_kind_are_kept_the_oldest_dropped(clock):
     assert memory.get("parts", KEPT_ENTRIES) == [KEPT_ENTRIES]
 
 
+def test_answers_past_their_ten_minutes_are_dropped_at_the_next_keeping(clock):
+    # An entry no one reads again is not kept until 256 newer push it out.
+    from penguin_front.picks import Memory
+
+    memory = Memory(clock)
+    memory.put("parts", "a", [1], size=10)
+    memory.put("kind", "k", "PARTSTUDIO")
+    clock.advance(KEPT_S)
+    memory.put("parts", "b", [2], size=10)
+    assert memory.held("parts") == (1, 10)
+    assert memory.held("kind") == (1, 0)
+
+
+def test_the_answers_of_a_kind_are_bounded_by_their_bytes_the_oldest_dropped(clock):
+    from penguin_front.picks import KEPT_BYTES, Memory
+
+    memory = Memory(clock)
+    third = KEPT_BYTES // 3
+    for key in "abcd":
+        memory.put("definition", key, [key], size=third)
+    assert memory.get("definition", "a") is None
+    assert memory.held("definition") == (3, 3 * third)
+    memory.put("definition", "huge", ["x"], size=KEPT_BYTES + 1)
+    assert memory.get("definition", "huge") is None
+    assert memory.held("definition") == (3, 3 * third)
+
+
+def test_a_json_answer_past_its_limit_is_unreadable_and_not_read_whole(client, onshape, log,
+                                                                      monkeypatch):
+    from penguin_front import onshape as onshape_module
+
+    monkeypatch.setattr(onshape_module, "MAX_JSON_BYTES", 200)
+    onshape.parts = onshape.parts + [{"partId": f"P{n}", "name": "N" * 100,
+                                      "bodyType": "solid"} for n in range(50)]
+    report = post_pick(client).get_json()
+    assert report["code"] == "onshape.pick_unreadable"
+    assert "200 bytes" in report["detail"]
+    [parts] = [a for a in log.events("onshape_answer") if a["step"] == "parts"]
+    assert parts["cut"] is True and parts["bytes"] == 201
+
+
 def test_what_one_user_asked_is_not_given_to_another(app, client, onshape):
     post_pick(client)
     onshape.user = {**onshape.user, "id": "5f1e0c2a9b3d4e6f7a8b9c0e", "name": "Sam"}

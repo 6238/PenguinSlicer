@@ -5,7 +5,10 @@ lists, the two hashes among it, and no token, cookie or signed query of a redire
 
 import hashlib
 import json
+import secrets
 
+import flask
+import secret_watch
 from onshape_standin import SPACER
 from panel_helpers import OTHER_PAGE_ID, example, pick_body, post_pick
 from pick_fixtures import *  # noqa: F403 - the fixtures
@@ -102,6 +105,40 @@ def test_a_429s_answer_holds_its_wait(client, log, onshape):
     onshape.plan("kind", 429, {"message": "slow down"}, headers={"Retry-After": "7"})
     post_pick(client)
     assert log.events("onshape_answer")[0]["retry_after"] == "7"
+
+
+def test_a_redirect_keeps_no_body_so_a_body_repeating_its_address_writes_no_signature(
+        client, log, onshape):
+    # Many servers write the address of a redirect into its body as well: the signed query
+    # must reach no line by that road either. The signature is noted as a secret, so the
+    # suite's watch fails the test should it be written.
+    def plant():
+        signature = secrets.token_urlsafe(24)
+        secret_watch.current.secret(signature)
+        location = (f"{onshape.url}/api/v13/documents/d/5f0c2a9e1b7d4c3a8e6f0001/externaldata/"
+                    f"0123456789abcdef01234561?hop=1&signature={signature}")
+        onshape.plan("export", 307, f'<a href="{location}">{location}</a>'.encode(),
+                     headers={"Location": location})
+    onshape.on_call["export"] = plant
+    assert post_pick(client).status_code == 200
+    [redirect] = [a for a in log.events("onshape_answer") if a["step"] == "export"]
+    assert redirect["body"] == "" and redirect["bytes"] > 0
+    assert redirect["location_path"].endswith("/externaldata/0123456789abcdef01234561")
+
+
+def test_a_kept_body_never_holds_the_users_tokens_or_an_addresss_query(client, log, onshape):
+    # A refusal that repeats the request's `Authorization`, or names an address with a query,
+    # is kept with the token and the query replaced.
+    def plant():
+        bearer = flask.request.headers["Authorization"]
+        onshape.plan("kind", 403, {"message": "Forbidden", "request": {
+            "Authorization": bearer, "see": "https://cad.onshape.com/help?token=abcdefgh12345678"}})
+    secret_watch.current.secret("abcdefgh12345678")
+    onshape.on_call["kind"] = plant
+    assert post_pick(client).get_json()["code"] == "onshape.document_not_readable"
+    [kind] = [a for a in log.events("onshape_answer") if a["step"] == "kind"]
+    assert "Bearer [access token]" in kind["body"]
+    assert "https://cad.onshape.com/help?[query]" in kind["body"]
 
 
 def test_a_failed_downloads_answer_is_kept(client, log, onshape):

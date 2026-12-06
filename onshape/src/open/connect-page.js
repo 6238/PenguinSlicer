@@ -6,7 +6,7 @@
 // connect.js runs it on the page's own document and window.
 import { readPanelContext } from './open-context.js';
 import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from './connect-trip.js';
-import { createLines, everySecondsOf } from './open-lines.js';
+import { createLines, everySecondsOf, messageText } from './open-lines.js';
 import { faultText, openedFields, pageIdOf, steadyClock } from './open-page.js';
 import { createOpenApi } from './open-request.js';
 import { WINDOW_BLOCKED } from './open-sentences.js';
@@ -67,8 +67,24 @@ export function startConnectPage({ doc, win, clock = steadyClock, fetch = (...ar
   doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') lines.flush(); });
   win.addEventListener('pagehide', () => lines.flush());
 
+  // applicationInit with the three ids as they arrived, to the same origin the wizard sends to,
+  // as PenguinCAM's panel does on every load, signed in or not (SEEN); sent at once, its line
+  // `message_sent` written after the opened line.
+  let sent = null;
+  let framed = false;
+  try { framed = win.parent !== win; } catch { framed = true; }
+  if (framed) {
+    const init = { messageName: 'applicationInit', ...context.messageIds };
+    try {
+      win.parent.postMessage(init, context.target.origin);
+      sent = { target_origin: context.target.origin, ...messageText(init) };
+    } catch (error) {
+      fault(error);
+    }
+  }
   openedFields({ win, doc, context, home: 'connect' })
     .then((fields) => lines.add('opened', fields))
-    .catch(fault);
+    .catch(fault)
+    .then(() => { if (sent) lines.add('message_sent', sent); });
   return { trip, lines, pageId };
 }

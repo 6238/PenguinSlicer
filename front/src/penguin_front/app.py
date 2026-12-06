@@ -26,7 +26,7 @@ from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, configuration, connector_files, connector_routes, from_wizard,
-               guides, hosting, identity, joints, pages, panel, panel_lines, parts, picks,
+               groups_again, guides, hosting, identity, joints, pages, panel, panel_lines, parts, picks,
                printer, reports, settings_table, signing_in, slices, streams)
 from .onshape import Onshape
 from .panel_rules import request_page_id
@@ -85,7 +85,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "cookie_key": cookie_key,
         "pages": pages.load_pages(settings.wizard_dist, version,
                                   printer_poll_s=settings.printer_poll_s,
-                                  retry_first_wait_s=settings.retry_first_wait_s),
+                                  retry_first_wait_s=settings.retry_first_wait_s,
+                                  require_open=settings.hosted),
         "state_bucket": state_bucket or hosting.state_bucket(settings, clock),
         "slice": slice_client or SliceClient(settings.slice_url),
         "part_uploads": RateLimit(clock, parts.PART_UPLOADS_PER_MINUTE),
@@ -155,7 +156,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         newest.on_take_up(ctx["relay"].take_up)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
                  asking, streams, reports, printer, hosting, joints, guides, panel, picks,
-                 panel_lines):
+                 panel_lines, groups_again):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)

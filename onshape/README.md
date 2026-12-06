@@ -53,7 +53,10 @@ with what to do.
   how to allow it.
 - **Two small scripts run without a sign-in:** the Connect page's and the small window's last
   page's. They hold none of the wizard's code and no secret, and are served at a path of
-  their own, so that a browser without a sign-in still receives nothing of the wizard.
+  their own, so that a browser without a sign-in still receives nothing of the wizard. The
+  Connect page, like the wizard's page, greets Onshape's page with the opening message as it
+  loads, as PenguinCAM's panel does whether or not anyone is signed in: what Onshape does
+  with a panel that stays silent is not known.
 - **Messages to Onshape's page go to the origin the browser says embeds the page,** when it is
   an Onshape address; else to the address Onshape named; else to any, as PenguinCAM's panel
   sends, since a message sent to a wrong origin is dropped in silence. Messages carry ids only.
@@ -72,8 +75,9 @@ any fault of its scripts. Lines go at most every two seconds, at most fifty and 
 time, each batch once and never again, and at once when the page is hidden or left. A page
 holding more than 200 unsent lines drops the newest and says how many. No token, code of a
 sign-in, cookie or secret is ever in a line; the values in the page's address are not, only
-the names of the ones it took. Without a sign-in only four kinds are kept: the page opened,
-the sign-in window's steps, the checks of who is signed in, and a fault of a script.
+the names of the ones it took. Without a sign-in only five kinds are kept: the page opened,
+the messages sent to Onshape's page, the sign-in window's steps, the checks of who is signed
+in, and a fault of a script.
 
 ## The fake Onshape's page
 

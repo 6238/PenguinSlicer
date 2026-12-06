@@ -15,7 +15,7 @@ OPEN = {"connect.js": b"import './connect-trip.js';\n",
 @pytest.fixture
 def client(tmp_path, clock):
     dist = make_dist(tmp_path / "dist")
-    (dist / "open").mkdir()
+    (dist / "open").mkdir(exist_ok=True)
     for name, data in OPEN.items():
         (dist / "open" / name).write_bytes(data)
     # Neither a hidden file nor a folder inside is served.
@@ -49,6 +49,10 @@ def test_no_file_of_the_wizards_own_code_is_served_without_a_sign_in(client):
     assert client.get("/assets/panel.3f9a1c2b7e04.js").status_code == 401
 
 
-def test_a_built_folder_without_open_serves_none(tmp_path, clock):
+def test_on_one_machine_a_built_folder_without_open_serves_none(tmp_path, clock):
+    # Hosted, such a folder stops the start (tests/test_pages.py).
+    import shutil
+
+    shutil.rmtree(make_dist(tmp_path / "dist") / "open")
     client = front(tmp_path, clock, Lines()).test_client()
     assert client.get("/open/connect.js").status_code == 404

@@ -144,7 +144,9 @@ afresh.
 the page id from `penguinslicer-page-id` (`pageIdOf`), the extra origin and the lines' seconds
 from their tags, its own requests by `createOpenApi` (`X-PenguinSlicer-Page`, `-In: onshape`,
 `-Page-Id`, and the mark on its `POST`; `whoIsSignedIn` a `GET /api/me`, each attempt bounded at
-15 s), the line `opened` with `home` `connect`, every uncaught error and rejection a
+15 s), the line `opened` with `home` `connect`, in a frame `applicationInit` with `messageIds`
+posted at once to `target.origin` (as PenguinCAM's panel does on every load, SEEN) and its
+line `message_sent` after `opened`, every uncaught error and rejection a
 `script_fault` `connect`; signed in, `location.replace(addressAfter(location, pageId))`; failed
 or blocked, the two sentences in `#connect-message` and `#connect-remedy`, unhidden; lines sent
 at `visibilitychange` to hidden and at `pagehide`.

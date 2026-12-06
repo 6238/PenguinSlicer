@@ -21,6 +21,10 @@ an argument refused), so whatever runs it can tell the owner.
 3. `file`: `GET /assets/<a name>` with no sign-in answers `401` `front.not_signed_in`
    (no browser without a sign-in is given the wizard's code), and `GET /connector.py`
    answers `200` with the printer connector's file naming the address checked.
+   `onshape`, from phase 4: `GET /?in=onshape` with no sign-in answers `200`, the Connect
+   page (its button `connect`), with the version and a policy whose `frame-ancestors` names
+   Onshape; and `GET /open/connect.js` and `/open/window-end.js` answer `200` (a hosted front
+   server does not start without them, pages.py).
 4. `mark`: a changing request (`POST /api/parts`) without the wizard's mark, from another
    site, is refused `403` `front.not_from_wizard`.
 5. `signed-out`: `GET /api/me` with no sign-in answers `401` `front.not_signed_in` as an
@@ -73,6 +77,8 @@ GATHERED_RECENT_S = 60
 #: one about once a minute, the first about a minute after the start.
 LOG_DUE_S = 150
 JOINTS_PATH = "/health/joints"
+#: The small scripts the Connect page and the small window's last page load, with no sign-in.
+OPEN_SCRIPTS = ("connect.js", "window-end.js")
 
 
 class Check:
@@ -143,6 +149,32 @@ class Check:
             self.say("file", answer.status_code == 200 and named and self._versioned(answer),
                      f"GET /connector.py answered {answer.status_code}"
                      + ("" if named else f", not naming {host[2:]}"))
+
+    def onshape(self):
+        answer = self.ask("onshape", "GET", "/?in=onshape")
+        if answer is not None:
+            given = answer.headers.get("Content-Security-Policy", "")
+            ancestors = next((part.strip() for part in given.split(";")
+                              if part.strip().startswith("frame-ancestors")), "")
+            framed = "onshape.com" in ancestors
+            button = 'id="connect"' in answer.text
+            self.say("onshape", answer.status_code == 200 and framed and button
+                     and self._versioned(answer),
+                     f"GET /?in=onshape with no sign-in answered {answer.status_code}"
+                     + ("" if button else ", with no Connect button")
+                     + ("" if framed else f", its policy's {ancestors or 'frame-ancestors'} "
+                                          "not naming Onshape")
+                     + ", expected 200, the Connect page Onshape may frame")
+        seen = []
+        for name in OPEN_SCRIPTS:
+            answer = self.ask("onshape", "GET", f"/open/{name}")
+            if answer is not None:
+                seen.append((name, answer.status_code))
+        if len(seen) < len(OPEN_SCRIPTS):
+            return  # each request with no answer has said so
+        self.say("onshape", all(status == 200 for _name, status in seen),
+                 "; ".join(f"GET /open/{name} answered {status}" for name, status in seen)
+                 + ", expected 200 each: the Connect page's scripts")
 
     def mark(self):
         answer = self.ask("mark", "POST", "/api/parts?units=mm", content=b"x",
@@ -334,7 +366,8 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
         reduced = _reduced(_report(check)[0])
         for what in reduced:
             stdout.write(f"WARNING  reduced: {REDUCED.get(what, what)}\n")
-        for step in (check.health, check.page, check.file, check.mark, check.signed_out):
+        for step in (check.health, check.page, check.file, check.onshape, check.mark,
+                     check.signed_out):
             step()
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):

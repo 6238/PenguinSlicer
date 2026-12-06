@@ -39,7 +39,12 @@ def app(tmp_path, clock, log, onshape):
 
 @pytest.fixture
 def client(app, onshape):
-    return signed_in(app, onshape)
+    signed = signed_in(app, onshape)
+    # After the sign-in Onshape lists the company named, so that no read leaves it
+    # remembered as one the user is not in, which would answer the next request from the
+    # cookie with no call.
+    onshape.companies = onshape.companies + [{"id": NEW, "name": "Another Robotics"}]
+    return signed
 
 
 def tokens_in(app, client, clock):

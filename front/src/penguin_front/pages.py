@@ -87,10 +87,17 @@ def _figure(seconds):
     return f"{seconds:.3f}".rstrip("0").rstrip(".")
 
 
-def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None):
+#: The small scripts of `open/` without which the Connect page and the small window's last
+#: page do nothing inside Onshape's panel: a hosted front server does not start without them.
+OPEN_NEEDED = ("connect.js", "window-end.js")
+
+
+def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
+               require_open=False):
     """`printer_poll_s`: when given, the page's asks of the printer's status come this many
     seconds apart (`POLL_META`, after the version's tag). `retry_first_wait_s`: when given, the
-    page's first wait of retrying (`RETRY_META`, after those)."""
+    page's first wait of retrying (`RETRY_META`, after those). `require_open` (a hosted front
+    server): a folder whose `open/` lacks a file of `OPEN_NEEDED` cannot be served."""
     index_path = folder / "index.html"
     try:
         text = index_path.read_bytes().decode("utf-8")
@@ -113,7 +120,11 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None):
         for path in sorted(folder_of_open.iterdir()):
             if path.is_file() and not path.name.startswith("."):
                 open_files[path.name] = path.read_bytes()
-    tags = "".join(tag.format(seconds=_figure(seconds))
+    missing = [name for name in OPEN_NEEDED if name not in open_files]
+    if require_open and missing:
+        raise PagesUnusable(f"{folder_of_open} lacks {', '.join(missing)}: the wizard's "
+                            "built folder open/ must hold the Connect page's scripts")
+    tags ="".join(tag.format(seconds=_figure(seconds))
                    for tag, seconds in ((POLL_META, printer_poll_s),
                                         (RETRY_META, retry_first_wait_s))
                    if seconds is not None)

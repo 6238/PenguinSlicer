@@ -8,6 +8,7 @@ import pytest
 from front_helpers import Lines, front, sign_in
 from onshape_standin import OnshapeStandIn
 from panel_helpers import COMPANY, OTHER_PAGE_ID, panel_app, panel_headers, signed_in
+from penguin_front.groups_again import GROUPS_READS_PER_HOUR, NOT_IN_COMPANY_S
 
 NEW = "61a9c0d2e4b7f80012345678"
 
@@ -123,6 +124,49 @@ def test_any_other_refusal_answers_as_the_cookie_has_it(client, log, onshape):
     line = log.events("groups_read_again")[0]
     assert (line["failed"], line["status"]) == ("refused", 403)
     assert log.events("onshape_answer")[0]["status"] == 403
+
+
+def test_a_user_naming_many_companies_reads_again_only_so_often_an_hour(client, log, onshape,
+                                                                         clock):
+    # The page's own memory of a day is in the browser's storage, which a browser may refuse
+    # and a script ignores: the front server bounds the reads itself.
+    answers = [me(client, f"{n:024x}") for n in range(1, 21)]
+    assert {a.status_code for a in answers} == {200}
+    assert len(onshape.stepped("groups")) == GROUPS_READS_PER_HOUR
+    assert [g["id"] for g in answers[-1].get_json()["groups"]] == [COMPANY]
+    limited = [line for line in log.events("groups_read_again")
+               if line.get("failed") == "too_often"]
+    assert len(limited) == 20 - GROUPS_READS_PER_HOUR and limited[0]["calls"] == 0
+    clock.advance(3600)
+    me(client, f"{99:024x}")
+    assert len(onshape.stepped("groups")) == GROUPS_READS_PER_HOUR + 1
+
+
+def test_a_company_onshape_does_not_list_is_not_read_again_for_a_day(client, log, onshape,
+                                                                    clock):
+    me(client)
+    assert me(client).status_code == 200
+    assert me(client, NEW.upper()).status_code == 200
+    assert len(onshape.stepped("groups")) == 1
+    assert log.events("groups_read_again")[-1] == {
+        "event": "groups_read_again", "page_id": OTHER_PAGE_ID,
+        "user_key": onshape.user["id"], "company": NEW.upper(), "calls": 0,
+        "failed": "not_in_company"}
+    clock.advance(NOT_IN_COMPANY_S)
+    me(client)
+    assert len(onshape.stepped("groups")) == 2
+
+
+def test_the_memory_of_users_not_in_a_company_is_bounded(clock):
+    from penguin_front.groups_again import NOT_IN_COMPANY_ENTRIES, NotInCompany
+
+    memory = NotInCompany(clock)
+    for n in range(NOT_IN_COMPANY_ENTRIES + 1):
+        memory.note("user", f"{n:024x}")
+    assert not memory.knows("user", f"{0:024x}") and memory.knows("user", f"{1:024x}")
+    clock.advance(NOT_IN_COMPANY_S)
+    memory.note("user", "new")
+    assert memory.held() == 1
 
 
 def test_with_the_development_identity_nothing_calls_onshape(tmp_path, clock, onshape):

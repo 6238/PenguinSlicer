@@ -15,7 +15,7 @@ whenever the batch could be read, never `401`.
 
 from flask import Response, request
 
-from .answers import json_body
+from .answers import body_up_to, json_body
 from .connector_routes import client_of
 from .context import context
 from .errors import FrontError
@@ -87,7 +87,7 @@ KINDS = {
     "width": {"width_px": WHOLE},
 }
 #: The kinds kept without a sign-in.
-UNSIGNED_KINDS = ("opened", "signin_window", "signin_check", "script_fault")
+UNSIGNED_KINDS = ("opened", "signin_window", "signin_check", "script_fault", "message_sent")
 
 
 def register(app):
@@ -164,10 +164,7 @@ def lines_route():
     page_id = request_page_id(request.headers)
     if page_id is None:
         _bad("no X-PenguinSlicer-Page-Id in a page id's form")
-    raw = request.get_data(cache=True)
-    if len(raw) > MAX_LINES_REQUEST_BYTES:
-        _bad(f"a body of {len(raw):,} bytes, over the {MAX_LINES_REQUEST_BYTES:,} allowed")
-    body = json_body(raw)
+    body = json_body(body_up_to(MAX_LINES_REQUEST_BYTES, f"POST {PATH}"))
     if not isinstance(body, dict):
         _bad("the body is not a JSON object")
     lines = body.get("lines")

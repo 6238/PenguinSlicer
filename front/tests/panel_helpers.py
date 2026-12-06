@@ -5,6 +5,7 @@ contracts/examples/onshape-front/.
 
 Nothing here reads the real clock or sleeps."""
 
+import io
 import json
 from pathlib import Path
 
@@ -70,6 +71,24 @@ def pick_body(name="pick-request-part-studio.json", **changes):
 def post_pick(client, body=None, **headers):
     return client.post("/api/onshape/parts", json=pick_body() if body is None else body,
                        headers=panel_headers(**headers))
+
+
+class CountingStream(io.BytesIO):
+    """A request's body that counts the bytes the front server reads of it."""
+
+    def __init__(self, data):
+        super().__init__(data)
+        self.read_bytes = 0
+
+    def read(self, size=-1):
+        data = super().read(size)
+        self.read_bytes += len(data)
+        return data
+
+    def readinto(self, buffer):
+        count = super().readinto(buffer)
+        self.read_bytes += count
+        return count
 
 
 __all__ = ["DEV_GROUP"]
