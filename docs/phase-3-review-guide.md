@@ -98,8 +98,8 @@ In the order the work needs them; the first three unblock everything else.
 8. **Narrow the agents' Cloudflare token to DNS alone**, whenever you wish, once the hosting
    is set up; the setup command then needs the wider token only when a bucket or its rule
    changes ([the design, The buckets](specs/2026-12-05-phase-3-hosting-design.md#the-buckets)).
-9. **Declare phase 3 done** when its "Done when" has been walked. The agent then removes the
-   trials' leftovers ([section 3](#3-what-exists-at-railway-and-cloudflare-now)).
+9. **Declare phase 3 done** when its "Done when" has been walked. The trials'
+   leftovers are already removed ([section 3](#3-what-exists-at-railway-and-cloudflare-now)).
 
 ## 3. What exists at Railway and Cloudflare now
 
@@ -122,15 +122,13 @@ services: no deployment, domain, variable or volume. They are left from before t
 against staging, and the owner's token was refused when it tried to delete them
 ([the hosting guide](guides/hosting.md#the-two-empty-entries-in-staging)).
 
-**Railway, the owner's own workspace:** the trial project `penguinslicer-trial`, empty (its
-four trial services and their custom domain deleted; one volume pending deletion until
-Mon 2026-12-07 18:25 PT). Kept for a later measurement; the agent deletes it when phase 3 is
-declared done.
+**Railway, the owner's own workspace:** nothing of PenguinSlicer's. The trial project
+`penguinslicer-trial` was deleted on Sat 2026-12-05 21:29 PT, at the owner's request.
 
 **Cloudflare, R2:** `penguinslicer-state` (rule: files under `sliced/` deleted three days
-after last stored) and `penguinslicer-log` (rule: every file after ninety days); and the
-trial bucket `penguinslicer-trial-1206`, kept to read when R2 really deletes under a rule,
-which the agent removes afterwards. Neither credential may be given the trial bucket.
+after last stored) and `penguinslicer-log` (rule: every file after ninety days). The trial bucket
+`penguinslicer-trial-1206` was read and deleted on Sat 2026-12-05 21:28 PT
+([what it showed](orchestration/phase-3/trials/r2.md)).
 
 **Cloudflare, the zone `popcornpenguins.com`:** a proxied CNAME `penguinslicer` to Railway's
 target, and the TXT `_railway-verify.penguinslicer` that verifies it. The trial's two records

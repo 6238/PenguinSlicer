@@ -345,6 +345,9 @@ such a refusal (and a closed connection) on a new connection by name.
   `_railway-verify.penguinslicer-trial` TXT) deleted; no zone setting changed.
 - The workspace is still on the Trial plan (`isTrialing: true`, $5 credit).
 
+The trial project was deleted on Sat 2026-12-05 21:29 PT, at the owner's request, with the
+second command below; nothing of PenguinSlicer's is left in the owner's own workspace.
+
 To delete the trial project (it is permanent):
 
 ```
