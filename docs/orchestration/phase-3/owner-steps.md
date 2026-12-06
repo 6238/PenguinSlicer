@@ -2,7 +2,8 @@
 
 Written Sat 2026-12-05, Pacific time. Two things only you can do, in either order: register
 the PenguinSlicer Onshape app, and make two credentials at Cloudflare R2. Each ends with
-secrets stored in the Keychain. When both are done the agent can bring PenguinSlicer up at
+values stored in the Keychain, and one value, the Onshape app's client identifier, given to
+the agent in the conversation. When both are done the agent can bring PenguinSlicer up at
 `https://penguinslicer.popcornpenguins.com`.
 
 PenguinSlicer has one hosted environment, production (your decision of Sat 2026-12-05).
@@ -11,12 +12,11 @@ Where this guide and
 
 ## What ends up in the Keychain
 
-Six secrets, each stored with `make secret-set` in `~/agents/control` on the Mac, under
+Five values, each stored with `make secret-set` in `~/agents/control` on the Mac, under
 exactly these names:
 
 | Name | What it is | From |
 |---|---|---|
-| `PENGUINSLICER_ONSHAPE_CLIENT_ID` | The Onshape app's client identifier | Part 1 |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The Onshape app's secret | Part 1 |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID` | The front server's credential for its two buckets: its id | Part 2 |
 | `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The same credential: its secret | Part 2 |
@@ -26,11 +26,20 @@ exactly these names:
 For each: `make secret-set SCOPE=popcornpenguins NAME=<the name>` and paste the value when
 asked. Use the same scope you used for `RAILWAY_API_TOKEN`, which reached the agent.
 
+Three of the five are secrets in the full sense: the Onshape app's secret and the two secret
+access keys. The two access key ids are identifiers, useless without their secret keys; they
+are stored the same way only because each is copied from the same Cloudflare page as its
+secret, as one pair.
+
+The Onshape app's **client identifier is not a secret**: it appears in the address bar of
+every user who signs in. Paste it to the agent in the conversation; it is kept as a plain
+setting in the repository.
+
 The names start with `PENGUINSLICER_` because the agent's container already holds
 `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` for PenguinCAM's development app, and the
 two products' secrets must not be mixed up.
 
-When all six are stored, re-enter the agent's shell from the Mac and resume the session, as
+When all five are stored, re-enter the agent's shell from the Mac and resume the session, as
 you did for the Railway token: secrets reach the agent only when its shell starts.
 
 ## Part 1. Register the PenguinSlicer Onshape app
@@ -53,8 +62,8 @@ you did for the Railway token: secrets reach the agent only when its shell start
 
 5. Click to create the application. Onshape shows the secret once and never again: store it
    straight away as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`.
-6. The client identifier is on the app's **Keys and secret** tab. Store it as
-   `PENGUINSLICER_ONSHAPE_CLIENT_ID`.
+6. The client identifier is on the app's **Keys and secret** tab. Paste it to the agent in
+   the conversation; it is not a secret.
 
 Notes on the form:
 
@@ -126,7 +135,7 @@ when R2 deletes old files. Do not select it for either credential. The agent rem
 
 ## What happens next
 
-Once the six secrets have reached the agent, it:
+Once the five values and the client identifier have reached the agent, it:
 
 1. Checks each with a harmless read (lists the log bucket with the read-only credential;
    writes and deletes one small file in each bucket with the front server's).
