@@ -1104,7 +1104,8 @@ later call of it is refused at the primitive, unsent, for as long as the page li
 resolves to `{ok: false, stopped: true, guarded: true}`), and `onTrip` is called once for it with
 `{primitive, kind, count, window_s, stack}` (the first six frames). main.js sends that as a
 failure report `loop_guard_tripped` through the api with `unguarded`, which the guard cannot
-block, and shows in place of the step "PenguinSlicer stopped something that was repeating."
+block, outside the reports' `REPORTS_PER_MIN` and sent again on the retry policy's waits until it
+is taken, for as long as the page lives (`reports.js`, `sendTrip`), and shows in place of the step "PenguinSlicer stopped something that was repeating."
 with Reload. The ceilings are about five times the honest peak of 60 a minute (the printer's
 status every second after a pairing, a slice asked every 2 s, the lines every 2 s, a message
 to Onshape's page at most once a click); the joined suite, polling every 50 ms, raises them
