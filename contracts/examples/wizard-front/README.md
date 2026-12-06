@@ -56,6 +56,8 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [report-drawing-request.json](report-drawing-request.json) | The body of `POST /api/reports/drawing`: one summary of the Preview step, with its Preview fields | 2 |
 | [signout.json](signout.json) | The `200` answer to `POST /api/signout` | 3 |
 | [signin-window-signed-in.json](signin-window-signed-in.json) | The message the callback's small window sends its opener after a sign-in | 4 |
+| [signin-window-failed.json](signin-window-failed.json) | The message the small window sends its opener after a failed trip, here one the user refused, with its error report | 4 |
+| [sign-in-renewing.json](sign-in-renewing.json) | The `503` answer to a request whose renewal of Onshape's tokens was refused: a quiet retry | 4 |
 | [printer-no-printer.json](printer-no-printer.json) | The `200` answer to `GET /api/printer`: no printer paired | 5 |
 | [printer-free.json](printer-free.json) | The `200` answer to `GET /api/printer`: free, after another user's print that finished | 5 |
 | [printer-free-with-sources.json](printer-free-with-sources.json) | The `200` answer to `GET /api/printer`: free, with its nozzle, the external spool and an AMS of four slots, one empty | 5 |

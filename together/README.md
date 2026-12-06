@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of thirteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of fourteen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -38,6 +38,7 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_browser_walk.py` | the wizard's build in Chromium over the real servers: parts, layout, slice, the layer preview of the stand-in's file, Download's bytes, and the page's report in the log |
 | `test_browser_sign_in.py` | an open page following a slice signs in again by the trip when the front server restarts with a new cookie key, and comes back to the same slice job |
 | `test_browser_onshape_sign_in.py` (phase 3) | with the development identity off and the sign-in sent to a stand-in for Onshape on loopback (`joined/onshape.py`, standard library only): Chromium follows the real redirects across two origins, keeps the trip's own cookie by its real path and attributes, and the page opens signed in as the Onshape user; the page's Sign out lands on the signed-out page with nothing sent to Onshape; a refused trip ends on the front server's failed sign-in page, not the wizard's. It found the page's trip, started by a request answered not signed in while signing out, cutting the leaving short and signing the user straight back in (fixed in the wizard, Sat 2026-12-05) |
+| `test_browser_onshape_panel.py` (phase 4) | the page in Onshape's panel: the wizard's build in Chromium inside the fake Onshape's page (`onshape/fake/`, served on another port: another origin, the same site), over the real front server signing in and calling Onshape's interface through the stand-in (`joined/onshape.py`, which also answers a pick's calls from the files of `contracts/examples/onshape-interface/`). The front server's Connect page runs the real small script; a real second window makes the trip and its last page tells a real opener; the page loads again as the wizard; a real message crosses from the fake Onshape's page into the frame and back; a click becomes a part on the Parts step with its name and units; then the front server's log folder holds the panel's story, read by the story command, with no token, code, cookie or secret in any line. Its first run found the stand-in's units: the example spacer is in millimetres, and read as inches it was refused as too large |
 | `test_deploy_walk.py` (phase 3) | the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) whole against the shared servers: the test identity's cookie made by the front server's own code in a process of its own opens in the running front server, and every request the walk makes, written against a stand-in in `deploy/`'s suite, is accepted and answered as it expects, from who is signed in to the sliced file downloaded and signing out; about 0.2 s. It imports the walk from the checkout, the one module of another project the suite imports |
 | `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
@@ -57,6 +58,7 @@ prints under a hundred lines.
 
 | Interval | Default | In the run | Setting |
 |---|---|---|---|
+| The page's batches of lines in Onshape's panel | 2 s | 0.05 s | front server, `PENGUIN_PANEL_LINES_S`, written into the page it serves |
 | The front server's gathering of the slice service's lines, which a stopping slice service waits for | 5 s | 0.05 s | front server, `PENGUIN_LOG_GATHER_S` |
 | The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
 | The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |

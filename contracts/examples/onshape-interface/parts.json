@@ -1,0 +1,29 @@
+[
+  {
+    "partId": "JHD",
+    "name": "Shooter Hood Rib",
+    "bodyType": "solid",
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+    "microversionId": "5f0c2a9e1b7d4c3a8e6f0009",
+    "isHidden": false,
+    "isMesh": false
+  },
+  {
+    "partId": "JHH",
+    "name": "Gusset",
+    "bodyType": "solid",
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+    "microversionId": "5f0c2a9e1b7d4c3a8e6f0009",
+    "isHidden": false,
+    "isMesh": false
+  },
+  {
+    "partId": "JHF",
+    "name": "Hood Surface",
+    "bodyType": "sheet",
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+    "microversionId": "5f0c2a9e1b7d4c3a8e6f0009",
+    "isHidden": false,
+    "isMesh": false
+  }
+]

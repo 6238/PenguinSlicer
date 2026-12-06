@@ -1,0 +1,8 @@
+{
+  "code": "onshape.standard_content",
+  "message": "Socket Head Cap Screw is from Onshape's standard content, so it was not added.",
+  "where": {"part": "Socket Head Cap Screw"},
+  "remedy": "Parts from Onshape's standard content cannot be added. Click a part of your own.",
+  "retryable": false,
+  "detail": "pick 1: instance MScrewInstance00000004 has isStandardContent true"
+}

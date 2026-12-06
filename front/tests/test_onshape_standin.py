@@ -133,3 +133,73 @@ def test_an_unreachable_onshape_refuses_connections(onshape):
     onshape.reachable()
     with loopback_client(onshape.url) as client:
         assert client.get("/api/v13/users/sessioninfo").status_code == 401
+
+
+# Phase 4: the calls of a pick, from the shared files of contracts/examples/onshape-interface/.
+
+D, W = "5f0c2a9e1b7d4c3a8e6f0001", "5f0c2a9e1b7d4c3a8e6f0002"
+
+
+def bearer_of(http):
+    tokens = exchange(http, approve(http)["code"]).json()
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+def test_the_calls_of_a_pick_answer_from_the_shared_files(onshape, http):
+    from onshape_standin import SPACER, _example
+
+    bearer = bearer_of(http)
+    base = f"/api/v13/documents/d/{D}/w/{W}"
+    kind = http.get(f"{base}/elements", params={"elementId": "5f0c2a9e1b7d4c3a8e6f0004"},
+                    headers=bearer)
+    assert kind.json() == _example("elements-assembly.json")
+    assert http.get(f"/api/v13/parts/d/{D}/w/{W}/e/x", headers=bearer).json() == \
+        _example("parts.json")
+    assert http.get(f"/api/v13/assemblies/d/{D}/w/{W}/e/x", headers=bearer).json() == \
+        _example("assembly-definition.json")
+    assert http.get(f"{base}/unitinfo", headers=bearer).json() == _example("unitinfo-inch.json")
+    export = http.get(f"/api/v13/parts/d/{D}/w/{W}/e/x/partid/JHD/stl", headers=bearer)
+    assert export.status_code == 307
+    location = export.headers["Location"]
+    assert location.startswith(onshape.url) and "signature=" in location
+    assert http.get(location[len(onshape.url):]).status_code == 401
+    assert http.get(location[len(onshape.url):], headers=bearer).content == SPACER
+    assert [r["step"] for r in onshape.requests] == [
+        "kind", "parts", "definition", "units", "export", "download", "download"]
+    remaining = [int(answer.headers["X-Rate-Limit-Remaining"]) for answer in (kind, export)]
+    assert remaining[0] > remaining[1]
+
+
+@pytest.mark.parametrize("status", [402, 403, 404, 429])
+def test_a_planted_refusal_is_given_once(onshape, http, status):
+    bearer = bearer_of(http)
+    onshape.plan("kind", status, {"message": "planted"}, headers={"Retry-After": "3"})
+    path = f"/api/v13/documents/d/{D}/w/{W}/elements"
+    first = http.get(path, headers=bearer)
+    assert (first.status_code, first.headers["Retry-After"]) == (status, "3")
+    assert http.get(path, headers=bearer).status_code == 200
+
+
+def test_tokens_whose_hour_is_over_are_refused_and_a_renewal_spends_its_token(onshape, http):
+    tokens = exchange(http, approve(http)["code"]).json()
+    onshape.expire_tokens()
+    path = f"/api/v13/documents/d/{D}/w/{W}/unitinfo"
+    assert http.get(path, headers={
+        "Authorization": f"Bearer {tokens['access_token']}"}).status_code == 401
+    renewed = http.post("/oauth/token", auth=AUTH, data={
+        "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}).json()
+    assert http.get(path, headers={
+        "Authorization": f"Bearer {renewed['access_token']}"}).status_code == 200
+    onshape.refuse_renewals = True
+    assert http.post("/oauth/token", auth=AUTH, data={
+        "grant_type": "refresh_token",
+        "refresh_token": renewed["refresh_token"]}).status_code == 400
+    assert onshape.renewals == 2
+
+
+def test_more_redirects_are_made_when_asked(onshape, http):
+    bearer = bearer_of(http)
+    onshape.redirects = 2
+    first = http.get(f"/api/v13/parts/d/{D}/w/{W}/e/x/partid/JHD/stl", headers=bearer)
+    second = http.get(first.headers["Location"][len(onshape.url):], headers=bearer)
+    assert second.status_code == 307 and "hop=2" in second.headers["Location"]

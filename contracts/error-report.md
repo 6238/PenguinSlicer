@@ -155,6 +155,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 |---|---|---|
 | `front.not_signed_in`, `front.sign_in_refused`, `front.sign_in_failed`, `front.sign_in_limited` | Can act on | |
 | `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
+| `front.sign_in_renewing` | Can act on | From phase 4: a quiet retry first; the user waits |
 | `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
 | `front.not_from_wizard` | The service's | |
 | `front.sign_in_unavailable` | The service's | The reduced form: signing in not set up |
@@ -166,6 +167,21 @@ codes a user can act on; an upload's failure of the service gets the service's w
 | `front.too_many_requests`, `front.too_many_streams` | Can act on | |
 | `front.too_many_reports` | The service's | Never shown: the page drops the report |
 | `front.bad_request`, `front.no_such_request` | The service's | |
+
+### The Onshape integration's
+
+From phase 4. The front server writes these, in answer to a pick, on behalf of the Onshape
+integration; their sentences are the only ones that name Onshape. Their statuses and
+sentences are in
+[the Onshape integration and the front server](onshape-front-server.md#the-refusals).
+
+| Code | Kind | Note |
+|---|---|---|
+| `onshape.export_failed`, `onshape.not_a_solid`, `onshape.standard_content`, `onshape.part_too_detailed`, `onshape.document_not_readable` | Can act on | The part is mended, or shared, in Onshape |
+| `onshape.pick_unreadable` | Can act on | The user clicks again; it is also a fault to fix, which its line says |
+| `onshape.unreachable`, `onshape.asked_too_often` | Can act on | Onshape's, not PenguinSlicer's: a quiet retry first |
+| `onshape.took_too_long` | Can act on | `retryable` true, and never retried by the page by itself |
+| `onshape.allowance_spent` | The service's | The year's allowance of calls to Onshape is spent; said only in the `detail` |
 
 ### Printer delivery's
 

@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from penguin_front import configuration, parts, slices
-from penguin_front.errors import (FRONT_REPORTS, SERVICE, SERVICE_MESSAGE, SERVICE_REMEDY,
-                                  USER, error_report)
+from penguin_front.errors import (FRONT_REPORTS, ONSHAPE_REPORTS, SERVICE, SERVICE_MESSAGE,
+                                  SERVICE_REMEDY, USER, error_report)
 from test_configuration import INVALID
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,6 +136,43 @@ def test_every_report_of_the_front_server_holds_to_the_rule_of_its_kind(code):
     else:
         assert_readable(code, report["message"], report["remedy"])
         assert report["detail"] == "the evidence, by the test"
+
+
+#: The Onshape integration's sentences may name Onshape, and nothing else of the inside or
+#: of a user (contracts/onshape-front-server.md, "The refusals").
+NOT_THE_USERS_IN_ONSHAPE = re.compile(r"student|mentor|\bteam\b", re.IGNORECASE)
+
+
+@pytest.mark.parametrize("code", sorted(ONSHAPE_REPORTS))
+def test_each_onshape_code_is_of_its_kind_and_its_sentences_hold_to_the_rule(code):
+    assert code in KINDS, f"{code} has no kind in contracts/error-report.md"
+    assert ONSHAPE_REPORTS[code]["kind"] == (SERVICE if KINDS[code] == "service" else USER)
+    for name in (None, "Shooter Hood Rib"):
+        report = error_report(code, "the evidence", name=name)
+        if ONSHAPE_REPORTS[code]["kind"] == SERVICE:
+            assert (report["message"], report["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
+            continue
+        for text in (report["message"], report["remedy"]):
+            assert WORDS.NEVER_READ_RE.search(text) is None, text
+            assert not NOT_THE_USERS_IN_ONSHAPE.search(text), text
+            assert text.endswith(".") and text[0].isupper(), text
+        if name and "named" in ONSHAPE_REPORTS[code]:
+            assert name in report["message"] and report["where"] == {"part": name}
+
+
+#: The two codes for which the contract gives no sentence without a name; the front server's
+#: own, said in its record's contract gaps (docs/orchestration/phase-4/records/front.md).
+UNNAMED_NOT_IN_CONTRACT = {"onshape.standard_content", "onshape.part_too_detailed"}
+
+
+def test_the_onshape_integrations_sentences_are_the_contracts():
+    contract = (ROOT / "contracts" / "onshape-front-server.md").read_text()
+    for code, entry in ONSHAPE_REPORTS.items():
+        for field in ("message", "named", "remedy"):
+            if field not in entry or (field == "message" and code in UNNAMED_NOT_IN_CONTRACT):
+                continue
+            text = entry[field].replace("{name}", "`<name>`")
+            assert text in contract, (code, field)
 
 
 def test_a_failure_of_the_service_without_evidence_has_its_own_sentence_as_its_detail():

@@ -1,0 +1,9 @@
+{
+  "messageName": "REQUESTED_SELECTION",
+  "messageId": "penguinslicer-1",
+  "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+  "workspaceId": "5f0c2a9e1b7d4c3a8e6f0002",
+  "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+  "selections": [],
+  "status": {"statusCode": "PENDING"}
+}

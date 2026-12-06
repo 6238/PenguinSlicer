@@ -1,0 +1,177 @@
+"""The reader's table for a pick and the readings of Onshape's answers about it, at the
+lowest level (README-details.md, "A pick into a part"; penguin_front.pick_reading). The
+answers are the fake Onshape's files, contracts/examples/onshape-interface/."""
+
+import struct
+
+import pytest
+
+from onshape_standin import SPACER, _example
+from penguin_front import pick_reading as reading
+from penguin_front.pick_reading import Unusable
+
+DOCUMENT = "5f0c2a9e1b7d4c3a8e6f0001"
+WORKSPACE = "5f0c2a9e1b7d4c3a8e6f0002"
+DEFINITION = _example("assembly-definition.json")
+
+
+@pytest.mark.parametrize("pick, found", [
+    ({"partId": "JHD", "bodyId": "X", "selectionId": "Y"}, ("JHD", "partId")),
+    ({"bodyId": "JHD", "selectionId": "Y"}, ("JHD", "bodyId")),
+    ({"selectionId": "JHD", "entityId": "Y"}, ("JHD", "selectionId")),
+    ({"entityId": "JHD"}, ("JHD", "entityId")),
+    ({"partId": "a/b", "bodyId": "JHD"}, ("JHD", "bodyId")),
+    ({"partId": "", "bodyId": 7}, (None, None)),
+    ({"partId": "x" * 101}, (None, None)),
+    ({"partId": "J_:+=-9"}, ("J_:+=-9", "partId")),
+    ({}, (None, None)),
+])
+def test_the_part_id_is_found_under_each_believed_name_in_order(pick, found):
+    part_id, part_from, _path, _from = reading.read_pick(pick)
+    assert (part_id, part_from) == found
+
+
+@pytest.mark.parametrize("pick, found", [
+    ({"occurrencePath": ["A", "B"], "path": ["C"]}, (["A", "B"], "occurrencePath")),
+    ({"occurrence": {"path": ["A"]}}, (["A"], "occurrence.path")),
+    ({"path": ["A"]}, (["A"], "path")),
+    ({"occurrencePath": []}, (None, None)),
+    ({"occurrencePath": ["A", 3]}, (None, None)),
+    ({"occurrencePath": "A"}, (None, None)),
+    ({"occurrencePath": ["A"] * 33}, (None, None)),
+    ({"occurrence": "A"}, (None, None)),
+])
+def test_the_occurrence_path_is_found_under_each_believed_name_in_order(pick, found):
+    _part, _from, path, path_from = reading.read_pick(pick)
+    assert (path, path_from) == found
+
+
+def test_the_element_kind_is_read_from_the_list_of_elements():
+    elements = _example("elements-part-studio.json") + _example("elements-assembly.json")
+    assert reading.element_kind(elements, "5f0c2a9e1b7d4c3a8e6f0003") == "PARTSTUDIO"
+    assert reading.element_kind(elements, "5f0c2a9e1b7d4c3a8e6f0004") == "ASSEMBLY"
+    assert reading.element_kind(elements, "5f0c2a9e1b7d4c3a8e6f0099") is None
+    assert reading.element_kind([{"id": "e", "elementType": 3}], "e") is None
+    with pytest.raises(Unusable):
+        reading.element_kind({"items": []}, "e")
+
+
+def test_a_part_is_read_from_a_part_studios_list():
+    parts = _example("parts.json")
+    assert reading.part_in_studio(parts, "JHD") == {"name": "Shooter Hood Rib",
+                                                    "body_type": "solid"}
+    assert reading.part_in_studio(parts, "JHF")["body_type"] == "sheet"
+    assert reading.part_in_studio(parts, "NOPE") is None
+    assert reading.part_in_studio([{"partId": "P", "name": " "}], "P")["name"] == "P"
+    with pytest.raises(Unusable):
+        reading.part_in_studio({"parts": parts}, "JHD")
+
+
+def test_an_occurrence_path_is_walked_through_a_sub_assembly():
+    found = reading.walk(DEFINITION, ["MSubAssembly1Instance00", "MGussetInstance0000002"])
+    assert found["partId"] == "JHH"
+    assert reading.walk(DEFINITION, ["MRibInstance000000001"])["partId"] == "JHD"
+    assert reading.walk(DEFINITION, ["MissingInstance"]) is None
+    # Through an instance that is no sub-assembly, or past the last.
+    assert reading.walk(DEFINITION, ["MRibInstance000000001", "MGussetInstance0000002"]) \
+        is None
+    assert reading.walk(DEFINITION, ["MSubAssembly1Instance00", "Nope"]) is None
+    assert reading.walk(DEFINITION, []) is None
+
+
+def test_a_sub_assembly_of_another_configuration_is_not_the_instances():
+    changed = {**DEFINITION, "subAssemblies": [{**DEFINITION["subAssemblies"][0],
+                                                "fullConfiguration": "Other=1"}]}
+    assert reading.walk(changed, ["MSubAssembly1Instance00", "MGussetInstance0000002"]) is None
+    bare = {**DEFINITION, "subAssemblies": [
+        {k: v for k, v in DEFINITION["subAssemblies"][0].items() if k != "fullConfiguration"}]}
+    assert reading.walk(bare, ["MSubAssembly1Instance00", "MGussetInstance0000002"]) \
+        is not None
+
+
+@pytest.mark.parametrize("definition", [[], {"rootAssembly": []},
+                                        {"rootAssembly": {"instances": {}}},
+                                        {"rootAssembly": {"instances": []}, "subAssemblies": 3}])
+def test_a_definition_of_another_shape_is_unusable(definition):
+    with pytest.raises(Unusable):
+        reading.walk(definition, ["A"])
+
+
+def test_the_body_type_is_read_from_the_definitions_parts():
+    rib = reading.walk(DEFINITION, ["MRibInstance000000001"])
+    assert reading.body_type_in_definition(DEFINITION, rib) == "solid"
+    assert reading.body_type_in_definition({"parts": None}, rib) is None
+
+
+@pytest.mark.parametrize("name, part_id, expected", [
+    ("Gusset <2>", "JHH", "Gusset"), ("Shooter Hood Rib <1>", "JHD", "Shooter Hood Rib"),
+    ("Plate", "P", "Plate"), ("<3>", "P", "P"), (None, "P", "P"), ("A <b>", "P", "A <b>")])
+def test_an_instances_name_loses_the_number_onshape_adds(name, part_id, expected):
+    assert reading.instance_name({"name": name}, part_id) == expected
+
+
+def instance(path):
+    return reading.walk(DEFINITION, path)
+
+
+def test_a_part_of_the_open_document_is_exported_from_the_page_s_workspace():
+    source = reading.instance_source(instance(["MRibInstance000000001"]), DOCUMENT, "w",
+                                     WORKSPACE)
+    assert source == {"part_id": "JHD", "element_id": "5f0c2a9e1b7d4c3a8e6f0003",
+                      "configuration": "default", "document_id": DOCUMENT, "wvm": "w",
+                      "wvm_id": WORKSPACE, "link_document_id": None}
+
+
+def test_a_part_of_another_document_is_exported_from_its_version_else_its_microversion():
+    versioned = reading.instance_source(instance(["MLinkedInstance0000005"]), DOCUMENT, "w",
+                                        WORKSPACE)
+    assert (versioned["document_id"], versioned["wvm"], versioned["wvm_id"],
+            versioned["link_document_id"]) == ("5f0c2a9e1b7d4c3a8e6f0006", "v",
+                                               "5f0c2a9e1b7d4c3a8e6f0007", DOCUMENT)
+    micro = reading.instance_source(instance(["MLinkedNoVersion000006"]), DOCUMENT, "v",
+                                    WORKSPACE)
+    assert (micro["wvm"], micro["wvm_id"], micro["link_document_id"]) == (
+        "m", "5f0c2a9e1b7d4c3a8e6f000c", DOCUMENT)
+
+
+def test_the_instances_own_configuration_is_cut_to_2000_characters():
+    configured = reading.instance_source(instance(["MConfiguredInstance003"]), DOCUMENT, "w",
+                                         WORKSPACE)
+    assert configured["configuration"] == "List_AbCdEfGhIjKl=Long"
+    long = {**instance(["MConfiguredInstance003"]), "configuration": "c" * 2500}
+    assert len(reading.instance_source(long, DOCUMENT, "w", WORKSPACE)["configuration"]) == 2000
+    bare = {**instance(["MConfiguredInstance003"]), "configuration": ""}
+    assert reading.instance_source(bare, DOCUMENT, "w", WORKSPACE)["configuration"] is None
+
+
+@pytest.mark.parametrize("change", [{"partId": "a/b"}, {"documentId": "x"},
+                                    {"elementId": "../e"},
+                                    {"documentId": "5f0c2a9e1b7d4c3a8e6f0006",
+                                     "documentVersion": None, "documentMicroversion": "m"},
+                                    {"documentId": "5f0c2a9e1b7d4c3a8e6f0006",
+                                     "documentVersion": "../v", "documentMicroversion": None}])
+def test_an_id_not_of_its_form_never_reaches_an_address(change):
+    with pytest.raises(Unusable):
+        reading.instance_source({**instance(["MRibInstance000000001"]), **change}, DOCUMENT,
+                                "w", WORKSPACE)
+
+
+@pytest.mark.parametrize("body, units", [
+    (_example("unitinfo-inch.json"), ("in", "inch")),
+    (_example("unitinfo-millimeter.json"), ("mm", "not_inch")),
+    ({"defaultUnits": {"units": [{"key": "LENGTH", "value": "inch"}]}}, ("in", "inch")),
+    ({"defaultUnits": {"units": [{"key": "LENGTH", "value": "FOOT"}]}}, ("mm", "not_inch")),
+    ({"defaultUnits": {"units": [{"key": "LENGTH", "value": 3}]}}, ("mm", "unreadable")),
+    ({"defaultUnits": {"units": [{"key": "ANGLE", "value": "DEGREE"}]}}, ("mm", "unreadable")),
+    ({"defaultUnits": []}, ("mm", "unreadable")), ([], ("mm", "unreadable")),
+    (None, ("mm", "unreadable")),
+])
+def test_inches_give_in_and_every_other_answer_mm_with_the_reason(body, units):
+    assert reading.units_of(body) == units
+
+
+def test_a_binary_stl_is_told_from_bytes_that_are_not_one():
+    assert reading.stl_triangles(SPACER) == 12
+    assert reading.stl_triangles(SPACER[:-1]) is None
+    assert reading.stl_triangles(b"solid text\n") is None
+    assert reading.stl_triangles(b"\0" * 80 + struct.pack("<I", 0)) == 0

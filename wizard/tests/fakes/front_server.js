@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FakePrinter, PRINTER_CODES } from './printer.js';
+import { boxFile } from './stl.js';
 
 export { PRINTER_CODES };
 export const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'contracts', 'examples');
@@ -43,6 +44,18 @@ export const FRONT_CODES = {
   'front.bad_request': [400, false],
   'front.no_such_request': [404, false],
   'front.unexpected': [500, true],
+  // phase 4: renewing Onshape's tokens, and the Onshape integration's refusals of a pick
+  'front.sign_in_renewing': [503, true],
+  'onshape.export_failed': [502, false],
+  'onshape.not_a_solid': [422, false],
+  'onshape.standard_content': [422, false],
+  'onshape.pick_unreadable': [422, false],
+  'onshape.part_too_detailed': [413, false],
+  'onshape.unreachable': [503, true],
+  'onshape.asked_too_often': [429, true],
+  'onshape.took_too_long': [504, true],
+  'onshape.document_not_readable': [403, false],
+  'onshape.allowance_spent': [503, false],
 };
 
 // An error report in the contract's shape (contracts/error-report.md), with sentences the test
@@ -83,6 +96,16 @@ function jsonAnswer(status, body, headers = {}) {
 // The steps a test gives a request.
 export const steps = {
   answer: (status, body, headers) => jsonAnswer(status, body, headers),
+  // A pick turned into a part (contracts/onshape-front-server.md, "POST /api/onshape/parts"): the
+  // STL's bytes, the name percent-encoded, the units and the SHA-256 the front server reckoned
+  // (by default that of the bytes; a test gives another to make the page's hash differ).
+  part: ({ bytes = boxFile('onshape part'), name = 'Shooter Hood Rib', units = 'in', sha256 } = {}) => ({
+    kind: 'answer', status: 200, body: '', raw: bytes,
+    headers: {
+      'Content-Type': 'application/octet-stream', 'X-PenguinSlicer-Part-Name': encodeURIComponent(name), 'X-PenguinSlicer-Part-Units': units,
+      'X-PenguinSlicer-Part-Sha256': sha256 ?? createHash('sha256').update(new Uint8Array(bytes)).digest('hex'),
+    },
+  }),
   report: (report, { status, retryAfter } = {}) => jsonAnswer(
     status ?? (FRONT_CODES[report.code] ? FRONT_CODES[report.code][0] : 422), report,
     retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) }),
@@ -181,6 +204,9 @@ function defaultStep(method, path, body) {
   if (method === 'GET' && /^\/api\/slices\/[\w-]+$/.test(route)) return steps.answer(200, example('wizard-front/slice-done.json'));
   if (method === 'POST' && /^\/api\/reports\/(failure|drawing)$/.test(route)) return { kind: 'answer', status: 204, body: '', headers: {} };
   if (method === 'POST' && route === '/api/signout') return steps.answer(200, example('wizard-front/signout.json'));
+  // phase 4: a pick answered with a part (its STL, name, units and hash), and the page's lines kept
+  if (method === 'POST' && route === '/api/onshape/parts') return steps.part();
+  if (method === 'POST' && route === '/api/onshape/lines') return { kind: 'answer', status: 204, body: '', headers: {} };
   return steps.report(errorReport('front.no_such_request'));
 }
 
@@ -371,7 +397,7 @@ export class FakeFrontServer {
       chunks,
       json: () => read((body) => JSON.parse(body)),
       text: (onProgress) => read((body) => body, onProgress),
-      bytes: (onProgress) => read((body) => new TextEncoder().encode(body).buffer, onProgress),
+      bytes: (onProgress) => read((body) => (step.raw ? step.raw.slice(0) : new TextEncoder().encode(body).buffer), onProgress),
     });
   }
 }

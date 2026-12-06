@@ -26,6 +26,7 @@ from .answers import page_file, target_path
 from .context import context
 from .errors import FrontError
 from .identity import identity_or_none, signed_in
+from .panel_rules import ONSHAPE_FRAME_ANCESTORS, frame_ancestors
 from .settings import SettingError
 
 PLACEHOLDER = "__PENGUINSLICER_VERSION__"
@@ -36,7 +37,8 @@ _POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; "
            "worker-src 'self' blob:; object-src 'none'; base-uri 'none'; "
            "form-action 'self'; frame-ancestors {ancestors}")
 CSP_ONE_MACHINE = _POLICY.format(ancestors="'self'")
-CSP_HOSTED = _POLICY.format(ancestors="https://cad.onshape.com")
+#: Hosted, from phase 4: every `https` host under `onshape.com` may frame a page.
+CSP_HOSTED = _POLICY.format(ancestors=ONSHAPE_FRAME_ANCESTORS)
 #: The kinds of the files a wizard's build makes, named here so that they do not depend on
 #: the machine's own table of kinds.
 _KINDS = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
@@ -58,6 +60,16 @@ class Pages:
     index: bytes
     #: Each asset's name and bytes.
     assets: dict
+    #: From phase 4: each file of the folder `open/` (the Connect page's and the small
+    #: window's last page's scripts and style sheet), by name, with its bytes.
+    open_files: dict = None
+    #: Where in `index` the tags of a page in Onshape's panel are written: just after the
+    #: version's tag and the tags of the settings that follow it.
+    panel_at: int = 0
+
+    def index_for_panel(self, tags):
+        """`index` with `tags` (bytes) written at `panel_at`."""
+        return self.index[:self.panel_at] + tags + self.index[self.panel_at:]
 
 
 #: The page's figure of seconds between its asks of the printer's status, written into the
@@ -75,10 +87,17 @@ def _figure(seconds):
     return f"{seconds:.3f}".rstrip("0").rstrip(".")
 
 
-def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None):
+#: The small scripts of `open/` without which the Connect page and the small window's last
+#: page do nothing inside Onshape's panel: a hosted front server does not start without them.
+OPEN_NEEDED = ("connect.js", "window-end.js")
+
+
+def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
+               require_open=False):
     """`printer_poll_s`: when given, the page's asks of the printer's status come this many
     seconds apart (`POLL_META`, after the version's tag). `retry_first_wait_s`: when given, the
-    page's first wait of retrying (`RETRY_META`, after those)."""
+    page's first wait of retrying (`RETRY_META`, after those). `require_open` (a hosted front
+    server): a folder whose `open/` lacks a file of `OPEN_NEEDED` cannot be served."""
     index_path = folder / "index.html"
     try:
         text = index_path.read_bytes().decode("utf-8")
@@ -95,18 +114,32 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None):
         for path in sorted(folder_of_assets.iterdir()):
             if path.is_file() and not path.name.startswith("."):
                 assets[path.name] = path.read_bytes()
-    tags = "".join(tag.format(seconds=_figure(seconds))
+    open_files = {}
+    folder_of_open = folder / "open"
+    if folder_of_open.is_dir():
+        for path in sorted(folder_of_open.iterdir()):
+            if path.is_file() and not path.name.startswith("."):
+                open_files[path.name] = path.read_bytes()
+    missing = [name for name in OPEN_NEEDED if name not in open_files]
+    if require_open and missing:
+        raise PagesUnusable(f"{folder_of_open} lacks {', '.join(missing)}: the wizard's "
+                            "built folder open/ must hold the Connect page's scripts")
+    tags ="".join(tag.format(seconds=_figure(seconds))
                    for tag, seconds in ((POLL_META, printer_poll_s),
                                         (RETRY_META, retry_first_wait_s))
                    if seconds is not None)
-    if tags:
-        # Just after the tag that holds the placeholder.
-        end = text.find(">", text.index(PLACEHOLDER)) + 1
-        if end == 0:
-            raise PagesUnusable(f"{index_path} has no end to the tag that holds the version "
-                                f"placeholder, after which the page's settings are written")
-        text = text[:end] + tags + text[end:]
-    return Pages(text.replace(PLACEHOLDER, version).encode("utf-8"), assets)
+    # Just after the tag that holds the placeholder: the settings' tags, then (in a page of
+    # Onshape's panel) the panel's.
+    end = text.find(">", text.index(PLACEHOLDER)) + 1
+    if end == 0 and not tags:
+        end = text.index(PLACEHOLDER) + len(PLACEHOLDER)
+    elif end == 0:
+        raise PagesUnusable(f"{index_path} has no end to the tag that holds the version "
+                            f"placeholder, after which the page's settings are written")
+    text = text[:end] + tags + text[end:]
+    head = text[:end + len(tags)].replace(PLACEHOLDER, version)
+    return Pages(text.replace(PLACEHOLDER, version).encode("utf-8"), assets, open_files,
+                 len(head.encode("utf-8")))
 
 
 def register(app):
@@ -115,14 +148,18 @@ def register(app):
 
 
 def policy(settings):
-    """The content security policy of every page answer: `frame-ancestors` Onshape's address
+    """The content security policy of every page answer: `frame-ancestors` Onshape's hosts
     alone hosted (an `https` `PENGUIN_BASE_URL`), so that only Onshape's panel may show a
-    page in a frame, and `'self'` on one machine."""
-    hosted = settings.base_url.startswith("https://")
-    return CSP_HOSTED if hosted else CSP_ONE_MACHINE
+    page in a frame, and `'self'` on one machine, with the fake Onshape's origin after them
+    when PENGUIN_ONSHAPE_EXTRA_ORIGIN gives one (one machine only)."""
+    return _POLICY.format(ancestors=frame_ancestors(settings))
 
 
 def page():
+    if request.args.get("in") == "onshape":
+        # From phase 4: a page in Onshape's panel (panel.py), whatever it answers.
+        from .panel import panel_page
+        return panel_page()
     if plain_pages.is_safari(request.headers.get("User-Agent")):
         # Before the sign-in: a user of Safari, signed in or not, gets the plain page and
         # none of the wizard's code, which cannot be relied on there.

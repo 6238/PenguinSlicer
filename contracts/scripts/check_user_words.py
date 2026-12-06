@@ -49,7 +49,7 @@ NOT_THE_CONNECTORS_WORDS = [
 NOT_THE_CONNECTORS_WORDS_RE = re.compile(
     r"\b(?:" + "|".join(NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
 
-CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard)\.[a-z_]+)`")
+CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard|onshape)\.[a-z_]+)`")
 
 
 def section(text, heading):

@@ -4,7 +4,8 @@
 //     server's two sentences, that the user's work is kept in this browser, and Sign in with
 //     Onshape, which makes the trip again;
 //   - the quiet Sign out link under Back and Next, on every step, where the page's home has one.
-import { SIGN_IN_WITH_ONSHAPE, SIGN_OUT, WORK_KEPT } from '../sentences.js';
+import { SIGN_IN_WITH_ONSHAPE } from '../../../onshape/src/onshape-sentences.js';
+import { SIGN_OUT, WORK_KEPT } from '../sentences.js';
 import { message } from './telling.js';
 
 // The failed trip's message: the report's `message` and `remedy`, WORK_KEPT, and the button.

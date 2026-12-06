@@ -412,7 +412,8 @@ def test_a_listing_refused_after_the_user_is_known_names_the_user_in_its_line(cl
         onshape.app.view_functions["companies"] = real
     assert log.events("onshape_call")[-1] == {
         "event": "onshape_call", "endpoint": "/companies", "status": 401,
-        "ms": log.events("onshape_call")[-1]["ms"], "user_key": onshape.user["id"]}
+        "ms": log.events("onshape_call")[-1]["ms"], "user_key": onshape.user["id"],
+        "step": "groups", "rate_limit_remaining": None}
 
 
 def test_the_failed_page_carries_the_pages_policy(tmp_path, clock, log, onshape):
@@ -420,7 +421,7 @@ def test_the_failed_page_carries_the_pages_policy(tmp_path, clock, log, onshape)
                          PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
     answer = callback(app.test_client(), {"state": "x", "code": "y"})
     policy = answer.headers["Content-Security-Policy"]
-    assert policy.endswith("frame-ancestors https://cad.onshape.com")
+    assert policy.endswith("frame-ancestors https://onshape.com https://*.onshape.com")
     assert answer.headers["Cache-Control"] == "no-store"
 
 

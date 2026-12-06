@@ -17,6 +17,23 @@ def page_file(response, cache_control):
     return response
 
 
+def body_up_to(limit, what):
+    """The request's body, read no further than one byte past `limit`: a `Content-Length`
+    over it is refused before anything is read, and a body without one is read to one byte
+    past it; past it is `front.bad_request`, its detail starting `what`."""
+    length = request.content_length
+    if length is not None and length > limit:
+        raise FrontError("front.bad_request",
+                         f"{what}: a body of {length:,} bytes, over the {limit:,} allowed")
+    raw = request.get_data(cache=True) if length is not None else \
+        request.stream.read(limit + 1)
+    if len(raw) > limit:
+        raise FrontError("front.bad_request",
+                         f"{what}: a body of more than {limit:,} bytes, sent without "
+                         "Content-Length")
+    return raw
+
+
 def json_body(raw=None):
     """The request's body (or `raw`, its bytes as already read) read as JSON, whatever its
     Content-Type says; a body that is not

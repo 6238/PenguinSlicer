@@ -85,8 +85,9 @@ def test_building_twice_gives_the_same_files_and_drops_stale_ones(tmp_path):
 
 
 def test_the_real_page_builds(tmp_path):
-    # the page's Layout view imports three.js, so the real page builds with the vendor folder
-    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor")
+    # the page's Layout view imports three.js, and its home in Onshape's panel the Onshape
+    # integration's browser half, so the real page builds with both folders
+    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor", onshape=WIZARD.parent / "onshape" / "src")
     html = (tmp_path / "dist" / "index.html").read_text()
     assert html.count(VERSION_META) == 1
     assert re.search(r'src="/assets/main\.[0-9a-f]{12}\.js"', html)
@@ -339,7 +340,7 @@ def test_a_page_file_and_a_vendored_file_of_the_same_name_are_refused(tmp_path):
 
 
 def test_the_real_page_builds_with_the_real_vendor_folder_and_every_name_resolves(tmp_path):
-    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor")
+    build.build(WIZARD / "src", tmp_path / "dist", vendor=WIZARD / "vendor", onshape=WIZARD.parent / "onshape" / "src")
     assets = {p.name for p in (tmp_path / "dist" / "assets").iterdir()}
     for path in (tmp_path / "dist" / "assets").iterdir():
         if path.suffix in (".js", ".css"):
@@ -351,3 +352,77 @@ def test_the_real_page_builds_with_the_real_vendor_folder_and_every_name_resolve
 def test_main_builds_the_vendor_folder_in_by_default(tmp_path):
     assert build.main(["build.py", "--dist", str(tmp_path / "dist")]) == 0
     assert any(p.name.startswith("three.module.min.") for p in (tmp_path / "dist" / "assets").iterdir())
+
+
+# Phase 4: the Onshape integration's browser half, onshape/src/, a third source
+# (contracts/onshape-front-server.md, "What the wizard's build adds").
+
+def onshape(tmp_path, files):
+    folder = tmp_path / "onshape-src"
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+    return folder
+
+
+def test_a_module_of_onshape_src_the_page_imports_is_built_flat_by_its_hash(tmp_path):
+    src = page(tmp_path, {"main.js": "import { x } from '../onshape-src/onshape-x.js';\n"})
+    folder = onshape(tmp_path, {"onshape-x.js": "export const x = 1;\n"})
+    build.build(src, tmp_path / "dist", onshape=folder)
+    assert built(tmp_path, "onshape-x.js").read_text() == "export const x = 1;\n"
+    assert f"/assets/{hashed('onshape-x.js', 'export const x = 1;\n')}" in built(tmp_path, "main.js").read_text()
+
+
+def test_every_file_of_onshape_src_open_is_written_to_dist_open_unhashed_and_unchanged(tmp_path):
+    src = page(tmp_path, {"main.js": "export {};\n"})
+    connect = "import { a } from './trip.js';\na();\n"
+    folder = onshape(tmp_path, {"open/connect.js": connect, "open/trip.js": "export function a() {}\n", "open/open.css": "body{}\n"})
+    build.build(src, tmp_path / "dist", onshape=folder)
+    written = {p.name: p.read_text() for p in (tmp_path / "dist" / "open").iterdir()}
+    assert written == {"connect.js": connect, "trip.js": "export function a() {}\n", "open.css": "body{}\n"}
+
+
+def test_building_again_drops_a_stale_file_of_dist_open(tmp_path):
+    src = page(tmp_path, {"main.js": "export {};\n"})
+    folder = onshape(tmp_path, {"open/old.js": "export {};\n"})
+    build.build(src, tmp_path / "dist", onshape=folder)
+    (folder / "open" / "old.js").unlink()
+    (folder / "open" / "new.js").write_text("export {};\n")
+    build.build(src, tmp_path / "dist", onshape=folder)
+    assert [p.name for p in (tmp_path / "dist" / "open").iterdir()] == ["new.js"]
+
+
+@pytest.mark.parametrize("text", [
+    "import { x } from '../onshape-x.js';\n",
+    "import { x } from '/assets/x.js';\n",
+    "import three from 'three';\n",
+    "import { y } from './missing.js';\n",
+])
+def test_a_file_of_onshape_src_open_importing_outside_its_folder_is_refused(tmp_path, text):
+    src = page(tmp_path, {"main.js": "export {};\n"})
+    folder = onshape(tmp_path, {"open/connect.js": text, "onshape-x.js": "export const x = 1;\n"})
+    with pytest.raises(build.BuildError) as raised:
+        build.build(src, tmp_path / "dist", vendor=WIZARD / "vendor", onshape=folder)
+    assert "open/connect.js" in str(raised.value)
+
+
+def test_a_file_of_onshape_src_named_as_a_file_of_the_wizard_is_refused(tmp_path):
+    src = page(tmp_path, {"main.js": "export {};\n", "parts.js": "export {};\n"})
+    folder = onshape(tmp_path, {"parts.js": "export {};\n"})
+    with pytest.raises(build.BuildError) as raised:
+        build.build(src, tmp_path / "dist", onshape=folder)
+    assert "Two files would both be assets/parts.<hash>.js: parts.js and onshape/parts.js" in str(raised.value)
+
+
+def test_the_real_build_takes_onshape_src_writes_its_small_scripts_and_nothing_of_onshape_fake(tmp_path):
+    assert build.main(["build.py", "--dist", str(tmp_path / "dist")]) == 0
+    opened = {p.name for p in (tmp_path / "dist" / "open").iterdir()}
+    assert {"connect.js", "window-end.js", "open.css"} <= opened
+    real_open = WIZARD.parent / "onshape" / "src" / "open"
+    for name in opened:
+        assert (tmp_path / "dist" / "open" / name).read_bytes() == (real_open / name).read_bytes()
+    every = [p.name for p in (tmp_path / "dist").rglob("*") if p.is_file()]
+    fake = [p.stem for p in (WIZARD.parent / "onshape" / "fake").iterdir() if p.name != "index.html"]
+    for name in every:
+        assert name.split(".")[0] not in fake, f"{name} is of onshape/fake/"
+    assert any(name.startswith("onshape-panel.") for name in every)

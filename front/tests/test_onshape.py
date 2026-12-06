@@ -4,13 +4,14 @@ expect."""
 
 import io
 
+import httpx
 import pytest
 
 from front_helpers import Lines
 from onshape_standin import CLIENT_ID, CLIENT_SECRET, OnshapeStandIn, query_of
 from penguin_front import onshape as onshape_module
 from penguin_front.__main__ import main
-from penguin_front.onshape import Onshape, OnshapeRefused
+from penguin_front.onshape import Onshape, OnshapeRefused, OnshapeUnreachable
 
 
 @pytest.fixture
@@ -80,6 +81,53 @@ def test_an_answer_without_expires_in_or_a_refresh_token_is_read_with_the_defaul
                                                                                     client):
     standin.next_exchange = (200, {"access_token": "a" * 30, "expires_in": True})
     assert client.exchange("any") == {"access": "a" * 30, "refresh": None, "expires_in": 3600}
+
+
+def test_a_renewal_answer_that_is_not_json_or_has_no_token_is_a_refusal(standin, client,
+                                                                        log):
+    standin.app.view_functions["token"] = lambda: ("<html>not json</html>", 200)
+    with pytest.raises(OnshapeRefused, match="no access token"):
+        client.renew("r")
+    standin.next_exchange = None
+    standin.app.view_functions["token"] = lambda: ({"refresh_token": "x"}, 200)
+    with pytest.raises(OnshapeRefused, match="no access token"):
+        client.renew("r")
+    assert [line["grant"] for line in log.events("onshape_token")] == ["refresh_token"] * 2
+
+
+def test_a_renewal_is_read_with_the_defaults(standin, client):
+    standin.app.view_functions["token"] = lambda: ({"access_token": "a" * 30,
+                                                    "expires_in": "soon"}, 200)
+    assert client.renew("r") == {"access": "a" * 30, "refresh": None, "expires_in": 3600}
+
+
+def test_a_call_named_by_its_endpoint_never_holds_a_query(client):
+    assert client.endpoint_of(client.api_url + "/parts/d/x?signature=s") == "/parts/d/x"
+    assert client.endpoint_of("https://files.example/a/b?signature=s#f") == \
+        "files.example/a/b"
+
+
+def test_a_call_made_without_the_token_carries_none(standin, client, log):
+    answer = client.ask("/users/sessioninfo", {"access": "never-sent-token"}, step="who",
+                        authorised=False)
+    assert answer.status == 401
+    assert log.events("onshape_call")[0]["user_key"] is None
+
+
+def test_a_calls_time_limit_bounds_the_whole_answer_not_each_read(client, log, clock):
+    # An answer that arrives in slow pieces, each well within the time limit of one read,
+    # is a time-out once the call's own limit on the clock has passed.
+    def pieces():
+        for _ in range(10):
+            clock.advance(0.1)
+            yield b"[" if _ == 0 else b" "
+
+    client._http = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, content=pieces())))
+    with pytest.raises(OnshapeUnreachable) as caught:
+        client.ask("/parts/d/x", {"access": "t" * 20}, step="parts", timeout_s=0.3)
+    assert caught.value.timed_out
+    assert log.events("onshape_call")[0]["status"] is None
 
 
 def test_an_answer_that_is_not_json_is_a_refusal(standin, client, log):

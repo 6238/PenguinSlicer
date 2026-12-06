@@ -36,9 +36,13 @@ def address_key(address):
 
 
 class RateLimit:
-    def __init__(self, clock, per_minute):
+    """At most `per_minute` uses by one key in any `window_s` (sixty seconds unless given:
+    from phase 4 the page's lines are counted over an hour)."""
+
+    def __init__(self, clock, per_minute, window_s=WINDOW_S):
         self._clock = clock
         self._per_minute = per_minute
+        self._window_s = window_s
         self._uses = {}
         self._lock = threading.Lock()
 
@@ -50,7 +54,7 @@ class RateLimit:
             self._forget(now)
             uses = self._uses.setdefault(user_key, deque())
             if len(uses) >= self._per_minute:
-                return max(1, math.ceil(uses[0] + WINDOW_S - now))
+                return max(1, math.ceil(uses[0] + self._window_s - now))
             uses.append(now)
             return None
 
@@ -67,7 +71,7 @@ class RateLimit:
     def _forget(self, now):
         for user_key in list(self._uses):
             uses = self._uses[user_key]
-            while uses and uses[0] + WINDOW_S <= now:
+            while uses and uses[0] + self._window_s <= now:
                 uses.popleft()
             if not uses:
                 del self._uses[user_key]

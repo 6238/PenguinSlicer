@@ -1,0 +1,127 @@
+{
+  "rootAssembly": {
+    "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0004",
+    "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+    "configuration": "default",
+    "fullConfiguration": "default",
+    "instances": [
+      {
+        "id": "MRibInstance000000001",
+        "name": "Shooter Hood Rib <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JHD",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+        "configuration": "default",
+        "fullConfiguration": "default",
+        "isStandardContent": false
+      },
+      {
+        "id": "MSubAssembly1Instance00",
+        "name": "Bracket Assembly <1>",
+        "type": "Assembly",
+        "suppressed": false,
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f000a",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+        "configuration": "default",
+        "fullConfiguration": "default"
+      },
+      {
+        "id": "MConfiguredInstance003",
+        "name": "Spacer <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JHD",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f000b",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+        "configuration": "List_AbCdEfGhIjKl=Long",
+        "fullConfiguration": "List_AbCdEfGhIjKl=Long;Length=0.05+meter",
+        "isStandardContent": false
+      },
+      {
+        "id": "MScrewInstance00000004",
+        "name": "Socket Head Cap Screw <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JHD",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f00c0",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f00c1",
+        "documentVersion": "5f0c2a9e1b7d4c3a8e6f00c2",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f00c3",
+        "configuration": "default",
+        "fullConfiguration": "default",
+        "isStandardContent": true
+      },
+      {
+        "id": "MLinkedInstance0000005",
+        "name": "Camera Mount <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JKD",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0006",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0008",
+        "documentVersion": "5f0c2a9e1b7d4c3a8e6f0007",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f000c",
+        "configuration": "default",
+        "fullConfiguration": "default",
+        "isStandardContent": false
+      },
+      {
+        "id": "MLinkedNoVersion000006",
+        "name": "Camera Plate <1>",
+        "type": "Part",
+        "suppressed": false,
+        "partId": "JKF",
+        "documentId": "5f0c2a9e1b7d4c3a8e6f0006",
+        "elementId": "5f0c2a9e1b7d4c3a8e6f0008",
+        "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f000c",
+        "configuration": "default",
+        "fullConfiguration": "default",
+        "isStandardContent": false
+      }
+    ],
+    "occurrences": [
+      {"path": ["MRibInstance000000001"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+      {"path": ["MSubAssembly1Instance00"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0.1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+      {"path": ["MSubAssembly1Instance00", "MGussetInstance0000002"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0.1, 0, 1, 0, 0.02, 0, 0, 1, 0, 0, 0, 0, 1]},
+      {"path": ["MConfiguredInstance003"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0, 0, 1, 0, 0.1, 0, 0, 1, 0, 0, 0, 0, 1]},
+      {"path": ["MScrewInstance00000004"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0.1, 0, 0, 0, 1]},
+      {"path": ["MLinkedInstance0000005"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0.2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+      {"path": ["MLinkedNoVersion000006"], "hidden": false, "fixed": false, "transform": [1, 0, 0, 0.3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}
+    ]
+  },
+  "subAssemblies": [
+    {
+      "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+      "elementId": "5f0c2a9e1b7d4c3a8e6f000a",
+      "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+      "configuration": "default",
+      "fullConfiguration": "default",
+      "instances": [
+        {
+          "id": "MGussetInstance0000002",
+          "name": "Gusset <2>",
+          "type": "Part",
+          "suppressed": false,
+          "partId": "JHH",
+          "documentId": "5f0c2a9e1b7d4c3a8e6f0001",
+          "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
+          "documentMicroversion": "5f0c2a9e1b7d4c3a8e6f0009",
+          "configuration": "default",
+          "fullConfiguration": "default",
+          "isStandardContent": false
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {"documentId": "5f0c2a9e1b7d4c3a8e6f0001", "elementId": "5f0c2a9e1b7d4c3a8e6f0003", "partId": "JHD", "bodyType": "solid", "configuration": "default", "isStandardContent": false},
+    {"documentId": "5f0c2a9e1b7d4c3a8e6f0001", "elementId": "5f0c2a9e1b7d4c3a8e6f0003", "partId": "JHH", "bodyType": "solid", "configuration": "default", "isStandardContent": false}
+  ],
+  "partStudioFeatures": []
+}

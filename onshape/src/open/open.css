@@ -1,0 +1,25 @@
+/* The style sheet of the Connect page and of the small window's last page, served without a
+   sign-in at /open/open.css. Their markup is the front server's (contracts/onshape-front-server.md,
+   "The small scripts and their pages"); their look is the wizard's light one: its colours, type
+   and button, so that the panel looks the same before and after Connect. */
+:root {
+  --bg: #f6f8fa; --panel: #ffffff; --ink: #1f2328; --muted: #5a6570;
+  --accent: #2f81f7; --accent-ink: #ffffff; --danger: #d1242f; --line: #d0d7de;
+}
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+header { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.3px; }
+main { padding: 14px; max-width: 480px; }
+main p { margin: 0 0 10px; }
+#connect-message { color: var(--danger); font-weight: 600; }
+#connect-remedy { color: var(--ink); }
+button {
+  font: inherit; font-weight: 600; padding: 6px 16px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+}
+button:hover { filter: brightness(1.06); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

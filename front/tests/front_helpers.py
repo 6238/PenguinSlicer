@@ -57,11 +57,15 @@ class Lines:
 
 def make_dist(folder, *, index=True, placeholder=True):
     """A wizard's built folder of the contract's layout: `index.html` naming its assets under
-    `/assets/`, and `assets/` holding them, flat."""
+    `/assets/`, `assets/` holding them, flat, and `open/` holding the two small scripts a
+    hosted front server needs to start."""
     folder = Path(folder)
     (folder / "assets").mkdir(parents=True, exist_ok=True)
     for name, data in ASSETS.items():
         (folder / "assets" / name).write_bytes(data)
+    (folder / "open").mkdir(exist_ok=True)
+    for name in ("connect.js", "window-end.js"):
+        (folder / "open" / name).write_bytes(b"export {};\n")
     if index:
         meta = PLACEHOLDER if placeholder else '<meta name="penguinslicer-version" content="">'
         (folder / "index.html").write_text(

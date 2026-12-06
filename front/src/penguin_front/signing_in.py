@@ -14,9 +14,12 @@ time finds its value spent. Nothing of a trip is kept on the server.
 With the development identity on, `/signin` signs in the made-up user at once and nothing
 here calls Onshape (`identity.sign_in_dev_identity`).
 
-The callback's two endings are each one function, `_signed_in` and `_failed`: from phase 4
-the small window's (`window=1`) self-closing page takes their place there, with no other
-change to the trip.
+The callback's two endings are each one function, `_signed_in` and `_failed`. From phase 4 a
+trip made in the small window that the Connect button opens (`/signin?window=1&page=<page
+id>`) keeps `window` and `page` in the trip's cookie, and every ending of it, the
+development identity's and a front server not set up for signing in included, is the small
+window's last page (`plain_pages.window_end`) with the status that ending has; the trip's
+lines (`sign_in_trip`, `sign_in`, `error`) then carry `window` and the `page_id`.
 """
 
 import hmac
@@ -30,9 +33,10 @@ from .connector_routes import client_of
 from .context import context
 from .cookie import Identity, cookie_name
 from .errors import FrontError
-from .identity import (cookie_attributes, identity_or_none, safe_return, session_cookie_name,
-                       set_cookie_for, sign_in_dev_identity)
+from .identity import (DEV_IDENTITY, cookie_attributes, identity_or_none, safe_return,
+                       session_cookie_name, set_cookie_for, sign_in_dev_identity)
 from .onshape import OnshapeRefused, OnshapeUnreachable
+from .panel_rules import is_page_id
 from .ratelimit import address_key
 
 #: The trip's own cookie on one machine, sent only to `/signin` and below it (so to the
@@ -66,21 +70,55 @@ def register(app):
     app.add_url_rule("/signed-out", "signed_out", signed_out, methods=["GET"])
 
 
+def _window_of_request():
+    """(whether the trip is made in the small window, the page id that opened it or None):
+    `window=1`, and with it `page` in a page id's form (phase 4)."""
+    window = request.args.get("window") == "1"
+    page = request.args.get("page") if window else None
+    return window, page if is_page_id(page) else None
+
+
+def _trip_fields(window, page_id):
+    """The fields of the trip's lines: `window`, and `page_id` when known."""
+    return {"window": window, **({"page_id": page_id} if page_id else {})}
+
+
 def signin():
-    """`GET /signin?return=<path>`: the trip's start."""
+    """`GET /signin?return=<path>[&window=1&page=<page id>]`: the trip's start."""
     ctx = context()
+    window, page_id = _window_of_request()
+    g.penguin_trip = {"window": window, "page_id": page_id}
     if ctx["settings"].dev_identity:
+        if window:
+            return _dev_identity_in_window(ctx, page_id)
         return sign_in_dev_identity()
     return_to = safe_return(request.args.get("return", ""))
     if ctx["onshape"] is None:
         return _not_set_up(ctx, return_to)
     state = secrets.token_urlsafe(STATE_BYTES)
-    trip = ctx["cookie_key"].seal_fields({"state": state, "return": return_to,
-                                          "began": int(ctx["clock"].now())})
+    fields = {"state": state, "return": return_to, "began": int(ctx["clock"].now())}
+    if window:
+        fields["window"] = True
+        if page_id:
+            fields["page"] = page_id
+    trip = ctx["cookie_key"].seal_fields(fields)
     response = redirect(ctx["onshape"].approval_address(state), 302)
     name, attributes = _trip_cookie(ctx)
     response.set_cookie(name, trip, max_age=SIGNIN_TRIP_S, **attributes)
-    ctx["log"].write("sign_in_trip", return_path=return_to[:_LINE_VALUE_CHARS])
+    ctx["log"].write("sign_in_trip", return_path=return_to[:_LINE_VALUE_CHARS],
+                     **_trip_fields(window, page_id))
+    return response
+
+
+def _dev_identity_in_window(ctx, page_id):
+    """`/signin?window=1` with the development identity on: its cookie, and the small
+    window's last page, signed in, at once."""
+    identity = DEV_IDENTITY.used(ctx["clock"].now())
+    response = plain_pages.window_end(None)
+    set_cookie_for(response, identity)
+    ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
+                     groups=[{"id": gid, "name": name} for gid, name in identity.groups],
+                     dev_identity=True, **_trip_fields(True, page_id))
     return response
 
 
@@ -99,6 +137,9 @@ def callback():
         recorder.callback(request.args)
     trip, why = _open_trip(ctx)
     return_to = trip["return"] if trip is not None else "/"
+    page = trip.get("page") if trip is not None else None
+    g.penguin_trip = {"window": trip is not None and trip.get("window") is True,
+                      "page_id": page if is_page_id(page) else None}
     address = address_key(client_of(request.environ, ctx["settings"])[0])
     try:
         # Counted first, given back below when the sign-in succeeds: what stays counted is
@@ -191,14 +232,16 @@ def _ask_onshape(ctx, code):
 
 
 def _signed_in(ctx, identity, return_to, calls):
-    """The ending of a sign-in: the cookie, the `sign_in` line, and back to `return`."""
-    response = redirect(return_to, 302)
+    """The ending of a sign-in: the cookie, the `sign_in` line, and back to `return`; in the
+    small window, its last page in place of going back."""
+    trip = g.get("penguin_trip") or {"window": False, "page_id": None}
+    response = plain_pages.window_end(None) if trip["window"] else redirect(return_to, 302)
     set_cookie_for(response, identity)
     cookie = response.penguin_cookie
     ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
                      groups=[{"id": gid, "name": name} for gid, name in identity.groups],
                      dev_identity=False, onshape_calls=calls, cookie_bytes=cookie["bytes"],
-                     groups_kept=cookie["kept"])
+                     groups_kept=cookie["kept"], **_trip_fields(**trip))
     recorder = ctx["onshape"].recorder
     if recorder is not None:
         recorder.signed_in(cookie, calls, len(identity.groups))
@@ -220,14 +263,18 @@ def _failed(ctx, exc, return_to):
     """The ending of a failed trip: the failed sign-in page with the report, its `error`
     line, and the trip's cookie removed."""
     report = exc.report
+    trip = g.get("penguin_trip") or {"window": False, "page_id": None}
     # The `error` line every error report answered writes (app.py), here for a page: never
     # the query, which carries Onshape's code.
     ctx["log"].write("error", code=report["code"], status=exc.status, method=request.method,
-                     path=target_path(), detail=report["detail"])
+                     path=target_path(), detail=report["detail"], **_trip_fields(**trip))
     recorder = ctx["onshape"].recorder if ctx["onshape"] is not None else None
     if recorder is not None:
         recorder.failed(report["code"], g.get("penguin_onshape_calls", 0))
-    response = plain_pages.failed_sign_in(report, exc.status, return_to)
+    if trip["window"]:
+        response = plain_pages.window_end(report, exc.status)
+    else:
+        response = plain_pages.failed_sign_in(report, exc.status, return_to)
     response.headers.update(exc.headers)
     _remove_trip(ctx, response)
     return response

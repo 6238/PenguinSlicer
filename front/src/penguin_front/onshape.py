@@ -3,10 +3,12 @@ Onshape").
 
 From phase 3 it does three things: the address of Onshape's approval page for a trip, the
 exchange of the code Onshape returns for the user's two tokens, and the calls to Onshape's
-interface a sign-in makes (who the user is, and their companies and classrooms). Phase 4's
-calls for a user's documents are added here, through `call`, which writes every call's
-`onshape_call` line and so counts it; renewing the tokens (`grant_type=refresh_token`) is
-phase 4's and is not built.
+interface a sign-in makes (who the user is, and their companies and classrooms). From
+phase 4 it also renews the tokens (`renew`, `grant_type=refresh_token`) and makes the calls
+of a pick and of a fresh read of the groups through `ask`, which every call goes through:
+it writes each call's `onshape_call` line (with the step it served, the hop of a redirect
+and Onshape's count of calls left) and so counts it, and, when asked, an `onshape_answer`
+line holding the answer.
 
 Where each shape comes from: PenguinCAM's working integration (`onshape_integration.py`,
 proven against real Onshape) and Onshape's public documentation (the OAuth guide, and the
@@ -19,8 +21,10 @@ the user key.
 """
 
 import base64
+import json
+import re
 import threading
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -65,12 +69,125 @@ class OnshapeRefused(Exception):
 
 
 class OnshapeUnreachable(Exception):
-    """Onshape did not answer: no connection, a time-out, or an answer of 429 or 5xx."""
+    """Onshape did not answer: no connection, a time-out (`timed_out`), or, at a sign-in, an
+    answer of 429 or 5xx."""
 
-    def __init__(self, what, why, status=None):
+    def __init__(self, what, why, status=None, timed_out=False, bad_location=False):
         super().__init__(f"{what}: {why}")
         self.what = what
         self.status = status
+        self.timed_out = timed_out
+        #: Onshape answered a redirect whose `Location` the HTTP client refused to read: an
+        #: answer, not a silence, which the export refuses as `onshape.export_failed`.
+        self.bad_location = bad_location
+
+
+#: The most of an answer's body an `onshape_answer` line holds, as text.
+ANSWER_LINE_CHARS = 65_536
+#: The most bytes of an answer read from a call that answers JSON (*proposed*: 8 MiB, past
+#: the largest assembly definition expected of a robot); reading stops one byte past it and
+#: the answer is `too_large`. The export's own limit is the largest STL (picks.py).
+MAX_JSON_BYTES = 8 * 1024 * 1024
+#: `ask`'s `max_bytes` when none is given: `MAX_JSON_BYTES`, read at the call.
+JSON_LIMIT = object()
+
+
+class Answer:
+    """One answer of Onshape's interface: its status, headers and body (at most the bytes
+    asked, `too_large` past them), and the `endpoint` its line named."""
+
+    def __init__(self, status, headers, body, too_large, endpoint):
+        self.status = status
+        self.headers = headers
+        self.body = body
+        self.too_large = too_large
+        self.endpoint = endpoint
+
+    def json(self):
+        try:
+            return json.loads(self.body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            return None
+
+    def rate_limit_remaining(self):
+        """Onshape's `X-Rate-Limit-Remaining` as a whole number, or None (BELIEVED to be on
+        every answer: Onshape's documentation of errors)."""
+        value = self.headers.get("X-Rate-Limit-Remaining", "")
+        return int(value) if value.isdigit() and len(value) < 12 else None
+
+    def location(self):
+        return self.headers.get("Location")
+
+    def kept(self, tokens=None):
+        """The fields of the `onshape_answer` line: the body as text, its first
+        `ANSWER_LINE_CHARS` characters, `cut`, its whole length; for a redirect no body (it
+        may repeat the signed address), its length, and the host and path it points to,
+        without its query; `retry_after` on a `429`. In a kept body the request's two
+        tokens (`tokens`) and the query of every address are replaced (`hidden`)."""
+        redirect = 300 <= self.status < 400
+        text = "" if redirect else hidden(self.body.decode("utf-8", "replace"), tokens)
+        fields = {"body": text[:ANSWER_LINE_CHARS], "cut": len(text) > ANSWER_LINE_CHARS
+                  or self.too_large, "bytes": len(self.body)}
+        location = self.location()
+        if redirect and location is not None:
+            parts = urlsplit(location)
+            fields["location_host"] = parts.hostname
+            fields["location_path"] = parts.path
+        if self.status == 429:
+            fields["retry_after"] = self.headers.get("Retry-After")
+        return fields
+
+
+#: An address with a query, written plainly or with JSON's escaped slashes: the query is
+#: what may carry a signature or a token.
+_ADDRESS_QUERY = re.compile(r"""(https?:(?:\\?/){2}[^\s"'<>?#\\]*)\?[^\s"'<>#\\]*""")
+
+
+def hidden(text, tokens):
+    """`text` with the access token and renewal token of `tokens` replaced by
+    `[access token]` and `[renewal token]`, and the query of every address by `[query]`:
+    what an `onshape_answer` line may hold of a body Onshape wrote."""
+    for field, mark in (("access", "[access token]"), ("refresh", "[renewal token]")):
+        value = (tokens or {}).get(field)
+        if isinstance(value, str) and value:
+            text = text.replace(value, mark)
+    return _ADDRESS_QUERY.sub(r"\1?[query]", text)
+
+
+class _TooSlow(httpx.TimeoutException):
+    """The call's own time limit passed while its answer was still arriving: httpx's time
+    limit bounds each read, not the whole answer."""
+
+
+def _read_up_to(response, max_bytes, clock, deadline):
+    """(the body, whether it passed `max_bytes`): reading stops past `max_bytes`, and
+    `_TooSlow` is raised when a further piece arrives once `deadline` on `clock` has
+    passed (the first piece is bounded by httpx's own time limit of a read)."""
+    pieces, size = [], 0
+    for piece in response.iter_bytes():
+        if pieces and clock.now() >= deadline:
+            raise _TooSlow("the answer was still arriving when the call's time ran out")
+        pieces.append(piece)
+        size += len(piece)
+        if max_bytes is not None and size > max_bytes:
+            return b"".join(pieces)[:max_bytes + 1], True
+    return b"".join(pieces), False
+
+
+def groups_of(body):
+    """The companies and classrooms of a `/companies` answer in Onshape's order, as (id,
+    name) pairs; an item without a usable id is left out, and one without a name is named by
+    its id. An answer with no `items` list reads as no group."""
+    items = body.get("items") if isinstance(body, dict) else None
+    found, seen = [], set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not _text(item.get("id")) or item["id"] in seen:
+            continue
+        seen.add(item["id"])
+        name = item.get("name")
+        found.append((item["id"], name if isinstance(name, str) and name.strip()
+                      else item["id"]))
+    return found
 
 
 class Onshape:
@@ -123,13 +240,13 @@ class Onshape:
                 "redirect_uri": self.redirect_uri})
         except OnshapeUnreachable as exc:
             self._log.write("onshape_token", status=exc.status, ms=self._ms_since(started),
-                            detail=str(exc))
+                            grant="authorization_code", detail=str(exc))
             raise
         body = _json(answer)
         if self.recorder is not None:
             self.recorder.token_answer(answer.status_code, body)
         self._log.write("onshape_token", status=answer.status_code,
-                        ms=self._ms_since(started))
+                        ms=self._ms_since(started), grant="authorization_code")
         _refusal_or_none("the token exchange", answer)
         if not isinstance(body, dict) or not _text(body.get("access_token")):
             raise OnshapeRefused("the token exchange gave no access token", answer.status_code)
@@ -142,36 +259,118 @@ class Onshape:
                 "expires_in": expires if isinstance(expires, int) and
                 not isinstance(expires, bool) else 3600}
 
-    def call(self, path, tokens, *, user_key=None, query=None):
-        """One call to Onshape's interface with the user's access token: the JSON it answers.
-        Every call writes one `onshape_call` line naming it (`endpoint`, `status`, `user_key`
-        when known, `ms`), which is how the year's calls are counted."""
+    def renew(self, refresh):
+        """New tokens for the renewal token `refresh` (`grant_type=refresh_token`, phase 4):
+        {"access", "refresh", "expires_in"}, as `exchange` gives. Writes one `onshape_token`
+        line with `grant` `refresh_token`; not a call of the yearly allowance (BELIEVED:
+        Onshape's limits page counts calls to its interface)."""
+        basic = base64.b64encode(f"{self._client_id}:{self._client_secret}".encode()).decode()
         started = self._clock.now()
         try:
-            answer = self._send(path, "GET", self.api_url + path, params=query, headers={
-                "Authorization": f"Bearer {tokens['access']}",
-                "Accept": "application/json"})
+            answer = self._send("the renewal", "POST", self.token_url, headers={
+                "Authorization": f"Basic {basic}"}, data={
+                "grant_type": "refresh_token", "refresh_token": refresh})
         except OnshapeUnreachable as exc:
-            self._log.write("onshape_call", endpoint=path, status=exc.status,
-                            user_key=user_key, ms=self._ms_since(started), detail=str(exc))
+            self._log.write("onshape_token", status=exc.status, ms=self._ms_since(started),
+                            grant="refresh_token", detail=str(exc))
             raise
         body = _json(answer)
+        self._log.write("onshape_token", status=answer.status_code,
+                        ms=self._ms_since(started), grant="refresh_token")
+        _refusal_or_none("the renewal", answer)
+        if not isinstance(body, dict) or not _text(body.get("access_token")):
+            raise OnshapeRefused("the renewal gave no access token", answer.status_code)
+        expires = body.get("expires_in")
+        return {"access": body["access_token"],
+                "refresh": body.get("refresh_token") if _text(body.get("refresh_token"))
+                else None,
+                "expires_in": expires if isinstance(expires, int) and
+                not isinstance(expires, bool) else 3600}
+
+    def endpoint_of(self, url):
+        """What a line names a call by: the path under Onshape's interface without its query
+        (`/parts/d/...`), or, for an address elsewhere, its host and path without its query.
+        A redirect's signed query never reaches a line."""
+        bare = url.split("#", 1)[0].split("?", 1)[0]
+        if bare.startswith(self.api_url + "/"):
+            return bare[len(self.api_url):]
+        parts = urlsplit(bare)
+        return f"{parts.hostname or ''}{parts.path}"
+
+    def ask(self, target, tokens, *, step, user_key=None, page_id=None, pick_number=None,
+            query=None, hop=None, accept="application/json", keep_answer=False,
+            authorised=True, timeout_s=None, max_bytes=JSON_LIMIT):
+        """One call to Onshape's interface: `target` a path under it, or (a redirect's hop) an
+        absolute address. The user's access token goes with it when `authorised`. Gives an
+        `Answer` whatever the status, reading at most `max_bytes` of the body
+        (`MAX_JSON_BYTES` unless given; past it, `too_large`); raises `OnshapeUnreachable` only when Onshape did not answer (no
+        connection, a time-out). Writes one `onshape_call` line, which is how the year's
+        calls are counted, and with `keep_answer` one `onshape_answer` line holding the answer
+        (but an STL's bytes: a `200` of `export` or `download`)."""
+        url = target if "://" in target else self.api_url + target
+        endpoint = self.endpoint_of(url)
+        headers = {"Accept": accept}
+        if authorised:
+            headers["Authorization"] = f"Bearer {tokens['access']}"
+        line = {"endpoint": endpoint, "step": step,
+                **({"hop": hop} if hop is not None else {}),
+                **({"page_id": page_id} if page_id else {}),
+                **({"pick_number": pick_number} if pick_number is not None else {})}
+        started = self._clock.now()
+        timeout = self._timeout_s if timeout_s is None else max(0.001, timeout_s)
+        if max_bytes is JSON_LIMIT:
+            max_bytes = MAX_JSON_BYTES
+        try:
+            with self._client().stream("GET", url, params=query, headers=headers,
+                                       timeout=timeout) as response:
+                body, too_large = _read_up_to(response, max_bytes, self._clock,
+                                              started + timeout)
+        except httpx.HTTPError as exc:
+            why = f"no answer from Onshape: {type(exc).__name__}"
+            self._log.write("onshape_call", **line, status=None, user_key=user_key,
+                            ms=self._ms_since(started), rate_limit_remaining=None, detail=why)
+            raise OnshapeUnreachable(endpoint, why, timed_out=isinstance(
+                exc, httpx.TimeoutException), bad_location=isinstance(
+                exc, httpx.RemoteProtocolError) and "location header" in str(exc)) from None
+        answer = Answer(response.status_code, response.headers, body, too_large, endpoint)
+        if user_key is None and target == SESSION_INFO:
+            found = answer.json()
+            if isinstance(found, dict) and _text(found.get("id")):
+                user_key = found["id"]
+        self._log.write("onshape_call", **line, status=answer.status, user_key=user_key,
+                        ms=self._ms_since(started),
+                        rate_limit_remaining=answer.rate_limit_remaining())
+        if keep_answer and not (answer.status == 200 and step in ("export", "download")):
+            self._log.write("onshape_answer", **answer.kept(tokens), step=step,
+                            **{k: v for k, v in line.items() if k in ("hop", "page_id",
+                                                                      "pick_number")},
+                            endpoint=endpoint, status=answer.status, user_key=user_key)
+        return answer
+
+    def call(self, path, tokens, *, user_key=None, query=None, step=None):
+        """One call to Onshape's interface with the user's access token: the JSON it answers.
+        Every call writes one `onshape_call` line naming it (`endpoint`, `status`, `user_key`
+        when known, `ms`, `step`), which is how the year's calls are counted. A `429` or an
+        answer of 500 or above is `OnshapeUnreachable`, any other status not 2xx
+        `OnshapeRefused`."""
+        answer = self.ask(path, tokens, step=step, user_key=user_key, query=query)
+        body = answer.json()
         if self.recorder is not None:
-            self.recorder.call_answer(path, answer.status_code, body)
-        line = {"endpoint": path, "status": answer.status_code,
-                "ms": self._ms_since(started)}
-        if user_key is None and path == SESSION_INFO and isinstance(body, dict) \
-                and _text(body.get("id")):
-            user_key = body["id"]
-        self._log.write("onshape_call", **line, user_key=user_key)
-        _refusal_or_none(path, answer)
+            self.recorder.call_answer(path, answer.status, body)
+        if answer.status == 429 or answer.status >= 500:
+            raise OnshapeUnreachable(path, f"Onshape answered {answer.status}", answer.status)
+        if not 200 <= answer.status < 300:
+            raise OnshapeRefused(path, answer.status)
+        if answer.too_large:
+            raise OnshapeRefused(f"{path} answered more than {MAX_JSON_BYTES:,} bytes",
+                                 answer.status)
         if body is None:
-            raise OnshapeRefused(f"{path} answered with no JSON", answer.status_code)
+            raise OnshapeRefused(f"{path} answered with no JSON", answer.status)
         return body
 
     def who(self, tokens):
         """(the user's Onshape id, their name) from `/users/sessioninfo`."""
-        body = self.call(SESSION_INFO, tokens)
+        body = self.call(SESSION_INFO, tokens, step="who")
         if not isinstance(body, dict) or not _text(body.get("id")):
             raise OnshapeRefused(f"{SESSION_INFO} gave no user id", 200)
         name = body.get("name")
@@ -181,18 +380,8 @@ class Onshape:
         """The user's companies and classrooms in Onshape's order, as (id, name) pairs; an
         item without a usable id is left out, and one without a name is named by its id. An
         answer with no `items` list reads as no group."""
-        body = self.call(COMPANIES, tokens, user_key=user_key, query=COMPANIES_QUERY)
-        items = body.get("items") if isinstance(body, dict) else None
-        found, seen = [], set()
-        for item in items if isinstance(items, list) else []:
-            if not isinstance(item, dict) or not _text(item.get("id")) \
-                    or item["id"] in seen:
-                continue
-            seen.add(item["id"])
-            name = item.get("name")
-            found.append((item["id"], name if isinstance(name, str) and name.strip()
-                          else item["id"]))
-        return found
+        return groups_of(self.call(COMPANIES, tokens, user_key=user_key,
+                                   query=COMPANIES_QUERY, step="groups"))
 
     def _send(self, what, method, url, **kwargs):
         try:

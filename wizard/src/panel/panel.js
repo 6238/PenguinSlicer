@@ -231,11 +231,20 @@ export function createPanel(root, { api, clock, store }) {
     root.classList.add('in-place');
   }
 
+  // The step's content shown again in place of what showInPlace put there (inside Onshape's panel,
+  // once a trip by Connect ends signed in and the refused requests are made again).
+  function clearInPlace() {
+    const place = $('#in-place');
+    if (place) { place.replaceChildren(); place.hidden = true; }
+    root.classList.remove('in-place');
+  }
+
   return {
     goTo,
     notify,
     dropNotice,
     showInPlace,
+    clearInPlace,
     onReloadConfiguration(listener) { reloadConfiguration = listener; },
     // the printer details close the change details when they open (decision 44)
     closeChangeDetails() { if (changeDetails) changeDetails.close(); },

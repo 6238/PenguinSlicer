@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The fake Onshape's page (contracts/onshape-front-server.md, "The fake Onshape"): it embeds the
+     page in a frame as Onshape's right panel does, answers its messages in the believed shapes,
+     and lets a test click a part. Static files, served by any file server, never by the front
+     server and never in the wizard's build. Open it as
+     index.html?panel=<the page's address, encoded>&kind=<partstudio or assembly>
+     with, optionally, company=<id> and user=<id> for the panel's companyId and userId. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fake Onshape</title>
+<link rel="stylesheet" href="fake.css">
+</head>
+<body>
+<header>
+  <strong>Fake Onshape</strong>
+  <span id="fake-kind"></span>
+</header>
+<div id="fake-layout">
+  <section id="fake-graphics">
+    <p>Click a part:</p>
+    <p id="fake-picks"></p>
+    <h2>Refused messages</h2>
+    <ul id="fake-refusals"></ul>
+    <h2>Messages heard</h2>
+    <ol id="fake-heard"></ol>
+  </section>
+  <iframe id="panel" name="panel" title="Right panel"></iframe>
+</div>
+<!-- A frame of another origin (an opaque one), which posts into the panel when asked: the message
+     from another origin the page must not accept. -->
+<iframe id="stranger" sandbox="allow-scripts" hidden
+  srcdoc="<script>addEventListener('message', (e) => parent.frames[0].postMessage(e.data, '*'));</script>"></iframe>
+<script type="module" src="fake.js"></script>
+</body>
+</html>

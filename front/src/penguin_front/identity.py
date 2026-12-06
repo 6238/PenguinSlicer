@@ -11,6 +11,8 @@ development identity", "The cookie", "Groups and the current group").
   marked by `acts_for_group`, so the tests find every one of them by themselves.
 """
 
+from dataclasses import replace
+
 from flask import g, redirect, request
 
 from .answers import target_path
@@ -18,6 +20,11 @@ from .context import context
 from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_SIZE_LINE_BYTES,
                      Identity, cookie_name, cookie_size)
 from .errors import FrontError
+from .panel_rules import (COMPANY_HEADER, IN_HEADER, IN_ONSHAPE, USER_HEADER, is_onshape_id,
+                          request_page_id, shape)
+
+#: The one `/api/` request a different user at the browser does not refuse.
+LINES_PATH = "/api/onshape/lines"
 
 #: The development identity's four fixed values (README-details.md, "Running phase 2 on one
 #: machine"), so that a configuration can be written by hand for its group.
@@ -78,8 +85,21 @@ def safe_return(value):
 
 
 def me():
-    """`GET /api/me`: the signed-in user and their groups, from the cookie alone."""
+    """`GET /api/me`: the signed-in user and their groups, from the cookie alone; from
+    phase 4, inside Onshape's panel, naming a company the cookie does not list, from the
+    groups read again from Onshape (`groups_read_again`)."""
     identity = signed_in()
+    company = request.headers.get(COMPANY_HEADER)
+    ctx = context()
+    if request.headers.get(IN_HEADER) == IN_ONSHAPE and is_onshape_id(company) \
+            and not any(gid.lower() == company.lower() for gid, _name in identity.groups) \
+            and identity.tokens is not None and ctx["onshape"] is not None:
+        from .groups_again import groups_read_again
+        return groups_read_again(ctx, identity, company)
+    return me_answer(identity)
+
+
+def me_answer(identity):
     return {"user": {"id": identity.user_id, "name": identity.user_name},
             "groups": [{"id": gid, "name": name} for gid, name in identity.groups]}
 
@@ -106,11 +126,28 @@ def identity_or_none():
 
 
 def signed_in():
+    """The signed-in user's `Identity`, or `401` `front.not_signed_in`. From phase 4, on an
+    `/api/` request other than `POST /api/onshape/lines`, an `X-PenguinSlicer-Onshape-User`
+    of Onshape's id form that is not, letter case set aside, the cookie's user is a different
+    person at the browser: `front.not_signed_in`, and the line `panel_user_mismatch` with the
+    two ids' shapes. A value of any other form is ignored."""
     identity = identity_or_none()
     if identity is None:
         raise FrontError("front.not_signed_in",
                          f"{request.method} {request.path}: no cookie this front server can "
                          "read and in date")
+    panel_user = request.headers.get(USER_HEADER)
+    if request.path.startswith("/api/") and request.path != LINES_PATH \
+            and is_onshape_id(panel_user) and panel_user.lower() != identity.user_id.lower():
+        page_id = request_page_id(request.headers)
+        context()["log"].write("panel_user_mismatch",
+                               **({"page_id": page_id} if page_id else {}),
+                               user_key=identity.user_id, panel_user=shape(panel_user),
+                               user=shape(identity.user_id), method=request.method,
+                               path=target_path())
+        raise FrontError("front.not_signed_in",
+                         f"{request.method} {request.path}: Onshape names another user than "
+                         "the cookie's")
     return identity
 
 
@@ -175,11 +212,21 @@ def set_cookie_for(response, identity):
 
 def extend_cookie(response):
     """After every answer: the new cookie moving the thirty days on, when one is due and the
-    answer does not already set the cookie."""
+    answer does not already set the cookie. From phase 4 it carries the newest pair of
+    Onshape's tokens this front server holds for the user, never an older one its request
+    arrived with (token_renewal.py), and says so in the line `cookie_tokens_newer`."""
     extended = g.get("penguin_extend")
     if extended is None:
         return response
-    name = session_cookie_name(context()["settings"])
+    ctx = context()
+    name = session_cookie_name(ctx["settings"])
     if not any(value.startswith(name + "=") for value in response.headers.getlist("Set-Cookie")):
+        renewals = ctx.get("renewals")
+        newer = renewals.newer_than(extended) if renewals is not None else None
+        if newer is not None:
+            extended = replace(extended, tokens=newer)
+            page_id = request_page_id(request.headers)
+            ctx["log"].write("cookie_tokens_newer", **({"page_id": page_id} if page_id else {}),
+                             user_key=extended.user_id, path=target_path())
         set_cookie_for(response, extended)
     return response

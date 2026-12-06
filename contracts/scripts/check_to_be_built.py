@@ -54,7 +54,7 @@ def _user_words():
 NOT_THE_CONNECTORS_WORDS_RE = _user_words().NOT_THE_CONNECTORS_WORDS_RE
 
 
-COMPONENT_CODE_RE = re.compile(r"^(?:slice|front|delivery|wizard)\.[a-z_]+$")
+COMPONENT_CODE_RE = re.compile(r"^(?:slice|front|delivery|wizard|onshape)\.[a-z_]+$")
 CODE_IN_TEXT_RE = re.compile(r"`((?:slice|front|delivery|wizard)\.[a-z_]+)`")
 EXAMPLE_IN_TEXT_RE = re.compile(r"`([\w./-]+\.(?:json|txt))`")
 STREAM_LINE_RE = re.compile(r"^(event|data|id|retry): ?(.*)$")

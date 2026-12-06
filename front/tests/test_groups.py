@@ -24,6 +24,8 @@ ACTS_FOR_GROUP = {
     ("POST", "/api/slices"), ("GET", "/api/slices/<slice>"),
     ("GET", "/api/slices/<slice>/events"), ("GET", "/api/slices/<slice>/summary"),
     ("GET", "/api/slices/<slice>/file"),
+    # Phase 4: a pick into a part.
+    ("POST", "/api/onshape/parts"),
 }
 #: The printer's requests (phase 5), every one of which acts for a group; offered only with
 #: a relay.

@@ -257,3 +257,17 @@ test('the page How to pair a printer says none of the old words', () => {
   const faults = paragraphs.flatMap(([n, text]) => forbidden(text).map((word) => `paragraph at line ${n}: "${word}" in ${JSON.stringify(text)}`));
   assert.deepEqual(faults, []);
 });
+
+// ---- phase 4: only the Onshape integration's sentences name Onshape (the design's "What a user
+// reads when a pick fails"; the plan's rule for every unit)
+
+test('no sentence of the wizard\'s own files names Onshape: those that must are the Onshape integration\'s', async () => {
+  const naming = allSentences().filter(([, text]) => /onshape/i.test(text)).map(([where]) => where);
+  assert.deepEqual(naming, []);
+  const onshape = await import('../../onshape/src/onshape-sentences.js');
+  const out = [];
+  for (const [name, value] of Object.entries(onshape)) walk(value, `onshape-sentences.js ${name}`, out, []);
+  assert.ok(out.length >= 8);
+  for (const [where, text] of out) assert.deepEqual(forbidden(text), [], `${where}: ${text}`);
+  assert.ok(out.some(([, text]) => text === 'Sign in with Onshape'), 'the failed trip\'s button is the integration\'s');
+});

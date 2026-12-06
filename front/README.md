@@ -306,11 +306,22 @@ Two consequences are accepted until the app is public.
   until their next sign-in. Inside Onshape they see it at once, because working in a
   document of that company is what makes the front server read their groups again.
 
-Onshape's hour-long token is renewed only when a call to Onshape needs one, and the
-renewed tokens are written back into the cookie. Before phase 4 nothing needs one,
-unless the Onshape app has been made public by then. How two requests renewing at the
-same moment are kept from spoiling the cookie is not designed (see
-[Two requests renewing the tokens at once](#two-requests-renewing-the-tokens-at-once)).
+**Renewing Onshape's tokens.** Onshape's access token lasts an hour. From phase 4 two
+requests call Onshape for a signed-in user: turning a click in Onshape into a part, and
+reading the user's groups again inside Onshape's panel. Before such a call, when the
+cookie says the token runs out within five minutes or has run out, the front server
+renews it, and once more if Onshape answers that the token is not accepted; the answer to
+that request writes the new pair into the cookie. Onshape spends the renewal token each
+time it is used, so two renewals of one pair, or an old pair written back over a new
+one, would end the sign-in. So within one front server a user's renewals run one at a
+time; for two minutes it remembers which pair replaced a spent renewal token, and a second
+request still holding that token is given the same pair without asking Onshape; and an
+answer that only moves the cookie's thirty days on writes the newest pair the front server
+holds for the user, never the older one the request arrived with. When Onshape refuses a
+renewal token (most often because another front server, during a deploy, has just spent
+it), the page is asked to try again by itself in a moment, carrying the browser's newest
+cookie; a token refused a second time ends the sign-in and the page shows Connect. Each
+renewal, and which of these cases it was, is a line in the log.
 
 ### Groups and the current group
 
@@ -325,10 +336,10 @@ where the wizard is.
   choose. A user in more than one chooses in the wizard's header, and the browser keeps
   the choice
   ([the wizard's guide](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-- **Inside Onshape's panel, from phase 4,** the current group is the group of the
-  document the user has open, and no choice is offered, even to a user in several
-  groups. The page tells the front server which company Onshape says the user is
-  working in.
+- **Inside Onshape's panel, from phase 4,** the current group is the company of the
+  document the user has open when the user belongs to it, and otherwise the group a tab
+  would open in (the owner's decision of Sat 2026-12-05), with no choice offered. The page
+  tells the front server which company Onshape names, once, when it opens.
 
 Either way the page sends the current group with each request, and the front server
 accepts it only if the cookie lists that group among the user's. This one check is what
@@ -338,15 +349,24 @@ configuration; uploading a part; submitting a plate configuration; asking about 
 following a slice job; fetching a sliced file; and from phase 5 everything to do with a
 printer.
 
-**A group the cookie does not list.** When the page names a company that Onshape says
-the user is working in and the cookie does not list it, the front server reads the
-user's groups again from Onshape itself, with the tokens in the cookie, and writes the
-fresh list into the cookie. That is how a user just added to a company gets its
-configuration and printer without doing anything; there is nothing for a user to press
-to have their groups read again. If the fresh list still lacks the group, or the request
-names no group, the request is refused and the refusal is logged. What the browser says
-about the company is never taken as proof of anything: it can cause a fresh read from
-Onshape, and only Onshape's answer adds a group.
+**A company the cookie does not list.** When the page in Onshape's panel, as it opens,
+asks who the user is and names a company that the cookie does not list, the front server
+reads the user's groups again from Onshape itself, with the tokens in the cookie (one
+call), and writes the fresh list into the cookie in the same answer, with that company
+placed straight after the first group, so that a user in many groups does not lose it to
+the cookie's size. That is how a user just added to a company gets its configuration and
+printer without doing anything; there is nothing for a user to press to have their groups
+read again. If the fresh list still lacks the company (a document shared with the user by
+another company), the page works in the group a tab would open in, and remembers for a day
+not to ask again, so that a shared document costs its one call once a day at most. The
+front server does not rely on the page for that: a browser may refuse the page its storage,
+and a script ignores it. So the front server itself remembers for a day that Onshape did
+not list a company for a user, and reads a user's groups again at most four times in any
+hour; past either it answers from the cookie as it stands, with no call. No
+other request reads the groups again, and a request naming a group the cookie does not
+list is refused and logged, inside the panel as outside it. What the browser says about
+the company is never taken as proof of anything: it can cause one fresh read from Onshape,
+and only Onshape's answer adds a group.
 
 The page cannot read the cookie, so the front server tells it, on request, the user's
 name and the names of their groups, from the cookie and without calling Onshape. The
@@ -374,11 +394,21 @@ there is PenguinCAM's, because it is known to work in production.
   of that kind is sent with requests that other sites cause as well, which is why the
   cookie alone is not taken as proof that a request came from the wizard (see
   [Requests from other sites](#requests-from-other-sites)).
-- **The first time in a browser, the user presses one button.** The panel shows a
-  Connect button; pressing it opens a small window in which the trip to Onshape is made,
-  and the window closes itself when the trip is done. One click, the first time in a
-  browser, is the baseline the design relies on. A trip the user never sees, with no
-  button and no window, is what phase 4 tries for and does not rely on.
+- **The first time in a browser, the user presses one button.** Without a sign-in the
+  front server answers the panel with a plain page of its own, the Connect page: the
+  header's first line and one button, Connect, with none of the wizard's code. Its one
+  small script, the Onshape integration's, is served without a sign-in, since it holds no
+  secret and none of the wizard. Pressing Connect opens a small window in which the trip to
+  Onshape is made; however the trip ends, the window's last page is a plain page of the
+  front server's that tells the page which opened it and closes itself. The page does not
+  depend on that message: it also watches the window and, once it has closed, asks the
+  front server who is signed in. One click, the first time in a browser, is what is built;
+  a trip the user never sees is not tried in this phase.
+- **Only Onshape may show the pages in a frame.** Hosted, every page may be framed by any
+  secure host under Onshape's own name (as PenguinCAM allows in production: a company on
+  Onshape's Enterprise plan has a host of its own) and by nothing else. On one machine a
+  setting adds the address of the stand-in for Onshape's page; a hosted front server given
+  that setting refuses to start.
 - **After that the sign-in is not felt.** A user can only see the panel while signed in
   to Onshape, and each use of the panel extends the cookie, so a user who opens the
   panel at least once in thirty days never meets the button again in that browser. For
@@ -390,12 +420,18 @@ there is PenguinCAM's, because it is known to work in production.
   in to it is not the one the cookie names, the sign-in is made again for that person,
   by the same trip. The page tells the front server whom Onshape names; the front
   server compares that with the cookie and answers a mismatch as it answers a request
-  that is not signed in. The wizard then clears the previous user's stored work
+  that is not signed in, and logs the two ids' shapes, never the ids. The wizard then
+  clears the previous user's stored work
   ([the wizard's guide](../wizard/README.md#signing-in)).
+- **Every load of the panel is recorded,** whatever the front server answers: a load
+  gets an id of its own, written into the page, which every later line of that load
+  carries, so that one command of the log prints each load's story. A page whose code
+  never runs, or that cannot sign in, still leaves its line
+  ([What the front server writes](#what-the-front-server-writes)).
 
 Two things here rest on what Onshape tells a panel and on what Chrome allows an embedded
-page, and can only be confirmed in phase 4: see
-[What Onshape tells a panel](#what-onshape-tells-a-panel) and
+page, and are believed, not seen, until the first use of the panel shows them in the log:
+see [What Onshape tells a panel](#what-onshape-tells-a-panel) and
 [What Chrome allows an embedded page](#what-chrome-allows-an-embedded-page).
 
 ### Signing out
@@ -428,11 +464,16 @@ below) and the stand-in used in tests all come from this rule.
 | The automated tests, which use a stand-in for Onshape | None |
 | A sign-in to the hosted service | 2; for a user who keeps coming back, once for each browser |
 | Reading a signed-in user's groups once a day | None until the app is public |
-| Reading a user's groups again when Onshape names a company the cookie does not list, from phase 4 | Counted in phase 4's design before anything is built |
-| Reading parts from Onshape, from phase 4 | Several for each part; counted in phase 4's design before anything is built |
+| Reading a user's groups again when Onshape names a company the cookie does not list, from phase 4 | 1, at most once a day for a user and a company they are not in |
+| The first part clicked in a Part Studio or an Assembly, from phase 4 | 4: the element's kind, its parts or its definition, the document's units, the export |
+| Each further part clicked in the same element within ten minutes, a part already on the plate included | 1: the export |
+| The download an export's redirect points to | 1 more for each export, if Onshape counts it; the log counts these apart |
+| Renewing a user's hour-long token | None, if Onshape does not count it as a call (believed) |
 
-So until phase 4, twenty people using the hosted service, each in two browsers, spend
-about 80 calls of the 2,500.
+So twenty people using the hosted service, each in two browsers, spend about 80 calls of
+the 2,500 on signing in, and a session that adds ten different parts from one Part Studio
+spends 13 calls, or 23 if the downloads count. No ceiling on calls is enforced (the
+owner's decision of Sat 2026-12-05): every call is counted in the log instead.
 
 How often a signed-in user's groups are read again on a schedule is a setting of the
 front server. Until the app is public it is "never". Once the app is public it becomes
@@ -451,6 +492,62 @@ If the allowance were ever spent, nobody without a cookie could sign in until On
 year turned, and from phase 4 reading parts from Onshape would stop too; users who hold
 a cookie would go on slicing uploaded parts. Making the Onshape app public lifts the
 allowance and ends the matter.
+
+### A click in Onshape turned into a part
+
+From phase 4, inside Onshape's panel, a click on a whole part in Onshape reaches the front
+server as the entry of Onshape's answer that names it, whole, with what Onshape told the
+panel about the document. The front server finds the one part of one Part Studio it
+means, exports that part's STL from Onshape with the user's own tokens, and answers the
+bytes with the part's name and its units; the page then adds it as it adds an uploaded
+file. Nothing the page sends proves anything: it can only make the front server ask
+Onshape, with the user's own sign-in, for something that user may read, and Onshape
+decides. Every id is checked for Onshape's form before it reaches an address.
+
+- **Reading the click is one table.** What Onshape's answer holds for a whole part is not
+  documented, so the names under which the part and, in an Assembly, the path of
+  sub-assemblies are looked for are a table, every row believed until the first real
+  clicks show it, and corrected from the log without changing the code around it.
+- **In a Part Studio** the part's name and whether it is a solid come from the Part
+  Studio's list of parts. **In an Assembly** the path is walked through the assembly's
+  definition and its sub-assemblies to one instance of a part, named as Onshape names
+  the instance without the number it adds. The part is exported from its own Part Studio
+  in its own position, with the instance's own configuration; a part of another document
+  is exported from the version the instance names, else the moment of that document the
+  instance names, through the open document, so that a user who reads the other document
+  only through the assembly is not refused. A part from Onshape's standard content (a
+  bolt from its library) is refused.
+- **Units.** A document whose length is in inches gives a part in inches, exported in
+  inches; every other answer, and a failure of that call, gives millimetres, with the
+  reason in the log. The export always names its units, since Onshape's own default is
+  inches whatever the document says.
+- **The export** is the single part's STL, binary, at a chord tolerance of 0.05 mm and an
+  angle tolerance of 7.5 degrees. Onshape answers with a redirect; the front server
+  follows up to three by hand, sends the user's token only to a secure host under
+  Onshape's name, refuses an address that readers could disagree about (one with a
+  control character, a backslash or a user name in it), and stops reading at 7.5 MB, the
+  wizard's largest part.
+- **What is kept.** An element's kind, its list of parts or definition, and a document's
+  units are kept in memory for ten minutes (the kind for as long as the front server
+  runs), at most 256 of each and at most 32 MB of Onshape's answers of each kind, for the
+  user who asked; anything past its ten minutes is dropped the next time something is
+  kept, so that large answers from several users cannot pile up and risk the memory limit
+  that would stop the front server for everyone. A restart, or the second front server of
+  a deploy, asks again. A part not in a kept list makes the list be asked again, once. No
+  answer of Onshape's about a part is read past 8 MB; a larger one is refused as one the
+  front server cannot read.
+- **Time and pace.** All the calls of one click together get 60 seconds; past that the
+  user reads that Onshape took too long, and the page does not ask again by itself, so
+  that an export is never paid for twice. A user may send 30 clicks a minute, a limit
+  against a page gone wrong, not a ceiling on the allowance.
+- **What a user reads when it fails.** Each failure is one of the Onshape integration's
+  sentences, the only sentences of the front server's that name Onshape: Onshape could not
+  export the part; it is not a solid; it is from Onshape's standard content; PenguinSlicer
+  could not tell which part was clicked (also a fault to fix, which its log line says);
+  it is too detailed; Onshape did not answer, or asked PenguinSlicer to wait (both tried
+  again by the page by itself); Onshape took too long; Onshape did not let PenguinSlicer
+  read the document; and, when the year's allowance is spent, the service's two sentences
+  for a failure of the service, with the cause in the log alone.
 
 ### The development identity
 
@@ -1250,8 +1347,10 @@ each container should be running, which need not be the same commit, since a rel
 changes one container leaves the other as it was. The front server says it serves, with the
 version of its commit; the wizard's page begins a sign-in; the wizard's code is refused to a
 browser that is not signed in, and the printer connector's file is served naming the hosted
-address; a request that would change something, sent without the wizard's mark from another
-site, is refused; a request with no sign-in is answered "not signed in", not with a failure
+address; the page in Onshape's panel, with no sign-in, is the Connect page, which Onshape may
+show in its panel, and both of its small scripts are served (a hosted front server whose
+build lacks them does not start, since its Connect button would do nothing); a request that
+would change something, sent without the wizard's mark from another site, is refused; a request with no sign-in is answered "not signed in", not with a failure
 of the service. Then the front server's report of its own joints, which it gives to anyone
 beside its health check and which holds only versions, moments and yes or no, nothing of a
 user's: that it is the front server doing the background work; that the state bucket
@@ -1387,10 +1486,38 @@ size, and who is using it.
   waiting, the connections it holds open and the threads in use.
 - **Housekeeping:** each start, with the version that started, and each use of the
   previous cookie key.
+- **Everything about a page in Onshape's panel, from phase 4,** so that a fault the
+  owner meets there is understood from the log alone. Every line one load of the page
+  causes carries that load's id. From the front server itself: each load of the page,
+  with which page it answered, whether a cookie came and could be read, every parameter
+  Onshape put in the address (its value only where it is an id or cannot hold a secret,
+  else its length and kinds of character), what the browser said of the embedding, and
+  the browser; the small window's trip; a different person at the browser, by the two
+  ids' shapes; each click turned into a part, with the click whole, what was found, the
+  units and why, the size, the triangles, a fingerprint of the bytes with and without
+  their 80-byte header (to show whether two exports of one part differ only there), the
+  calls made and the time; every call to Onshape with what it was for, the hop of a
+  redirect and Onshape's own count of calls left; every answer of Onshape's to those
+  calls, whole up to 64 kB, but an STL's bytes, a sign-in's own answers, which hold an
+  e-mail address, and a redirect's body, which may repeat the signed address; in a kept
+  answer the user's tokens and the query of every address are replaced, should Onshape
+  ever repeat them; and each renewal of the tokens. From the page, sent in batches: its
+  opening, every message it exchanges with Onshape's page, each step of the small window,
+  the loop guard, the group chosen, each click heard, sent and ended, its width and any
+  fault of the small scripts. A page without a sign-in may send only its opening, the
+  messages it sends Onshape's page, the small window's steps and a fault, each a short
+  fixed list of fields, counted for each
+  address and for all together; a signed-in page keeps at most 600 lines an hour, and a
+  user 3,000 across their pages. What is over is counted and dropped. One report of the
+  log command prints each load's story, a line each, with its calls counted, and says when
+  the page's code never ran.
 
 Every line about a slice or a send carries the user key and the current group. No line
-holds a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold
-users' names and parts' names, which is why the log bucket is private. From phase 5 the
+holds a secret, a token, a pairing code, the cookie, the signed address of an export's
+redirect or a part's shape. Lines do hold users' names and parts' names, and from phase 4
+the names of documents and companies in Onshape's answers, which is why the log bucket is
+private; what is kept of Onshape's answers is revisited when the Onshape app is made
+public. From phase 5 the
 relay's lines and the connectors' reports are written the same way. Keeping secrets out of
 those lines is the relay's duty. The front server adds a narrow guard behind it: it
 withholds a field that only a secret could fill and the relay's own secret key, but a
@@ -2269,16 +2396,17 @@ version to run.
 - the measurements only the hosted service can make, as commands run by hand (built, not yet
   run).
 
-**Phase 4: inside Onshape.** The panel uses the same sign-in and the same requests.
-What is new: the cookie of the kind sent to an embedded page, with the Connect button
-and its small window; the current group taken from the document the user has open;
-reading a user's groups again when Onshape names a company the cookie does not list;
-making the sign-in again when Onshape names a different person; and the front server's
-calls to Onshape for the parts a user selected, on behalf of the Onshape integration,
-the component that makes PenguinSlicer work inside Onshape. Those calls use the tokens
-in the cookie, which is when renewing them first matters. How that work divides between
-the browser and the front server, and what it costs in calls, is designed in that phase
-before anything is built.
+**Phase 4: inside Onshape.** The panel uses the same sign-in and the same requests,
+designed in [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-panel-design.md).
+The front server's half is built and tested against a stand-in for Onshape only, not yet
+joined with the page's half nor used in real Onshape: the Connect page and the small
+window's last page; the framing rule for every Onshape host; the record of every load of
+the panel; making the sign-in again when Onshape names a different person; the current
+group's company read again from Onshape once; renewing the tokens; a click in Onshape
+turned into a part; the page's lines; and the log's report of a page's story, with the
+downloads after an export's redirect counted apart in the year's calls. What only real
+Onshape and real Chrome can show is listed under
+[About Onshape and Chrome](#about-onshape-and-chrome).
 
 **Phase 5: the real printer.** The front server's half is built, as the two lists above
 say, and joined against the simulated printer only. What remains of the phase for the
@@ -2298,7 +2426,7 @@ reading a signed-in user's groups once a day.
 ## What is undecided or unmeasured
 
 What remains is what only the real host, real Onshape or real Chrome can show, and
-six points that the design leaves open, one of which is three figures this guide
+five points that the design leaves open, one of which is three figures this guide
 proposes. Each item says what is to be learned or settled, why it matters and what
 decision depends on it.
 
@@ -2373,25 +2501,27 @@ delivery's
 
 #### What Onshape tells a panel
 
-To be learned in phase 4: whether Onshape tells a panel who the user is and which
-company they are working in. It is known to give the document and the element. Why it
-matters, and the fallback for each:
+To be learned at the first use of the panel, from the log's line for each load: whether
+Onshape tells a panel who the user is and which company the document is in, and whether
+those ids are of the form the sign-in reads. It is known to give the document and the
+element. What follows when it does not:
 
-- Without the company, finding the group of the document the user has open costs a call
-  to Onshape for each document, out of the yearly allowance, and phase 4's count of
-  calls must include it.
+- Without the company, the current group is the group a tab would open in, and no call
+  is made.
 - Without the user, nothing tells the front server that a different person is now
   signed in to Onshape at the same browser. PenguinSlicer then follows that person only
   when the sign-in is next made, and until then the panel works as the previous user.
 
-Also to be learned: what the panel should do for a document of a company the user does
-not belong to, such as one shared with them. As designed the request is refused, like
-any group the user is not in; whether that is what a user of a shared document should
-meet is decided with phase 4's design.
+A document of a company the user does not belong to (one shared with them) is decided:
+the page works in the group a tab would open in (the owner's decision of Sat 2026-12-05).
+How a click on a whole part is reported, and what Onshape's interface answers for the
+calls of a part, are believed from PenguinCAM's prototype and Onshape's documentation,
+and corrected from the answers the log keeps.
 
 #### What Chrome allows an embedded page
 
-To be learned in phase 4, in real Chrome: whether Chrome always sends the cookie to a
+To be learned at the first use of the panel, in real Chrome (the front server's line for
+each load says whether a cookie came): whether Chrome always sends the cookie to a
 page embedded in Onshape, in particular for a user who has chosen to block cookies from
 other sites and in a private window; and whether the trip to Onshape can be made inside
 the panel without the user seeing it. What is known: PenguinCAM's panel works this way
@@ -2422,10 +2552,12 @@ users' sign-ins, which is one more reason the development identity and the stand
 
 #### Whether renewing a token counts as a call
 
-To be learned: whether renewing Onshape's hour-long token counts against the allowance.
-It matters from phase 4, when reading parts needs a fresh token for a user whose hour
-has passed. What depends on it: if it counts, each working session in phase 4 costs at
-least one call beyond the calls for parts, and phase 4's count must include it.
+To be learned: whether renewing Onshape's hour-long token counts against the allowance,
+and whether the download an export's redirect points to does. Each renewal and each
+download is a line of its own in the log, and the log's count of the year's calls gives
+the downloads apart, so either answer can be read off. What depends on it: if renewing
+counts, each working hour in the panel costs one call beyond the calls for parts; if the
+download counts, each part costs one more.
 
 #### What Onshape answers for an account with no company or classroom
 
@@ -2495,14 +2627,6 @@ group's slices would fail with the slice service's sentence that the profile is 
 accepted. The question is settled at the first Orca upgrade; the slice service's guide
 holds it from its side
 ([Who notices a configuration that names a profile the catalog has lost](../slice/README.md#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
-
-#### Two requests renewing the tokens at once
-
-Onshape's renewal token is spent when used. If two of a user's requests both find the
-hour passed and both renew, one may write back a token the other has already spent, and
-the user's next call to Onshape fails until the sign-in is made again. It must be
-prevented, and how is not designed. It cannot happen before something needs a token,
-which is phase 4, or the day the app becomes public; it is designed with phase 4.
 
 #### The one-line description of a plate
 

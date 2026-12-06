@@ -179,7 +179,8 @@ export const INSTANCES_HELD = (cap) => `up to ${cap} instances can be printed to
 // Signing in and out (the guide's "Signing in" and "Sign-out", from phase 3). A trip that failed
 // shows the front server's two sentences, then this one, then the button.
 export const WORK_KEPT = 'Your parts, layout and settings are kept in this browser.';
-export const SIGN_IN_WITH_ONSHAPE = 'Sign in with Onshape';
+// The button of a failed trip, "Sign in with Onshape", names Onshape: it is the Onshape integration's
+// (onshape/src/onshape-sentences.js, SIGN_IN_WITH_ONSHAPE), as every sentence that names Onshape is.
 export const SIGN_OUT = 'Sign out';
 
 // The current group, for a user in several groups (the guide's "A user in several groups,

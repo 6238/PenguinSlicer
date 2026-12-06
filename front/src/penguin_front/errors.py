@@ -158,30 +158,118 @@ FRONT_REPORTS = {
         "message": "This browser sent parts or plates faster than the server takes them.",
         "remedy": "Your work is kept; it is sent again by itself in a moment.",
     },
+    "front.sign_in_renewing": {
+        # Phase 4: Onshape refused the renewal token of the user's cookie, most often because
+        # another answer has just renewed it (token_renewal.py); a quiet retry.
+        "status": 503, "retryable": True, "kind": USER,
+        "message": "Your sign-in is being renewed.",
+        "remedy": "It is tried again by itself in a moment.",
+    },
 }
+
+#: The Onshape integration's codes, which `POST /api/onshape/parts` answers
+#: (contracts/onshape-front-server.md, "The refusals"). Their sentences are the only ones the
+#: front server writes that name Onshape, since that request comes only from Onshape's panel.
+#: A code with a part's name has `named`, its message with `{name}` in it, used when resolving
+#: found a name; `message` is the sentence without one.
+ONSHAPE_REPORTS = {
+    "onshape.export_failed": {
+        "status": 502, "retryable": False, "kind": USER,
+        "named": "Onshape could not export {name}, so it was not added.",
+        "message": "Onshape could not export the part you clicked, so it was not added.",
+        "remedy": "Check in Onshape that it is one closed solid, not a surface and not several "
+                  "bodies, and that its Part Studio rebuilds with no red features.",
+    },
+    "onshape.not_a_solid": {
+        "status": 422, "retryable": False, "kind": USER,
+        "named": "{name} is not a solid part, so it was not added.",
+        "message": "What you clicked is not a solid part, so it was not added.",
+        "remedy": "Only a solid part can be printed. Click a solid part in Onshape.",
+    },
+    "onshape.standard_content": {
+        "status": 422, "retryable": False, "kind": USER,
+        "named": "{name} is from Onshape's standard content, so it was not added.",
+        # The contract gives no sentence without a name: an instance always has one, its id
+        # at least; this one is used only were it to have none.
+        "message": "What you clicked is from Onshape's standard content, so it was not added.",
+        "remedy": "Parts from Onshape's standard content cannot be added. Click a part of your "
+                  "own.",
+    },
+    "onshape.pick_unreadable": {
+        "status": 422, "retryable": False, "kind": USER,
+        "message": "PenguinSlicer could not tell which part was clicked in Onshape.",
+        "remedy": "Click the part again.",
+    },
+    "onshape.part_too_detailed": {
+        "status": 413, "retryable": False, "kind": USER,
+        "named": "{name} is too detailed to print here: it is larger than 7.5 MB, so it was "
+                 "not added.",
+        "message": "The part you clicked is too detailed to print here: it is larger than "
+                   "7.5 MB, so it was not added.",
+        "remedy": "Simplify the part in Onshape, then click it again.",
+    },
+    "onshape.unreachable": {
+        "status": 503, "retryable": True, "kind": USER,
+        "named": "Onshape did not answer while exporting {name}.",
+        "message": "Onshape did not answer while PenguinSlicer looked up the part you "
+                   "clicked.",
+        "remedy": "Wait a moment, then click the part again.",
+    },
+    "onshape.asked_too_often": {
+        "status": 429, "retryable": True, "kind": USER,
+        "message": "Onshape asked PenguinSlicer to wait before it exports more parts.",
+        "remedy": "The part is asked for again by itself in a moment.",
+    },
+    "onshape.took_too_long": {
+        "status": 504, "retryable": True, "kind": USER,
+        "named": "Onshape took too long to export {name}, so it was not added.",
+        "message": "Onshape took too long to answer about the part you clicked, so it was "
+                   "not added.",
+        "remedy": "Click the part again.",
+    },
+    "onshape.document_not_readable": {
+        "status": 403, "retryable": False, "kind": USER,
+        "message": "Onshape did not let PenguinSlicer read this document.",
+        "remedy": "Check that the document is shared with you in Onshape, then click the part "
+                  "again.",
+    },
+    "onshape.allowance_spent": {
+        "status": 503, "retryable": False, "kind": SERVICE,
+        "own": "Onshape answered 402: the year's allowance of calls is spent.",
+    },
+}
+
+
+def _entry(code):
+    return FRONT_REPORTS[code] if code in FRONT_REPORTS else ONSHAPE_REPORTS[code]
 
 
 def sentences(code):
     """The `message` and `remedy` a user reads for `code`: the service's words for a failure
     of the service, the code's own otherwise."""
-    entry = FRONT_REPORTS[code]
+    entry = _entry(code)
     if entry["kind"] == SERVICE:
         return SERVICE_MESSAGE, SERVICE_REMEDY
     return entry["message"], entry["remedy"]
 
 
-def error_report(code, detail, where=None, action=None, message=None):
+def error_report(code, detail, where=None, action=None, message=None, name=None):
     """The error report for `code`, with `detail` for the server log; `message`, when given,
     in place of the code's own sentence, for a report that says what in particular went
     wrong (a failure the user can act on only). A failure of the service carries the
-    service's words, and its `detail` begins with the code's own sentence."""
-    entry = FRONT_REPORTS[code]
+    service's words, and its `detail` begins with the code's own sentence. `name`, for an
+    Onshape integration's code: the part's name, put in its named sentence and in
+    `where.part`."""
+    entry = _entry(code)
     shown, remedy = sentences(code)
     if entry["kind"] == SERVICE:
         if message is not None:
             raise ValueError(f"{code} is a failure of the service: its message is the "
                              "service's words")
         detail = f"{entry['own']}\n{detail}" if detail else entry["own"]
+    if name and "named" in entry:
+        shown = entry["named"].format(name=name)
+        where = {**(where or {}), "part": name}
     report = {"code": code, "message": message or shown}
     if where:
         report["where"] = where
@@ -197,11 +285,12 @@ class FrontError(Exception):
     """A failure the front server answers with its own error report. Raised anywhere a
     request is being answered; the application turns it into the answer."""
 
-    def __init__(self, code, detail, where=None, action=None, message=None, headers=None):
+    def __init__(self, code, detail, where=None, action=None, message=None, headers=None,
+                 name=None):
         super().__init__(f"{code}: {detail}")
         self.code = code
-        self.status = FRONT_REPORTS[code]["status"]
-        self.report = error_report(code, detail, where, action, message)
+        self.status = _entry(code)["status"]
+        self.report = error_report(code, detail, where, action, message, name)
         #: Headers the answer carries beside the report, such as `Retry-After`.
         self.headers = dict(headers or {})
 

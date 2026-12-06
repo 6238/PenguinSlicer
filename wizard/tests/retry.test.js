@@ -641,3 +641,51 @@ test('which answers are quiet retries', () => {
   assert.equal(isQuietRetry({ code: 'slice.busy' }, '/api/slices'), false);
   assert.equal(isQuietRetry({ code: 'front.too_many_streams' }, '/api/slices/x/events'), false);
 });
+
+// ---- phase 4, inside Onshape's panel (contracts/onshape-front-server.md, "The refusals")
+
+for (const code of ['front.sign_in_renewing', 'onshape.unreachable', 'onshape.asked_too_often']) {
+  test(`${code} is a quiet retry`, async () => {
+    assert.equal(isQuietRetry(errorReport(code), '/api/onshape/parts'), true);
+    const { clock, server, api } = setUp();
+    server.script('POST', '/api/onshape/parts', steps.report(errorReport(code), { status: code === 'onshape.asked_too_often' ? 429 : 503 }));
+    const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+    await clock.advance(1 * S);
+    assert.equal(server.made('POST', '/api/onshape/parts').length, 2);
+    assert.equal((await answer).ok, true);
+  });
+}
+
+test('onshape.asked_too_often is not asked again before its Retry-After', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts', steps.report(errorReport('onshape.asked_too_often'), { status: 429, retryAfter: 12 }));
+  api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(11.9 * S);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 1);
+  await clock.advance(0.1 * S);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 2);
+});
+
+for (const code of ['onshape.took_too_long', 'onshape.export_failed', 'onshape.not_a_solid', 'onshape.standard_content', 'onshape.pick_unreadable',
+  'onshape.part_too_detailed', 'onshape.document_not_readable', 'onshape.allowance_spent']) {
+  test(`${code} is answered and not sent again by the page`, async () => {
+    const { clock, server, api } = setUp();
+    const report = example(`onshape-front/pick-${code.slice('onshape.'.length).replace(/^pick_/, '').replaceAll('_', '-')}.json`);
+    server.script('POST', '/api/onshape/parts', steps.report(report, { status: 422 }));
+    const answer = await api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+    await clock.advance(400 * S);
+    assert.equal(server.made('POST', '/api/onshape/parts').length, 1);
+    assert.deepEqual(answer.report, report);
+  });
+}
+
+test('a pick\'s attempt has 90 seconds, set by its caller, and an attempt past it is a quiet retry', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts', steps.hold());
+  api.post('/api/onshape/parts', { json: {}, expect: 'bytes', timeoutS: 90 });
+  await clock.advance(89.9 * S);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 1);
+  await clock.advance(0.1 * S);
+  await clock.advance(1.1 * S);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 2);
+});

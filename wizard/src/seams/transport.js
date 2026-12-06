@@ -2,7 +2,8 @@
 // request (api.js) takes a transport with this shape, and the tests give it the fake front
 // server (tests/fakes/front_server.js), which answers, holds, drops or repeats each request in
 // the order a test sets.
-//   send({method, path, headers, body, signal}) resolves to an answer
+//   send({method, path, headers, body, signal, keepalive}) resolves to an answer (keepalive: the
+//     browser finishes the request after the page is left, for the page's lines inside Onshape)
 //     {status, header(name), json(), text(onProgress), bytes(onProgress), chunks(onChunk)} once
 //     the answer's headers arrive, and rejects when the connection fails or `signal` aborts it.
 //     text and bytes read the whole body, calling onProgress(byteCount) each time bytes arrive,
@@ -67,9 +68,9 @@ export async function readChunks(response, onChunk) {
 const bodyOf = (body) => (body instanceof ArrayBuffer || ArrayBuffer.isView(body) ? new Blob([body]) : body);
 
 export const fetchTransport = {
-  async send({ method, path, headers, body, signal }) {
+  async send({ method, path, headers, body, signal, keepalive = false }) {
     const response = await fetch(path, {
-      method, headers, body: bodyOf(body), signal, credentials: 'same-origin', cache: 'no-store',
+      method, headers, body: bodyOf(body), signal, credentials: 'same-origin', cache: 'no-store', keepalive,
     });
     return {
       status: response.status,

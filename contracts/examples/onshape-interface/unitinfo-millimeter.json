@@ -1,0 +1,10 @@
+{
+  "defaultUnits": {
+    "units": [
+      {"key": "LENGTH", "value": "MILLIMETER"},
+      {"key": "ANGLE", "value": "DEGREE"},
+      {"key": "MASS", "value": "KILOGRAM"}
+    ]
+  },
+  "unitsDisplayPrecision": {"MILLIMETER": 2, "DEGREE": 2, "KILOGRAM": 3}
+}

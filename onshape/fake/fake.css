@@ -1,0 +1,10 @@
+/* The fake Onshape's page: plain, a column of controls beside a panel of Onshape's right panel's
+   width, which a test may drag wider by resizing the window. */
+body { margin: 0; font: 13px/1.4 sans-serif; background: #eee; }
+header { padding: 6px 10px; background: #fff; border-bottom: 1px solid #ccc; }
+#fake-layout { display: flex; height: calc(100vh - 32px); }
+#fake-graphics { flex: 1; padding: 8px 12px; overflow: auto; }
+#fake-graphics h2 { font-size: 13px; margin: 12px 0 4px; }
+#fake-picks button { margin: 2px; }
+#panel { width: 420px; border: 0; border-left: 1px solid #ccc; background: #fff; }
+#fake-heard li, #fake-refusals li { font-family: monospace; word-break: break-all; }

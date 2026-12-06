@@ -1,0 +1,7 @@
+{
+  "code": "front.sign_in_renewing",
+  "message": "Your sign-in is being renewed.",
+  "remedy": "It is tried again by itself in a moment.",
+  "retryable": true,
+  "detail": "POST /api/onshape/parts: Onshape refused the renewal token of this cookie (400); another answer may have renewed it"
+}

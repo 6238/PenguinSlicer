@@ -860,15 +860,17 @@ Each of these is believed and not yet checked.
 - **Onshape's allowance.** Which allowance the owner's account has (one Onshape app serves
   the hosted service and the development copy, so both count against it); and whether
   renewing a token counts as a call, which matters from phase 4.
-- **What Onshape tells a panel,** in phase 4. Onshape is known to give the panel the
-  document and the element. Whether it also gives the user and the company is not known.
-  Without the company, finding the group of the document open costs a call to Onshape
-  for each document; without the user, nothing tells PenguinSlicer that a different
-  person is signed in to Onshape until the sign-in is next made.
-- **What Chrome allows a page embedded in Onshape,** in phase 4: whether it always sends
-  the cookie and keeps the storage, and whether the trip to Onshape can be made in the
-  panel without the user seeing it. If it can, the Connect button goes; the baseline is
-  one click the first time in a browser.
+- **What Onshape's panel does,** from phase 4, built and not yet used in real Onshape.
+  Every behaviour of Onshape the panel rests on is believed, and each is recorded at its
+  first use so that the log shows it
+  ([the design's table](specs/2026-12-06-phase-4-onshape-panel-design.md#what-is-believed-and-what-follows-if-it-is-wrong)):
+  whether Onshape gives the panel the user and the company (without the user, a different
+  person is followed only at the next sign-in; without the company, the group a tab would
+  open in is used); how a click on a whole part is reported, in a Part Studio and in an
+  Assembly; how the parts list, the assembly's definition, the units and the STL export
+  answer; whether Chrome sends the cookie and keeps the storage for the page embedded in
+  Onshape; and whether the small window opens from the panel.
+  [The owner's guide](guides/onshape-panel-setup.md) is the order of that first use.
 - **Whether any Onshape account can approve the app before it is public.** If not, the
   sign-in is closed to strangers by Onshape until then.
 - **Replacing the Onshape app's secret.** Onshape's help says the developer portal can
@@ -882,10 +884,11 @@ Each of these is believed and not yet checked.
   identity, groups and both Onshape tokens, encrypted. The front server keeps a user's
   groups, in Onshape's order, for as long as the cookie stays under 3,800 bytes and drops
   the rest, with a line in the log; how long Onshape's tokens are, and so how many groups
-  fit, is learned in phase 3 with a real account. (Two requests renewing the tokens
-  at once must not leave a spent refresh token in the cookie; how is designed with
-  phase 4, in
-  [the front server's guide](../front/README.md#two-requests-renewing-the-tokens-at-once).)
+  fit, is learned in phase 3 with a real account. (Two requests renewing the tokens at once
+  never leave a spent renewal token in the cookie: within one front server a user's
+  renewals run one at a time and a spent token's new pair is shared, as
+  [the front server's guide](../front/README.md#the-cookie-and-why-there-are-no-sessions)
+  says.)
 - **An Onshape account with no company or classroom.** What Onshape answers for one was
   not checked.
 - **Memory and disk.** What the front server uses with fifty held syncs and forty

@@ -147,8 +147,10 @@ def test_every_page_answer_carries_the_contracts_whole_policy_on_one_machine(cli
 
 
 def test_the_policy_names_onshape_alone_as_frame_ancestor_hosted(tmp_path, clock):
-    assert CSP_HOSTED == CONTRACT_CSP.replace("frame-ancestors 'self'",
-                                              "frame-ancestors https://cad.onshape.com")
+    # From phase 4, every https host under onshape.com (contracts/wizard-front-server.md,
+    # "The wizard's built files").
+    assert CSP_HOSTED == CONTRACT_CSP.replace(
+        "frame-ancestors 'self'", "frame-ancestors https://onshape.com https://*.onshape.com")
     app = front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
     client = app.test_client()
     sign_in(client)
@@ -173,6 +175,22 @@ def test_an_index_html_without_the_placeholder_cannot_be_loaded(tmp_path):
     folder = make_dist(tmp_path / "dist", placeholder=False)
     with pytest.raises(PagesUnusable, match="placeholder"):
         load_pages(folder, VERSION)
+
+
+@pytest.mark.parametrize("missing", ["connect.js", "window-end.js", "the folder"])
+def test_hosted_a_folder_without_the_two_small_scripts_stops_the_start(tmp_path, clock,
+                                                                       missing):
+    # Without them the Connect page's button would do nothing inside Onshape's panel.
+    import shutil
+
+    folder = make_dist(tmp_path / "dist")
+    if missing == "the folder":
+        shutil.rmtree(folder / "open")
+    else:
+        (folder / "open" / missing).unlink()
+    with pytest.raises(PagesUnusable, match="open/"):
+        front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.example")
+    assert load_pages(folder, VERSION).open_files is not None
 
 
 def test_a_folder_that_is_not_there_cannot_be_loaded(tmp_path):
@@ -313,7 +331,7 @@ def test_safari_gets_the_plain_page_signed_in_or_not_with_no_wizard_code(tmp_pat
         assert b"PenguinSlicer needs Chrome." in body
         assert not any(piece in body for piece in wizard_bytes())
         assert answer.headers["Content-Security-Policy"].endswith(
-            "frame-ancestors https://cad.onshape.com")
+            "frame-ancestors https://onshape.com https://*.onshape.com")
 
 
 @pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, None])

@@ -1,0 +1,8 @@
+{
+  "code": "onshape.not_a_solid",
+  "message": "Hood Surface is not a solid part, so it was not added.",
+  "where": {"part": "Hood Surface"},
+  "remedy": "Only a solid part can be printed. Click a solid part in Onshape.",
+  "retryable": false,
+  "detail": "pick 1: part JHF has bodyType sheet"
+}

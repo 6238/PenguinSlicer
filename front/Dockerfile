@@ -10,11 +10,15 @@
 # (delivery/connector/). It reads nothing of contracts/ at run time, so holds none of it.
 
 # The wizard's built files: the build is the wizard's own script, on Python's standard library.
+# From phase 4 it takes the Onshape integration's browser half, onshape/src/, as a third source
+# (and writes its folder open/, the small scripts served without a sign-in); nothing else of
+# onshape/ is copied.
 FROM python:3.12-slim-bookworm AS wizard
 WORKDIR /build
 COPY wizard/build.py wizard/build.py
 COPY wizard/src wizard/src
 COPY wizard/vendor wizard/vendor
+COPY onshape/src onshape/src
 RUN python wizard/build.py
 
 FROM python:3.12-slim-bookworm

@@ -1,0 +1,8 @@
+{
+  "code": "onshape.took_too_long",
+  "message": "Onshape took too long to export Shooter Hood Rib, so it was not added.",
+  "where": {"part": "Shooter Hood Rib"},
+  "remedy": "Click the part again.",
+  "retryable": true,
+  "detail": "pick 1: its calls passed 60 s together, in the export of part JHD at hop 1"
+}

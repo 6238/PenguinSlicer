@@ -93,6 +93,21 @@ def test_a_token_the_stand_in_for_onshape_issues_is_watched(watch):
     assert tokens["access_token"] in watch.secrets and tokens["refresh_token"] in watch.secrets
 
 
+def test_the_signed_query_of_an_exports_redirect_is_watched_and_found_in_a_line(watch):
+    # Phase 4: a redirect's query is as good as a token while it lasts; the export's lines
+    # hold its host and path only (tests/test_pick_lines.py), and a line holding the query
+    # fails the test that wrote it.
+    from onshape_standin import OnshapeStandIn
+
+    onshape = OnshapeStandIn()
+    with onshape.app.test_request_context("/"):
+        _status, _body, headers = onshape._redirect("5f0c2a9e1b7d4c3a8e6f0001", 1)
+    signature = headers["Location"].split("signature=")[1]
+    assert signature in watch.secrets
+    Lines().write("onshape_answer", location=headers["Location"])
+    assert watch.leaks() and watch.leaks()[0][0] == "a test's log"
+
+
 def test_a_pairing_code_the_page_types_is_watched_in_each_form_it_could_be_written(
         tmp_path, clock, watch):
     from printer_helpers import open_, printer_app
