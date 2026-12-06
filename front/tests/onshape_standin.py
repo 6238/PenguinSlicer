@@ -32,8 +32,8 @@ from front_fakes import LoopbackServer
 from front_helpers import ONSHAPE_MADE_UP
 
 #: The client id and secret the tests' front server is given; made up, never a real one.
-CLIENT_ID = ONSHAPE_MADE_UP["ONSHAPE_CLIENT_ID"]
-CLIENT_SECRET = ONSHAPE_MADE_UP["ONSHAPE_CLIENT_SECRET"]
+CLIENT_ID = ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"]
+CLIENT_SECRET = ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"]
 
 
 class OnshapeStandIn:
@@ -83,7 +83,8 @@ class OnshapeStandIn:
 
     def settings(self):
         """The front server's settings that point it at this stand-in."""
-        return {"ONSHAPE_CLIENT_ID": self._client[0], "ONSHAPE_CLIENT_SECRET": self._client[1],
+        return {"PENGUIN_ONSHAPE_CLIENT_ID": self._client[0],
+                "PENGUIN_ONSHAPE_CLIENT_SECRET": self._client[1],
                 "PENGUIN_ONSHAPE_AUTHORIZE_URL": self.url + "/oauth/authorize",
                 "PENGUIN_ONSHAPE_TOKEN_URL": self.url + "/oauth/token",
                 "PENGUIN_ONSHAPE_API_URL": self.url + "/api/v13"}

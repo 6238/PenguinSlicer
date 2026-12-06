@@ -12,12 +12,14 @@ from penguin_front.settings import Settings
 
 VERSION = "20261127T221405Z-1a2b3c4"
 #: A cookie key only the tests use; never a real one.
-KEY = "a-cookie-key-only-the-tests-use-7f3a"
+#: A cookie key only the tests use, of the form the setup command makes (64 hexadecimal
+#: digits), which the front server holds every cookie key to.
+KEY = "7f3a" * 16
 #: A relay secret key only the tests use (64 hexadecimal digits); never a real one.
 RELAY_KEY = "5a" * 32
 #: An Onshape app's credentials only the tests use; never a real one.
-ONSHAPE_MADE_UP = {"ONSHAPE_CLIENT_ID": "test-client-id-not-a-real-one",
-                   "ONSHAPE_CLIENT_SECRET": "test-client-secret-not-a-real-one"}
+ONSHAPE_MADE_UP = {"PENGUIN_ONSHAPE_CLIENT_ID": "test-client-id-not-a-real-one",
+                   "PENGUIN_ONSHAPE_CLIENT_SECRET": "test-client-secret-not-a-real-one"}
 #: The placeholder the wizard's build leaves in its page (contracts/wizard-front-server.md,
 #: "The wizard's built files").
 PLACEHOLDER = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
@@ -131,6 +133,12 @@ def environ(tmp_path, **extra):
                 # that signs in points the front server at the stand-in for Onshape
                 # (`onshape_settings`), and one that does not reaches nothing by them.
                 **ONSHAPE_MADE_UP}
+    if str(extra.get("PENGUIN_BASE_URL") or "").startswith("https://") \
+            and "PENGUIN_DEV_IDENTITY" not in extra:
+        # Hosted, the development identity is refused (the security review's F3): a hosted
+        # front server of the tests signs in with Onshape's stand-in or a planted cookie
+        # (`planted_sign_in`), and is given the relay's key the development identity made.
+        settings.update(PENGUIN_DEV_IDENTITY=None, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY)
     settings.update(extra)
     return {name: value for name, value in settings.items() if value is not None}
 
@@ -144,9 +152,25 @@ def front(tmp_path, clock, log=None, *, version=VERSION, relay_package=None, **e
 
 
 def sign_in(client):
-    """Sign the development identity in through `/signin`, as the page's trip does."""
-    answer = client.get("/signin")
-    assert answer.status_code == 302, answer.get_data(as_text=True)
+    """Sign the development identity's user in: through `/signin`, as the page's trip does;
+    or, on a hosted front server, which refuses the development identity, by the cookie the
+    front server itself sets for that user (`set_cookie_for`), planted in `client`. Gives the
+    answer that set the cookie."""
+    from flask import Response
+
+    from penguin_front.identity import DEV_IDENTITY, set_cookie_for
+
+    app = client.application
+    ctx = app.extensions["penguin_front"]
+    if ctx["settings"].dev_identity:
+        answer = client.get("/signin")
+        assert answer.status_code == 302, answer.get_data(as_text=True)
+        return answer
+    with app.test_request_context("/"):
+        answer = Response(status=302)
+        set_cookie_for(answer, DEV_IDENTITY.used(ctx["clock"].now()))
+    name, _, rest = answer.headers["Set-Cookie"].partition("=")
+    client.set_cookie(name, rest.split(";", 1)[0])
     return answer
 
 

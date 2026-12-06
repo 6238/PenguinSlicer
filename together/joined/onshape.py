@@ -43,7 +43,8 @@ class OnshapeStandIn:
 
     def settings(self):
         """The front server's settings that send its sign-in here."""
-        return {"ONSHAPE_CLIENT_ID": self.client[0], "ONSHAPE_CLIENT_SECRET": self.client[1],
+        return {"PENGUIN_ONSHAPE_CLIENT_ID": self.client[0],
+                "PENGUIN_ONSHAPE_CLIENT_SECRET": self.client[1],
                 "PENGUIN_ONSHAPE_AUTHORIZE_URL": self.url + "/oauth/authorize",
                 "PENGUIN_ONSHAPE_TOKEN_URL": self.url + "/oauth/token",
                 "PENGUIN_ONSHAPE_API_URL": self.url + "/api/v13"}

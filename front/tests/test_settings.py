@@ -1,6 +1,7 @@
 """The settings and their defaults (README-details.md, "Secrets and settings" and "Running
 phase 2 on one machine")."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,8 @@ from penguin_front.version import version_at
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEV = {"PENGUIN_DEV_IDENTITY": "1"}
-KEY = "a-cookie-key-only-the-tests-use-7f3a"
+KEY = "7f3a" * 16
+PREVIOUS_KEY = "0b9e" * 16
 RELAY_KEY = "5a" * 32
 
 
@@ -178,15 +180,102 @@ def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
     assert str(refused.value).startswith(f"{name}: ")
 
 
-def test_a_refused_secret_is_never_quoted():
-    # The cookie key's only rule in this phase is that it is not empty, and its value is
-    # never in a message or in the settings' printed form.
+def test_a_secret_is_never_in_the_settings_printed_form():
     s = Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
-                               "PENGUIN_COOKIE_KEY_PREVIOUS": KEY + "-previous",
+                               "PENGUIN_COOKIE_KEY_PREVIOUS": PREVIOUS_KEY,
                                **ONSHAPE_MADE_UP})
-    for secret in (KEY, KEY + "-previous", ONSHAPE_MADE_UP["ONSHAPE_CLIENT_SECRET"],
-                   ONSHAPE_MADE_UP["ONSHAPE_CLIENT_ID"]):
+    assert s.cookie_key_previous == PREVIOUS_KEY
+    for secret in (KEY, PREVIOUS_KEY, ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"],
+                   ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"]):
         assert secret not in repr(s) and secret not in str(s)
+
+
+@pytest.mark.parametrize("name", ["PENGUIN_COOKIE_KEY", "PENGUIN_COOKIE_KEY_PREVIOUS"])
+@pytest.mark.parametrize("value", ["a", "0", " ", "7f3a" * 15, "7f3a" * 16 + "0", "g" * 64,
+                                   "a-cookie-key-only-the-tests-use-7f3a", "7f3a" * 16 + "\n"])
+def test_a_cookie_key_not_of_the_relays_keys_form_stops_the_start_unquoted(name, value):
+    # The security review's F5: the setup command makes 64 hexadecimal digits; a short or
+    # mistyped key set by hand could be guessed from one cookie.
+    env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
+           **ONSHAPE_MADE_UP, name: value}
+    with pytest.raises(SettingError) as refused:
+        Settings.from_environ(env)
+    # The whole message: the value's length, never the value.
+    assert str(refused.value) == (f"{name}: a value of {len(value)} characters that is not "
+                                  "64 hexadecimal digits")
+
+
+def test_a_cookie_key_of_either_case_is_taken():
+    s = Settings.from_environ(dict(DEV, PENGUIN_COOKIE_KEY="7F3A" * 16))
+    assert s.cookie_key == "7F3A" * 16
+
+
+@pytest.mark.parametrize("base", ["https://penguinslicer.popcornpenguins.com",
+                                  "https://127.0.0.1:8600", "https://localhost"])
+def test_the_development_identity_on_an_https_address_stops_the_start(base):
+    # The security review's F3: hosted is the code's own notion (an https address), and the
+    # development identity is refused there whatever variables Railway gives or not.
+    with pytest.raises(SettingError, match="^PENGUIN_DEV_IDENTITY: .*hosted"):
+        Settings.from_environ(dict(DEV, PENGUIN_BASE_URL=base))
+
+
+@pytest.mark.parametrize("name", ["ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET"])
+def test_another_products_onshape_names_are_never_read(name):
+    # They carry another product's credentials (PenguinCAM's) on the owner's and the agents'
+    # machines: with PenguinSlicer's own names absent the start stops, naming its own.
+    env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
+           **ONSHAPE_MADE_UP, "ONSHAPE_CLIENT_ID": "another-products-id",
+           "ONSHAPE_CLIENT_SECRET": "another-products-secret"}
+    s = Settings.from_environ(env)
+    assert (s.onshape_client_id, s.onshape_client_secret) == (
+        ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"],
+        ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"])
+    del env[f"PENGUIN_{name}"]
+    with pytest.raises(SettingError, match=f"^PENGUIN_{name}: "):
+        Settings.from_environ(env)
+
+
+#: The folders whose code may never read another product's Onshape names.
+CODE_FOLDERS = ("front", "deploy", "wizard", "slice", "delivery")
+#: The names, as a reader of them would write them: not preceded by a letter, a digit or `_`
+#: (so `PENGUIN_ONSHAPE_CLIENT_ID` and `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` are not them).
+OLD_NAMES = re.compile(r"(?<![A-Za-z0-9_])ONSHAPE_CLIENT_(ID|SECRET)(?![A-Za-z0-9_])")
+#: The files that name them to refuse them or to say they are refused: never a reader.
+NAMING_TO_REFUSE = {"front/tests/test_settings.py", "front/tests/test_dev_identity_hosted.py",
+                    "front/tests/test_calibration.py", "front/src/penguin_front/calibration.py",
+                    "front/src/penguin_front/settings.py", "deploy/penguin_deploy/config.py",
+                    "deploy/settings.toml", "deploy/tests/test_settings.py",
+                    "deploy/tests/test_setup.py"}
+
+
+def test_no_file_of_the_code_reads_another_products_onshape_names():
+    import subprocess
+
+    listed = subprocess.run(["git", "-C", str(REPOSITORY), "ls-files", "--", *CODE_FOLDERS],
+                            check=True, capture_output=True, text=True).stdout.splitlines()
+    assert "front/src/penguin_front/settings.py" in listed       # not vacuous
+    readers = []
+    for name in listed:
+        if name.endswith(".md") or name in NAMING_TO_REFUSE:
+            continue                      # documents say what to do; they read nothing
+        path = REPOSITORY / name
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text()
+        except UnicodeDecodeError:
+            continue
+        if OLD_NAMES.search(text):
+            readers.append(name)
+    assert readers == []
+
+
+@pytest.mark.parametrize("text, found", [
+    ('os.environ["ONSHAPE_CLIENT_ID"]', True), ("env.get('ONSHAPE_CLIENT_SECRET')", True),
+    ("$ONSHAPE_CLIENT_ID", True), ("PENGUIN_ONSHAPE_CLIENT_ID", False),
+    ("PENGUINSLICER_ONSHAPE_CLIENT_SECRET", False), ("ONSHAPE_CLIENT_IDS", False)])
+def test_the_search_for_the_old_names(text, found):
+    assert bool(OLD_NAMES.search(text)) is found
 
 
 def test_the_repository_default_for_the_wizards_files_is_the_checkouts_wizard_dist():

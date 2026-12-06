@@ -15,7 +15,7 @@ from penguin_front.__main__ import parse_args
 from penguin_front.server import is_loopback, serve, stop_server
 
 VERSION = "20261127T221405Z-1a2b3c4"
-COOKIE_KEY = "a-cookie-key-only-the-tests-use-7f3a"
+COOKIE_KEY = "7f3a" * 16
 RELAY_KEY = "ab" * 32
 
 

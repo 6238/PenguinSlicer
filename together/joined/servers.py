@@ -274,7 +274,7 @@ class FrontServer:
         self.log_dir = self.folder / "log"
         self.wizard_dist = wizard_dist or page_files(self.folder / "pages")
         self.slice_url = slice_url
-        self.cookie_key = secrets.token_urlsafe(32)
+        self.cookie_key = secrets.token_hex(32)       # the form the front server requires
         # The relay's secret key, given like the cookie key, so that a restart keeps every
         # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)

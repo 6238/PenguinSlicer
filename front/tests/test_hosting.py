@@ -53,7 +53,7 @@ def test_hosted_with_the_folders_unset_both_buckets_are_at_r2(tmp_path, clock):
 def test_the_running_front_server_is_built_on_r2_and_keeps_no_log_folder(tmp_path, clock):
     from penguin_front.server import build
 
-    app, log = build(Settings.from_environ(hosted_environ(tmp_path, PENGUIN_COOKIE_KEY="k")),
+    app, log = build(Settings.from_environ(hosted_environ(tmp_path, PENGUIN_COOKIE_KEY="6b" * 32)),
                      clock=clock, stdout=io.StringIO())
     ctx = app.extensions["penguin_front"]
     assert isinstance(ctx["state_bucket"], R2Bucket) and isinstance(log.bucket, R2Bucket)

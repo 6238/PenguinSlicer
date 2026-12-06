@@ -28,6 +28,12 @@ DEFAULT_THREADS = 100
 MAX_THREADS = 1000
 
 
+#: The PenguinSlicer Onshape app's client id and secret. Never `ONSHAPE_CLIENT_ID` or
+#: `ONSHAPE_CLIENT_SECRET`, which carry another product's credentials in the owner's shells
+#: and the agents' containers (tests/test_settings.py holds that nothing reads them).
+ONSHAPE_CLIENT_ID = "PENGUIN_ONSHAPE_CLIENT_ID"
+ONSHAPE_CLIENT_SECRET = "PENGUIN_ONSHAPE_CLIENT_SECRET"
+
 #: The settings of the R2 form of the buckets (README-details.md, "Secrets and settings"),
 #: in the order a missing one is named.
 R2_SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY",
@@ -139,13 +145,14 @@ class Settings:
     def from_environ(cls, environ=None):
         env = os.environ if environ is None else environ
         dev_identity = _flag(env, "PENGUIN_DEV_IDENTITY")
+        base_url = _address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL)
         if dev_identity:
-            _not_on_railway(env)
-        cookie_key = env.get("PENGUIN_COOKIE_KEY") or None
+            _not_hosted(env, base_url)
+        cookie_key = _cookie_key(env, "PENGUIN_COOKIE_KEY")
         if cookie_key is None and not dev_identity:
             raise SettingError("PENGUIN_COOKIE_KEY", "the cookie key is required unless the "
                                                      "development identity is on")
-        cookie_key_previous = env.get("PENGUIN_COOKIE_KEY_PREVIOUS") or None
+        cookie_key_previous = _cookie_key(env, "PENGUIN_COOKIE_KEY_PREVIOUS")
         if cookie_key_previous is not None and cookie_key is None:
             raise SettingError("PENGUIN_COOKIE_KEY_PREVIOUS",
                                "a previous key is set without PENGUIN_COOKIE_KEY, the current "
@@ -162,10 +169,12 @@ class Settings:
                                "current one it is replaced by")
         onshape_id = onshape_secret = None
         if not dev_identity:
-            onshape_id = env.get("ONSHAPE_CLIENT_ID") or None
-            onshape_secret = env.get("ONSHAPE_CLIENT_SECRET") or None
-            for name, value in (("ONSHAPE_CLIENT_ID", onshape_id),
-                                ("ONSHAPE_CLIENT_SECRET", onshape_secret)):
+            # PenguinSlicer's own names only: ONSHAPE_CLIENT_ID and ONSHAPE_CLIENT_SECRET
+            # carry another product's credentials on the owner's and the agents' machines.
+            onshape_id = env.get(ONSHAPE_CLIENT_ID) or None
+            onshape_secret = env.get(ONSHAPE_CLIENT_SECRET) or None
+            for name, value in ((ONSHAPE_CLIENT_ID, onshape_id),
+                                (ONSHAPE_CLIENT_SECRET, onshape_secret)):
                 if value is None:
                     raise SettingError(name, "the Onshape app's credentials are required "
                                              "unless the development identity is on")
@@ -174,7 +183,6 @@ class Settings:
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
                                                   "YYYYMMDDTHHMMSSZ-<seven hex digits> "
                                                   "with a real date and time")
-        base_url = _address(env, "PENGUIN_BASE_URL", DEFAULT_BASE_URL)
         state_dir, log_dir, r2 = _buckets(env, hosted=base_url.startswith("https://"))
         return cls(
             dev_identity=dev_identity,
@@ -273,9 +281,15 @@ RAILWAY_VARIABLES = ("RAILWAY_PROJECT_ID", "RAILWAY_ENVIRONMENT_ID", "RAILWAY_EN
                      "RAILWAY_SERVICE_ID", "RAILWAY_DEPLOYMENT_ID", "RAILWAY_REPLICA_ID")
 
 
-def _not_on_railway(env):
-    """The development identity is never on in the hosted service: on Railway the start stops
-    (README-details.md, "The development identity")."""
+def _not_hosted(env, base_url):
+    """The development identity is never on in the hosted service: the start stops when the
+    front server is hosted (`PENGUIN_BASE_URL` https, the code's own notion of hosted) and,
+    whatever the address, on Railway (README-details.md, "The development identity")."""
+    if base_url.startswith("https://"):
+        raise SettingError("PENGUIN_DEV_IDENTITY",
+                           "the development identity is on, and this front server is hosted "
+                           "(PENGUIN_BASE_URL is https): the hosted service never signs in "
+                           "the made-up user; unset PENGUIN_DEV_IDENTITY")
     found = [name for name in RAILWAY_VARIABLES if env.get(name)]
     if found:
         raise SettingError("PENGUIN_DEV_IDENTITY",
@@ -334,6 +348,17 @@ def _relay_key(env, name):
         raise SettingError(name, f"a value of {len(value)} characters that is not 64 "
                                  "hexadecimal digits")
     return bytes.fromhex(value)
+
+
+def _cookie_key(env, name):
+    """A cookie key's text, or None when unset or empty. Held to the form of the relay's keys,
+    which the setup command makes (64 hexadecimal digits, 32 random bytes): a short or
+    mistyped key could be guessed from one cookie. Refused without quoting it."""
+    value = env.get(name) or None
+    if value is not None and not _RELAY_KEY.fullmatch(value):
+        raise SettingError(name, f"a value of {len(value)} characters that is not 64 "
+                                 "hexadecimal digits")
+    return value
 
 
 def _real_version(text):

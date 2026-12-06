@@ -3,7 +3,8 @@ be given a new token after the relay's secret key is replaced.
 
     uv run --project front python -m penguin_front serve [--host 127.0.0.1] [--port 8600]
     uv run --project front python -m penguin_front previous-key-connectors
-    uv run --project front python -m penguin_front onshape-calibration [--host] [--port] [--out]
+    uv run --project front python -m penguin_front onshape-calibration [--host] [--out]
+    uv run --project front python -m penguin_front check-credentials
     uv run --project front python -m penguin_front log [--report NAME] [filters]
     uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT \\
         --expect-slice COMMIT
@@ -30,14 +31,17 @@ def parse_args(argv):
     commands.add_parser("previous-key-connectors",
                         help="list the connectors still to be given a new token after the "
                              "relay's secret key is replaced")
-    from .calibration import DEFAULT_OUT
+    from .calibration import DEFAULT_OUT, PORT as CALIBRATION_PORT
 
     calibrate = commands.add_parser(
         "onshape-calibration",
         help="serve until one real sign-in with Onshape is made, and record its answers' "
              "shapes for the stand-in's author (calibration.py)")
     calibrate.add_argument("--host", default=DEFAULT_HOST)
-    calibrate.add_argument("--port", type=int, default=DEFAULT_PORT)
+    # 6238 is the only development address registered with the app; another port is for
+    # the tests' stand-in only.
+    calibrate.add_argument("--port", type=int, default=CALIBRATION_PORT,
+                           help=argparse.SUPPRESS)
     calibrate.add_argument("--out", default=str(DEFAULT_OUT))
     # Named here for the help; `main` hands their arguments to their own modules
     # (log_reading, deploy_check).

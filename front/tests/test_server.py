@@ -411,7 +411,7 @@ def test_a_start_without_a_cookie_key_makes_one_and_says_so_after_the_start_line
 def test_a_start_with_a_cookie_key_makes_none(tmp_path, clock):
     lines, _result, _port = run_served(
         tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2",
-                                 PENGUIN_COOKIE_KEY="a-cookie-key-only-the-tests-use-7f3a"),
+                                 PENGUIN_COOKIE_KEY="7f3a" * 16),
         lambda port: None)
     assert "cookie_key_made" not in [line["event"] for line in lines]
 

@@ -1,6 +1,7 @@
 """The development identity can never be on in the hosted service (README-details.md, "The
-development identity"): the front server refuses to start with it on Railway, and no hosted
-start command in the repository sets it."""
+development identity"): the front server refuses to start with it on Railway, and on any
+`https` address (tests/test_settings.py), and no hosted start command in the repository sets
+it."""
 
 import io
 import json
@@ -51,13 +52,12 @@ def test_without_the_development_identity_railway_starts(tmp_path):
 
 
 def test_onshape_credentials_beside_the_development_identity_are_ignored(tmp_path):
-    # An agent's machine may carry another app's credentials under the same names
-    # (PenguinCAM's); with the development identity on they are never read.
+    # With the development identity on, the Onshape app's settings are never read.
     settings = Settings.from_environ(environ(tmp_path))
     assert settings.onshape_client_id is None and settings.onshape_client_secret is None
 
 
-@pytest.mark.parametrize("name", ["ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET"])
+@pytest.mark.parametrize("name", ["PENGUIN_ONSHAPE_CLIENT_ID", "PENGUIN_ONSHAPE_CLIENT_SECRET"])
 def test_without_the_development_identity_the_onshape_credentials_are_required(tmp_path, name):
     with pytest.raises(SettingError, match=f"^{name}: "):
         Settings.from_environ(environ(tmp_path, PENGUIN_DEV_IDENTITY=None,

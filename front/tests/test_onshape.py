@@ -99,6 +99,7 @@ def test_each_call_writes_one_line_naming_it_and_the_exchange_one_of_its_own(sta
 def test_the_calibration_command_is_a_command_of_its_own(tmp_path):
     stdout = io.StringIO()
     status = main(["onshape-calibration", "--port", "0", "--out", str(tmp_path / "r.json")],
-                  environ={"PENGUIN_BASE_URL": "http://127.0.0.1:1"}, stdout=stdout,
-                  stderr=io.StringIO())
-    assert status == 2 and "ONSHAPE_CLIENT_ID" in stdout.getvalue()
+                  environ={}, stdout=stdout, stderr=io.StringIO())
+    # The settings file's client identifier (empty until the owner gives it) or the secret
+    # is missing here: the command says which, and serves nothing.
+    assert status == 2 and "onshape-calibration: stopped: PENGUIN" in stdout.getvalue()
