@@ -14,11 +14,12 @@ import { createOnshapePanel } from '../../onshape/src/onshape-panel.js';
 import { createApi } from '../src/api.js';
 import { createGeometryClient } from '../src/geometry-client.js';
 import { createParts, sha256Hex } from '../src/parts.js';
+import { joinPicks } from '../src/panel-picks.js';
 import { badAnswer } from '../src/sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 import { InThreadWorker } from './fakes/worker.js';
 
@@ -35,13 +36,13 @@ function fakePanel() {
   };
 }
 
-async function openPage() {
+// A page in the panel; `records` the browser's storage of a page opened before it, for a reload.
+async function openPage({ records = new FakeRecords(), tab = new FakeTab() } = {}) {
   const clock = new FakeClock();
   const server = new FakeFrontServer();
-  const records = new FakeRecords();
   const store = createStore();
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
-  const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock, newId: () => 'plate-1', report: () => {} });
+  const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab, clock, newId: () => 'plate-1', report: () => {} });
   const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
   store.set({ user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: 'parts', configuration: example('configuration-default.json') });
   const geometry = createGeometryClient(new InThreadWorker().port, { report: () => {} });
@@ -49,22 +50,17 @@ async function openPage() {
   const parts = createParts({ api, storage, geometry, store, panel, report: () => {} });
   await parts.resume();
   let handler = null;
+  const lines = [];
   const onshape = createOnshapePanel({
     context: readPanelContext({ search: SEARCH, ancestorOrigins: ['https://cad.onshape.com'] }),
-    post: () => {}, listen: (h) => { handler = h; }, api, clock, lines: { add() {} }, hash: sha256Hex, badAnswer,
+    post: () => {}, listen: (h) => { handler = h; }, api, clock, lines: { add(kind, fields) { lines.push({ kind, ...fields }); } }, hash: sha256Hex, badAnswer,
+    repeat: (click) => parts.repeatClick(click),
   });
   // as main.js joins them
-  onshape.subscribe((event) => {
-    if (event.type === 'heard') parts.pickHeard(event.pick);
-    else if (event.type === 'part') parts.pickEnded(event.pick, event.partSet);
-    else {
-      parts.pickEnded(event.pick);
-      if (event.type === 'refused') panel.notify({ kind: 'error', what: event.report.message, todo: event.report.remedy, key: `pick:${event.pick}` });
-    }
-  });
+  joinPicks({ onshapePanel: onshape, parts, panel });
   onshape.enterParts();
-  const click = () => handler({ data: ANSWER, origin: 'https://cad.onshape.com', fromParent: true });
-  return { clock, server, store, storage, records, parts, panel, onshape, click };
+  const click = (data = ANSWER) => handler({ data, origin: 'https://cad.onshape.com', fromParent: true });
+  return { clock, server, store, storage, records, tab, parts, panel, onshape, click, lines };
 }
 
 const rowsOf = (parts) => parts.rows().map((r) => ({ name: r.name, quantity: r.quantity, arriving: r.arriving, pick: r.pick ?? null }));
@@ -90,7 +86,7 @@ test('the arriving row is shown the moment a pick is heard, counted as arriving,
   assert.deepEqual(page.server.made('POST', '/api/parts').map((r) => r.path), ['/api/parts?units=in'], 'uploaded as any part');
 });
 
-test('a second click on the same part merges into its row, raising its quantity and flashing it', async () => {
+test('a second click that says the same raises its part\'s quantity and flashes its row, with no request', async () => {
   const page = await openPage();
   page.click();
   await page.parts.idle();
@@ -101,6 +97,97 @@ test('a second click on the same part merges into its row, raising its quantity 
   assert.equal(page.parts.rows().length, 1);
   assert.equal(row.quantity, 2);
   assert.equal(row.flashes, 1);
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 1, 'no request and no call to Onshape');
+  assert.equal(page.storage.plate().parts[0].quantity, 2);
+  assert.deepEqual(page.lines.filter((l) => l.kind === 'pick_repeat'), [{ kind: 'pick_repeat', pick_number: 2 }]);
+});
+
+test('a click that differs, its microversion only, is a new click: exported, and merged into the row by its bytes', async () => {
+  const page = await openPage();
+  page.click();
+  await page.parts.idle();
+  const changed = { ...ANSWER, selections: [{ ...ANSWER.selections[0], workspaceMicroversionId: '5f0c2a9e1b7d4c3a8e6f00a2' }] };
+  page.click(changed);
+  await settle();
+  await page.parts.idle();
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 2);
+  assert.equal(page.parts.rows().length, 1);
+  assert.equal(page.parts.rows()[0].quantity, 2);
+  // both clicks are remembered now: either again costs nothing
+  page.click(changed);
+  page.click();
+  await settle();
+  await page.parts.idle();
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 2);
+  assert.equal(page.parts.rows()[0].quantity, 4);
+});
+
+test('the memory is kept with the stored plate: after a reload the same click costs nothing', async () => {
+  const first = await openPage();
+  first.click();
+  await first.parts.idle();
+  assert.equal(first.storage.plate().parts[0].clicks.length, 1);
+  const again = await openPage({ records: first.records, tab: first.tab });
+  await again.parts.idle();
+  assert.equal(again.parts.rows().length, 1);
+  again.click();
+  await settle();
+  await again.parts.idle();
+  assert.equal(again.server.made('POST', '/api/onshape/parts').length, 0);
+  assert.equal(again.parts.rows()[0].quantity, 2);
+});
+
+test('a stored plate without the memory still opens, and a click on its part is exported', async () => {
+  const first = await openPage();
+  first.click();
+  await first.parts.idle();
+  const { clicks, ...older } = first.storage.plate().parts[0];
+  await first.storage.update({ parts: [older] });
+  const again = await openPage({ records: first.records, tab: first.tab });
+  await again.parts.idle();
+  assert.deepEqual(rowsOf(again.parts), [{ name: 'Shooter Hood Rib', quantity: 1, arriving: false, pick: null }]);
+  again.click();
+  await settle();
+  await again.parts.idle();
+  assert.equal(again.server.made('POST', '/api/onshape/parts').length, 1);
+  assert.equal(again.parts.rows()[0].quantity, 2);
+});
+
+test('a part removed takes its memory with it: the same click is exported again', async () => {
+  const page = await openPage();
+  page.click();
+  await page.parts.idle();
+  await page.parts.remove(page.parts.rows()[0].key);
+  page.click();
+  await settle();
+  await page.parts.idle();
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 2);
+  assert.equal(page.parts.rows()[0].quantity, 1);
+});
+
+test('an arriving row whose request is retried says so, and becomes its part when it comes', async () => {
+  const page = await openPage();
+  page.server.script('POST', '/api/onshape/parts', steps.report(errorReport('onshape.unreachable'), { status: 503 }));
+  page.click();
+  await page.clock.advance(0);
+  assert.equal(page.parts.rows()[0].slow, true, 'the retry\'s words on the row');
+  await page.clock.advance(1000);
+  await page.parts.idle();
+  assert.deepEqual(rowsOf(page.parts), [{ name: 'Shooter Hood Rib', quantity: 1, arriving: false, pick: null }]);
+});
+
+test('a pick whose three tries are spent removes its row and names the part in the Onshape integration\'s sentences', async () => {
+  const page = await openPage();
+  const report = example('onshape-front/pick-unreachable.json');
+  page.server.script('POST', '/api/onshape/parts', ...Array.from({ length: 5 }, () => steps.report(report, { status: 503 })));
+  page.click();
+  await page.clock.advance(10_000);
+  await page.parts.idle();
+  assert.deepEqual(page.parts.rows(), []);
+  assert.equal(page.server.made('POST', '/api/onshape/parts').length, 3);
+  assert.deepEqual(page.panel.notices, [{
+    kind: 'error', what: 'Onshape did not answer about Shooter Hood Rib, so it was not added.', todo: 'Click the part again later.', key: 'pick:1',
+  }]);
 });
 
 test('a refusal removes the row and shows its notification, the report\'s sentences as they are', async () => {

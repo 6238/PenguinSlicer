@@ -25,7 +25,8 @@ test('the figures of the panel are the details file\'s', () => {
   assert.deepEqual([constants.WIDTH_TABS_PX, constants.WIDTH_FIGURES_PX, constants.WIDTH_COLUMNS_PX], [480, 520, 680]);
   assert.deepEqual([constants.TOOLTIP_DELAY_MS, constants.TOOLTIP_EDGE_PX], [150, 6]);
   assert.deepEqual([constants.ROW_SLOW_S, constants.RETRY_QUIET_S, constants.RETRY_TOTAL_S], [4, 20, 300]);
-  assert.deepEqual([constants.RETRY_FIRST_WAIT_S, constants.RETRY_MAX_WAIT_S, constants.RETRY_SPREAD], [1, 30, 0.1]);
+  assert.deepEqual([constants.RETRY_FIRST_WAIT_S, constants.RETRY_RATIO, constants.RETRY_MAX_WAIT_S, constants.RETRY_SPREAD], [1, 1.414, 60, 0.1]);
+  assert.deepEqual([constants.RETRY_WINDOW_ATTEMPTS, constants.RETRY_WINDOW_S, constants.RETRY_LONG_WAIT_S, constants.ONSHAPE_TRIES], [12, 60, 15, 3]);
 });
 
 // --- the step a click on a tab is held by
@@ -91,10 +92,12 @@ test('the panel line shows nothing, the passing use, or the lasting use', () => 
   assert.deepEqual(lineContent({ kind: 'none' }, null), { kind: 'none' });
   assert.deepEqual(lineContent({ kind: 'none' }, 'Layout first: there are no instances.'),
     { kind: 'passing', text: 'Layout first: there are no instances.' });
-  assert.deepEqual(lineContent({ kind: 'slow', seconds: 28 }, null),
-    { kind: 'slow', text: 'The server is being slow. Your browser is retrying in 28 s.', action: 'Retry now' });
-  assert.deepEqual(lineContent({ kind: 'slow', seconds: 0 }, null),
-    { kind: 'slow', text: 'The server is being slow. Your browser is retrying now.', action: 'Retry now' });
+  assert.deepEqual(lineContent({ kind: 'slow', seconds: 28, long: true }, null),
+    { kind: 'slow', text: 'The server is being slow. Your browser is retrying in 28 s.', links: [{ id: 'now', label: 'Try now' }, { id: 'stop', label: 'Stop' }] });
+  // a wait of 15 s or less: no links, the next attempt being near
+  assert.deepEqual(lineContent({ kind: 'slow', seconds: 9, long: false }, null).links, []);
+  assert.deepEqual(lineContent({ kind: 'slow', seconds: 0, long: false }, null),
+    { kind: 'slow', text: 'The server is being slow. Your browser is retrying now.', links: [] });
   assert.deepEqual(lineContent({ kind: 'unreachable' }, null),
     { kind: 'unreachable', text: 'The server could not be reached.', action: 'Try again' });
 });

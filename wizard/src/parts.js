@@ -28,6 +28,11 @@ import {
 
 const UNITS = ['in', 'mm'];
 const NAME_CHARS = 200;
+// Inside Onshape's panel: the clicks remembered for one part, the newest kept (*proposed*). Each is
+// a click's memory as the browser half makes it (onshape-panel.js, clickOf), kept with the
+// stored part as `clicks`, so that the same click again raises the part with no request.
+const CLICKS_KEPT = 20;
+const clicksOf = (value) => (Array.isArray(value) ? value.filter((c) => typeof c === 'string').slice(-CLICKS_KEPT) : []);
 // Refusals that are a fault of the page itself: shown, and reported as page_failed.
 const PAGE_FAULTS = new Set(['slice.bad_units', 'front.bad_request']);
 // The steps after the Parts step on which a part that arrives late is told in a notification; on
@@ -134,7 +139,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     return storage.update({
       parts: storage.plate().parts.map((p) => {
         const row = byKey.get(`${p.sha256}.${p.units}`);
-        return row ? { ...p, quantity: row.quantity, record: row.record } : p;
+        return row ? { ...p, quantity: row.quantity, record: row.record, clicks: row.clicks } : p;
       }),
     });
   }
@@ -220,7 +225,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   }
 
   const newRow = (fields) => ({
-    arriving: true, slow: false, drawn: false, record: null, warnings: [], saved: true, source: 'file', flashes: 0, pick: null,
+    arriving: true, slow: false, drawn: false, record: null, warnings: [], saved: true, source: 'file', flashes: 0, pick: null, clicks: [],
     ...fields, key: `${fields.sha256}.${fields.units}`, stop: new AbortController(),
   });
 
@@ -232,7 +237,8 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
 
   const overSize = (label, size) => partOverSize(label, size, MAX_PART_BYTES);
 
-  async function addOne(part, label, source, gen) {
+  // `click` is the memory of the click in Onshape that brought the part, or null.
+  async function addOne(part, label, source, gen, click = null) {
     const bytes = part.stl_bytes;
     if (!UNITS.includes(part.units)) throw new Error(`units must be "mm" or "in", not ${JSON.stringify(part.units)}`);
     if (bytes.byteLength > MAX_PART_BYTES) {
@@ -247,6 +253,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       listed.quantity = clampQuantity(listed.quantity + part.quantity);
       // a click in Onshape on a part already listed: its row flashes (panel/parts-step.js)
       if (source === 'onshape') listed.flashes += 1;
+      if (click !== null && !listed.clicks.includes(click)) listed.clicks = clicksOf([...listed.clicks, click]);
       persist();
       publish();
       return;
@@ -257,9 +264,10 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
       return;
     }
     const quantity = clampQuantity(part.quantity);
-    const { saved } = await storage.addPart({ sha256, units: part.units, name: part.name, record: null, quantity }, bytes);
+    const clicks = click !== null ? [click] : [];
+    const { saved } = await storage.addPart({ sha256, units: part.units, name: part.name, record: null, quantity, clicks }, bytes);
     if (gen !== generation) return;
-    const row = newRow({ sha256, units: part.units, name: part.name, source, quantity, saved });
+    const row = newRow({ sha256, units: part.units, name: part.name, source, quantity, saved, clicks });
     rows.push(row);
     publish();
     track(bring(row, bytes));
@@ -272,10 +280,10 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     return track(run);
   }
 
-  function addPartSet(partSet) {
+  function addPartSet(partSet, click = null) {
     const gen = generation;
     return inTurn(async () => {
-      for (const part of partSet.parts) await addOne(part, part.name, partSet.source, gen);
+      for (const part of partSet.parts) await addOne(part, part.name, partSet.source, gen, click);
     });
   }
 
@@ -327,6 +335,19 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     },
     addPartSet: (partSet) => addPartSet(partSet),
 
+    // Inside Onshape's panel: a click that says what an earlier click said (its memory, as
+    // onshape-panel.js's clickOf makes it, among a part's `clicks`) raises that part's quantity and
+    // flashes its row, and the browser half sends nothing. True when a part was raised.
+    repeatClick(click) {
+      const row = rows.find((r) => r.pick === null && r.clicks.includes(click));
+      if (!row) return false;
+      row.quantity = clampQuantity(row.quantity + 1);
+      row.flashes += 1;
+      persist();
+      publish();
+      return true;
+    },
+
     // Inside Onshape's panel (phase 4): a part clicked in Onshape, from the moment its pick is
     // heard until its bytes come. Its row, "Arriving from Onshape…" with no name and no picture,
     // is held in memory only (it has no hash yet, so it is never written to the stored plate) and
@@ -347,14 +368,22 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     // part) the part is added as any part is, merging into a row already listed. Without one (a
     // refusal, or the page left) nothing is added; the caller shows the refusal. A row Remove all
     // parts took away adds nothing either.
-    pickEnded(number, partSet = null) {
+    // `click` is the click's memory, kept with the part it brought.
+    pickEnded(number, partSet = null, click = null) {
       const row = rows.find((r) => r.pick === number);
       if (!row) return Promise.resolve();
       rows = rows.filter((r) => r !== row);
       publish();
-      const adding = partSet ? addPartSet(partSet) : Promise.resolve();
+      const adding = partSet ? addPartSet(partSet, click) : Promise.resolve();
       adding.finally(() => row.ended()).catch(() => {});
       return adding;
+    },
+    // The pick's request is being retried: its row says so, as a part being uploaded does.
+    pickWaiting(number) {
+      const row = rows.find((r) => r.pick === number);
+      if (!row || row.slow) return;
+      row.slow = true;
+      publish();
     },
 
     setQuantity(key, n) {
@@ -420,6 +449,8 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
         const row = newRow({
           sha256: part.sha256, units: part.units, name: part.name, quantity: clampQuantity(part.quantity ?? 1),
           saved: part.saved !== false, record, arriving: !record, warnings: record ? record.warnings : [],
+          // a stored plate from before the memory of clicks has none, and opens as before
+          clicks: clicksOf(part.clicks),
         });
         rows.push(row);
         track(bring(row, bytes));

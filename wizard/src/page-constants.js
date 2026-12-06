@@ -15,13 +15,27 @@ export const TOOLTIP_EDGE_PX = 6;
 // The panel line's passing use, when the user does not move ("a few seconds"; the mockup's 8).
 export const PANEL_LINE_PASSING_S = 8;
 
-// Retrying (the guide, "When the server is slow or cannot be reached").
+// Retrying (the guide, "When the server is slow or cannot be reached"; the one policy of
+// docs/specs/2026-12-06-phase-4-after-first-use-design.md, "Retrying: one policy"): the figures of
+// the page's retries are here and nowhere else.
 export const ROW_SLOW_S = 4;
 export const RETRY_QUIET_S = 20;
 export const RETRY_TOTAL_S = 300;
+// The waits grow: each is the one before it times RETRY_RATIO, from RETRY_FIRST_WAIT_S, up to
+// RETRY_MAX_WAIT_S, each spread by up to RETRY_SPREAD either way: 1, 1.4, 2, 2.8 … 45, then 60.
 export const RETRY_FIRST_WAIT_S = 1;
-export const RETRY_MAX_WAIT_S = 30;
+export const RETRY_RATIO = 1.414;
+export const RETRY_MAX_WAIT_S = 60;
 export const RETRY_SPREAD = 0.1;
+// No sequence is fast for long: one failing request makes at most RETRY_WINDOW_ATTEMPTS attempts
+// in any RETRY_WINDOW_S, whatever else happens on the page.
+export const RETRY_WINDOW_ATTEMPTS = 12;
+export const RETRY_WINDOW_S = 60;
+// While the wait before the next attempt is longer than this, the amber line offers Try now and Stop.
+export const RETRY_LONG_WAIT_S = 15;
+// A request that spends a call to Onshape is tried at most this many times for the codes of
+// Onshape or the sign-in not answering, then fails.
+export const ONSHAPE_TRIES = 3;
 export const ATTEMPT_TIMEOUT_S = 15;
 export const UPLOAD_ATTEMPT_TIMEOUT_S = 60;
 

@@ -70,14 +70,14 @@ test('the caller\'s signal ends the stream it is reading', async () => {
 
 test('a stream that cannot be opened is retried with the waits of any request, and the line shows at 20 s', async () => {
   const { clock, server, api } = setUp();
-  // attempts at 0, 1, 3, 7 and 15 s fail; the one at 31 s is answered
-  server.script('GET', EVENTS, steps.drop(), steps.drop(), steps.drop(), steps.drop(), steps.drop());
+  // attempts at 0, 1, 2.4, 4.4, 7.2, 11.2 and 16.9 s fail; the one at 24.9 s is answered
+  server.script('GET', EVENTS, ...Array.from({ length: 7 }, () => steps.drop()));
   const answer = api.get(EVENTS, { expect: 'stream' });
   await clock.advance(19_900);
   assert.equal(api.board.state().kind, 'none');
   await clock.advance(100);
   assert.equal(api.board.state().kind, 'slow');
-  await clock.advance(11_000);                 // the attempt at 31 s is answered by the default stream
+  await clock.advance(5_000);                  // the attempt at 24.9 s is answered by the default stream
   const opened = await answer;
   assert.equal(opened.ok, true);
   assert.equal(api.board.state().kind, 'none');

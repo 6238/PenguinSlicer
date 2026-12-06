@@ -5,7 +5,7 @@
   "workspaceId": "5f0c2a9e1b7d4c3a8e6f0002",
   "elementId": "5f0c2a9e1b7d4c3a8e6f0003",
   "selections": [
-    {"elementId": "5f0c2a9e1b7d4c3a8e6f0003", "entityType": "BODY", "partId": "JHD", "selectionId": "JHD", "selectionType": "ENTITY"}
+    {"selectionType": "BODY", "selectionId": "JHD", "workspaceMicroversionId": "5f0c2a9e1b7d4c3a8e6f00a1"}
   ],
   "status": {"statusCode": "SUCCESS"}
 }

@@ -49,6 +49,7 @@ import { browserKeep, openIndexedDb, sessionTab } from './seams/browser-storage.
 import { panelHome, createPanelSignIn, whoIsSignedInBy } from './panel-home.js';
 import { panelHeaders } from './panel-headers.js';
 import { createPanelGroup } from './panel-group.js';
+import { joinPicks } from './panel-picks.js';
 import { createUserGuard } from './panel-user-guard.js';
 import { badAnswer } from './sentences.js';
 import { message } from './panel/telling.js';
@@ -119,7 +120,7 @@ if (inOnshape) {
   home = panelHome({ group, seenMe: () => seenUser });
   signIn = createPanelSignIn({
     connectTrip, guard, whoIsSignedIn, cameFromConnect: pageQuery.has('after'),
-    show: ({ kind, what, todo, label, press }) => panel.showInPlace(message({ kind, what, todo, actions: [{ label, primary: true, onClick: press }] })),
+    show: ({ kind, what, todo, label, press }) => panel.showInPlace(message({ kind, what, todo, actions: [{ label, primary: true, onClick: press }] }), { centred: true }),
     clear: () => panel.clearInPlace(),
   });
   onshape = {
@@ -304,18 +305,14 @@ if (onshape) {
     context, api, clock: realClock, lines, hash: sha256Hex, badAnswer,
     post: (data, targetOrigin) => window.parent.postMessage(data, targetOrigin),
     listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, fromParent: event.source === window.parent })),
+    // a click that says what an earlier one said raises its part, and nothing is sent
+    repeat: (click) => parts.repeatClick(click),
   });
-  onshapePanel.subscribe((event) => {
-    if (event.type === 'heard') {
-      parts.pickHeard(event.pick);
-    } else if (event.type === 'part') {
-      parts.pickEnded(event.pick, event.partSet);
-    } else {
-      parts.pickEnded(event.pick);
-      if (event.type === 'refused') panel.notify({ kind: 'error', what: event.report.message, todo: event.report.remedy, key: `pick:${event.pick}` });
-    }
-  });
+  joinPicks({ onshapePanel, parts, panel });
   onshapePanel.start();
+  // The sign-in checked at opening: Onshape's page is asked for a click only once the opening's
+  // GET /api/me has answered 200 (the front server renews the tokens then when their hour is near
+  // its end); refused, Connect is shown in place of the step and nothing is asked.
   opened.then((outcome) => {
     if (!outcome.opened) return;
     const follow = (step) => { if (step === 'parts') onshapePanel.enterParts(); else onshapePanel.leaveParts(); };

@@ -13,7 +13,9 @@ export { SERVICE_WORDS };
 export const SERVER_SLOW = (seconds) => (seconds > 0
   ? `The server is being slow. Your browser is retrying in ${seconds} s.`
   : 'The server is being slow. Your browser is retrying now.');
-export const RETRY_NOW = 'Retry now';
+// The amber line's two links while the wait before the next attempt is longer than 15 s.
+export const TRY_NOW = 'Try now';
+export const STOP = 'Stop';
 export const SERVER_UNREACHABLE = 'The server could not be reached.';
 export const TRY_AGAIN = 'Try again';
 

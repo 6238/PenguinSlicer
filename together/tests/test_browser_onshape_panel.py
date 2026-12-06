@@ -190,7 +190,7 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
     assert _of(mine, "panel_group_chosen")[0]["how"] == "company"
     [pick] = _of(mine, "pick")
     assert (pick["outcome"], pick["part"]["name"], pick["units"], pick["read"]["part_id_from"]) \
-        == ("part", "Shooter Hood Rib", "mm", "partId")
+        == ("part", "Shooter Hood Rib", "mm", "selectionId")   # the click's shape seen Sun 2026-12-06
     assert pick["calls"] == 5 and pick["group"] == COMPANY["id"]
     assert [line["step"] for line in _of(mine, "onshape_call")] == [
         "kind", "parts", "units", "export", "download"]

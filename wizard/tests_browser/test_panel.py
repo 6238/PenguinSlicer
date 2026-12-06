@@ -406,36 +406,41 @@ def attempt(w, path, run_ms):
         w.page.clock.run_for(run_ms)
 
 
+# The first waits of retrying, each to the millisecond above (1, 1.414, 2, 2.83, 4, 5.65 s): the
+# attempts at 1, 2.4, 4.4, 7.2, 11.2 and 16.9 s, which ends at 16.893 s.
+FIRST_WAITS_MS = [1000, 1414, 2000, 2828, 3998, 5653]
+NBSP = " "
+
+
 def test_the_retry_messages_on_the_panel_line(wizard):
     w = wizard(320)
     w.page.route("**/api/me", lambda route: route.abort())
     with w.page.expect_event("requestfailed"):
         w.run("window.me = wizard.api.get('/api/me');")
-    for wait in [1000, 2000, 4000, 8000]:                    # attempts at 1, 3, 7, 15 s
+    for wait in FIRST_WAITS_MS:
         attempt(w, "/api/me", wait)
     w.until("return wizard.api.waiting() === 1;")
-    w.page.clock.run_for(4999)                               # 19.999 s
+    w.page.clock.run_for(3106)                               # 19.999 s
     assert not visible(w.page, "#step-why")
-    w.page.clock.run_for(1)                                  # 20 s
+    w.page.clock.run_for(1)                                  # 20 s, the next attempt at 24.9 s
     line = w.page.locator("#step-why")
-    assert line.evaluate("e => e.firstChild.textContent") == "The server is being slow. Your browser is retrying in 11 s. "
-    assert line.locator("button").inner_text() == "Retry now"
+    assert line.evaluate("e => e.firstChild.textContent") == f"The server is being slow. Your browser is retrying in 5{NBSP}s."
+    assert line.locator("button").count() == 0               # a wait of 8 s: no links
     assert line.evaluate("e => getComputedStyle(e).color") == "rgb(154, 103, 0)"       # amber, #9a6700
     w.page.clock.run_for(1000)
-    assert "retrying in 10 s." in line.inner_text()
+    assert f"retrying in 4{NBSP}s." in line.inner_text()
+    attempt(w, "/api/me", 3886)                              # 24.9 s; the next wait 11.3 s
+    attempt(w, "/api/me", 11302)                             # 36.2 s; the next wait 16 s
+    w.until("return wizard.api.waiting() === 1;")
+    assert line.evaluate("e => e.firstChild.textContent") == f"The server is being slow. Your browser is retrying in 16{NBSP}s. "
+    assert line.locator("button").all_inner_texts() == ["Try now", "Stop"]
+    assert line.evaluate("e => getComputedStyle(e.querySelector('button')).color") == "rgb(47, 129, 247)"   # the mockup's link
     with w.page.expect_event("requestfailed"):
-        line.locator("button").click()                     # Retry now, at 21 s: at once
+        line.locator("button[data-retry=now]").click()       # Try now: at once
     w.until("return wizard.api.waiting() === 1;")
-    assert "retrying in 30 s." in line.inner_text()
-    for _ in range(9):                                       # attempts at 51, 81 … 291 s
-        attempt(w, "/api/me", 30000)
-    w.until("return wizard.api.waiting() === 1;")
-    assert "retrying in 9 s." in line.inner_text()           # 291 s: counting down to the last attempt, at 300 s
-    w.page.clock.run_for(8000)                               # 299 s
-    assert "retrying in 1 s." in line.inner_text()
-    with w.page.expect_event("requestfailed"):
-        w.page.clock.run_for(1000)                           # 300 s: the last attempt
-    w.until("return wizard.api.waiting() === 1;")
+    assert f"retrying in 23{NBSP}s." in line.inner_text()    # the next wait, 22.6 s
+    line.locator("button[data-retry=stop]").click()          # Stop: the red line, as after 300 s
+    w.page.wait_for_function("() => document.getElementById('step-why').textContent.includes('reached')")
     assert line.evaluate("e => e.firstChild.textContent") == "The server could not be reached. "
     assert line.locator("button").inner_text() == "Try again"
     assert line.evaluate("e => getComputedStyle(e).color") == "rgb(209, 36, 47)"       # red
@@ -451,10 +456,10 @@ def test_while_the_retry_message_shows_a_held_click_shows_no_passing_line(wizard
     w.page.route("**/api/me", lambda route: route.abort())
     with w.page.expect_event("requestfailed"):
         w.run("wizard.api.get('/api/me');")
-    for wait in [1000, 2000, 4000, 8000]:
+    for wait in FIRST_WAITS_MS:
         attempt(w, "/api/me", wait)
     w.until("return wizard.api.waiting() === 1;")
-    w.page.clock.run_for(5000)
+    w.page.clock.run_for(3107)                               # 20 s
     w.page.click("#stepbar li[data-step=layout]")
     assert "The server is being slow." in w.page.locator("#step-why").inner_text()
 

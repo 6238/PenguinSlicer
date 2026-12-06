@@ -203,15 +203,15 @@ test('a stream that keeps closing after repeating the report the page holds is r
   // A following that has ended on the front server sends the latest report and closes, every
   // time: reopened at once, the page would ask again dozens of times a second.
   const { clock, server, got, follow } = setUp();
-  server.script('GET', EVENTS, ...Array.from({ length: 12 }, () => steps.stream([events.version(), events.progress(report(17))], { end: true })));
+  server.script('GET', EVENTS, ...Array.from({ length: 20 }, () => steps.stream([events.version(), events.progress(report(17))], { end: true })));
   follow('stream');
   await clock.advance(0);
   // the first stream brought a report new to the page: reopened at once
   assert.equal(server.made('GET', EVENTS).length, 2);
-  // then the waits of retrying grow, 1, 2, 4, 8, 16 s, and stop at RETRY_MAX_WAIT_S (random 0.5
-  // leaves each without spread): each reopening comes at its wait and not a millisecond before
-  const waitsS = [1, 2, 4, 8, 16, RETRY_MAX_WAIT_S, RETRY_MAX_WAIT_S, RETRY_MAX_WAIT_S];
-  assert.equal(RETRY_MAX_WAIT_S, 30);
+  // then the waits of retrying grow, 1, 1.4, 2, 2.8 … 45 s, and stop at RETRY_MAX_WAIT_S (random
+  // 0.5 leaves each without spread): each reopening comes at its wait and not a millisecond before
+  const waitsS = [...Array.from({ length: 12 }, (_, i) => Math.round(1.414 ** i * 1e6) / 1e6), RETRY_MAX_WAIT_S, RETRY_MAX_WAIT_S];
+  assert.equal(RETRY_MAX_WAIT_S, 60);
   let made = 2;
   for (const waitS of waitsS) {
     await clock.advance(waitS * 1000 - 1);
@@ -230,7 +230,7 @@ test('a stream that brings a new report after repeated closes is reopened at onc
   follow('stream');
   await clock.advance(0); // 1 (new), 2 at once (same)
   await clock.advance(1_000); // 3 (same)
-  await clock.advance(2_000); // 4 (new: 18)
+  await clock.advance(1_414); // 4 (new: 18)
   assert.equal(server.made('GET', EVENTS).length, 5);
   assert.deepEqual(got.map((r) => r.sequence), [17, 18]);
   // the fifth repeated 18: the waits begin again at their first

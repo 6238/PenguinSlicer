@@ -5,17 +5,22 @@
 // - lasting: the retry messages, from the retry board, until a request is answered.
 // When both apply, the lasting use is shown and the passing one is not.
 import { PANEL_LINE_PASSING_S } from '../page-constants.js';
-import { RETRY_NOW, SERVER_SLOW, SERVER_UNREACHABLE, TRY_AGAIN } from '../sentences.js';
+import { SERVER_SLOW, SERVER_UNREACHABLE, STOP, TRY_AGAIN, TRY_NOW } from '../sentences.js';
+
+// The amber line's links, while the wait before the next attempt is longer than 15 s (the board's
+// `long`): Try now makes the attempt at once; Stop ends the retries of everything waiting.
+const LONG_WAIT_LINKS = [{ id: 'now', label: TRY_NOW }, { id: 'stop', label: STOP }];
 
 // What the line shows, from the retry board's state and the passing text (or null).
 export function lineContent(boardState, passing) {
-  if (boardState.kind === 'slow') return { kind: 'slow', text: SERVER_SLOW(boardState.seconds), action: RETRY_NOW };
+  if (boardState.kind === 'slow') return { kind: 'slow', text: SERVER_SLOW(boardState.seconds), links: boardState.long ? LONG_WAIT_LINKS : [] };
   if (boardState.kind === 'unreachable') return { kind: 'unreachable', text: SERVER_UNREACHABLE, action: TRY_AGAIN };
   if (passing) return { kind: 'passing', text: passing };
   return { kind: 'none' };
 }
 
-const same = (a, b) => a.kind === b.kind && a.text === b.text && a.action === b.action;
+const same = (a, b) => a.kind === b.kind && a.text === b.text && a.action === b.action
+  && (a.links ?? []).length === (b.links ?? []).length;
 
 // createPanelLine({board, clock, show}): `show(content)` is called each time what the line
 // shows changes. held(text) gives the passing use; moved() is the user's next move.

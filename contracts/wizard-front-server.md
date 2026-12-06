@@ -274,12 +274,28 @@ marked as [The page files](#the-page-files-and-the-version) says.
 ### Retrying, and why every request is safe to repeat
 
 PenguinSlicer is deployed continuously, so a request can fall in the gap of a restart. The
-page retries ([When the server is slow](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)):
+page retries by PenguinSlicer's one policy for retrying
+([the design of Sun 2026-12-06](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy);
+[When the server is slow](../wizard/README.md#when-the-server-is-slow-or-cannot-be-reached)):
 quietly for 20 seconds; from 20 seconds, the panel line says the server is being slow and the
-browser is retrying, with a countdown to the next attempt and Retry now; the waits between
-attempts double from one second to thirty; after 300 seconds in all, the panel line says the
-server could not be reached, with Try again, which starts the 300 seconds afresh. Nothing of
-the user's work is dropped.
+browser is retrying, with a countdown to the next attempt, and, while that wait is longer
+than 15 seconds, Try now and Stop; each wait between attempts is 1.414 times the one before
+it, from one second up to a ceiling of 60 seconds, each spread by up to a tenth either way;
+after 300 seconds in all, or at Stop, the panel line says the server could not be reached,
+with Try again, which starts the 300 seconds afresh. Nothing of the user's work is dropped.
+
+- **One wake.** When some request of the page is answered, a request waiting to retry is
+  sent at once, a single time in that request's life; a request stopped at 300 seconds or by
+  Stop is not sent by another's answer at all.
+- **No sequence fast for long.** One failing request makes at most 12 attempts in any 60
+  seconds, whatever else happens on the page.
+- **Three tries for a call to Onshape.** A request that spends a call to Onshape,
+  [`POST /api/onshape/parts`](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)
+  and the opening `GET /api/me` when it names a company
+  (`X-PenguinSlicer-Onshape-Company`), is tried at most three times for the answers
+  `onshape.unreachable`, `onshape.asked_too_often`, `front.onshape_unreachable` and
+  `front.sign_in_renewing`, and then fails with the last of them. An attempt with no answer
+  does not count.
 
 **What the page retries quietly** (a **quiet retry**):
 
@@ -407,7 +423,8 @@ the content security policy).*
   `<meta name="penguinslicer-retry-first-wait-s" content="<seconds>">` after the version's tag
   (after the printer's tag when both are written), and the page waits that long instead of its
   own one second before it tries a failed request again or opens a closed progress stream
-  again, the later waits doubling from it. Unset, as when hosted, no such tag is written.
+  again, the later waits growing from it by the same ratio. Unset, as when hosted, no such tag
+  is written.
 - **Where the front server finds them.** The setting `PENGUIN_WIZARD_DIST`, the folder;
   unset, `wizard/dist/` of the checkout the front server runs from. A folder without
   `index.html` or without the placeholder stops the start with a log line naming the folder.

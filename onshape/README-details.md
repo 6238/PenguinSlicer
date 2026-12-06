@@ -3,7 +3,11 @@
 The builder's document for `onshape/`. The guide beside it, [README.md](README.md), is what the
 owner reads and decides from; where the two differ, the guide is right and this file is to be
 corrected. Everything here is true of the code as built (phase 4, Sun 2026-12-06), against the
-fakes only: nothing of it has met real Onshape. The names and shapes that pass between this
+fakes only. The panel met real Onshape on Sun 2026-12-06; what that use showed is marked SEEN
+with that date, and what it changed
+([the design of that day](../docs/specs/2026-12-06-phase-4-after-first-use-design.md)) is built
+here against the fakes, its record
+[the record of unit PAGE](../docs/orchestration/phase-4/records/after-first-use-page.md). The names and shapes that pass between this
 half, the wizard and the front server are fixed in
 [the Onshape integration and the front server](../contracts/onshape-front-server.md) (the
 contract); the design is [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-panel-design.md);
@@ -18,8 +22,8 @@ Plain JavaScript modules, no npm package, as the wizard is
 |---|---|
 | `src/onshape-context.js` | The contract's export: `readPanelContext`, `isOnshapeOrigin`, and `shapeOf` (the shape of a value, for the wizard's line of the loop guard) |
 | `src/onshape-lines.js` | The contract's export: `createLines`, with `everySecondsOf` and `messageText` |
-| `src/onshape-panel.js` | The contract's export: `createOnshapePanel`, with `PICK_PATH` and `PICK_ATTEMPT_TIMEOUT_S` |
-| `src/onshape-sentences.js` | The contract's export: `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `WINDOW_BLOCKED`, with `CONNECT`, `SIGN_IN_WITH_ONSHAPE` and `NO_ANSWER` |
+| `src/onshape-panel.js` | The contract's export: `createOnshapePanel`, with `PICK_PATH`, `PICK_ATTEMPT_TIMEOUT_S` and `clickOf` |
+| `src/onshape-sentences.js` | The contract's export: `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `WINDOW_BLOCKED`, with `CONNECT`, `SIGN_IN_WITH_ONSHAPE`, `NO_ANSWER` and `NOT_ANSWERED` |
 | `src/open/` | The small scripts and what they import, served unhashed at `/open/<file>` with no sign-in: `connect.js`, `window-end.js` and `open.css` (the three fixed names); `connect-trip.js` (the contract's `createConnectTrip`); `connect-page.js` (`startConnectPage`, `addressAfter`), `window-end-page.js` (`endWindow`, `CLOSE_MS`), `open-context.js`, `open-lines.js`, `open-page.js` (`openedFields`, `pageIdOf`, `faultText`, `storageState`, `createWidthLine`, `steadyClock`), `open-request.js` (`createOpenApi`), `open-sentences.js`. The `onshape-*.js` modules re-export from here, since a file of `open/` may import only another file of `open/` |
 | `fake/` | The fake Onshape's page: `index.html`, `fake.js` (the window's glue), `fake-onshape.js` (its behaviour), `fake.css`. Static files, never in the wizard's build |
 | `tests/` | The suite, on Node's own test runner; `tests/fakes.js` holds the clock, the request module, the window's seam and the lines a test reads |
@@ -61,7 +65,7 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
 
 ## The exchange with Onshape's page and the picks
 
-`createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer })` gives
+`createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer, repeat })` gives
 `{ start, enterParts, leaveParts, subscribe, pending, idle, pageLeft }`.
 
 - `start()` sends `applicationInit`. `enterParts()` sends `requestSelection`
@@ -74,8 +78,18 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   passes `isOnshapeOrigin(origin, context.extraOrigin)` and holding an object (`why_not`
   `not_parent`, `origin`, `not_an_object`, checked in that order). An accepted
   `REQUESTED_SELECTION` is a line `pick_heard`; off the Parts step, or with
-  `status.statusCode` `PENDING`, it gives no pick and asks nothing again. Each object of
-  `selections` is a pick, numbered from 1 in the page, told `{ type: 'heard', pick }`.
+  `status.statusCode` `PENDING` or `STOPPED` (`NO_PICK`: the first of a stop's two answers;
+  the second, `STOPPED_REQUEST`, is no selection answer), it gives no pick and asks nothing
+  again. Each object of `selections` is a pick, numbered from 1 in the page, told
+  `{ type: 'heard', pick }`.
+- **A repeat click.** `clickOf(context, pick)` is a click's memory, the JSON text of
+  `[document_id, place, place id, element_id, configuration, selectionId, occurrencePath,
+  workspaceMicroversionId]` (the place `w`, `v` or `m` and its id from the panel context;
+  `null` for a missing configuration or path); `null` when the pick has no string
+  `selectionId` or `workspaceMicroversionId`, so that such a click is always sent. Before a
+  pick is queued, `repeat(click)` (the wizard's `parts.repeatClick`) is asked; true, the
+  wizard raised the part, and the pick is a line `pick_repeat` (`pick_number`), told
+  `{ type: 'repeat', pick }`, and sent nowhere. A `part`'s event carries its `click`.
 - Picks go one at a time, in the order heard (`drain`): `POST /api/onshape/parts` with
   `{ context: context.request, pick, pick_number, message_id }`, `expect: 'bytes'`,
   `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (90), each attempt a line `pick_sent` (the api's
@@ -91,7 +105,14 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   on the clock). `pending()` counts the picks heard and not ended; `idle()` resolves when none
   is. The quiet retries (`onshape.unreachable`, `onshape.asked_too_often` after its
   `Retry-After`, `front.sign_in_renewing`) are the wizard's api's; no `onshape.*` code is sent
-  again by this module.
+  again by this module. Each pick asks the api's `onSlow` with `slowAfterS: 0`, so at its
+  first failed attempt it is told `{ type: 'waiting', pick }` for its row. The api tries a pick
+  at most three times for Onshape or the sign-in not answering
+  ([the wizard's Retrying](../wizard/README-details.md#retrying), rule 5); an answer with
+  `triesSpent` ends the pick `refused` with `NOT_ANSWERED`'s sentences, the part's name from
+  the report's `where.part` when it has one ("Onshape did not answer about Shooter Hood Rib,
+  so it was not added." / "Click the part again later."), the report's `code`, `retryable`
+  true and `detail` "three tries spent: " and the report's.
 
 Tests: `tests/onshape-messages.test.js`, `tests/onshape-picks.test.js`.
 
@@ -164,26 +185,40 @@ contract's markup holds every element the scripts read; `open/` imports only `op
 `fake/index.html?panel=<the page's address, encoded>&kind=<partstudio|assembly>[&company=<id>&user=<id>]`
 embeds the address in `iframe#panel` with `panelAddress`'s parameters (the examples' document,
 workspace and element; `versionId` `{$versionId}` and `configuration` `{$configuration}`
-unfilled; `server` its own origin). `createFakeOnshape()` refuses a message lacking a non-empty
-`documentId`, `workspaceId` or `elementId` (an `<li>` of `#fake-refusals`), answers nothing
-before `applicationInit`, keeps the open `requestSelection`'s `messageId`, and closes it on its
-`stopRequest` or an answer. `button[data-fake-pick=<name>]` plays each pick: `part` and
-`assembly-part` (equal to `contracts/examples/onshape-front/selection-answer-*.json`),
-`pending` (equal to `selection-answer-pending.json`), `no-part-id`, `part-id-bodyId`,
-`part-id-selectionId`, `part-id-entityId`, `path-occurrence.path`, `path-path`, and
-`other-origin`, posted through `iframe#stranger` (sandboxed, an opaque origin, not the
-panel's parent). Every message heard is an `<li>` of `#fake-heard`, as JSON.
+unfilled; `server` its own origin; `companyId` and `userId` always, the examples' `COMPANY` and
+`USER` unless the query names others). `createFakeOnshape()` refuses a message lacking a
+non-empty `documentId`, `workspaceId` or `elementId` (an `<li>` of `#fake-refusals`), answers
+nothing before `applicationInit`, keeps the open `requestSelection`'s `messageId`, and closes it
+on an answer or on its `stopRequest`, which it answers with the two messages of a stop, posted
+back to the panel: `REQUESTED_SELECTION` with `status.statusCode` `STOPPED` and no
+`selections`, then `STOPPED_REQUEST` with `stoppedRequestId` and status `SUCCESS`.
+`button[data-fake-pick=<name>]` plays each pick: `part` and `assembly-part` (equal to
+`contracts/examples/onshape-front/selection-answer-*.json`: `{selectionType: 'BODY',
+selectionId: 'JHD', workspaceMicroversionId}`, and in the Assembly `occurrencePath`),
+`part-changed` (the same with another microversion), `pending` (equal to
+`selection-answer-pending.json`), `no-part-id`, `part-id-partId`, `part-id-bodyId`,
+`part-id-entityId`, `path-occurrence.path`, `path-path`, and `other-origin`, posted through
+`iframe#stranger` (sandboxed, an opaque origin, not the panel's parent). Every message heard is
+an `<li>` of `#fake-heard`, as JSON. The ids in the clicks are the examples', which the fake
+Onshape's interface knows, not those of the owner's documents.
+
+"SEEN Sun 2026-12-06" is the owner's first use of the panel in real Onshape
+([the design of that day, "What was seen"](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#what-was-seen)).
 
 | Behaviour played | Mark | From |
 |---|---|---|
 | `applicationInit` before any answer | BELIEVED | The design; Onshape's documentation |
 | A message without the three ids refused; the unfilled text accepted | SEEN (the unfilled text), BELIEVED (the refusal) | PenguinCAM's CNC panel (`frc_cam_gui_app.py`); Onshape's documentation |
-| `requestSelection` answered `REQUESTED_SELECTION` with `selections` and `status.statusCode` | SEEN for `FACE`; BELIEVED for `BODY` | PenguinCAM's CNC panel (`static/source_onshape.js`); the print prototype |
-| `PENDING` while nothing is picked | SEEN | The CNC panel |
+| `requestSelection` for `BODY` answered `REQUESTED_SELECTION` with `selections` and `status.statusCode` | SEEN Sun 2026-12-06 (for `FACE` before, in the CNC panel) | The owner's use; PenguinCAM's CNC panel (`static/source_onshape.js`) |
+| A click's entry `{selectionType: 'BODY', selectionId, workspaceMicroversionId}`, in a Part Studio and an Assembly | SEEN Sun 2026-12-06 | The owner's use |
+| An Assembly's entry with `occurrencePath`, the instance ids from the top level down | SEEN Sun 2026-12-06 | The owner's use |
+| `PENDING` with `selections` empty while nothing is picked | SEEN; SEEN Sun 2026-12-06 | The CNC panel; the owner's use |
+| A stop answered by `REQUESTED_SELECTION` `STOPPED` with no selections, then `STOPPED_REQUEST` `SUCCESS` with `stoppedRequestId` | SEEN Sun 2026-12-06 | The owner's use |
+| The panel's address carries the user and the company | SEEN Sun 2026-12-06 | The owner's use |
 | `SUCCESS`, the answer's `messageId` and three ids | BELIEVED | The prototype's made-up messages (`testbed/host/onshape_shapes.js`) |
-| An entry naming its part as `partId`; else `bodyId`, `selectionId`, `entityId` | BELIEVED | The CNC panel reads `partId` else `bodyId`; the prototype's `_SELECTION_ID_KEYS` |
-| An Assembly's entry with `occurrencePath`; else `occurrence.path` or `path` | BELIEVED | The prototype (`print/static/print_onshape.js`) |
-| `stopRequest` closes the open request | BELIEVED | The prototype |
+| The microversion changes when the part changes (`part-changed`) | BELIEVED | The design of Sun 2026-12-06, "What is believed still" |
+| An entry naming its part as `partId`, `bodyId` or `entityId` in place of `selectionId` | BELIEVED | The CNC panel reads `partId` else `bodyId`; the prototype's `_SELECTION_ID_KEYS` |
+| An Assembly's path as `occurrence.path` or `path` | BELIEVED | The prototype (`print/static/print_onshape.js`) |
 
 Tests: `tests/onshape-fake.test.js`; in Chromium, the wizard's
 `tests_browser/test_onshape_panel.py`.
@@ -195,8 +230,9 @@ Tests: `tests/onshape-fake.test.js`; in Chromium, the wizard's
 | The address's parameters and their forms (24 hexadecimal characters; unfilled `{$…}`) | `open/open-context.js`, `PARAMETERS` |
 | `location.ancestorOrigins[0]` is Onshape's page's origin, when the browser gives it | `open/open-context.js`, `readPanelContext`'s `target` |
 | Onshape's page is at an `https` host under `onshape.com` with no port | `open/open-context.js`, `isOnshapeOrigin` |
-| The messages' names and fields (`applicationInit`, `requestSelection` for `BODY`, `stopRequest`, `REQUESTED_SELECTION`, `PENDING`) | `onshape-panel.js`, its opening comment, each marked |
+| The messages' names and fields (`applicationInit`, `requestSelection` for `BODY`, `stopRequest`, `REQUESTED_SELECTION`, `PENDING`, `STOPPED`, `STOPPED_REQUEST`), the seen ones marked with their date | `onshape-panel.js`, its opening comment, each marked; `NO_PICK` |
 | An entry of `selections` is one pick, sent whole; its reading is the front server's table | `onshape-panel.js`, `heard` |
+| A click's memory is its document, place, element, configuration, `selectionId`, `occurrencePath` and `workspaceMicroversionId`; the microversion changes whenever the part changes (BELIEVED) | `onshape-panel.js`, `clickOf` |
 
 ## Security
 

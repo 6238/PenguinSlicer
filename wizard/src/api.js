@@ -8,8 +8,10 @@
 // - retrying, quietly and then on the panel line, through the retry board (retry.js).
 // The page never reads the cookie; the browser attaches it. It reaches the network only through
 // the transport seam and the time only through the clock seam.
-import { ATTEMPT_TIMEOUT_S, RETRY_TOTAL_S, ROW_SLOW_S, UPLOAD_ATTEMPT_TIMEOUT_S } from './page-constants.js';
-import { createRetryBoard, isQuietRetry, retryWaitS } from './retry.js';
+import { ATTEMPT_TIMEOUT_S, ONSHAPE_TRIES, RETRY_TOTAL_S, ROW_SLOW_S, UPLOAD_ATTEMPT_TIMEOUT_S } from './page-constants.js';
+import {
+  ONSHAPE_NOT_ANSWERING, createRetryBoard, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
+} from './retry.js';
 import { badAnswer } from './sentences.js';
 
 // The refusal that sends the page on the sign-in trip (signing-in.js).
@@ -111,7 +113,7 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
       return { answer: { ok: false, status: answer.status, report: badAnswer(path, answer.status, text) } };
     }
     if (isQuietRetry(content, path)) {
-      return { retry: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()) };
+      return { retry: true, retryAfterS: retryAfterS(answer.header('Retry-After'), clock.now()), status: answer.status, report: content };
     }
     if (isRateLimitedPoll(method, path, content)) {
       const wait = retryAfterS(answer.header('Retry-After'), clock.now());
@@ -205,17 +207,23 @@ export function createApi({ transport, clock, version, currentGroup = () => null
   }
 
   async function request(method, path, options = {}) {
-    const { json, bytes, upload = false, expect = 'json', onSlow = null, once = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
-    const attempt = () => (onAttempt && onAttempt(), attemptOnce({
-      transport, clock, method, path,
-      headers: headersFor(method, path, options),
-      body: json !== undefined ? JSON.stringify(json) : bytes,
-      timeoutS: timeoutS ?? (upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S),
-      expect,
-      tellVersion: (v) => { for (const listener of versionListeners) listener(v); },
-      stop: signal,
-      keepalive,
-    }));
+    const { json, bytes, upload = false, expect = 'json', onSlow = null, slowAfterS = ROW_SLOW_S, once = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
+    // Whether the attempt just made could spend a call to Onshape (rule 5), from its own headers.
+    let spends = false;
+    const attempt = () => {
+      if (onAttempt) onAttempt();
+      const headers = headersFor(method, path, options);
+      spends = spendsOnshapeCall(method, path, headers);
+      return attemptOnce({
+        transport, clock, method, path, headers,
+        body: json !== undefined ? JSON.stringify(json) : bytes,
+        timeoutS: timeoutS ?? (upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S),
+        expect,
+        tellVersion: (v) => { for (const listener of versionListeners) listener(v); },
+        stop: signal,
+        keepalive,
+      });
+    };
     const STOPPED = { ok: false, stopped: true };
     if (signal && signal.aborted) return STOPPED;
 
@@ -232,10 +240,40 @@ export function createApi({ transport, clock, version, currentGroup = () => null
       }
       let index = 0;
       let slowTimer = null;
-      if (failingSince !== null) entry = board.failed(null, failingSince);
+      // The request's life on the board: whether another request's answer has woken it (once).
+      const life = { woken: false };
+      // The moments of its attempts, for the window of RETRY_WINDOW_ATTEMPTS in RETRY_WINDOW_S.
+      let attempts = [];
+      // Its answers of Onshape not answering, while it spends calls to Onshape (rule 5).
+      let notAnswered = 0;
+      if (failingSince !== null) entry = board.failed(null, failingSince, life);
+      // Waits for Try again, its retries ended at RETRY_TOTAL_S or by Stop; then counted afresh.
+      const parkIt = async (byUser) => {
+        await board.park(entry, byUser);
+        entry = null;
+        index = 0;
+      };
+      // Waits on the board until `at`; 'stop' when Stop ended the wait.
+      const waitOnBoard = async (at) => {
+        waiting += 1;
+        try {
+          return await board.waitUntil(entry, at);
+        } finally {
+          waiting -= 1;
+        }
+      };
       try {
         for (;;) {
           if (signal && signal.aborted) { board.stop(entry); return STOPPED; }
+          // No sequence is fast for long: whatever woke it, an attempt waits while the request
+          // has made RETRY_WINDOW_ATTEMPTS in the last RETRY_WINDOW_S.
+          const opens = windowOpensAt(attempts, clock.now());
+          if (opens > clock.now()) {
+            if (!entry) { await pauseFor(opens - clock.now(), signal); continue; }
+            if (await waitOnBoard(opens) === 'stop' && !(signal && signal.aborted)) await parkIt(true);
+            continue;
+          }
+          attempts.push(clock.now());
           if (entry) board.attempting(entry);
           const outcome = await attempt();
           if (signal && signal.aborted) { board.stop(entry); return STOPPED; }
@@ -245,6 +283,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
             board.done(entry);
             entry = null;
             index = 0;
+            attempts = [];
             board.answered();
             if (signIn) signIn.answered();
             await pauseFor(outcome.retryAfterS * 1000, signal);
@@ -264,6 +303,7 @@ export function createApi({ transport, clock, version, currentGroup = () => null
                 await verdict;
                 entry = null;
                 index = 0;
+                attempts = [];
                 continue;
               }
               if (verdict) return new Promise(() => {});
@@ -277,26 +317,32 @@ export function createApi({ transport, clock, version, currentGroup = () => null
                 && groupRefused.refused(refusal)) return new Promise(() => {});
             return outcome.answer;
           }
+          // A request that spends a call to Onshape fails at its ONSHAPE_TRIES-th answer of
+          // Onshape not answering: the caller tells the user to click again later.
+          if (spends && outcome.report && ONSHAPE_NOT_ANSWERING.has(outcome.report.code)) {
+            notAnswered += 1;
+            if (notAnswered >= ONSHAPE_TRIES) {
+              board.done(entry);
+              entry = null;
+              return { ok: false, status: outcome.status, report: outcome.report, triesSpent: true };
+            }
+          }
           const now = clock.now();
-          if (!entry && onSlow && slowTimer === null) slowTimer = clock.after(ROW_SLOW_S * 1000, onSlow);
-          entry = board.failed(entry);
+          if (!entry && onSlow && slowTimer === null) slowTimer = clock.after(slowAfterS * 1000, onSlow);
+          entry = board.failed(entry, null, life);
+          if (entry.stopAsked) { await parkIt(true); continue; }
           // The next attempt: after the wait, but never later than the end of the 300 s, so
           // that the line always counts down to an attempt that will be made; and never before
           // a Retry-After. One that a Retry-After pushes past the 300 s is not made by itself.
           const deadline = entry.firstFailedAt + RETRY_TOTAL_S * 1000;
           const at = Math.max(Math.min(now + retryWaitS(index, random) * 1000, deadline), now + (outcome.retryAfterS ?? 0) * 1000);
           index += 1;
-          waiting += 1;
-          try {
-            if (now >= deadline || at > deadline) {
-              await board.park(entry);
-              entry = null;
-              index = 0;
-            } else {
-              await board.waitUntil(entry, at);
-            }
-          } finally {
-            waiting -= 1;
+          if (now >= deadline || at > deadline) {
+            waiting += 1;
+            try { await parkIt(false); } finally { waiting -= 1; }
+          } else if (await waitOnBoard(at) === 'stop' && !(signal && signal.aborted)) {
+            waiting += 1;
+            try { await parkIt(true); } finally { waiting -= 1; }
           }
         }
       } finally {

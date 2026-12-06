@@ -5,7 +5,7 @@
   "workspaceId": "5f0c2a9e1b7d4c3a8e6f0002",
   "elementId": "5f0c2a9e1b7d4c3a8e6f0004",
   "selections": [
-    {"elementId": "5f0c2a9e1b7d4c3a8e6f0004", "entityType": "BODY", "partId": "JHD", "occurrencePath": ["MSubAssembly1Instance00", "MGussetInstance0000002"], "selectionId": "JHD", "selectionType": "ENTITY"}
+    {"selectionType": "BODY", "selectionId": "JHD", "workspaceMicroversionId": "5f0c2a9e1b7d4c3a8e6f00a1", "occurrencePath": ["MSubAssembly1Instance00", "MGussetInstance0000002"]}
   ],
   "status": {"statusCode": "SUCCESS"}
 }

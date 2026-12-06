@@ -141,7 +141,11 @@ def test_the_page_says_hello_asks_for_one_solid_body_and_a_click_becomes_a_part(
     assert p.problems == []
 
 
-def test_a_second_click_on_the_part_raises_its_quantity_and_flashes_its_row(page, panel_server, fake_onshape):
+def picks_sent(server):
+    return [b for b in server.bodies if b[1] == "/api/onshape/parts"]
+
+
+def test_a_second_click_on_the_part_raises_its_quantity_and_flashes_its_row_with_no_request(page, panel_server, fake_onshape):
     p = Panel(page, panel_server, fake_onshape)
     p.wait_heard(2)
     page.click('button[data-fake-pick="part"]')
@@ -150,6 +154,63 @@ def test_a_second_click_on_the_part_raises_its_quantity_and_flashes_its_row(page
     page.click('button[data-fake-pick="part"]')
     p.until("return wizard.parts.rows()[0].quantity === 2;")
     assert page.frame_locator("#panel").locator("#parts-list .part-item.flash").count() == 1
+    assert len(picks_sent(panel_server)) == 1
+    p.wait_line("pick_repeat", pick_number=2)
+    # the same part changed in Onshape: another microversion, a new click, exported
+    p.wait_heard(4)
+    page.click('button[data-fake-pick="part-changed"]')
+    p.until("return wizard.parts.rows()[0].quantity === 3;")
+    assert len(picks_sent(panel_server)) == 2
+
+
+def test_leaving_the_parts_step_stops_the_request_and_its_two_answers_bring_no_pick(page, panel_server, fake_onshape):
+    p = Panel(page, panel_server, fake_onshape)
+    p.wait_heard(2)
+    p.run("wizard.store.set({step: 'settings'}); return true;")
+    p.wait_heard(3)
+    assert p.heard()[2]["messageName"] == "stopRequest"
+    [stopped] = p.wait_line("pick_heard", status="STOPPED")
+    assert stopped["picks"] == 0
+    assert [m["messageName"] for m in p.heard()] == ["applicationInit", "requestSelection", "stopRequest"]
+    assert p.run("return wizard.parts.rows().length;") == 0
+
+
+def connect_place(page):
+    """Where Connect and its sentences sit in the panel: the button's and the sentences' boxes and
+    the step area's (the panel's body), in the frame's pixels."""
+    return page.frame_locator("#panel").locator("#wizard").evaluate("""w => {
+        const box = (e) => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; };
+        return {button: box(w.querySelector('#in-place .msg button')), what: box(w.querySelector('#in-place .msg .what')),
+                area: box(w.querySelector('#wiz-body')), scroll: w.scrollWidth - w.clientWidth};
+    }""")
+
+
+@pytest.mark.parametrize("width", [320, 680])
+def test_the_sign_in_is_checked_at_opening_connect_shown_centred_and_no_click_asked_before(page, panel_server, fake_onshape, width):
+    """The opening GET /api/me refused: Connect at once, centred in the step's area with its
+    sentence above it, and Onshape's page asked for no click until the opening answers 200."""
+    panel_server.withhold_cookie = True
+    p = Panel(page, panel_server, fake_onshape, signed_in=False)
+    page.evaluate(f"document.getElementById('panel').style.width = '{width}px'")
+    frame = page.frame_locator("#panel")
+    button = frame.locator("#in-place .msg button", has_text="Connect")
+    button.wait_for()
+    place = connect_place(page)
+    area, at, what = place["area"], place["button"], place["what"]
+    assert abs((at["x"] + at["w"] / 2) - (area["x"] + area["w"] / 2)) <= 1, place
+    assert abs((at["y"] + at["h"] / 2) - (area["y"] + area["h"] / 2)) <= area["h"] / 4, place
+    assert what["y"] + what["h"] <= at["y"], "the sentence is above the button"
+    assert place["scroll"] == 0
+    p.wait_heard(1)
+    assert [m["messageName"] for m in p.heard()] == ["applicationInit"], "no click asked before the sign-in answers"
+    panel_server.withhold_cookie = False
+    with page.expect_popup() as popup:
+        button.click()
+    popup.value.wait_for_event("close")
+    p.wait_opened()
+    p.wait_heard(2)
+    assert p.heard()[1]["messageName"] == "requestSelection"
+    assert p.problems == []
 
 
 def test_a_message_from_another_origin_is_heard_recorded_and_not_taken(page, panel_server, fake_onshape):
@@ -181,6 +242,13 @@ def test_the_connect_page_makes_the_trip_in_a_real_small_window_and_opens_the_wi
     p = Panel(page, panel_server, fake_onshape, signed_in=False)
     frame = page.frame_locator("#panel")
     frame.locator("#connect").wait_for()
+    # Connect centred under the header, as in place of a step
+    middle = frame.locator("body").evaluate("""b => {
+        const r = b.querySelector('#connect').getBoundingClientRect();
+        return [r.x + r.width / 2 - document.documentElement.clientWidth / 2,
+                (r.y + r.height / 2) - (b.querySelector('header').getBoundingClientRect().bottom + innerHeight) / 2];
+    }""")
+    assert abs(middle[0]) <= 1 and abs(middle[1]) <= 20, middle
     connect_id = panel_server.page_ids[-1]
     p.wait_line("opened", home="connect")
     with page.expect_popup() as popup:
