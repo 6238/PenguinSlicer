@@ -171,7 +171,11 @@ from a stand-in, and is learned at the first deploy or the first real sign-in.
    7.5 MB upload and a 50 MB download, the front server's memory with fifty held syncs and
    forty progress streams; the commands that measure them exist and have not run.
 8. **A connector from another machine through Cloudflare**, and the tool that fetches the
-   connector's code at its start, whose user agent Cloudflare has not seen.
+   connector's code at its start, whose user agent Cloudflare has not seen. *Seen since,
+   Sat 2026-12-05 22:36 to 22:41 PT: a connector on a Windows computer fetched its code from
+   the hosted address, offered a pairing code, was paired to the owner's group and has
+   reported the printer's messages since (the hosted log). No print has been sent through
+   it.*
 9. **A client's IPv6 address through Railway's edge.** If it arrives whole, one machine with
    many IPv6 addresses is not held by the limit on pairing-code offers from one address; the
    relay's other limits still apply.
