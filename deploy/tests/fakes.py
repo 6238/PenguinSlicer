@@ -109,7 +109,11 @@ class FakeRailway:
         self.calls.append(("update_instance", name, environment))
 
     def variables(self, name, environment):
-        """SEEN: a service's variables, by project, environment and service."""
+        """SEEN: a service's variables, by project, environment and service. BELIEVED: the
+        values come back whole, the made keys' among them (the walk reads the cookie key so,
+        walk.cookie_key): the setup command never seals a variable, and Railway's
+        documentation says only a sealed variable's value is withheld. BELIEVED: a value set
+        and not yet deployed is answered as set, not as the running container has it."""
         return dict(self.variables_of.get(self._key(name, environment), {}))
 
     def set_variable(self, name, environment, variable, value):

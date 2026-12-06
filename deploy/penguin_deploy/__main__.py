@@ -4,13 +4,16 @@ environment (the Railway project's production).
     python -m penguin_deploy setup [--allow-missing-secrets]
     python -m penguin_deploy deploy --commit <commit> [--every-service] [--allow-unmerged]
     python -m penguin_deploy check
+    python -m penguin_deploy walk
 
 Everything comes from the settings file and the environment (RAILWAY_API_TOKEN,
 POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID and the owner's
-secrets the settings file names); nothing is asked, so a workflow can run them. Status: 0
-done; 1 failed (a deploy or the check failed, a secret is missing, Railway or Cloudflare
-refused or was asked too often); 2 refused (an argument, a name or a state the commands will
-not act on). Guide: docs/guides/hosting.md.
+secrets the settings file names); nothing is asked, so a workflow can run them. The deploy
+command runs the deploy check, then the walk (walk.py). Status: 0 done; 1 failed (a deploy,
+the check or the walk failed, a secret is missing, Railway or Cloudflare refused or was asked
+too often); 2 refused (an argument, a name or a state the commands will not act on); 3 the
+walk not finished because the slicer was busy with a user's slice, which is not a failure
+of the release. Guide: docs/guides/hosting.md.
 """
 
 import argparse
@@ -19,7 +22,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from . import config, deploy as deploy_module, setup as setup_module
+from . import config, deploy as deploy_module, setup as setup_module, walk as walk_module
 from .cloudflare import Cloudflare, CloudflareError
 from .git import Git
 from .railway import Railway, RailwayError, RateLimited
@@ -41,6 +44,7 @@ def parse(argv):
     deploy.add_argument("--allow-unmerged", action="store_true",
                         help="take a commit that is not on main")
     commands.add_parser("check", help="run the deploy check alone")
+    commands.add_parser("walk", help="walk the hosted service as the test identity")
     try:
         return parser.parse_args(argv)
     except SystemExit as exc:
@@ -48,8 +52,9 @@ def parse(argv):
 
 
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
-         clock=time.monotonic, sleep=time.sleep, settings=None):
-    """The command; its status. `clients`, `git` and `check` are replaced in tests."""
+         walk=None, clock=time.monotonic, sleep=time.sleep, settings=None):
+    """The command; its status. `clients`, `git`, `check` and `walk` (`walk(railway)`, the
+    walk's status) are replaced in tests."""
     environ = dict(os.environ) if environ is None else environ
     out = out or sys.stdout
 
@@ -63,6 +68,10 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         git = git or Git()
         check = check or (lambda commits, since=None: deploy_module.run_check(
             settings, commits, environ, since))
+        walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
+        if args.command == "walk":
+            railway.resolve(settings.project_id)
+            return _walked(walk(railway), say)
         if args.command == "setup":
             setup_module.setup(settings, railway, cloudflare, environ, say=say,
                                allow_missing_secrets=args.allow_missing_secrets)
@@ -72,6 +81,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
                                  clock=clock, sleep=sleep, allow_unmerged=args.allow_unmerged,
                                  every_service=args.every_service,
                                  since=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            # After the deploy check passed: the walk, which fails the command as a failed
+            # check does (nothing is rolled back by itself).
+            return _walked(walk(railway), say)
         else:
             railway.resolve(settings.project_id)
             commits = {name: railway.variables(name, settings.environment.name).get(
@@ -97,6 +109,17 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
     except (deploy_module.DeployFailed, RailwayError, CloudflareError) as exc:
         say(f"failed: {exc}")
         return 1
+
+
+def _walked(status, say):
+    """The command's status after the walk: 0 passed, 1 failed, 3 the slicer was busy."""
+    if status == walk_module.FAILED:
+        raise deploy_module.DeployFailed("the walk failed (its report is above)")
+    if status == walk_module.BUSY:
+        say("the walk did not finish: the slicer was busy (its report is above)")
+        return walk_module.BUSY
+    say("the walk passed")
+    return 0
 
 
 def _clients(command, environ):

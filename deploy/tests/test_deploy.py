@@ -208,13 +208,13 @@ def command(argv, railway, *, check_status=0, environ=None):
     status = main(argv, environ=environ or {}, out=out, clients=(railway, FakeCloudflare()),
                   git=FakeGit(GIT, main=[OLD, NEW]),
                   check=lambda commits, since=None: check_status, clock=clock, sleep=clock.sleep,
-                  settings=SETTINGS)
+                  walk=lambda railway: 0, settings=SETTINGS)
     return status, out.getvalue()
 
 
 def test_the_command_deploys_and_says_so():
     status, text = command(["deploy", "--commit", NEW[:7]], ready(OLD))
-    assert status == 0 and text.endswith("the deploy check passed\n")
+    assert status == 0 and text.endswith("the deploy check passed\nthe walk passed\n")
 
 
 @pytest.mark.parametrize("argv, status, words", [
