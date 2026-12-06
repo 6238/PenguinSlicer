@@ -1,0 +1,485 @@
+# Phase 4: PenguinSlicer in Onshape's right panel
+
+Written Sun 2026-12-06, Pacific time. This is the design of phase 4 of
+[the plan](../plans/penguin-slicer-plan.md#phase-4-inside-onshape): the wizard in Onshape's
+right panel and the Onshape integration. It settles what the guides and contracts left to
+this design. Where the guides already decide something (the Connect button, the group that
+follows the document, a click that adds one part), this document says so in a line and
+does not repeat the reasoning.
+
+The owner's direction for this phase (Sat 2026-12-05, late evening): write the design and
+build it without a probe of real Onshape first, with every behaviour of Onshape that has
+not been seen **marked as believed**; use the code in PenguinCAM as the guide; deploy it to
+the hosted service so that the owner can test it there; and record enough of what happens
+in the panel that a fault is understood from the log, with little testing by the owner and
+few rounds of change and deploy.
+
+## Short answer
+
+- The wizard's page is registered with the PenguinSlicer Onshape app as an **Element right
+  panel** extension, at the hosted address with `in=onshape`. No new page is written: it is
+  the wizard, in its second home.
+- The **Onshape integration** has two halves. Its **browser half** (new, in `onshape/`)
+  talks to Onshape's page: it announces itself, asks for a click on a whole part, and reads
+  the answer into a **pick**. The **front server** makes every call to Onshape's interface,
+  with the tokens in the user's cookie: it resolves a pick to one part and exports that
+  part's STL in the document's units.
+- A pick becomes a part set of one part, quantity 1, which the wizard treats as it treats
+  an uploaded file. Nothing after the Parts step changes.
+- A part costs 4 calls to Onshape the first time in an element (5 if the download after
+  the export's redirect is counted), and 1 for each further part (2 if so). A repeat click
+  on a part already on the plate costs the same as a new part, since only the export shows
+  that the bytes are the same.
+- Sign-in in the panel is the Connect button and a small window, as PenguinCAM does it in
+  production. The group is the document's company when the user belongs to it, and
+  otherwise the user's own first group (the owner's decision, Sat 2026-12-05).
+- **Everything Onshape says is recorded.** Every message Onshape's page sends the panel,
+  every parameter the panel is opened with, and every answer of Onshape's interface but an
+  STL's bytes is kept in the log, with one id that ties a panel's lines together. One
+  command prints a panel's story.
+- No ceiling on calls is enforced (the owner's decision, Sat 2026-12-05). Every call is
+  counted, as now.
+- One step is the owner's: adding the extension to the app in Onshape's developer portal
+  ([the guide](../guides/onshape-panel-setup.md), written with this phase).
+
+## Terms
+
+Terms of [the plan](../plans/penguin-slicer-plan.md#terms) and
+[the architecture](../architecture.md#terms) keep their meaning. This design adds:
+
+| Term | Meaning |
+|---|---|
+| **panel** | Onshape's right panel showing the wizard's page. |
+| **panel context** | What Onshape tells the page when it opens the panel: the document, the workspace or version, the element, the configuration, Onshape's address, the user and the company. |
+| **Onshape's page** | The Onshape document page that embeds the panel, which the page in the panel exchanges messages with. |
+| **message** | One `postMessage` between the page in the panel and Onshape's page. |
+| **pick** | One part the user clicked in Onshape, as Onshape's page reported it: the entry of its selection answer, kept whole. |
+| **resolving** | Finding, for a pick, the one part of one Part Studio it means, with its name. |
+| **export** | Fetching that part's STL from Onshape. |
+| **Onshape's interface** | Onshape's REST API. A **call** is one request to it. |
+| **the fake Onshape** | The stand-in for Onshape used by every test: its sign-in and interface (a server), and its page (a page that embeds the panel and answers messages). |
+| **panel id** | A random id the page makes each time it loads in the panel, carried on every line the panel causes in the log. |
+
+## What was read, and what it rests on
+
+- **PenguinCAM's CNC panel, in production** (`static/source_onshape.js`,
+  `frc_cam_gui_app.py`, `onshape_integration.py` on `main` of `6238/PenguinCAM`): the
+  panel's address and its parameters, `applicationInit`, `requestSelection` for a face,
+  the `REQUESTED_SELECTION` answer, the Connect button with its small window, the cookie of
+  the embedded kind, and the framing header. These are **seen**.
+- **PenguinCAM's print prototype** (`feature/onshape-test-bed`: `print/static/print_onshape.js`,
+  `print/onshape_parts.py`): asking for a whole part, resolving a pick in a Part Studio and
+  in an Assembly, and the STL export. The owner recalls it working in real Onshape for a
+  Part Studio or an Assembly; the notes kept with it say it had not yet run there. It is
+  taken as the best guide there is, and everything from it is **believed**.
+- **Onshape's documentation**, read Sat 2026-12-05 (the extensions and client messaging
+  pages, the limits page, and the public description of the interface): the right panel's
+  parameters, the list of messages, the STL export's parameters and its redirect, the units
+  call, the assembly definition, and what counts against the allowance. **Believed** until
+  seen.
+
+## The panel's address
+
+The extension is registered with the PenguinSlicer app (the one app that already signs
+users in) with location **Element right panel**, for the contexts Part Studio and
+Assembly, and this address:
+
+```
+https://penguinslicer.popcornpenguins.com/?in=onshape&documentId={$documentId}&workspaceId={$workspaceId}&versionId={$versionId}&workspaceOrVersion={$workspaceOrVersion}&workspaceOrVersionId={$workspaceOrVersionId}&elementId={$elementId}&configuration={$configuration}
+```
+
+Onshape is believed to add `server`, `companyId`, `userId`, `locale` and `clientId` by
+itself. The address names the workspace both ways because Onshape's documentation calls
+`{$workspaceId}` and `{$versionId}` deprecated while PenguinCAM's production panel uses
+them: whichever Onshape fills in is used.
+
+The page reads the panel context from its own address:
+
+- A value that still holds `{` or `$` was not filled in by Onshape and is treated as
+  absent for every use but one: in a message to Onshape's page the ids are sent as they
+  arrived, because Onshape's page refuses an empty workspace id and accepts the unfilled
+  text (seen in PenguinCAM, for a panel opened on a version).
+- `server` is taken only when it is `https://cad.onshape.com` or an `https` address of a
+  host under `onshape.com` with no port; otherwise it is `https://cad.onshape.com`.
+- An id (document, workspace, version, element, company, user) is taken only when it is
+  24 hexadecimal characters; anything else is absent, and is recorded.
+- With no document or no element the panel still opens and the Parts step says that
+  PenguinSlicer was opened without a document, with what to do (close the panel and open
+  it from a Part Studio or an Assembly).
+
+The page keeps the panel context in memory. It is not stored: a reload has it again from
+the address.
+
+## Framing and the cookie
+
+- Every page the front server serves may be framed by `https://cad.onshape.com` and by any
+  `https` host under `onshape.com` (PenguinCAM's rule, seen in production; a company on
+  Onshape's Enterprise plan uses a host of its own under that name). The fake Onshape's
+  address is added by a setting that the hosted settings file may not hold.
+- The cookie is unchanged: hosted, it is already the kind a browser sends to an embedded
+  page.
+
+## Signing in, in the panel
+
+As [the wizard's guide](../../wizard/README.md#signing-in) and
+[the contract](../../contracts/wizard-front-server.md#inside-onshapes-panel) say: a page
+opened in the panel with no sign-in is the front server's **Connect page**; Connect opens a
+small window that makes the trip; an open page whose sign-in runs out shows Connect in
+place of the step.
+
+How the panel learns the outcome is settled here. The small window tells its opener when
+it can, and the panel never depends on that, because a trip through another site can cut
+the window off from its opener (PenguinCAM's experience, which is why its panel watches
+the window instead):
+
+- The small window's last page sends its opener the contract's message and closes itself.
+- The panel also watches the small window. When it has closed, or 180 seconds have passed,
+  the panel asks the front server who is signed in. Signed in: the Connect page loads the
+  wizard, and an open page goes on with what was refused. Not signed in: the failed
+  sign-in's message, with Connect.
+- When the browser blocks the small window, the panel says so in place: "Your browser
+  blocked the sign-in window. Allow pop-ups for PenguinSlicer and press Connect again."
+
+The unseen trip (no button and no window) is not tried in this phase.
+
+**A different person at the same browser.** The page sends the user Onshape names in the
+panel context with every request, and the front server answers a mismatch with the cookie
+as not signed in, as the contract says. Because the form of that id is only believed to
+equal the id the sign-in reads, the page protects against a loop: if, straight after a
+sign-in made by Connect, the front server's user is still not the one the panel context
+names, the page stops sending that user for the rest of its life, records the two ids'
+shapes, and works as the signed-in user.
+
+## The group
+
+The panel context's company is the document's company (believed). The page's home in the
+panel chooses the current group so:
+
+1. The company is among the user's groups: it is the current group.
+2. The company is present and not among them: the page asks once who the user is, naming
+   that company, which makes the front server read the user's groups again from Onshape
+   (one call, as [the contract](../../contracts/wizard-front-server.md#inside-onshapes-panel)
+   says). If the company is now among them, it is the current group.
+3. Otherwise (the company is absent, or the user is not in it): the current group is the
+   user's own, chosen as in a tab, without asking the user. The page remembers for 24 hours,
+   in the browser's storage, that this user is not in that company, so that a shared or
+   public document costs its one call once a day at most.
+
+The header names the group in use, as everywhere. A stored plate of another group is not
+shown: the page opens the user's most recent plate of the current group, as in a tab.
+
+## The exchange with Onshape's page
+
+The browser half does what PenguinCAM's production panel does, asking for a whole part
+where that asks for a face.
+
+```mermaid
+sequenceDiagram
+    participant O as Onshape's page
+    participant P as page in the panel
+    participant F as front server
+    participant I as Onshape's interface
+    P->>O: applicationInit
+    P->>O: requestSelection, one solid body
+    O-->>P: REQUESTED_SELECTION, the pick
+    P->>F: the pick, with the panel context
+    F->>I: resolve (cached for the element)
+    F->>I: export the part's STL
+    I-->>F: redirect, then the bytes
+    F-->>P: the bytes, the name, the units
+    P->>O: requestSelection again
+    P->>F: the part, as any part (upload)
+```
+
+- **Sent on load:** `applicationInit`, with the document, workspace and element ids.
+- **Sent on the Parts step:** `requestSelection` with a message id of its own, a simple
+  filter for one entity of type `BODY` and body type `SOLID`. It is sent again after every
+  answer, so the next click is heard. Leaving the Parts step sends `stopRequest`; coming
+  back sends `requestSelection`.
+- **Heard:** `REQUESTED_SELECTION`. An answer whose status is pending is not a pick. Each
+  entry of its list of selections is a pick.
+- **Every other message** from Onshape's page (`SELECTION` among them) is recorded and
+  otherwise ignored.
+- **Whom the page listens to:** only a message whose origin is the panel context's
+  `server`. Messages are sent to that origin and no other.
+- **No keep-alive** is sent, as in PenguinCAM. If the record shows Onshape closing an idle
+  panel, one is added.
+
+**Reading a pick is one table.** What a `REQUESTED_SELECTION` entry holds for a whole part
+is not documented. The browser half does not interpret it: it sends the entry whole to the
+front server, whose reader looks for the part's id under each name in a table
+(`partId`, `bodyId`, then the others the prototype guessed) and for an Assembly's
+occurrence path likewise (`occurrencePath`, `occurrence.path`, `path`). Every row of the
+table is marked believed until the record shows it. A calibration run changes rows of the
+table, never the code around it.
+
+**The prompt** above the Parts step's list is "Click a part in Onshape." in a Part Studio
+and an Assembly alike, since telling the two apart before the first click would cost a
+call each time the panel opens. The upload area is not shown in the panel.
+
+**One pick at a time.** The browser half sends the front server one pick, waits for its
+answer, then sends the next, in the order clicked. This is also what keeps two requests
+from renewing the user's tokens at once.
+
+**A row while a part arrives.** The moment a pick is heard the Parts step shows a row,
+"Arriving from Onshape…", with no name and no picture yet; when the bytes come, the row
+becomes the part's, or merges into the row of a part already on the plate, raising its
+quantity and flashing it. A pick that fails removes the row and shows its notification.
+
+## From a pick to a part: the front server's calls
+
+The page sends the pick and the panel context in one request. The front server answers
+with the STL's bytes, and with the part's name and units beside them. It makes these calls,
+each through its one client for Onshape, so each writes its line and is counted:
+
+| Step | Call | When | Kept |
+|---|---|---|---|
+| The element's kind | The document's list of elements, asked for this one element | Once for an element | For as long as the front server runs |
+| A Part Studio's parts | The Part Studio's list of parts, for the name and to refuse what is not a solid | Once for an element and configuration | 10 minutes |
+| An Assembly's instances | The assembly's definition, to walk the pick's occurrence path to one instance of one part | Once for an element and configuration | 10 minutes |
+| The units | The document's units | Once for a document and workspace | 10 minutes |
+| The export | The part's STL, binary, in the document's units | Every pick | Never |
+
+What is kept is kept in the front server's memory, for at most 256 elements. It is only a
+saving: a restart, or a second front server during a deploy, asks again. A pick whose part
+is not in a kept list makes the front server ask for that list again, once.
+
+**Calls for each part:**
+
+| Case | Calls |
+|---|---|
+| First part picked in a Part Studio | 4: kind, parts, units, export |
+| First part picked in an Assembly | 4: kind, definition, units, export |
+| Each further part in the same element within 10 minutes | 1: export |
+| A click on a part already on the plate | The same as a new part |
+| If the download after the export's redirect is counted | 1 more for each export |
+| A user whose hour-long token has run out | No call: renewing is the token exchange, believed not counted |
+| The group of a company the cookie does not list | 1, once a day for that user and company |
+
+So a session that picks ten different parts from one Part Studio spends 13 calls, or 23 if
+the redirect's download counts. The record settles which.
+
+**Resolving** (ported from the prototype, believed throughout):
+
+- In a Part Studio the pick's part id names a part of the list; its name is the list's.
+  A part whose body type is not solid is refused.
+- In an Assembly the pick's occurrence path is walked through the definition's instances
+  and sub-assemblies to its last instance, which must be an instance of a part. The part
+  is exported from its own Part Studio, in that Part Studio's own position, and the
+  assembly's placement is not applied: the wizard lays parts out itself. The name is the
+  instance's, without the number Onshape adds (`Gusset <2>` gives `Gusset`). A part of
+  another document is exported from the version the assembly names. Onshape's standard
+  content (a bolt from its library) is refused.
+- The configuration is the panel context's, passed to each call unchanged.
+- No id reaches an address of Onshape's interface unless it is 24 hexadecimal characters
+  (a part id: 1 to 64 characters of letters, digits, `+`, `/`, `_` and `-`, *proposed*).
+
+**The units.** The document's units call is believed to answer a list of quantity and
+unit pairs. Inches give a part in inches, exported in inches; every other answer, an
+unreadable answer and a failed call give a part in millimetres, exported in millimetres,
+with the reason recorded. The export always names its units, since Onshape's own default
+is inches whatever the document says.
+
+**The export** is the prototype's: the single part's STL, binary, with a chord tolerance
+of 0.05 mm and an angle tolerance of 7.5 degrees. Onshape answers with a redirect; the
+front server follows up to three, sending the user's token only to an `https` host under
+`onshape.com`, and reads at most 7.5 MB. A larger part is refused with the wizard's
+existing words for a part too detailed; it is not exported again more coarsely
+([Known future work](../plans/penguin-slicer-plan.md#known-future-work) gains an entry).
+
+**Renewing the tokens.** When Onshape answers a call as not authorised, the front server
+renews the user's tokens once with the refresh token, writes the new pair into the cookie
+with its answer, and makes the call again. If renewing fails, the request is answered as
+not signed in, and the panel shows Connect.
+
+**One limit:** a user may send at most 30 picks a minute. It is the kind of limit every
+route has against a page gone wrong, not a ceiling on the allowance, which has none.
+
+## What a user reads when a pick fails
+
+These are the Onshape integration's sentences, the only ones that name Onshape. Each is
+an error report with its own code and a test that produces it.
+
+| What happened | The user reads |
+|---|---|
+| Onshape refuses or fails the export | "Onshape could not export Shooter Hood Rib, so it was not added." and what to check, as [the wizard's guide](../../wizard/README.md#a-part-that-cannot-be-used) has it |
+| The pick is a surface, a sketch or several bodies | That only a solid part can be printed, naming it when it has a name |
+| The pick is Onshape's standard content | That parts from Onshape's standard content cannot be added, naming it |
+| The pick names no part the front server can find | That PenguinSlicer could not tell which part was clicked, and to click it again; the failure is also a fault to fix, and its line says so |
+| The part is over 7.5 MB | The wizard's words for a part too detailed, with "Onshape" for "your CAD program" |
+| Onshape does not answer | The existing quiet retry, then the existing words |
+| Onshape says the user may not read the document | That Onshape did not let PenguinSlicer read this document, and to check that the document is shared with the user |
+| The year's allowance of calls is spent (Onshape answers 402) | The service's two sentences for a failure of the service; the line names the cause |
+
+## What is recorded
+
+The aim: a fault met by the owner in the panel is understood from the log alone. So, to
+begin with, everything is kept; it is cut back only when volume or privacy gives a reason.
+
+Every line the panel causes carries the **panel id**.
+
+| Line | When | Holds |
+|---|---|---|
+| The panel opened | Each load of the page in the panel | Every parameter's name; each id's value; for anything else its length and character set; which were unfilled; the page's width; whether the browser gave the page its cookie and its storage; the embedding page's origin |
+| A message heard | Every message from Onshape's page | The message whole, up to 16 kB, with its origin; a message equal to the one before it is counted, not repeated |
+| A message sent | Every message to Onshape's page | The message whole |
+| The sign-in window | Opened, blocked, closed, timed out, and the outcome | Which, and how long it took |
+| The user or company did not match | As it happens | The two ids' shapes, never a name |
+| A pick | Each pick sent to the front server | The pick whole, the panel context, and at its end: the part found, the units and why, the bytes and triangles, the calls made, the time taken, or the failure's code |
+| A call | Every call to Onshape, as now | The endpoint, the status, the time, and now the panel id and which step it served |
+| An answer | Every answer of Onshape's interface but an STL's bytes | The answer whole up to 64 kB (a longer one cut, and marked cut); for a redirect, the host and path it points to, without its query |
+| A token renewed | Each renewal | The status and the time, never a token |
+| The panel's width | When it changes, at most once in 5 seconds | The width |
+
+No token, code, cookie or secret is in any line. Names of parts, documents and companies
+are in the answers kept, which is new: until now the log held ids and hashes only. That is
+accepted for this phase by the rule above, and revisited when the Onshape app is made
+public.
+
+The messages and the page's own lines reach the front server in batches: at most one
+request every 2 seconds, of at most 50 lines and 64 kB, with at most 600 lines kept for a
+panel id in an hour; what is over is counted and dropped, never retried.
+
+**Reading it.** One command prints the story of a panel: given a time span, each panel
+id's lines in order, one line each, with the calls counted. It is a report of the command
+that reads the log bucket. The year's count of calls reports the redirects' downloads
+separately, so that either answer to "is the download counted" can be read off.
+
+**Kept for the fake.** The lines above are the evidence the fake Onshape is corrected
+from: a calibration run compares a recorded message or answer with the fake's and changes
+the fake, and the reader's table, to match.
+
+## The fake Onshape
+
+Every test uses the fake Onshape; none reaches Onshape.
+
+- **Its interface** extends the stand-in that already plays the sign-in
+  (`front/tests/onshape_standin.py`, with the joined suite's smaller form): the list of
+  elements, a Part Studio's parts, an assembly's definition with a sub-assembly, the
+  units, and the STL export with its redirect, a token that has run out and its renewal,
+  and each refusal in the table above. Every behaviour is marked seen or believed, with
+  where the belief comes from.
+- **Its page** is new, in `onshape/`: a page that embeds the panel as Onshape does, with
+  the panel's parameters in the address, answers `applicationInit` and `requestSelection`
+  in the believed shapes, and lets a test click a part. It also plays the shapes the
+  reader's table must survive: an answer under each believed name, a pending answer, a
+  message from another origin, an unreadable answer.
+
+## Where the code lives
+
+- **`onshape/`** (new): the browser half (the panel context, the messages, picks sent one
+  at a time, the part set made from the front server's answer, the Onshape integration's
+  sentences), the fake Onshape's page, and its guide and details file. Plain JavaScript,
+  tested on Node's own test runner as the wizard is. The wizard's build takes its files
+  into the page.
+- **The wizard**: a home for the panel beside the tab's (the trip by Connect, no Sign out
+  link, the group as above, the panel's headers); the Parts step's prompt and arriving row
+  in the panel; nothing else.
+- **The front server**: the Connect page; the small window's ending; the panel's headers,
+  with the group read again and the different user; renewing tokens; the request that
+  turns a pick into a part; the request that takes the panel's lines; the framing rule;
+  the report of a panel's story.
+- **`contracts/`**: a new contract, the Onshape integration and the front server (the two
+  requests above and the pick's shape); the wizard and the front server's contract brought
+  up to this design; the part set's contract unchanged.
+- **The joined suite**: one test, the panel in Chromium inside the fake Onshape's page,
+  over the real front server and the fake's interface: Connect, the small window, a click
+  on a part, the part on the Parts step. What it shows that no fast test can: that a page
+  really embedded in another origin signs in through a real second window and hears a real
+  message.
+
+A component still depends only on `contracts/`: the wizard's build takes the Onshape
+integration's files as it takes its own, and the two meet in the browser through the part
+set.
+
+## New entities and identifiers
+
+| Identifier | Form | Made by | Lives | Used for |
+|---|---|---|---|---|
+| Panel id | 32 lowercase hexadecimal characters, random | The page, at each load in the panel | The page's memory; the log | Tying a panel's lines together. It grants nothing: no request is accepted or refused by it |
+| Message id of a selection request | `penguinslicer-<n>`, counting from 1 in a page | The browser half | The page's memory | Matching Onshape's answer to the request |
+
+Onshape's own ids (document, workspace, version, element, part, company, user) are
+Onshape's; PenguinSlicer checks their form and makes none.
+
+## Security
+
+- **Who is defended against:** another site's page, and a stranger with no sign-in. The
+  user, the owner and the users of a group are not defended against.
+- **The pick and the panel context come from the browser and prove nothing.** They can
+  only make the front server ask Onshape, with the user's own tokens, for something that
+  user may read; Onshape decides. The checks of each id's form keep a crafted value out
+  of the address of a call.
+- **The tokens stay in the cookie**, read only by the front server; the page never holds
+  one, and makes no request to Onshape.
+- **The request that turns a pick into a part** changes nothing but spends calls: it
+  needs the sign-in, the wizard's mark and the current group, as every changing request.
+- **A redirect** is followed only to `https`, at most three times, with the token only to
+  Onshape's own hosts, and with the size limit.
+- **Framing** is allowed to Onshape's hosts only. The invariant "only Onshape may embed
+  the pages" is kept, widened from one host to Onshape's hosts.
+- **Messages** are heard only from, and sent only to, the panel context's checked
+  `server`.
+- **The log** holds more than before (above); it holds no secret.
+
+## Restarts and deploys
+
+- A pick in flight when the front server stops is finished or answered as stopping, and
+  the page's retry sends it again: a pick is safe to repeat.
+- What the front server keeps about elements is lost at a restart and asked again.
+- A page loaded before this phase's deploy has no panel home and is not in a panel. A
+  page loaded in the panel after it, meeting an older front server for a moment during a
+  deploy, retries as for any request not yet known.
+- The tab's page is unchanged.
+
+## What is believed, and what follows if it is wrong
+
+Each is recorded when it happens, so the first use of the panel shows it.
+
+| Believed | From | If wrong |
+|---|---|---|
+| A right panel may be registered on an app made as PenguinSlicer's was, and opens in a Part Studio and an Assembly | Onshape's documentation; PenguinCAM's panel | The owner's step fails in the developer portal; nothing built is lost |
+| Onshape adds `server`, `companyId`, `userId` to the address | Documentation | Without the user, a different person is followed only at the next sign-in; without the company, the user's own group is used |
+| `userId` is the id the sign-in reads | Belief | The loop guard above; the header is dropped |
+| `companyId` is one of the user's groups' ids for a company's document | Belief | The user's own group is used, and the record shows the two forms |
+| `requestSelection` for a body is answered as it is for a face | The prototype; the documentation lists `BODY` | The reader's table is corrected; if Onshape gives no part id at all, the pick is resolved by another route (the select dialog, which the documentation describes) |
+| A pick in an Assembly carries an occurrence path | The prototype | The same |
+| The parts list, assembly definition and units answer as the documentation says | Documentation | The reader of that answer is corrected from the kept answer |
+| The STL export answers with a redirect to an Onshape host that takes the token | Documentation; the prototype | The follow rule is corrected from the kept redirect |
+| The token exchange and a renewal are not counted | Documentation's list of what counts | The count of calls for a session rises by one an hour |
+| Chrome sends the cookie and keeps the storage for the embedded page | PenguinCAM in production | The panel shows the failed sign-in's message; the record says the cookie was withheld |
+| A small window can be opened from the panel | PenguinCAM in production | The blocked-window message |
+
+## Outside this phase
+
+Each is an entry of [Known future work](../plans/penguin-slicer-plan.md#known-future-work):
+the development copy inside Onshape's panel; a trip to Onshape the user never sees;
+exporting an over-size part again more coarsely; adding every part of an assembly at once,
+with its counts; a part's quantity read from an assembly; a keep-alive, if the record
+shows a need; cutting back what the log keeps of Onshape's answers.
+
+## Differences from the documents as they stand
+
+This is the list of what changes elsewhere with this phase.
+
+- **The wizard's guide and details:** the Parts step's prompt in the panel is one
+  sentence, "Click a part in Onshape.", not one for a Part Studio and one for an Assembly.
+  The panel learns a sign-in's outcome by watching the small window as well as by its
+  message. The group in a document of a company the user is not in is the user's own.
+- **The front server's guide and details:** the same decision on the group, in place of a
+  refusal; framing allowed to every Onshape host; the table of calls filled in with the
+  figures above; renewing tokens built; the names of parts in the log.
+- **The contract of the wizard and the front server:** the panel's section brought up to
+  the above (the watching of the window, the group's fallback, the loop guard); the
+  panel id's header.
+- **A new contract:** the Onshape integration and the front server.
+- **The architecture:** "To confirm before building on it" loses what this design settles
+  and keeps what only use will show; the log's section gains the new lines.
+- **The plan:** phase 4's state, the Onshape integration's component, and the new entries
+  of Known future work.
+- **`CLAUDE.md`:** the `onshape/` component's row, and how a panel's story is read.
+- **The mockup** is unchanged.
+
+## Adversarial review (folded in)
+
+To be filled by the review of this design.
