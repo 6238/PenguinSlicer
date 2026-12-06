@@ -1,0 +1,24 @@
+// The Onshape integration's sentences that a page writes itself (contracts/onshape-front-server.md,
+// "The browser half and the wizard", "The Connect page"). They are the only sentences of the page
+// that name Onshape. They live in the folder of the small scripts so that the Connect page's
+// script can use them; the wizard takes them through onshape-sentences.js.
+
+export const CLICK_A_PART = 'Click a part in Onshape.';
+export const ARRIVING = 'Arriving from Onshape…';
+export const NO_DOCUMENT = {
+  message: 'PenguinSlicer was opened without a document.',
+  remedy: 'Close this panel and open it from a Part Studio or an Assembly in Onshape.',
+};
+// The browser gave no small window when Connect was pressed.
+export const WINDOW_BLOCKED = {
+  message: 'Your browser blocked the sign-in window.',
+  remedy: 'Allow pop-ups for Onshape (the icon at the right of the address bar) and press Connect again.',
+};
+// The Connect button, inside Onshape's panel, and the button of a failed trip, outside it.
+export const CONNECT = 'Connect';
+export const SIGN_IN_WITH_ONSHAPE = 'Sign in with Onshape';
+// The Connect page could not ask who is signed in once the small window closed.
+export const NO_ANSWER = {
+  message: 'PenguinSlicer did not answer.',
+  remedy: 'Wait a moment, then press Connect again.',
+};
