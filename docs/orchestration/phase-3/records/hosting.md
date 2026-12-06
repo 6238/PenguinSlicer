@@ -30,7 +30,9 @@ guarantee to its test.
    version from `PENGUIN_RELEASE_COMMIT`.
 5. **`deploy/`:** `settings.toml`, the commands `setup`, `deploy`, `check`
    (`python -m penguin_deploy`), stand-ins for Railway and Cloudflare marked SEEN or BELIEVED,
-   118 tests, coverage 100%.
+   119 tests, coverage 100%. The Onshape app's client identifier is the setting
+   `ONSHAPE_CLIENT_ID` there, empty until the owner gives it (the owner's ruling: not a
+   secret); while empty, the setup command stops naming it.
 6. **Documents:** [the hosting guide](../../../guides/hosting.md); the design brought to one
    hosted environment (the owner's decision of Sat 2026-12-05 evening); the architecture, the
    plan, the access guide, the decision map (D373 to D378) and `CLAUDE.md`.
@@ -123,9 +125,13 @@ and `make -C front test-r2` against an empty throwaway bucket.
 ## Commands
 
 ```
-make -C deploy install && make -C deploy test      # 118 passed
-make -C front test                                   # see the pull request
-make -C slice test
-make -C delivery test
-make -C together test
+make -C deploy install && make -C deploy test      # 119 passed in about 1 s, coverage 100%
+make -C front test                                   # 2,846 passed in about 31 s, coverage 100%
+make -C slice test                                   # 2,228 passed in about 28 s
+make -C delivery test                                # 3,067 passed in about 28 s
+make -C wizard test                                  # the tools 361 passed
+PLAYWRIGHT_BROWSERS_PATH=~/.cache/ms-playwright make -C together test   # 12 passed in about 29 s
 ```
+
+Run Sat 2026-12-05 about 19:40 PT, after the helpers' branches were merged; the contract
+scripts pass.
