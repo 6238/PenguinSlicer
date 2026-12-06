@@ -44,7 +44,7 @@ or id is recorded here.
 | The calls of one sign-in | Two (`/users/sessioninfo`, `/companies`), each about 50 ms, besides the token exchange |
 | The owner's groups | One, "Popcorn Penguins"; kept 1, dropped 0 |
 | The cookie's size | 435 bytes hosted, 428 at the development address, against its limit of 3,800 |
-| The approval page on a second sign-in | Not shown again at the hosted address: the app was already granted on the account |
+| The approval page on a sign-in by an account that had already granted the app | Believed not shown at the hosted address, from the log alone: the callback came one second after the browser was sent to Onshape. Nobody recorded what the browser showed |
 
 **The stand-in corrected from this run:** its tokens were 22 characters each and are now 24
 (access) and 32 (refresh); its `token_type` was `Bearer` and is `bearer`; the token answer's
