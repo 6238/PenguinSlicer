@@ -83,6 +83,13 @@ DEFAULT_MAX_WAITING = 4           # the owner's figure, Wed 2026-12-02
 TIME_LIMIT_RANGE = (1, 86_400)
 MAX_RUNNING_RANGE = (1, 16)
 MAX_WAITING_RANGE = (0, 100)
+# The stop's own bound (slice/README-details.md, "Stopping at a deploy"): unset, a stop waits
+# for the running slice job to end and its file to be collected, as on one machine; set, it
+# waits that many seconds at most and then stops as at a second stop. At Railway it is set
+# below the service's draining time, so that the slice service ends by itself, saying what it
+# lost, before Railway kills it, and never holds a deploy.
+STOP_BOUND_ENV = "PENGUIN_SLICE_STOP_S"
+STOP_BOUND_RANGE = (1, 86_400)
 
 # The stop rule for scripts/measure_plate.py: a measurement is stopped when Orca passes it.
 # Above the hosted ceiling's starting figure of 6,000 MB by more than the largest rise
@@ -195,6 +202,13 @@ def max_running(environ=None):
 def max_waiting(environ=None):
     """How many slice jobs may wait: PENGUIN_SLICE_MAX_WAITING, DEFAULT_MAX_WAITING (4) by default."""
     return _whole_setting(environ, MAX_WAITING_ENV, DEFAULT_MAX_WAITING, *MAX_WAITING_RANGE, "slice jobs")
+
+
+def stop_bound_s(environ=None):
+    """The stop's own bound in seconds: PENGUIN_SLICE_STOP_S, or None (no bound) when unset."""
+    if (os.environ if environ is None else environ).get(STOP_BOUND_ENV, "") == "":
+        return None
+    return _whole_setting(environ, STOP_BOUND_ENV, "no bound", *STOP_BOUND_RANGE, "seconds")
 
 
 def near_limit(peak_kb, ceiling_mb, orca_s, time_limit):

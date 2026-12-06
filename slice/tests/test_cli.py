@@ -135,7 +135,8 @@ def test_serve_refuses_a_bad_memory_ceiling_at_start(tmp_path, monkeypatch, raw,
 
 
 @pytest.mark.parametrize("env, raw", [("PENGUIN_SLICE_TIME_LIMIT_S", "0"), ("PENGUIN_SLICE_MAX_RUNNING", "²"),
-                                      ("PENGUIN_SLICE_MAX_WAITING", "101")])
+                                      ("PENGUIN_SLICE_MAX_WAITING", "101"), ("PENGUIN_SLICE_STOP_S", "0"),
+                                      ("PENGUIN_SLICE_STOP_S", "thirty")])
 def test_serve_refuses_a_bad_place_or_time_limit_at_start(tmp_path, monkeypatch, servers, env, raw):
     monkeypatch.setenv(env, raw)
     code, err = run(["serve", "--work", str(tmp_path / "work")])
@@ -481,6 +482,62 @@ class TestRunUntilStopped:
         events.put(STOP)
         thread.join(FAILSAFE_S)
         assert outcome == ["drained"] and logs[0]["drained"] is True
+
+    def test_the_stops_own_bound_stops_as_a_second_stop_does(self, monkeypatch):
+        # At Railway the draining time is shorter than a slice: the bound ends the stop
+        # before Railway kills the container, saying what was lost.
+        made, set_up = [], threading.Event()
+
+        class HeldTimer:
+            def __init__(self, seconds, fire):
+                self.seconds, self.fire, self.cancelled, self.daemon = seconds, fire, False, False
+                made.append(self)
+                set_up.set()
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                self.cancelled = True
+
+        monkeypatch.setattr(cli, "TIMER", HeldTimer)
+        pool, events, logs, outcome = FakePool(files=["j1"]), queue.SimpleQueue(), [], []
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, logs.append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        assert set_up.wait(FAILSAFE_S)           # the bound is set once the first stop is taken
+        assert made[0].seconds == 20
+        made[0].fire()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
+        assert logs[1] == {"event": "slice_service_stopping", "stop": "bound", "bound_s": 20}
+        assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
+        assert made[0].cancelled
+
+    def test_a_drain_before_the_bound_cancels_it(self, monkeypatch):
+        made = []
+
+        class HeldTimer:
+            def __init__(self, seconds, fire):
+                self.cancelled, self.daemon = False, False
+                made.append(self)
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                self.cancelled = True
+
+        monkeypatch.setattr(cli, "TIMER", HeldTimer)
+        pool, events, outcome = FakePool(), queue.SimpleQueue(), []
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, [].append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        pool.drain.set()
+        thread.join(FAILSAFE_S)
+        assert outcome == ["drained"] and made[0].cancelled
 
 
 def _ipv6_loopback():

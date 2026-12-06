@@ -181,6 +181,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     it refuses."""
     limits.max_peak_mb(environ)          # a bad setting stops the service at start
     limits.time_limit_s(environ)
+    limits.stop_bound_s(environ)         # read again by serve, which uses it
     places = {"max_running": limits.max_running(environ), "max_queued": limits.max_waiting(environ)}
     store_bytes = part_store.max_bytes(environ)
     user = orca_user(environ)
