@@ -20,6 +20,8 @@ awaits the owner's review from
 How the components fit together when hosted is in [the architecture](docs/architecture.md),
 and how the hosted service is set up, deployed and fixed in
 [the hosting guide](docs/guides/hosting.md).
+Why the PETG profiles are set as they are, for anyone who prints, is in
+[the PETG profiles guide](docs/guides/petg-profiles.md).
 
 The repository holds five components. Each is developed as its own project: it has its own
 folder, its own tests and its own guide, and it runs without the other four, but for the
