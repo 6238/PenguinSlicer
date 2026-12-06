@@ -318,6 +318,45 @@ So the slice service must, once it has SIGTERM, refuse new slice jobs with an an
 server reads as "ask again" and close its keep-alive connections, and the front server must retry
 such a refusal (and a closed connection) on a new connection by name.
 
+## G. A deploy of both services of PenguinSlicer while the owner's slice ran
+
+Sat 2026-12-05 22:47 to 22:52 PT, in production, with the buckets at R2. The owner had the
+wizard open in Chrome, signed in with Onshape, and started a slice of twelve instances of the
+elevator blocks; an agent then ran the deploy command with `--every-service` (release
+`732a8fe`). What follows is from the hosted log and the front service's log at Railway, and
+the owner's account of the page.
+
+| Time (PT) | What happened |
+|---|---|
+| 22:47:48 | The slice was submitted and began |
+| 22:48:25 | The new slice service started; the old one stopped with the slice about 40 s in |
+| 22:48:50 | The front server recorded the slice as cancelled, `cancel_reason` `shutdown` |
+| 22:48:50 to :53 | The page submitted the slice again by itself. The new slice service refused it once (`slice.part_missing`: its part store was empty), the page uploaded the four parts again and submitted again, and the slice was running three seconds after the cancellation |
+| 22:48:58 to 22:49:05 | The new front server started and took over; the old one stood down and stopped, closing the page's progress stream (`why` `stopping`); the page opened a stream on the new one within a second |
+| 22:51:32 | The second slice ended and its file (22 MB) was stored at R2 |
+| 22:51:48 | The whole file was sent to the browser |
+
+**What the owner saw:** the slice start, go back to the beginning, and then finish. Nothing
+asked for a sign-in or an upload, and the page said nothing when it started over. The slice
+ended about three and three-quarter minutes after it was first submitted; the restart cost
+about a minute of slicing.
+
+**Also seen:**
+
+- The sign-in outlasted the deploy: the cookie key is kept across releases.
+- The printer connector heard the old relay stopping (`relay_stopping`) and went on with the
+  new one; the pairing made twenty minutes before was kept, being in the state bucket.
+- The deploy's walk took 117 s against its target of 30 s, its own small slice waiting behind
+  the owner's: one Orca at a time. The walk passed and said so as a finding.
+- Orca's memory was 2,446 MB a minute and a half into the second slice against the slice
+  service's estimate of 1,827 MB for the plate and the ceiling of 6,000 MB. The estimate
+  decides nothing ([the slice service's guide](../../../../slice/README.md)).
+
+**Not explained:** at 22:49:50 the page opened a second progress stream for the same slice
+while its first on the new front server was still held, and the first closed 52 s later as
+`page_gone`. The owner did not reload the page or open another tab. Nothing a user saw
+followed from it.
+
 ## Notes on the tools
 
 - Railway's API rate limit: after about 8 minutes of scripts polling `railway deployment list`
