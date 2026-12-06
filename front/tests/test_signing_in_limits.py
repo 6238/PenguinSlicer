@@ -123,6 +123,34 @@ def test_behind_railways_edge_the_edges_address_is_counted(tmp_path, clock, onsh
     assert failed(client, "100.64.0.1").status_code == 401
 
 
+@pytest.mark.parametrize("absent", ["PENGUIN_ONSHAPE_CLIENT_SECRET", "PENGUIN_ONSHAPE_CLIENT_ID"])
+def test_in_the_reduced_form_a_sign_in_answers_at_once_and_a_cookie_still_works(
+        tmp_path, clock, onshape, absent):
+    # The owner's decision of Sat 2026-12-05: hosted, it starts without the Onshape app's
+    # values; a trip is answered at once, a failure of the service, and nothing reaches
+    # Onshape; a browser already signed in goes on.
+    from front_helpers import sign_in
+
+    log = Lines()
+    app = front(tmp_path, clock, log, PENGUIN_BASE_URL="https://penguinslicer.example",
+                PENGUIN_RELAY_SECRET_KEY=RELAY_KEY, **dict(onshape.settings(), **{absent: None}))
+    client = app.test_client()
+    for path in ("/signin?return=%2F", "/signin/callback?state=x&code=y"):
+        answer = client.get(path)
+        assert answer.status_code == 503
+        text = answer.get_data(as_text=True)
+        # A failure of the service: the service's two sentences, on the failed page.
+        for sentence in ("PenguinSlicer could not sign you in with Onshape.",
+                         "Something went wrong inside PenguinSlicer.",
+                         "Tell the PenguinSlicer team what you were doing when it happened."):
+            assert sentence in text, sentence
+    assert onshape.approvals == [] and onshape.exchanges == []
+    lines = [l for l in log.events("error") if l["code"] == "front.sign_in_unavailable"]
+    assert [l["path"] for l in lines] == ["/signin", "/signin/callback"]
+    sign_in(client)                                  # a cookie the front server set
+    assert client.get("/api/me").status_code == 200
+
+
 @pytest.mark.parametrize("address, key", [
     ("203.0.113.7", "203.0.113.7"),
     ("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"),

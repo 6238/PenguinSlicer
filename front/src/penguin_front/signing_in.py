@@ -72,6 +72,8 @@ def signin():
     if ctx["settings"].dev_identity:
         return sign_in_dev_identity()
     return_to = safe_return(request.args.get("return", ""))
+    if ctx["onshape"] is None:
+        return _not_set_up(ctx, return_to)
     state = secrets.token_urlsafe(STATE_BYTES)
     trip = ctx["cookie_key"].seal_fields({"state": state, "return": return_to,
                                           "began": int(ctx["clock"].now())})
@@ -90,6 +92,8 @@ def callback():
         raise FrontError("front.no_such_request",
                          "GET /signin/callback: the development identity is on, and no trip "
                          "to Onshape is made")
+    if ctx["onshape"] is None:
+        return _not_set_up(ctx, "/")
     recorder = ctx["onshape"].recorder
     if recorder is not None:
         recorder.callback(request.args)
@@ -201,6 +205,17 @@ def _signed_in(ctx, identity, return_to, calls):
     return response
 
 
+def _not_set_up(ctx, return_to):
+    """The reduced form's answer to `/signin` and its callback: signing in is not set up (the
+    Onshape app's identifier or secret not given), so the failed sign-in page at once, with
+    `front.sign_in_unavailable` and its `error` line; nothing is sent to Onshape."""
+    return _failed(ctx, FrontError(
+        "front.sign_in_unavailable",
+        f"{request.path}: signing in with Onshape is not set up on this front server "
+        "(PENGUIN_ONSHAPE_CLIENT_ID or PENGUIN_ONSHAPE_CLIENT_SECRET not given); nothing was "
+        "sent to Onshape"), return_to)
+
+
 def _failed(ctx, exc, return_to):
     """The ending of a failed trip: the failed sign-in page with the report, its `error`
     line, and the trip's cookie removed."""
@@ -209,7 +224,7 @@ def _failed(ctx, exc, return_to):
     # the query, which carries Onshape's code.
     ctx["log"].write("error", code=report["code"], status=exc.status, method=request.method,
                      path=target_path(), detail=report["detail"])
-    recorder = ctx["onshape"].recorder
+    recorder = ctx["onshape"].recorder if ctx["onshape"] is not None else None
     if recorder is not None:
         recorder.failed(report["code"], g.get("penguin_onshape_calls", 0))
     response = plain_pages.failed_sign_in(report, exc.status, return_to)

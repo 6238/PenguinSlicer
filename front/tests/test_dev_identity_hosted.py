@@ -58,10 +58,13 @@ def test_onshape_credentials_beside_the_development_identity_are_ignored(tmp_pat
 
 
 @pytest.mark.parametrize("name", ["PENGUIN_ONSHAPE_CLIENT_ID", "PENGUIN_ONSHAPE_CLIENT_SECRET"])
-def test_without_the_development_identity_the_onshape_credentials_are_required(tmp_path, name):
-    with pytest.raises(SettingError, match=f"^{name}: "):
-        Settings.from_environ(environ(tmp_path, PENGUIN_DEV_IDENTITY=None,
-                                      PENGUIN_RELAY_SECRET_KEY="5a" * 32, **{name: None}))
+def test_without_the_development_identity_or_the_onshape_values_signing_in_is_not_set_up(
+        tmp_path, name):
+    # The reduced form (the owner's decision of Sat 2026-12-05): it starts, and says so.
+    settings = Settings.from_environ(environ(tmp_path, PENGUIN_DEV_IDENTITY=None,
+                                             PENGUIN_RELAY_SECRET_KEY="5a" * 32,
+                                             **{name: None}))
+    assert settings.reductions == ("sign_in",) and settings.dev_identity is False
 
 
 @pytest.mark.parametrize("name", ["PENGUIN_ONSHAPE_AUTHORIZE_URL", "PENGUIN_ONSHAPE_TOKEN_URL",

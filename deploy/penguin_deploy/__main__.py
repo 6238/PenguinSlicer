@@ -1,7 +1,7 @@
 """PenguinSlicer's hosting commands, for the one hosted environment (the Railway project's
 production).
 
-    python -m penguin_deploy setup [--allow-missing-secrets]
+    python -m penguin_deploy setup
     python -m penguin_deploy deploy --commit <commit> [--every-service] [--allow-unmerged]
     python -m penguin_deploy check
     python -m penguin_deploy check-credentials
@@ -53,9 +53,9 @@ def parse(argv):
     parser = argparse.ArgumentParser(prog="python -m penguin_deploy",
                                      description="PenguinSlicer's hosting commands")
     commands = parser.add_subparsers(dest="command", required=True)
-    setup = commands.add_parser("setup", help="bring the hosting to the settings file")
-    setup.add_argument("--allow-missing-secrets", action="store_true",
-                       help="do everything else when an owner's secret is absent, then fail")
+    commands.add_parser("setup", help="bring the hosting to the settings file (a value the "
+                                      "owner makes that is absent is said, and the front "
+                                      "server runs reduced)")
     deploy = commands.add_parser("deploy", help="deploy a commit and run the deploy check")
     deploy.add_argument("--commit", required=True)
     deploy.add_argument("--every-service", action="store_true",
@@ -110,13 +110,16 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             raise config.MissingSecret(missing)
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
-        check = check or (lambda commits: deploy_module.run_check(settings, commits, environ))
+        # Once the owner's values are here, the check fails a front server that runs reduced:
+        # a release can never quietly fall back to the reduced form.
+        check = check or (lambda commits: deploy_module.run_check(
+            settings, commits, environ,
+            whole=setup_module.owner_values_complete(settings, environ)))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         if args.command == "setup":
             setup_module.setup(settings, railway, cloudflare, environ, say=say,
-                               try_credentials=try_credentials,
-                               allow_missing_secrets=args.allow_missing_secrets)
+                               try_credentials=try_credentials)
             say("the hosting is set up as the settings file says")
         elif args.command == "check-credentials":
             if try_credentials() != 0:

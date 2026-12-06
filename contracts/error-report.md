@@ -157,6 +157,7 @@ codes a user can act on; an upload's failure of the service gets the service's w
 | `front.onshape_unreachable` | Can act on | Onshape's, not PenguinSlicer's: the user waits |
 | `front.group_not_allowed`, `front.configuration_changed`, `front.configuration_invalid` | Can act on | |
 | `front.not_from_wizard` | The service's | |
+| `front.sign_in_unavailable` | The service's | The reduced form: signing in not set up |
 | `front.slice_unknown`, `front.sliced_file_expired` | Can act on | Slice again |
 | `front.sliced_file_not_ready` | The service's | A fault of the page |
 | `front.sliced_file_too_large` | Can act on | "This plate's sliced file would be larger than 50 MB." |

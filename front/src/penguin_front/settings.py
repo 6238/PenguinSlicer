@@ -34,6 +34,17 @@ MAX_THREADS = 1000
 ONSHAPE_CLIENT_ID = "PENGUIN_ONSHAPE_CLIENT_ID"
 ONSHAPE_CLIENT_SECRET = "PENGUIN_ONSHAPE_CLIENT_SECRET"
 
+#: Each reduction of the reduced form (`Settings.reductions`) in plain words, as the start's
+#: warning line and the deploy check say it.
+REDUCED_WORDS = {
+    "sign_in": "signing in with Onshape is not set up: PENGUIN_ONSHAPE_CLIENT_ID or "
+               "PENGUIN_ONSHAPE_CLIENT_SECRET is not given, so nobody can sign in; a browser "
+               "already signed in goes on working",
+    "buckets": "the buckets are on this container's own disk: no R2 credential is given, so "
+               "sliced files, configurations, paired printers and the log beyond the host's "
+               "own log view are lost at every deploy or restart",
+}
+
 #: The settings of the R2 form of the buckets (README-details.md, "Secrets and settings"),
 #: in the order a missing one is named.
 R2_SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY",
@@ -126,6 +137,23 @@ class Settings:
         hosted that the cookie, the pages and the connector's file already use."""
         return self.base_url.startswith("https://")
 
+    @property
+    def reductions(self):
+        """What this front server runs without, in its reduced form (the owner's decision of
+        Sat 2026-12-05: production brought up and tested before the owner's values exist),
+        each said at start, in the report of its joints and by the deploy check, never
+        silently: `sign_in`, the Onshape app's identifier or secret absent with the
+        development identity off (no sign-in can be made; a valid cookie still works);
+        `buckets`, hosted with no R2 credential (both buckets on the container's own disk,
+        which nothing outlasts a deploy or a restart of)."""
+        found = []
+        if not self.dev_identity and (self.onshape_client_id is None
+                                      or self.onshape_client_secret is None):
+            found.append("sign_in")
+        if self.hosted and self.r2 is None:
+            found.append("buckets")
+        return tuple(found)
+
     #: The previous cookie key, kept for reading only during a replacement (from phase 3).
     cookie_key_previous: str | None = field(default=None, repr=False)
     #: The Onshape app's client id and secret (from phase 3); None with the development
@@ -171,13 +199,12 @@ class Settings:
         if not dev_identity:
             # PenguinSlicer's own names only: ONSHAPE_CLIENT_ID and ONSHAPE_CLIENT_SECRET
             # carry another product's credentials on the owner's and the agents' machines.
+            # Either absent: the reduced form, signing in not set up (`reductions`), never a
+            # refusal to start (the owner's decision of Sat 2026-12-05).
             onshape_id = env.get(ONSHAPE_CLIENT_ID) or None
             onshape_secret = env.get(ONSHAPE_CLIENT_SECRET) or None
-            for name, value in ((ONSHAPE_CLIENT_ID, onshape_id),
-                                (ONSHAPE_CLIENT_SECRET, onshape_secret)):
-                if value is None:
-                    raise SettingError(name, "the Onshape app's credentials are required "
-                                             "unless the development identity is on")
+            if onshape_id is None or onshape_secret is None:
+                onshape_id = onshape_secret = None
         version = env.get("PENGUIN_VERSION") or None
         if version is not None and not _real_version(version):
             raise SettingError("PENGUIN_VERSION", f"{version!r} is not of the form "
@@ -229,6 +256,12 @@ def _buckets(env, *, hosted):
     log_dir = _folder(env, "PENGUIN_LOG_DIR", None)
     at_r2 = hosted or any(env.get(name) for name in R2_SETTINGS)
     if not at_r2 or (state_dir is not None and log_dir is not None):
+        return state_dir or DEFAULT_STATE_DIR, log_dir or DEFAULT_LOG_DIR, None
+    if hosted and not env.get("PENGUIN_R2_ACCESS_KEY_ID") \
+            and not env.get("PENGUIN_R2_SECRET_ACCESS_KEY"):
+        # The reduced form (the owner's decision of Sat 2026-12-05): hosted with no R2
+        # credential at all, both buckets in their folder form on the container's own disk,
+        # which nothing outlasts a deploy or a restart of; `REDUCED_BUCKETS` says so at start.
         return state_dir or DEFAULT_STATE_DIR, log_dir or DEFAULT_LOG_DIR, None
     which = " and ".join(name for name, folder in (("the state bucket", state_dir),
                                                    ("the log bucket", log_dir))

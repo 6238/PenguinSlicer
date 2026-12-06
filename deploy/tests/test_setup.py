@@ -128,30 +128,26 @@ def test_a_quoted_txt_record_is_the_same_record():
     assert run(railway, cloudflare) == []
 
 
-def test_an_owner_secret_absent_stops_it_before_anything_changes():
+def test_one_of_the_r2_pair_without_the_other_stops_it_before_anything_changes():
+    # The front server would refuse to start with half a credential.
     railway, cloudflare = FakeRailway(), FakeCloudflare()
     environ = dict(OWNER)
     del environ["PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
-    del environ["PENGUINSLICER_ONSHAPE_CLIENT_SECRET"]
     with pytest.raises(config.MissingSecret) as stopped:
         run(railway, cloudflare, environ)
-    assert stopped.value.names == ["PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
-                                   "PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
+    assert stopped.value.names == ["PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
     assert railway.calls == [] and cloudflare.calls == []
 
 
-def test_the_client_id_left_empty_in_the_settings_file_stops_it_naming_the_file():
-    # The Onshape app's client id is a setting, not a secret (the owner, Sat 2026-12-05):
-    # the settings file as committed holds it empty until the owner gives it.
+def test_the_client_id_left_empty_is_said_with_what_the_service_lacks_and_it_goes_on():
+    # The owner's decision of Sat 2026-12-05: the front server then runs reduced.
     railway, cloudflare = FakeRailway(), FakeCloudflare()
-    empty = filled_settings("")
-    with pytest.raises(config.MissingSecret) as stopped:
-        setup(empty, railway, cloudflare, OWNER, say=lambda s: None, try_credentials=Tried())
-    assert stopped.value.names == ["PENGUIN_ONSHAPE_CLIENT_ID (empty in deploy/settings.toml)"]
-    assert railway.calls == []
-    with pytest.raises(config.MissingSecret):
-        setup(empty, railway, cloudflare, OWNER, say=lambda s: None,
-              allow_missing_secrets=True, make_key=keys(), try_credentials=Tried())
+    said = []
+    setup(filled_settings(""), railway, cloudflare, OWNER, say=said.append,
+          make_key=keys(), try_credentials=Tried())
+    assert said[0] == ("not given: PENGUIN_ONSHAPE_CLIENT_ID (empty in deploy/settings.toml); "
+                       "the front server will run without signing in with Onshape (nobody "
+                       "can sign in; a browser signed in goes on), and says so at every start")
     assert "PENGUIN_ONSHAPE_CLIENT_ID" not in front_vars(railway)          # never set empty
 
 
@@ -173,13 +169,15 @@ def test_credentials_that_fail_their_check_stop_it_before_railway_is_touched():
     assert railway.calls == []
 
 
-def test_allowed_to_go_on_without_owner_secrets_the_credentials_are_not_tried():
+def test_without_the_r2_pair_the_credential_is_not_tried():
     railway, cloudflare = FakeRailway(), FakeCloudflare()
     tried = Tried()
-    with pytest.raises(config.MissingSecret):
-        run(railway, cloudflare, {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
-            allow_missing_secrets=True, try_credentials=tried)
+    said = run(railway, cloudflare, {k: v for k, v in OWNER.items() if "_R2_" not in k},
+               try_credentials=tried)
     assert tried.calls == []
+    assert "the owner's R2 credential was not tried: it is not given" in said
+    assert any(s.startswith("not given: PENGUINSLICER_R2_ACCESS_KEY_ID; the front server "
+                            "will run without the buckets at R2") for s in said)
 
 
 def test_without_the_account_it_stops_naming_it():
@@ -189,12 +187,10 @@ def test_without_the_account_it_stops_naming_it():
         run(FakeRailway(), FakeCloudflare(), environ)
 
 
-def test_allowed_to_go_on_without_owner_secrets_it_does_the_rest_then_names_them():
+def test_without_any_owners_value_it_names_each_and_does_the_rest():
     railway, cloudflare = FakeRailway(), FakeCloudflare()
-    with pytest.raises(config.MissingSecret) as stopped:
-        run(railway, cloudflare, {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
-            allow_missing_secrets=True)
-    assert len(stopped.value.names) == 3
+    said = run(railway, cloudflare, {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"})
+    assert sum(s.startswith("not given: ") for s in said) == 3
     front = front_vars(railway)
     assert "PENGUIN_COOKIE_KEY" in front and "PENGUIN_ONSHAPE_CLIENT_SECRET" not in front
     assert len(cloudflare.dns) == 2

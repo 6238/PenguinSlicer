@@ -80,6 +80,9 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
         thread.join(10)
     assert result == [0]
     assert status == 0, report
+    # Hosted on folders, the front server runs reduced, and the report says so first.
+    assert report[0].startswith("WARNING  reduced: the buckets are on the container's own disk")
+    report = report[1:]
     assert [line.split(":")[0] for line in report[:-1]] == [
         "ok    health", "ok    page", "ok    file", "ok    file", "ok    mark",
         "ok    signed-out", "ok    joints"]
@@ -95,7 +98,8 @@ NOW = "2026-12-06T02:01:10.000Z"
 def joints(**overrides):
     """A healthy front server's report of its joints, started 30 s ago, but for `overrides`
     (a key of a bucket or the slice service given as `state_bucket__last_write_ok`)."""
-    report = {"version": VERSION, "now": NOW, "started_at": "2026-12-06T02:00:40.000Z",
+    report = {"version": VERSION, "reduced": [], "now": NOW,
+              "started_at": "2026-12-06T02:00:40.000Z",
               "background_work": True,
               "state_bucket": {"last_write_ok": True, "last_write_at": "2026-12-06T02:01:05.000Z",
                                "last_answered_write_at": "2026-12-06T02:01:05.000Z"},
@@ -163,7 +167,7 @@ def test_every_request_carries_the_checks_own_user_agent(clock):
         return httpx.Response(503)
 
     check(args(), clock=clock, client=CLIENT(transport=httpx.MockTransport(handle)))
-    assert len(agents) == 7 and set(agents) == {"penguinslicer-check-deploy/1"}
+    assert len(agents) == 8 and set(agents) == {"penguinslicer-check-deploy/1"}
 
 
 def test_a_healthy_service_is_status_0_with_every_step_ok(clock):
@@ -276,8 +280,39 @@ def test_the_report_is_asked_again_until_the_joints_hold(clock):
     fresh = joints(state_bucket__last_answered_write_at=None, slice_log_gathered_at=None)
     waits = []
     status, report, _err = check(args("--wait-s", "30", "--round-s", "10"), clock=clock,
-                                 client=answers([fresh, fresh, joints()]), wait=waits.append)
+                                 client=answers([fresh, fresh, fresh, joints()]),
+                                 wait=waits.append)
     assert status == 0 and waits == [10, 10] and joints_step(report).startswith("ok    joints")
+
+
+@pytest.mark.parametrize("reduced", [["sign_in"], ["buckets"], ["sign_in", "buckets"]])
+def test_the_reduced_form_passes_and_is_said_first_and_whole_makes_it_fail(clock, reduced):
+    # The owner's decision of Sat 2026-12-05: production up before the owner's values exist,
+    # never silently.
+    status, report, _err = check(args(), clock=clock, client=answers(joints(reduced=reduced)))
+    assert status == 0
+    warnings = report[:len(reduced)]
+    assert all(line.startswith("WARNING  reduced: ") for line in warnings)
+    assert ("nobody can sign in" in "".join(warnings)) == ("sign_in" in reduced)
+    assert ("nothing is kept across a deploy" in "".join(warnings)) == ("buckets" in reduced)
+    assert report[len(reduced)].startswith("ok    health")
+    status, report, _err = check(args("--whole"), clock=clock,
+                                 client=answers(joints(reduced=reduced)))
+    assert status == 1 and report[-2] == "FAIL  whole: runs reduced, without: " + \
+        ", ".join(reduced)
+
+
+def test_whole_passes_a_front_server_that_runs_whole(clock):
+    status, report, _err = check(args("--whole"), clock=clock, client=answers())
+    assert status == 0 and report[-2] == "ok    whole: runs whole, nothing reduced"
+    assert not any(line.startswith("WARNING") for line in report)
+
+
+def test_a_report_with_no_reduced_list_names_no_reduction(clock):
+    report = joints()
+    del report["reduced"]
+    status, lines, _err = check(args(), clock=clock, client=answers(report))
+    assert status == 0 and not any(line.startswith("WARNING") for line in lines)
 
 
 def test_joints_that_never_hold_fail_after_the_bounded_wait(clock):

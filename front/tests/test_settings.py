@@ -230,9 +230,67 @@ def test_another_products_onshape_names_are_never_read(name):
     assert (s.onshape_client_id, s.onshape_client_secret) == (
         ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"],
         ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"])
+    assert s.reductions == ()
     del env[f"PENGUIN_{name}"]
-    with pytest.raises(SettingError, match=f"^PENGUIN_{name}: "):
+    # PenguinSlicer's own absent: the reduced form, signing in not set up, never the other's.
+    s = Settings.from_environ(env)
+    assert (s.onshape_client_id, s.onshape_client_secret) == (None, None)
+    assert s.reductions == ("sign_in",)
+
+
+# The reduced form (the owner's decision of Sat 2026-12-05).
+
+HOSTED_WHOLE = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
+                "PENGUIN_BASE_URL": "https://penguinslicer.example",
+                "PENGUIN_R2_ENDPOINT": "https://account.r2.example",
+                "PENGUIN_R2_ACCESS_KEY_ID": "key-id", "PENGUIN_R2_SECRET_ACCESS_KEY": "secret",
+                "PENGUIN_STATE_BUCKET": "penguin-state", "PENGUIN_LOG_BUCKET": "penguin-log",
+                **ONSHAPE_MADE_UP}
+
+
+def test_hosted_with_every_value_it_runs_whole():
+    assert Settings.from_environ(HOSTED_WHOLE).reductions == ()
+
+
+@pytest.mark.parametrize("absent, reductions", [
+    (("PENGUIN_ONSHAPE_CLIENT_SECRET",), ("sign_in",)),
+    (("PENGUIN_ONSHAPE_CLIENT_ID",), ("sign_in",)),
+    (("PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY"), ("buckets",)),
+    (("PENGUIN_ONSHAPE_CLIENT_SECRET", "PENGUIN_R2_ACCESS_KEY_ID",
+      "PENGUIN_R2_SECRET_ACCESS_KEY"), ("sign_in", "buckets"))])
+def test_hosted_without_the_owners_values_it_starts_reduced(absent, reductions):
+    env = {k: ("" if k in absent and k.endswith("SECRET") else v)
+           for k, v in HOSTED_WHOLE.items() if not (k in absent and not k.endswith("SECRET"))}
+    s = Settings.from_environ(env)
+    assert s.reductions == reductions
+    if "buckets" in reductions:
+        # Both buckets in their folder form on the container's own disk, which the image's
+        # user can write (/var/tmp), the R2 settings given beside them ignored.
+        assert s.r2 is None
+        assert (s.state_dir, s.log_dir) == (settings_module.DEFAULT_STATE_DIR,
+                                            settings_module.DEFAULT_LOG_DIR)
+
+
+@pytest.mark.parametrize("given", ["PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY"])
+def test_one_r2_value_without_the_other_still_stops_the_start_naming_the_missing_one(given):
+    missing = ({"PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY"} - {given}).pop()
+    env = {k: v for k, v in HOSTED_WHOLE.items() if k != missing}
+    with pytest.raises(SettingError, match=f"^{missing}: "):
         Settings.from_environ(env)
+
+
+@pytest.mark.parametrize("name", ["PENGUIN_COOKIE_KEY", "PENGUIN_RELAY_SECRET_KEY"])
+def test_the_keys_still_stop_a_hosted_start_when_absent(name):
+    env = {k: v for k, v in HOSTED_WHOLE.items() if k != name}
+    with pytest.raises(SettingError, match=f"^{name}: "):
+        Settings.from_environ(env)
+
+
+def test_the_development_identity_on_one_machine_is_no_reduction():
+    assert Settings.from_environ(DEV).reductions == ()
+    # Nor is a front server on one machine with its folders: only hosted are they reduced.
+    assert Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY":
+                                  RELAY_KEY, **ONSHAPE_MADE_UP}).reductions == ()
 
 
 #: The folders whose code may never read another product's Onshape names.

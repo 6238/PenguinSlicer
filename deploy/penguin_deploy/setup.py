@@ -47,13 +47,33 @@ def owner_secrets_missing(settings, environ):
     return missing
 
 
+#: What the front server lacks without each value the owner makes: it then runs its reduced
+#: form (the owner's decision of Sat 2026-12-05), which it says at every start.
+LACKS = {"PENGUIN_ONSHAPE_CLIENT_ID (empty in deploy/settings.toml)":
+         "signing in with Onshape (nobody can sign in; a browser signed in goes on)",
+         "PENGUINSLICER_ONSHAPE_CLIENT_SECRET":
+         "signing in with Onshape (nobody can sign in; a browser signed in goes on)",
+         "PENGUINSLICER_R2_ACCESS_KEY_ID": "the buckets at R2 (both kept on the container's "
+                                           "own disk, lost at every deploy or restart)",
+         "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "the buckets at R2 (both kept on the "
+                                               "container's own disk, lost at every deploy "
+                                               "or restart)"}
+R2_PAIR = ("PENGUINSLICER_R2_ACCESS_KEY_ID", "PENGUINSLICER_R2_SECRET_ACCESS_KEY")
+
+
+def owner_values_complete(settings, environ):
+    """Whether every value the owner makes is given: the front server will then run whole."""
+    return not owner_secrets_missing(settings, environ)
+
+
 def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
-          allow_missing_secrets=False, make_key=random_source.token_hex):
+          make_key=random_source.token_hex):
     """Bring the hosted environment to the settings file. `say(text)` reports each change.
-    Raises `config.MissingSecret` before changing anything when an owner's secret is absent,
-    unless `allow_missing_secrets`, when it does everything else (but try the credentials)
-    and raises it at the end. `try_credentials()` gives the status of the owner's
-    credentials' check, run once the buckets exist and before Railway is asked anything;
+    A value the owner makes that is absent is said, with what the front server will lack,
+    and the rest goes on: the front server then runs its reduced form. One of the R2 pair
+    without the other stops it (`config.MissingSecret`), since the front server would refuse
+    to start. `try_credentials()` gives the status of the owner's credential's check, run
+    when the R2 pair is given, once the buckets exist and before Railway is asked anything;
     not 0 raises `CredentialsFailed`."""
     env = settings.environment
     environment = config.guard_environment(env.name)
@@ -64,11 +84,15 @@ def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
     if not account:
         raise config.MissingSecret([ACCOUNT_VARIABLE])
     missing = owner_secrets_missing(settings, environ)
-    if missing and not allow_missing_secrets:
-        raise config.MissingSecret(missing)
+    half = [name for name in R2_PAIR if name in missing]
+    if len(half) == 1:
+        raise config.MissingSecret(half)
+    for name in missing:
+        say(f"not given: {name}; the front server will run without "
+            f"{LACKS.get(name, 'it')}, and says so at every start")
     _buckets(settings, env, cloudflare, say)
-    if missing:
-        say("the owner's R2 credentials were not tried: something is still to be given")
+    if half:
+        say("the owner's R2 credential was not tried: it is not given")
     elif try_credentials() != 0:
         raise CredentialsFailed("the owner's R2 credential did not pass its check (its "
                                 "report is above); nothing was given to Railway")
@@ -76,8 +100,6 @@ def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
     for service in settings.ordered_services():
         _service(settings, environment, service, railway, environ, say, make_key)
     _domain(settings, env, railway, cloudflare, say)
-    if missing:
-        raise config.MissingSecret(missing)
 
 
 def _buckets(settings, env, cloudflare, say):

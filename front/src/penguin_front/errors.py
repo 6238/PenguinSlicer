@@ -66,6 +66,12 @@ FRONT_REPORTS = {
                    "last minute.",
         "remedy": "Wait a minute, then sign in again.",
     },
+    "front.sign_in_unavailable": {
+        # The reduced form: the Onshape app's identifier or secret not given to this front
+        # server (signing_in.py); a failure of the service, Onshape never asked.
+        "status": 503, "retryable": False, "kind": SERVICE,
+        "own": "Signing in with Onshape is not set up on this front server.",
+    },
     "front.onshape_unreachable": {
         "status": 503, "retryable": True, "kind": USER,
         "message": "Your CAD program did not answer when PenguinSlicer asked who you are.",

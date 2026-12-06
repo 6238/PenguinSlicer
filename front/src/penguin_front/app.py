@@ -45,6 +45,7 @@ from .newest import Newest
 from .ratelimit import RateLimit
 from .relaying import make_relay
 from .slice_client import SliceClient
+from .settings import REDUCED_WORDS
 from .version import is_version, version_at
 
 VERSION_HEADER = "X-PenguinSlicer-Version"
@@ -107,6 +108,11 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
                    log=log)
     ctx["relay_package"] = relay_package
+    # The reduced form is never silent: once nothing more can refuse the start, one warning
+    # line for each thing this front server runs without (settings.reductions), printed and
+    # in the log, at every start.
+    for what in settings.reductions:
+        log.write("reduced_form", what=what, detail=REDUCED_WORDS[what])
     # The relay's word on a sliced file's prints, wherever the front server reckons expiry.
     ctx["keeping"] = Keeping(ctx["relay"], relay_package, log)
     # Whether this front server is the newest of those alive on the buckets, asked before each
@@ -210,8 +216,8 @@ def onshape_client(settings, *, clock, log):
     callback`, the address registered with the Onshape app; None with the development identity
     on. With PENGUIN_ONSHAPE_RECORD given (the calibration command), it tells the record the
     shape of every answer."""
-    if settings.dev_identity:
-        return None
+    if settings.dev_identity or "sign_in" in settings.reductions:
+        return None                  # no trip is made: the development identity, or none set up
     recorder = None
     if settings.onshape_record is not None:
         from .calibration import recording_for

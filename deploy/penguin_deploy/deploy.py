@@ -133,7 +133,7 @@ def run_credentials_check(settings, environ, *, run=subprocess.run,
     return done.returncode
 
 
-def run_check(settings, commits, environ, *, run=subprocess.run,
+def run_check(settings, commits, environ, *, whole=False, run=subprocess.run,
               front=config.REPOSITORY / "front"):
     """The deploy check (the front server's `check-deploy`), given the commit each service
     runs; its status. It asks the hosted address what needs no sign-in, the front server's
@@ -145,6 +145,6 @@ def run_check(settings, commits, environ, *, run=subprocess.run,
     python = Path(front) / ".venv" / "bin" / "python"
     done = run([str(python), "-m", "penguin_front", "check-deploy", "--url",
                 settings.environment.address, "--expect", commits[FRONT],
-                "--expect-slice", commits[SLICE]],
+                "--expect-slice", commits[SLICE], *(["--whole"] if whole else [])],
                env=child, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode

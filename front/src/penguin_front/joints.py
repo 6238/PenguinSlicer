@@ -14,6 +14,9 @@ users or anything of a user's. Every moment is the front server's own clock (UTC
 the millisecond), `now` among them, so a reader compares no two clocks:
 
 - `version`, `now`, `started_at` (this process's start);
+- `reduced`: what this front server runs without, in its reduced form
+  (`settings.Settings.reductions`): `sign_in` (signing in with Onshape not set up),
+  `buckets` (the buckets on the container's own disk); empty when it runs whole;
 - `background_work`: whether this front server is the one doing the background work
   (`newest.working`);
 - `state_bucket` and `log_bucket`: `last_write_ok` (the last write's outcome: the bucket
@@ -67,6 +70,8 @@ def report(ctx):
     log_bucket = _bucket(getattr(ctx["log"], "bucket", None))
     return {
         "version": ctx["version"],
+        # The reduced form (settings.reductions): what this front server runs without.
+        "reduced": list(ctx["settings"].reductions),
         "now": moment(ctx["clock"].now()),
         "started_at": moment(ctx.get("started_at")),
         "background_work": _working(ctx.get("newest")),

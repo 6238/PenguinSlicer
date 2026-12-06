@@ -12,7 +12,8 @@ from penguin_front.gathering import Gatherer
 from penguin_front.slice_client import SliceClient
 from test_gathering import Followed, Kept
 
-FIELDS = {"version", "now", "started_at", "background_work", "state_bucket", "log_bucket",
+FIELDS = {"version", "reduced", "now", "started_at", "background_work", "state_bucket",
+          "log_bucket",
           "slice_service", "slice_log_gathered_at", "log_file_written_at"}
 NEVER_WRITTEN = {"last_write_ok": None, "last_write_at": None, "last_answered_write_at": None}
 
@@ -33,6 +34,22 @@ def test_a_fresh_front_server_reports_its_version_its_start_and_nothing_written(
     assert report["slice_service"] == {"version": None, "heard_at": None}
     assert report["slice_log_gathered_at"] is None and report["log_file_written_at"] is None
     assert "Set-Cookie" not in answer.headers
+
+
+def test_the_reduced_form_is_named_in_the_report_and_at_start(tmp_path, clock):
+    # Hosted without the Onshape app's secret and with folders for buckets: both reduced.
+    log = Lines()
+    app = front(tmp_path, clock, log, PENGUIN_BASE_URL="https://penguinslicer.example",
+                PENGUIN_ONSHAPE_CLIENT_SECRET=None)
+    assert app.test_client().get("/health/joints").get_json()["reduced"] == [
+        "sign_in", "buckets"]
+    warned = log.events("reduced_form")
+    assert [line["what"] for line in warned] == ["sign_in", "buckets"]
+    assert "nobody can sign in" in warned[0]["detail"]
+    assert "lost at every deploy or restart" in warned[1]["detail"]
+    (tmp_path / "whole").mkdir()
+    whole = front(tmp_path / "whole", clock)
+    assert whole.test_client().get("/health/joints").get_json()["reduced"] == []
 
 
 def test_it_needs_no_sign_in_and_no_host_or_origin_check_when_hosted(tmp_path, clock):

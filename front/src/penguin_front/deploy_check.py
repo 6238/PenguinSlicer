@@ -39,6 +39,14 @@ an argument refused), so whatever runs it can tell the owner.
      `GATHERED_RECENT_S` (60 s).
    A fresh start needs a minute or two to show all of it, so this step asks again every
    `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
+7. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
+
+The reduced form (the owner's decision of Sat 2026-12-05: production brought up before the
+owner's values exist) is never silent: the report's first lines, before any step, are one
+`WARNING  reduced: ...` line for each thing the front server runs without, as its report of
+the joints names it (`reduced`). The check passes in the reduced form unless `--whole`
+makes a reduction a failure; the deploy command passes `--whole` whenever it holds the
+owner's values, so a release can never quietly fall back.
 """
 
 import argparse
@@ -244,20 +252,41 @@ def _code(answer):
     return body.get("code") if isinstance(body, dict) else None
 
 
-def _joints(check, args):
-    """One asking of the report of the joints: (broken, seen)."""
+#: Each reduction the report of the joints may name, in the words the check prints.
+REDUCED = {"sign_in": "signing in with Onshape is not set up (the Onshape app's secret or "
+                      "identifier not given): nobody can sign in",
+           "buckets": "the buckets are on the container's own disk (no R2 credential given): "
+                      "nothing is kept across a deploy or a restart, and the log only in the "
+                      "host's own log view"}
+
+
+def _report(check):
+    """(the report of the joints or None, why not)."""
     try:
         answer = check.client.request("GET", check.url + JOINTS_PATH,
                                       headers={"User-Agent": USER_AGENT})
     except httpx.HTTPError as exc:
-        return [f"GET {JOINTS_PATH} had no answer: {type(exc).__name__}: {exc}"], []
+        return None, f"GET {JOINTS_PATH} had no answer: {type(exc).__name__}: {exc}"
     if answer.status_code != 200:
-        return [f"GET {JOINTS_PATH} answered {answer.status_code}"], []
+        return None, f"GET {JOINTS_PATH} answered {answer.status_code}"
     try:
-        report = answer.json()
+        return answer.json(), None
     except ValueError:
-        report = None
-    return joints_broken(report, expect=args.expect, expect_slice=args.expect_slice)
+        return [], None                       # not a report: `joints_broken` says so
+
+
+def _reduced(report):
+    reduced = report.get("reduced") if isinstance(report, dict) else None
+    return [str(what) for what in reduced] if isinstance(reduced, list) else []
+
+
+def _joints(check, args):
+    """One asking of the report of the joints: (broken, seen, the report or None)."""
+    report, why = _report(check)
+    if why is not None:
+        return [why], [], None
+    broken, seen = joints_broken(report, expect=args.expect, expect_slice=args.expect_slice)
+    return broken, seen, report
 
 
 def _version_or_commit(text):
@@ -273,6 +302,9 @@ def parser():
                        help="the front server's version expected, or the commit it ends with")
     parse.add_argument("--expect-slice", required=True,
                        help="the slice service's version expected, or the commit it ends with")
+    parse.add_argument("--whole", action="store_true",
+                       help="fail when the front server runs reduced (its owner's values not "
+                            "given): the deploy command passes it once it holds them")
     parse.add_argument("--wait-s", type=float, default=150)
     parse.add_argument("--round-s", type=float, default=10)
     return parse
@@ -298,11 +330,16 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
     check = Check(args.url, args.expect, stdout, client)
     wait = wait or (lambda seconds: clock.sleep(seconds))
     try:
+        # The reduced form, never silent: said first, at the top of the report.
+        reduced = _reduced(_report(check)[0])
+        for what in reduced:
+            stdout.write(f"WARNING  reduced: {REDUCED.get(what, what)}\n")
         for step in (check.health, check.page, check.file, check.mark, check.signed_out):
             step()
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):
-            broken, seen = _joints(check, args)
+            broken, seen, report = _joints(check, args)
+            reduced = _reduced(report) if report is not None else reduced
             if not broken:
                 check.say("joints", True, "; ".join(seen))
                 break
@@ -310,6 +347,10 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
                 wait(args.round_s)
         else:
             check.say("joints", False, "; ".join(broken))
+        if args.whole:
+            check.say("whole", not reduced,
+                      "runs reduced, without: " + ", ".join(reduced) if reduced
+                      else "runs whole, nothing reduced")
     finally:
         if owned:
             client.close()

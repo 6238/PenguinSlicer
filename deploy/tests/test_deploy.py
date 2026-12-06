@@ -37,9 +37,8 @@ class Clock:
 def ready(running=None):
     """The hosting set up, each service recorded as running `running`."""
     railway = FakeRailway()
-    with pytest.raises(config.MissingSecret):
-        setup(SETTINGS, railway, FakeCloudflare(), {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"},
-              say=lambda s: None, allow_missing_secrets=True, try_credentials=lambda: 0)
+    setup(SETTINGS, railway, FakeCloudflare(), {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"},
+          say=lambda s: None, try_credentials=lambda: 0)
     for name in (FRONT, SLICE):
         if running:
             railway.set_variable(name, ENV, config.DEPLOYED_VARIABLE, running)
@@ -281,11 +280,47 @@ def test_the_command_stops_plainly_when_railway_says_it_was_asked_too_often():
     assert status == 1 and "\nstopped: Railway refused for asking too often" in text
 
 
-def test_the_setup_command_names_each_missing_secret():
+def test_the_setup_command_names_each_missing_value_and_goes_on():
+    # The owner's decision of Sat 2026-12-05: the front server then runs reduced.
     environ = {k: v for k, v in EVERYTHING.items() if not k.startswith("PENGUINSLICER_")}
     status, text = command(["setup"], FakeRailway(), environ=environ)
-    assert status == 1
-    assert "PENGUINSLICER_R2_ACCESS_KEY_ID" in text and "PENGUINSLICER_ONSHAPE" in text
+    assert status == 0 and text.endswith("the hosting is set up as the settings file says\n")
+    assert "not given: PENGUINSLICER_R2_ACCESS_KEY_ID" in text
+    assert "not given: PENGUINSLICER_ONSHAPE_CLIENT_SECRET" in text
+
+
+@pytest.mark.parametrize("environ, whole", [
+    (EVERYTHING, True),
+    ({k: v for k, v in EVERYTHING.items() if k != "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"},
+     False),
+    ({k: v for k, v in EVERYTHING.items() if "_R2_" not in k}, False)])
+def test_the_deploy_command_makes_the_check_fail_a_reduced_front_server_once_it_holds_the_values(
+        monkeypatch, environ, whole):
+    # A release can never quietly fall back to the reduced form.
+    from penguin_deploy import deploy as deploy_module
+
+    seen = []
+    monkeypatch.setattr(deploy_module, "run_check",
+                        lambda settings, commits, environ, *, whole=False:
+                        seen.append(whole) or 0)
+    out = io.StringIO()
+    clock = Clock()
+    assert main(["deploy", "--commit", NEW], environ=environ, out=out,
+                clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                found=lambda tool: True, clock=clock, sleep=clock.sleep,
+                settings=SETTINGS) == 0
+    assert seen == [whole]
+
+
+def test_the_check_is_given_whole_as_a_flag():
+    seen = []
+
+    def run(argv, env, **kwargs):
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    run_check(SETTINGS, {FRONT: NEW, SLICE: OLD}, {}, whole=True, run=run)
+    assert seen[0][-1] == "--whole"
 
 
 def test_the_setup_command_says_when_done():
@@ -304,7 +339,7 @@ def test_the_setup_command_refuses_an_unsafe_state():
     railway = ready(OLD)
     railway.instances[("svc-penguinslicer-slice", "env-production")]["domains"][
         "serviceDomains"].append({"id": "d", "domain": "x.up.railway.app"})
-    status, text = command(["setup", "--allow-missing-secrets"], railway)
+    status, text = command(["setup"], railway)
     assert status == 2 and "public domain" in text
 
 

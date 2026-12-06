@@ -102,7 +102,7 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
 `null`.
 
 ```json
-{"version": "20261206T015410Z-1a2b3c4", "now": "2026-12-06T02:01:10.250Z",
+{"version": "20261206T015410Z-1a2b3c4", "reduced": [], "now": "2026-12-06T02:01:10.250Z",
  "started_at": "2026-12-06T01:58:02.100Z", "background_work": true,
  "state_bucket": {"last_write_ok": true, "last_write_at": "2026-12-06T02:01:05.010Z",
                   "last_answered_write_at": "2026-12-06T02:01:05.010Z"},
@@ -116,6 +116,7 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
 | Field | What it is |
 |---|---|
 | `version` | The front server's version |
+| `reduced` | What this front server runs without, in its reduced form: `sign_in` (signing in with Onshape not set up: the Onshape app's identifier or secret not given), `buckets` (no R2 credential: both buckets on the container's own disk, nothing kept across a deploy or a restart); empty when it runs whole |
 | `now`, `started_at` | The front server's clock now, and when this process started |
 | `background_work` | Whether this front server is the one doing the background work (following slice jobs, gathering, sweeping, the relay's rounds) |
 | `state_bucket`, `log_bucket` | `last_write_ok`: whether the bucket answered this process's last write to it (a condition that did not hold is an answer); `last_write_at`: when that write was made; `last_answered_write_at`: the last write the bucket answered. Each `null` before the first write |
@@ -474,6 +475,7 @@ Onshape.
 | `401` | The user refused Onshape's request | The **failed sign-in page**, with `front.sign_in_refused` |
 | `401` | The value is not the one sent out, or Onshape refused the code | The failed sign-in page, with `front.sign_in_failed` |
 | `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
+| `503` | Signing in is not set up on this front server (its reduced form: the Onshape app's identifier or secret not given), to `/signin` as to its callback; Onshape is not asked | The failed sign-in page, with `front.sign_in_unavailable` |
 | `503` | Onshape did not answer | The failed sign-in page, with `front.onshape_unreachable` |
 
 The **failed sign-in page** is a plain page served by the front server, since the wizard's
@@ -2003,6 +2005,7 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.sign_in_refused` | `401` | The user refused Onshape's request (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_limited` | `429` | More failed sign-ins in a minute from the client's address (an IPv6 address by its /64), or from every address, than the front server's limit; Onshape is not asked (the failed sign-in page, with `Retry-After`) | true | Sign in with Onshape, after a minute |
+| `front.sign_in_unavailable` | `503` | Signing in with Onshape is not set up on this front server, in its reduced form (the Onshape app's identifier or secret not given); `/signin` and its callback answer the failed sign-in page at once, Onshape never asked | false | Nothing, in honest use; a cookie already held goes on working |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in (the failed sign-in page) or while reading a user's groups again | true | On an `/api/` request, a quiet retry |
 | `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list, even after reading the groups again | false | Takes the first group and says so |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |
