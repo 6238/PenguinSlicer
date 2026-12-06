@@ -168,6 +168,14 @@ class Settings:
     #: A file the sign-in's calibration record is written to (PENGUIN_ONSHAPE_RECORD), given
     #: only by the calibration command (calibration.py); None, nothing recorded.
     onshape_record: Path | None = None
+    #: From phase 4, for runs on one machine only: the origin of the fake Onshape's page
+    #: (PENGUIN_ONSHAPE_EXTRA_ORIGIN), added to `frame-ancestors` and written into the page
+    #: in Onshape's panel as one more origin that passes the rule for an Onshape host. A
+    #: hosted front server given it stops at its start.
+    onshape_extra_origin: str | None = None
+    #: From phase 4, for runs on one machine only: the seconds between the page's batches of
+    #: lines (PENGUIN_PANEL_LINES_S), written into the page; None, the page's own 2.
+    panel_lines_s: float | None = None
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -243,7 +251,37 @@ class Settings:
             onshape_token_url=_url(env, "PENGUIN_ONSHAPE_TOKEN_URL"),
             onshape_api_url=_url(env, "PENGUIN_ONSHAPE_API_URL"),
             onshape_record=_folder(env, "PENGUIN_ONSHAPE_RECORD", None),
+            onshape_extra_origin=_extra_origin(env, "PENGUIN_ONSHAPE_EXTRA_ORIGIN",
+                                               hosted=base_url.startswith("https://")),
+            panel_lines_s=_seconds(env, "PENGUIN_PANEL_LINES_S", None),
         )
+
+
+def _extra_origin(env, name, *, hosted):
+    """The fake Onshape's origin: `http://` or `https://`, a host, an optional port, nothing
+    after (contracts/onshape-front-server.md, "What the front server writes into a page").
+    For one machine only: a hosted front server given it stops at its start, so that no
+    setting can let another site frame the hosted pages."""
+    value = env.get(name) or None
+    if value is None:
+        return None
+    if hosted:
+        raise SettingError(name, "is for runs on one machine only, and this front server is "
+                                 "hosted (PENGUIN_BASE_URL is https): only Onshape's own hosts "
+                                 "may show its pages in a frame; unset it")
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        raise SettingError(name, f"{value!r} is not an origin such as http://127.0.0.1:8700") \
+            from None
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.path \
+            or parts.query or parts.fragment or "@" in parts.netloc or port == 0 \
+            or value.endswith("?") or value.endswith("#") \
+            or not re.fullmatch(r"https?://[A-Za-z0-9.\-\[\]:]+", value):
+        raise SettingError(name, f"{value!r} is not an origin such as http://127.0.0.1:8700: "
+                                 "a scheme, a host and perhaps a port, nothing after")
+    return value
 
 
 def _buckets(env, *, hosted):

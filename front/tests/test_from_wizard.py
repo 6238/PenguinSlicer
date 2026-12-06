@@ -112,4 +112,5 @@ def test_hosted_only_onshape_may_frame_a_page(app):
     sign_in(client)
     for path in ("/", "/signed-out"):
         policy = client.get(path).headers["Content-Security-Policy"]
-        assert policy.endswith("; frame-ancestors https://cad.onshape.com"), path
+        assert policy.endswith(
+            "; frame-ancestors https://onshape.com https://*.onshape.com"), path

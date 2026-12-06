@@ -147,8 +147,10 @@ def test_every_page_answer_carries_the_contracts_whole_policy_on_one_machine(cli
 
 
 def test_the_policy_names_onshape_alone_as_frame_ancestor_hosted(tmp_path, clock):
-    assert CSP_HOSTED == CONTRACT_CSP.replace("frame-ancestors 'self'",
-                                              "frame-ancestors https://cad.onshape.com")
+    # From phase 4, every https host under onshape.com (contracts/wizard-front-server.md,
+    # "The wizard's built files").
+    assert CSP_HOSTED == CONTRACT_CSP.replace(
+        "frame-ancestors 'self'", "frame-ancestors https://onshape.com https://*.onshape.com")
     app = front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
     client = app.test_client()
     sign_in(client)
@@ -313,7 +315,7 @@ def test_safari_gets_the_plain_page_signed_in_or_not_with_no_wizard_code(tmp_pat
         assert b"PenguinSlicer needs Chrome." in body
         assert not any(piece in body for piece in wizard_bytes())
         assert answer.headers["Content-Security-Policy"].endswith(
-            "frame-ancestors https://cad.onshape.com")
+            "frame-ancestors https://onshape.com https://*.onshape.com")
 
 
 @pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, None])

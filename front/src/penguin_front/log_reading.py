@@ -29,8 +29,10 @@ the last day). Without `--report` it prints each line; `--json` prints each as J
   job whose peak passed 80 percent of its memory ceiling or whose time passed 80 percent of
   its time limit, where the line carries both figures;
 - `onshape`: the calls to Onshape (`onshape_call`) since the start of the Pacific year, by
-  month; the log keeps ninety days, so the count starts at the oldest day the log holds,
-  which it names.
+  month, the downloads after an export's redirect counted apart (phase 4); the log keeps
+  ninety days, so the count starts at the oldest day the log holds, which it names;
+- `panel` (phase 4): the story of each page in Onshape's panel, by its page id
+  (`report_panel`): `make -C front log ARGS="--report panel --since 2h"`.
 
 Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
 """
@@ -53,7 +55,7 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape")
+REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel")
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
 #: A file holds what was gathered up to about a minute before its name's moment, and a
@@ -278,11 +280,87 @@ def without_test_identity(lines):
 
 
 def report_onshape(lines, oldest):
-    months = Counter(moment.astimezone(PACIFIC).strftime("%Y-%m") for moment, line in lines
-                     if line.get("event") == "onshape_call")
+    """The year's calls by month, the downloads after an export's redirect (`step`
+    `download`, phase 4) counted apart, so that either answer to whether Onshape counts them
+    can be read off."""
+    months, downloads = Counter(), Counter()
+    for moment, line in lines:
+        if line.get("event") == "onshape_call":
+            month = moment.astimezone(PACIFIC).strftime("%Y-%m")
+            (downloads if line.get("step") == "download" else months)[month] += 1
     held = f"the log holds lines from {pacific(oldest)}" if oldest else "the log holds no line"
-    out = [f"{sum(months.values())} calls to Onshape this year in the log ({held})."]
-    out.extend(f"    {month}  {count}" for month, count in sorted(months.items()))
+    calls = sum(months.values())
+    out = [f"{calls} calls to Onshape this year in the log ({held})."]
+    if downloads:
+        out.append(f"{sum(downloads.values())} downloads after an export's redirect, counted "
+                   f"apart: if Onshape counts them, the year's calls are "
+                   f"{calls + sum(downloads.values())}.")
+    for month in sorted(set(months) | set(downloads)):
+        apart = f"  and {downloads[month]} downloads" if downloads[month] else ""
+        out.append(f"    {month}  {months[month]}{apart}")
+    return out
+
+
+#: The fields a line of a page's story leaves out: said by the story's own heading, or too
+#: long for one line (read them with `--event` and `--json`).
+STORY_LEFT_OUT = ("time", "component", "event", "page_id", "body", "parameters")
+#: The most characters of one value, and of one line, of a page's story.
+STORY_VALUE_CHARS = 120
+STORY_LINE_CHARS = 400
+
+
+def _brief(value):
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False,
+                                                           sort_keys=True)
+    return text if len(text) <= STORY_VALUE_CHARS else text[:STORY_VALUE_CHARS - 3] + "..."
+
+
+def story_line(moment, line):
+    """One line of a page's story: the time, who wrote it, the event, and its fields cut."""
+    fields = "  ".join(f"{key}={_brief(value)}" for key, value in line.items()
+                       if key not in STORY_LEFT_OUT)
+    if line.get("event") == "panel_page" and isinstance(line.get("parameters"), list):
+        fields = f"parameters={len(line['parameters'])}  " + fields
+    text = (f"  {pacific(moment)}  {line.get('component', '?')} {line.get('event', '?')}  "
+            f"{fields}")
+    return text if len(text) <= STORY_LINE_CHARS else text[:STORY_LINE_CHARS - 3] + "..."
+
+
+def report_panel(lines):
+    """The story of each page in Onshape's panel (phase 4): for each `page_id`, its lines of
+    the front server's and of the page's own in the order of time, the page's own in the
+    order of `seq`, one line each, with the calls to Onshape counted (status 200 to 399, the
+    downloads after a redirect apart). A page with a `panel_page` line and no `panel_opened`
+    is marked as a page whose code did not run; `after` names the Connect page's load that
+    came before."""
+    pages = defaultdict(list)
+    for moment, line in lines:
+        if isinstance(line.get("page_id"), str):
+            pages[line["page_id"]].append((moment, line))
+    if not pages:
+        return ["No page in Onshape's panel in this time."]
+    out = []
+    for page_id, held in sorted(pages.items(), key=lambda item: item[1][0][0]):
+        held.sort(key=lambda item: item[0])
+        own = [i for i, (_m, line) in enumerate(held) if line.get("component") == "onshape"]
+        in_order = sorted((held[i] for i in own),
+                          key=lambda item: item[1].get("seq") if isinstance(
+                              item[1].get("seq"), int) else 0)
+        for slot, item in zip(own, in_order):
+            held[slot] = item
+        events = {line.get("event") for _m, line in held}
+        made = [line for _m, line in held if line.get("event") == "onshape_call"
+                and isinstance(line.get("status"), int) and 200 <= line["status"] < 400]
+        downloads = sum(1 for line in made if line.get("step") == "download")
+        heading = (f"page {page_id}: {len(held)} lines, {len(made) - downloads} calls to "
+                   f"Onshape and {downloads} downloads after a redirect")
+        loads = [line for _m, line in held if line.get("event") == "panel_page"]
+        if loads and isinstance(loads[0].get("after"), str):
+            heading += f"; loaded after the Connect page {loads[0]['after']}"
+        if "panel_page" in events and "panel_opened" not in events:
+            heading += "; the page's code did not run (no panel_opened line)"
+        out.append(heading)
+        out.extend(story_line(moment, line) for moment, line in held)
     return out
 
 
@@ -375,7 +453,8 @@ def main(argv, *, environ, stdout, stderr, clock):
                 print(f"({walked} lines of the test identity, the walk after each deploy, "
                       "left out)", file=stdout)
         made = {"errors": report_errors, "active": report_active, "groups": report_groups,
-                "hours": report_hours, "near-limit": report_near_limit}
+                "hours": report_hours, "near-limit": report_near_limit,
+                "panel": report_panel}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
             else made[args.report](lines)
         for text in result:

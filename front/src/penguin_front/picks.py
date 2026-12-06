@@ -1,0 +1,551 @@
+"""`POST /api/onshape/parts`: one pick turned into one part, from phase 4 (README-details.md,
+"A pick into a part"; contracts/onshape-front-server.md, `POST /api/onshape/parts` and "The
+refusals").
+
+The page sends the pick (one entry of Onshape's `REQUESTED_SELECTION` answer, whole) with
+the panel context. The front server resolves it to one part of one Part Studio and exports
+that part's binary STL in the document's units, with the user's own tokens, renewed as
+token_renewal.py says; it answers the bytes, with the part's name, units and SHA-256 in
+headers. Its calls, each through the client's `ask` and so each counted in its
+`onshape_call` line, with every answer but an STL's bytes kept in `onshape_answer`:
+
+| Step | Call | Kept in memory |
+|---|---|---|
+| `kind` | the document's list of elements, for this one element | as long as the front server runs |
+| `parts` | a Part Studio's list of parts | `KEPT_S` |
+| `definition` | an Assembly's definition | `KEPT_S` |
+| `units` | the document's units | `KEPT_S` |
+| `export`, `download` | the part's STL, and each redirect followed | never |
+
+What is kept is kept for the user who asked (*proposed*: a second user of the same document
+asks again, so that no answer reaches a user Onshape did not give it to), at most
+`KEPT_ENTRIES` of each kind. A part not in a kept list makes the front server ask for that
+list again, once. All the calls of one pick together have `PICK_BOUND_S`; past it the
+answer is `onshape.took_too_long`. A user may send `PICKS_PER_MINUTE`.
+
+Every pick that passed the checks of its form ends with one `pick` line, whatever its end.
+"""
+
+import hashlib
+import json
+from urllib.parse import quote, urljoin, urlsplit
+
+from flask import Response, request
+
+from . import pick_reading
+from .context import context
+from .errors import FrontError
+from .identity import acts_for_group, current_group, signed_in
+from .onshape import OnshapeUnreachable
+from .panel_rules import is_onshape_host, is_onshape_id, is_onshape_origin, origin_of, \
+    request_page_id
+from .pick_reading import ASSEMBLY, PART_STUDIO, SOLID, Unusable
+from .ratelimit import RateLimit
+from .token_renewal import RenewalUnreachable, UserCalls
+
+PATH = "/api/onshape/parts"
+#: The most bytes of a request's body.
+MAX_PICK_REQUEST_BYTES = 65_536
+#: All the calls of one pick together (`PICK_BOUND_S` of the contract).
+PICK_BOUND_S = 60
+#: The most of the 60 seconds one call that answers JSON may take (*proposed*), and one hop
+#: of the export (*proposed*): a call of its own longer than its share is Onshape not
+#: answering (`onshape.unreachable`); one cut by what is left of the 60 seconds is
+#: `onshape.took_too_long`.
+CALL_TIMEOUT_S = 10
+EXPORT_TIMEOUT_S = 45
+#: Picks a user may send in any minute.
+PICKS_PER_MINUTE = 30
+#: The largest STL read: 7.5 MB, the wizard's largest part.
+MAX_STL_BYTES = 7_864_320
+#: The most redirects of an export followed.
+MAX_REDIRECTS = 3
+#: How long a list of parts, a definition and the units are kept.
+KEPT_S = 600
+#: The most entries of each kind kept, the oldest dropped first.
+KEPT_ENTRIES = 256
+#: The `Accept` value of the export and of every hop (BELIEVED: PenguinCAM's prototype).
+EXPORT_ACCEPT = "application/vnd.onshape.v1+octet-stream"
+#: The tolerances as Onshape takes them (BELIEVED: the prototype; the OpenAPI description
+#: names the parameters): chord in metres (0.05 mm), angle in radians (7.5 degrees).
+CHORD_TOLERANCE = "0.00005"
+ANGLE_TOLERANCE = "0.1309"
+#: The export's units as Onshape names them (BELIEVED: the prototype).
+EXPORT_UNITS = {"in": "inch", "mm": "millimeter"}
+#: The longest name a part is given, and the most of a pick a line holds.
+MAX_NAME = 200
+PICK_LINE_CHARS = 16_384
+MAX_MESSAGE_ID = 64
+#: The fields of the panel context the request may carry, each with its check.
+CONTEXT_IDS = ("document_id", "workspace_id", "version_id", "workspace_or_version_id",
+               "element_id", "company_id", "user_id")
+
+NAME_HEADER = "X-PenguinSlicer-Part-Name"
+UNITS_HEADER = "X-PenguinSlicer-Part-Units"
+SHA_HEADER = "X-PenguinSlicer-Part-Sha256"
+
+
+class Memory:
+    """What the front server keeps of Onshape's answers about elements, in its memory only:
+    `kind` for as long as it runs, the rest for `KEPT_S`; at most `KEPT_ENTRIES` of each."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._tables = {}
+
+    def get(self, table, key):
+        found = self._tables.get(table, {}).get(key)
+        if found is None:
+            return None
+        value, at = found
+        if table != "kind" and self._clock.now() - at >= KEPT_S:
+            del self._tables[table][key]
+            return None
+        return value
+
+    def put(self, table, key, value):
+        entries = self._tables.setdefault(table, {})
+        entries.pop(key, None)
+        entries[key] = (value, self._clock.now())
+        while len(entries) > KEPT_ENTRIES:
+            del entries[next(iter(entries))]
+
+
+def register(app):
+    ctx = app.extensions["penguin_front"]
+    ctx["picks"] = RateLimit(ctx["clock"], PICKS_PER_MINUTE)
+    ctx["onshape_memory"] = Memory(ctx["clock"])
+    app.add_url_rule(PATH, "onshape_parts", pick_route, methods=["POST"])
+
+
+def _bad(why):
+    raise FrontError("front.bad_request", f"POST {PATH}: {why}")
+
+
+def checked_form(body, extra_origin):
+    """The request's fields as checked (contracts/onshape-front-server.md, "The panel
+    context" and the request's table), or `front.bad_request`."""
+    if not isinstance(body, dict):
+        _bad("the body is not a JSON object")
+    for field in ("context", "pick", "pick_number"):
+        if field not in body:
+            _bad(f"the body has no {field}")
+    given, pick, number = body["context"], body["pick"], body["pick_number"]
+    if not isinstance(given, dict):
+        _bad("context is not an object")
+    if not isinstance(pick, dict):
+        _bad("pick is not an object")
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        _bad("pick_number is not a whole number from 1")
+    message_id = body.get("message_id")
+    if message_id is not None and not isinstance(message_id, str):
+        _bad("message_id is not text")
+    context_ = {}
+    for field in CONTEXT_IDS:
+        if field in given:
+            if not is_onshape_id(given[field]):
+                _bad(f"context.{field} is not 24 hexadecimal characters")
+            context_[field] = given[field]
+    if "workspace_or_version" in given:
+        if given["workspace_or_version"] not in ("w", "v"):
+            _bad("context.workspace_or_version is neither w nor v")
+        context_["workspace_or_version"] = given["workspace_or_version"]
+    if "configuration" in given:
+        if not isinstance(given["configuration"], str) or not given["configuration"]:
+            _bad("context.configuration is not text of 1 to 2,000 characters")
+        context_["configuration"] = given["configuration"][:pick_reading.MAX_CONFIGURATION]
+    if "configuration_unfilled" in given:
+        if given["configuration_unfilled"] is not True:
+            _bad("context.configuration_unfilled is not true")
+        context_["configuration_unfilled"] = True
+    if "server" in given:
+        if not is_onshape_origin(given["server"], extra_origin):
+            _bad("context.server does not pass the rule for an Onshape host")
+        context_["server"] = given["server"]
+    where = place_of(context_)
+    if "document_id" not in context_ or "element_id" not in context_ or where is None:
+        _bad("the panel context is not usable: it needs a document, an element and a "
+             "workspace or version")
+    return {"context": context_, "pick": pick, "pick_number": number,
+            "message_id": None if message_id is None else message_id[:MAX_MESSAGE_ID]}
+
+
+def may_follow(url, api_url):
+    """Whether a redirect of the export is followed to `url`: only to `https`, or to
+    Onshape's interface's own origin as the front server's setting names it (the fake
+    Onshape's, on one machine, which is plain HTTP)."""
+    return urlsplit(url).scheme == "https" or origin_of(url) == origin_of(api_url)
+
+
+def token_may_go(url, api_url):
+    """Whether the user's token goes with a hop to `url`: only to an `https` host under
+    `onshape.com`, or to Onshape's interface's own origin as the setting names it. Any other
+    host is asked without it (BELIEVED: the follow-up of an export's redirect wants the
+    token, Onshape's documentation; a host elsewhere, such as a store of files, would not)."""
+    parts = urlsplit(url)
+    return (parts.scheme == "https" and is_onshape_host(parts.hostname)) \
+        or origin_of(url) == origin_of(api_url)
+
+
+def place_of(context_):
+    """(`w` or `v`, its id): `workspace_or_version` with `workspace_or_version_id` when
+    both are present; else `workspace_id`, as a workspace; else `version_id`, as a version;
+    else None."""
+    if "workspace_or_version" in context_ and "workspace_or_version_id" in context_:
+        return context_["workspace_or_version"], context_["workspace_or_version_id"]
+    if "workspace_id" in context_:
+        return "w", context_["workspace_id"]
+    if "version_id" in context_:
+        return "v", context_["version_id"]
+    return None
+
+
+@acts_for_group
+def pick_route():
+    ctx = context()
+    identity = signed_in()
+    group = current_group(identity)
+    raw = request.get_data(cache=True)
+    if len(raw) > MAX_PICK_REQUEST_BYTES:
+        _bad(f"a body of {len(raw):,} bytes, over the {MAX_PICK_REQUEST_BYTES:,} allowed")
+    from .answers import json_body
+    form = checked_form(json_body(raw), ctx["settings"].onshape_extra_origin)
+    pick = Pick(ctx, identity, group, form, request_page_id(request.headers))
+    try:
+        response = pick.make()
+    except FrontError as exc:
+        pick.end(exc.code)
+        raise
+    except Exception:
+        pick.end("front.unexpected")
+        raise
+    pick.end("part")
+    return response
+
+
+class Pick:
+    """One pick being made into a part, and what its line will hold."""
+
+    def __init__(self, ctx, identity, group, form, page_id):
+        self.ctx = ctx
+        self.identity = identity
+        self.group = group
+        self.form = form
+        self.page_id = page_id
+        self.started = ctx["clock"].now()
+        self.deadline = self.started + PICK_BOUND_S
+        self.calls = UserCalls(ctx, identity, page_id=page_id, pick_number=form["pick_number"])
+        self.name = None
+        self.kept = []
+        self.line = {"element_kind": None, "read": {"part_id_from": None, "path_from": None},
+                     "part": None, "units": None, "units_why": None}
+        context_ = form["context"]
+        self.document_id = context_["document_id"]
+        self.wvm, self.wvm_id = place_of(context_)
+        self.element_id = context_["element_id"]
+        self.configuration = context_.get("configuration")
+
+    # The line.
+
+    def end(self, outcome):
+        pick_text = json.dumps(self.form["pick"], separators=(",", ":"))
+        line = {**({"page_id": self.page_id} if self.page_id else {}),
+                "user_key": self.identity.user_id, "group": self.group,
+                "pick_number": self.form["pick_number"], "message_id": self.form["message_id"],
+                "context": self.form["context"], "pick": pick_text[:PICK_LINE_CHARS],
+                "pick_cut": len(pick_text) > PICK_LINE_CHARS, "outcome": outcome,
+                **self.line,
+                "configuration_unfilled": self.form["context"].get("configuration_unfilled",
+                                                                   False),
+                "calls": self.calls.calls, "kept": self.kept,
+                "ms": round((self.ctx["clock"].now() - self.started) * 1000)}
+        self.ctx["log"].write("pick", **line)
+
+    def refuse(self, code, why, headers=None):
+        raise FrontError(code, f"pick {self.form['pick_number']}: {why}", name=self.name,
+                         headers=headers)
+
+    # Making the part.
+
+    def make(self):
+        user = self.identity.user_id
+        wait = self.ctx["picks"].take(user)
+        if wait is not None:
+            raise FrontError("front.too_many_requests",
+                             f"more than {PICKS_PER_MINUTE} picks in a minute from this user",
+                             headers={"Retry-After": str(wait)})
+        if self.identity.tokens is None or self.ctx["onshape"] is None:
+            why = ("the development identity holds no tokens" if self.identity.tokens is None
+                   else "signing in with Onshape is not set up on this front server")
+            self.refuse("onshape.export_failed", f"no call was made: {why}")
+        part_id, part_from, path, path_from = pick_reading.read_pick(self.form["pick"])
+        self.line["read"] = {"part_id_from": part_from, "path_from": path_from}
+        if part_id is None:
+            keys = ", ".join(sorted(str(k) for k in self.form["pick"])) or "none"
+            self.refuse("onshape.pick_unreadable",
+                        f"no row of the reader's table finds a part id in the pick; its keys "
+                        f"are {keys}. A fault to fix: correct the table from the pick's line.")
+        kind = self.element_kind()
+        if kind == PART_STUDIO:
+            source = self.in_part_studio(part_id)
+        elif kind == ASSEMBLY:
+            if path is None:
+                keys = ", ".join(sorted(str(k) for k in self.form["pick"]))
+                self.refuse("onshape.pick_unreadable",
+                            f"no row of the reader's table finds an occurrence path in a pick "
+                            f"in an Assembly; its keys are {keys}. A fault to fix: correct the "
+                            "table from the pick's line.")
+            source = self.in_assembly(path)
+        else:
+            self.refuse("onshape.pick_unreadable",
+                        f"element {self.element_id} is a {kind!r}, neither a Part Studio nor "
+                        "an Assembly")
+        units = self.units()
+        data = self.export(source, units)
+        return self.answer(data, units)
+
+    def _key(self, *rest):
+        return (self.identity.user_id, self.document_id, self.wvm, self.wvm_id) + rest
+
+    def json_call(self, step, path, query=None):
+        """One call that answers JSON, through the user's calls: its JSON, or the refusal its
+        answer makes."""
+        answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
+        self.refuse_status(step, answer)
+        body = answer.json()
+        if body is None:
+            self.refuse("onshape.pick_unreadable",
+                        f"the {step} call answered {answer.status} with no JSON")
+        return body
+
+    def ask(self, step, target, *, timeout_s, **kwargs):
+        """A call within the pick's 60 seconds."""
+        left = self.deadline - self.ctx["clock"].now()
+        if left <= 0:
+            self.too_long(f"before the {step} call")
+        try:
+            answer = self.calls.ask(target, step=step, timeout_s=min(left, timeout_s),
+                                    keep_answer=True, **kwargs)
+        except OnshapeUnreachable as exc:
+            if exc.timed_out and left <= timeout_s:
+                self.too_long(f"in the {step} call, which timed out")
+            self.refuse("onshape.unreachable", f"the {step} call: {exc}")
+        except RenewalUnreachable as exc:
+            self.refuse("onshape.unreachable", f"the renewal of the tokens: {exc}")
+        if self.ctx["clock"].now() >= self.deadline:
+            self.too_long(f"in the {step} call")
+        return answer
+
+    def too_long(self, where):
+        self.refuse("onshape.took_too_long",
+                    f"its calls passed {PICK_BOUND_S} s together, {where}")
+
+    def refuse_status(self, step, answer, hop=None, label=None):
+        """The refusal of an answer that is not a success (contracts/onshape-front-server.md,
+        "The refusals"); `label` names the call in the detail, else "the <step> call"."""
+        status = answer.status
+        if 200 <= status < 300:
+            return
+        at = f" at hop {hop}" if hop is not None else ""
+        why = f"the {label or step + ' call'} answered {status}{at}"
+        if status == 402:
+            self.refuse("onshape.allowance_spent", why)
+        if status == 429:
+            given = answer.headers.get("Retry-After", "")
+            wait = given if given.isdigit() and 1 <= int(given) <= 300 else "5"
+            self.refuse("onshape.asked_too_often", f"{why} with Retry-After {given or 'none'}",
+                        headers={"Retry-After": wait})
+        if status >= 500:
+            self.refuse("onshape.unreachable", why)
+        if status == 403 or (status == 404 and step in ("kind", "parts", "definition")):
+            self.refuse("onshape.document_not_readable", why)
+        self.refuse("onshape.export_failed", why)
+
+    def element_kind(self):
+        key = self._key(self.element_id)
+        kind = self.ctx["onshape_memory"].get("kind", key)
+        if kind is not None:
+            self.kept.append("kind")
+        else:
+            body = self.json_call(
+                "kind", f"/documents/d/{self.document_id}/{self.wvm}/{self.wvm_id}/elements",
+                {"elementId": self.element_id})
+            try:
+                kind = pick_reading.element_kind(body, self.element_id)
+            except Unusable as exc:
+                self.refuse("onshape.pick_unreadable", str(exc))
+            if kind is None:
+                self.refuse("onshape.pick_unreadable",
+                            f"the list of elements does not name element {self.element_id}")
+            self.ctx["onshape_memory"].put("kind", key, kind)
+        self.line["element_kind"] = kind[:40]
+        return kind
+
+    def _kept_or_asked(self, table, key, step, path, query):
+        """(the answer, whether it came from memory)."""
+        found = self.ctx["onshape_memory"].get(table, key)
+        if found is not None:
+            return found, True
+        body = self.json_call(step, path, query)
+        self.ctx["onshape_memory"].put(table, key, body)
+        return body, False
+
+    def _configured(self, query, configuration):
+        return {**query, **({"configuration": configuration} if configuration else {})}
+
+    def in_part_studio(self, part_id):
+        key = self._key(self.element_id, self.configuration)
+        path = f"/parts/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
+        query = self._configured({}, self.configuration)
+        for attempt in (0, 1):
+            body, kept = self._kept_or_asked("parts", key, "parts", path, query)
+            try:
+                part = pick_reading.part_in_studio(body, part_id)
+            except Unusable as exc:
+                self.refuse("onshape.pick_unreadable", str(exc))
+            if part is not None or not kept:
+                break
+            # A part not in a kept list: the list is asked for again, once.
+            self.ctx["onshape_memory"].put("parts", key, None)
+        if kept:
+            self.kept.append("parts")
+        if part is None:
+            self.refuse("onshape.pick_unreadable",
+                        f"part {part_id} is not in the Part Studio's list of parts. A fault "
+                        "to fix if Onshape lists it: compare the pick's line with the list.")
+        self.name = part["name"][:MAX_NAME]
+        if part["body_type"] != SOLID:
+            self.refuse("onshape.not_a_solid",
+                        f"part {part_id} has bodyType {str(part['body_type'])[:40]}")
+        return {"part_id": part_id, "document_id": self.document_id, "wvm": self.wvm,
+                "wvm_id": self.wvm_id, "element_id": self.element_id,
+                "link_document_id": None, "configuration": self.configuration,
+                "configuration_kind": "panel" if self.configuration else "none"}
+
+    def in_assembly(self, path):
+        key = self._key(self.element_id, self.configuration)
+        api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
+        query = self._configured({}, self.configuration)
+        for attempt in (0, 1):
+            definition, kept = self._kept_or_asked("definition", key, "definition", api, query)
+            try:
+                instance = pick_reading.walk(definition, path)
+            except Unusable as exc:
+                self.refuse("onshape.pick_unreadable", str(exc))
+            if instance is not None or not kept:
+                break
+            self.ctx["onshape_memory"].put("definition", key, None)
+        if kept:
+            self.kept.append("definition")
+        shown_path = "/".join(path)
+        if instance is None or not isinstance(instance.get("partId"), str):
+            self.refuse("onshape.pick_unreadable",
+                        f"the occurrence path {shown_path} names no instance of a part in the "
+                        "assembly's definition")
+        part_id = instance["partId"]
+        self.name = pick_reading.instance_name(instance, part_id)[:MAX_NAME]
+        if instance.get("isStandardContent") is True:
+            self.refuse("onshape.standard_content",
+                        f"instance {path[-1]} has isStandardContent true")
+        body_type = pick_reading.body_type_in_definition(definition, instance)
+        if body_type is not None and body_type != SOLID:
+            self.refuse("onshape.not_a_solid",
+                        f"instance {path[-1]}'s part has bodyType {str(body_type)[:40]}")
+        try:
+            source = pick_reading.instance_source(instance, self.document_id, self.wvm,
+                                                  self.wvm_id)
+        except Unusable as exc:
+            self.refuse("onshape.pick_unreadable", str(exc))
+        return {**source, "configuration_kind": "instance" if source["configuration"]
+                else "none"}
+
+    def units(self):
+        """The document's units; any failure but `402` gives millimetres, with the reason."""
+        key = self._key()
+        found = self.ctx["onshape_memory"].get("units", key)
+        if found is not None:
+            self.kept.append("units")
+            units, why = found
+        else:
+            try:
+                answer = self.ask("units", f"/documents/d/{self.document_id}/{self.wvm}/"
+                                           f"{self.wvm_id}/unitinfo", timeout_s=CALL_TIMEOUT_S)
+            except FrontError as exc:
+                if exc.code != "onshape.unreachable":
+                    raise
+                answer = None
+            if answer is not None and answer.status == 402:
+                self.refuse_status("units", answer)
+            if answer is None or not 200 <= answer.status < 300:
+                units, why = "mm", "failed"
+            else:
+                units, why = pick_reading.units_of(answer.json())
+                self.ctx["onshape_memory"].put("units", key, (units, why))
+        self.line["units"], self.line["units_why"] = units, why
+        return units
+
+    def export(self, source, units):
+        part = {"name": self.name, "part_id": source["part_id"],
+                "document_id": source["document_id"], "wvm": source["wvm"],
+                "wvm_id": source["wvm_id"], "element_id": source["element_id"],
+                "link_document_id": source["link_document_id"],
+                "configuration": source["configuration_kind"]}
+        self.line["part"] = part
+        path = (f"/parts/d/{source['document_id']}/{source['wvm']}/{source['wvm_id']}/e/"
+                f"{source['element_id']}/partid/{quote(source['part_id'], safe='')}/stl")
+        query = {"mode": "binary", "units": EXPORT_UNITS[units],
+                 "chordTolerance": CHORD_TOLERANCE, "angleTolerance": ANGLE_TOLERANCE}
+        query = self._configured(query, source["configuration"])
+        if source["link_document_id"]:
+            query["linkDocumentId"] = source["link_document_id"]
+        url = self.ctx["onshape"].api_url + path
+        answer = self.ask("export", path, query=query, hop=0, accept=EXPORT_ACCEPT,
+                          timeout_s=EXPORT_TIMEOUT_S, max_bytes=MAX_STL_BYTES)
+        hop = 0
+        while 300 <= answer.status < 400:
+            location = answer.location()
+            if not location:
+                self.refuse("onshape.export_failed",
+                            f"the export of part {source['part_id']} answered "
+                            f"{answer.status} at hop {hop} with no address")
+            if hop >= MAX_REDIRECTS:
+                self.refuse("onshape.export_failed",
+                            f"the export of part {source['part_id']} was redirected more "
+                            f"than {MAX_REDIRECTS} times")
+            hop += 1
+            url = urljoin(url, location)
+            api_url = self.ctx["onshape"].api_url
+            if not may_follow(url, api_url):
+                self.refuse("onshape.export_failed",
+                            f"the export of part {source['part_id']} was redirected at hop "
+                            f"{hop} to an address that is not https")
+            answer = self.ask("download", url, hop=hop, accept=EXPORT_ACCEPT,
+                              authorised=token_may_go(url, api_url),
+                              timeout_s=EXPORT_TIMEOUT_S, max_bytes=MAX_STL_BYTES)
+        step = "export" if hop == 0 else "download"
+        if answer.status == 401:
+            self.refuse("onshape.export_failed",
+                        f"the {step} of part {source['part_id']} answered 401 at hop {hop}")
+        self.refuse_status(step, answer, hop, label=f"{step} of part {source['part_id']}")
+        if answer.too_large:
+            self.refuse("onshape.part_too_detailed",
+                        f"the export of part {source['part_id']} passed {MAX_STL_BYTES:,} "
+                        f"bytes at hop {hop}; reading stopped")
+        triangles = pick_reading.stl_triangles(answer.body)
+        if triangles is None:
+            self.refuse("onshape.export_failed",
+                        f"the export of part {source['part_id']} gave {len(answer.body):,} "
+                        "bytes that are not a binary STL")
+        self.line["triangles"] = triangles
+        return answer.body
+
+    def answer(self, data, units):
+        digest = hashlib.sha256(data).hexdigest()
+        self.line.update(bytes=len(data), sha256=digest,
+                         sha256_after_header=hashlib.sha256(
+                             data[pick_reading.STL_HEADER:]).hexdigest())
+        response = Response(data, 200, content_type="application/octet-stream")
+        response.headers[NAME_HEADER] = quote(self.name, safe="")
+        response.headers[UNITS_HEADER] = units
+        response.headers[SHA_HEADER] = digest
+        return response

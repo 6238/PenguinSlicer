@@ -32,7 +32,13 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/signin/callback"), ("POST", "/api/signout"), ("GET", "/signed-out"),
          ("GET", "/health"), ("GET", "/health/joints"),
          # A guide page, for anyone with its address.
-         ("GET", "/guides/<guide>")}
+         ("GET", "/guides/<guide>"),
+         # Phase 4: a pick into a part, the page's lines and the small scripts.
+         ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
+         ("GET", "/open/<file>")}
+#: The phase 4 rows of the contract's table, every one built.
+BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
+                 ("GET", "/open/<file>")}
 #: The phase 3 rows of the contract's table that are built.
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
                  ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints"),
@@ -133,8 +139,9 @@ def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     # 30 since the print stop was built (PR-11).
     # 31 since the health route was built (phase 3); 32 with the report of the joints;
-    # 33 with the guide pages.
-    assert len(table) == 33 and table[("GET", "/api/me")] == "2"
+    # 33 with the guide pages; 36 with phase 4's three.
+    assert len(table) == 36 and table[("GET", "/api/me")] == "2"
+    assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
     assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
@@ -165,7 +172,7 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     rows = contract_requests()
     phase_2 = {request for request, phase in rows.items() if phase.startswith("2")}
     assert BUILT_PHASE_3 <= {request for request, phase in rows.items() if "3" in phase}
-    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3
+    assert offered(application) == BUILT == phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4
 
 
 @pytest.mark.parametrize("method, path", [

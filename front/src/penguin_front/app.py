@@ -26,10 +26,11 @@ from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
 from . import (asking, configuration, connector_files, connector_routes, from_wizard,
-               guides, hosting, identity, joints, pages, parts, printer, reports, settings_table,
-               signing_in,
-               slices, streams)
+               guides, hosting, identity, joints, pages, panel, panel_lines, parts, picks,
+               printer, reports, settings_table, signing_in, slices, streams)
 from .onshape import Onshape
+from .panel_rules import request_page_id
+from .token_renewal import Renewals
 from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
@@ -97,6 +98,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         # The client for Onshape, from phase 3; None with the development identity on, which
         # signs in without Onshape.
         "onshape": onshape_client(settings, clock=clock, log=log),
+        # What this front server remembers of its renewals of users' tokens, from phase 4.
+        "renewals": Renewals(clock),
     }
     ctx = app.extensions[EXTENSION]
     # The printer connector's file and code, packed once, here, before the relay is made: a
@@ -151,7 +154,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         newest.on_stand_down(ctx["relay"].stand_down)
         newest.on_take_up(ctx["relay"].take_up)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
-                 asking, streams, reports, printer, hosting, joints, guides):
+                 asking, streams, reports, printer, hosting, joints, guides, panel, picks,
+                 panel_lines):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)
@@ -238,6 +242,9 @@ def _answer_report(log, status, report, body=None, **extra):
     writing its `error` line, with the user key and the current group when known."""
     line = {"code": report["code"], "status": status, "method": request.method,
             "path": _path()}
+    page_id = request_page_id(request.headers)
+    if page_id is not None:
+        line["page_id"] = page_id
     who = g.get("penguin_identity")
     if who is not None:
         line["user_key"] = who.user_id
