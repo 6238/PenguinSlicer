@@ -1352,7 +1352,9 @@ deployed continuously, so this happens while people are slicing. It does four th
    and exits. At Railway the stop has a time bound of its own, 20 seconds, under the
    draining time: a slice not finished and collected by then is stopped as at a second
    request to stop (below), and the slice service does not wait for its log to be fetched,
-   since the front server's fetches already reach the new one. So the old slice service
+   since the front server's fetches already reach the new one. What follows the 20
+   seconds, waiting for the slicer to go and for the answers being written, shares 8
+   seconds more, so the whole stop takes at most 28 seconds. So the old slice service
    always ends by itself, saying what it lost, before Railway would kill it.
 2. **It ends the slice jobs still waiting,** each ended early with the reason that the
    slice service was asked to stop, so that its page submits the plate again by itself.

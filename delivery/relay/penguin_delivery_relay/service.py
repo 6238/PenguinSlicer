@@ -463,7 +463,10 @@ class Relay:
         #: printer to stop it, until the printer shows a print again: they read free.
         self._stopped_here = set()
         self._started_at = None
-        #: Set by `stand_down`: a newer front server's relay writes the store now.
+        #: When the last taking up again began its overlap (`take_up`); None: the start's.
+        self._overlap_from = None
+        #: Set by `stand_down`, cleared by `take_up`: a newer front server's relay writes
+        #: the store now.
         self._stood_down = False
         #: Whether the round after the overlap (`settings.overlap_s` after the start) has read
         #: every group held once more.
@@ -514,7 +517,7 @@ class Relay:
             if self._thread is not None:
                 return
             self._started_at = self.clock.now()
-            self._thread = threading.Thread(target=self._run, name='relay-tick', daemon=True)
+            self._thread =threading.Thread(target=self._run, name='relay-tick', daemon=True)
         self.log('relay_started', started_at=rec.stamp(self._started_at))
         self._thread.start()
 
@@ -560,20 +563,37 @@ class Relay:
         on the relay's rounds write nothing to the store (no deadline's moment, no record
         removed, no pairing undone, no silence written), the newer relay's rounds doing that
         work, and it reads the store before it answers that it does not know a delivery job,
-        a connector or a pairing. It goes on answering every request it still receives."""
+        a connector or a pairing. It goes on answering every request it still receives, until
+        `take_up`. Nothing when stood down already."""
         with self._lock:
             if self._stood_down:
                 return
             self._stood_down = True
         self.log('relay_stood_down', why='a newer front server\'s relay holds the store')
 
+    def take_up(self):
+        """The front server stood down has taken the background work up again (the newer one
+        stopped writing its record: it died, or never got its traffic): the relay's rounds
+        write again, as after a start, with an overlap of `settings.overlap_s` from now in
+        which it reads the store again at each need, and the first round after it reads
+        every group held again, for what the other relay wrote meanwhile. Nothing when not
+        stood down."""
+        with self._lock:
+            if not self._stood_down:
+                return
+            self._stood_down = False
+            self._overlap_from = self.clock.now()
+            self._reread_after_overlap = False
+        self.log('relay_took_up', why='the newer front server stopped writing its record')
+
     def _others_may_write(self):
         """Whether another front server's relay may be writing the store now: for
-        `settings.overlap_s` after the start, and for good once stood down."""
+        `settings.overlap_s` after the start or after taking up again, and all the while it
+        is stood down."""
         if self._stood_down:
             return True
-        started = self._started_at
-        return started is not None and self.clock.now() - started < self.settings.overlap_s
+        since = self._overlap_from if self._overlap_from is not None else self._started_at
+        return since is not None and self.clock.now() - since < self.settings.overlap_s
 
     def tick(self):
         """One round of the relay's own work, at once: every deadline applied, every moment

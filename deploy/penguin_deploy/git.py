@@ -48,7 +48,11 @@ class Git:
         if not _FULL.fullmatch(old or "") or \
                 self._git("cat-file", "-e", f"{old}^{{commit}}", check=False).returncode != 0:
             return None
-        return self._git("diff", "--name-only", old, new).stdout.decode().split()
+        # NUL-separated, so no path is quoted or cut at a space; renames off, so a file moved
+        # out of an image's folder is listed under both its paths (the deploys review's
+        # finding 3).
+        out = self._git("diff", "--name-only", "--no-renames", "-z", old, new).stdout
+        return [path for path in out.decode("utf-8", "surrogateescape").split("\0") if path]
 
     def export(self, full):
         """The commit's files in a new folder: exactly what the commit holds, nothing of the

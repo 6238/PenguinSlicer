@@ -82,6 +82,15 @@ def test_a_variable_is_set_without_a_deploy():
         "name": "PORT", "value": "8640", "skipDeploys": True}
 
 
+def test_several_variables_are_set_in_one_change_without_a_deploy():
+    client, opener = railway({"data": {"variableCollectionUpsert": True}})
+    client.set_variables("penguinslicer-slice", "production", {"A": "1", "B": "2"})
+    assert "variableCollectionUpsert" in opener.body()["query"]
+    assert opener.body()["variables"]["input"] == {
+        "projectId": config.PROJECT_ID, "environmentId": "e-p", "serviceId": "s-slice",
+        "variables": {"A": "1", "B": "2"}, "skipDeploys": True}
+
+
 def test_a_service_is_created_in_one_environment():
     client, opener = railway({"data": {"serviceCreate": {"id": "s-front", "name": "x"}}})
     assert client.create_service("penguinslicer-front", "production") == "s-front"
@@ -195,6 +204,26 @@ def test_the_upload_runs_railways_tool_on_the_commits_folder():
                           "penguinslicer-slice", "--message", "release abc"]
 
 
+def test_without_railways_tool_the_upload_says_so_plainly():
+    def run(argv, **kwargs):
+        raise FileNotFoundError(argv[0])
+
+    client = Railway("t", opener=Opener(PROJECT), run=run)
+    client.resolve(config.PROJECT_ID)
+    with pytest.raises(RailwayError, match="command-line tool .* is not installed"):
+        client.up("penguinslicer-slice", "production", "/tmp/r", "m")
+
+
+def test_a_services_tcp_proxies_are_asked_of_this_environment():
+    client, opener = railway({"data": {"tcpProxies": [{"domain": "x", "proxyPort": 1}]}},
+                             {"data": {}})
+    assert client.tcp_proxies("penguinslicer-slice", "production") == [
+        {"domain": "x", "proxyPort": 1}]
+    assert opener.body()["variables"] == {"env": "e-p", "svc": "s-slice"}
+    assert "tcpProxies(environmentId" in opener.body()["query"]
+    assert client.tcp_proxies("penguinslicer-slice", "production") is None
+
+
 @pytest.mark.parametrize("output, error", [("Build failed", RailwayError),
                                            ("You are being ratelimited", RateLimited)])
 def test_an_upload_that_fails_says_why(output, error):
@@ -249,14 +278,63 @@ def test_a_bucket_and_its_rule():
 
 
 def test_dns_records_of_the_zone():
+    name = "_railway-verify.penguinslicer.popcornpenguins.com"
     client, opener = cloudflare(ok([{"id": "z1"}]), ok([{"id": "r1", "type": "TXT"}]),
                                 ok({}), ok({}))
-    assert client.records("popcornpenguins.com", "a.popcornpenguins.com") == [
-        {"id": "r1", "type": "TXT"}]
-    client.create_record("popcornpenguins.com", {"type": "TXT"})
-    client.update_record("popcornpenguins.com", "r1", {"type": "TXT"})
+    assert client.records("popcornpenguins.com", name) == [{"id": "r1", "type": "TXT"}]
+    client.create_record("popcornpenguins.com", {"type": "TXT", "name": name})
+    client.update_record("popcornpenguins.com", "r1", {"type": "TXT", "name": name})
     assert [r.get_method() for r in opener.requests] == ["GET", "GET", "POST", "PATCH"]
     assert opener.requests[-1].full_url.endswith("/zones/z1/dns_records/r1")
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.records("popcornpenguins.com", "www.popcornpenguins.com"),
+    lambda c: c.create_record("popcornpenguins.com", {"type": "CNAME",
+                                                      "name": "www.popcornpenguins.com"}),
+    lambda c: c.update_record("popcornpenguins.com", "r", {"type": "CNAME", "name": None}),
+    lambda c: c.records("example.org", "penguinslicer.popcornpenguins.com"),
+    lambda c: c.delete_bucket("penguinslicer-state"),
+    lambda c: c.delete_bucket("penguinslicer-calibration-trial"),
+])
+def test_the_client_itself_refuses_any_record_zone_or_bucket_not_penguinslicers(call):
+    client, opener = cloudflare()
+    with pytest.raises(config.Refused):
+        call(client)
+    assert opener.requests == []
+
+
+def test_a_calibration_bucket_is_deleted():
+    client, opener = cloudflare(ok(None))
+    client.delete_bucket("penguinslicer-calibration-0a1b2c3d")
+    assert opener.requests[0].get_method() == "DELETE"
+    assert opener.requests[0].full_url.endswith("/r2/buckets/penguinslicer-calibration-0a1b2c3d")
+
+
+def test_the_tokens_id_is_read_from_cloudflares_check_of_it():
+    client, opener = cloudflare(ok({"id": "tok-1", "status": "active"}))
+    assert client.token() == "tok-1"
+    assert opener.requests[0].full_url.endswith("/user/tokens/verify")
+    # An account's token: the user's check refuses it, the account's answers.
+    client, opener = cloudflare((401, "Invalid API Token"), ok({"id": "tok-2"}))
+    assert client.token() == "tok-2"
+    assert opener.requests[1].full_url.endswith("/accounts/acct/tokens/verify")
+    client, _ = cloudflare(ok({"status": "active"}))
+    with pytest.raises(CloudflareError, match="no id"):
+        client.token()
+
+
+def test_no_refusal_of_cloudflares_names_the_account():
+    # The security review's F7.
+    client = Cloudflare("made-up", "acct-0123456789", opener=Opener(
+        {"success": False, "errors": [{"code": 10006}]}, (403, "denied"),
+        urllib.error.URLError("no route")))
+    for call in (client.buckets, lambda: client.lifecycle("penguinslicer-log"),
+                 client.buckets):
+        with pytest.raises(CloudflareError) as refused:
+            call()
+        assert "acct-0123456789" not in str(refused.value)
+        assert "<account>" in str(refused.value) or "denied" in str(refused.value)
 
 
 def test_a_zone_the_token_cannot_reach_is_said():
@@ -309,10 +387,44 @@ def test_whether_a_commit_is_on_main():
 
 
 def test_the_paths_changed_between_two_commits():
-    run = Run((0, b""), (0, b"front/a.py\nslice/b.py\n"))
+    run = Run((0, b""), (0, b"front/a.py\0slice/b.py\0"))
     assert Git("/r", run=run).changed("a" * 40, "b" * 40) == ["front/a.py", "slice/b.py"]
+    assert run.argv[1][-5:] == ["--name-only", "--no-renames", "-z", "a" * 40, "b" * 40]
     assert Git("/r", run=Run((1, b""))).changed("a" * 40, "b" * 40) is None
     assert Git("/r", run=Run()).changed("not-a-commit", "b" * 40) is None
+
+
+def test_the_paths_changed_with_real_git_a_move_a_deletion_and_odd_names(tmp_path):
+    # The deploys review's finding 3: a file moved out of an image's folder, a deleted one,
+    # a name git quotes (not ASCII) and one with a space are each seen under its own path.
+    repository = tmp_path / "repository"
+    (repository / "front").mkdir(parents=True)
+    (repository / "slice").mkdir()
+    for name in ("front/helper.py", "slice/gone.py", "front/café.py", "front/a b.py"):
+        (repository / name).write_text(f"# {name}\n" * 20)
+
+    def git(*argv):
+        return subprocess.run(["git", "-C", str(repository), "-c", "user.name=t",
+                               "-c", "user.email=t@example.invalid", *argv],
+                              check=True, capture_output=True).stdout.decode().strip()
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "one")
+    old = git("rev-parse", "HEAD")
+    (repository / "docs").mkdir()
+    git("mv", "front/helper.py", "docs/helper.py")
+    git("rm", "-q", "slice/gone.py")
+    (repository / "front" / "café.py").write_text("changed\n")
+    (repository / "front" / "a b.py").write_text("changed\n")
+    git("commit", "-qam", "two")
+    new = git("rev-parse", "HEAD")
+    changed = Git(repository).changed(old, new)
+    assert sorted(changed) == ["docs/helper.py", "front/a b.py", "front/café.py",
+                               "front/helper.py", "slice/gone.py"]
+    settings = config.load()
+    assert {s for path in changed for s in settings.service_of(path)} == {
+        "penguinslicer-front", "penguinslicer-slice"}
 
 
 def test_a_commit_is_exported_whole_with_real_git(tmp_path):

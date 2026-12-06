@@ -73,7 +73,13 @@ procedure for replacing the cookie key and the Onshape app's secret; every
 [the calibration run](#the-calibration-run) of the stand-in; the defences against
 [requests from other sites](#requests-from-other-sites); the plain page for Safari
 ([Serving the wizard's pages](#serving-the-wizards-pages)); and
-[the development identity](#the-development-identity)'s refusal to start on Railway.
+[the development identity](#the-development-identity)'s refusal to start on Railway or on an
+`https` address. And of phase 3's review fixes: the limit on failed sign-ins
+([Signing in](#signing-in)), the cookie keys held to the relay's keys' form and the Onshape
+app's settings under `PENGUIN_ONSHAPE_` names ([Secrets and settings](#secrets-and-settings)),
+the report of the joints, the deploy check that reads it and no bucket, and the check of the
+owner's credential ([Running hosted](#running-hosted)), and the log read with keys derived
+from the agents' Cloudflare token ([The log](#the-log)).
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -447,7 +453,25 @@ the same `return`:
 |---|---|---|
 | `401` | The user refused Onshape's request | `front.sign_in_refused` |
 | `401` | The value is not the one sent out (including a callback used a second time, whose value is spent), or Onshape refused the code | `front.sign_in_failed` |
+| `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | `front.sign_in_limited`, with `Retry-After` |
 | `503` | Onshape did not answer | `front.onshape_unreachable` |
+
+**Failed sign-ins are limited** (built, phase 3; the security review's F4), so that a script
+cannot make the front server send Onshape token exchanges without end (each carries the
+app's client id and secret, and a slow Onshape holds one of the front server's threads for
+up to ten seconds). A callback is counted, by the client's address as
+`connector_routes.client_of` reckons it (an IPv6 address by its /64,
+`ratelimit.address_key`) and for the whole service, in `RateLimit`s of the sliding minute
+the front server's other limits use (`sign_in_failures`, `sign_in_failures_all`), and the
+count is given back when the sign-in succeeds: what stays counted is the failures. A
+callback that finds either count at its figure is answered the failed sign-in page with
+`front.sign_in_limited` (`429`, `Retry-After` the seconds until a failure leaves the
+window), its `error` line written, the trip's cookie removed, Onshape not asked and nothing
+counted. *Proposed* figures, for the owner: `SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE` 10 and
+`SIGN_IN_FAILURES_PER_MINUTE` 100. A person makes one trip, and a second after a mistake, so
+neither is met but by a script; a school's many users behind one address meet the first only
+if ten of their sign-ins fail within one minute. The counts are in memory, forgotten at a
+restart. Tests: `tests/test_signing_in_limits.py`.
 
 In the small window the failed page posts `{"penguinslicer": "sign_in_failed", "report":
 <error report>}` to its opener and closes itself.
@@ -904,16 +928,25 @@ the real Onshape. It is not a test and no suite runs it; it is run by hand once 
 app's credentials exist, and again whenever there is reason to think the stand-in wrong:
 
 ```
-PENGUIN_BASE_URL=http://localhost:<port> make -C front onshape-calibration PORT=<port>
+make -C front onshape-calibration
 ```
 
-with `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` the PenguinSlicer app's, and
-`<PENGUIN_BASE_URL>/signin/callback` among the app's registered redirect addresses. The
-command (`python -m penguin_front onshape-calibration`, `penguin_front.calibration`) starts a
-front server of its own on `--host 0.0.0.0` and `PORT`, with signing in with Onshape, throwaway
-keys and folders and a one-line page where none is given, and an address for the slice service
-that nobody listens on; prints the address to open; and waits for one sign-in to come back to
-its callback. The client for Onshape tells the record (`PENGUIN_ONSHAPE_RECORD`) the shape of
+It takes the PenguinSlicer app's client identifier from `deploy/settings.toml` (the front
+service's `PENGUIN_ONSHAPE_CLIENT_ID`, `calibration.client_id_from`) and its secret from
+`PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, the name the owner stores it under, and gives them to
+the front server it starts as `PENGUIN_ONSHAPE_CLIENT_ID` and `PENGUIN_ONSHAPE_CLIENT_SECRET`;
+`ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET`, another product's on the same machines, are
+never read. Either missing stops it with status 2, naming what is missing. It serves at
+`http://localhost:6238` (`calibration.PORT`), the only development redirect address
+registered with the app (`http://localhost:6238/signin/callback`), whatever
+`PENGUIN_BASE_URL` the shell holds; when the port is taken, as it is while the owner's
+running copy of PenguinSlicer or PenguinCAM's development server runs, it stops with status 1
+and a plain message saying so, before serving. The command
+(`python -m penguin_front onshape-calibration`, `penguin_front.calibration`) starts a front
+server of its own on `--host 0.0.0.0`, with signing in with Onshape, throwaway keys (a cookie
+key of the form the front server requires) and folders and a one-line page where none is
+given, and an address for the slice service that nobody listens on; prints the address to
+open; and waits for one sign-in to come back to its callback. The client for Onshape tells the record (`PENGUIN_ONSHAPE_RECORD`) the shape of
 every answer; the callback tells it the outcome. It then writes the record and stops, with
 status 0 when the sign-in succeeded and 1 when it failed. The record, JSON, by default
 `docs/orchestration/phase-3/trials/onshape-calibration.json` (`--out` to change), holds: the
@@ -936,8 +969,13 @@ Built: `tests/test_onshape.py`, `tests/test_signing_in.py`, `tests/test_calibrat
 - Each call to the stand-in writes exactly one log line naming it; a sign-in writes two and
   the stand-in counts two.
 - The calibration command against the stand-in, over loopback: one sign-in recorded with its
-  tokens' lengths, the cookie's size and two calls, and no personal value in the record; a
-  refused sign-in recorded with status 1.
+  tokens' lengths, the cookie's size and two calls, and no personal value in the record,
+  made with another product's credentials under `ONSHAPE_CLIENT_*` in the environment (the
+  stand-in takes only PenguinSlicer's); a refused sign-in recorded with status 1; the client
+  identifier empty or the secret absent, status 2; the port taken, status 1 and nothing
+  served; port 6238 by default.
+- A client identifier ending in `=` (the real one's form) reaches Onshape intact: `%3D` in
+  the approval address, whole in HTTP Basic (the stand-in's made-up id ends so).
 
 ## Requests from other sites
 
@@ -1002,17 +1040,20 @@ otherwise. With the development identity off, `/signin` makes the trip to Onshap
 ([Signing in](#signing-in)).
 
 **It can never be on in the hosted service** (built, phase 3). The command that starts the
-hosted front server never sets it, and the front server refuses to start with it on when it
-finds itself on Railway: any of the variables Railway gives every deployment
+hosted front server never sets it, `deploy/settings.toml` may not hold it (its loader refuses
+it), and the front server refuses to start with it on whenever it is hosted
+(`PENGUIN_BASE_URL` `https`, the code's own notion of hosted, `settings._not_hosted`; the
+security review's F3), and, whatever its address, when it finds itself on Railway: any of
+the variables Railway gives every deployment
 (`settings.RAILWAY_VARIABLES`: `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`,
 `RAILWAY_ENVIRONMENT_NAME`, `RAILWAY_SERVICE_ID`, `RAILWAY_DEPLOYMENT_ID`,
 `RAILWAY_REPLICA_ID`, from Railway's reference read Sat 2026-12-05) set and not empty. It
 writes `start_refused` (`setting` `PENGUIN_DEV_IDENTITY`, the variable named in `detail`) and
 exits with status 2. `RAILWAY_API_TOKEN` and `RAILWAY_TOKEN`, a person's credentials for
-Railway's command line found on machines that are not Railway, are not among them. An Onshape
-app's credentials among the settings are not a reason to refuse (the builder's ruling of
-Sat 2026-12-05): an agent's machine, and the owner's, carry PenguinCAM's under the same names
-for its own development, and with the development identity on they are never read.
+Railway's command line found on machines that are not Railway, are not among them. The
+Onshape app's settings among the others are not a reason to refuse: with the development
+identity on they are never read. A test that needs a hosted front server with a signed-in
+user plants the cookie the front server itself sets (`front_helpers.sign_in`).
 
 **On one machine it listens on loopback only, or it says so** (built). With the development
 identity on, anyone who reaches the front server is signed in, and from phase 5 can pair a
@@ -1462,8 +1503,8 @@ as `follower`):
   one, starts its following there.
 - **Only the newest front server starts a following.** `follow` reads the record of the
   newest front server (`newest.may_work("following")`) before it starts a new one, outside
-  its lock, and starts none once this front server has stood down or been asked to stop
-  (`halt`); the followings in progress go on to their ends, since they feed the pages
+  its lock, and starts none before this front server's claim, while it is stood down, or
+  once it has been asked to stop (`halt`); the followings in progress go on to their ends, since they feed the pages
   still connected ([Two front servers at once](#two-front-servers-at-once)).
 - **Each following has a thread of its own, counted among the 100.** The follower tells
   `on_count` the number followed whenever it changes, and the running server then serves
@@ -2250,7 +2291,10 @@ damaged, or a hand-written document is overwritten, nothing restores them (accep
   `make -C front test-r2` (`calibration/test_real_r2.py`: `PENGUIN_R2_ENDPOINT`,
   `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY` and
   `PENGUIN_R2_CALIBRATION_BUCKET`, an empty throwaway bucket; it refuses a bucket holding
-  anything and deletes all it wrote after each test; built, not yet run): read with its
+  anything and deletes all it wrote after each test; built, not yet run), an agent's run,
+  made whole by `make -C deploy r2-calibration`, which makes a bucket of its own
+  (`penguinslicer-calibration-` and eight hexadecimal digits) with the agents' Cloudflare
+  token, gives the tests R2 keys derived from that token and deletes the bucket after: read with its
   marker; write; a conditional write that
   succeeds, one that fails because the file changed, a conditional create that fails
   because the file exists; eight writers racing on one marker leave one winner; delete;
@@ -2483,12 +2527,19 @@ minute, not counting the `log_lines_dropped` line, which is made again for the n
 connector's code it serves) and, when stopped, `stop`.
 
 **Reading** (phase 3, built: `penguin_front.log_reading`, `python -m penguin_front log`,
-`make -C front log ARGS="..."`). The owner and the owner's coding agents read the log bucket
-with a credential that can read it and nothing else, in settings of the reader's own:
-`PENGUIN_LOG_READER_ENDPOINT`, `PENGUIN_LOG_READER_ACCESS_KEY_ID`,
-`PENGUIN_LOG_READER_SECRET_ACCESS_KEY` and `PENGUIN_LOG_READER_BUCKET` (the architecture's
-fifth secret; the first missing one is named, status 2); `--folder PATH` reads a folder that
-stands for the log bucket, which is how it is tested (`tests/test_log_reading.py`). Every
+`make -C front log ARGS="..."`). The owner's coding agents read the log bucket with R2 keys
+derived from the Cloudflare token they already hold (the owner's decision of Sat
+2026-12-05; `penguin_front.token_keys`): `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`, whose id,
+from Cloudflare's check of the token (`/user/tokens/verify`, else the account's), is the
+access key id and the SHA-256 of whose value is the secret access key, and
+`POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` for the endpoint; the bucket is
+`PENGUIN_LOG_READER_BUCKET`, by default `penguinslicer-log`. A missing one is named, and a
+token Cloudflare gives no id for refused, status 2, neither quoting the token. That token can
+also write to and empty every bucket of the account and edit the zone's DNS: an agent reading
+the log holds all of it, a cost the owner accepted. Keys may instead be given outright, all
+four of `PENGUIN_LOG_READER_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` and `_BUCKET`,
+which is how the tests reach the fake of R2; `--folder PATH` reads a folder that stands for
+the log bucket (`tests/test_log_reading.py`). Every
 time is shown in Pacific time with its weekday and date (`Sat 12-05 17:03:00.123 PT`). It
 picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`, `--job`
 (a line's `slice`, `job` or `delivery`) and `--event`, over `--since` and `--until` (a date
@@ -2714,14 +2765,17 @@ record), taking each one's group from its record and its `slice_ended_at` from t
 front server was down is stored a moment after it comes back. It answers requests meanwhile.
 A secret it needs and lacks stops the start ([Secrets and settings](#secrets-and-settings)).
 
-**The newest front server's record** (phase 3, built): before anything runs beside the web
-server, the running server writes the record `front-servers/newest.json`
+**The newest front server's record** (phase 3, built): the running server collects, gathers
+and sweeps only once it has claimed the background work, which it does when Railway gives
+it traffic, not at its start: it then writes the record `front-servers/newest.json`
 (`newest.Newest.claim`, line `front_server_newest`), so that a front server still alive from
 before stands down at its next round of background work
-([Two front servers at once](#two-front-servers-at-once)).
+([Two front servers at once](#two-front-servers-at-once)). On one machine, where no health
+check asks, the first request of a page claims.
 
 **Collecting as built** (`penguin_front.collecting.Collector`, on a thread of its own, started
-by the running server after the `start` line; `collected` is set when it has ended):
+by the running server at its claim and again at each taking up again, never two at once;
+`collected` is set when it has ended):
 
 - each pass first reads the record of the newest front server
   (`newest.may_work("collecting")`); one that finds a newer front server ends the
@@ -2808,17 +2862,19 @@ a 52,428,800-byte file's stand-in slice, storing and download across real proces
 together took 0.89 s on one machine; what is left of the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then lets the uploads and downloads
-in progress finish (below, built in phase 3), then stops the sweep and the
-once-a-minute line, and writes the `stop` line and what the log has gathered. A progress stream whose answer ends after the web
+in progress finish (below, built in phase 3), then stops the newest front server's rounds,
+the sweep, the gathering and the once-a-minute line, each waited for within its bound
+(below), and writes the `stop` line and what the log has gathered. A progress stream whose answer ends after the web
 server's loop has closed its wake-up pipe makes waitress's wake-up fail with a bad file
 descriptor; once stopping, that writes the line `answer_after_stop` once (`why`), not
 waitress's raw traceback (`server.tolerate_closed_wakeup`; before the stop it is raised as
 before). The joined suite fails a stop whose output holds any raw traceback. A stream that sees its following's end and the stop
 together is closed `why` `stopping`. Tested in `tests/test_server.py`: a page's stream open
 over HTTP on the running server is closed `why` `stopping` before the `stop` line; and in
-`tests/test_streams.py`, a stream given both at once. That the sweep and the
-once-a-minute line are stopped is not checked: both run on background threads that end with the
-process. The signals are taken before the `start` line is written (`server.serve`), so a
+`tests/test_streams.py`, a stream given both at once. That the gathering, the sweep and the
+newest front server's rounds end at the stop is checked
+(`test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep`); the
+once-a-minute line's is not. The signals are taken before the `start` line is written (`server.serve`), so a
 stop sent the moment that line appears ends the serving the same way, `stop` line and
 gathered lines included, never by the signal's default action; a stop that arrives before
 the web server runs is caught there (`KeyboardInterrupt`) and ends the same. Once the stop
@@ -2842,19 +2898,34 @@ is left, the wait for storings `FINISH_STORING_S` or what is left after that, an
 whose deadline has passed gets none. The relay's `stop()` takes no bound (the contract's
 `stop()` has no argument), so the time it takes comes off the waits after it, and a relay
 whose thread is slow to end may hold the stop up to its own `STOP_CEILING_S` (10 s) past
-the deadline; the waitress shutdown after the waits waits up to its own 5 s for its request
-threads. Set `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's bound to cover both.
+the deadline. Every other wait of the stop is under the deadline: each loop's thread (the
+collector's, the newest front server's rounds, the sweep's, the gathering's, the
+once-a-minute line's) is waited for at most `FINISH_BACKGROUND_S` (5 s, *proposed*: a
+collecting, a gathering or a sweep against a slice service and a state bucket that answer
+takes well under a second) or what is left, on the front server's clock
+(`server._wait_for`, each part's `stop(bound_s)`); past it the line `stop_background_cut`
+(`work`: `collecting`, `newest`, `sweep`, `gathering` or `load`; `bound_s`), and the thread
+is left to end with the process. So a slice service that neither answers nor refuses, which
+holds a gathering up to `SLICE_TIMEOUT_S` (30 s) twice, never holds the stop past its bound,
+and `log.stop()` is written whatever still runs. The waitress shutdown after them waits for
+its request threads its own 5 s (`DISPATCHER_S`) or what is left. Set `PENGUIN_FRONT_STOP_S`
+at least 15 s below Railway's bound to cover the relay's 10 s with room.
 Tested in `tests/test_real_relay.py`
-(`test_the_stops_waits_share_one_deadline_of_its_own_bound`).
+(`test_the_stops_waits_share_one_deadline_of_its_own_bound`) and `tests/test_stopping.py`
+(`test_each_loop_is_waited_for_its_own_figure_or_what_is_left_of_the_stops_bound`;
+`test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers`: a gathering whose
+request is never answered, the stop's `stop_background_cut`, its `stop` line and the log
+written).
 
 **Finishing work in flight, as built** (phase 3, `server._end`, `server._finish_requests`):
 
 - **No new connection** from the moment the stop begins: the listening socket alone is
   closed first in the stop (before the relay's stop), the connections already open stay.
-- **No new background work** from the same moment (`halt()` of the follower, the collector,
-  the gatherer and the sweep, each returning at once): no new following of a slice job, no
-  collecting, no gathering and no sweep starts; a run of one in progress finishes, and the
-  threads are waited for at the end of the stop as before. A new front server may already
+- **No new background work** from the same moment (`halt()` of the newest front server's
+  rounds, the follower, the collector, the gatherer and the sweep, each returning at once):
+  no new following of a slice job, no collecting, no gathering and no sweep starts, and the
+  front server neither claims nor takes the work up again; a run of one in progress
+  finishes, and the threads are waited for at the end of the stop within the bound. A new front server may already
   hold the address and work on the same buckets (at Railway the old one is told to stop up to
   three seconds after the new one serves and lives on for the draining time). Most often
   this front server has stood down before then
@@ -2879,8 +2950,9 @@ Tested in `tests/test_real_relay.py`
   instead of holding the stop for the web server's own five seconds.
 - **The bound:** the waits of the stop are now the connectors' answers
   (`CONNECTOR_ANSWERS_S`, 5), the storings (`FINISH_STORING_S`, 10) and the requests in
-  progress (`FINISH_REQUESTS_S`, 30), one after another under the one deadline; with the
-  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Hosted,
+  progress (`FINISH_REQUESTS_S`, 30), then each loop's thread (`FINISH_BACKGROUND_S`, 5)
+  and the web server's own end (`DISPATCHER_S`, 5), one after another under the one
+  deadline; with the relay's stop (up to 10) outside it. Hosted,
   `PENGUIN_FRONT_STOP_S` is 30 and Railway's draining time
   (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 unless set, the
   [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)) is 45: the
@@ -2914,9 +2986,13 @@ server's own five seconds made none so that what finishes was finished by the st
   one on a connection kept open, or sent behind a download, is not read or answered.
 - No request reaches the stand-in for the slice service's cancel during a stop with a slice
   job followed.
-- Once asked to stop, while a request in progress holds the stop, it starts no following, and
-  its gathering, collecting and sweep run no more however far the clock moves
+- Once asked to stop, while a request in progress holds the stop, it starts no following,
+  its gathering, sweep and the newest front server's rounds end at their wait (the test
+  waits for each thread to end before it moves the clock, so a loop the stop forgot to halt
+  fails it), collecting runs no more, and it does not claim
   (`test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep`).
+- Each loop is waited for its own figure or what is left of the bound, and a gathering that
+  a silent slice service holds is cut, said, and the log written all the same (above).
 
 ## Two front servers at once
 
@@ -2932,30 +3008,69 @@ application's context as `newest`):
 
 - **The record.** `front-servers/newest.json` in the state bucket, kind
   `newest_front_server` (`records.FORMATS`, format 1): `boot` (sixteen hexadecimal digits
-  made at random for the process), `started_at` (RFC 3339 in UTC, to the millisecond) and
-  `version`. The running server writes it at its start, before anything runs beside the web
-  server (`claim`, line `front_server_newest` with `boot` and `started_at`).
+  made at random for the process), `started_at` (the moment of its claim, RFC 3339 in UTC,
+  to the millisecond), `version`, `round` (a count, the number of the write) and
+  `refreshed_at` (the moment of that write, for a person reading the bucket; never
+  compared). A record of the previous release has no `round` and no `refreshed_at`.
+- **Claimed on Railway's traffic, never at the start.** The running server arms its
+  `Newest` at its start (`arm`, in `server._begin`) and starts its rounds; until the claim,
+  `may_work` answers no without reading and its rounds do nothing. It claims (`claim`, line
+  `front_server_newest` with `boot` and `started_at`, the record written with no condition,
+  last writer wins) when Railway gives it traffic (`traffic`, from the application's
+  wrapper `server.claiming`): before a request whose path is not `/health` nor under
+  `/health/` is handled, so that a page's first submission there is followed; or once
+  `GET /health` has answered `2xx`. A path under `/health/` claims nothing. The claim, and
+  each taking up again, runs every action given to `on_take_up`: the running server's
+  start of collecting at start, the gathering and the sweep (`server._start_background`;
+  the gathering's and the sweep's loops start once, collecting runs again each time, never
+  two at once), and the relay told (`Relay.take_up()`, nothing when not stood down). So a
+  new front server whose health check never passes, or that dies before it gets traffic,
+  writes nothing and leaves the old one at work. Once stopping (`halt`), it never claims.
+  `working` is true from the claim (even one whose write failed) until it stands down.
 - **Read before each round.** A new following of a slice job, each pass of collecting at
   start, each gathering of the slice service's lines and each sweep first ask
   `may_work(work)`, which reads the record. Its own `boot` there: work. Another's: it
-  **stands down** at once, for good: the line `front_server_stood_down` (`boot`,
-  `started_at`, `newer_boot`, `newer_started_at`, `work`), then every action given to
-  `on_stand_down`: the follower, the collector, the gatherer and the sweep halted (as at a
-  stop), and the relay told (`Relay.stand_down()`, whose rounds then write nothing,
-  [the relay and its caller](../contracts/relay-caller.md#threads)). It goes on answering
-  every request it receives. So the two overlap in background work for at most one round,
-  and the gathering's five seconds bound that round for the relay as well. The followings
-  in progress go on to their ends, since they feed pages still connected; what they write
-  is harmless twice (below).
-- **What a front server does with no answer.** An application built without a start (as in
-  most tests) reads nothing and always works. A record that could not be written at the
-  start (`newest_record_unwritten`) is written before the next round, only over no record or
-  over the record of a front server that started earlier (compared by `started_at`), on the
-  condition of what was read, so that a front server whose start write failed never takes
-  the place of one started after it. A state bucket that does not answer leaves the front
-  server working as it was, said once by `newest_record_unread` until it answers again. A
-  record removed by hand is written again. A record of a format this front server cannot
-  read is a newer front server's: it stands down.
+  **stands down** at once: the line `front_server_stood_down` (`boot`, `started_at`,
+  `newer_boot`, `newer_started_at`, `work`), then every action given to `on_stand_down`: the
+  relay told (`Relay.stand_down()`, whose rounds then write nothing,
+  [the relay and its caller](../contracts/relay-caller.md#threads)). Its loops keep their
+  rhythm and each round is refused by `may_work`, which answers no without reading while
+  stood down. It goes on answering every request it receives. So the two overlap in
+  background work for at most one round, and the gathering's five seconds bound that round
+  for the relay as well. The followings in progress go on to their ends, since they feed
+  pages still connected; what they write is harmless twice (below).
+- **Refreshed at each round, taken up again when stale.** `Newest.round`, on a loop of its
+  own (`Newest.loop`, `every.Every`) every `PENGUIN_LOG_GATHER_S` (the gathering's 5 s, the
+  constant `ROUND_S`): the front server at work reads the record and, finding its own,
+  writes it again with `round` one more under the marker it read (refused by another's
+  write: left, the next read decides; a state bucket that refuses it: said once by
+  `newest_record_unrefreshed` until a refresh is written). A front server stood down reads
+  the record instead and compares (`boot`, `round`) with what it read the round before.
+  Found the same at `STALE_ROUNDS` rounds in a row (**6, *proposed***: 30 s without a
+  refresh at the gathering's interval, six of the newest's rounds missed, far more than one
+  slow write of the state bucket, and inside the old front server's draining time of 45 s),
+  or no record at all, or its own, it **takes the work up again**: it writes its own record
+  (its `started_at` kept) under the stale record's marker (`if_marker`, or `if_absent`), so
+  that of two front servers stood down that find it stale at once only one does; the other's
+  write is refused and it goes on watching. Then the line `front_server_took_up` (`boot`,
+  `stale_boot`, `stale_round`, `rounds`) and the actions of `on_take_up` (above). A record
+  with no `round` (the previous release's, which never refreshes it) and a record this
+  front server cannot read (a newer release's) are never stale. A state bucket that does
+  not answer the read or the write leaves it stood down, the count as it was. Should the
+  front server named come back (alive after all, a slow bucket), it finds another's record
+  at its next round and stands down: after the dust settles, at most one works. This covers
+  a deploy that fails after the claim (the new container crashes, Railway removes it): the
+  front server still serving every user works again within 30 s.
+- **What a front server does with no answer.** An application never armed nor claimed (as
+  in most tests) reads nothing and always works. A claim that could not be written
+  (`newest_record_unwritten`) still starts the background work, and the record is written
+  before the next round, only over no record or over the record of a front server that
+  claimed earlier (compared by `started_at`), on the condition of what was read, so that a
+  front server whose claim's write failed never takes the place of one that claimed after
+  it. A state bucket that does not answer leaves the front server working as it was, said
+  once by `newest_record_unread` until it answers again. A record removed by hand is written
+  again. A record of a format this front server cannot read is a newer front server's: it
+  stands down.
 - **Pages on the front server stood down.** A submission or an asking there starts no
   following: the page's progress stream closes at once (`following_ended`), and its next
   asking, which reaches the newest front server, starts the following there
@@ -2972,15 +3087,24 @@ store before it answers that it does not know a delivery job, a connector or a p
 
 ### Tests
 
-Built: `tests/test_newest.py` (the record's rules, on one folder for two front servers),
-`tests/test_two_front_servers.py` (two applications on one folder of the state bucket and
-one stand-in for the slice service: only the newest does background work and the old one,
-stood down, still answers; a slice job submitted through the old one after the new one
+Built: `tests/test_newest.py` (the record's rules, on one folder for two front servers:
+armed, no work and no read until the claim; the refresh at each round; stood down while the
+newest refreshes; taken up after six unchanged rounds and not before, a late refresh
+starting the count again; two stood down that take up at once, one refused; two that claim
+at once, one left at work; a previous release's record and a newer format's never taken
+up; a halted one never takes up), `tests/test_two_front_servers.py` (two applications on
+one folder of the state bucket and one stand-in for the slice service: the final review's
+scenario, a new front server that never gets traffic, the old one still storing sliced
+files, gathering and sweeping an hour later; a new one that claims then dies, the old one
+taking the work up again with its relay; two that claim at once, one at work after many
+rounds; only the newest does background work and the old one, stood down, still answers; a slice job submitted through the old one after the new one
 collected is followed and stored by the new one when the page asks; a sliced file stored
 by both; the log's cursor never moved back, and lines gathered by the one refused not in the
 log; a cursor written by another front server read again; a delivery job's permission to
 start given once), `tests/test_stopping.py`
-(`test_the_start_writes_the_newest_record_before_any_background_work`) and
+(`test_the_start_claims_nothing_until_railway_gives_it_traffic`,
+`test_a_request_that_is_not_a_health_check_claims_before_it_is_handled` and
+`test_taking_the_work_up_again_collects_again`, on the running server) and
 `tests/test_previous_records.py` (the record as the previous release writes it).
 
 ## Threads
@@ -3576,9 +3700,9 @@ what they are built against.
 
 Guide: [Secrets](README.md#secrets).
 
-PenguinSlicer has six secrets. The front server holds four, as settings given to it through
-Railway (*proposed* names): the Onshape app's secret (`ONSHAPE_CLIENT_SECRET`, with its
-identifier `ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
+PenguinSlicer has five secrets. The front server holds four, as settings given to it through
+Railway: the Onshape app's secret (`PENGUIN_ONSHAPE_CLIENT_SECRET`, with its
+identifier `PENGUIN_ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
 Sat 2026-12-05: it is in every signing-in user's address bar, is set from
 `deploy/settings.toml`, and a log line may show it), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
 phase 3 `PENGUIN_COOKIE_KEY_PREVIOUS`); from phase 5 the relay's secret key
@@ -3588,9 +3712,40 @@ and the credential that reads and writes both buckets, from
 phase 3 (`PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, with the account's
 endpoint and the buckets' names, `PENGUIN_R2_ENDPOINT`, `PENGUIN_STATE_BUCKET`,
 `PENGUIN_LOG_BUCKET`, as plain settings). None is in the repository, a bucket, a log line or
-a page. A secret the front server needs and lacks stops the start with a log line naming the
-missing setting, never its value. On one machine the development identity stands in for
-Onshape's two, and the folder form for the bucket credential.
+a page. The cookie key or the relay's key absent or of the wrong form, or one of the R2
+credential's two values without the other, stops the start with a log line naming the
+setting, never its value. On one machine the development identity stands in for Onshape's
+two, and the folder form for the bucket credential.
+
+**The reduced form** (built, phase 3; the owner's decision of Sat 2026-12-05: "make the prod
+work without those values", so that an agent can bring production up and test it before they
+exist). `Settings.reductions` names what the front server runs without, and nothing else
+changes how it starts:
+
+- `sign_in`: the development identity off and `PENGUIN_ONSHAPE_CLIENT_ID` or
+  `PENGUIN_ONSHAPE_CLIENT_SECRET` absent or empty (both are then None). The client for
+  Onshape is not made (`app.onshape_client` gives None); `/signin` and `/signin/callback`
+  answer the failed sign-in page at once with `front.sign_in_unavailable` (`503`, a failure
+  of the service, the service's two sentences), its `error` line written, nothing sent to
+  Onshape (`signing_in._not_set_up`). Every request carrying a valid cookie works as ever.
+  The development identity stays refused when hosted.
+- `buckets`: hosted (`PENGUIN_BASE_URL` `https`) and not at R2: both `PENGUIN_R2_ACCESS_KEY_ID`
+  and `PENGUIN_R2_SECRET_ACCESS_KEY` absent, whatever other R2 settings are given, gives both
+  buckets in their folder form at `DEFAULT_STATE_DIR` and `DEFAULT_LOG_DIR`
+  (`/var/tmp/penguin-front/`, which the image's user `penguin` can write: `/var/tmp` is open to
+  every user in the base image), or at the folders given. Nothing there outlasts a deploy or
+  a restart of the container (sliced files, configurations, paired printers, delivery jobs,
+  the log beyond Railway's own log view): the stated cost.
+
+Never silent: `create_app` writes one `reduced_form` line (`what`, `detail` in plain words,
+`settings.REDUCED_WORDS`) for each at every start, once nothing more can refuse it; the report
+of the joints names each in `reduced`; the deploy check prints each as a `WARNING  reduced:`
+line at the top of its report and passes, unless `--whole`, which the deploy command passes
+whenever its environment holds the owner's three values, makes a step `whole` fail. Tests:
+`tests/test_settings.py` (each start, the keys and half an R2 credential still stopping it),
+`tests/test_joints.py::test_the_reduced_form_is_named_in_the_report_and_at_start`,
+`tests/test_signing_in_limits.py::test_in_the_reduced_form_a_sign_in_answers_at_once_and_a_cookie_still_works`,
+`tests/test_deploy_check.py` (the warnings and `--whole`).
 
 The other settings: `PENGUIN_DEV_IDENTITY`, `PENGUIN_SLICE_URL`, `PENGUIN_STATE_DIR`,
 `PENGUIN_LOG_DIR`, `PENGUIN_WIZARD_DIST`, `PENGUIN_VERSION`, `PENGUIN_GROUPS_REREAD`,
@@ -3630,18 +3785,28 @@ raises the relay's counts of requests a minute for such a run, whose near-zero i
 more requests than production does: unset, or `name=count` pairs joined by commas, each name a
 field of the relay's settings ending in `_per_minute` named once and each count a whole number
 from 1 to 1,000,000 (`syncs_per_minute=6000,status_per_minute=6000`). `PENGUIN_COOKIE_KEY`, when
-the development identity is off, must be set and not empty; its value never appears in the
-settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
+the development identity is off, must be set; it and `PENGUIN_COOKIE_KEY_PREVIOUS`, whenever
+given, are held to the relay's keys' form, the form the setup command makes: 64 hexadecimal
+digits (either case), anything else refused naming the variable and the value's length,
+never the value (`settings._cookie_key`; the security review's F5: a short or mistyped key
+could be guessed from one cookie). Its value never appears in the settings' printed form. From phase 5 (built), `PENGUIN_RELAY_SECRET_KEY`, when the
 development identity is off, must be set to 64 hexadecimal digits (either case), read as its
 32 bytes (`Settings.relay_key`); `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` likewise when set
 (`relay_key_previous`), and only beside the first; a value of another form is refused
 naming its length, never quoting it, and neither key appears in the settings' printed
 form. With the development identity on and no relay key, one is made at start
 ([Running the relay](#running-the-relay-from-phase-5)). From phase 3 (built):
-`PENGUIN_COOKIE_KEY_PREVIOUS`, when set, only beside `PENGUIN_COOKIE_KEY`; `ONSHAPE_CLIENT_ID`
-and `ONSHAPE_CLIENT_SECRET`, each required when the development identity is off (after the
-cookie key and the relay's key are checked) and never read when it is on; neither they nor
-the cookie keys appear in the settings' printed form. `PENGUIN_ONSHAPE_AUTHORIZE_URL`,
+`PENGUIN_COOKIE_KEY_PREVIOUS`, when set, only beside `PENGUIN_COOKIE_KEY`;
+`PENGUIN_ONSHAPE_CLIENT_ID` and `PENGUIN_ONSHAPE_CLIENT_SECRET` (`settings.ONSHAPE_CLIENT_ID`,
+`settings.ONSHAPE_CLIENT_SECRET`), each required when the development identity is off (after
+the cookie key and the relay's key are checked) and never read when it is on; neither they
+nor the cookie keys appear in the settings' printed form. `ONSHAPE_CLIENT_ID` and
+`ONSHAPE_CLIENT_SECRET` are never read by anything of PenguinSlicer's: they carry another
+product's credentials (PenguinCAM's) in the owner's shells and the agents' containers
+(`tests/test_settings.py` holds that no file under `front/`, `deploy/`, `wizard/`, `slice/`
+or `delivery/` reads them, and that set beside PenguinSlicer's they are ignored). The
+development identity with an `https` `PENGUIN_BASE_URL` stops the start
+([The development identity](#the-development-identity)). `PENGUIN_ONSHAPE_AUTHORIZE_URL`,
 `PENGUIN_ONSHAPE_TOKEN_URL` and `PENGUIN_ONSHAPE_API_URL`, unset for Onshape's addresses of
 [Calls to Onshape](#calls-to-onshape), are `http` or `https` addresses with a path and no
 user, query or fragment; `PENGUIN_ONSHAPE_RECORD`, an absolute path, is given only by the
@@ -3796,8 +3961,30 @@ health check asks it, the user it runs as, process 1, a stop by
 `make -C front image-check-local` runs the Dockerfile's `CMD` itself, its paths taken to the
 checkout's, for a machine where docker cannot run, and checks all but the user.
 
+**The report of the joints**, `GET /health/joints` (built, phase 3, `penguin_front.joints`;
+contract: [`GET /health/joints`](../contracts/wizard-front-server.md#get-healthjoints)):
+beside the health route, with no sign-in and no check of host, origin or mark, so that the
+deploy check reads no bucket and holds no credential (the orchestrator's ruling of
+Sat 2026-12-05). It reads only what the process holds in memory, calls nothing and writes no
+line, and always answers `200` (`no-store`) with the evidence, never a verdict, so a broken
+joint never turns it, or `/health`, into a failure. Versions, moments (RFC 3339 UTC to the
+millisecond, by the front server's own clock, `now` among them) and true or false only:
+`version`, `now`, `started_at` (`ctx["started_at"]`, the application's making);
+`background_work` (`newest.working`); for `state_bucket` and `log_bucket`, `last_write_ok`,
+`last_write_at` and `last_answered_write_at`, noted by each bucket's `put`
+(`buckets.noting_writes`, both forms: a write refused `BucketUnavailable` is not answered, a
+condition that did not hold is); `slice_service` `version` and `heard_at`, the version on the
+newest line of the slice service's log read and when (`Gatherer.slice_heard`, set in
+`gather_once`), and `slice_log_gathered_at` (`Gatherer.last_gathered`, a round that read the
+log); `log_file_written_at`, the log bucket's last answered write (nothing else of the front
+server writes that bucket). Tested in `tests/test_joints.py`: a fresh process's report, no
+check refusing it hosted, a state bucket's write answered then refused, a log file written,
+the slice service's version from its newest line read and kept through a round with nothing
+new, an unreachable slice service moving no moment, nothing read but memory and no user's
+name.
+
 **The deploy check** (`python -m penguin_front check-deploy`,
-`make -C front test-hosted URL= EXPECT= EXPECT_SLICE= [SINCE=]`), the hosting design's term,
+`make -C front test-hosted URL= EXPECT= EXPECT_SLICE=`), the hosting design's term,
 run after each deploy: its steps are those of
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down).
 It is given both services' commits, `--expect` for the front service and `--expect-slice`
@@ -3807,47 +3994,53 @@ ran. `health` (`200` with the version expected, and that version in the header),
 (`GET /` `302` to `/signin`), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
 and `GET /connector.py` `200` naming the address checked), `mark` (`POST /api/parts`
 without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
-`signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `log`, read again every
-`--round-s` 10 s for at most `--wait-s` 150 s until both of these hold:
+`signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `joints`: the report of the
+joints asked every `--round-s` 10 s for at most `--wait-s` 150 s until
+`deploy_check.joints_broken` finds nothing broken, every moment compared being the report's
+own, so no two clocks are compared:
 
-- **The front service.** Deployed just now, the front server's `start` line of the version
-  expected, its time since `--since` (fifteen minutes ago by default). Which case it is,
-  ruled (Sat 2026-12-05): the build moment of the version the health route answered, at or
-  after `--since`, is a front service deployed just now; one built before `--since` is a
-  front service the deploy did not touch, and its version on the health route, already
-  checked by `health`, is enough, said as such in the step's line. A health route that
-  failed gives no build moment, and the start line is then needed. The version's build
-  moment is the one record that needs no word from the deploy command about what it
-  deployed; the front server's `slice_log_resumed` is no longer asked, since the slice
-  service's line below shows the same joint.
-- **The slice service.** A line of `component` `slice` whose `version` is the one expected
-  (the slice service writes it on both lines; one machine's `null` never matches): its
-  `slice_service_started` with its time since `--since`, or its once-a-minute
-  `slice_service_load` in a log file the bucket stored within `SLICE_RECENT_S` (300 s) of
-  the check's clock, by the listing's time of the file (`Entry.stored_at`, R2's
-  `LastModified`: the bucket's own clock, never the line's own time). The log is read from
-  the earlier of `--since` and those five minutes (`log_reading.read_stored_lines`, which
-  gives each line with its file's entry). This one line shows three joints: the front
-  server writes to R2, reaches the slice service over the private network and gathers its
-  lines.
+- the report of the version expected, from the front server doing the background work;
+- a write the state bucket answered at or after `started_at`, and neither bucket's last
+  write refused (the front server reaches R2);
+- a file of the log written at or after `started_at`, or none yet within `LOG_DUE_S` (150 s)
+  of it (the first is written about a minute after the start);
+- the slice service's log read within `GATHERED_RECENT_S` (60 s; every 5 s when well), else
+  "the front server does not reach the slice service"; and its version of the commit
+  expected heard within `SLICE_RECENT_S` (300 s; its version is on a line once a minute).
 
-It reads the log bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or
-`--folder`. One line a step, `ok` or `FAIL` with what was seen (the `log` step names each
-line it found, in Pacific time, or each line still missing), then a sentence; status 0
-healthy, 1 not, 2 an argument or setting refused. The `mark` step holds the defences against requests from other
-sites ([Requests from other sites](#requests-from-other-sites)), which are on only when the
-front server is hosted (`PENGUIN_BASE_URL` `https`), as it is wherever this check is run, and
-which come before the sign-in check, so an unsigned request without the mark is `403`.
-Tested in `tests/test_deploy_check.py`: whole, every step `ok`, against a local front server
-whose `PENGUIN_BASE_URL` is `https` (its defences on), on the folder
-form with the stand-in slice service (its start line of a version of another commit) and the
-stand-in relay, the log read on the front server's minute; and each failure against answers
-and log files a test chooses: a start line of another version, of no version or under the
-other component; a slice line of another version, of none, of another event, a start before
-`--since`, a minute line stored more than five minutes ago; a slice service not deployed
-just now passing on its recent minute line; a front service built before `--since` passing
-on its health route alone, and needing its start line when built after or when its health
-route fails; each of the two commits refused when of the wrong form, and both required.
+A healthy fresh start passes within a round or two; a front server that cannot reach R2 or
+the slice service fails at the end of the wait, the step's line naming each joint still
+broken. It holds no credential and reads no setting. One line a step, `ok` or `FAIL` with
+what was seen, then a sentence; status 0 healthy, 1 not, 2 an argument refused. The `mark`
+step holds the defences against requests from other sites
+([Requests from other sites](#requests-from-other-sites)), which are on only when the front
+server is hosted (`PENGUIN_BASE_URL` `https`), as it is wherever this check is run, and which
+come before the sign-in check, so an unsigned request without the mark is `403`. Tested in
+`tests/test_deploy_check.py`: whole, every step `ok`, against a local front server whose
+`PENGUIN_BASE_URL` is `https` (its defences on), with the stand-in slice service (its start
+line of a version of another commit) and the stand-in relay, the report asked again on the
+gathering's round; and each failure against answers a test chooses: each joint broken in
+turn, each bound on its edge passing, a report that is not one or holds no moment, the
+report asked again until it holds and failing after the bounded wait; each of the two
+commits refused when of the wrong form, and both required.
+
+**Trying the owner's credential** (`python -m penguin_front check-credentials`,
+`penguin_front.credentials_check`, run by the setup command before it gives Railway
+anything; the documents review's S1): the front server's R2 credential
+(`PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY`, with `PENGUIN_R2_ENDPOINT`,
+`PENGUIN_STATE_BUCKET` and `PENGUIN_LOG_BUCKET`) writes one small file under the prefix
+reserved for it, `credential-check/` (`credentials_check.PREFIX`), in each bucket and
+deletes it; one line a bucket, `ok` or `FAILED` with R2's answer, never a secret; status 0,
+1 when one failed, 2 when a setting is missing. Nothing else of the front server reads that
+prefix (the log's readers and its trim take only names of the log's form; the sweep only
+`sliced/`). Tested in `tests/test_credentials_check.py` against the fake of R2 with each
+credential limited as the owner makes it (`FakeR2(scopes=...)`).
+
+**The front container's checks** are the image's (`make -C front image-check`, with docker)
+and, at Railway, the deploy check from outside, whose report of the joints shows what only
+the running container can; no script runs inside the front container (ruled, phase 3's
+review fixes: the slice container's `check-container.sh` checks its users, capabilities and
+a real slice, which the front container has no counterpart of).
 
 **The measurements only the hosted service can make** (`scripts/measure_hosted.py`,
 `make -C front measure-hosted ARGS="..."`, run by hand against the hosted address with a
@@ -3902,7 +4095,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_BASE_URL` | `http://127.0.0.1:8600` | `https://penguinslicer.popcornpenguins.com` |
 | `PENGUIN_COOKIE_KEY` | unset with the development identity on: a key made at start and kept in memory | required |
 | `PENGUIN_COOKIE_KEY_PREVIOUS` (phase 3) | unset | set during a replacement only, one week |
-| `ONSHAPE_CLIENT_ID`, `ONSHAPE_CLIENT_SECRET` (phase 3) | not read with the development identity on | required: the PenguinSlicer Onshape app's |
+| `PENGUIN_ONSHAPE_CLIENT_ID`, `PENGUIN_ONSHAPE_CLIENT_SECRET` (phase 3) | not read with the development identity on | required: the PenguinSlicer Onshape app's |
 | `PENGUIN_ONSHAPE_AUTHORIZE_URL`, `PENGUIN_ONSHAPE_TOKEN_URL`, `PENGUIN_ONSHAPE_API_URL` (phase 3) | unset: Onshape's own | unset |
 | `PENGUIN_ONSHAPE_RECORD` (phase 3) | unset; given by the calibration command | unset |
 | `PENGUIN_GROUPS_REREAD` | as [Groups](#groups-and-the-current-group) says | the same |
@@ -3932,7 +4125,8 @@ unset, the front server makes a random key at start, keeps it in memory only and
 log line saying so (built: `cookie_key_made`, just after the `start` line). A restart then makes every cookie unreadable; the page's next request
 is answered `front.not_signed_in`, it makes the trip, and `/signin` signs the development
 identity in again at once, so nothing is lost. A test of the restart table sets the key. With
-the development identity off, a missing key stops the start, as every missing secret does.
+the development identity off, a missing key stops the start (the Onshape app's values and
+the R2 credential, missing, give the reduced form instead: [Secrets and settings](#secrets-and-settings)).
 
 **The development identity's values,** fixed, so that a configuration can be written by hand
 for its group and a joined test can name them:
@@ -4207,6 +4401,8 @@ of time is checked by a test with a fake clock.
 | Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | `LOG_FLUSH_S` |
 | The page's reports about itself | A few a minute from one page (*proposed*: six), and thirty from one user (*proposed*) | The log not filling from one page or one user | The design's choice | `REPORTS_PER_PAGE_PER_MINUTE`, `REPORTS_PER_USER_PER_MINUTE` |
 | Uploads of parts by one user | 120 a minute | The slice service's checks | The builder's, settled | `PART_UPLOADS_PER_MINUTE` |
+| Failed sign-ins from one client's address (an IPv6 address by its /64), phase 3 | 10 a minute | Onshape's token exchange, made with the app's secret; the front server's threads | The builder's, *proposed* for the owner | `SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE` |
+| Failed sign-ins from every address together, phase 3 | 100 a minute | The same, against many addresses | The builder's, *proposed* for the owner | `SIGN_IN_FAILURES_PER_MINUTE` |
 | Submissions by one user | 30 a minute | The slice service's places | The builder's, settled | `SUBMISSIONS_PER_MINUTE` |
 | The sweep | Every ten minutes, and at each start | How long an unasked-for file outlives its two hours | The builder's, settled | `SWEEP_INTERVAL_S` |
 | A `lost` record kept | Two hours after the loss | Asking about it answering unknown, so the page slices again | The builder's | `LOST_RECORD_KEPT_S` |
@@ -4305,6 +4501,8 @@ Its own codes are the contract's, and none other:
 | `front.not_signed_in` | `401` | No cookie, one neither key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape | false | [Signing in](#signing-in), [The cookie](#the-cookie), [Groups](#groups-and-the-current-group) |
 | `front.sign_in_refused` | `401` | The user refused Onshape's request | false | [Signing in](#signing-in) |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code | false | [Signing in](#signing-in) |
+| `front.sign_in_unavailable` | `503` | The reduced form: signing in not set up (`PENGUIN_ONSHAPE_CLIENT_ID` or `PENGUIN_ONSHAPE_CLIENT_SECRET` not given); `/signin` and its callback answer the failed sign-in page at once, Onshape not asked; a failure of the service | false | [Secrets and settings](#secrets-and-settings) (`tests/test_signing_in_limits.py`) |
+| `front.sign_in_limited` | `429` | More failed sign-ins in a minute than `SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE` from the client's address or `SIGN_IN_FAILURES_PER_MINUTE` from every address; Onshape not asked | true | [Signing in](#signing-in) (`tests/test_signing_in_limits.py`) |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in or while reading the groups again | true | [Signing in](#signing-in), [Groups](#groups-and-the-current-group) |
 | `front.group_not_allowed` | `403` | No group, or one the cookie does not list, even after reading the groups again | false | [Groups](#groups-and-the-current-group) |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | [Requests from other sites](#requests-from-other-sites) |
@@ -4672,7 +4870,8 @@ First, before anything else of this phase,
   [Running hosted](#running-hosted); the image built and checked only through
   `image-check-local` so far, docker not running where it was built);
 - the two buckets at R2 (built: the R2 form passing the bucket interface's tests against the
-  fake of R2, the calibration run against a real bucket ready and not yet run), with the
+  fake of R2, the calibration run against a real bucket, an agent's on a bucket of its own,
+  ready and not yet run), with the
   three-day backstop on sliced files and the ninety days for the log (R2's rules, the
   hosting's to set);
 - signing in with Onshape outside Onshape: `/signin` and `/signin/callback`, the failed
@@ -4702,10 +4901,15 @@ First, before anything else of this phase,
 - a new connection to the slice service after a stopping answer or a failed connection, for
   the requests each caller marks safe to make twice (built,
   [The slice service's requests](#the-slice-services-requests));
-- the refusal to start with the development identity on Railway (built);
-- the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
-  after each deploy, given both services' commits (built, [Running hosted](#running-hosted))
-  and tells the owner when it fails (how it tells the owner is the hosting's);
+- the refusal to start with the development identity on Railway or on an `https` address
+  (built);
+- the limit on failed sign-ins, by the client's address (an IPv6 one by its /64) and for the
+  whole service (built, [Signing in](#signing-in));
+- the command that reads the log bucket with keys derived from the agents' Cloudflare token
+  (built, [The log](#the-log)), the report of the joints, and the check that runs after each
+  deploy, given both services' commits and reading that report, no bucket (built,
+  [Running hosted](#running-hosted)), which tells the owner when it fails (how it tells the
+  owner is the hosting's); the check of the owner's R2 credential (built);
 - the measurements only the hosted service can make, as commands (built, not run,
   [Running hosted](#running-hosted)).
 

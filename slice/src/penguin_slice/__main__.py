@@ -21,6 +21,9 @@ and SIGTERM (what a container host sends) are the same request to stop
 2. A second also ends the running slice job early ("shutdown") and exits 0 once Orca is gone,
    without waiting for any sliced file to be collected; such a file is lost with the process.
    The stop's own bound, passed, stops it the same way.
+3. With the stop's own bound, the end of the stop after its drain (the wait for Orca to go and
+   the wait for the answers being written) shares STOP_END_S, so the whole stop fits inside
+   the slice service's draining time.
 
 A setting it refuses (limits.SettingError) stops it at start, before it listens, with a
 message naming the setting on stderr and exit status 2; an address it cannot listen on, with
@@ -37,6 +40,7 @@ import signal
 import socket
 import sys
 import threading
+import time
 import traceback
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
@@ -54,11 +58,19 @@ GATHERED, BOUND = "gathered", "bound"  # what wait_until_gathered waits for, in 
 # Once stopped, the longest serve waits for the answers being written to finish (*proposed*):
 # every answer after the drain is short (each slice job has ended), so this bounds a hang.
 STOP_ANSWERS_S = 10
+# With the stop's own bound (PENGUIN_SLICE_STOP_S, hosted), the longest the end of the stop
+# takes once the wait for the drain is over, however it ended (*proposed*): the wait for Orca
+# to go (SIGTERM, slicer.STOP_GRACE_S of 5 s, then SIGKILL) and the wait for the answers being
+# written share it. Hosted, the whole stop is then held to 20 + 8 = 28 s, inside the slice
+# service's draining time of 30 s; what is still running past it is left to the end of the
+# process, every line already written.
+STOP_END_S = 8
 # Once stopped, the longest serve waits for the front server to receive its last log line
 # (contracts/slice-http-interface.md, "Gathered before it exits"): the front server's interval
 # of 5 s, and 5 s for one late or failed gathering and the round trips.
 GATHER_BOUND_S = 10
 TIMER = threading.Timer       # the bound's timer; the fast suite replaces it
+MONOTONIC = time.monotonic    # what is left of STOP_END_S is read on it
 # A message of the web server's own (werkzeug's), as a log line carries it, at most (*proposed*).
 HTTP_SERVER_MESSAGE_CHARS = 2000
 
@@ -137,13 +149,18 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
-def run_until_stopped(pool, events, log, before_stopped=lambda: None, stop_bound_s=None):
+def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, stop_bound_s=None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
     put into), then stop as the module says: "drained" once the pool is drained, or
     "second_stop" at a second STOP, or "stop_bound" when `stop_bound_s` (PENGUIN_SLICE_STOP_S)
     passes first on TIMER, which stops as a second stop does. Either way the pool is shut
-    down, and `before_stopped()` has run (serve's wait for the answers being written) before
-    the line `slice_service_stopped` is written and it returns."""
+    down, and `before_stopped(seconds)` has run (serve's wait for the answers being written,
+    for at most `seconds`) before the line `slice_service_stopped` is written and it returns.
+    With `stop_bound_s`, the shutdown and `before_stopped` share STOP_END_S from the end of
+    the wait for the drain: a shutdown still running past it writes
+    `slice_service_orca_not_gone` and is left running, and `before_stopped` is given what is
+    left (at most STOP_ANSWERS_S); without, the shutdown is waited for and `before_stopped`
+    is given STOP_ANSWERS_S."""
     while events.get() != STOP:
         pass
     ended = pool.stop()
@@ -171,11 +188,37 @@ def run_until_stopped(pool, events, log, before_stopped=lambda: None, stop_bound
         elif got == STOP_BOUND:
             how = "stop_bound"
             log({"event": "slice_service_stopping", "stop": "bound", "bound_s": stop_bound_s})
-    pool.shutdown()          # at a second stop, ends the running slice job early and waits until Orca is gone
-    before_stopped()
-    lost = [entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
+    if stop_bound_s is None:
+        pool.shutdown()      # at a second stop, ends the running slice job early and waits until Orca is gone
+        before_stopped(STOP_ANSWERS_S)
+    else:
+        end = MONOTONIC() + STOP_END_S
+        if not _within(pool.shutdown, STOP_END_S):
+            log({"event": "slice_service_orca_not_gone", "waited_s": STOP_END_S})
+        before_stopped(max(0, min(STOP_ANSWERS_S, end - MONOTONIC())))
+    lost =[entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
     log({"event": "slice_service_stopped", "how": how, "files_lost": lost})
     return how
+
+
+def _within(action, seconds):
+    """Run `action()` on a thread of its own and wait for it at most `seconds`: whether it
+    ended. A failure it raised within them is raised here."""
+    ended, failed = threading.Event(), []
+
+    def run():
+        try:
+            action()
+        except BaseException as exc:             # noqa: BLE001 - handed back to the caller
+            failed.append(exc)
+        finally:
+            ended.set()
+    threading.Thread(target=run, name="slice-stop-end", daemon=True).start()
+    if not ended.wait(seconds):
+        return False
+    if failed:
+        raise failed[0]
+    return True
 
 
 def wait_until_gathered(buffer, events, log):
@@ -293,10 +336,10 @@ def serve(args, stderr):
         listening.start()
         log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
              "version": app.extensions["penguin_slice_version"]})
-        def answers_written():
-            if not answering.wait_idle(STOP_ANSWERS_S):
+        def answers_written(seconds=STOP_ANSWERS_S):
+            if not answering.wait_idle(seconds):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),
-                     "waited_s": STOP_ANSWERS_S})
+                     "waited_s": seconds})
         try:
             # The answers being written are finished before slice_service_stopped: above all
             # the front server's DELETE of the last sliced file, which is what drained it, and

@@ -41,7 +41,7 @@ from urllib.parse import quote
 import httpx
 
 from .buckets import (CHUNK_BYTES, BucketUnavailable, ConditionFailed, Entry, NotFound,
-                      Stored, check_name, _next_piece, _pieces, _SourceFailed)
+                      Stored, check_name, noting_writes, _next_piece, _pieces, _SourceFailed)
 
 #: R2's region for the signature: R2 takes `auto` (`us-east-1` is read as the same).
 REGION = "auto"
@@ -135,6 +135,9 @@ class R2Bucket:
     `clock` the front server's, which dates each signature; `transport` an `httpx`
     transport, which the tests give to reach the fake of R2 without a socket."""
 
+    #: The last write's outcome and the last write answered (`buckets.noting_writes`).
+    last_write = last_answered_write = None
+
     def __init__(self, endpoint, bucket, access_key_id, secret_access_key, clock, *,
                  chunk_bytes=CHUNK_BYTES, transport=None):
         self.endpoint = endpoint.rstrip("/")
@@ -212,6 +215,7 @@ class R2Bucket:
         with self.open(name) as stored:
             return stored.read(), stored.marker
 
+    @noting_writes
     def put(self, name, data, *, if_marker=None, if_absent=False):
         check_name(name)
         what = f"writing {name}"

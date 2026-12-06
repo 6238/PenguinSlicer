@@ -2,18 +2,16 @@
 the guide's "A deploy that fails, and learning that the service is down"):
 
     python -m penguin_front check-deploy --url https://penguinslicer.popcornpenguins.com \\
-        --expect <front commit or version> --expect-slice <slice commit or version> \\
-        [--since <when the deploy began>]
-    make -C front test-hosted URL=... EXPECT=... EXPECT_SLICE=... [SINCE=...]
+        --expect <front commit or version> --expect-slice <slice commit or version>
+    make -C front test-hosted URL=... EXPECT=... EXPECT_SLICE=...
 
 The two commits need not be the same: a release that changes one service leaves the other
 running the commit it ran.
 
-It uses only what needs no sign-in, and the log bucket, read with the log reader's own
-credential (`PENGUIN_LOG_READER_*`, as `python -m penguin_front log` reads it; `--folder` for
-a folder that stands for it). Each step is one line of the report, `ok` or `FAIL` with what
-was seen; the command exits 0 when every step is ok and 1 otherwise (2 for an argument or a
-setting refused), so whatever runs it can tell the owner.
+It uses only what needs no sign-in: it reads no bucket and holds no credential (the
+orchestrator's ruling of Sat 2026-12-05). Each step is one line of the report, `ok` or
+`FAIL` with what was seen; the command exits 0 when every step is ok and 1 otherwise (2 for
+an argument refused), so whatever runs it can tell the owner.
 
 1. `health`: `GET /health` answers `200` with the version expected (`--expect`: a whole
    version, or the commit its version ends with), and carries it in
@@ -27,29 +25,35 @@ setting refused), so whatever runs it can tell the owner.
    site, is refused `403` `front.not_from_wizard`.
 5. `signed-out`: `GET /api/me` with no sign-in answers `401` `front.not_signed_in` as an
    error report, not a failure of the service.
-6. `log`: the log bucket holds
-   - the front server's `start` line of the version expected, written since the deploy
-     began (`--since`, by default fifteen minutes ago), when the front service was deployed
-     just now: when the build moment of the version the health route answered is at or
-     after `--since`. A version built before `--since` is a front service the deploy did not
-     touch, and its version on the health route is enough;
-   - and a line of the slice service (`component` `slice`) whose `version` is the one
-     expected (`--expect-slice`): its `slice_service_started` written since `--since`, or a
-     `slice_service_load` (the once-a-minute line) in a file the bucket stored within the
-     last `SLICE_RECENT_S` (five minutes) by its own clock (the listing's time of the file).
-     That shows the front server writes to R2, reaches the slice service over the private
-     network and gathers its lines, all at once.
-   The front server writes the log bucket about once a minute, so this step reads it again
-   every `--round-s` seconds (10) for at most `--wait-s` (150).
+6. `joints`: the front server's report of its joints (`GET /health/joints`, joints.py)
+   shows, every moment compared being the front server's own clock as the report gives it
+   (`joints_broken`):
+   - the report of the version expected, from the front server doing the background work;
+   - a write the state bucket answered since this process started, its last write not
+     refused (the front server reaches R2);
+   - a file of the log written since the start, its last write not refused; or, within
+     `LOG_DUE_S` (150 s) of the start, none refused (the first is written about a minute
+     after the start);
+   - the slice service's version of the commit expected (`--expect-slice`) heard over the
+     private network within `SLICE_RECENT_S` (300 s), its log read within
+     `GATHERED_RECENT_S` (60 s).
+   A fresh start needs a minute or two to show all of it, so this step asks again every
+   `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
+7. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
+
+The reduced form (the owner's decision of Sat 2026-12-05: production brought up before the
+owner's values exist) is never silent: the report's first lines, before any step, are one
+`WARNING  reduced: ...` line for each thing the front server runs without, as its report of
+the joints names it (`reduced`). The check passes in the reduced form unless `--whole`
+makes a reduction a failure; the deploy command passes `--whole` whenever it holds the
+owner's values, so a release can never quietly fall back.
 """
 
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 import httpx
 
-from .buckets import BucketUnavailable
-from .log_reading import Refused, bucket_of, pacific, read_stored_lines, when
 from .version import is_version
 
 COMMAND = "penguin_front check-deploy"
@@ -60,11 +64,15 @@ REQUEST_TIMEOUT_S = 20
 USER_AGENT = "penguinslicer-check-deploy/1"
 #: A request from another site: the origin a page of another address would send.
 ELSEWHERE = "https://elsewhere.invalid"
-#: How recently the bucket must have stored the file holding the slice service's
-#: once-a-minute line: the slice service writes one a minute, the front server gathers it
-#: within seconds and writes the log bucket once a minute, so a running pair has stored one
-#: within two minutes; five leaves room for a slow minute.
+#: How recently the slice service's version must have been heard: it writes a line of its
+#: version once a minute, read within seconds; five minutes leave room for a slow minute.
 SLICE_RECENT_S = 300
+#: How recently the slice service's log must have been read: every five seconds when well.
+GATHERED_RECENT_S = 60
+#: How long after its start a front server may have written no file of the log: it writes
+#: one about once a minute, the first about a minute after the start.
+LOG_DUE_S = 150
+JOINTS_PATH = "/health/joints"
 
 
 class Check:
@@ -171,12 +179,69 @@ def matches_expected(version, expect):
     return version.rsplit("-", 1)[1] == expect[:7].lower()
 
 
-def built_at(version):
-    """The build moment a version names (an aware datetime), or None for no version."""
-    if not isinstance(version, str) or not is_version(version):
+def _moment(text):
+    """A moment of the report (RFC 3339 UTC), or None for none or one of another form."""
+    if not isinstance(text, str):
         return None
-    return datetime.strptime(version.split("-", 1)[0], "%Y%m%dT%H%M%SZ").replace(
-        tzinfo=timezone.utc)
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
+def _seconds(later, earlier):
+    return (later - earlier).total_seconds()
+
+
+def joints_broken(report, *, expect, expect_slice):
+    """(each joint still broken, in plain words; what was seen) in the report of the
+    front server's joints, every moment compared being the report's own (the front
+    server's clock). Empty first list: healthy."""
+    if not isinstance(report, dict):
+        return ["the report of the joints is not a report"], []
+    now, started = _moment(report.get("now")), _moment(report.get("started_at"))
+    if now is None or started is None:
+        return ["the report of the joints gives no moment now or of its start"], []
+    age = _seconds(now, started)
+    broken, seen = [], [f"started {age:.0f} s ago"]
+    if not matches_expected(report.get("version"), expect):
+        broken.append(f"the report is of version {report.get('version')!r}, expected {expect}")
+    if report.get("background_work") is not True:
+        broken.append("this front server does not do the background work (another one does, "
+                      "or it has not yet claimed it)")
+    for name, words in (("state_bucket", "the state bucket"), ("log_bucket", "the log bucket")):
+        bucket = report.get(name) if isinstance(report.get(name), dict) else {}
+        if bucket.get("last_write_ok") is False:
+            broken.append(f"{words} refused the front server's last write, at "
+                          f"{bucket.get('last_write_at')}: the front server cannot reach R2")
+    state = report.get("state_bucket") if isinstance(report.get("state_bucket"), dict) else {}
+    answered = _moment(state.get("last_answered_write_at"))
+    if answered is None or answered < started:
+        broken.append("no write to the state bucket answered since the start")
+    else:
+        seen.append(f"the state bucket written {_seconds(now, answered):.0f} s ago")
+    written = _moment(report.get("log_file_written_at"))
+    if written is not None and written >= started:
+        seen.append(f"a file of the log written {_seconds(now, written):.0f} s ago")
+    elif age >= LOG_DUE_S:
+        broken.append(f"no file of the log written in the {age:.0f} s since the start")
+    sliced = report.get("slice_service") if isinstance(report.get("slice_service"), dict) else {}
+    heard, gathered = _moment(sliced.get("heard_at")), _moment(report.get("slice_log_gathered_at"))
+    if gathered is None or _seconds(now, gathered) > GATHERED_RECENT_S:
+        broken.append("the slice service's log has not been read over the private network "
+                      f"in the last {GATHERED_RECENT_S} s (last: "
+                      f"{report.get('slice_log_gathered_at')}): the front server does not "
+                      "reach the slice service")
+    elif not matches_expected(sliced.get("version"), expect_slice) or heard is None \
+            or _seconds(now, heard) > SLICE_RECENT_S:
+        broken.append(f"the slice service's version heard is {sliced.get('version')!r} at "
+                      f"{sliced.get('heard_at')}, expected {expect_slice} within the last "
+                      f"{SLICE_RECENT_S} s")
+    else:
+        seen.append(f"the slice service's {sliced['version']} heard "
+                    f"{_seconds(now, heard):.0f} s ago")
+    return broken, seen
 
 
 def _code(answer):
@@ -187,38 +252,41 @@ def _code(answer):
     return body.get("code") if isinstance(body, dict) else None
 
 
-def log_found(bucket, since, until, now, *, expect, expect_slice, front_deployed):
-    """(found, what is still missing, what was seen) in the log bucket: the front server's
-    `start` line of `expect` since `since` when `front_deployed`, and a line of the slice
-    service of `expect_slice`, its start since `since` or its once-a-minute line in a file
-    the bucket stored within `SLICE_RECENT_S` of `now`."""
-    recent = now - timedelta(seconds=SLICE_RECENT_S)
-    start = sliced = None
-    for entry, moment, line in read_stored_lines(bucket, min(since, recent), until):
-        component, event, version = line.get("component"), line.get("event"), line.get("version")
-        if component == "front" and event == "start" and moment >= since \
-                and matches_expected(version, expect):
-            start = start or moment
-        elif component == "slice" and matches_expected(version, expect_slice) and (
-                (event == "slice_service_started" and moment >= since)
-                or (event == "slice_service_load"
-                    and datetime.fromtimestamp(entry.stored_at, timezone.utc) >= recent)):
-            sliced = (event, moment)
-    missing, seen = [], []
-    if not front_deployed:
-        seen.append("the front service not deployed since then, its version on the health "
-                    "route enough")
-    elif start is None:
-        missing.append("the front server's start line of the version expected")
-    else:
-        seen.append(f"the front server's start at {pacific(start)}")
-    if sliced is None:
-        missing.append("a line of the slice service of the version expected: its "
-                       "slice_service_started since then, or its slice_service_load stored "
-                       f"in the last {SLICE_RECENT_S // 60} minutes")
-    else:
-        seen.append(f"the slice service's {sliced[0]} at {pacific(sliced[1])}")
-    return not missing, missing, seen
+#: Each reduction the report of the joints may name, in the words the check prints.
+REDUCED = {"sign_in": "signing in with Onshape is not set up (the Onshape app's secret or "
+                      "identifier not given): nobody can sign in",
+           "buckets": "the buckets are on the container's own disk (no R2 credential given): "
+                      "nothing is kept across a deploy or a restart, and the log only in the "
+                      "host's own log view"}
+
+
+def _report(check):
+    """(the report of the joints or None, why not)."""
+    try:
+        answer = check.client.request("GET", check.url + JOINTS_PATH,
+                                      headers={"User-Agent": USER_AGENT})
+    except httpx.HTTPError as exc:
+        return None, f"GET {JOINTS_PATH} had no answer: {type(exc).__name__}: {exc}"
+    if answer.status_code != 200:
+        return None, f"GET {JOINTS_PATH} answered {answer.status_code}"
+    try:
+        return answer.json(), None
+    except ValueError:
+        return [], None                       # not a report: `joints_broken` says so
+
+
+def _reduced(report):
+    reduced = report.get("reduced") if isinstance(report, dict) else None
+    return [str(what) for what in reduced] if isinstance(reduced, list) else []
+
+
+def _joints(check, args):
+    """One asking of the report of the joints: (broken, seen, the report or None)."""
+    report, why = _report(check)
+    if why is not None:
+        return [why], [], None
+    broken, seen = joints_broken(report, expect=args.expect, expect_slice=args.expect_slice)
+    return broken, seen, report
 
 
 def _version_or_commit(text):
@@ -234,64 +302,58 @@ def parser():
                        help="the front server's version expected, or the commit it ends with")
     parse.add_argument("--expect-slice", required=True,
                        help="the slice service's version expected, or the commit it ends with")
-    parse.add_argument("--since", default="15m", help="when the deploy began")
-    parse.add_argument("--folder", help="a folder that stands for the log bucket")
+    parse.add_argument("--whole", action="store_true",
+                       help="fail when the front server runs reduced (its owner's values not "
+                            "given): the deploy command passes it once it holds them")
     parse.add_argument("--wait-s", type=float, default=150)
     parse.add_argument("--round-s", type=float, default=10)
     return parse
 
 
 def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
-    """Run the check; `wait(seconds)` waits between two readings of the log bucket (the
-    clock's sleep unless given); `client` an httpx client (one following no redirect
-    unless given)."""
+    """Run the check; `wait(seconds)` waits between two askings of the report of the
+    joints (the clock's sleep unless given); `client` an httpx client (one following no
+    redirect unless given). `environ` is not read: the check holds no credential."""
     try:
         args = parser().parse_args(argv)
     except SystemExit as exit_:
         return 2 if exit_.code else 0
-    now = datetime.fromtimestamp(clock.now(), timezone.utc)
-    try:
-        for flag, given in (("--expect", args.expect), ("--expect-slice", args.expect_slice)):
-            if not _version_or_commit(given):
-                raise Refused(f"{flag} {given!r} is neither a version nor a commit")
-        if not args.url.startswith(("http://", "https://")):
-            raise Refused(f"--url {args.url!r} is not an http or https address")
-        since = when(args.since, now)
-        bucket = bucket_of(args, environ, clock)
-    except Refused as exc:
-        print(f"{COMMAND}: {exc}", file=stderr)
+    for flag, given in (("--expect", args.expect), ("--expect-slice", args.expect_slice)):
+        if not _version_or_commit(given):
+            print(f"{COMMAND}: {flag} {given!r} is neither a version nor a commit", file=stderr)
+            return 2
+    if not args.url.startswith(("http://", "https://")):
+        print(f"{COMMAND}: --url {args.url!r} is not an http or https address", file=stderr)
         return 2
     owned = client is None
     client = client or httpx.Client(follow_redirects=False, timeout=REQUEST_TIMEOUT_S)
     check = Check(args.url, args.expect, stdout, client)
+    wait = wait or (lambda seconds: clock.sleep(seconds))
     try:
+        # The reduced form, never silent: said first, at the top of the report.
+        reduced = _reduced(_report(check)[0])
+        for what in reduced:
+            stdout.write(f"WARNING  reduced: {REDUCED.get(what, what)}\n")
         for step in (check.health, check.page, check.file, check.mark, check.signed_out):
             step()
+        rounds = max(1, int(args.wait_s // args.round_s) + 1)
+        for turn in range(rounds):
+            broken, seen, report = _joints(check, args)
+            reduced = _reduced(report) if report is not None else reduced
+            if not broken:
+                check.say("joints", True, "; ".join(seen))
+                break
+            if turn + 1 < rounds:
+                wait(args.round_s)
+        else:
+            check.say("joints", False, "; ".join(broken))
+        if args.whole:
+            check.say("whole", not reduced,
+                      "runs reduced, without: " + ", ".join(reduced) if reduced
+                      else "runs whole, nothing reduced")
     finally:
         if owned:
             client.close()
-    wait = wait or (lambda seconds: clock.sleep(seconds))
-    rounds = max(1, int(args.wait_s // args.round_s) + 1)
-    built = built_at(check.version)
-    # A front service the deploy did not touch runs a version built before it began.
-    front_deployed = built is None or built >= since
-    missing = ["the log bucket"]
-    for turn in range(rounds):
-        moment = datetime.fromtimestamp(clock.now(), timezone.utc)
-        try:
-            found, missing, seen = log_found(
-                bucket, since, moment + timedelta(minutes=1), moment, expect=args.expect,
-                expect_slice=args.expect_slice, front_deployed=front_deployed)
-        except BucketUnavailable as exc:
-            found, missing = False, [f"the log bucket, which could not be read: {exc}"]
-        if found:
-            check.say("log", True, f"in the log bucket: {'; '.join(seen)}")
-            break
-        if turn + 1 < rounds:
-            wait(args.round_s)
-    else:
-        check.say("log", False, f"not in the log bucket since {pacific(since)}: "
-                                f"{'; '.join(missing)}")
     if check.failed:
         print(f"The hosted service at {args.url} is not healthy: {', '.join(check.failed)} "
               "failed.", file=stdout)

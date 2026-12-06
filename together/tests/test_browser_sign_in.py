@@ -26,7 +26,7 @@ def test_a_page_following_its_slice_signs_in_again_and_comes_back_to_it_saying_n
 
     with w.page.expect_navigation():
         wizard_front.stop()
-        wizard_front.cookie_key = secrets.token_urlsafe(32)
+        wizard_front.cookie_key = secrets.token_hex(32)
         wizard_front.restart()
     w.wait_opened()
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';",

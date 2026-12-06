@@ -12,7 +12,7 @@ import httpx
 import pytest
 import waitress
 
-from front_helpers import make_dist, nobody_listens
+from front_helpers import health_checked, make_dist, nobody_listens
 from penguin_front.__main__ import main, parse_args
 from penguin_front.server import build, serve, stop_server
 
@@ -134,7 +134,8 @@ def test_each_following_of_a_slice_job_is_counted_among_the_threads(tmp_path, cl
 
     counts, built = [], keep_built(monkeypatch)
 
-    def use(_port, server):
+    def use(port, server):
+        health_checked(port)
         dispatcher = server.task_dispatcher
         running = lambda: len(dispatcher.threads) - dispatcher.stop_count  # noqa: E731
         follower = built[0][0].extensions["penguin_front"]["follower"]
@@ -161,11 +162,14 @@ def test_the_running_server_sweeps_and_writes_how_full_it_is_once_a_minute(tmp_p
 
     built = keep_built(monkeypatch)
 
-    def use(_port):
+    def use(port):
+        health_checked(port)
         ctx = built[0][0].extensions["penguin_front"]
         ctx["sweeper"].every.wait_for_runs(1)
         ctx["load_loop"].wait_for_runs(1)
-        clock.wait_for_sleepers(3)  # the log's minute, the sweep and the line, all waiting
+        # The log's minute, the sweep, the line, the newest front server's round, the
+        # gathering and the collecting's wait to try again, all waiting.
+        clock.wait_for_sleepers(6)
         clock.advance(60)
         ctx["load_loop"].wait_for_runs(2)
 
@@ -376,7 +380,8 @@ def test_the_running_server_collects_at_start_and_gathers_the_slice_services_lin
                     summary=SUMMARY, ended_at="2026-11-27T22:13:58Z")
     standin.log_line("slice_job", state="done", job="jdone", user_key="dev-user")
 
-    def use(_port):
+    def use(port):
+        health_checked(port)
         ctx = built[0][0].extensions["penguin_front"]
         assert ctx["collector"].collected.wait(BACKSTOP_S)
         standin.changes.wait_for(lambda: requests_to(standin, "DELETE", "/slices/jdone/file"),
@@ -411,7 +416,7 @@ def test_a_start_without_a_cookie_key_makes_one_and_says_so_after_the_start_line
 def test_a_start_with_a_cookie_key_makes_none(tmp_path, clock):
     lines, _result, _port = run_served(
         tmp_path, clock, environ(tmp_path, PENGUIN_FRONT_THREADS="2",
-                                 PENGUIN_COOKIE_KEY="a-cookie-key-only-the-tests-use-7f3a"),
+                                 PENGUIN_COOKIE_KEY="7f3a" * 16),
         lambda port: None)
     assert "cookie_key_made" not in [line["event"] for line in lines]
 

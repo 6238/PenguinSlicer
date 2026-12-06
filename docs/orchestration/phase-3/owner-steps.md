@@ -126,13 +126,20 @@ when R2 deletes old files. Do not select it for the credential. The agent remove
 
 ## What happens next
 
-Once the three values and the client identifier have reached the agent, it:
+Until then, by your decision of Sat 2026-12-05, the hosted service already runs in its
+**reduced form**: nobody can sign in (a sign-in is answered with a page saying something went
+wrong), and its buckets are on the container's own disk, so nothing is kept across a deploy
+or a restart. It says so at every start and at the top of every deploy check's report. The
+client identifier you gave is already in the repository's settings file.
 
-1. Writes the client identifier into the repository's settings file and runs the setup
-   command, which first checks that every value it needs is present, then tries the
-   front server's credential before anything is deployed: it writes and deletes one small
-   file in each bucket. A credential that fails stops it there, naming it.
-2. The setup command gives the front server its secrets at Railway, and the agent deploys.
+Once the three values have reached the agent, it:
+
+1. Runs the setup command, which first checks that what it needs is present, then tries the
+   front server's credential before anything is given to Railway: it writes and deletes one
+   small file in each bucket. A credential that fails stops it there, naming it.
+2. The setup command gives the front server its secrets at Railway, and the agent deploys
+   both services again. The reduced form ends: from then on the deploy check fails any
+   release that would run reduced.
 3. Asks you to make the first real sign-in: you open
    `https://penguinslicer.popcornpenguins.com` in Chrome and approve the app at Onshape. That
    first sign-in is also how the agent learns what real Onshape answers, which until then is

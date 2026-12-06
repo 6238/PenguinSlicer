@@ -23,6 +23,7 @@ anyone).
 
 import base64
 import secrets
+import string
 from urllib.parse import parse_qs, urlencode
 
 from flask import Flask, jsonify, redirect, request
@@ -32,8 +33,8 @@ from front_fakes import LoopbackServer
 from front_helpers import ONSHAPE_MADE_UP
 
 #: The client id and secret the tests' front server is given; made up, never a real one.
-CLIENT_ID = ONSHAPE_MADE_UP["ONSHAPE_CLIENT_ID"]
-CLIENT_SECRET = ONSHAPE_MADE_UP["ONSHAPE_CLIENT_SECRET"]
+CLIENT_ID = ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"]
+CLIENT_SECRET = ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"]
 
 
 class OnshapeStandIn:
@@ -83,7 +84,8 @@ class OnshapeStandIn:
 
     def settings(self):
         """The front server's settings that point it at this stand-in."""
-        return {"ONSHAPE_CLIENT_ID": self._client[0], "ONSHAPE_CLIENT_SECRET": self._client[1],
+        return {"PENGUIN_ONSHAPE_CLIENT_ID": self._client[0],
+                "PENGUIN_ONSHAPE_CLIENT_SECRET": self._client[1],
                 "PENGUIN_ONSHAPE_AUTHORIZE_URL": self.url + "/oauth/authorize",
                 "PENGUIN_ONSHAPE_TOKEN_URL": self.url + "/oauth/token",
                 "PENGUIN_ONSHAPE_API_URL": self.url + "/api/v13"}
@@ -123,10 +125,15 @@ class OnshapeStandIn:
         def authorize():
             # The stand-in plays `https://cad.onshape.com/oauth/authorize`, the front server's
             # default. SEEN there (PenguinCAM): `response_type=code`, `client_id`,
-            # `redirect_uri`, `scope` and `state`; the same at the documented host,
-            # `oauth.onshape.com`, which the setting switches to: BELIEVED, never seen; Onshape sends the browser back to `redirect_uri` with `code` and
-            # `state`. A refusal comes back as `error=access_denied` with `state`: BELIEVED
-            # (OAuth 2's rule; Onshape's guide only names a denied grant).
+            # `redirect_uri`, `scope` and `state`. SEEN for the PenguinSlicer app itself
+            # (docs/orchestration/phase-3/trials/onshape.md, Sat 2026-12-05): an Integrated
+            # cloud app's sign-in starts from outside Onshape, this address is accepted with the
+            # client id's `=` sent as `%3D`, a return address of `http://localhost:6238` is
+            # accepted, and Onshape sends the browser back to `redirect_uri` with a `code` of 24
+            # letters and digits and the `state` unchanged. The same at the documented host,
+            # `oauth.onshape.com`, which the setting switches to: BELIEVED, never seen. A
+            # refusal comes back as `error=access_denied` with `state`: BELIEVED (OAuth 2's
+            # rule; Onshape's guide only names a denied grant).
             standin.approvals.append(dict(request.args))
             back = {"state": request.args.get("state", "")}
             if request.args.get("client_id") != standin._client[0]:
@@ -134,7 +141,8 @@ class OnshapeStandIn:
             elif standin.refuse_approval:
                 back = {"error": "access_denied", **back}
             else:
-                code = secrets.token_urlsafe(12)
+                code = "".join(secrets.choice(string.ascii_letters + string.digits)
+                               for _ in range(24))         # SEEN: 24 letters and digits
                 # The code is as good as a token until it is spent: never in a line.
                 secret_watch.current.secret(code)
                 standin._codes[code] = request.args.get("redirect_uri", "")

@@ -38,8 +38,11 @@ REPEATS ?= 10
 install:
 	uv sync --project $(CURDIR)
 
+# Random order; -q hides pytest-randomly's own header, so the seed is drawn and printed here
+# (rerun one order with `--randomly-seed=<seed>`).
 test:
-	$(UV) pytest -q $(FAST)
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(UV) pytest -q $(FAST) -p randomly --randomly-seed=$$seed
 
 test-parallel:
 	$(UV) pytest -q $(FAST) -n 2

@@ -20,14 +20,14 @@ import penguin_delivery_relay as real
 import relay_fake
 from front_fakes import BACKSTOP_S
 from front_helpers import DEV_GROUP, Lines, environ, shut, sign_in
-from penguin_front import gathering, sliced
+from penguin_front import gathering, newest, sliced
 from penguin_front.app import create_app
 from penguin_front.buckets import FolderBucket
 from penguin_front.gathering import Gatherer
 from penguin_front.records import read_record
 from penguin_front.settings import Settings
 from penguin_front.slice_client import SliceClient
-from sliced_helpers import FILE, GROUP, JOB, SUMMARY, USER
+from sliced_helpers import FILE, GROUP, JOB, SUMMARY, USER, requests_to
 from test_gathering import Followed, Kept
 from test_real_relay import Connector, paired, page, stored
 from test_slices import PARTS, PLATE
@@ -254,6 +254,115 @@ def test_only_the_newest_front_server_does_background_work(tmp_path, clock, stan
     finally:
         shut(old, standin)
         shut(new, standin)
+
+
+def armed(app):
+    """A front server's start as the running server makes it: armed, claiming nothing until
+    Railway gives it traffic."""
+    ctx = app.extensions["penguin_front"]
+    ctx["newest"].arm()
+    return ctx
+
+
+def works_fully(app, ctx, standin, bucket):
+    """The front server `app` does all of its background work: a plate submitted through it
+    is followed to its stored sliced file, it gathers the slice service's lines and sweeps."""
+    page = app.test_client()
+    sign_in(page)
+    for body in PARTS.values():
+        assert page.post("/api/parts?units=mm", data=body, headers=DEV_GROUP).status_code == 201
+    submitted = page.post("/api/slices", data=json.dumps(PLATE).encode(),
+                          content_type="application/json", headers=DEV_GROUP)
+    assert submitted.status_code == 202, submitted.get_json()
+    job = submitted.get_json()["slice"]["id"]
+    assert job in ctx["follower"].followed()
+    standin.changes.wait_for(lambda: standin.open_streams(job) == 1, "its following's stream")
+    standin.jobs[job].file, standin.jobs[job].summary = FILE, SUMMARY
+    standin.report(job, done(job, 2))
+    ctx["follower"].join()
+    record, _ = read_record(bucket, sliced.record_name(USER, job), sliced.KIND, Lines())
+    assert record["state"] == "stored"
+    gathered = []
+    ctx["log"].gather = gathered.extend
+    asked = len(requests_to(standin, "GET", "/log"))
+    ctx["gatherer"].gather_once()
+    assert len(requests_to(standin, "GET", "/log")) > asked
+    assert ctx["sweeper"].sweep() is not None
+
+
+def test_a_new_front_server_that_never_gets_traffic_leaves_the_old_one_at_work(
+        tmp_path, clock, standin, bucket):
+    """The final review's scenario: a deploy whose new front server starts and is never given
+    traffic (its health check never passes, or it dies first). It writes nothing, and the old
+    one goes on storing sliced files, gathering and sweeping, an hour later as at once."""
+    old = app_on(tmp_path, clock, standin, bucket, "old", relay_package=relay_fake)
+    new = app_on(tmp_path, clock, standin, bucket, "new", relay_package=relay_fake)
+    try:
+        octx = started(old)
+        clock.advance(1)
+        nctx = armed(new)
+        for _ in range(3):
+            nctx["newest"].round()
+        assert read_record(bucket, newest.NAME, newest.KIND, Lines())[0]["boot"] == \
+            octx["newest"].boot
+        clock.advance(3600)
+        octx["newest"].round()
+        works_fully(old, octx, standin, bucket)
+        assert not octx["newest"].stood_down and not octx["relay"].stood_down
+        assert octx["log"].events("front_server_stood_down") == []
+        assert [octx["newest"].working, nctx["newest"].working] == [True, False]
+    finally:
+        shut(old, standin)
+        shut(new, standin)
+
+
+def test_a_new_front_server_that_dies_after_its_claim_is_survived_by_the_old_one(
+        tmp_path, clock, standin, bucket):
+    """The new one claimed (Railway gave it traffic) and then died: the old one stands down at
+    its next round, finds the record unchanged for STALE_ROUNDS rounds, takes the work up again
+    (its relay told) and does all of it."""
+    old = app_on(tmp_path, clock, standin, bucket, "old", relay_package=relay_fake)
+    new = app_on(tmp_path, clock, standin, bucket, "new", relay_package=relay_fake)
+    try:
+        octx = started(old)
+        clock.advance(1)
+        nctx = started(new)
+        octx["newest"].round()
+        assert octx["newest"].stood_down and octx["relay"].stood_down
+        assert octx["follower"].follow(USER, "j9", GROUP) is False
+        shut(new, None)                      # its process gone: nothing writes its record now
+        for _ in range(newest.STALE_ROUNDS):
+            clock.advance(5)
+            octx["newest"].round()
+        assert not octx["newest"].stood_down and not octx["relay"].stood_down
+        assert ("take_up", {}) in octx["relay"].calls
+        works_fully(old, octx, standin, bucket)
+        # Were the new one alive after all, it would stand down at its next round: at most
+        # one works.
+        assert not nctx["newest"].may_work("gathering") and octx["newest"].working
+    finally:
+        shut(old, standin)
+
+
+def test_two_front_servers_that_claim_at_once_leave_one_at_work(tmp_path, clock, standin,
+                                                                bucket):
+    one = app_on(tmp_path, clock, standin, bucket, "one", relay_package=relay_fake)
+    two = app_on(tmp_path, clock, standin, bucket, "two", relay_package=relay_fake)
+    try:
+        contexts = [armed(one), armed(two)]
+        for ctx in contexts:
+            ctx["newest"].traffic()
+        for _ in range(3 * newest.STALE_ROUNDS):
+            clock.advance(5)
+            for ctx in contexts:
+                ctx["newest"].round()
+        working = [ctx["newest"].working for ctx in contexts]
+        assert working == [False, True]
+        assert [ctx["relay"].stood_down for ctx in contexts] == [True, False]
+        assert [ctx["sweeper"].sweep() is not None for ctx in contexts] == [False, True]
+    finally:
+        shut(one, standin)
+        shut(two, standin)
 
 
 def test_a_slice_job_submitted_through_the_old_one_is_followed_by_the_new_one_when_asked(

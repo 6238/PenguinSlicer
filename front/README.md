@@ -246,6 +246,17 @@ for by the owner. Each sign-in also spends two calls to Onshape
 ([Sign-ins and the allowance](#sign-ins-and-the-allowance)). Both are accepted; the log
 shows who signs in and who slices.
 
+**Sign-ins that fail are limited.** A sign-in that comes back to the front server and cannot
+be finished still makes the front server ask Onshape, with the app's secret, whether the
+code it brought is good. So that a script cannot make it ask without end, the front server
+counts the failed sign-ins of the last minute, from each client's address and from all of
+them together, and past either figure answers the failed sign-in page saying to wait a
+minute, without asking Onshape. A sign-in that succeeds is never counted. The figures
+proposed, for the owner to change: ten failures a minute from one address (a home or school
+network's devices share one; a whole IPv6 network block counts as one address) and a
+hundred from all addresses together. A person makes one trip, and a second after a
+mistake, so no person meets either.
+
 ### The cookie, and why there are no sessions
 
 A sign-in sets one **cookie** in the browser. It holds the user's Onshape id and name,
@@ -451,13 +462,14 @@ hosted: the cookie, the current group's check, the marking of parts and slice jo
 whose they are.
 
 This setting would be a way past the sign-in if it were ever on in the hosted service.
-Two independent things prevent that. The command that starts the hosted front server
-never turns it on, which a test reads from the repository. And the front server refuses
-to start at all with it on when it finds itself running on Railway, which it knows by the
-values Railway gives every container it runs; it writes one log line saying why and stops.
-An Onshape app's credentials among its settings are no reason to refuse: the machines the
-owner and the coding agents work on carry PenguinCAM's, under the same names, and with the
-development identity on the front server never reads them.
+Three independent things prevent that. The command that starts the hosted front server
+never turns it on, which a test reads from the repository, and the file of the hosting's
+settings may not hold it. The front server refuses to start at all with it on whenever its
+public address is an HTTPS one, its own notion of being hosted. And it refuses as well when
+it finds itself running on Railway, which it knows by the values Railway gives every
+container it runs, whatever its address; it writes one log line saying why and stops. The
+Onshape app's settings are no reason to refuse: with the development identity on the front
+server never reads them.
 
 On one machine the setting is just as much a way past the sign-in for anyone who can reach
 the front server's address, and from phase 5 that means anyone who can reach it can pair a
@@ -1138,10 +1150,14 @@ may already be doing that work on the same buckets (below). Railway gives a stop
 server 45 seconds before it kills it, and the front server's own bound on the stop is 30:
 one deadline counted from the moment the stop begins, shared by all of the stop's waits, so
 that the time one wait takes comes off the next, and a wait finds none left once the
-deadline has passed. Two parts of the stop are not under that bound: the relay's own stop,
-which may take up to ten seconds when its background work is slow to end, and the web
-server's own end, which waits up to five seconds for requests still being answered. The
-bound is therefore set fifteen seconds below Railway's. Both figures are written with the
+deadline has passed. A gathering, a collecting or a sweep still in progress is waited for
+up to five seconds, or what is left of the bound. A slice service that neither answers nor
+refuses can hold a gathering for a minute, so that work is left to end with the process,
+and a line says so. The log lines are written whatever is still running. The web server's
+own end, which waits up to five seconds for requests still being answered, also gets only
+what is left of the bound. One part of the stop is not under that bound: the relay's own
+stop, which may take up to ten seconds when its background work is slow to end. The bound
+is therefore set fifteen seconds below Railway's. Both figures are written with the
 hosting's other settings, not in the front server's code; on one machine the stop has no
 bound of its own.
 
@@ -1154,15 +1170,31 @@ a minute two front servers work on the same buckets. Everything a request does i
 there already; what needed care is the work each front server does by itself in the
 background.
 
-- **Only the newest front server does background work.** Each front server writes a record
-  of its start in the state bucket when it starts. Before each piece of background work
-  (following a new slice job, collecting at start, gathering the slice service's lines, the
-  sweep of old sliced files) it reads that record. One that finds a newer front server there
-  stops its background work at once, for good, without waiting to be told to stop, writes
-  a line saying so, tells its relay to do the same, and goes on answering the requests it
-  still receives. The two overlap in background work for at most one round of it, about
-  five seconds. A state bucket that does not answer that read leaves a front server working
-  as it was, since each piece of work is harmless done twice for a round.
+- **Only the newest front server does background work.** A new front server claims the
+  background work only once Railway gives it traffic: when its health check has been
+  answered once, or when it receives any other request. It does not claim at the start of
+  its process, and until it claims it does no background work. A request for the first
+  time goes ahead only after the claim is written, so a page's slice submitted there is
+  followed. The claim is a record in the state bucket naming that front server. Before each
+  piece of background work (following a new slice job, collecting at start, gathering the
+  slice service's lines, the sweep of old sliced files) a front server reads that record.
+  One that finds another named there stands down at once, without waiting to be told to
+  stop. It writes a line saying so, tells its relay to do the same, and goes on answering
+  the requests it still receives. The two overlap in background work for at most one round
+  of it, about five seconds. A state bucket that does not answer that read leaves a front
+  server working as it was, since each piece of work is harmless done twice for a round.
+- **Standing down is undone when the newer one stops.** The front server at work writes its
+  record again every five seconds. One that is stood down reads the record every five
+  seconds as well. If the record has not changed for six of those rounds in a row (thirty
+  seconds), it takes the work up again. It collects what the slice service holds, gathers
+  and sweeps again, and its relay writes again. This covers a deploy that fails after the
+  new front server got its first traffic, for instance a container that crashed. Before
+  this, such a deploy would have left the front server that still served every user doing
+  no background work until the next good deploy. The record is written over only if it is
+  still the stale one, so when two front servers try to take the work up at once, only one
+  does. Once things settle, at most one front server works. A front server of the release
+  before this one never writes its record again, so its record is never taken as stale.
+  Once asked to stop, a front server never takes the work up again.
 - **What both may still write is harmless twice.** A sliced file stored by both is the same
   bytes under the same name. A record that a sliced file is stored is never replaced by one
   that it was lost: the other front server may have stored it and told the slice service to
@@ -1207,24 +1239,26 @@ differ; the stand-in is corrected with a test made from that evidence, the code 
 fixed, and the fix goes out as the next release. When users are harmed meanwhile, the
 previous release is put back first, by hand, by deploying its commit again
 ([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#setting-up-deploying-checking)).
-The deploy check uses only what needs no sign-in, and the log bucket. It is told which commit each container should be running, which need
-not be the same commit, since a release that changes one container leaves the other as it
-was. The front server says it serves, with the version of its commit; the
-wizard's page begins a sign-in; the wizard's code is refused to a browser that is not
-signed in, and the printer connector's file is served naming the hosted address; a request
-that would change something, sent without the wizard's mark from another site, is refused;
-a request with no sign-in is answered "not signed in", not with a failure of the service.
-Then the log bucket: when the front server was deployed just now (its version was built
-after the deploy began), it holds that front server's start line, written since the deploy
-began; a front server the deploy did not touch has already shown its version, which is
-enough. And it holds a line of the slice service of its own commit: its start line, written
-since the deploy began, when it was deployed just now, or otherwise its once-a-minute line,
-in a file the bucket stored in the last five minutes by its own clock. That last line shows
-three things at once: the front server writes to R2, reaches the slice service over the
-private network, and gathers its lines. The front server writes the log bucket about once
-a minute, so the deploy check waits up to two and a half minutes for those lines. It ends
-failing, with one plain line for each thing that was wrong, and the deploy ends failing
-with it. While a faulty release serves, users may see the page's retrying and, after 300
+The deploy check uses only what needs no sign-in: it reads no bucket and holds no
+credential, so whatever runs it needs no secret of PenguinSlicer's. It is told which commit
+each container should be running, which need not be the same commit, since a release that
+changes one container leaves the other as it was. The front server says it serves, with the
+version of its commit; the wizard's page begins a sign-in; the wizard's code is refused to a
+browser that is not signed in, and the printer connector's file is served naming the hosted
+address; a request that would change something, sent without the wizard's mark from another
+site, is refused; a request with no sign-in is answered "not signed in", not with a failure
+of the service. Then the front server's report of its own joints, which it gives to anyone
+beside its health check and which holds only versions, moments and yes or no, nothing of a
+user's: that it is the front server doing the background work; that the state bucket
+answered one of its writes since it started, and neither bucket refused its last one; that
+it has written a file of the log since it started, or that its first is not yet due; and
+that it has read the slice service's lines over the private network in the last minute,
+the newest showing the slice service's own commit within the last five. Every moment in
+that report is the front server's own clock, so no two clocks are compared. A fresh start
+shows it all within a minute or two, so the deploy check asks again for up to two and a
+half minutes. It ends failing, with one plain line naming each joint still broken (the
+front server cannot reach R2, or does not reach the slice service), and the deploy ends
+failing with it. While a faulty release serves, users may see the page's retrying and, after 300
 seconds, its message that the server could not be reached; their work stays in the
 browser, and a print already at the printer goes on.
 
@@ -1259,7 +1293,7 @@ the new one, and from phase 5 an installed connector keeps working. These rules 
 
 ## Secrets
 
-PenguinSlicer has six secrets. The front server holds four, as settings given to it
+PenguinSlicer has five secrets. The front server holds four, as settings given to it
 through Railway: the Onshape app's secret, which proves to Onshape that a sign-in comes from
 PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
 which signs the tokens that prove a connector is paired; and the credential that reads and
@@ -1270,13 +1304,30 @@ other settings, and the log may show it. The front server reads the app's identi
 secret only under names of PenguinSlicer's own, so it can never pick up those of another
 product's Onshape app present on the same machine.
 
+**Without the owner's values, a stated reduced form.** By the owner's decision of
+Sat 2026-12-05, so that production can be brought up and tested before the owner has made the
+Onshape app's secret and the credential for the buckets, the hosted front server starts
+without them. Without the Onshape app's values nobody can sign in: a sign-in is answered at
+once with the failed sign-in page, saying something went wrong inside PenguinSlicer, and
+nothing is sent to Onshape, while a browser already signed in goes on working. Without the
+credential for the buckets, both are kept on the container's own disk, so nothing outlasts a
+deploy or a restart: sliced files, configurations, paired printers and the log beyond the
+host's own log view. It is never silent: one warning line for each at every start, each named
+in the front server's report of its joints, and each printed first in the check after each
+deploy, which, once the owner's values exist, fails any release that would run reduced. The
+cookie key and the relay's key are not of this kind: without either, the front server does
+not start.
+
 Every one can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; how each is replaced, and what an emergency
 replacement costs, is in [the architecture](../docs/architecture.md#security). Three
 points are the front server's own.
 
 - **The cookie key.** The front server holds two: the current one, and the previous one
-  for reading only. A cookie it can read only with the previous key is rewritten with
+  for reading only. Each must be as long and random as the relay's keys, the form the
+  hosting's setup makes, or the front server refuses to start, naming which one: a short or
+  mistyped key, set by hand at a replacement, could be guessed from one cookie, and then a
+  cookie for anyone made. A cookie it can read only with the previous key is rewritten with
   the current one, and the use is logged. The previous key is removed one week after a
   replacement; a user who does not open PenguinSlicer in that week signs in again, at
   the cost of two calls to Onshape.
@@ -1418,9 +1469,11 @@ is the reader's job, not the store's.
 **The files sit in folders by year, then month, then day,** so that no folder holds
 more than about 1,440 files, one for each minute of a day. Their names use UTC.
 
-The owner and the owner's coding agents read the log bucket with a credential that can
-read it and nothing else, a credential of the reader's own and never the front server's,
-through one command kept in the repository (built in phase 3). It shows every time in
+The owner's coding agents read the log bucket with keys derived from the Cloudflare token
+they already hold, never the front server's credential, through one command kept in the
+repository (built in phase 3). There is no credential that only reads the log, by the
+owner's decision: the token an agent reads with could also write to and empty every bucket
+of the account and change the domain's records, a cost the owner accepted. It shows every time in
 Pacific time, with its weekday and date, and picks out the lines of one component, one
 group, one user, one connector or one job over the time asked (the last day unless told).
 It gives the reports the architecture asks for: the errors users were shown, counted by
@@ -1505,6 +1558,8 @@ the page keeps retrying is in
 | The page's reports about itself | Six a minute from one page and thirty from one user, at most 16 kB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
 | Parts one user may upload | 120 a minute | The slice service's part store and checks | The builder's: a set of 25 parts uploaded again after a restart, with room to spare | A test past the limit |
 | Plate configurations one user may submit | 30 a minute | The slice service's queue | The builder's | A test past the limit |
+| Failed sign-ins from one address (a whole IPv6 network block counting as one) | 10 a minute | Onshape's exchange made with the app's secret; the front server's threads | The builder's, proposed for the owner | A test past the limit |
+| Failed sign-ins from every address together | 100 a minute | The same, against a script using many addresses | The builder's, proposed for the owner | A test past the limit |
 | The sweep of expired sliced files | Every ten minutes, and at each start | How long past its two hours a sliced file nobody asks for can exist | The builder's | |
 | Any request's body | At most 7.5 MB, the size of the largest part, refused before it is read | The front server's disk and time: without it, anyone could make it take in up to a gigabyte for each request before any check | The builder's, from the part's limit | A test that states a gigabyte and sends none of it |
 | Connections held open at once | 400 | The process's open files | The builder's: four times the threads | |
@@ -1849,8 +1904,9 @@ The phases are the plan's.
 
 - the front server as a project of its own, started by one command on one machine, with
   every setting read and checked at start, so that a setting of the wrong form, or a
-  missing secret, stops the start with a line in the log that names the setting and never
-  shows a secret;
+  missing key, stops the start with a line in the log that names the setting and never
+  shows a secret (from phase 3 a missing Onshape or bucket credential instead starts the
+  stated reduced form);
 - its everyday tests, with a clock the tests move, a stand-in for the slice service that
   answers exactly as the slice service's written interface and its examples say, and a
   stand-in for Onshape that counts every call; the tests reach nothing beyond the machine
@@ -2180,9 +2236,13 @@ version to run.
   [Two front servers at once](#two-front-servers-at-once));
 - after a stopping slice service, the request made once more on a new connection, for the
   requests that can be made twice without harm (built);
-- the refusal to start with the development identity on Railway;
-- the command that reads the log bucket (built), and the deploy check (built; it runs as the
-  last step of each deploy, and a failed step ends the deploy failing);
+- the refusal to start with the development identity on Railway or on an HTTPS address
+  (built);
+- the limit on failed sign-ins (built);
+- the command that reads the log bucket (built), the front server's report of its own
+  joints, and the deploy check that reads it and no bucket (built; it runs as the last step
+  of each deploy, and a failed step ends the deploy failing); the check of the owner's
+  credential for the buckets before anything is given to the host (built);
 - the measurements only the hosted service can make, as commands run by hand (built, not yet
   run).
 

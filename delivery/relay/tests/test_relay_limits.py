@@ -8,7 +8,7 @@ are `RelaySettings`' fields; a test that needs a small one sets it."""
 import pytest
 
 from penguin_delivery_relay import Asker, RelaySettings
-from penguin_delivery_relay.limits import PRUNE_ABOVE, Limit, RateLimiter
+from penguin_delivery_relay.limits import PRUNE_ABOVE, Limit, RateLimiter, address_key
 
 from relay_fakes import FakeClock
 from service_fakes import (AGENT, ALEX, CODE, CONNECTOR, GROUP, IDLE, OTHER_GROUP,
@@ -219,6 +219,36 @@ def test_an_offer_the_whole_relay_refuses_is_given_back_to_its_address():
     for _ in range(10):
         assert offer_from(bench, '203.0.113.7').status_code == 404
     assert offer_from(bench, '203.0.113.7').status_code == 429
+
+
+def test_an_ipv6_address_is_counted_by_its_64():
+    """One machine is commonly given a whole /64: counted by its full address it would have
+    as many offers as it liked (phase 3's security review, F9)."""
+    bench = Bench()
+    for number in range(10):
+        assert offer_from(bench, f'2001:db8:1:2::{number + 1:x}').status_code == 404
+    assert offer_from(bench, '2001:db8:1:2:ffff:ffff:ffff:ffff').status_code == 429
+    assert offer_from(bench, '2001:db8:1:3::1').status_code == 404
+
+
+def test_downloads_and_unverified_requests_are_counted_by_the_64_too():
+    bench = Bench(settings=RelaySettings(syncs_per_minute=2))
+    bench.paired()
+    for number in range(2):
+        assert bench.client.post('/printer/connector/sync', json=IDLE,
+                                 headers=bench.headers(token='forged'),
+                                 environ_base={'REMOTE_ADDR': f'2001:db8::{number + 1}'}
+                                 ).status_code == 401
+    assert bench.client.post('/printer/connector/sync', json=IDLE,
+                             headers=bench.headers(token='forged'),
+                             environ_base={'REMOTE_ADDR': '2001:db8::99'}).status_code == 429
+
+
+@pytest.mark.parametrize('address, key', [
+    ('203.0.113.7', '203.0.113.7'), ('2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'),
+    ('::ffff:203.0.113.7', '203.0.113.7'), ('unknown', 'unknown')])
+def test_the_key_an_address_is_counted_by(address, key):
+    assert address_key(address) == key
 
 
 def test_the_figures_are_the_guides():

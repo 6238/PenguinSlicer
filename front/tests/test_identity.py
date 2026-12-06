@@ -124,7 +124,7 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
 NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
-              "/connector.py", "/connector/<wheel>", "/health"}
+              "/connector.py", "/connector/<wheel>", "/health", "/health/joints"}
 
 
 @pytest.mark.parametrize("relay", [False, True])
@@ -137,7 +137,8 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
     found = offered(app)
     # The printer connector's file and its code are offered only with a relay.
     assert {path for _method, path in found} & NO_SIGN_IN == {
-        "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health"} | (
+        "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
+        "/health/joints"} | (
         {"/connector.py", "/connector/<wheel>"} if relay else set())
     for method, rule in sorted(found):
         if rule in NO_SIGN_IN:
@@ -272,7 +273,7 @@ def test_a_restart_with_the_same_key_reads_every_cookie_set_before_it(tmp_path, 
 
 def test_a_restart_with_another_key_reads_no_cookie_set_before_it(tmp_path, clock):
     value = cookie_value(sign_in(front(tmp_path, clock).test_client()))
-    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY="a-key-after-the-restart"))
+    after = planted(front(tmp_path, clock, PENGUIN_COOKIE_KEY="0d1e" * 16))
     client = after.test_client()
     client.set_cookie(COOKIE_NAME, value)
     assert client.get("/api/test-who").status_code == 401
@@ -280,7 +281,8 @@ def test_a_restart_with_another_key_reads_no_cookie_set_before_it(tmp_path, cloc
 
 # Two cookie keys (phase 3).
 
-NEW_KEY = "a-new-cookie-key-only-the-tests-use-c41d"
+NEW_KEY = "c41d" * 16
+OLD_KEY = "0b9e" * 16
 
 
 def test_a_cookie_made_with_the_previous_key_is_accepted_and_renewed(tmp_path, clock):
@@ -314,7 +316,7 @@ def test_once_the_previous_key_is_removed_its_cookie_is_no_sign_in(tmp_path, clo
 
 def test_a_cookie_made_with_the_current_key_is_read_beside_a_previous_one(tmp_path, clock):
     log = Lines()
-    app = planted(front(tmp_path, clock, log, PENGUIN_COOKIE_KEY_PREVIOUS="an-old-key-0b9e"))
+    app = planted(front(tmp_path, clock, log, PENGUIN_COOKIE_KEY_PREVIOUS=OLD_KEY))
     client = app.test_client()
     sign_in(client)
     assert client.get("/api/test-who").status_code == 200
@@ -335,7 +337,7 @@ def test_a_previous_key_without_a_current_one_stops_the_start():
 
     with pytest.raises(SettingError, match="^PENGUIN_COOKIE_KEY_PREVIOUS: "):
         Settings.from_environ({"PENGUIN_DEV_IDENTITY": "1",
-                               "PENGUIN_COOKIE_KEY_PREVIOUS": "an-old-key-0b9e"})
+                               "PENGUIN_COOKIE_KEY_PREVIOUS": OLD_KEY})
 
 
 def test_without_a_cookie_key_a_key_is_made_in_memory_and_a_restart_signs_in_again(

@@ -26,8 +26,9 @@ commands print is in Pacific time.
   sent; held (buffered by a host), they arrive late and together. It ends with the stream,
   or after `--seconds` (120).
 - `memory` holds what it is given open for `--minutes` (3) and reads the front server's
-  once-a-minute `load` lines from the log bucket (the log reader's credential,
-  `PENGUIN_LOG_READER_*`): its memory, streams, connections and threads in use, before and
+  once-a-minute `load` lines from the log bucket (read as the log-reading command reads it,
+  with keys derived from the agents' Cloudflare token): its memory, streams, connections and
+  threads in use, before and
   while they are held. `--streams-file` lists, one a line, `<group> <slice job id>` of the
   signed-in user's slice jobs, four at most for one user (one cookie holds four streams;
   forty need ten users); `--tokens-file` lists paired connectors' tokens, one a line, each

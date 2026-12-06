@@ -36,14 +36,15 @@ test-parallel:
 	$(PYTEST) -q -n $(WORKERS) $(CURDIR)/tests
 
 # The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
-# Onshape app's credentials are in ONSHAPE_CLIENT_ID and ONSHAPE_CLIENT_SECRET: serves on
-# PORT until one real sign-in comes back to PENGUIN_BASE_URL/signin/callback, then writes the
-# record of its shapes (README-details.md, "The calibration run").
-#   PENGUIN_BASE_URL=http://localhost:6240 make -C front onshape-calibration PORT=6240
+# PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and
+# its secret in PENGUINSLICER_ONSHAPE_CLIENT_SECRET. Serves at http://localhost:6238 (the only
+# development address registered with the app; it stops, saying so, when the port is taken,
+# as it is while the owner's running copy or PenguinCAM's development server runs) until one
+# real sign-in comes back, then writes the record of its shapes (README-details.md, "The
+# calibration run").
 CALIBRATION_HOST ?= 0.0.0.0
 onshape-calibration:
-	@test -n "$(PORT)" || { echo "give PORT, the port PENGUIN_BASE_URL names"; exit 2; }
-	$(PYTHON) -m penguin_front onshape-calibration --host $(CALIBRATION_HOST) --port $(PORT)
+	$(PYTHON) -m penguin_front onshape-calibration --host $(CALIBRATION_HOST)
 
 # Branch coverage of the package under the fast suite.
 coverage:
@@ -59,12 +60,12 @@ test-r2:
 	$(PYTEST) -q -p no:randomly $(CURDIR)/calibration
 
 # The check after each deploy: URL=<the service's address> EXPECT=<the front service's commit
-# or version> EXPECT_SLICE=<the slice service's commit or version> [SINCE=<when the deploy
-# began>]; reads the log bucket with PENGUIN_LOG_READER_*. Exits 1 with a plain report when
-# not healthy, 2 for an argument or a setting refused.
+# or version> EXPECT_SLICE=<the slice service's commit or version>; asks only what needs no
+# sign-in, the report of the joints among it, and holds no credential. Exits 1 with a plain
+# report when not healthy, 2 for an argument refused.
 test-hosted:
 	$(PYTHON) -m penguin_front check-deploy --url "$(URL)" --expect "$(EXPECT)" \
-		--expect-slice "$(EXPECT_SLICE)" $(if $(SINCE),--since "$(SINCE)")
+		--expect-slice "$(EXPECT_SLICE)"
 
 # The command that reads the log bucket: ARGS="--report errors --since 7d", and the rest of
 # `python -m penguin_front log --help`.

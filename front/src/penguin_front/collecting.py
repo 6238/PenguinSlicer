@@ -53,23 +53,46 @@ class Collector:
         self._log = log
         self._stopping = threading.Event()
         self._thread = None
+        self._ended = threading.Event()
+        self._starting = threading.Lock()
         #: Set once the list has been read and every slice job of it handled.
         self.collected = threading.Event()
 
     def start(self):
-        self._thread = threading.Thread(target=self.run, name="collect", daemon=True)
-        self._thread.start()
+        """Collect on a thread of its own: at the front server's claim, and again each time
+        it takes the background work up again; nothing while a collection still runs."""
+        with self._starting:
+            if self._thread is not None and not self._ended.is_set():
+                return
+            self._ended = threading.Event()
+            self._thread = threading.Thread(target=self._run, args=(self._ended,),
+                                            name="collect", daemon=True)
+            self._thread.start()
+
+    def _run(self, ended):
+        try:
+            self.run()
+        finally:
+            ended.set()
+            self._clock.wake()
 
     def halt(self):
         """Collect no more (the front server asked to stop); returns at once."""
         self._stopping.set()
         self._clock.wake()
 
-    def stop(self):
-        """End the collection at its next wait, and wait for it."""
+    def stop(self, bound_s=None):
+        """End the collection at its next wait, and wait for it: for as long as it takes, or
+        at most `bound_s` on the clock. Gives whether it ended."""
         self.halt()
-        if self._thread is not None:
-            self._thread.join()
+        with self._starting:
+            thread, ended = self._thread, self._ended
+        if thread is None:
+            return True
+        if bound_s is None:
+            thread.join()
+            return True
+        return ended.is_set() or self._clock.sleep(bound_s, ended)
 
     def run(self):
         waits = _Waits()

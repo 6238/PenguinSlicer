@@ -18,6 +18,8 @@ restart_policy = "ON_FAILURE"
 restart_retries = 10
 
 [cloudflare]
+# The zone and the address below are also constants of the commands' code, which refuse any
+# other: they may be read here, not changed here.
 zone = "popcornpenguins.com"
 r2_endpoint = "https://{account}.r2.cloudflarestorage.com"
 
@@ -77,13 +79,16 @@ PENGUIN_LOG_BUCKET = "{log_bucket}"
 PENGUIN_FRONT_STOP_S = "30"
 PENGUIN_BEHIND_RAILWAY_EDGE = "1"
 # The PenguinSlicer Onshape app's client identifier: not a secret (every signing-in user sees
-# it in the address bar). TO BE FILLED with the owner's value: while it is empty the setup
-# command stops, naming it.
-ONSHAPE_CLIENT_ID = ""
+# it in the address bar), as Onshape's page of the app gives it, its closing `=` part of it
+# (the owner registered the app on Sat 2026-12-05). Left empty, the setup command stops,
+# naming it. The Onshape calibration run (`make -C front onshape-calibration`) reads it from
+# here too. Never ONSHAPE_CLIENT_ID: that name carries another product's credentials in the
+# owner's shells and the agents' containers, and the loader refuses it.
+PENGUIN_ONSHAPE_CLIENT_ID = "DGRQIKS4MU7OR7WQKI2OJAFE33FCK3M25FK3KYA="
 
 [services.penguinslicer-front.owner_secrets]
 # The variable at Railway = the variable the owner's secret arrives in where the commands run.
-ONSHAPE_CLIENT_SECRET = "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"
+PENGUIN_ONSHAPE_CLIENT_SECRET = "PENGUINSLICER_ONSHAPE_CLIENT_SECRET"
 PENGUIN_R2_ACCESS_KEY_ID = "PENGUINSLICER_R2_ACCESS_KEY_ID"
 PENGUIN_R2_SECRET_ACCESS_KEY = "PENGUINSLICER_R2_SECRET_ACCESS_KEY"
 
@@ -92,8 +97,3 @@ PENGUIN_R2_SECRET_ACCESS_KEY = "PENGUINSLICER_R2_SECRET_ACCESS_KEY"
 # Railway and never shown: 32 random bytes as 64 hexadecimal digits.
 PENGUIN_COOKIE_KEY = 32
 PENGUIN_RELAY_SECRET_KEY = 32
-
-[check]
-# The deploy check's credential for the log bucket, as the owner's secrets name it.
-log_access_key_id = "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID"
-log_secret_access_key = "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"
