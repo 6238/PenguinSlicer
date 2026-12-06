@@ -1116,7 +1116,7 @@ def test_a_progress_event_that_is_not_an_object_is_a_fault():
 def test_the_slice_services_own_example_stream_gives_its_reports():
     lines = (EXAMPLES / "slice-http" / "events.txt").read_text().splitlines() + [""]
     sequences = [r["sequence"] for r in reports_of(lines)]
-    assert sequences == [1, 2, 3, 17, 17, 38]
+    assert sequences == [1, 2, 3, 17, 38]          # the comment line is passed over
 
 
 def test_the_waits_figures():

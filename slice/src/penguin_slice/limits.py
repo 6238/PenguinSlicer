@@ -31,7 +31,9 @@ MAX_PARTS = 25
 # guide's figure, chosen without a measurement. It bounds what one submission makes the
 # slice service read.
 MAX_PLATE_CONFIGURATION_BYTES = 1_048_576
-PLATE_SLICE_TIMEOUT_S = 240                      # the sample part keeps slicer.DEFAULT_TIMEOUT_S
+# The time limit: the default of the setting PENGUIN_SLICE_TIME_LIMIT_S (time_limit_s), the
+# longest one Orca may run on a plate. The sample part keeps slicer.DEFAULT_TIMEOUT_S.
+PLATE_SLICE_TIMEOUT_S = 240
 # One sliced file: the guide's figure, the third guard after a good slice. It bounds what each
 # preview, download and print moves, well inside the 100 MB Cloudflare allows one request.
 # The largest measured is 14.1 MB (slice/README-details.md, "Plate limits").
@@ -68,9 +70,31 @@ TIME_PER_INSTANCE_S = 0.35
 TIME_PER_CM3_S = 0.008
 TIME_SUPPORTS_FACTOR = 1.3
 
+# The slice service's places and its time limit, settings of the slice service read at start
+# (slice/README-details.md, "Settings"): how many Orcas run at once, how many slice jobs may
+# wait behind them, and the longest one Orca may run. Each is refused at start, naming it,
+# when it is not a whole number in its range written in the digits 0 to 9.
+TIME_LIMIT_ENV = "PENGUIN_SLICE_TIME_LIMIT_S"
+MAX_RUNNING_ENV = "PENGUIN_SLICE_MAX_RUNNING"
+MAX_WAITING_ENV = "PENGUIN_SLICE_MAX_WAITING"
+DEFAULT_MAX_RUNNING = 1           # Orcas at once: memory decides (slice/README.md, "Run one slice at a time")
+DEFAULT_MAX_WAITING = 4           # the owner's figure, Wed 2026-12-02
+# (least, most) of each: the time limit 1 s to a day; 1 to 16 Orcas; 0 to 100 waiting.
+TIME_LIMIT_RANGE = (1, 86_400)
+MAX_RUNNING_RANGE = (1, 16)
+MAX_WAITING_RANGE = (0, 100)
+
 # The stop rule for scripts/measure_plate.py: a measurement is stopped when Orca passes it.
-MEASURE_STOP_MB = 3 * 1024                        # 3 GB: the memory watchdog's ceiling while measuring
-MEASURE_MAX_SECONDS = 180
+# Above the hosted ceiling's starting figure of 6,000 MB by more than the largest rise
+# measured between two of the watchdog's readings (502 MB), so a plate that reaches the
+# hosted ceiling is measured whole (*proposed*).
+MEASURE_STOP_MB = 7 * 1024
+# The longest one measured slice may run: far past the time limit, since the measurement is
+# what sets the time limit (*proposed*).
+MEASURE_MAX_SECONDS = 1800
+# A slice that passes this share of the memory ceiling or of the time limit, without being
+# stopped by it, writes a line marked as a warning (*proposed*: 80 percent).
+NEAR_LIMIT_SHARE = 0.8
 
 
 
@@ -139,6 +163,53 @@ def max_peak_mb(environ=None):
     if not _PEAK_MB_RE.fullmatch(raw) or int(raw) == 0:
         raise SettingError(BAD_SETTING_MESSAGE.format(env=MAX_PEAK_MB_ENV, value=repr(raw[:40])))
     return int(raw)
+
+
+BAD_WHOLE_SETTING_MESSAGE = ("The setting {env} is {value}, which is not a whole number of {unit} from {least} to "
+                             "{most} written in the digits 0 to 9; set it so, or unset it for the default of "
+                             "{default}.")
+
+
+def _whole_setting(environ, env, default, least, most, unit):
+    """A whole-number setting: `default` when unset or empty, else its value, which must be
+    plain ASCII digits from `least` to `most`. Raises SettingError naming it otherwise."""
+    raw = (os.environ if environ is None else environ).get(env, "")
+    if raw == "":
+        return default
+    if not re.fullmatch(r"[0-9]{1,12}", raw) or not least <= int(raw) <= most:
+        raise SettingError(BAD_WHOLE_SETTING_MESSAGE.format(env=env, value=repr(raw[:40]), unit=unit, least=least,
+                                                            most=f"{most:,}", default=default))
+    return int(raw)
+
+
+def time_limit_s(environ=None):
+    """The time limit in seconds: PENGUIN_SLICE_TIME_LIMIT_S, PLATE_SLICE_TIMEOUT_S (240) by default."""
+    return _whole_setting(environ, TIME_LIMIT_ENV, PLATE_SLICE_TIMEOUT_S, *TIME_LIMIT_RANGE, "seconds")
+
+
+def max_running(environ=None):
+    """How many Orcas run at once: PENGUIN_SLICE_MAX_RUNNING, DEFAULT_MAX_RUNNING (1) by default."""
+    return _whole_setting(environ, MAX_RUNNING_ENV, DEFAULT_MAX_RUNNING, *MAX_RUNNING_RANGE, "slices")
+
+
+def max_waiting(environ=None):
+    """How many slice jobs may wait: PENGUIN_SLICE_MAX_WAITING, DEFAULT_MAX_WAITING (4) by default."""
+    return _whole_setting(environ, MAX_WAITING_ENV, DEFAULT_MAX_WAITING, *MAX_WAITING_RANGE, "slice jobs")
+
+
+def near_limit(peak_kb, ceiling_mb, orca_s, time_limit):
+    """The limits a slice came near without reaching (NEAR_LIMIT_SHARE of each): a list of
+    ("memory", value, limit) and ("time", value, limit), the value over the share and not over
+    the limit itself, since a slice over a limit is reported by the limit's own error."""
+    near = []
+    if peak_kb is not None and ceiling_mb:
+        ceiling_kb = ceiling_mb * 1024
+        if NEAR_LIMIT_SHARE * ceiling_kb < peak_kb <= ceiling_kb:
+            near.append(("memory", peak_kb, ceiling_kb))
+    if orca_s is not None and time_limit:
+        if NEAR_LIMIT_SHARE * time_limit < orca_s <= time_limit:
+            near.append(("time", orca_s, time_limit))
+    return near
 
 
 def estimate_peak_mb(instance_volumes_mm3, supports_on):

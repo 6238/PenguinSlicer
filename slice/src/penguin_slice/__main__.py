@@ -2,6 +2,10 @@
 
     uv run python -m penguin_slice serve --work <dir> [--host 127.0.0.1] [--port 8640]
 
+`--host ::` listens on every address of both families, IPv6 and IPv4, as the slice container
+does on Railway's private network (slice/container/as-the-service.sh); the default is the
+loopback address only.
+
 `serve` runs the HTTP interface (web.py) on a threaded server, writing one JSON log line for
 each slice job transition and each of its own on stderr, until it is asked to stop. Ctrl-C
 and SIGTERM (what a container host sends) are the same request to stop
@@ -28,10 +32,12 @@ import logging
 import os
 import queue
 import signal
+import socket
 import sys
 import threading
+import traceback
 
-from werkzeug.serving import WSGIRequestHandler, make_server
+from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
 from .limits import SettingError
 
@@ -73,8 +79,13 @@ class _ToTheLog(logging.Handler):
             message = record.getMessage()
         except Exception as exc:                  # noqa: BLE001 - a bad format never stops the server
             message = f"(unformattable: {exc!r})"
-        self._log({"event": "http_server_message", "level": record.levelname.lower(),
-                   "message": message[:HTTP_SERVER_MESSAGE_CHARS]})
+        entry = {"event": "http_server_message", "level": record.levelname.lower(),
+                 "message": message[:HTTP_SERVER_MESSAGE_CHARS]}
+        if record.exc_info:
+            # An exception the web server caught (one raised while an answer was being
+            # streamed, for one): every exception's line carries its stack trace.
+            entry["traceback"] = "".join(traceback.format_exception(*record.exc_info))[-HTTP_SERVER_MESSAGE_CHARS:]
+        self._log(entry)
 
 
 @contextlib.contextmanager
@@ -220,6 +231,22 @@ class InFlight:
     def wait_idle(self, seconds):
         with self._changed:
             return self._changed.wait_for(lambda: not self._answering, seconds)
+
+
+class _Server(ThreadedWSGIServer):
+    """werkzeug's threaded server, which on an IPv6 address (`--host ::`, as the slice
+    container listens on Railway's private network) also takes IPv4: IPV6_V6ONLY is cleared
+    before it binds, whatever the machine's default (net.ipv6.bindv6only)."""
+
+    def server_bind(self):
+        if self.address_family == socket.AF_INET6:
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+def make_server(host, port, app, threaded=True, request_handler=None):
+    """The threaded server `serve` listens on (werkzeug's make_server, but for _Server)."""
+    return _Server(host, port, app, request_handler)
 
 
 def serve(args, stderr):

@@ -57,6 +57,7 @@ class PlateConfiguration:
     estimated_peak_mb: int | None = None
     expected_s: float | None = None
     memory_ceiling_mb: int | None = None  # the watchdog's ceiling; None: limits.max_peak_mb()
+    time_limit_s: int | None = None       # the longest Orca may run; None: limits.PLATE_SLICE_TIMEOUT_S
     work_dir: Path | None = None        # the HTTP interface's folder for this slice job's files
     plate_id: str | None = None
     submission_id: str | None = None
@@ -76,8 +77,10 @@ class PlateConfiguration:
             "printer": self.printer, "filament": self.filament, "process": self.process,
             "overrides": dict(self.overrides), "supports_on": self.supports_on,
             "estimated_peak_mb": self.estimated_peak_mb, "memory_ceiling_mb": self.memory_ceiling_mb,
-            "expected_s": self.expected_s,
+            "time_limit_s": self.time_limit_s, "expected_s": self.expected_s,
+            "part_count": len(self.parts), "instance_count": len(self.instances),
             "parts": {ref: {"name": p.name, "sha256": p.sha256, "units": p.units, "triangles": p.triangles,
+                            "bytes": self.stored[ref].size if ref in self.stored else None,
                             **{k: p.health.get(k) for k in (
                 "size_mm", "volume_mm3", "volume_basis", "watertight", "shells", "open_edges")},
                 "warnings": [w["code"] for w in p.warnings]} for ref, p in self.parts.items()},
@@ -254,7 +257,8 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
     profiles = SliceProfiles(configuration.profiles.printer, configuration.profiles.filament, process)
     try:
         result = slice_plate(model, profiles, scratch / SLICE_DIR, stop=stop, on_progress=on_progress,
-                             memory_ceiling_mb=configuration.memory_ceiling_mb)
+                             memory_ceiling_mb=configuration.memory_ceiling_mb,
+                             timeout_s=configuration.time_limit_s or limits.PLATE_SLICE_TIMEOUT_S)
     except SliceError as exc:
         _fit_to_plate(exc, configuration)
         raise
