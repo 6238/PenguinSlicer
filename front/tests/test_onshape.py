@@ -41,6 +41,18 @@ def tokens_from(standin, client):
     return client.exchange(query_of(back)["code"])
 
 
+def test_a_client_id_ending_in_an_equals_sign_reaches_onshape_intact(client, standin):
+    # The PenguinSlicer app's id ends in `=` (registered Sat 2026-12-05): encoded as %3D in
+    # the approval address, and whole in HTTP Basic; the stand-in compares both.
+    from urllib.parse import parse_qs, urlsplit
+
+    assert CLIENT_ID.endswith("=")
+    address = client.approval_address("s")
+    assert "client_id=" + CLIENT_ID[:-1] + "%3D&" in address
+    assert parse_qs(urlsplit(address).query)["client_id"] == [CLIENT_ID]
+    assert tokens_from(standin, client)["access"]
+
+
 def test_onshapes_addresses_are_those_seen_working_unless_a_setting_replaces_them(log, clock):
     # SEEN working in PenguinCAM: cad.onshape.com, the credentials in HTTP Basic. The
     # documented host is what the settings switch to.

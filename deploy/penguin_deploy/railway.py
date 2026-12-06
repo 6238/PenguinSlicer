@@ -190,6 +190,17 @@ class Railway:
                              "serviceId": self._known(name), "name": variable, "value": value,
                              "skipDeploys": True}})
 
+    def set_variables(self, name, environment, values):
+        """Set several variables in one change, without starting a deploy: either all are
+        set or none is. BELIEVED: `variableCollectionUpsert`, from Railway's public GraphQL
+        schema, never called in a trial."""
+        self._ask("mutation($input: VariableCollectionUpsertInput!) { "
+                  "variableCollectionUpsert(input: $input) }",
+                  {"input": {"projectId": self.project_id,
+                             "environmentId": self.environment_id(environment),
+                             "serviceId": self._known(name), "variables": dict(values),
+                             "skipDeploys": True}})
+
     def create_custom_domain(self, name, environment, domain, port):
         self._ask("mutation($input: CustomDomainCreateInput!) { customDomainCreate(input: $input) "
                   "{ id } }", {"input": {"projectId": self.project_id, "domain": domain,

@@ -22,7 +22,6 @@ import os
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
 
 from . import config, deploy as deploy_module, r2_calibration, setup as setup_module
 from .cloudflare import Cloudflare, CloudflareError
@@ -33,9 +32,11 @@ TOKENS = {"railway": "RAILWAY_API_TOKEN", "cloudflare": "POPCORNPENGUINS_CLOUDFL
 ACCOUNT = setup_module.ACCOUNT_VARIABLE
 #: What each command needs from the environment, beyond the owner's secrets the setup command
 #: names itself (`setup.owner_secrets_missing`).
+#: The deploy check holds no credential (it asks the front server's report of its joints), so
+#: deploying and checking need Railway's token alone.
 NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
-         "deploy": (TOKENS["railway"], ACCOUNT),
-         "check": (TOKENS["railway"], ACCOUNT),
+         "deploy": (TOKENS["railway"],),
+         "check": (TOKENS["railway"],),
          "check-credentials": (ACCOUNT,),
          "r2-calibration": (TOKENS["cloudflare"], ACCOUNT)}
 #: The tools each command runs.
@@ -63,7 +64,7 @@ def parse(argv):
                         help="take a commit that is not on main")
     commands.add_parser("check", help="run the deploy check alone")
     commands.add_parser("check-credentials",
-                        help="try the owner's R2 credentials on the two buckets")
+                        help="try the owner's R2 credential on the two buckets")
     commands.add_parser("r2-calibration",
                         help="run the bucket interface's tests against a throwaway bucket of "
                              "the run's own")
@@ -80,12 +81,9 @@ def _found(tool):
 
 
 def missing_for(command, settings, environ, found=_found):
-    """What `command` needs and lacks, in the order named: each variable, then each tool;
-    and for the deploy and check commands the log bucket's read-only credential."""
+    """What `command` needs and lacks, in the order named: each variable, then each tool.
+    The setup command names the owner's secrets itself (it may go on without them)."""
     missing = [name for name in NEEDS[command] if not environ.get(name)]
-    if command in ("deploy", "check", "check-credentials"):
-        missing += [settings.check[k] for k in ("log_access_key_id", "log_secret_access_key")
-                    if not environ.get(settings.check[k])]
     if command == "check-credentials":
         missing += [source for source in settings.owner_secrets("penguinslicer-front").values()
                     if source.startswith("PENGUINSLICER_R2_") and not environ.get(source)]
@@ -112,8 +110,7 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             raise config.MissingSecret(missing)
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
-        check = check or (lambda commits, since=None: deploy_module.run_check(
-            settings, commits, environ, since))
+        check = check or (lambda commits: deploy_module.run_check(settings, commits, environ))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         if args.command == "setup":
@@ -123,9 +120,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             say("the hosting is set up as the settings file says")
         elif args.command == "check-credentials":
             if try_credentials() != 0:
-                raise setup_module.CredentialsFailed("the owner's R2 credentials did not "
-                                                     "pass their check (its report is above)")
-            say("the owner's R2 credentials passed their check")
+                raise setup_module.CredentialsFailed("the owner's R2 credential did not "
+                                                     "pass its check (its report is above)")
+            say("the owner's R2 credential passed its check")
         elif args.command == "r2-calibration":
             calibrate = calibrate or r2_calibration.calibrate
             if calibrate(settings, cloudflare, environ, say=say) != 0:
@@ -133,12 +130,11 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         elif args.command == "deploy":
             deploy_module.deploy(settings, args.commit, railway, git, check, say=say,
                                  clock=clock, sleep=sleep, allow_unmerged=args.allow_unmerged,
-                                 every_service=args.every_service,
-                                 since=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+                                 every_service=args.every_service)
         else:
             railway.resolve(settings.project_id)
             commits = {name: railway.variables(name, settings.environment.name).get(
-                config.RELEASE_VARIABLE) for name in config.SERVICES}
+                config.DEPLOYED_VARIABLE) for name in config.SERVICES}
             if not all(commits.values()):
                 raise deploy_module.DeployFailed("no commit is recorded for a service: deploy "
                                                  "it first")

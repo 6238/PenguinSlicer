@@ -82,6 +82,15 @@ def test_a_variable_is_set_without_a_deploy():
         "name": "PORT", "value": "8640", "skipDeploys": True}
 
 
+def test_several_variables_are_set_in_one_change_without_a_deploy():
+    client, opener = railway({"data": {"variableCollectionUpsert": True}})
+    client.set_variables("penguinslicer-slice", "production", {"A": "1", "B": "2"})
+    assert "variableCollectionUpsert" in opener.body()["query"]
+    assert opener.body()["variables"]["input"] == {
+        "projectId": config.PROJECT_ID, "environmentId": "e-p", "serviceId": "s-slice",
+        "variables": {"A": "1", "B": "2"}, "skipDeploys": True}
+
+
 def test_a_service_is_created_in_one_environment():
     client, opener = railway({"data": {"serviceCreate": {"id": "s-front", "name": "x"}}})
     assert client.create_service("penguinslicer-front", "production") == "s-front"
@@ -378,10 +387,44 @@ def test_whether_a_commit_is_on_main():
 
 
 def test_the_paths_changed_between_two_commits():
-    run = Run((0, b""), (0, b"front/a.py\nslice/b.py\n"))
+    run = Run((0, b""), (0, b"front/a.py\0slice/b.py\0"))
     assert Git("/r", run=run).changed("a" * 40, "b" * 40) == ["front/a.py", "slice/b.py"]
+    assert run.argv[1][-5:] == ["--name-only", "--no-renames", "-z", "a" * 40, "b" * 40]
     assert Git("/r", run=Run((1, b""))).changed("a" * 40, "b" * 40) is None
     assert Git("/r", run=Run()).changed("not-a-commit", "b" * 40) is None
+
+
+def test_the_paths_changed_with_real_git_a_move_a_deletion_and_odd_names(tmp_path):
+    # The deploys review's finding 3: a file moved out of an image's folder, a deleted one,
+    # a name git quotes (not ASCII) and one with a space are each seen under its own path.
+    repository = tmp_path / "repository"
+    (repository / "front").mkdir(parents=True)
+    (repository / "slice").mkdir()
+    for name in ("front/helper.py", "slice/gone.py", "front/café.py", "front/a b.py"):
+        (repository / name).write_text(f"# {name}\n" * 20)
+
+    def git(*argv):
+        return subprocess.run(["git", "-C", str(repository), "-c", "user.name=t",
+                               "-c", "user.email=t@example.invalid", *argv],
+                              check=True, capture_output=True).stdout.decode().strip()
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "one")
+    old = git("rev-parse", "HEAD")
+    (repository / "docs").mkdir()
+    git("mv", "front/helper.py", "docs/helper.py")
+    git("rm", "-q", "slice/gone.py")
+    (repository / "front" / "café.py").write_text("changed\n")
+    (repository / "front" / "a b.py").write_text("changed\n")
+    git("commit", "-qam", "two")
+    new = git("rev-parse", "HEAD")
+    changed = Git(repository).changed(old, new)
+    assert sorted(changed) == ["docs/helper.py", "front/a b.py", "front/café.py",
+                               "front/helper.py", "slice/gone.py"]
+    settings = config.load()
+    assert {s for path in changed for s in settings.service_of(path)} == {
+        "penguinslicer-front", "penguinslicer-slice"}
 
 
 def test_a_commit_is_exported_whole_with_real_git(tmp_path):

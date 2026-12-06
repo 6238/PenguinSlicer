@@ -169,14 +169,21 @@ def test_the_front_services_variables_are_filled():
     assert all("{" not in v for v in front.values())
 
 
+def test_the_onshape_apps_client_identifier_is_read_whole_its_closing_equals_sign_kept():
+    # Registered by the owner on Sat 2026-12-05; not a secret.
+    front = SETTINGS.variables("penguinslicer-front", "acct")
+    assert front["PENGUIN_ONSHAPE_CLIENT_ID"] == "DGRQIKS4MU7OR7WQKI2OJAFE33FCK3M25FK3KYA="
+
+
 def test_the_owner_secrets_names():
     assert SETTINGS.owner_secrets("penguinslicer-front") == {
         "PENGUIN_ONSHAPE_CLIENT_SECRET": "PENGUINSLICER_ONSHAPE_CLIENT_SECRET",
         "PENGUIN_R2_ACCESS_KEY_ID": "PENGUINSLICER_R2_ACCESS_KEY_ID",
         "PENGUIN_R2_SECRET_ACCESS_KEY": "PENGUINSLICER_R2_SECRET_ACCESS_KEY"}
     assert SETTINGS.owner_secrets("penguinslicer-slice") == {}
-    assert SETTINGS.check == {"log_access_key_id": "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID",
-                              "log_secret_access_key": "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"}
+    # No credential for the log bucket: the deploy check reads no bucket, and the agents read
+    # the log with their Cloudflare token (the owner's decision of Sat 2026-12-05).
+    assert "LOG_R2" not in config.SETTINGS.read_text()
 
 
 def test_the_draining_times_and_stop_bounds_fit_together():

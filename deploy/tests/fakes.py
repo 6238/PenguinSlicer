@@ -7,23 +7,25 @@ staging, read beside these marks.
 """
 
 import itertools
+import re
 import tempfile
 from pathlib import Path
 
 from penguin_deploy import config
 from penguin_deploy.cloudflare import CloudflareError
 
-#: A made-up Onshape client id, as the owner will fill it into the settings file.
-CLIENT_ID = "made-up-client-id"
+#: A made-up Onshape client id, of the real one's form: it ends in `=`.
+CLIENT_ID = "MADEUPCLIENTIDNOTAREALONE0000000000000A="
 
 
-def filled_settings():
-    """The settings file as it is, with the Onshape app's client id filled in."""
-    text = config.SETTINGS.read_text()
-    assert 'PENGUIN_ONSHAPE_CLIENT_ID = ""' in text
+def filled_settings(client_id=CLIENT_ID):
+    """The settings file as it is, with the Onshape app's client id made up (or empty)."""
+    text, count = re.subn(r'(?m)^PENGUIN_ONSHAPE_CLIENT_ID = ".*"$',
+                          f'PENGUIN_ONSHAPE_CLIENT_ID = "{client_id}"',
+                          config.SETTINGS.read_text())
+    assert count == 1
     path = Path(tempfile.mkdtemp(prefix="penguin-deploy-test-")) / "settings.toml"
-    path.write_text(text.replace('PENGUIN_ONSHAPE_CLIENT_ID = ""',
-                                 f'PENGUIN_ONSHAPE_CLIENT_ID = "{CLIENT_ID}"'))
+    path.write_text(text)
     return config.load(path)
 from penguin_deploy.railway import RailwayError
 
@@ -130,6 +132,17 @@ class FakeRailway:
         `--skip-deploys`, trials/railway.md, "Notes on the tools")."""
         self.variables_of.setdefault(self._key(name, environment), {})[variable] = value
         self.calls.append(("set_variable", name, environment, variable))
+
+    def set_variables(self, name, environment, values):
+        """BELIEVED (Railway's GraphQL schema, never called in a trial):
+        `variableCollectionUpsert` sets several variables in one change, all or none. A test
+        makes it fail (`refuse_collection`) to see that nothing is set."""
+        if self.refuse_collection:
+            raise RailwayError("Railway refused: made to fail by the test")
+        self.variables_of.setdefault(self._key(name, environment), {}).update(values)
+        self.calls.append(("set_variables", name, environment, tuple(sorted(values))))
+
+    refuse_collection = False
 
     def create_custom_domain(self, name, environment, domain, port):
         """SEEN (trials/railway.md, D): Railway answers a CNAME target and a TXT record to

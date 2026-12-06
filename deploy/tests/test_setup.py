@@ -4,6 +4,7 @@ import pytest
 
 from fakes import CLIENT_ID, ENVIRONMENTS, FakeCloudflare, FakeRailway, filled_settings
 from penguin_deploy import config
+from penguin_deploy.railway import RailwayError
 from penguin_deploy.setup import CredentialsFailed, Unsafe, dns_records, setup
 
 SETTINGS = filled_settings()
@@ -12,9 +13,7 @@ HOST = "penguinslicer.popcornpenguins.com"
 OWNER = {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct-0123456789abcdef",
          "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "made-up-secret",
          "PENGUINSLICER_R2_ACCESS_KEY_ID": "made-up-key-id",
-         "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "made-up-key",
-         "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID": "made-up-log-key-id",
-         "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY": "made-up-log-key"}
+         "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "made-up-key"}
 
 
 def keys():
@@ -141,29 +140,17 @@ def test_an_owner_secret_absent_stops_it_before_anything_changes():
     assert railway.calls == [] and cloudflare.calls == []
 
 
-def test_the_log_buckets_read_only_credential_absent_stops_it_before_anything_changes():
-    # The deploy check reads the log bucket with it; found missing only after a deploy, it
-    # would leave the deploy unchecked (the documents review's S8).
-    railway, cloudflare = FakeRailway(), FakeCloudflare()
-    environ = {k: v for k, v in OWNER.items() if "_LOG_" not in k}
-    with pytest.raises(config.MissingSecret) as stopped:
-        run(railway, cloudflare, environ)
-    assert stopped.value.names == ["PENGUINSLICER_LOG_R2_ACCESS_KEY_ID",
-                                   "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"]
-    assert railway.calls == [] and cloudflare.calls == []
-
-
 def test_the_client_id_left_empty_in_the_settings_file_stops_it_naming_the_file():
     # The Onshape app's client id is a setting, not a secret (the owner, Sat 2026-12-05):
     # the settings file as committed holds it empty until the owner gives it.
     railway, cloudflare = FakeRailway(), FakeCloudflare()
+    empty = filled_settings("")
     with pytest.raises(config.MissingSecret) as stopped:
-        setup(config.load(), railway, cloudflare, OWNER, say=lambda s: None,
-              try_credentials=Tried())
+        setup(empty, railway, cloudflare, OWNER, say=lambda s: None, try_credentials=Tried())
     assert stopped.value.names == ["PENGUIN_ONSHAPE_CLIENT_ID (empty in deploy/settings.toml)"]
     assert railway.calls == []
     with pytest.raises(config.MissingSecret):
-        setup(config.load(), railway, cloudflare, OWNER, say=lambda s: None,
+        setup(empty, railway, cloudflare, OWNER, say=lambda s: None,
               allow_missing_secrets=True, make_key=keys(), try_credentials=Tried())
     assert "PENGUIN_ONSHAPE_CLIENT_ID" not in front_vars(railway)          # never set empty
 
@@ -207,7 +194,7 @@ def test_allowed_to_go_on_without_owner_secrets_it_does_the_rest_then_names_them
     with pytest.raises(config.MissingSecret) as stopped:
         run(railway, cloudflare, {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
             allow_missing_secrets=True)
-    assert len(stopped.value.names) == 5
+    assert len(stopped.value.names) == 3
     front = front_vars(railway)
     assert "PENGUIN_COOKIE_KEY" in front and "PENGUIN_ONSHAPE_CLIENT_SECRET" not in front
     assert len(cloudflare.dns) == 2
@@ -221,6 +208,35 @@ def test_a_front_service_that_exists_without_a_key_is_refused_never_given_a_new_
     with pytest.raises(Unsafe, match="PENGUIN_RELAY_SECRET_KEY"):
         run(railway, cloudflare)
     assert "PENGUIN_RELAY_SECRET_KEY" not in railway.variables_of[key]
+
+
+def test_a_run_cut_short_before_the_keys_is_taken_up_by_the_next():
+    # The deploys review's note 7: both keys are set in one change, and a front service with
+    # neither, never deployed, is given both by the next run.
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    railway.refuse_collection = True
+    with pytest.raises(RailwayError):
+        run(railway, cloudflare)
+    key = ("svc-penguinslicer-front", PROD)
+    assert not {"PENGUIN_COOKIE_KEY", "PENGUIN_RELAY_SECRET_KEY"} & set(
+        railway.variables_of.get(key, {}))
+    railway.refuse_collection = False
+    said = run(railway, cloudflare)
+    assert front_vars(railway)["PENGUIN_COOKIE_KEY"] == "a" * 64
+    assert "penguinslicer-front: PENGUIN_RELAY_SECRET_KEY made at random and set (never " \
+           "shown)" in said
+
+
+def test_a_deployed_front_service_without_either_key_is_refused():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare)
+    key = ("svc-penguinslicer-front", PROD)
+    for variable in ("PENGUIN_COOKIE_KEY", "PENGUIN_RELAY_SECRET_KEY"):
+        del railway.variables_of[key][variable]
+    instance_of(railway, "penguinslicer-front")["latestDeployment"] = {"id": "d1"}
+    with pytest.raises(Unsafe, match="never been deployed"):
+        run(railway, cloudflare)
+    assert "PENGUIN_COOKIE_KEY" not in railway.variables_of[key]
 
 
 def test_keys_are_kept_when_present():

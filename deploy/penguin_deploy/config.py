@@ -37,9 +37,14 @@ DNS_NAMES = (HOST, f"_railway-verify.{HOST}")
 #: Onshape credentials in the owner's shells and the agents' containers (PenguinSlicer's are
 #: PENGUIN_ONSHAPE_CLIENT_ID and PENGUIN_ONSHAPE_CLIENT_SECRET).
 REFUSED_VARIABLES = ("PENGUIN_DEV_IDENTITY", "ONSHAPE_CLIENT_ID", "ONSHAPE_CLIENT_SECRET")
-#: The variable each service carries: the full commit it runs (set by the deploy command,
-#: read by its image's build for the version).
+#: The variable each service carries for its build: the full commit being built (set by the
+#: deploy command before the upload, read by its image's build for the version).
 RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
+#: The record of the full commit each service runs: written by the deploy command only once
+#: Railway reports that commit's deploy succeeded, so a deploy cut short, refused or failed
+#: leaves the record at what still runs, and the next deploy deploys that service again (the
+#: deploys review's finding 2).
+DEPLOYED_VARIABLE = "PENGUIN_DEPLOYED_COMMIT"
 
 
 class Refused(Exception):
@@ -142,7 +147,6 @@ class Settings:
     environment: Environment
     services: dict
     buckets: dict
-    check: dict
 
     def ordered_services(self):
         return sorted(self.services.values(), key=lambda s: s.order)
@@ -226,4 +230,4 @@ def load(path=SETTINGS):
                     region=rail["region"], restart_policy=rail["restart_policy"],
                     restart_retries=rail["restart_retries"], zone=cloud["zone"],
                     r2_endpoint=cloud["r2_endpoint"], environment=environment,
-                    services=services, buckets=dict(raw["buckets"]), check=dict(raw["check"]))
+                    services=services, buckets=dict(raw["buckets"]))

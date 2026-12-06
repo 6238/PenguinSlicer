@@ -18,7 +18,9 @@ KEY = "7f3a" * 16
 #: A relay secret key only the tests use (64 hexadecimal digits); never a real one.
 RELAY_KEY = "5a" * 32
 #: An Onshape app's credentials only the tests use; never a real one.
-ONSHAPE_MADE_UP = {"PENGUIN_ONSHAPE_CLIENT_ID": "test-client-id-not-a-real-one",
+#: The id is of the real one's form, ending in `=`, which every sign-in against the stand-in
+#: (which compares it at the approval page and in HTTP Basic) carries through intact.
+ONSHAPE_MADE_UP = {"PENGUIN_ONSHAPE_CLIENT_ID": "TESTCLIENTIDNOTAREALONE00000000000000AB=",
                    "PENGUIN_ONSHAPE_CLIENT_SECRET": "test-client-secret-not-a-real-one"}
 #: The placeholder the wizard's build leaves in its page (contracts/wizard-front-server.md,
 #: "The wizard's built files").

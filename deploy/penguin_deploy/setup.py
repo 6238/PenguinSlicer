@@ -35,14 +35,12 @@ class CredentialsFailed(Exception):
 
 def owner_secrets_missing(settings, environ):
     """What the owner has still to give: a setting left empty in the settings file (named
-    with the file), or a variable an owner's secret arrives in that is absent (the log
-    bucket's read-only credential among them, which the deploy check needs)."""
+    with the file), or a variable an owner's secret arrives in that is absent."""
     missing = [f"{name} (empty in deploy/settings.toml)"
                for service in settings.ordered_services()
                for name, value in sorted(service.variables.items()) if value == ""]
     sources = [source for service in settings.ordered_services()
                for source in settings.owner_secrets(service.name).values()]
-    sources += [settings.check[k] for k in ("log_access_key_id", "log_secret_access_key")]
     for source in sources:
         if not environ.get(source) and source not in missing:
             missing.append(source)
@@ -72,7 +70,7 @@ def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
     if missing:
         say("the owner's R2 credentials were not tried: something is still to be given")
     elif try_credentials() != 0:
-        raise CredentialsFailed("the owner's R2 credentials did not pass their check (its "
+        raise CredentialsFailed("the owner's R2 credential did not pass its check (its "
                                 "report is above); nothing was given to Railway")
     railway.resolve(settings.project_id)
     for service in settings.ordered_services():
@@ -117,18 +115,26 @@ def _service(settings, environment, service, railway, environ, say, make_key):
         created = True
         say(f"{service.name}: added to {environment}")
     current = railway.variables(service.name, environment)
-    # The keys first: a run cut short after the creation must not leave a front service
-    # that a later run refuses for want of them.
-    for variable, size in service.made_keys.items():
-        if current.get(variable):
-            continue
-        if not created:
-            raise Unsafe(f"{service.name} in {environment} exists without {variable}. A new "
+    # The keys first, every one made before any is set and all set in one change, so that no
+    # run cut short leaves a front service holding one key and not the other. A service with
+    # none of them and never deployed has served nobody: its keys are made too, so a run cut
+    # short between the creation and the keys is taken up by the next run (the deploys
+    # review's note 7).
+    absent = [v for v in service.made_keys if not current.get(v)]
+    if absent:
+        fresh = created or (len(absent) == len(service.made_keys)
+                            and not (railway.instance(service.name, environment) or {}).get(
+                                "latestDeployment"))
+        if not fresh:
+            raise Unsafe(f"{service.name} in {environment} exists without {absent[0]}. A new "
                          "key would sign every user out or unpair every printer, so the setup "
-                         "command makes one only when it creates the service. Follow "
-                         "docs/guides/hosting.md, \"Replacing a secret\", to set it by hand.")
-        railway.set_variable(service.name, environment, variable, make_key(size))
-        say(f"{service.name}: {variable} made at random and set (never shown)")
+                         "command makes one only for a service that has never been deployed. "
+                         "Follow docs/guides/hosting.md, \"Replacing a secret\", to set it by "
+                         "hand.")
+        made = {variable: make_key(service.made_keys[variable]) for variable in absent}
+        railway.set_variables(service.name, environment, made)
+        for variable in absent:
+            say(f"{service.name}: {variable} made at random and set (never shown)")
     instance = railway.instance(service.name, environment)
     _reachable_only_as_designed(service, instance, railway, environment)
     _settings(settings, environment, service, instance, railway, say)
@@ -150,7 +156,7 @@ def _service(settings, environment, service, railway, environ, say, make_key):
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set from {source} (never shown)")
     named = set(want) | set(settings.owner_secrets(service.name)) | set(service.made_keys) \
-        | {config.RELEASE_VARIABLE}
+        | {config.RELEASE_VARIABLE, config.DEPLOYED_VARIABLE}
     for variable in sorted(current):
         # Railway's own variables (RAILWAY_*) are Railway's, not a setting changed by hand.
         if variable not in named and not variable.startswith("RAILWAY_"):

@@ -42,7 +42,7 @@ def ready(running=None):
               say=lambda s: None, allow_missing_secrets=True, try_credentials=lambda: 0)
     for name in (FRONT, SLICE):
         if running:
-            railway.set_variable(name, ENV, config.RELEASE_VARIABLE, running)
+            railway.set_variable(name, ENV, config.DEPLOYED_VARIABLE, running)
     railway.calls.clear()
     return railway
 
@@ -50,8 +50,8 @@ def ready(running=None):
 def go(railway, commit, *, check_status=0, git=None, **kwargs):
     clock, said, checked = Clock(), [], []
 
-    def check(commits, since=None):
-        checked.append((dict(commits), since))
+    def check(commits):
+        checked.append(dict(commits))
         return check_status
 
     commits = deploy(SETTINGS, commit, railway, git or FakeGit(GIT, main=MAIN), check,
@@ -61,11 +61,11 @@ def go(railway, commit, *, check_status=0, git=None, **kwargs):
 
 def test_a_release_changing_both_deploys_the_slice_service_first_then_checks_both():
     railway = ready(OLD)
-    commits, _, checked = go(railway, NEW, since="2026-12-06T04:00:00+00:00")
+    commits, _, checked = go(railway, NEW)
     assert [u[0] for u in railway.ups] == [SLICE, FRONT]
     assert all(u[3] == f"release {NEW}" and u[1] == ENV for u in railway.ups)
     assert commits == {FRONT: NEW, SLICE: NEW}
-    assert checked == [(commits, "2026-12-06T04:00:00+00:00")]
+    assert checked == [commits]
     assert railway.variables(SLICE, ENV)[config.RELEASE_VARIABLE] == NEW
 
 
@@ -73,7 +73,7 @@ def test_a_release_changing_one_service_deploys_it_alone_and_checks_each_at_its_
     railway = ready(OLD)
     _, _, checked = go(railway, SLICE_ONLY)
     assert [u[0] for u in railway.ups] == [SLICE]
-    assert checked == [({FRONT: OLD, SLICE: SLICE_ONLY}, None)]
+    assert checked == [{FRONT: OLD, SLICE: SLICE_ONLY}]
 
 
 def test_a_release_changing_no_image_deploys_nothing_and_still_checks():
@@ -98,7 +98,7 @@ def test_a_failed_check_fails_the_command_and_rolls_nothing_back():
     railway = ready(OLD)
     with pytest.raises(DeployFailed, match="deploy check failed"):
         go(railway, NEW, check_status=1)
-    assert railway.variables(FRONT, ENV)[config.RELEASE_VARIABLE] == NEW
+    assert railway.variables(FRONT, ENV)[config.DEPLOYED_VARIABLE] == NEW
 
 
 def test_a_commit_not_on_main_is_refused_unless_allowed():
@@ -118,7 +118,9 @@ def test_a_deploy_railway_marks_failed_stops_and_the_record_says_the_old_commit(
     with pytest.raises(DeployFailed, match="penguinslicer-slice: Railway marked the deploy"):
         go(railway, NEW)
     assert [u[0] for u in railway.ups] == [SLICE]            # the front is not attempted
-    assert railway.variables(SLICE, ENV)[config.RELEASE_VARIABLE] == OLD
+    assert railway.variables(SLICE, ENV)[config.DEPLOYED_VARIABLE] == OLD
+    # The build was given the new commit; the record of what runs was never moved.
+    assert railway.variables(SLICE, ENV)[config.RELEASE_VARIABLE] == NEW
 
 
 def test_a_first_deploy_that_fails_leaves_no_commit_recorded():
@@ -126,13 +128,13 @@ def test_a_first_deploy_that_fails_leaves_no_commit_recorded():
     railway.deploy_outcome = "FAILED"
     with pytest.raises(DeployFailed):
         go(railway, NEW)
-    assert railway.variables(SLICE, ENV)[config.RELEASE_VARIABLE] == ""
+    assert config.DEPLOYED_VARIABLE not in railway.variables(SLICE, ENV)
     railway.deploy_outcome = "SUCCESS"
     go(railway, NEW)                             # read as unknown: deployed again
     assert [u[0] for u in railway.ups] == [SLICE, SLICE, FRONT]
 
 
-def test_an_upload_that_fails_puts_the_record_back_and_passes_the_failure_on():
+def test_an_upload_that_fails_leaves_the_record_and_passes_the_failure_on():
     railway = ready(OLD)
 
     def broken(*args):
@@ -141,7 +143,44 @@ def test_an_upload_that_fails_puts_the_record_back_and_passes_the_failure_on():
     railway.up = broken
     with pytest.raises(railway_module.RailwayError):
         go(railway, NEW)
-    assert railway.variables(SLICE, ENV)[config.RELEASE_VARIABLE] == OLD
+    assert railway.variables(SLICE, ENV)[config.DEPLOYED_VARIABLE] == OLD
+
+
+def test_an_interrupt_during_the_upload_leaves_the_record_and_both_are_deployed_again():
+    # The deploys review's finding 2: Ctrl-C (not an Exception) during a 20-minute upload.
+    railway = ready(OLD)
+    real_up = railway.up
+
+    def interrupted(*args):
+        raise KeyboardInterrupt
+
+    railway.up = interrupted
+    with pytest.raises(KeyboardInterrupt):
+        go(railway, NEW)
+    assert railway.variables(SLICE, ENV)[config.DEPLOYED_VARIABLE] == OLD
+    railway.up = real_up
+    go(railway, NEW)
+    assert [u[0] for u in railway.ups] == [SLICE, FRONT]       # the slice service first
+
+
+def test_the_request_floor_met_during_the_wait_leaves_the_record():
+    railway = ready(OLD)
+    real = railway.latest_deployment
+    asked = []
+
+    def floor(name, env):
+        asked.append(name)
+        if len(asked) > 1:                       # the first ask is before the upload
+            raise railway_module.RateLimited("only 99 of the token's requests are left")
+        return real(name, env)
+
+    railway.latest_deployment = floor
+    with pytest.raises(railway_module.RateLimited):
+        go(railway, NEW)
+    assert railway.variables(SLICE, ENV)[config.DEPLOYED_VARIABLE] == OLD
+    assert changed_services(SETTINGS, FakeGit(GIT), {
+        n: railway.variables(n, ENV).get(config.DEPLOYED_VARIABLE) for n in (FRONT, SLICE)},
+        NEW) == [SLICE, FRONT]
 
 
 def test_the_wait_for_a_deploy_asks_every_poll_interval_and_gives_up_at_its_bound():
@@ -167,38 +206,25 @@ def test_the_services_changed():
     assert changed_services(SETTINGS, git, {FRONT: "9" * 40, SLICE: OLD}, DOCS_ONLY) == [FRONT]
 
 
-LOG_READER = {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
-              "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID": "made-up-id",
-              "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY": "made-up-secret",
-              "PENGUIN_LOG_READER_BUCKET": "someone-elses"}
-
-
-def test_the_check_is_given_the_log_buckets_read_only_credential_and_both_commits():
+def test_the_check_is_given_both_commits_and_no_credential():
+    # It asks the front server's report of its joints and reads no bucket: nothing secret,
+    # nothing of Cloudflare's, Railway's or PenguinSlicer's reaches its process.
     seen = []
 
     def run(argv, env, **kwargs):
         seen.append((argv, env))
         return subprocess.CompletedProcess(argv, 0)
 
-    assert run_check(SETTINGS, {FRONT: NEW, SLICE: OLD}, LOG_READER, "2026-12-06T04:00:00Z",
-                     run=run) == 0
-    assert run_check(SETTINGS, {FRONT: NEW, SLICE: OLD}, LOG_READER, run=run) == 0
-    (argv, env), (plain, _) = seen
+    environ = {"PATH": "/usr/bin", "RAILWAY_API_TOKEN": "t",
+               "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "c",
+               "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
+               "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v", "PENGUIN_LOG_READER_BUCKET": "x"}
+    assert run_check(SETTINGS, {FRONT: NEW, SLICE: OLD}, environ, run=run) == 0
+    [(argv, env)] = seen
     assert argv[1:] == ["-m", "penguin_front", "check-deploy", "--url",
                         "https://penguinslicer.popcornpenguins.com", "--expect", NEW,
-                        "--expect-slice", OLD, "--since", "2026-12-06T04:00:00Z"]
-    assert "--since" not in plain
-    assert env["PENGUIN_LOG_READER_BUCKET"] == "penguinslicer-log"
-    assert env["PENGUIN_LOG_READER_ENDPOINT"] == "https://acct.r2.cloudflarestorage.com"
-    assert env["PENGUIN_LOG_READER_ACCESS_KEY_ID"] == "made-up-id"
-
-
-def test_the_check_without_its_credential_names_what_is_missing():
-    with pytest.raises(config.MissingSecret) as stopped:
-        run_check(SETTINGS, {FRONT: NEW, SLICE: NEW}, {}, run=None)
-    assert stopped.value.names == ["PENGUINSLICER_LOG_R2_ACCESS_KEY_ID",
-                                   "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY",
-                                   "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"]
+                        "--expect-slice", OLD]
+    assert env == {"PATH": "/usr/bin"}
 
 
 # The command as a workflow would run it.
@@ -207,9 +233,7 @@ def test_the_check_without_its_credential_names_what_is_missing():
 EVERYTHING = {"RAILWAY_API_TOKEN": "t", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "c",
               "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
               "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
-              "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v",
-              "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID": "lk",
-              "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY": "lv"}
+              "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v"}
 
 
 def command(argv, railway, *, check_status=0, environ=None, found=lambda tool: True,
@@ -218,7 +242,7 @@ def command(argv, railway, *, check_status=0, environ=None, found=lambda tool: T
     clock = Clock()
     status = main(argv, environ=EVERYTHING if environ is None else environ, out=out,
                   clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
-                  check=lambda commits, since=None: check_status,
+                  check=lambda commits: check_status,
                   try_credentials=lambda: credentials_status, calibrate=calibrate,
                   found=found, clock=clock, sleep=clock.sleep, settings=SETTINGS)
     return status, out.getvalue()
@@ -272,7 +296,7 @@ def test_the_setup_command_says_when_done():
 def test_the_setup_command_stops_when_the_credentials_fail_their_check():
     railway = FakeRailway()
     status, text = command(["setup"], railway, credentials_status=1)
-    assert status == 1 and "failed: the owner's R2 credentials did not pass" in text
+    assert status == 1 and "failed: the owner's R2 credential did not pass" in text
     assert railway.calls == []
 
 
@@ -287,13 +311,10 @@ def test_the_setup_command_refuses_an_unsafe_state():
 @pytest.mark.parametrize("argv, words", [
     (["setup"], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, "
                 "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"),
-    (["check"], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
-                "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID, PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY"),
-    (["deploy", "--commit", NEW], "RAILWAY_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
-                                  "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID"),
+    # Deploying and checking need Railway's token alone: the check holds no credential.
+    (["check"], "still to be given: RAILWAY_API_TOKEN. "),
+    (["deploy", "--commit", NEW], "still to be given: RAILWAY_API_TOKEN. "),
     (["check-credentials"], "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, "
-                            "PENGUINSLICER_LOG_R2_ACCESS_KEY_ID, "
-                            "PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY, "
                             "PENGUINSLICER_R2_ACCESS_KEY_ID, PENGUINSLICER_R2_SECRET_ACCESS_KEY"),
     (["r2-calibration"], "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, "
                          "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID")])
@@ -332,8 +353,8 @@ def test_the_tools_are_looked_for_where_the_commands_run_them(monkeypatch, tmp_p
     assert cli._found("front") is True
 
 
-@pytest.mark.parametrize("status, words", [(0, "the owner's R2 credentials passed"),
-                                           (1, "failed: the owner's R2 credentials did not")])
+@pytest.mark.parametrize("status, words", [(0, "the owner's R2 credential passed"),
+                                           (1, "failed: the owner's R2 credential did not")])
 def test_the_credentials_check_command(status, words):
     got, text = command(["check-credentials"], FakeRailway(), credentials_status=status)
     assert got == status and words in text
@@ -359,7 +380,7 @@ def test_with_the_tokens_the_real_clients_are_made():
     assert _clients("check-credentials", environ) == (None, None)
 
 
-def test_the_credentials_check_is_given_both_pairs_and_both_buckets():
+def test_the_credentials_check_is_given_the_front_servers_pair_and_both_buckets():
     seen = []
 
     def run(argv, env, **kwargs):
@@ -370,19 +391,19 @@ def test_the_credentials_check_is_given_both_pairs_and_both_buckets():
     assert run_credentials_check(SETTINGS, environ, run=run) == 0
     [(argv, env)] = seen
     assert argv[1:] == ["-m", "penguin_front", "check-credentials"]
-    assert (env["PENGUIN_STATE_BUCKET"], env["PENGUIN_LOG_BUCKET"],
-            env["PENGUIN_LOG_READER_BUCKET"]) == ("penguinslicer-state", "penguinslicer-log",
-                                                  "penguinslicer-log")
+    assert (env["PENGUIN_STATE_BUCKET"], env["PENGUIN_LOG_BUCKET"]) == (
+        "penguinslicer-state", "penguinslicer-log")
     assert (env["PENGUIN_R2_ACCESS_KEY_ID"], env["PENGUIN_R2_SECRET_ACCESS_KEY"]) == ("k", "v")
-    assert (env["PENGUIN_LOG_READER_ACCESS_KEY_ID"],
-            env["PENGUIN_LOG_READER_SECRET_ACCESS_KEY"]) == ("lk", "lv")
     assert env["PENGUIN_R2_ENDPOINT"] == "https://acct.r2.cloudflarestorage.com"
     assert "PENGUIN_DEV_IDENTITY" not in env
+    assert not any(k.startswith("PENGUINSLICER_") for k in env)
 
 
 def test_the_credentials_check_without_the_front_servers_pair_names_it():
-    environ = {k: v for k, v in EVERYTHING.items() if not k.startswith("PENGUINSLICER_R2_")}
+    environ = {k: v for k, v in EVERYTHING.items()
+               if not k.startswith("PENGUINSLICER_R2_") and "ACCOUNT" not in k}
     with pytest.raises(config.MissingSecret) as stopped:
         run_credentials_check(SETTINGS, environ, run=None)
     assert stopped.value.names == ["PENGUINSLICER_R2_ACCESS_KEY_ID",
-                                   "PENGUINSLICER_R2_SECRET_ACCESS_KEY"]
+                                   "PENGUINSLICER_R2_SECRET_ACCESS_KEY",
+                                   "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"]
