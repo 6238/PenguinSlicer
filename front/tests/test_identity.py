@@ -19,6 +19,7 @@ from penguin_front.identity import DEV_IDENTITY, signed_in
 too_large = pytest.mark.filterwarnings("ignore:The 'penguinslicer' cookie is too large")
 
 DAY = 86_400
+HOSTED_COOKIE = "__Host-" + COOKIE_NAME
 DEV_COOKIE = {"user": ("dev-user", "Development User"),
               "groups": (("dev-group", "Development Group"),)}
 
@@ -54,10 +55,10 @@ def client(app):
     return app.test_client()
 
 
-def cookie_header(answer):
-    """The answer's Set-Cookie for the cookie, or None."""
+def cookie_header(answer, name=COOKIE_NAME):
+    """The answer's Set-Cookie for the cookie (named `name`), or None."""
     found = [value for value in answer.headers.getlist("Set-Cookie")
-             if value.startswith(COOKIE_NAME + "=")]
+             if value.startswith(name + "=")]
     assert len(found) <= 1
     return found[0] if found else None
 
@@ -160,12 +161,24 @@ def test_the_cookie_on_one_machine_is_httponly_lax_and_not_secure(client):
     assert attributes["max-age"] == f"Max-Age={COOKIE_LIFETIME_S}"
 
 
-def test_the_cookie_hosted_is_httponly_secure_samesite_none(tmp_path, clock):
-    app = front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
-    header = cookie_header(sign_in(app.test_client()))
+def test_the_cookie_hosted_is_host_only_httponly_secure_samesite_none(tmp_path, clock):
+    # Named with __Host-, which a browser accepts only with Secure, Path=/ and no Domain, and
+    # then only from the address itself: no other site of the zone can set it.
+    app = planted(front(tmp_path, clock,
+                        PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com"))
+    client = app.test_client()
+    answer = sign_in(client)
+    assert cookie_header(answer) is None
+    header = cookie_header(answer, HOSTED_COOKIE)
     parts = [part.strip() for part in header.split(";")[1:]]
     assert "HttpOnly" in parts and "Secure" in parts and "SameSite=None" in parts
-    assert "Path=/" in parts
+    assert "Path=/" in parts and not any(p.lower().startswith("domain=") for p in parts)
+    # Read under that name, and moved on under it a day later, never under the bare name.
+    assert client.get("/api/test-who").status_code == 200
+    clock.advance(COOKIE_EXTEND_AFTER_S + 1)
+    later = client.get("/api/test-who")
+    assert later.status_code == 200 and cookie_header(later, HOSTED_COOKIE) is not None
+    assert cookie_header(later) is None
 
 
 def test_no_cookie_is_no_sign_in(client):

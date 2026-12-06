@@ -177,6 +177,12 @@ def test_a_cookie_the_front_server_does_not_read_ends_the_run_saying_so():
     assert lines == ["GET /api/me answered 401: front.not_signed_in. Is the cookie current?"]
 
 
+def test_a_hosted_address_sends_the_cookie_under_its_hosted_name():
+    # Hosted, the front server names its cookie with the prefix __Host-.
+    hosted = measure.Front("https://penguinslicer.popcornpenguins.com", "made-up-cookie", 1.0)
+    assert hosted.headers("GET")["Cookie"] == "__Host-penguinslicer=made-up-cookie"
+
+
 def test_without_the_cookie_in_the_environment_the_run_names_the_variable(monkeypatch, capsys):
     monkeypatch.delenv(measure.COOKIE_VARIABLE, raising=False)
     assert measure.main(["--base", "http://127.0.0.1:9"]) == 2

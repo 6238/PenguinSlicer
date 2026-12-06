@@ -5,7 +5,8 @@ be given a new token after the relay's secret key is replaced.
     uv run --project front python -m penguin_front previous-key-connectors
     uv run --project front python -m penguin_front onshape-calibration [--host] [--port] [--out]
     uv run --project front python -m penguin_front log [--report NAME] [filters]
-    uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT
+    uv run --project front python -m penguin_front check-deploy --url URL --expect COMMIT \\
+        --expect-slice COMMIT
 
 The settings come from the environment (settings.py); a setting it refuses stops the command
 before it does anything, with a message naming the setting on standard error and exit

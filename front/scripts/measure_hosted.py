@@ -51,6 +51,7 @@ sys.path.insert(0, str(FRONT / "src"))
 
 import httpx  # noqa: E402
 
+from penguin_front.cookie import cookie_name  # noqa: E402
 from penguin_front.log_reading import pacific  # noqa: E402
 
 #: 157,284 triangles: 84 + 50 * 157,284 = 7,864,284 bytes, 36 under the limit of 7,864,320.
@@ -65,10 +66,11 @@ def now_pt():
 def client(args, timeout=600):
     cookie = os.environ.get("PENGUIN_MEASURE_COOKIE")
     if not cookie:
-        sys.exit("measure_hosted: PENGUIN_MEASURE_COOKIE is not set: copy the penguinslicer "
-                 "cookie of a browser signed in to the hosted service")
+        sys.exit("measure_hosted: PENGUIN_MEASURE_COOKIE is not set: copy the value of the "
+                 "__Host-penguinslicer cookie of a browser signed in to the hosted service")
+    # Hosted (https) the cookie's name carries __Host-, as the front server sets it.
     return httpx.Client(base_url=args.url.rstrip("/"), timeout=timeout,
-                        cookies={"penguinslicer": cookie},
+                        cookies={cookie_name(args.url.startswith("https://")): cookie},
                         headers={"User-Agent": "penguinslicer-measure/1",
                                  "X-PenguinSlicer-Group": args.group,
                                  "X-PenguinSlicer-Wizard": "1",

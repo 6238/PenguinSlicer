@@ -254,6 +254,16 @@ authorises calls for an hour, one that renews it). It is encrypted with a secret
 the front server has, the **cookie key**, so the browser can neither read it nor change
 it.
 
+**No other site can set it.** The hosted address shares its domain, popcornpenguins.com,
+with the Popcorn Penguins' other sites, and any site can set a cookie for its whole domain.
+So hosted, the cookie's name carries the prefix that browsers reserve for a cookie only the
+address itself may set, sent only over HTTPS, to every path of that address and to no other
+name. A cookie of that name set by another site is refused by the browser, so no other site
+can sign a user in as someone else. The short-lived cookie a sign-in uses while the browser
+is away at Onshape carries the prefix too, so another site cannot slip a trip of its own into
+a user's sign-in either. On one machine, over plain HTTP, the prefix
+cannot be used and is not.
+
 The cookie is the whole of the sign-in. Nothing about it is kept on the server, and the
 hosted service's cookie key is a setting the front server is given when it starts, not
 something it makes up in memory. (On one machine, with the development identity on and no
@@ -1019,8 +1029,10 @@ Hosted, the front server runs from an image built from the whole repository, as 
 builds it from GitHub. The image holds the wizard's built page files, the front server with
 printer delivery's relay, and the printer connector's code the front server hands out, so a
 deploy of one is a deploy of all of them. Its version is the moment the image was built, in
-UTC, and the first seven characters of the commit Railway built; an image built without
-being told its commit carries seven zeros there instead, which says so. The front server
+UTC, and the first seven characters of the commit built: the commit the deploy command
+records on the service at Railway, which Railway hands to the build, or failing that the
+commit Railway itself built from GitHub. An image built without being told its commit
+carries seven zeros there instead, which says so. The front server
 runs in it as an unprivileged user (Railway runs a container as the all-powerful user unless
 the image says otherwise), started directly rather than under a shell that stays, so that
 Railway's request to stop reaches the front server itself and the stop above runs. Seen on
@@ -1103,16 +1115,16 @@ shows; the front server removes every such leftover ten minutes after it was las
 written, at its next start or at the regular sweep within ten minutes after that, so no
 part of a user's sliced file stays behind. The slice job itself is found again and stored
 by the next start. A second request to stop while
-it is stopping is ignored, so those lines are always written. It has whatever time Railway
-allows a stopping container, which is not known (see
-[What Railway does at a deploy](#what-railway-does-at-a-deploy)). It can be given a bound
-of its own on the stop, to be set below Railway's once that is known: one deadline counted
+it is stopping is ignored, so those lines are always written. Hosted, Railway gives a
+stopping front server forty-five seconds before it kills it, and the front server has a
+bound of its own on the stop of thirty seconds: one deadline counted
 from the moment the stop begins, shared by all of the stop's waits, so that the time one
 wait takes comes off the next, and a wait finds none left once the deadline has passed. Two
 parts of the stop are not under that bound: the relay's own stop, which may take up to ten
 seconds when its background work is slow to end, and the web server's own end, which waits
-up to five seconds for requests still being answered. The bound is therefore set at least
-fifteen seconds below Railway's.
+up to five seconds for requests still being answered. That is why the bound is fifteen
+seconds below Railway's time. Both figures are written with the hosting's other settings,
+not in the front server's code; on one machine the stop has no bound of its own.
 
 **Every request is safe to repeat.** The page retries every request it makes. A request
 sent twice because its first answer was lost must leave the same result as one sent
@@ -1134,19 +1146,25 @@ The whole table of what a restart does, for both containers, is in
 ### A deploy that fails, and learning that the service is down
 
 A short scripted check runs against the hosted service after each deploy. When it
-fails, it tells the owner, and the owner puts the previous version back through Railway
-by hand. Nothing puts a version back by itself. The check uses only what needs no sign-in,
-and the log bucket: the new front server says it serves, with the version expected; the
+fails, it tells the owner, and the owner puts the previous version back by hand, by
+deploying its commit again
+([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#setting-up-deploying-checking)). Nothing puts a version back by itself. The check uses only what needs no sign-in,
+and the log bucket. It is told which commit each container should be running, which need
+not be the same commit, since a release that changes one container leaves the other as it
+was. The front server says it serves, with the version of its commit; the
 wizard's page begins a sign-in; the wizard's code is refused to a browser that is not
 signed in, and the printer connector's file is served naming the public address; a request
 that would change something, sent without the wizard's mark from another site, is refused;
-a request with no sign-in is answered "not signed in", not with a failure of the service;
-and the log bucket holds, written since the deploy began, the new front server's start
-line of that version followed by its first gathering of the slice service's lines (which
-shows the front server writes to R2 and reaches the slice service over the private
-network), and, when the slice container was deployed too, the slice service's own start
-line. The front server writes the log bucket about once a minute, so the check waits up to
-two and a half minutes for those lines. It ends failing, with one plain line for each thing
+a request with no sign-in is answered "not signed in", not with a failure of the service.
+Then the log bucket: when the front server was deployed just now (its version was built
+after the deploy began), it holds that front server's start line, written since the deploy
+began; a front server the deploy did not touch has already shown its version, which is
+enough. And it holds a line of the slice service of its own commit: its start line, written
+since the deploy began, when it was deployed just now, or otherwise its once-a-minute line,
+in a file the bucket stored in the last five minutes by its own clock. That last line shows
+three things at once: the front server writes to R2, reaches the slice service over the
+private network, and gathers its lines. The front server writes the log bucket about once
+a minute, so the check waits up to two and a half minutes for those lines. It ends failing, with one plain line for each thing
 that was wrong, and how that failure reaches the owner is the deploy's own arrangement. Until the owner has done so, users see
 the page's retrying and, after 300 seconds, its message that the server could not be
 reached; their work stays in the browser, and a print already at the printer goes on.
@@ -2129,20 +2147,15 @@ decision depends on it.
 
 #### What Railway does at a deploy
 
-To be learned: whether Railway deploys the front server alone when only the front
-server's and the wizard's folders changed; whether it starts the new container before
-stopping the old; how long it gives a stopping container; how long a replacement takes
-to start; and whether it keeps the old container running when the new one fails to
-start. Why it matters: the design assumes the worst, a plain stop and then a start, and
-is built to lose nothing in that case, but the length of the pause a user sees is
-Railway's. What depends on it: if a stopping container gets very little time, downloads
-in progress are cut and retried by the page; if a stopping slice service and its
-replacement's start together take more than the 300 seconds for which the page submits
-again, a user who submits during a deploy of the slice container ends at the message
-that the server could not be reached, and either the 300 seconds or the slice service's
-time limit of 240 seconds must change. The rest of
-[Restarts and deploys](#restarts-and-deploys) rests on this, which is why it comes
-first in phase 3.
+Learned on the real Railway in phase 3, Sat 2026-12-05
+([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#what-a-deploy-does)):
+Railway starts the new container while the old one serves, moves the traffic to it once it
+answers its health check, and only then tells the old one to stop; a new container that
+cannot start never takes over, and the old one goes on serving. How long a stopping
+container gets is a setting of the service at Railway, chosen by the hosting: forty-five
+seconds for the front server, which keeps thirty of them as its own bound on the stop
+([Why nothing is lost](#why-nothing-is-lost)). Whether a deploy touches the front server
+at all is the deploy command's choice, by the folders a release changed.
 
 #### Whether progress arrives as it is sent
 

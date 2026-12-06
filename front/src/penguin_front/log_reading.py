@@ -115,6 +115,13 @@ def read_lines(bucket, since, until, unreadable=None):
     file as written. A line that is not a JSON object with a time is counted in
     `unreadable` (a Counter, by file) and skipped; a file not of the log's own form is left
     alone."""
+    for _entry, moment, line in read_stored_lines(bucket, since, until, unreadable):
+        yield moment, line
+
+
+def read_stored_lines(bucket, since, until, unreadable=None):
+    """As `read_lines`, each line with the listing's entry of the file that holds it, whose
+    `stored_at` is the moment the bucket stored that file, on the bucket's own clock."""
     unreadable = unreadable if unreadable is not None else Counter()
     day = since.astimezone(timezone.utc).date()
     last = (until + FILE_REACH).astimezone(timezone.utc).date()
@@ -135,7 +142,7 @@ def read_lines(bucket, since, until, unreadable=None):
                     unreadable[entry.name] += 1
                     continue
                 if since <= moment <= until:
-                    yield moment, line
+                    yield entry, moment, line
         day += timedelta(days=1)
 
 

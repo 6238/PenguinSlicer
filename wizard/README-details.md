@@ -5056,14 +5056,15 @@ service, compare the moment each report reaches the page by its stream with the 
 (`GET /api/slices/<slice>`, a short request no host holds) first sees it; a lag of more than a second
 on any report means the stream is held and the page asks instead. Built as a command, run by hand
 against the hosted address and never by a suite:
-`PENGUINSLICER_COOKIE=<the browser's penguinslicer cookie> make -C wizard measure-progress-hosted BASE=https://penguinslicer.popcornpenguins.com`
+`PENGUINSLICER_COOKIE=<the browser's __Host-penguinslicer cookie> make -C wizard measure-progress-hosted BASE=https://penguinslicer.popcornpenguins.com`
 (`scripts/measure_progress_hosted.py`, standard library only; `--poll-s`, `--held-after-s`,
 `--part`, `--group`, `--limit-s`). It reads `/api/me` and the current group's configuration,
 uploads `contracts/examples/parts/spacer.stl`, submits one instance of it with the group's first
 profile, then follows the slice job by its stream and by asking every 0.25 s at once, printing for
 each report the seconds from the submission at which each way first saw it, on this machine's own
 steady clock (no two clocks compared). It exits 0 for unheld, 1 for held, 2 when the run cannot be
-made (the cookie not read, a refusal), and never prints the cookie. Comparing with the front
+made (the cookie not read, a refusal), and never prints the cookie, which it sends under the front server's name for it,
+`__Host-penguinslicer` to an `https` address and `penguinslicer` otherwise. Comparing with the front
 server's log is not needed. Tests: `tests/python/test_measure_progress_hosted.py`, against a fake
 front server on loopback that sends its stream chunked and closes it once early.
 

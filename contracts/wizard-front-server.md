@@ -115,10 +115,14 @@ encrypted cookie the front server sets and the page's code never reads
 `front.not_signed_in`. That answer is what tells an open page to make the trip to Onshape
 ([Signing in](../wizard/README.md#signing-in)).
 
-The cookie is named `penguinslicer`, `HttpOnly`, `Path=/`. Hosted it is `Secure;
-SameSite=None`, the kind a browser sends to a page embedded in another site, so that the same
-cookie serves Onshape's panel from phase 4; on one machine over plain HTTP it is
-`SameSite=Lax` without `Secure`. A sign-in lasts thirty days from its last use: an answer to a
+The cookie is `HttpOnly`, `Path=/`, with no `Domain`. Hosted (an `https` address) it is named
+`__Host-penguinslicer` and is `Secure; SameSite=None`, the kind a browser sends to a page
+embedded in another site, so that the same cookie serves Onshape's panel from phase 4; the
+prefix makes a browser accept it only from the hosted address itself, so no other site of
+`popcornpenguins.com` can set it. On one machine over plain HTTP it is named `penguinslicer`
+and is `SameSite=Lax` without `Secure`. The sign-in's trip keeps a short-lived cookie of its
+own, hosted `__Host-penguinslicer_trip` at `Path=/`, on one machine `penguinslicer_trip` at
+`Path=/signin`. The page never reads either name. A sign-in lasts thirty days from its last use: an answer to a
 signed-in request may carry a new `Set-Cookie` that moves the thirty days on (how often is the
 builder's). The page ignores `Set-Cookie`; the browser keeps it.
 

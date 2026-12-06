@@ -410,7 +410,8 @@ A sign-in is a **trip**: the browser goes to Onshape and comes back.
 1. **`GET /signin?return=<path>`** sends the browser to Onshape's approval page with a
    random value of the front server's own making, which it also keeps in a short-lived
    cookie of its own for the callback to compare (*proposed*: OAuth's `state`, in a cookie
-   named `penguinslicer_trip`, lasting ten minutes, `SIGNIN_TRIP_S` 600). `return` must
+   named `penguinslicer_trip`, hosted `__Host-penguinslicer_trip`, lasting ten minutes,
+   `SIGNIN_TRIP_S` 600). `return` must
    start with a single `/`; anything else is ignored and `/` used. A signed-in browser makes
    the trip as well; each trip makes a fresh value and the last one wins. In phase 2,
    with the development identity on, it sets the development identity's cookie and goes
@@ -459,9 +460,13 @@ again by hand.
 `penguin_front.plain_pages`; phase 3, against the stand-in for Onshape only). `/signin`
 makes a random value of 32 bytes (`STATE_BYTES`, 43 base64url characters) and seals it, with
 the checked `return` and the trip's start in whole seconds, under the cookie key into the
-trip's cookie `penguinslicer_trip` (`TRIP_COOKIE`), `Path=/signin`, `Max-Age` of
-`SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise (`identity.cookie_attributes`,
-the one place they are decided). It answers `302` to Onshape's approval page,
+trip's cookie, `Max-Age` of `SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise
+(`identity.cookie_attributes`, the one place they are decided): on one machine
+`penguinslicer_trip` (`TRIP_COOKIE`) at `Path=/signin`; hosted `__Host-penguinslicer_trip` at
+`Path=/` (`signing_in._trip_cookie`), since the prefix requires `Path=/`, for the reason
+[The cookie](#the-cookie) gives: no other site of the zone can plant a trip begun in its own
+browser and so end a user's callback in another sign-in. Hosted, a trip's cookie under the
+name without the prefix is not read, and the callback is a failed sign-in. It answers `302` to Onshape's approval page,
 `https://cad.onshape.com/oauth/authorize` (`onshape.AUTHORIZE_URL`, the host SEEN working in
 PenguinCAM's integration; the setting `PENGUIN_ONSHAPE_AUTHORIZE_URL` switches it to the host
 Onshape's OAuth guide documents, `https://oauth.onshape.com/oauth/authorize`
@@ -548,10 +553,19 @@ Guide: [The cookie, and why there are no sessions](README.md#the-cookie-and-why-
 [The cookie inside Onshape's panel](README.md#the-cookie-inside-onshapes-panel).
 Contract: [Signed in](../contracts/wizard-front-server.md#signed-in).
 
-A sign-in sets one cookie, **the cookie**, named `penguinslicer`, `HttpOnly`, `Path=/`.
-Hosted it is `Secure; SameSite=None`, the kind a browser sends to a page embedded in another
-site, so that the same cookie serves Onshape's panel from phase 4; on one machine over plain
-HTTP it is `SameSite=Lax` without `Secure`. It holds the user's Onshape id and name, each
+A sign-in sets one cookie, **the cookie**, `HttpOnly`, `Path=/`, with no `Domain`. Hosted it
+is named `__Host-penguinslicer` and is `Secure; SameSite=None`, the kind a browser sends to a
+page embedded in another site, so that the same cookie serves Onshape's panel from phase 4;
+on one machine over plain HTTP it is named `penguinslicer` and is `SameSite=Lax` without
+`Secure`. **Why the prefix** (the hosting design's "Cloudflare", from its review's S4): the
+hosted address shares the zone `popcornpenguins.com` with the Railway project's other sites,
+and any of them can set a cookie for the whole zone; a browser accepts a cookie whose name
+begins `__Host-` only from the address itself, `Secure`, `Path=/` and without `Domain`, so no
+other site can set this one and put a user into another sign-in. The trip's own cookie takes
+the prefix too ([Signing in](#signing-in)). There is one hosted environment, at
+`https://penguinslicer.popcornpenguins.com`. Phase 4's embedded cookie needs nothing more: `SameSite=None` already demands `Secure`, which
+the prefix demands too, and neither rule touches `SameSite`; whether Chrome sends an embedded
+page's cookie at all is the open question below, the same with the prefix as without. It holds the user's Onshape id and name, each
 of their groups by id and name in a fixed order, the two tokens Onshape issued (the access
 token, which authorises calls for an hour, and the refresh token, which renews it), the
 time of its last use and a format number. It is encrypted and authenticated with the
@@ -653,8 +667,11 @@ characters or of the wrong form, a changed byte, another key, a format other tha
 days (`COOKIE_LIFETIME_S`) move on when more than `COOKIE_EXTEND_AFTER_S` (86,400 s) has
 passed since `used_at`, on every answer to a request that read the cookie, an error
 included; a request that reads no cookie (a path not offered) carries none. The cookie goes
-out with `Max-Age` of the thirty days; `Secure; SameSite=None` whenever `PENGUIN_BASE_URL`
-is `https`, `SameSite=Lax` otherwise. Every cookie set (`identity.set_cookie_for`, at
+out with `Max-Age` of the thirty days; named `__Host-penguinslicer` with
+`Secure; SameSite=None` whenever `PENGUIN_BASE_URL` is `https` (`identity.session_cookie_name`,
+`cookie.cookie_name`, `cookie.HOSTED_PREFIX`), and is then read under that name alone;
+`penguinslicer` with `SameSite=Lax` otherwise. Its size is counted under the name it is set
+with, so hosted it is seven bytes longer for the same groups. Every cookie set (`identity.set_cookie_for`, at
 sign-in and when the thirty days move on) is sealed by `CookieKey.seal_fitted`: the most
 groups, in their order and at least one, whose sealed cookie is under
 `COOKIE_SIZE_LINE_BYTES` (3,800); a sealed cookie's length depends on its fields alone, never
@@ -678,8 +695,13 @@ On a fake clock:
   thirty days on; one unused for thirty days is treated as no sign-in; a cookie used every
   twenty days for a year is still read.
 - An answer within a day of the last extension carries no `Set-Cookie`.
-- The cookie hosted carries `HttpOnly`, `Secure`, `SameSite=None` and `Path=/`; on one
-  machine `HttpOnly`, `SameSite=Lax`, no `Secure`.
+- The cookie hosted is named `__Host-penguinslicer` and carries `HttpOnly`, `Secure`,
+  `SameSite=None`, `Path=/` and no `Domain`, is read and moved on under that name alone, and
+  the same value under `penguinslicer` is no sign-in; on one machine it is `penguinslicer`
+  with `HttpOnly`, `SameSite=Lax`, no `Secure`. Hosted, the trip's cookie is
+  `__Host-penguinslicer_trip` at `Path=/`, a trip's cookie planted without the prefix ends
+  no callback, and signing out removes the prefixed cookie (`tests/test_identity.py`,
+  `tests/test_signing_in.py`).
 - A cookie made with the previous key is accepted, rewritten with the current key, and the
   use is logged (phase 3).
 - The cookie of a user with sixty groups of 80-character names keeps the first that fit,
@@ -2709,8 +2731,10 @@ uploads and downloads in progress finish, closes its progress streams and, from 
 answers its held syncs, so that pages and connectors reconnect to its replacement; and it
 writes the log lines it has gathered. It does not touch the slice container and ends no
 slice job; a slice job it was following is found again by its replacement at start. It has
-whatever time Railway allows a stopping container (*proposed*: its own bound on the stop, a
-setting, `PENGUIN_FRONT_STOP_S`, set below Railway's once Railway's is known). The bound is
+the time Railway allows a stopping container, the draining time, 45 s hosted
+(`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`), and its own bound on the stop, a setting,
+`PENGUIN_FRONT_STOP_S`, 30 s hosted: both are written in the hosting's settings file, not
+in the front server's defaults (unset, there is no bound of its own). The bound is
 one deadline counted from the stop's beginning and shared by every wait of the stop
 (`server.StopDeadline`): the wait for the connectors' answers gets `CONNECTOR_ANSWERS_S` or what
 is left, the wait for storings `FINISH_STORING_S` or what is left after that, and a wait
@@ -2746,16 +2770,18 @@ Tested in `tests/test_real_relay.py`
 - **The bound:** the waits of the stop are now the connectors' answers
   (`CONNECTOR_ANSWERS_S`, 5), the storings (`FINISH_STORING_S`, 10) and the requests in
   progress (`FINISH_REQUESTS_S`, 30), one after another under the one deadline; with the
-  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Set
-  `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's draining time
+  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Hosted,
+  `PENGUIN_FRONT_STOP_S` is 30 and Railway's draining time
   (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 unless set, the
-  [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)); with
-  Railway's at its default of 0 nothing of this stop runs, since the container is killed at
-  once. Setting both is the hosting's, not the front server's.
+  [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)) is 45: the
+  bound plus the 15 s those two may take. With Railway's at its default of 0 nothing of this
+  stop runs, since the container is killed at once. Setting both is the hosting's, not the
+  front server's.
 
-**Open:** [what Railway does at a deploy](README.md#what-railway-does-at-a-deploy), tried
-first in phase 3. Build the stop for the worst case, a plain stop and then a start. The
-check after each deploy, which tells the owner when it fails, is in
+What Railway does at a deploy was seen in phase 3 (the hosting design's "What a deploy
+does"): the new container starts and answers its health check before the old one is told to
+stop, so for the draining time two front servers are alive. The check after each deploy,
+which tells the owner when it fails, is in
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down)
 (built: `make -C front test-hosted`, [Running hosted](#running-hosted)).
 
@@ -3546,11 +3572,17 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
   not the connector's build time and would make a connector whose code did not change look
   new at every deploy. To record it, printer delivery's packing would take the commit's
   time from a build argument filled from a fetch of the history at build time: not built;
-- the version: `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
-  docs.railway.com/variables/reference, "Git variables"; build arguments must be declared,
-  docs.railway.com/builds/dockerfiles), written at build as `<build moment in UTC>-<its first
-  seven characters>` to `/app/release-version`, with `0000000` as the stated stand-in when the
-  build was given none or one not of hexadecimal digits;
+- the version: `ARG PENGUIN_RELEASE_COMMIT`, the full commit the deploy command sets as a
+  variable of the service at Railway (Railway passes a service variable to a build that
+  declares it as an argument: *believed*, docs.railway.com/builds/dockerfiles), read first;
+  then `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
+  docs.railway.com/variables/reference, "Git variables"); then `0000000`. The commit is
+  written at build as `<build moment in UTC>-<its first seven characters>` to
+  `/app/release-version`, with `0000000` as the stated stand-in when the build was given
+  none, or one shorter than seven characters or not of hexadecimal digits. Both arguments
+  are declared after every other step, so a new commit rebuilds only this one. Tested in
+  `tests/test_image.py`: the step itself, run by `sh` with the arguments as its
+  environment, for each order and each refused form;
 - it runs as the unprivileged user `penguin` (uid 10001); its `CMD`, in exec form, is
   `/bin/sh -c 'export PENGUIN_VERSION=...; exec python -m penguin_front serve --host ::
   --port "${PORT:-8600}"'`: the shell only reads `PORT` (8080 on Railway, seen) and the
@@ -3582,27 +3614,57 @@ health check asks it, the user it runs as, process 1, a stop by
 checkout's, for a machine where docker cannot run, and checks all but the user.
 
 **The check after each deploy** (`python -m penguin_front check-deploy`,
-`make -C front test-hosted URL= EXPECT= [SINCE=] [SLICE=1]`): its steps are those of
-[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down):
-`health` (`200` with the version expected, `--expect` a whole version or the commit its
-version ends with, and that version in the header), `page` (`GET /` `302` to `/signin`),
-`file` (`GET /assets/panel.js` `401` `front.not_signed_in`, and `GET /connector.py` `200`
-naming the address checked), `mark` (`POST /api/parts` without the mark, with another site's
-`Origin`, `403` `front.not_from_wizard`), `signed-out` (`GET /api/me` `401`
-`front.not_signed_in`) and `log` (since `--since`, fifteen minutes ago by default: the front
-server's `start` line of the version expected, its `slice_log_resumed` after it, and with
-`--slice` the slice service's `slice_service_started`, of the version expected when the line
-names one; read again every `--round-s` 10 s for at most `--wait-s` 150 s). It reads the log
-bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or `--folder`. One line a
-step, `ok` or `FAIL` with what was seen, then a sentence; status 0 healthy, 1 not, 2 an
-argument or setting refused. The `mark` step holds the defences against requests from other
+`make -C front test-hosted URL= EXPECT= EXPECT_SLICE= [SINCE=]`), the hosting design's
+"deploy check": its steps are those of
+[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down).
+It is given both services' commits, `--expect` for the front service and `--expect-slice`
+for the slice service, each a commit (seven to forty hexadecimal digits) or a whole version,
+both required, since a release that changes one service leaves the other on the commit it
+ran. `health` (`200` with the version expected, and that version in the header), `page`
+(`GET /` `302` to `/signin`), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
+and `GET /connector.py` `200` naming the address checked), `mark` (`POST /api/parts`
+without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
+`signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `log`, read again every
+`--round-s` 10 s for at most `--wait-s` 150 s until both of these hold:
+
+- **The front service.** Deployed just now, the front server's `start` line of the version
+  expected, its time since `--since` (fifteen minutes ago by default). Which case it is,
+  ruled (Sun 2026-12-06): the build moment of the version the health route answered, at or
+  after `--since`, is a front service deployed just now; one built before `--since` is a
+  front service the deploy did not touch, and its version on the health route, already
+  checked by `health`, is enough, said as such in the step's line. A health route that
+  failed gives no build moment, and the start line is then needed. The version's build
+  moment is the one record that needs no word from the deploy command about what it
+  deployed; the front server's `slice_log_resumed` is no longer asked, since the slice
+  service's line below shows the same joint.
+- **The slice service.** A line of `component` `slice` whose `version` is the one expected
+  (the slice service writes it on both lines; one machine's `null` never matches): its
+  `slice_service_started` with its time since `--since`, or its once-a-minute
+  `slice_service_load` in a log file the bucket stored within `SLICE_RECENT_S` (300 s) of
+  the check's clock, by the listing's time of the file (`Entry.stored_at`, R2's
+  `LastModified`: the bucket's own clock, never the line's own time). The log is read from
+  the earlier of `--since` and those five minutes (`log_reading.read_stored_lines`, which
+  gives each line with its file's entry). This one line shows three joints: the front
+  server writes to R2, reaches the slice service over the private network and gathers its
+  lines.
+
+It reads the log bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or
+`--folder`. One line a step, `ok` or `FAIL` with what was seen (the `log` step names each
+line it found, in Pacific time, or each line still missing), then a sentence; status 0
+healthy, 1 not, 2 an argument or setting refused. The `mark` step holds the defences against requests from other
 sites ([Requests from other sites](#requests-from-other-sites)), which are on only when the
 front server is hosted (`PENGUIN_BASE_URL` `https`), as it is wherever this check is run, and
 which come before the sign-in check, so an unsigned request without the mark is `403`.
 Tested in `tests/test_deploy_check.py`: whole, every step `ok`, against a local front server
 whose `PENGUIN_BASE_URL` is `https` (its defences on), on the folder
-form with the stand-in slice service and the stand-in relay, the log read on the front
-server's minute, and each failure against answers a test chooses.
+form with the stand-in slice service (its start line of a version of another commit) and the
+stand-in relay, the log read on the front server's minute; and each failure against answers
+and log files a test chooses: a start line of another version, of no version or under the
+other component; a slice line of another version, of none, of another event, a start before
+`--since`, a minute line stored more than five minutes ago; a slice service not deployed
+just now passing on its recent minute line; a front service built before `--since` passing
+on its health route alone, and needing its start line when built after or when its health
+route fails; each of the two commits refused when of the wrong form, and both required.
 
 **The measurements only the hosted service can make** (`scripts/measure_hosted.py`,
 `make -C front measure-hosted ARGS="..."`, run by hand against the hosted address with a
@@ -3662,7 +3724,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_ONSHAPE_RECORD` (phase 3) | unset; given by the calibration command | unset |
 | `PENGUIN_GROUPS_REREAD` | as [Groups](#groups-and-the-current-group) says | the same |
 | `PENGUIN_FRONT_THREADS` | 100 | 100 |
-| `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
+| `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | 30, with Railway's draining time 45 |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
 | `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
@@ -4438,6 +4500,8 @@ First, before anything else of this phase,
   exist; unproven against real Onshape);
 - the defences against requests from other sites: the wizard's mark, the origin check, and
   `frame-ancestors` naming Onshape (built);
+- the cookie's and the trip's cookie's names with the prefix `__Host-` when hosted (built,
+  [The cookie](#the-cookie));
 - the second cookie key (built), and the written procedure for replacing each secret (the
   cookie key's and the Onshape app's secret's built, under
   [Two cookie keys](#two-cookie-keys-and-replacing-one));
@@ -4447,8 +4511,8 @@ First, before anything else of this phase,
 - finishing work in flight when asked to stop (built, [Stopping](#stopping));
 - the refusal to start with the development identity on Railway (built);
 - the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
-  after each deploy (built, [Running hosted](#running-hosted)) and tells the owner when it
-  fails (how it tells the owner is the hosting's);
+  after each deploy, given both services' commits (built, [Running hosted](#running-hosted))
+  and tells the owner when it fails (how it tells the owner is the hosting's);
 - the measurements only the hosted service can make, as commands (built, not run,
   [Running hosted](#running-hosted)).
 
