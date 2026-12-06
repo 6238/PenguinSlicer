@@ -175,12 +175,23 @@ front server's background work (following slice jobs to their stored sliced file
 collecting at start, gathering the slice service's lines, the sweep of expired sliced files)
 and the relay inside it were built for one process. So:
 
-- **Only the newest front server does background work.** A front server writes a record of
-  its start to the state bucket when it starts, and before each piece of background work it
-  reads which front server is the newest. One that finds a newer one stops its background
-  work at once, without waiting to be told to stop, and goes on answering the requests it
-  still receives. So the two overlap in background work for at most one round of it, a few
-  seconds.
+- **Only the newest front server does background work.** A new front server claims the
+  background work only once Railway gives it traffic: when its health route has answered
+  success once, or when it receives a request that is not a health check. It never claims
+  at the start of its process, and before its claim it does no background work. Its claim
+  is a record in the state bucket naming it. Before each piece of background work a front
+  server reads that record. One that finds another named there stands down at once, without
+  waiting to be told to stop, and goes on answering the requests it still receives. So the
+  two overlap in background work for at most one round of it, a few seconds.
+- **Standing down can be undone.** The front server at work writes its record again at
+  each of its own rounds, every five seconds. One that is stood down reads the record at
+  each of its rounds. If the record has not changed for six rounds in a row (thirty seconds),
+  the front server named in it has stopped working: it died after its claim, or it never
+  got its traffic after all. The one stood down then takes the work up again, its relay
+  included. It writes its own record only if the record is still the stale one, so when two
+  try to take the work up at once, only one does. Thus a failed deploy never leaves the
+  front server that still serves without its background work for good, and once things
+  settle, at most one front server works.
 - **What both may still write in those seconds is harmless twice.** A sliced file stored
   twice is the same bytes under the same name. A record that a sliced file is stored is never
   replaced by a record that it was lost. The slice service's lines are written to the log

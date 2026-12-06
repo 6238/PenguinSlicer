@@ -116,6 +116,14 @@ def nobody_listens():
         return f"http://127.0.0.1:{probe.getsockname()[1]}"
 
 
+def health_checked(port):
+    """Railway's health check of a running front server on `port`, answered: the front
+    server claims its background work (README-details.md, "Two front servers at once")."""
+    import httpx
+
+    assert httpx.get(f"http://127.0.0.1:{port}/health", timeout=10).status_code == 200
+
+
 def environ(tmp_path, **extra):
     """The settings of a front server on fresh folders under `tmp_path`, with the development
     identity on, a fixed cookie key and a stand-in printer connector's folder; a value of None

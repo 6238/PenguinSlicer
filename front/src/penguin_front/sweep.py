@@ -85,8 +85,10 @@ class Sweeper:
         """Sweep no more (the front server asked to stop); returns at once."""
         self.every.halt()
 
-    def stop(self):
-        self.every.stop()
+    def stop(self, bound_s=None):
+        """Sweep no more and wait for a sweep in progress, at most `bound_s` on the clock
+        (`Every.stop`): whether it ended."""
+        return self.every.stop(bound_s)
 
     def sweep(self):
         """One sweep; gives its counts, or None when the listing failed or a newer front

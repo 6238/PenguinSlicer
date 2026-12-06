@@ -72,6 +72,9 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
 
     try:
         url = f"http://127.0.0.1:{int(servers[0].effective_port)}"
+        # Railway's health check, after which the front server claims its background work.
+        assert httpx.get(f"{url}/health").status_code == 200
+        app.extensions["penguin_front"]["gatherer"].loop.wait_for_runs(1)
         status, report, _err = check(
             ["--url", url, "--expect", COMMIT, "--expect-slice", SLICE_COMMIT,
              "--wait-s", "600", "--round-s", "15"], clock=clock, wait=a_round_passes)
@@ -285,7 +288,7 @@ def test_the_report_is_asked_again_until_the_joints_hold(clock):
     assert status == 0 and waits == [10, 10] and joints_step(report).startswith("ok    joints")
 
 
-@pytest.mark.parametrize("reduced", [["sign_in"], ["buckets"], ["sign_in", "buckets"]])
+@pytest.mark.parametrize("reduced",[["sign_in"], ["buckets"], ["sign_in", "buckets"]])
 def test_the_reduced_form_passes_and_is_said_first_and_whole_makes_it_fail(clock, reduced):
     # The owner's decision of Sat 2026-12-05: production up before the owner's values exist,
     # never silently.

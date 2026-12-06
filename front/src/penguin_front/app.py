@@ -116,10 +116,11 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # The relay's word on a sliced file's prints, wherever the front server reckons expiry.
     ctx["keeping"] = Keeping(ctx["relay"], relay_package, log)
     # Whether this front server is the newest of those alive on the buckets, asked before each
-    # round of background work; its record is written by the running server at its start
-    # (`server.serve`), and until then nothing is read.
+    # round of background work; armed by the running server at its start and claimed once
+    # Railway gives it traffic (`server.serve`), and until then nothing is read. Its own
+    # rounds, which refresh its record or watch another's, run at the gathering's interval.
     ctx["newest"] = newest = Newest(bucket=ctx["state_bucket"], clock=clock, log=log,
-                                    version=version)
+                                    version=version, every_s=settings.log_gather_s)
     ctx["follower"] = Follower(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], log=log, keeping=ctx["keeping"],
                                newest=newest)
@@ -141,12 +142,13 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
                                every_s=settings.log_gather_s, newest=newest)
     # A front server that finds a newer one stops its background work at once and goes on
-    # answering requests: no new following, no collecting, gathering or sweep, and the relay
-    # does no more of its own rounds' writing.
-    for part in ("follower", "collector", "gatherer", "sweeper"):
-        newest.on_stand_down(ctx[part].halt)
+    # answering requests: each following, collecting, gathering and sweep asks `may_work`
+    # first and is refused, and the relay does no more of its own rounds' writing. Standing
+    # down is undone when the newer one's record goes stale (`Newest.round`): the relay is
+    # told, and the running server starts the background work again (`server._begin`).
     if ctx["relay"] is not None:
         newest.on_stand_down(ctx["relay"].stand_down)
+        newest.on_take_up(ctx["relay"].take_up)
     for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
                  asking, streams, reports, printer, hosting, joints):
         part.register(app)

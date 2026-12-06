@@ -283,6 +283,20 @@ def test_the_log_bucket_is_read_with_keys_derived_from_the_agents_token(path):
     assert [e.name for e in bucket.list("2026/")] == ["2026/12/06/005900-0a1b2c3d.jsonl"]
 
 
+def test_a_check_of_the_token_that_does_not_answer_or_answers_no_json_is_no_id():
+    import httpx
+
+    from penguin_front import token_keys
+
+    def handle(request):
+        if request.url.path.endswith("/user/tokens/verify"):
+            raise httpx.ConnectError("no route", request=request)
+        return httpx.Response(200, text="<html>not json")
+
+    with pytest.raises(token_keys.TokenRefused, match="gave no id"):
+        token_keys.s3_keys(TOKEN, "acct", transport=httpx.MockTransport(handle))
+
+
 def test_a_token_cloudflare_gives_no_id_for_is_refused_plainly():
     clock = Clock()
     transport = cloudflare_and_r2(FakeR2(clock, {}), {})

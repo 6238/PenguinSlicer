@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from front_helpers import DEV_GROUP, VERSION, environ
+from front_helpers import DEV_GROUP, VERSION, environ, health_checked
 from penguin_front.buckets import FolderBucket
 from sliced_helpers import JOB, running, write_stored
 
@@ -317,33 +317,165 @@ def test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep
     following, and its gathering, collecting and sweep run no more however long it waits."""
     started, let_go = held_drain(monkeypatch)
     with running_server(tmp_path, clock, monkeypatch,
-                        PENGUIN_SLICE_URL=standin.url) as (_port, app, stop, _lines):
+                        PENGUIN_SLICE_URL=standin.url) as (port, app, stop, _lines):
+        health_checked(port)
         ctx = app.extensions["penguin_front"]
-        gatherer, sweeper = ctx["gatherer"].loop, ctx["sweeper"].every
-        gatherer.wait_for_runs(1)
-        sweeper.wait_for_runs(1)
+        loops = {"gathering": ctx["gatherer"].loop, "sweep": ctx["sweeper"].every,
+                 "newest": ctx["newest"].loop}
+        for loop in loops.values():
+            loop.wait_for_runs(1)
+        assert ctx["collector"].collected.wait(10)
         stop()
         assert started.wait(10)
-        gathered, swept, asked = gatherer.runs, sweeper.runs, len(standin.requests)
+        runs, asked = {name: loop.runs for name, loop in loops.items()}, len(standin.requests)
         for _ in range(3):
+            # Each loop, woken by the stop, ends at its wait instead of running again: a loop
+            # the stop forgot to halt would be found asleep, and would run at this advance.
+            for name, loop in loops.items():
+                assert loop._ended.wait(10), f"the {name} loop still runs after the stop"
             clock.advance(3600)
         assert ctx["follower"].follow("dev-user", "j9", "dev-group") is False
-        assert (gatherer.runs, sweeper.runs) == (gathered, swept)
+        assert {name: loop.runs for name, loop in loops.items()} == runs
         assert len(standin.requests) == asked
         assert ctx["collector"]._stopping.is_set()
+        assert ctx["newest"].claim() is False           # nor does it claim, or take up again
         let_go.set()
 
 
-def test_the_start_writes_the_newest_record_before_any_background_work(
+def test_the_start_claims_nothing_until_railway_gives_it_traffic(
         tmp_path, clock, monkeypatch, standin):
-    """README-details.md, "Two front servers at once": written at the start, so that a front
-    server still alive from before stands down at its next round."""
+    """README-details.md, "Two front servers at once": no record and no background work at
+    the start, so that a new front server whose health check never passes leaves the old one
+    at work; its health route answered once, it claims, then starts its background work."""
     with running_server(tmp_path, clock, monkeypatch,
-                        PENGUIN_SLICE_URL=standin.url) as (_port, app, stop, lines):
+                        PENGUIN_SLICE_URL=standin.url) as (port, app, stop, lines):
         ctx = app.extensions["penguin_front"]
-        ctx["gatherer"].loop.wait_for_runs(1)
-        record = json.loads(ctx["state_bucket"].get("front-servers/newest.json")[0])
+        ctx["load_loop"].wait_for_runs(1)
+        ctx["newest"].loop.wait_for_runs(1)
+        state = ctx["state_bucket"]
+        assert list(state.list("front-servers/")) == []
+        assert ctx["gatherer"].loop.runs == 0 and standin.requests == []
+        assert not ctx["newest"].working
+        # A request under the health route's own path is a check too: it claims nothing.
+        assert httpx.get(f"http://127.0.0.1:{port}/health/other").status_code == 404
+        assert list(state.list("front-servers/")) == []
+        health_checked(port)
+        record = json.loads(state.get("front-servers/newest.json")[0])
         assert record["boot"] == ctx["newest"].boot and record["version"] == VERSION
+        assert ctx["newest"].working
+        ctx["gatherer"].loop.wait_for_runs(1)
         events = [line["event"] for line in lines()]
         assert events.index("front_server_newest") < events.index("slice_log_resumed")
         stop()
+
+
+def test_taking_the_work_up_again_collects_again(tmp_path, clock, monkeypatch, standin):
+    """The running server's wiring of the taking up again: a replacement claimed and died;
+    once its record is stale this front server collects again, for the slice jobs the dead
+    one left."""
+    from front_helpers import Lines
+    from penguin_front.newest import STALE_ROUNDS, Newest
+
+    with running_server(tmp_path, clock, monkeypatch,
+                        PENGUIN_SLICE_URL=standin.url) as (port, app, stop, lines):
+        health_checked(port)
+        ctx = app.extensions["penguin_front"]
+        assert ctx["collector"].collected.wait(10)
+        Newest(bucket=ctx["state_bucket"], clock=clock, log=Lines(), boot="replacement").claim()
+        ctx["newest"].round()
+        assert ctx["newest"].stood_down
+        for _ in range(STALE_ROUNDS):
+            ctx["newest"].round()
+        assert ctx["newest"].working
+        ctx["collector"]._thread.join(10)
+        assert [line["event"] for line in lines()].count("slices_collected") == 2
+        stop()
+
+
+def test_a_request_that_is_not_a_health_check_claims_before_it_is_handled(
+        tmp_path, clock, monkeypatch, standin):
+    """A page's submission reaching a front server that has not yet claimed is followed:
+    the claim comes first."""
+    with running_server(tmp_path, clock, monkeypatch,
+                        PENGUIN_SLICE_URL=standin.url) as (port, app, stop, _lines):
+        standin.add_job("j1", "dev-user", "p", "s", running("j1", 5), file=b"sliced")
+        page = signed_in_client(port)                   # the first request: it claims
+        follower = app.extensions["penguin_front"]["follower"]
+        assert app.extensions["penguin_front"]["state_bucket"].get("front-servers/newest.json")
+        answer = page.get("/api/slices/j1", headers=DEV_GROUP)
+        assert answer.status_code == 200 and "j1" in follower.followed()
+        page.close()
+        stop()
+
+
+@pytest.mark.parametrize("stop_s, passed, bound", [(None, 0, 5), (30, 0, 5), (30, 28, 2),
+                                                   (30, 40, 0)])
+def test_each_loop_is_waited_for_its_own_figure_or_what_is_left_of_the_stops_bound(
+        clock, stop_s, passed, bound):
+    from front_helpers import Lines
+    from penguin_front.server import FINISH_BACKGROUND_S, StopDeadline, _wait_for
+
+    class Part:
+        def __init__(self, ends):
+            self.ends, self.given = ends, []
+
+        def stop(self, bound_s):
+            self.given.append(bound_s)
+            return self.ends
+
+    assert FINISH_BACKGROUND_S == 5
+    deadline, log = StopDeadline(clock, stop_s), Lines()
+    clock.advance(passed)
+    ended, still = Part(True), Part(False)
+    _wait_for(ended, "sweep", deadline, log)
+    _wait_for(still, "gathering", deadline, log)
+    assert ended.given == still.given == [bound]
+    assert log.events("stop_background_cut") == [
+        {"event": "stop_background_cut", "work": "gathering", "bound_s": bound}]
+
+
+def test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers(
+        tmp_path, clock, monkeypatch, standin):
+    """A gathering in progress against a slice service that neither answers nor refuses: the
+    stop waits for it only what is left of its bound (PENGUIN_FRONT_STOP_S), says so, and
+    writes its stop line and the log all the same."""
+    asked, never, joining = threading.Event(), threading.Event(), threading.Event()
+
+    class Silent:
+        """The slice client of a gathering: its request is sent and never answered."""
+
+        def send(self, *_args, **_kwargs):
+            asked.set()
+            never.wait(10)
+            raise AssertionError("the stop waited for the silent slice service")
+
+    try:
+        with running_server(tmp_path, clock, monkeypatch, PENGUIN_SLICE_URL=standin.url,
+                            PENGUIN_FRONT_STOP_S="30") as (port, app, stop, lines):
+            ctx = app.extensions["penguin_front"]
+            gatherer = ctx["gatherer"]
+            gatherer._slice = Silent()
+            real_stop = gatherer.stop
+
+            def stopping(bound_s=None):
+                joining.set()
+                return real_stop(bound_s)
+
+            gatherer.stop = stopping
+            health_checked(port)
+            assert asked.wait(10) and ctx["collector"].collected.wait(10)
+            stop()
+            assert joining.wait(10)
+            # The stop waits for the gathering on the clock, beside the log's minute and the
+            # once-a-minute line: the clock moves past its figure.
+            clock.wait_for_sleepers(3)
+            clock.advance(5)
+    finally:
+        never.set()
+    events = [line["event"] for line in lines()]
+    [cut] = [line for line in lines() if line["event"] == "stop_background_cut"]
+    assert (cut["work"], cut["bound_s"]) == ("gathering", 5)
+    assert events[-1] == "stop" and events.index("stop_background_cut") < events.index("stop")
+    written = [json.loads(text) for path in (tmp_path / "log").rglob("*.jsonl")
+               for text in path.read_text().splitlines()]
+    assert "stop" in [line["event"] for line in written]       # the log written all the same

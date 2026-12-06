@@ -109,8 +109,10 @@ class Gatherer:
         """Gather no more (the front server asked to stop); returns at once."""
         self.loop.halt()
 
-    def stop(self):
-        self.loop.stop()
+    def stop(self, bound_s=None):
+        """Gather no more and wait for a gathering in progress, at most `bound_s` on the
+        clock (`Every.stop`): whether it ended."""
+        return self.loop.stop(bound_s)
 
     def gather_once(self):
         """Gather every line the slice service holds after the last one received. The lines

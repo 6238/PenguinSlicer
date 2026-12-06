@@ -1503,8 +1503,8 @@ as `follower`):
   one, starts its following there.
 - **Only the newest front server starts a following.** `follow` reads the record of the
   newest front server (`newest.may_work("following")`) before it starts a new one, outside
-  its lock, and starts none once this front server has stood down or been asked to stop
-  (`halt`); the followings in progress go on to their ends, since they feed the pages
+  its lock, and starts none before this front server's claim, while it is stood down, or
+  once it has been asked to stop (`halt`); the followings in progress go on to their ends, since they feed the pages
   still connected ([Two front servers at once](#two-front-servers-at-once)).
 - **Each following has a thread of its own, counted among the 100.** The follower tells
   `on_count` the number followed whenever it changes, and the running server then serves
@@ -2765,14 +2765,17 @@ record), taking each one's group from its record and its `slice_ended_at` from t
 front server was down is stored a moment after it comes back. It answers requests meanwhile.
 A secret it needs and lacks stops the start ([Secrets and settings](#secrets-and-settings)).
 
-**The newest front server's record** (phase 3, built): before anything runs beside the web
-server, the running server writes the record `front-servers/newest.json`
+**The newest front server's record** (phase 3, built): the running server collects, gathers
+and sweeps only once it has claimed the background work, which it does when Railway gives
+it traffic, not at its start: it then writes the record `front-servers/newest.json`
 (`newest.Newest.claim`, line `front_server_newest`), so that a front server still alive from
 before stands down at its next round of background work
-([Two front servers at once](#two-front-servers-at-once)).
+([Two front servers at once](#two-front-servers-at-once)). On one machine, where no health
+check asks, the first request of a page claims.
 
 **Collecting as built** (`penguin_front.collecting.Collector`, on a thread of its own, started
-by the running server after the `start` line; `collected` is set when it has ended):
+by the running server at its claim and again at each taking up again, never two at once;
+`collected` is set when it has ended):
 
 - each pass first reads the record of the newest front server
   (`newest.may_work("collecting")`); one that finds a newer front server ends the
@@ -2859,17 +2862,19 @@ a 52,428,800-byte file's stand-in slice, storing and download across real proces
 together took 0.89 s on one machine; what is left of the stop's own bound `PENGUIN_FRONT_STOP_S` when that is shorter; past it the line
 `stop_storing_cut` (`bound_s`), and what was cut short is removed by a later sweep, as
 [Two hours](#two-hours-the-sweep-and-the-backstop) says), then lets the uploads and downloads
-in progress finish (below, built in phase 3), then stops the sweep and the
-once-a-minute line, and writes the `stop` line and what the log has gathered. A progress stream whose answer ends after the web
+in progress finish (below, built in phase 3), then stops the newest front server's rounds,
+the sweep, the gathering and the once-a-minute line, each waited for within its bound
+(below), and writes the `stop` line and what the log has gathered. A progress stream whose answer ends after the web
 server's loop has closed its wake-up pipe makes waitress's wake-up fail with a bad file
 descriptor; once stopping, that writes the line `answer_after_stop` once (`why`), not
 waitress's raw traceback (`server.tolerate_closed_wakeup`; before the stop it is raised as
 before). The joined suite fails a stop whose output holds any raw traceback. A stream that sees its following's end and the stop
 together is closed `why` `stopping`. Tested in `tests/test_server.py`: a page's stream open
 over HTTP on the running server is closed `why` `stopping` before the `stop` line; and in
-`tests/test_streams.py`, a stream given both at once. That the sweep and the
-once-a-minute line are stopped is not checked: both run on background threads that end with the
-process. The signals are taken before the `start` line is written (`server.serve`), so a
+`tests/test_streams.py`, a stream given both at once. That the gathering, the sweep and the
+newest front server's rounds end at the stop is checked
+(`test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep`); the
+once-a-minute line's is not. The signals are taken before the `start` line is written (`server.serve`), so a
 stop sent the moment that line appears ends the serving the same way, `stop` line and
 gathered lines included, never by the signal's default action; a stop that arrives before
 the web server runs is caught there (`KeyboardInterrupt`) and ends the same. Once the stop
@@ -2893,19 +2898,34 @@ is left, the wait for storings `FINISH_STORING_S` or what is left after that, an
 whose deadline has passed gets none. The relay's `stop()` takes no bound (the contract's
 `stop()` has no argument), so the time it takes comes off the waits after it, and a relay
 whose thread is slow to end may hold the stop up to its own `STOP_CEILING_S` (10 s) past
-the deadline; the waitress shutdown after the waits waits up to its own 5 s for its request
-threads. Set `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's bound to cover both.
+the deadline. Every other wait of the stop is under the deadline: each loop's thread (the
+collector's, the newest front server's rounds, the sweep's, the gathering's, the
+once-a-minute line's) is waited for at most `FINISH_BACKGROUND_S` (5 s, *proposed*: a
+collecting, a gathering or a sweep against a slice service and a state bucket that answer
+takes well under a second) or what is left, on the front server's clock
+(`server._wait_for`, each part's `stop(bound_s)`); past it the line `stop_background_cut`
+(`work`: `collecting`, `newest`, `sweep`, `gathering` or `load`; `bound_s`), and the thread
+is left to end with the process. So a slice service that neither answers nor refuses, which
+holds a gathering up to `SLICE_TIMEOUT_S` (30 s) twice, never holds the stop past its bound,
+and `log.stop()` is written whatever still runs. The waitress shutdown after them waits for
+its request threads its own 5 s (`DISPATCHER_S`) or what is left. Set `PENGUIN_FRONT_STOP_S`
+at least 15 s below Railway's bound to cover the relay's 10 s with room.
 Tested in `tests/test_real_relay.py`
-(`test_the_stops_waits_share_one_deadline_of_its_own_bound`).
+(`test_the_stops_waits_share_one_deadline_of_its_own_bound`) and `tests/test_stopping.py`
+(`test_each_loop_is_waited_for_its_own_figure_or_what_is_left_of_the_stops_bound`;
+`test_the_stop_holds_its_bound_with_a_slice_service_that_never_answers`: a gathering whose
+request is never answered, the stop's `stop_background_cut`, its `stop` line and the log
+written).
 
 **Finishing work in flight, as built** (phase 3, `server._end`, `server._finish_requests`):
 
 - **No new connection** from the moment the stop begins: the listening socket alone is
   closed first in the stop (before the relay's stop), the connections already open stay.
-- **No new background work** from the same moment (`halt()` of the follower, the collector,
-  the gatherer and the sweep, each returning at once): no new following of a slice job, no
-  collecting, no gathering and no sweep starts; a run of one in progress finishes, and the
-  threads are waited for at the end of the stop as before. A new front server may already
+- **No new background work** from the same moment (`halt()` of the newest front server's
+  rounds, the follower, the collector, the gatherer and the sweep, each returning at once):
+  no new following of a slice job, no collecting, no gathering and no sweep starts, and the
+  front server neither claims nor takes the work up again; a run of one in progress
+  finishes, and the threads are waited for at the end of the stop within the bound. A new front server may already
   hold the address and work on the same buckets (at Railway the old one is told to stop up to
   three seconds after the new one serves and lives on for the draining time). Most often
   this front server has stood down before then
@@ -2930,8 +2950,9 @@ Tested in `tests/test_real_relay.py`
   instead of holding the stop for the web server's own five seconds.
 - **The bound:** the waits of the stop are now the connectors' answers
   (`CONNECTOR_ANSWERS_S`, 5), the storings (`FINISH_STORING_S`, 10) and the requests in
-  progress (`FINISH_REQUESTS_S`, 30), one after another under the one deadline; with the
-  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Hosted,
+  progress (`FINISH_REQUESTS_S`, 30), then each loop's thread (`FINISH_BACKGROUND_S`, 5)
+  and the web server's own end (`DISPATCHER_S`, 5), one after another under the one
+  deadline; with the relay's stop (up to 10) outside it. Hosted,
   `PENGUIN_FRONT_STOP_S` is 30 and Railway's draining time
   (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 unless set, the
   [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)) is 45: the
@@ -2965,9 +2986,13 @@ server's own five seconds made none so that what finishes was finished by the st
   one on a connection kept open, or sent behind a download, is not read or answered.
 - No request reaches the stand-in for the slice service's cancel during a stop with a slice
   job followed.
-- Once asked to stop, while a request in progress holds the stop, it starts no following, and
-  its gathering, collecting and sweep run no more however far the clock moves
+- Once asked to stop, while a request in progress holds the stop, it starts no following,
+  its gathering, sweep and the newest front server's rounds end at their wait (the test
+  waits for each thread to end before it moves the clock, so a loop the stop forgot to halt
+  fails it), collecting runs no more, and it does not claim
   (`test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep`).
+- Each loop is waited for its own figure or what is left of the bound, and a gathering that
+  a silent slice service holds is cut, said, and the log written all the same (above).
 
 ## Two front servers at once
 
@@ -2983,30 +3008,69 @@ application's context as `newest`):
 
 - **The record.** `front-servers/newest.json` in the state bucket, kind
   `newest_front_server` (`records.FORMATS`, format 1): `boot` (sixteen hexadecimal digits
-  made at random for the process), `started_at` (RFC 3339 in UTC, to the millisecond) and
-  `version`. The running server writes it at its start, before anything runs beside the web
-  server (`claim`, line `front_server_newest` with `boot` and `started_at`).
+  made at random for the process), `started_at` (the moment of its claim, RFC 3339 in UTC,
+  to the millisecond), `version`, `round` (a count, the number of the write) and
+  `refreshed_at` (the moment of that write, for a person reading the bucket; never
+  compared). A record of the previous release has no `round` and no `refreshed_at`.
+- **Claimed on Railway's traffic, never at the start.** The running server arms its
+  `Newest` at its start (`arm`, in `server._begin`) and starts its rounds; until the claim,
+  `may_work` answers no without reading and its rounds do nothing. It claims (`claim`, line
+  `front_server_newest` with `boot` and `started_at`, the record written with no condition,
+  last writer wins) when Railway gives it traffic (`traffic`, from the application's
+  wrapper `server.claiming`): before a request whose path is not `/health` nor under
+  `/health/` is handled, so that a page's first submission there is followed; or once
+  `GET /health` has answered `2xx`. A path under `/health/` claims nothing. The claim, and
+  each taking up again, runs every action given to `on_take_up`: the running server's
+  start of collecting at start, the gathering and the sweep (`server._start_background`;
+  the gathering's and the sweep's loops start once, collecting runs again each time, never
+  two at once), and the relay told (`Relay.take_up()`, nothing when not stood down). So a
+  new front server whose health check never passes, or that dies before it gets traffic,
+  writes nothing and leaves the old one at work. Once stopping (`halt`), it never claims.
+  `working` is true from the claim (even one whose write failed) until it stands down.
 - **Read before each round.** A new following of a slice job, each pass of collecting at
   start, each gathering of the slice service's lines and each sweep first ask
   `may_work(work)`, which reads the record. Its own `boot` there: work. Another's: it
-  **stands down** at once, for good: the line `front_server_stood_down` (`boot`,
-  `started_at`, `newer_boot`, `newer_started_at`, `work`), then every action given to
-  `on_stand_down`: the follower, the collector, the gatherer and the sweep halted (as at a
-  stop), and the relay told (`Relay.stand_down()`, whose rounds then write nothing,
-  [the relay and its caller](../contracts/relay-caller.md#threads)). It goes on answering
-  every request it receives. So the two overlap in background work for at most one round,
-  and the gathering's five seconds bound that round for the relay as well. The followings
-  in progress go on to their ends, since they feed pages still connected; what they write
-  is harmless twice (below).
-- **What a front server does with no answer.** An application built without a start (as in
-  most tests) reads nothing and always works. A record that could not be written at the
-  start (`newest_record_unwritten`) is written before the next round, only over no record or
-  over the record of a front server that started earlier (compared by `started_at`), on the
-  condition of what was read, so that a front server whose start write failed never takes
-  the place of one started after it. A state bucket that does not answer leaves the front
-  server working as it was, said once by `newest_record_unread` until it answers again. A
-  record removed by hand is written again. A record of a format this front server cannot
-  read is a newer front server's: it stands down.
+  **stands down** at once: the line `front_server_stood_down` (`boot`, `started_at`,
+  `newer_boot`, `newer_started_at`, `work`), then every action given to `on_stand_down`: the
+  relay told (`Relay.stand_down()`, whose rounds then write nothing,
+  [the relay and its caller](../contracts/relay-caller.md#threads)). Its loops keep their
+  rhythm and each round is refused by `may_work`, which answers no without reading while
+  stood down. It goes on answering every request it receives. So the two overlap in
+  background work for at most one round, and the gathering's five seconds bound that round
+  for the relay as well. The followings in progress go on to their ends, since they feed
+  pages still connected; what they write is harmless twice (below).
+- **Refreshed at each round, taken up again when stale.** `Newest.round`, on a loop of its
+  own (`Newest.loop`, `every.Every`) every `PENGUIN_LOG_GATHER_S` (the gathering's 5 s, the
+  constant `ROUND_S`): the front server at work reads the record and, finding its own,
+  writes it again with `round` one more under the marker it read (refused by another's
+  write: left, the next read decides; a state bucket that refuses it: said once by
+  `newest_record_unrefreshed` until a refresh is written). A front server stood down reads
+  the record instead and compares (`boot`, `round`) with what it read the round before.
+  Found the same at `STALE_ROUNDS` rounds in a row (**6, *proposed***: 30 s without a
+  refresh at the gathering's interval, six of the newest's rounds missed, far more than one
+  slow write of the state bucket, and inside the old front server's draining time of 45 s),
+  or no record at all, or its own, it **takes the work up again**: it writes its own record
+  (its `started_at` kept) under the stale record's marker (`if_marker`, or `if_absent`), so
+  that of two front servers stood down that find it stale at once only one does; the other's
+  write is refused and it goes on watching. Then the line `front_server_took_up` (`boot`,
+  `stale_boot`, `stale_round`, `rounds`) and the actions of `on_take_up` (above). A record
+  with no `round` (the previous release's, which never refreshes it) and a record this
+  front server cannot read (a newer release's) are never stale. A state bucket that does
+  not answer the read or the write leaves it stood down, the count as it was. Should the
+  front server named come back (alive after all, a slow bucket), it finds another's record
+  at its next round and stands down: after the dust settles, at most one works. This covers
+  a deploy that fails after the claim (the new container crashes, Railway removes it): the
+  front server still serving every user works again within 30 s.
+- **What a front server does with no answer.** An application never armed nor claimed (as
+  in most tests) reads nothing and always works. A claim that could not be written
+  (`newest_record_unwritten`) still starts the background work, and the record is written
+  before the next round, only over no record or over the record of a front server that
+  claimed earlier (compared by `started_at`), on the condition of what was read, so that a
+  front server whose claim's write failed never takes the place of one that claimed after
+  it. A state bucket that does not answer leaves the front server working as it was, said
+  once by `newest_record_unread` until it answers again. A record removed by hand is written
+  again. A record of a format this front server cannot read is a newer front server's: it
+  stands down.
 - **Pages on the front server stood down.** A submission or an asking there starts no
   following: the page's progress stream closes at once (`following_ended`), and its next
   asking, which reaches the newest front server, starts the following there
@@ -3023,15 +3087,24 @@ store before it answers that it does not know a delivery job, a connector or a p
 
 ### Tests
 
-Built: `tests/test_newest.py` (the record's rules, on one folder for two front servers),
-`tests/test_two_front_servers.py` (two applications on one folder of the state bucket and
-one stand-in for the slice service: only the newest does background work and the old one,
-stood down, still answers; a slice job submitted through the old one after the new one
+Built: `tests/test_newest.py` (the record's rules, on one folder for two front servers:
+armed, no work and no read until the claim; the refresh at each round; stood down while the
+newest refreshes; taken up after six unchanged rounds and not before, a late refresh
+starting the count again; two stood down that take up at once, one refused; two that claim
+at once, one left at work; a previous release's record and a newer format's never taken
+up; a halted one never takes up), `tests/test_two_front_servers.py` (two applications on
+one folder of the state bucket and one stand-in for the slice service: the final review's
+scenario, a new front server that never gets traffic, the old one still storing sliced
+files, gathering and sweeping an hour later; a new one that claims then dies, the old one
+taking the work up again with its relay; two that claim at once, one at work after many
+rounds; only the newest does background work and the old one, stood down, still answers; a slice job submitted through the old one after the new one
 collected is followed and stored by the new one when the page asks; a sliced file stored
 by both; the log's cursor never moved back, and lines gathered by the one refused not in the
 log; a cursor written by another front server read again; a delivery job's permission to
 start given once), `tests/test_stopping.py`
-(`test_the_start_writes_the_newest_record_before_any_background_work`) and
+(`test_the_start_claims_nothing_until_railway_gives_it_traffic`,
+`test_a_request_that_is_not_a_health_check_claims_before_it_is_handled` and
+`test_taking_the_work_up_again_collects_again`, on the running server) and
 `tests/test_previous_records.py` (the record as the previous release writes it).
 
 ## Threads
