@@ -1,5 +1,5 @@
 // Picks (contracts/onshape-front-server.md, "POST /api/onshape/parts"): sent to the front server
-// in the order heard, whole, with the 330 second attempt; the hash compared, a
+// in the order heard, whole, with the 120 second attempt; the hash compared, a
 // difference sending once more; the part set of one part made from the answer; each pick heard,
 // then ended exactly once, with its lines.
 import { test } from 'node:test';
@@ -42,7 +42,7 @@ function make({ search = SEARCH, repeat } = {}) {
   return { panel, win, lines, api, clock, told, context };
 }
 
-test('a pick is sent whole with the panel context, its number and its message id, with a 330 second attempt', async () => {
+test('a pick is sent whole with the panel context, its number and its message id, with a 120 second attempt', async () => {
   const { win, api, context } = make();
   api.script(PICK_PATH, stlAnswer());
   win.hear(PART_STUDIO);
@@ -52,7 +52,7 @@ test('a pick is sent whole with the panel context, its number and its message id
   assert.deepEqual(request.json, { context: context.request, pick: PART_STUDIO.selections[0], pick_number: 1, message_id: 'penguinslicer-1' });
   assert.equal(request.options.expect, 'bytes');
   assert.equal(request.options.timeoutS, PICK_ATTEMPT_TIMEOUT_S);
-  assert.equal(PICK_ATTEMPT_TIMEOUT_S, 330, 'longer than the front server\'s 300 s on the second route');
+  assert.equal(PICK_ATTEMPT_TIMEOUT_S, 120, 'longer than the 90 s within which the front server answers');
 });
 
 test('the answer becomes a part set of one part: the name decoded, the units, the bytes unchanged', async () => {

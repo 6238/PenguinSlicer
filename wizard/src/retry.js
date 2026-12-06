@@ -15,6 +15,8 @@ const QUIET_CODES = new Set([
   // Onshape not answering or asking to wait while a part is picked (never onshape.took_too_long,
   // which a retry would pay for twice)
   'front.sign_in_renewing', 'onshape.unreachable', 'onshape.asked_too_often',
+  // a pick still being read: sent again, the repeat joining the read under way
+  'onshape.still_reading',
 ]);
 
 // Whether an error report is one the page retries by itself, quietly (the contract's list).
@@ -28,7 +30,9 @@ export function isQuietRetry(report, path) {
 // front server received counts (an answered failure of any code, or no answer within the attempt's
 // time after it was sent), since the call may have been spent before it failed; but for these
 // codes, which the front server answers before any call.
-export const SPENDS_NO_CALL = new Set(['front.too_many_requests']);
+// onshape.still_reading is no try of its own: its repeat joins the one read of the pick, whose
+// calls are made once however many requests carry it.
+export const SPENDS_NO_CALL = new Set(['front.too_many_requests', 'onshape.still_reading']);
 
 // Whether one attempt of the request can spend a call to Onshape: a pick (POST /api/onshape/parts),
 // GET /api/me from Onshape's panel (X-PenguinSlicer-In: onshape), for which the front server may

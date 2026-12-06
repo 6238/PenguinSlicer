@@ -59,9 +59,11 @@ again later.
 - **Up to three clicks are fetched at once,** a further one waiting its turn, and the parts
   join the list in the order the clicks were made, whatever order they come back in. A click
   on a part still being fetched raises that part's count and fetches nothing more. Each
-  click is given five and a half minutes, longer than the server's own bound for the calls of
-  one part (a minute, five for a very large assembly read through its bill of materials), so
-  that the page never gives up on a part the server is still making; after five seconds its
+  click's work at the server is bounded (a minute, five for a very large assembly read through
+  its bill of materials), and the server answers every request within a minute and a half, under
+  the hosting's limit on a silent request: "still reading" when the work goes on, after which
+  the page asks again and its request joins the same work, so a click is read once however
+  many times it is sent; after five seconds its
   row says it is still waiting for Onshape. A click refused shows one red line of its own, with
   Try again only when trying again could help; the same click refused the same way again
   replaces that line rather than adding another. A part whose
@@ -135,7 +137,8 @@ believed, each recorded at its use so that the log shows which way it went:
 
 | Limit | Figure |
 |---|---|
-| One attempt of a click, from sending until the answer begins | 330 seconds |
+| One attempt of a click, from sending until the answer begins | 120 seconds (the server answers within 90, "still reading" when it must) |
+| All the work on one click, however many times it is sent | 300 seconds |
 | Clicks fetched at once | 3 |
 | A click still being fetched before its row says it is waiting | 5 seconds |
 | Tries of a click when Onshape does not answer | 3 |

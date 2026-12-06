@@ -313,6 +313,13 @@ def test_a_page_that_dropped_its_own_lines_says_so_under_its_heading_and_in_the_
     assert out[1:] == ["      1  page that dropped over 1,000 of their own lines"]
 
 
+def test_a_pick_still_being_read_is_not_counted_as_an_error(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T01:01:00Z",
+          line("2026-12-06T00:50:00Z", event="error", code="onshape.still_reading"))
+    assert run(folder, "--report", "errors", "--since", "2h")[1][1:] == ["No error in this time."]
+
+
 def test_a_time_with_no_page_says_so(tmp_path):
     assert run(tmp_path / "log", "--report", "panel")[1][1:] == [
         "No page in Onshape's panel in this time."]

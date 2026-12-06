@@ -1271,6 +1271,17 @@ oldest dropped first, and every keeping drops the entries past their time; keyed
 user, document, place, element and configuration (*proposed*: by the user too, so that no
 answer of Onshape's reaches a user it was not given to). An answer that answers JSON past
 `onshape.MAX_JSON_BYTES` is `onshape.pick_unreadable`.
+**One read a pick** (`Reads`, `ctx["pick_reads"]`; the contract's "Still reading"): the
+route runs the pick (`Pick.make` and its line) in a thread of its own (`_read_pick`, in an app
+context), keyed by the user, page id, `message_id` and `pick_number`; a request of a pick
+already being read joins it. The request waits for the read's end at most
+`PICK_ANSWER_WITHIN_S` (90, under Cloudflare's 100 s on a silent request, past which the page
+would see `524` and send a new pick) on the clock (`clock.sleep(…, read.done)`; the read wakes
+the clock at its end), then answers the part or the refusal, or, the read going on,
+`onshape.still_reading` (`503`, `Retry-After` 1), which the report `errors` does not count. A
+renewal in the read sets the cookie of the request that answers. A read that ended while no
+request waited is kept `READ_KEPT_S` (600), at most `READS_KEPT` (1,024), until a repeat takes
+it once. `PICKS_PER_MINUTE` counts reads, not requests. Tests: `tests/test_pick_reads.py`.
 **Time:** the calls together have `PICK_BOUND_S` (60) on the front server's clock; before
 each call and after each the time left is checked, and a call's own time-out is the smaller
 of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *proposed*): a

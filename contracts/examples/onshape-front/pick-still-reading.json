@@ -1,0 +1,7 @@
+{
+  "code": "onshape.still_reading",
+  "message": "PenguinSlicer is still reading the part you clicked from Onshape.",
+  "remedy": "It is asked for again by itself.",
+  "retryable": true,
+  "detail": "pick 2: still being read after 90 s; the page sends it again to wait for it"
+}

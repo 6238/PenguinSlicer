@@ -200,6 +200,12 @@ ONSHAPE_REPORTS = {
         "message": "PenguinSlicer could not tell which part was clicked in Onshape.",
         "remedy": "Click the part again.",
     },
+    # Not a failure: the page sends the same pick again, quietly, and is never shown it.
+    "onshape.still_reading": {
+        "status": 503, "retryable": True, "kind": USER,
+        "message": "PenguinSlicer is still reading the part you clicked from Onshape.",
+        "remedy": "It is asked for again by itself.",
+    },
     "onshape.path_not_followed": {
         "status": 422, "retryable": False, "kind": USER,
         "message": "PenguinSlicer cannot yet read this kind of part in an assembly.",

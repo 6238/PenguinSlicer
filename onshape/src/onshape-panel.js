@@ -40,10 +40,10 @@ import { messageText } from './open/open-lines.js';
 import { NOT_ANSWERED } from './open/open-sentences.js';
 
 export const PICK_PATH = '/api/onshape/parts';
-// One attempt of a pick, from sending until the answer's headers arrive: longer than the front
-// server's own bound on a pick's calls (60 seconds, 300 for an assembly read through its bill of
-// materials), so that the page never gives up a pick the front server is still making.
-export const PICK_ATTEMPT_TIMEOUT_S = 330;
+// One attempt of a pick, from sending until the answer's headers arrive: longer than the 90
+// seconds within which the front server answers every request of a pick (the part, the refusal,
+// or onshape.still_reading, after which the api sends it again and the repeat joins the read).
+export const PICK_ATTEMPT_TIMEOUT_S = 120;
 // A pick still being made this long after it was sent: its row says it is still waiting for
 // Onshape, whether or not an attempt failed.
 export const PICK_WAITING_S = 5;

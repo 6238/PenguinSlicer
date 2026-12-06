@@ -180,7 +180,9 @@ def report_errors(lines):
     for _moment, line in lines:
         error = line.get("error")
         if line.get("event") == "error" and isinstance(line.get("code"), str):
-            codes[line["code"]] += 1
+            # a pick still being read is no failure: the page asks again by itself
+            if line["code"] != "onshape.still_reading":
+                codes[line["code"]] += 1
         elif isinstance(line.get("error_code"), str):
             codes[line["error_code"]] += 1
         elif isinstance(error, dict) and isinstance(error.get("code"), str):

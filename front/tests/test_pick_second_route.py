@@ -6,7 +6,7 @@ route for an assembly")."""
 import pytest
 
 from onshape_standin import DEFINITION_ERROR, SUB_DOCUMENT
-from panel_helpers import pick_body, post_pick
+from panel_helpers import pick_body, post_pick, post_pick_to_its_end
 from pick_fixtures import *  # noqa: F403 - the fixtures
 
 OPEN_DOCUMENT = "5f0c2a9e1b7d4c3a8e6f0001"
@@ -157,7 +157,9 @@ def test_the_routes_calls_are_held_to_the_routes_300_seconds(client, failing, cl
     from penguin_front.picks import SECOND_ROUTE_BOUND_S
 
     failing.on_call["bom"] = lambda: clock.advance(SECOND_ROUTE_BOUND_S + 1)
-    assert post_pick(client, assembly(LINKED)).get_json()["code"] == "onshape.took_too_long"
+    # past 90 s the request answers still_reading, and the page's repeat joins the read
+    assert post_pick_to_its_end(client, assembly(LINKED)).get_json()["code"] == \
+        "onshape.took_too_long"
 
 
 def test_a_row_of_standard_content_is_refused_as_any_standard_content(client, failing):

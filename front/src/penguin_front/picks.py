@@ -40,7 +40,7 @@ import threading
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
-from flask import Response, request
+from flask import Response, current_app, g, request
 
 from . import onshape, pick_reading, retrying
 from .context import context
@@ -73,6 +73,13 @@ SUB_DEFINITION_TIMEOUT_S = 30
 #: policy's bound on a request to an outside service, room for the bill of materials'
 #: `retrying.BOM_TRIES` tries.
 SECOND_ROUTE_BOUND_S = 300
+#: A pick's request answers within this, under Cloudflare's 100 s on a request that has sent
+#: no byte (past which it answers 524): the part, the refusal, or `onshape.still_reading`.
+PICK_ANSWER_WITHIN_S = 90
+#: A read that ended while no request waited is kept this long for the page's repeat, and at
+#: most this many reads are held.
+READ_KEPT_S = 600
+READS_KEPT = 1024
 #: Picks a user may send in any minute.
 PICKS_PER_MINUTE = 30
 #: The largest STL read: 7.5 MB, the wizard's largest part.
@@ -247,6 +254,7 @@ def register(app):
     ctx = app.extensions["penguin_front"]
     ctx["picks"] = RateLimit(ctx["clock"], PICKS_PER_MINUTE)
     ctx["onshape_memory"] = Memory(ctx["clock"])
+    ctx["pick_reads"] = Reads(ctx["clock"])
     # the wait between two tries of the bill of materials (a test passes it on its clock)
     ctx["onshape_pause"] = lambda seconds: ctx["clock"].sleep(seconds)
     app.add_url_rule(PATH, "onshape_parts", pick_route, methods=["POST"])
@@ -350,25 +358,106 @@ def place_of(context_):
     return None
 
 
+class _Read:
+    """One pick being read, however many requests carry it: its end, and then its answer (the
+    bytes and headers) or its failure; the identity its renewal made, if any; whether a request
+    took its end."""
+
+    def __init__(self, started):
+        self.done = threading.Event()
+        self.started = started
+        self.answer = None
+        self.error = None
+        self.renewed = None
+        self.taken = False
+
+
+class Reads:
+    """The picks being read, by (user, page id, message id, pick number): a request of a pick
+    already being read joins it, and a read that ended while no request waited is kept for the
+    next repeat, at most `READ_KEPT_S` and `READS_KEPT` of them, until one takes it."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._reads = {}
+        self._lock = threading.Lock()
+
+    def join_or_start(self, key, start):
+        """(the read of `key`, whether this call started it): `start(read)` begins a new one."""
+        now = self._clock.now()
+        with self._lock:
+            for old in [k for k, r in self._reads.items()
+                        if r.taken or (r.done.is_set() and now - r.started >= READ_KEPT_S)]:
+                del self._reads[old]
+            read = self._reads.get(key)
+            if read is not None:
+                return read, False
+            read = self._reads[key] = _Read(now)
+            while len(self._reads) > READS_KEPT:
+                del self._reads[next(iter(self._reads))]
+        start(read)
+        return read, True
+
+
 @acts_for_group
 def pick_route():
+    """A pick's request: it starts the pick's read, or joins the read of the same pick under
+    way, and answers within `PICK_ANSWER_WITHIN_S`: the part, the refusal, or, the read going
+    on, `onshape.still_reading`, after which the page sends the same pick again."""
     ctx = context()
     identity = signed_in()
     group = current_group(identity)
     from .answers import body_up_to, json_body
     raw = body_up_to(MAX_PICK_REQUEST_BYTES, f"POST {PATH}")
     form = checked_form(json_body(raw), ctx["settings"].onshape_extra_origin)
-    pick = Pick(ctx, identity, group, form, request_page_id(request.headers))
-    try:
-        response = pick.make()
-    except FrontError as exc:
-        pick.end(exc.code)
-        raise
-    except Exception:
-        pick.end("front.unexpected")
-        raise
-    pick.end("part")
+    page_id = request_page_id(request.headers)
+    app = current_app._get_current_object()
+    key = (identity.user_id, page_id, form["message_id"], form["pick_number"])
+
+    def start(read):
+        pick = Pick(ctx, identity, group, form, page_id)
+        threading.Thread(target=_read_pick, args=(app, pick, identity, read), daemon=True,
+                         name="pick-read").start()
+
+    read, _started = ctx["pick_reads"].join_or_start(key, start)
+    finished = read.done.is_set() or ctx["clock"].sleep(PICK_ANSWER_WITHIN_S, read.done)
+    if read.renewed is not None:
+        # the answer sets the cookie with the new pair (identity.extend_cookie)
+        g.penguin_identity = read.renewed
+        g.penguin_extend = read.renewed
+    if not finished:
+        raise FrontError("onshape.still_reading",
+                         f"pick {form['pick_number']}: still being read after "
+                         f"{PICK_ANSWER_WITHIN_S} s; the page sends it again to wait for it",
+                         headers={"Retry-After": "1"})
+    read.taken = True
+    if read.error is not None:
+        raise read.error
+    data, headers = read.answer
+    response = Response(data, 200, content_type="application/octet-stream")
+    response.headers.update(headers)
     return response
+
+
+def _read_pick(app, pick, identity, read):
+    """The read of one pick, in a thread of its own, ending its line whatever its end."""
+    with app.app_context():
+        try:
+            response = pick.make()
+            read.answer = (response.get_data(), {name: response.headers[name] for name in
+                                                 (NAME_HEADER, UNITS_HEADER, SHA_HEADER)})
+            pick.end("part")
+        except FrontError as exc:
+            read.error = exc
+            pick.end(exc.code)
+        except Exception as exc:  # noqa: BLE001 - raised again in the request that takes it
+            read.error = exc
+            pick.end("front.unexpected")
+        finally:
+            if pick.calls.identity is not identity:
+                read.renewed = pick.calls.identity
+            read.done.set()
+            pick.ctx["clock"].wake()
 
 
 class Pick:

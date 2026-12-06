@@ -116,8 +116,10 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   `tryAgain(pick)`, which queues the same click again under a new number. Each pick:
   `POST /api/onshape/parts` with
   `{ context: context.request, pick, pick_number, message_id }`, `expect: 'bytes'`,
-  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (330, above the front server's 300 s on the second
-  route), each attempt a line `pick_sent` (the api's
+  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (120, above the 90 s within which the front server
+  answers every request of a pick; `onshape.still_reading` is the api's quiet retry, not one of
+  the three tries, and the same body sent again joins the pick's read), each attempt a line
+  `pick_sent` (the api's
   `onAttempt`). The answer's `X-PenguinSlicer-Part-Name` is `decodeURIComponent`-ed, its
   `X-PenguinSlicer-Part-Units` must be `in` or `mm`, and `hash(bytes)` must be
   `X-PenguinSlicer-Part-Sha256`; a difference sends the pick once more, a second is

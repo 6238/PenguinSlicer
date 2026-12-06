@@ -76,6 +76,15 @@ def post_pick(client, body=None, **headers):
                        headers=panel_headers(**headers))
 
 
+def post_pick_to_its_end(client, body=None, **headers):
+    """A pick sent again while it answers `onshape.still_reading`, as the page does: its end."""
+    for _ in range(20):
+        answer = post_pick(client, body, **headers)
+        if answer.status_code != 503 or answer.get_json()["code"] != "onshape.still_reading":
+            return answer
+    raise AssertionError("still reading after 20 requests")
+
+
 class CountingStream(io.BytesIO):
     """A request's body that counts the bytes the front server reads of it."""
 

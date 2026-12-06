@@ -4,6 +4,7 @@ wizard's built folder made by the test, and the application built on fresh folde
 Nothing here reads the real clock or sleeps."""
 
 import socket
+import threading
 from pathlib import Path
 
 import secret_watch
@@ -38,6 +39,7 @@ class Lines:
 
     def __init__(self):
         self.lines = []
+        self._written = threading.Condition()
 
     def write(self, event, **fields):
         self._keep({"event": event, **fields})
@@ -49,10 +51,19 @@ class Lines:
 
     def _keep(self, line):
         secret_watch.current.text("a test's log", line)
-        self.lines.append(line)
+        with self._written:
+            self.lines.append(line)
+            self._written.notify_all()
 
     def events(self, event):
         return [line for line in self.lines if line["event"] == event]
+
+    def wait_for(self, event, timeout_s=30):
+        """Block until a line of `event` is written (a line written by another thread); the
+        time-out is a hang guard only."""
+        with self._written:
+            if not self._written.wait_for(lambda: self.events(event), timeout_s):
+                raise AssertionError(f"no {event} line written")
 
 
 def make_dist(folder, *, index=True, placeholder=True):

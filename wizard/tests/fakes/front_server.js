@@ -54,6 +54,8 @@ export const FRONT_CODES = {
   'onshape.unreachable': [503, true],
   'onshape.asked_too_often': [429, true],
   'onshape.took_too_long': [504, true],
+  'onshape.still_reading': [503, true],
+  'onshape.path_not_followed': [422, false],
   'onshape.document_not_readable': [403, false],
   'onshape.allowance_spent': [503, false],
 };

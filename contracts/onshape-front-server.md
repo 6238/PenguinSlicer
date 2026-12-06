@@ -183,11 +183,33 @@ answer it makes this part set and hands it to the wizard:
 **Times.** The front server gives all the calls of one pick together 60 seconds
 (`PICK_BOUND_S`), and 300 seconds from the pick's start once it takes
 [the second route](#the-second-route-for-an-assembly) (`SECOND_ROUTE_BOUND_S`); past it, it
-stops and answers `onshape.took_too_long`. The page gives one attempt of this request 330
-seconds (`PICK_ATTEMPT_TIMEOUT_S`) from sending until the answer's headers arrive, in place
-of the 15 seconds of other requests, so that it never gives up a pick the front server is
-still making; a pick still being made after 5 seconds (`PICK_WAITING_S`) has its row say it
-is still waiting for Onshape.
+stops and answers `onshape.took_too_long`. Every request of a pick is answered within 90
+seconds (`PICK_ANSWER_WITHIN_S`), under Cloudflare's 100 seconds on a request that has sent no
+byte, past which it answers `524` ([Still reading](#still-reading)). The page gives one attempt
+of this request 120 seconds (`PICK_ATTEMPT_TIMEOUT_S`) from sending until the answer's
+headers arrive, in place of the 15 seconds of other requests, so that it never gives up an
+attempt the front server is still answering; a pick still being made after 5 seconds
+(`PICK_WAITING_S`) has its row say it is still waiting for Onshape.
+
+### Still reading
+
+A pick is one read, however many requests carry it. The front server keys a read by the
+user, the page id, `message_id` and `pick_number`. A request of a pick starts its read, or
+joins the read of the same pick under way, and waits for its end at most 90 seconds. A read
+still going on then is answered `onshape.still_reading` (`503`, `Retry-After` `1`), for
+example
+[pick-still-reading.json](examples/onshape-front/pick-still-reading.json):
+
+```json
+{"code": "onshape.still_reading", "message": "PenguinSlicer is still reading the part you clicked from Onshape.", "remedy": "It is asked for again by itself.", "retryable": true, "detail": "pick 2: still being read after 90 s; the page sends it again to wait for it"}
+```
+
+The page sends the same pick again (the same body) on the retry policy's waits, quietly,
+not counting it among the pick's three tries, and the repeat joins the read: the read's
+calls, and the bill of materials' five tries, are made once for the click. A read that ends
+while no request waits is kept, at most 600 seconds, for the next repeat, which takes its
+answer once; the pick's own bound (300 seconds at most) bounds it all. The read's line
+`pick` is written once, at its end.
 
 **Several at once.** The browser half sends up to three picks at once (the wizard's
 `PICKS_AT_ONCE`), in the order heard; a further click waits for one of them to end. The
@@ -289,7 +311,8 @@ name is used when it did not. `where.part` carries the name when there is one.
 | `onshape.part_too_detailed` | `413` | The STL passed 7,864,320 bytes; the front server stopped reading | false | "`<name>` is too detailed to print here: it is larger than 7.5 MB, so it was not added." Without a name: "The part you clicked is too detailed to print here: it is larger than 7.5 MB, so it was not added." | "Simplify the part in Onshape, then click it again." |
 | `onshape.unreachable` | `503` | Onshape did not answer a call: no connection, a time-out of one call, or a status of 500 or above (but to an Assembly's definition, which takes [the second route](#the-second-route-for-an-assembly)) | true | "Onshape did not answer while exporting `<name>`." Without a name: "Onshape did not answer while PenguinSlicer looked up the part you clicked." | "Wait a moment, then click the part again." |
 | `onshape.asked_too_often` | `429` | Onshape answered `429`. The answer carries `Retry-After`: Onshape's own when it is 1 to 300 whole seconds, else `5` | true | "Onshape asked PenguinSlicer to wait before it exports more parts." | "The part is asked for again by itself in a moment." |
-| `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
+| `onshape.still_reading` | `503` | Not a failure: the pick is still being read after 90 seconds ([Still reading](#still-reading)); `Retry-After` `1`. The page sends the same pick again, quietly, never shows it and does not count it among its three tries | true | "PenguinSlicer is still reading the part you clicked from Onshape." | "It is asked for again by itself." |
+| `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds (300 on the second route), or the bill of materials' tries were spent | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
 | `onshape.document_not_readable` | `403` | Onshape answered `403`, or `404` to a call that reads the element (its kind, its parts, its definition) | false | "Onshape did not let PenguinSlicer read this document." | "Check that the document is shared with you in Onshape, then click the part again." |
 | `onshape.allowance_spent` | `503` | Onshape answered `402`: the year's allowance of calls is spent | false | The service's words | The service's words |
 

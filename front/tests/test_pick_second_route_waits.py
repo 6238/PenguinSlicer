@@ -8,7 +8,7 @@ straight to the second route."""
 
 import pytest
 
-from panel_helpers import pick_body, post_pick
+from panel_helpers import pick_body, post_pick, post_pick_to_its_end
 from pick_fixtures import *  # noqa: F403 - the fixtures
 from penguin_front import picks, retrying
 
@@ -114,7 +114,9 @@ def test_the_bills_tries_end_within_the_second_routes_bound(client, failing, clo
         clock.advance(picks.BOM_TIMEOUT_S)
     failing.on_call["bom"] = slow
     failing.plan("bom", 500, {}, times=99)
-    report = post_pick(client, assembly()).get_json()
+    # past 90 s the request answers still_reading; the page's repeats join the one read, so
+    # the bill of materials is tried five times for the click, not five a request
+    report = post_pick_to_its_end(client, assembly()).get_json()
     assert report["code"] == "onshape.took_too_long"
     assert picks.SECOND_ROUTE_BOUND_S == 300
     assert steps(failing).count("bom") == 5 and len(pauses) == 4
