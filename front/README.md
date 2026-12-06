@@ -917,7 +917,7 @@ costs little, and lets the edit screens be added without changing the front serv
 
 The connector opens no port; it only calls out. The relay hands the connector its work and
 holds the printer's latest status. From phase 5 the relay runs inside the front
-server's process, and the connector reaches it at the same public address as everything
+server's process, and the connector reaches it at the same address as everything
 else. How pairing, sending and the connector's requests work is printer delivery's own
 subject, in [its guide](../delivery/README.md). This section is what the front server
 does so that the relay can run.
@@ -1040,13 +1040,14 @@ again, as the last row of the table below says.
 
 ### How the host runs it
 
-Hosted, the front server runs from an image built from the whole repository, as Railway
-builds it from GitHub. The image holds the wizard's built page files, the front server with
+Hosted, the front server runs from an image Railway builds from the repository's files at
+one commit, which the deploy command uploads to Railway (no connection between Railway and
+GitHub is set up). The image holds the wizard's built page files, the front server with
 printer delivery's relay, and the printer connector's code the front server hands out, so a
 deploy of one is a deploy of all of them. Its version is the moment the image was built, in
 UTC, and the first seven characters of the commit built: the commit the deploy command
-records on the service at Railway, which Railway hands to the build, or failing that the
-commit Railway itself built from GitHub. An image built without being told its commit
+records on the service at Railway, which Railway hands to the build (were Railway ever to
+build from GitHub itself, the commit it built would be used instead). An image built without being told its commit
 carries seven zeros there instead, which says so. The front server
 runs in it as an unprivileged user (Railway runs a container as the all-powerful user unless
 the image says otherwise), started directly rather than under a shell that stays, so that
@@ -1060,7 +1061,7 @@ it asks a health address on that port until it answers; the front server answers
 with no sign-in and no other check, reads and calls nothing to do so, gives its version,
 and answers only once its start has run to its end (the relay started, the gathering and
 the sweep begun), so a new front server takes no user's request before it can serve it.
-That address is not the page's, and the post-deploy check asks it too.
+That address is not the page's, and the deploy check asks it too.
 
 Hosted, both buckets are at R2 unless a folder is given for one; a setting R2 needs and
 lacks stops the start, naming it. Each write to R2 is one whole request, conditional where
@@ -1083,9 +1084,9 @@ whole relay. Every client reaches the hosted front server over HTTPS, so it trea
 request as an HTTPS one, for its cookie and its redirects, whatever the last step inside
 Railway was.
 
-**Scripts send a name of their own.** Cloudflare, in front of the public address, refused
+**Scripts send a name of their own.** Cloudflare, in front of the hosted address, refused
 every request of a script that sent Python's default identification, and passed the same
-requests under a name of their own. The post-deploy check, the command that reads the log
+requests under a name of their own. The deploy check, the command that reads the log
 and the measurements each send one.
 
 ### Why nothing is lost
@@ -1198,15 +1199,19 @@ The whole table of what a restart does, for both containers, is in
 
 ### A deploy that fails, and learning that the service is down
 
-A short scripted check runs against the hosted service after each deploy. When it
-fails, it tells the owner, and the owner puts the previous version back by hand, by
-deploying its commit again
-([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#setting-up-deploying-checking)). Nothing puts a version back by itself. The check uses only what needs no sign-in,
-and the log bucket. It is told which commit each container should be running, which need
+The deploy check runs against the hosted service at the end of each deploy. When it
+fails, the release is already serving, and nothing puts the previous release back by
+itself. The failure is worked from the records: the deploy check's report, the log bucket
+and the host's own log view show where a stand-in used by the tests and the real service
+differ; the stand-in is corrected with a test made from that evidence, the code is then
+fixed, and the fix goes out as the next release. When users are harmed meanwhile, the
+previous release is put back first, by hand, by deploying its commit again
+([the hosting design](../docs/specs/2026-12-05-phase-3-hosting-design.md#setting-up-deploying-checking)).
+The deploy check uses only what needs no sign-in, and the log bucket. It is told which commit each container should be running, which need
 not be the same commit, since a release that changes one container leaves the other as it
 was. The front server says it serves, with the version of its commit; the
 wizard's page begins a sign-in; the wizard's code is refused to a browser that is not
-signed in, and the printer connector's file is served naming the public address; a request
+signed in, and the printer connector's file is served naming the hosted address; a request
 that would change something, sent without the wizard's mark from another site, is refused;
 a request with no sign-in is answered "not signed in", not with a failure of the service.
 Then the log bucket: when the front server was deployed just now (its version was built
@@ -1217,10 +1222,11 @@ since the deploy began, when it was deployed just now, or otherwise its once-a-m
 in a file the bucket stored in the last five minutes by its own clock. That last line shows
 three things at once: the front server writes to R2, reaches the slice service over the
 private network, and gathers its lines. The front server writes the log bucket about once
-a minute, so the check waits up to two and a half minutes for those lines. It ends failing, with one plain line for each thing
-that was wrong, and how that failure reaches the owner is the deploy's own arrangement. Until the owner has done so, users see
-the page's retrying and, after 300 seconds, its message that the server could not be
-reached; their work stays in the browser, and a print already at the printer goes on.
+a minute, so the deploy check waits up to two and a half minutes for those lines. It ends
+failing, with one plain line for each thing that was wrong, and the deploy ends failing
+with it. While a faulty release serves, users may see the page's retrying and, after 300
+seconds, its message that the server could not be reached; their work stays in the
+browser, and a print already at the printer goes on.
 
 At any other time the owner learns that the service is down from a user or from the
 log, which is read on demand. Something outside the host that asks the service every
@@ -1254,10 +1260,15 @@ the new one, and from phase 5 an installed connector keeps working. These rules 
 ## Secrets
 
 PenguinSlicer has six secrets. The front server holds four, as settings given to it
-through Railway: the Onshape app's identifier and secret, which prove to Onshape that a
-sign-in comes from PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
+through Railway: the Onshape app's secret, which proves to Onshape that a sign-in comes from
+PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
 which signs the tokens that prove a connector is paired; and the credential that reads and
-writes both buckets. None is in the repository, a bucket, a log line or a page.
+writes both buckets. None is in the repository, a bucket, a log line or a page. The Onshape
+app's identifier is not a secret, by the owner's ruling: every user who signs in sees it in
+the address bar. It is an ordinary setting, written in the repository with the hosting's
+other settings, and the log may show it. The front server reads the app's identifier and
+secret only under names of PenguinSlicer's own, so it can never pick up those of another
+product's Onshape app present on the same machine.
 
 Every one can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; how each is replaced, and what an emergency
@@ -1489,7 +1500,7 @@ the page keeps retrying is in
 | R2's backstop on sliced files | Three days from last stored | A file the front server failed to delete | The design's choice | Set at R2 |
 | Log lines in the log bucket | Ninety days | A problem reported weeks later | The design's choice | Set at R2 |
 | Gathering the slice service's lines | Every five seconds, and at once again for a slice service that is stopping | Lines lost in a crash of the slice container; how long a stopping slice service waits | The owner's ruling | |
-| A stopping slice service's wait for its lines to be gathered | At most ten seconds | A deploy of the slice container losing no line, without being held up by a front server that is down | The slice service's interface | |
+| A stopping slice service's wait for its lines to be gathered | On one machine, at most ten seconds; hosted, none: its last lines stay in the host's own log view, kept seven days | On one machine, a stop losing no line; hosted, a deploy of the slice container held up by nothing, since the name has already moved to the new container | The slice service's interface; the hosting design | |
 | Writing the log bucket | About once a minute | Lines lost in a crash of the front server | The design's choice | |
 | The page's reports about itself | Six a minute from one page and thirty from one user, at most 16 kB each | The log not filling from one page | The design's choice; the figures are the builder's | A test that reports faster than the limit, and one that sends too large a report |
 | Parts one user may upload | 120 a minute | The slice service's part store and checks | The builder's: a set of 25 parts uploaded again after a restart, with room to spare | A test past the limit |
@@ -1822,8 +1833,8 @@ What only the real thing can prove: how Railway behaves at a deploy; that Cloudf
 and Railway pass progress on as it is sent; that a 7.5 MB upload and a 50 MB download
 pass both; what Onshape really answers, above all for an account with no company; what
 Onshape tells a panel and what Chrome allows a page embedded in Onshape; and the front
-server's memory under load. After each deploy, a short scripted check runs against the
-hosted service. The measurements only the hosted service can make (the memory while
+server's memory under load. After each deploy, the deploy check runs against the hosted
+service. The measurements only the hosted service can make (the memory while
 progress streams and held syncs are open, the largest part up and a large sliced file
 down through both hosts, and whether progress arrives as it is sent) are commands kept in
 the repository and run by hand against the hosted address, not tests. The image itself is
@@ -2147,7 +2158,7 @@ version to run.
 **Phase 3: hosted.** First, before anything else of this phase,
 [what Railway does at a deploy](#what-railway-does-at-a-deploy) is tried. Then:
 
-- the front server in its own container at the public address, calling the slice
+- the front server in its own container at the hosted address, calling the slice
   container over the private network (built: its image, the port and health address
   Railway asks, the client's address behind Railway's edge and the public scheme; Railway's and
   Cloudflare's own settings are not the front server's);
@@ -2170,8 +2181,8 @@ version to run.
 - after a stopping slice service, the request made once more on a new connection, for the
   requests that can be made twice without harm (built);
 - the refusal to start with the development identity on Railway;
-- the command that reads the log bucket (built), and the check that runs after each deploy
-  (built; how its failure reaches the owner is the deploy's arrangement);
+- the command that reads the log bucket (built), and the deploy check (built; it runs as the
+  last step of each deploy, and a failed step ends the deploy failing);
 - the measurements only the hosted service can make, as commands run by hand (built, not yet
   run).
 
@@ -2322,14 +2333,9 @@ Onshape until the app is public, and what
 To be learned: which kind of account owns the app. 2,500 calls a year is Onshape's
 figure for a free or education account. Why it matters: every count of calls in this
 guide is set against that figure. What depends on it: the design spends so little that
-only a much smaller figure would change anything.
-
-#### Whether a second Onshape app shares the allowance
-
-To be learned: whether a second app of the same account, registered for development
-against real Onshape, draws on the same allowance as the hosted app. What depends on
-it: if it does, development against real Onshape is counted with the users' sign-ins,
-which is one more reason the development identity and the stand-in exist.
+only a much smaller figure would change anything. One app serves both the hosted service
+and development, so a sign-in against real Onshape during development is counted with the
+users' sign-ins, which is one more reason the development identity and the stand-in exist.
 
 #### Whether renewing a token counts as a call
 

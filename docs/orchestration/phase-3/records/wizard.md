@@ -122,10 +122,11 @@ What phase 4 changes, and nothing else: a home for the panel beside `tabHome` in
 
 ## Files outside the lane's folder
 
-- `docs/orchestration/phase-3/records/wizard.md` (this record).
+- [This record](wizard.md).
 - Not touched, for the orchestrator to bring up to date at the merge: the wizard's row in the root
-  `CLAUDE.md` table (phase 3 built against the stand-ins; the new target `measure-progress-hosted`)
-  and the plan's "Where things stand".
+  [CLAUDE.md](../../../../CLAUDE.md) table (phase 3 built against the stand-ins; the new target
+  `measure-progress-hosted`) and [the plan](../../../plans/penguin-slicer-plan.md)'s "Where
+  things stand".
 
 ## Results
 

@@ -40,7 +40,9 @@ each decision made there now lives.
   containers and bills by use. The **front server** serves the wizard's
   pages, signs users in and, from phase 5, runs the relay; it is the only thing the
   internet reaches. The **slice
-  container** runs one slice service process and is reachable only from the front server.
+  container** runs one slice service process, has no address on the internet and is called
+  only by the front server (what else the private network lets through is under
+  [Security](#security)).
 - **The browser holds the user's parts and layout,** in its own storage, a plate for
   each tab, dropped after 12 hours unused. The slice container keeps a copy of each part
   for two hours after its last use, and the state bucket keeps each sliced file until
@@ -701,12 +703,12 @@ had been released; old and new together are tested again with abilities, in prin
 delivery's suite and through the front server, and a joined test against the real front
 server is not built
 ([the design of Thu 2026-12-03](specs/2026-12-03-printer-after-first-prints-design.md),
-"Old and new together"). After each deploy, a
-short scripted check runs against the hosted service, the deploy check of
-[the hosting guide](guides/hosting.md); when it fails, the failure is worked from the
-records (the check's report, the log bucket, Railway's log view): where a fake and the real
-service differ, the fake is corrected with a test made from the evidence and the code then
-fixed, and the previous version is put back by hand first when users are harmed. There is
+"Old and new together"). After each deploy, the deploy check of
+[the hosting guide](guides/hosting.md) runs against the hosted service; when it fails, the
+failure is worked from the records (the deploy check's report, the log bucket, Railway's log
+view): where a fake and the real service differ, the fake is corrected with a test made from
+the evidence and the code then fixed, and the previous release is put back by hand first
+when users are harmed. There is
 no staging environment: the suites, kept true this way, are what stands before production. Something outside the host that watches the
 service comes later, once users rely on it.
 
@@ -741,14 +743,27 @@ Users of one group do see each other's names and a one-line description of a pla
 is printing, on the printer-status icon.
 
 **Uploaded files as hostile input.** Orca and the slice service's own checks run in the
-slice container, which holds no credentials and accepts requests only from the front
-server. Inside it, Orca runs as a Unix user of its own that can write only the scratch
+slice container, which holds no credentials and has no address on the internet. Inside it,
+Orca runs as a Unix user of its own, with no capability, that can write only the scratch
 folder of its slice job, so a flaw in Orca cannot alter the slice service or reach
 another slice job's files. A flaw in the slice service itself is worse: until the slice
 container restarts, it could read every part uploaded and hand the front server any file
 as a sliced file, which the front server would store and a printer would then run. The
 slice container can also call the front server over the private network, where it meets
-the same sign-in as anyone else.
+the same sign-in as anyone else, and can invent the client's address the front server
+counts pairing-code offers by.
+
+**What the private network lets through, a known limit.** Orca shares the slice
+container's network. The private network at Railway is one for the whole of the Railway
+project's environment (*believed*, from Railway's documentation), which PenguinSlicer
+shares with the Popcorn Penguins' website, PenguinCAM and two other services. So a flaw in
+Orca could send out the parts of the slice it is running, to anywhere on the internet, and
+call every port those other services listen on inside the environment; and a flaw in any of
+those services could reach the slice service's HTTP interface, which has no sign-in. Closing
+either has a cost (Orca in a network of its own, a secret between the front server and the
+slice service, or a Railway project of PenguinSlicer's own), and nothing closes it today;
+[the hosting design](specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through)
+gives each closing, its cost and what is not known.
 
 **Printers.** The aim is that nobody outside a group can reach its printer.
 
@@ -830,9 +845,9 @@ Each of these is believed and not yet checked.
   slice container at Railway, peaking between 317 and 2,562 MB; no plate between 2,600 and
   6,000 MB has been sliced anywhere, so the ceiling stays a starting figure until heavier
   plates are measured there.
-- **Onshape's allowance.** Which allowance the owner's account has; whether the
-  development Onshape app and the hosted one draw on the same allowance, as two apps of
-  one account; and whether renewing a token counts as a call, which matters from phase 4.
+- **Onshape's allowance.** Which allowance the owner's account has (one Onshape app serves
+  the hosted service and the development copy, so both count against it); and whether
+  renewing a token counts as a call, which matters from phase 4.
 - **What Onshape tells a panel,** in phase 4. Onshape is known to give the panel the
   document and the element. Whether it also gives the user and the company is not known.
   Without the company, finding the group of the document open costs a call to Onshape
@@ -873,5 +888,8 @@ Each of these is believed and not yet checked.
 
 ## What is undecided
 
-What is open in one component is in the last part of its guide. Nothing that spans two
-components is open.
+What is open in one component is in the last part of its guide. Two things open span more
+than one component, both in [the hosting design](specs/2026-12-05-phase-3-hosting-design.md):
+[what starts a deploy](specs/2026-12-05-phase-3-hosting-design.md#the-owners-choice-what-starts-a-deploy),
+a choice left to the owner with its options and a recommendation; and whether to close
+[what the private network lets through](specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through).

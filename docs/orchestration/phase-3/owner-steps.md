@@ -125,7 +125,7 @@ API token and a list of R2 tokens.
    - **Secret Access Key** as `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`.
 
 This second credential is what an agent uses to read what happened: the command that reads
-the log bucket, and the check that runs after each deploy. It cannot read the state bucket
+the log bucket, and the deploy check. It cannot read the state bucket
 and cannot write anywhere.
 
 ### If you see a third bucket
@@ -137,9 +137,12 @@ when R2 deletes old files. Do not select it for either credential. The agent rem
 
 Once the five values and the client identifier have reached the agent, it:
 
-1. Checks each with a harmless read (lists the log bucket with the read-only credential;
-   writes and deletes one small file in each bucket with the front server's).
-2. Gives the front server its secrets at Railway and deploys.
+1. Writes the client identifier into the repository's settings file and runs the setup
+   command, which first checks that every value it needs is present, then tries each
+   credential before anything is deployed: with the front server's, it writes and deletes
+   one small file in each bucket; with the read-only one, it lists the log bucket and makes
+   sure a write is refused. A credential that fails stops it there, naming it.
+2. The setup command gives the front server its secrets at Railway, and the agent deploys.
 3. Asks you to make the first real sign-in: you open
    `https://penguinslicer.popcornpenguins.com` in Chrome and approve the app at Onshape. That
    first sign-in is also how the agent learns what real Onshape answers, which until then is

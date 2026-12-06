@@ -3251,8 +3251,8 @@ joined suite runs it over the real chain (the last item below). Built:
   it is seen from the H2S; the page only shows the verdict it is given.
 
 Of phase 3, what the page does about signing in, signing out and the group is built, tested
-against stand-ins for the front server and not yet joined with the real front server's sign-in
-through Onshape. A page whose requests are refused for want of a sign-in makes the trip by itself
+against stand-ins for the front server, and joined with the real front server's sign-in
+against a stand-in for Onshape; it has not yet met real Onshape. A page whose requests are refused for want of a sign-in makes the trip by itself
 at a quiet moment, which now also waits while a box, a menu or a question is open over the panel;
 a page that comes back from the trip still refused shows the message with Sign in with Onshape in
 place of the step and does not leave again by itself. Sign out sits under Back and Next on every

@@ -636,21 +636,27 @@ whatever its last use: its answer carries it sealed with the current key, and th
 trip begun before the restart that replaces the key ends well. `PENGUIN_COOKIE_KEY_PREVIOUS`
 set without `PENGUIN_COOKIE_KEY` stops the start; neither key is in the settings' printed form.
 
-**Replacing the cookie key** (the procedure):
+**Replacing the cookie key** (the procedure; the clicks and commands at Railway are in
+[the hosting guide](../docs/guides/hosting.md#the-cookie-key), which this follows):
 
-1. Make a new key: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
-2. In Railway's settings of the front server, set `PENGUIN_COOKIE_KEY_PREVIOUS` to the value
-   `PENGUIN_COOKIE_KEY` holds now, and `PENGUIN_COOKIE_KEY` to the new key, in one change, so
-   that one restart takes both. Nobody is signed out: each cookie is renewed under the new key
-   at its user's next request, which the log shows as `cookie_previous_key`.
+1. Make a new key of 64 hexadecimal digits, the form the setup command makes:
+   `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+2. In the front service's variables at Railway, set `PENGUIN_COOKIE_KEY_PREVIOUS` to the value
+   `PENGUIN_COOKIE_KEY` holds now, and `PENGUIN_COOKIE_KEY` to the new key, in one change,
+   then deploy the front service, so that one new front server takes both. Nobody is signed
+   out: each cookie is renewed under the new key at its user's next request, which the log
+   shows as `cookie_previous_key`.
 3. One week later, remove `PENGUIN_COOKIE_KEY_PREVIOUS`. A user who did not open PenguinSlicer
    in that week signs in again, for two calls to Onshape.
 4. In an emergency (the key leaked), set only the new `PENGUIN_COOKIE_KEY` and no previous
    key: every user signs in again.
 
 **Replacing the Onshape app's secret** (the procedure): in Onshape's developer portal, on the
-app's Keys and secret tab, make a new secret; at once set `ONSHAPE_CLIENT_SECRET` in Railway's
-settings of the front server to it, which restarts it. No cookie depends on the secret, so
+app's Keys and secret tab, make a new secret; at once store it in the Keychain as
+`PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, run the setup command from a new shell (it sets the
+front service's `PENGUIN_ONSHAPE_CLIENT_SECRET` from it) and deploy the front service, as
+[the hosting guide](../docs/guides/hosting.md#the-onshape-apps-secret) says. No cookie
+depends on the secret, so
 nobody is signed out. Whether a sign-in fails between Onshape making the new secret and the
 front server having it is not known
 ([Replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret)): do it at a
@@ -873,9 +879,10 @@ Nothing limits how often a user signs in; 1,250 sign-ins spend the year's allowa
 one log line naming it (*proposed* event `onshape_call`, with the endpoint and the user
 key), and the command that reads the log reports the year's total.
 
-**Open:** [which allowance the owner's account has](README.md#which-allowance-the-owners-account-has)
-and [whether a second Onshape app shares the allowance](README.md#whether-a-second-onshape-app-shares-the-allowance);
-nothing to build depends on either.
+**Open:** [which allowance the owner's account has](README.md#which-allowance-the-owners-account-has);
+nothing to build depends on it. One Onshape app serves the hosted service and the
+development copy, so a sign-in against real Onshape from either is counted against the
+same allowance.
 
 **As built** (`penguin_front.onshape.Onshape`, one for the application, `ctx["onshape"]`, None
 with the development identity on): every request to Onshape's interface goes through
@@ -2886,8 +2893,8 @@ Tested in `tests/test_real_relay.py`
 the new container starts while the old one serves; when its health check answers, the name
 and the public traffic move to it; within three seconds the old one is told to stop and lives
 on until the draining time ends. So two front servers are alive at once, which
-[Two front servers at once](#two-front-servers-at-once) covers. The check after each deploy,
-which tells the owner when it fails, is in
+[Two front servers at once](#two-front-servers-at-once) covers. The deploy check, run after each deploy, and
+what follows its failure, are in
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down)
 (built: `make -C front test-hosted`, [Running hosted](#running-hosted)).
 
@@ -3698,7 +3705,7 @@ start has run to its end (`server._begin`: the start line, the relay started, th
 minute, the collecting, the gathering, the sweep and the once-a-minute line begun), and none
 after the stop began, so a `200` says that this front server serves. Railway asks it with
 the `Host` `healthcheck.railway.app` on `PORT` until it answers `2xx`, and only then sends the
-new container traffic; the check after each deploy asks it too. Tested in
+new container traffic; the deploy check asks it too. Tested in
 `tests/test_hosting.py`: its answer, no check refusing it (Railway's `Host`, another site's
 `Origin`, the development identity off and hosted), no bucket read, no collision with the
 contract's paths, and a request sent while the relay starts answered only once the start
@@ -3775,7 +3782,7 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
 - **Scripts name themselves:** Cloudflare refused every request of a script sending Python's
   default user agent (`403`, error 1010, Browser Integrity Check) and passed the same under
   a name of its own (seen). The R2 form sends `penguinslicer-front/1` (`r2.USER_AGENT`, also
-  the log reader's), the check after each deploy `penguinslicer-check-deploy/1`, the
+  the log reader's), the deploy check `penguinslicer-check-deploy/1`, the
   measurements `penguinslicer-measure/1`.
 
 No `.dockerignore` is needed for it: it copies named folders only. `make -C front image`
@@ -3789,9 +3796,9 @@ health check asks it, the user it runs as, process 1, a stop by
 `make -C front image-check-local` runs the Dockerfile's `CMD` itself, its paths taken to the
 checkout's, for a machine where docker cannot run, and checks all but the user.
 
-**The check after each deploy** (`python -m penguin_front check-deploy`,
-`make -C front test-hosted URL= EXPECT= EXPECT_SLICE= [SINCE=]`), the hosting design's
-"deploy check": its steps are those of
+**The deploy check** (`python -m penguin_front check-deploy`,
+`make -C front test-hosted URL= EXPECT= EXPECT_SLICE= [SINCE=]`), the hosting design's term,
+run after each deploy: its steps are those of
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down).
 It is given both services' commits, `--expect` for the front service and `--expect-slice`
 for the slice service, each a commit (seven to forty hexadecimal digits) or a whole version,
@@ -3805,7 +3812,7 @@ without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
 
 - **The front service.** Deployed just now, the front server's `start` line of the version
   expected, its time since `--since` (fifteen minutes ago by default). Which case it is,
-  ruled (Sun 2026-12-06): the build moment of the version the health route answered, at or
+  ruled (Sat 2026-12-05): the build moment of the version the health route answered, at or
   after `--since`, is a front service deployed just now; one built before `--since` is a
   front service the deploy did not touch, and its version on the health route, already
   checked by `health`, is enough, said as such in the step's line. A health route that
@@ -4357,7 +4364,7 @@ The front server is its own `uv` project in `front/`, whose commands run with
 `make -C front ...`: `install`, `test` (random order on each run), `test-parallel`
 (`WORKERS`, default 2) and `coverage` (branch coverage, failing under 100%), built; and
 outside the fast suite, built in phase 3 ([Running hosted](#running-hosted)): `test-r2`, the
-calibration run against a real R2 bucket; `test-hosted`, the short scripted check run
+calibration run against a real R2 bucket; `test-hosted`, the deploy check, run
 against the hosted service after each deploy; `log`, the command that reads the log bucket;
 `image`, `image-check` and `image-check-local`, the front server's image; and
 `measure-hosted`, the measurements only the hosted service can make. Each target that runs pytest runs it from the project's
@@ -4526,7 +4533,7 @@ What only the real thing can prove: how Railway behaves at a deploy; that Cloudf
 Railway pass progress on as it is sent; that a 7.5 MB upload and a 50 MB download pass both;
 what Onshape really answers, above all for an account with no company; what Onshape tells a
 panel and what Chrome allows a page embedded in Onshape; and the front server's memory under
-load. After each deploy a short scripted check runs against the hosted service.
+load. After each deploy the deploy check runs against the hosted service.
 
 ## What is undecided or unmeasured, and where it bears
 
@@ -4546,7 +4553,6 @@ settled, except as the line says.
 | [What Chrome allows an embedded page](README.md#what-chrome-allows-an-embedded-page) | [The cookie](#the-cookie), phase 4 | The Connect button and its window |
 | [Whether any Onshape account can approve the app before it is public](README.md#whether-any-onshape-account-can-approve-the-app-before-it-is-public) | [Signing in](#signing-in) | Nothing changes |
 | [Which allowance the owner's account has](README.md#which-allowance-the-owners-account-has) | [Calls to Onshape](#calls-to-onshape) | Nothing changes |
-| [Whether a second Onshape app shares the allowance](README.md#whether-a-second-onshape-app-shares-the-allowance) | [Calls to Onshape](#calls-to-onshape) | Nothing changes |
 | [Whether renewing a token counts as a call](README.md#whether-renewing-a-token-counts-as-a-call) | [The cookie](#the-cookie), phase 4 | Log each renewal as a call |
 | [What Onshape answers for an account with no company or classroom](README.md#what-onshape-answers-for-an-account-with-no-company-or-classroom) | [Signing in](#signing-in) | The group of one from an empty list |
 | [Replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret) | [Secrets](#secrets-and-settings) | The procedure says what is learned |

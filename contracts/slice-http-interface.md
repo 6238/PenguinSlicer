@@ -309,7 +309,7 @@ never changes any other answer. A line about the slice service process itself
 once a minute, with `memory_kb`, `running`, `waiting` and `version`; `slice_service_stopping`;
 `slice_service_stopped`; `http_server_message`, a message of the web server's own) carries no
 `job` and no `user_key`. `version` is the slice service's version as [GET /health](#get-health)
-gives it, `null` when it has none, as on one machine: the check after each deploy finds the
+gives it, `null` when it has none, as on one machine: the deploy check finds the
 slice service's release by it in the log bucket (phase 3). Once the process listens, its standard error holds these lines and
 no access line for a request: every answer of 400 or more leaves a line of its own
 (`slice_http_refused` when nothing else wrote one). Text Python writes itself, such as a

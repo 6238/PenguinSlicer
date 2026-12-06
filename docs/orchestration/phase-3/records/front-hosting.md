@@ -7,6 +7,14 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
 [front/README.md](../../../../front/README.md) ("How the host runs it", "A deploy that fails",
 "Where it goes, and who reads it", "What is built in which phase").
 
+**Superseded in part (marked Sat 2026-12-05, evening):** the ruling on the slice service's start line
+(the check's `--slice`) by [lane hosting's record](hosting.md), item 4 (the deploy check is
+given each service's commit, `--expect` and `--expect-slice`, and the slice service's lines
+carry its version); "The image was never built" by the same record (both images built at
+Railway on Sat 2026-12-05); and the R2 calibration run's bucket by the final review's fixes
+(an agent's throwaway bucket of its own, made with the agents' Cloudflare token). Each is
+marked where it stands.
+
 ## What was built
 
 1. **The R2 form of the bucket interface** (`front/src/penguin_front/r2.py`): five S3 calls,
@@ -76,8 +84,11 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
   test asks the application which answer to expect, so it passes before and after the merge.
   It assumes the mark is checked before the sign-in for an unsigned request. (Made exact at
   the joining, below: sign-in's ruling 14 checks the mark first.)
-- **The slice service's start line** has no version yet; the check matches its version only
-  when the line names one, and asks for it only with `--slice`.
+- *Superseded by [lane hosting's record](hosting.md), item 4: the deploy check is given each
+  service's commit (`--expect`, `--expect-slice`), and the slice service's start and
+  once-a-minute lines carry its version.* **The slice service's start line** has no version
+  yet; the check matches its version only when the line names one, and asks for it only
+  with `--slice`.
 - **The previous release's records** are written by hand to the first release's form (no
   release exists to have written them).
 - **`make -C front test` now runs `-q`** and prints its own seed: the suite grew past a
@@ -88,7 +99,10 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
 
 ## Targets missed, and what could not be verified here
 
-- **The image was never built**: this container has no docker daemon (`docker info`: no
+- *Superseded by [lane hosting's record](hosting.md): the image was built at Railway on Sat
+  2026-12-05 and started there, refusing to start until the owner's secrets exist; no check
+  has yet run inside its running container.* **The image was never built**: this container
+  has no docker daemon (`docker info`: no
   `/var/run/docker.sock`). `make -C front image-check-local` ran the Dockerfile's own `CMD`
   from the checkout against the fake of R2 over HTTP and the stand-in slice service, and passed
   every step (health over IPv4 and IPv6, page, asset, the started process being the front
@@ -96,7 +110,9 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
   17:54 PT. The image's build (uv sync from the lock in the image, the wizard stage), its user
   and process 1 under docker are unverified until the orchestrator builds it on Railway.
 - **The calibration run against real R2 was not run**: it needs an empty throwaway bucket and
-  the hosting owns Cloudflare. To run it: create an empty bucket, set `PENGUIN_R2_ENDPOINT`
+  the hosting owns Cloudflare. *(The bucket and its credential are an agent's own, made with
+  the agents' Cloudflare token, never the owner's: the final review's fixes, Sat
+  2026-12-05.)* To run it: create an empty bucket, set `PENGUIN_R2_ENDPOINT`
   (`https://<account>.r2.cloudflarestorage.com`), `PENGUIN_R2_ACCESS_KEY_ID`,
   `PENGUIN_R2_SECRET_ACCESS_KEY`, `PENGUIN_R2_CALIBRATION_BUCKET`, then `make -C front
   test-r2`. Expect one possible difference: the race of eight conditional writers may meet
@@ -109,10 +125,11 @@ Built Sat 2026-12-05, about 16:40 to 18:10 PT, on branch `phase-3/front-hosting`
 
 ## Files touched outside `front/`
 
-- `contracts/wizard-front-server.md`: the `GET /health` row (phase 3), the sentence after the
-  table, `/health` in "Signed in"'s list. No example file changed (the answer is one field).
-- `CLAUDE.md` (root): the front row's "Other targets" cell.
-- `docs/orchestration/phase-3/records/front-hosting.md`: this record.
+- [contracts/wizard-front-server.md](../../../../contracts/wizard-front-server.md): the
+  `GET /health` row (phase 3), the sentence after the table, `/health` in "Signed in"'s list.
+  No example file changed (the answer is one field).
+- [CLAUDE.md](../../../../CLAUDE.md) (root): the front row's "Other targets" cell.
+- [This record](front-hosting.md).
 
 Shared files inside `front/` that lane `front-signin` also touches: `src/penguin_front/app.py`
 (the blueprint list and the default state bucket), `src/penguin_front/settings.py` (the R2

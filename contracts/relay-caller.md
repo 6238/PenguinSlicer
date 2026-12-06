@@ -355,7 +355,7 @@ each sliced file of a group without reading the whole store.
 
 ## The connector's requests
 
-The connector reaches the relay at the front server's public address, under paths that begin
+The connector reaches the relay at the front server's address (hosted, the hosted address), under paths that begin
 `/printer/`. The relay serves them itself, as a WSGI application, `relay.connector_app`:
 
 - **Routing.** The front server hands every request whose path begins `/printer/` to
@@ -376,9 +376,10 @@ The connector reaches the relay at the front server's public address, under path
   ([the connector and the relay](connector-relay.md#post-printerconnectortelemetry)), each
   under the front server's bound.
 - **Who sent it.** The front server sets, in the request's WSGI environment, `REMOTE_ADDR` to
-  the client's address as the front server reckons it (hosted, the address Cloudflare
-  reports; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
-  reached the public address over HTTPS, else `http`. The relay trusts both and applies no
+  the client's address as the front server reckons it (hosted, the address Railway's edge
+  reports, never a header of Cloudflare's, which a caller going around Cloudflare can
+  invent; on one machine, the socket's) and `wsgi.url_scheme` to `https` when the request
+  reached the hosted address over HTTPS, else `http`. The relay trusts both and applies no
   proxy rule of its own; no answer of the relay depends on the scheme.
 - **Its threads.** A connector's idle sync is held for up to 55 seconds on the request's thread
   (the held wait), so each idle connector holds one of the front server's request threads
