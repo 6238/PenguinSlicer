@@ -25,8 +25,10 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, configuration, connector_files, connector_routes, identity, pages,
-               parts, printer, reports, settings_table, slices, streams)
+from . import (asking, configuration, connector_files, connector_routes, from_wizard,
+               identity, pages, parts, printer, reports, settings_table, signing_in, slices,
+               streams)
+from .onshape import Onshape
 from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
@@ -69,7 +71,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     app = Flask("penguin_front", static_folder=None)
     version = version or settings.version or version_at(clock.now())
     if settings.cookie_key is not None:
-        cookie_key = CookieKey(settings.cookie_key)
+        cookie_key = CookieKey(settings.cookie_key, settings.cookie_key_previous)
     else:
         cookie_key = CookieKey(secrets.token_bytes(MADE_KEY_BYTES))
     app.extensions[EXTENSION] = {
@@ -84,6 +86,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "part_uploads_per_minute": parts.PART_UPLOADS_PER_MINUTE,
         "submissions": RateLimit(clock, slices.SUBMISSIONS_PER_MINUTE),
         "submissions_per_minute": slices.SUBMISSIONS_PER_MINUTE,
+        # The client for Onshape, from phase 3; None with the development identity on, which
+        # signs in without Onshape.
+        "onshape": onshape_client(settings, clock=clock, log=log),
     }
     ctx = app.extensions[EXTENSION]
     # The printer connector's file and code, packed once, here, before the relay is made: a
@@ -115,8 +120,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     ctx["gatherer"] = Gatherer(clock=clock, slice_client=ctx["slice"],
                                bucket=ctx["state_bucket"], follower=ctx["follower"], log=log,
                                every_s=settings.log_gather_s)
-    for part in (pages, identity, configuration, settings_table, parts, slices, asking,
-                 streams, reports, printer):
+    for part in (pages, identity, signing_in, configuration, settings_table, parts, slices,
+                 asking, streams, reports, printer):
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)
@@ -138,6 +143,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                 or "%2f" in sent.lower() or "//" in request.environ.get("PATH_INFO", ""):
             raise FrontError("front.no_such_request",
                              f"{request.method} {_path()} is not offered")
+
+    # After the check of what is offered, so that a request not offered is answered `404`.
+    from_wizard.register(app)
 
     @app.errorhandler(FrontError)
     def refused(error):
@@ -174,6 +182,25 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         return response
 
     return app
+
+
+def onshape_client(settings, *, clock, log):
+    """The client for Onshape of `settings`, its callback at `<PENGUIN_BASE_URL>/signin/
+    callback`, the address registered with the Onshape app; None with the development identity
+    on. With PENGUIN_ONSHAPE_RECORD given (the calibration command), it tells the record the
+    shape of every answer."""
+    if settings.dev_identity:
+        return None
+    recorder = None
+    if settings.onshape_record is not None:
+        from .calibration import recording_for
+        recorder = recording_for(settings.onshape_record)
+    return Onshape(client_id=settings.onshape_client_id,
+                   client_secret=settings.onshape_client_secret,
+                   redirect_uri=settings.base_url + "/signin/callback", log=log, clock=clock,
+                   authorize_url=settings.onshape_authorize_url,
+                   token_url=settings.onshape_token_url, api_url=settings.onshape_api_url,
+                   recorder=recorder)
 
 
 def _answer_report(log, status, report, body=None, **extra):

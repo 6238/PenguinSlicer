@@ -15,6 +15,9 @@ VERSION = "20261127T221405Z-1a2b3c4"
 KEY = "a-cookie-key-only-the-tests-use-7f3a"
 #: A relay secret key only the tests use (64 hexadecimal digits); never a real one.
 RELAY_KEY = "5a" * 32
+#: An Onshape app's credentials only the tests use; never a real one.
+ONSHAPE_MADE_UP = {"ONSHAPE_CLIENT_ID": "test-client-id-not-a-real-one",
+                   "ONSHAPE_CLIENT_SECRET": "test-client-secret-not-a-real-one"}
 #: The placeholder the wizard's build leaves in its page (contracts/wizard-front-server.md,
 #: "The wizard's built files").
 PLACEHOLDER = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
@@ -123,7 +126,11 @@ def environ(tmp_path, **extra):
                 "PENGUIN_STATE_DIR": str(tmp_path / "state"),
                 "PENGUIN_LOG_DIR": str(tmp_path / "log"),
                 "PENGUIN_WIZARD_DIST": str(dist), "PENGUIN_SLICE_URL": nobody_listens(),
-                "PENGUIN_CONNECTOR_DIR": str(connector)}
+                "PENGUIN_CONNECTOR_DIR": str(connector),
+                # Made up, and ignored with the development identity on; with it off, a test
+                # that signs in points the front server at the stand-in for Onshape
+                # (`onshape_settings`), and one that does not reaches nothing by them.
+                **ONSHAPE_MADE_UP}
     settings.update(extra)
     return {name: value for name, value in settings.items() if value is not None}
 

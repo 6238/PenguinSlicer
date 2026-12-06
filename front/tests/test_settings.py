@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from front_helpers import ONSHAPE_MADE_UP
 from penguin_front import settings as settings_module
 from penguin_front.__main__ import DEFAULT_HOST, DEFAULT_PORT, parse_args
 from penguin_front.settings import Settings, SettingError
@@ -47,7 +48,7 @@ def test_each_setting_is_read():
         "PENGUIN_WIZARD_DIST": "/srv/dist", "PENGUIN_VERSION": "20261127T221405Z-1a2b3c4",
         "PENGUIN_BASE_URL": "https://penguinslicer.popcornpenguins.com/",
         "PENGUIN_GROUPS_REREAD": "86400", "PENGUIN_FRONT_THREADS": "40",
-        "PENGUIN_FRONT_STOP_S": "25"})
+        "PENGUIN_FRONT_STOP_S": "25", **ONSHAPE_MADE_UP})
     assert s.dev_identity is False
     assert s.cookie_key == KEY
     assert s.relay_key == bytes.fromhex(RELAY_KEY)
@@ -99,7 +100,8 @@ def test_a_rate_limit_of_the_wrong_form_stops_the_start_naming_it(value):
 
 def test_the_development_identity_is_off_when_unset_or_zero():
     for value in (None, "", "0"):
-        env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY}
+        env = {"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
+               **ONSHAPE_MADE_UP}
         if value is not None:
             env["PENGUIN_DEV_IDENTITY"] = value
         assert Settings.from_environ(env).dev_identity is False
@@ -179,8 +181,12 @@ def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
 def test_a_refused_secret_is_never_quoted():
     # The cookie key's only rule in this phase is that it is not empty, and its value is
     # never in a message or in the settings' printed form.
-    s = Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY})
-    assert KEY not in repr(s) and KEY not in str(s)
+    s = Settings.from_environ({"PENGUIN_COOKIE_KEY": KEY, "PENGUIN_RELAY_SECRET_KEY": RELAY_KEY,
+                               "PENGUIN_COOKIE_KEY_PREVIOUS": KEY + "-previous",
+                               **ONSHAPE_MADE_UP})
+    for secret in (KEY, KEY + "-previous", ONSHAPE_MADE_UP["ONSHAPE_CLIENT_SECRET"],
+                   ONSHAPE_MADE_UP["ONSHAPE_CLIENT_ID"]):
+        assert secret not in repr(s) and secret not in str(s)
 
 
 def test_the_repository_default_for_the_wizards_files_is_the_checkouts_wizard_dist():

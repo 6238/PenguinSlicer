@@ -67,14 +67,21 @@ class Identity:
         return None
 
 
-class CookieKey:
-    """The cookie key: `secret` is the setting's text, or bytes made at start."""
+def _aead(secret):
+    material = secret.encode() if isinstance(secret, str) else bytes(secret)
+    return AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+                       info=_KEY_INFO).derive(material))
 
-    def __init__(self, secret):
-        material = secret.encode() if isinstance(secret, str) else bytes(secret)
-        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
-                       info=_KEY_INFO).derive(material)
-        self._aead = AESGCM(derived)
+
+class CookieKey:
+    """The cookie key: `secret` is the setting's text, or bytes made at start. `previous`,
+    from phase 3, is the previous cookie key, kept for reading only during a replacement: a
+    cookie is sealed with `secret` alone and opened with either (README-details.md, "Two
+    cookie keys, and replacing one")."""
+
+    def __init__(self, secret, previous=None):
+        self._aead = _aead(secret)
+        self._previous = None if previous is None else _aead(previous)
 
     def seal(self, identity):
         return self.seal_fields({
@@ -120,23 +127,39 @@ class CookieKey:
 
     def open(self, text, now):
         """The `Identity` the cookie holds, or None if it is no sign-in at `now`."""
+        return self.open_noting_key(text, now)[0]
+
+    def open_noting_key(self, text, now):
+        """(the `Identity` the cookie holds or None, whether only the previous key read it)."""
+        fields, previous = self.open_fields(text)
+        identity = None if fields is None else _identity(fields)
+        if identity is None or now - identity.used_at >= COOKIE_LIFETIME_S:
+            return None, False
+        return identity, previous
+
+    def open_fields(self, text):
+        """(the JSON value sealed in `text` or None, whether only the previous key read it):
+        the current key is tried first, then the previous one."""
         if not text or len(text) > _MAX_TEXT or not text.isascii():
-            return None
+            return None, False
         try:
             sealed = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
         except (binascii.Error, ValueError):
-            return None
+            return None, False
         if len(sealed) <= _NONCE_BYTES:
-            return None
-        try:
-            plain = self._aead.decrypt(sealed[:_NONCE_BYTES], sealed[_NONCE_BYTES:], None)
-            fields = json.loads(plain)
-        except (InvalidTag, ValueError):
-            return None
-        identity = _identity(fields)
-        if identity is None or now - identity.used_at >= COOKIE_LIFETIME_S:
-            return None
-        return identity
+            return None, False
+        for aead, previous in ((self._aead, False), (self._previous, True)):
+            if aead is None:
+                continue
+            try:
+                plain = aead.decrypt(sealed[:_NONCE_BYTES], sealed[_NONCE_BYTES:], None)
+            except InvalidTag:
+                continue
+            try:
+                return json.loads(plain), previous
+            except ValueError:
+                return None, False
+        return None, False
 
 
 def cookie_size(value):
