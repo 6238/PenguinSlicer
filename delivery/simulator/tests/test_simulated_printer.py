@@ -1265,6 +1265,27 @@ class TestScenarioOfWholeMessages(SimTestCase):
         self.assertIsNone(self.sim.next_after_s())   # nothing left before a start
 
 
+def test_the_first_real_print_at_the_h2s_plays_to_its_end():
+    """The first real print at the H2S (Sat 2026-12-05), cut from the log, played whole by
+    the simulated printer's own player, never started and with no real wait: a moment of
+    PREPARE, RUNNING through the preparing stages and the layers, then FINISH."""
+    scenario = load_scenario('first_print_at_the_h2s')
+    sim = SimulatedPrinter(scenario)
+    while sim.step():
+        pass
+    sim.start_at_screen('part.gcode.3mf')
+    while sim.step():
+        pass
+    after = sim.published[len(scenario['messages_before_start']):]
+    assert len(after) == len(scenario['messages_after_start'])
+    states = [m['print']['gcode_state'] for m in after if 'gcode_state' in m.get('print', {})]
+    assert [state for i, state in enumerate(states) if state not in states[:i]] == \
+        ['PREPARE', 'RUNNING', 'FINISH']
+    assert states[-1] == 'FINISH'
+    assert (sim.status['gcode_state'], sim.status['mc_percent'], sim.status['subtask_name']) \
+        == ('FINISH', 100, 'part')
+
+
 def test_a_value_with_a_brace_survives():
     sim = SimulatedPrinter({
         'source': 'from the log', 'idle': {},
