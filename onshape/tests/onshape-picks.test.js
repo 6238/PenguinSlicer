@@ -1,5 +1,5 @@
 // Picks (contracts/onshape-front-server.md, "POST /api/onshape/parts"): sent to the front server
-// one at a time in the order heard, whole, with the 90 second attempt; the hash compared, a
+// in the order heard, whole, with the 330 second attempt; the hash compared, a
 // difference sending once more; the part set of one part made from the answer; each pick heard,
 // then ended exactly once, with its lines.
 import { test } from 'node:test';
@@ -18,6 +18,8 @@ const ASSEMBLY = example('selection-answer-assembly.json');
 const SEARCH = '?in=onshape&documentId=5f0c2a9e1b7d4c3a8e6f0001&workspaceId=5f0c2a9e1b7d4c3a8e6f0002&elementId=5f0c2a9e1b7d4c3a8e6f0003&server=https%3A%2F%2Fcad.onshape.com';
 const hex = async (bytes) => createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
 const STL = new Uint8Array([1, 2, 3, 4]).buffer;
+// a click on another part of the same Part Studio
+const OTHER_PICK = { ...PART_STUDIO.selections[0], selectionId: 'JKD' };
 
 function stlAnswer(bytes = STL, { name = 'Shooter%20Hood%20Rib', units = 'in', sha256 } = {}) {
   return async () => answer(200, bytes, {
@@ -40,7 +42,7 @@ function make({ search = SEARCH, repeat } = {}) {
   return { panel, win, lines, api, clock, told, context };
 }
 
-test('a pick is sent whole with the panel context, its number and its message id, with a 90 second attempt', async () => {
+test('a pick is sent whole with the panel context, its number and its message id, with a 330 second attempt', async () => {
   const { win, api, context } = make();
   api.script(PICK_PATH, stlAnswer());
   win.hear(PART_STUDIO);
@@ -50,7 +52,7 @@ test('a pick is sent whole with the panel context, its number and its message id
   assert.deepEqual(request.json, { context: context.request, pick: PART_STUDIO.selections[0], pick_number: 1, message_id: 'penguinslicer-1' });
   assert.equal(request.options.expect, 'bytes');
   assert.equal(request.options.timeoutS, PICK_ATTEMPT_TIMEOUT_S);
-  assert.equal(PICK_ATTEMPT_TIMEOUT_S, 90);
+  assert.equal(PICK_ATTEMPT_TIMEOUT_S, 330, 'longer than the front server\'s 300 s on the second route');
 });
 
 test('the answer becomes a part set of one part: the name decoded, the units, the bytes unchanged', async () => {
@@ -119,7 +121,7 @@ test('a refusal is passed on as it is, and the next pick goes on', async () => {
   const { win, api, told, lines } = make();
   const report = example('pick-took-too-long.json');
   api.script(PICK_PATH, { ok: false, status: 504, report }, stlAnswer());
-  win.hear({ ...PART_STUDIO, selections: [PART_STUDIO.selections[0], PART_STUDIO.selections[0]] });
+  win.hear({ ...PART_STUDIO, selections: [PART_STUDIO.selections[0], OTHER_PICK] });
   await settle();
   assert.deepEqual(told.filter((e) => e.type !== 'heard').map((e) => e.type), ['refused', 'part']);
   assert.deepEqual(told.find((e) => e.type === 'refused').report, report);
@@ -153,7 +155,7 @@ test('a pick already heard still ends after the Parts step is left', async () =>
 test('the page left before the answer: each pick not ended ends as stopped', async () => {
   const { win, api, panel, told, lines } = make();
   api.script(PICK_PATH, 'hold');
-  win.hear({ ...PART_STUDIO, selections: [PART_STUDIO.selections[0], PART_STUDIO.selections[0]] });
+  win.hear({ ...PART_STUDIO, selections: [PART_STUDIO.selections[0], OTHER_PICK] });
   await settle();
   panel.pageLeft();
   assert.deepEqual(told.filter((e) => e.type === 'stopped').map((e) => e.pick), [1, 2]);

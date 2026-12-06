@@ -42,7 +42,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import httpx
 from flask import Response, request
 
-from . import onshape, pick_reading
+from . import onshape, pick_reading, retrying
 from .context import context
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
@@ -64,6 +64,15 @@ PICK_BOUND_S = 60
 #: `onshape.took_too_long`.
 CALL_TIMEOUT_S = 10
 EXPORT_TIMEOUT_S = 45
+#: The second route's own waits for one call: the bill of materials was seen to give no
+#: answer in 10 s once and 1.3 s the next time (Sun 2026-12-06), so it waits 60 s, and a
+#: sub-assembly's definition 30 s.
+BOM_TIMEOUT_S = 60
+SUB_DEFINITION_TIMEOUT_S = 30
+#: All the calls of a pick that took the second route together, from the pick's start: the
+#: policy's bound on a request to an outside service, room for the bill of materials'
+#: `retrying.BOM_TRIES` tries.
+SECOND_ROUTE_BOUND_S = 300
 #: Picks a user may send in any minute.
 PICKS_PER_MINUTE = 30
 #: The largest STL read: 7.5 MB, the wizard's largest part.
@@ -74,6 +83,14 @@ MAX_REDIRECTS = 3
 KEPT_S = 600
 #: The most entries of each kind kept, the oldest dropped first.
 KEPT_ENTRIES = 256
+#: The tables kept as long as the front server runs (within `KEPT_ENTRIES`): an element's
+#: kind, and that an assembly's definition answered `5xx` at a microversion or a version,
+#: which does not change (`definition_fails`); without either it is kept `KEPT_S`
+#: (`definition_fails_recent`).
+KEPT_WHILE_RUNNING = ("kind", "definition_fails")
+#: How long a pick waits, at most, for another pick's call of the same answer: a hang guard,
+#: longer than any pick.
+SHARED_WAIT_S = 330
 #: The most bytes of answers kept of each kind, the oldest dropped first (*proposed*: 32 MiB,
 #: four of the largest answers read, `onshape.MAX_JSON_BYTES`).
 KEPT_BYTES = 32 * 1024 * 1024
@@ -122,9 +139,37 @@ class Memory:
         self._tables = {}
         self._bytes = {}
         self._lock = threading.Lock()
+        self._fetching = {}
 
     def _expired(self, table, at, now):
-        return table != "kind" and now - at >= KEPT_S
+        return table not in KEPT_WHILE_RUNNING and now - at >= KEPT_S
+
+    def shared(self, table, key, fetch):
+        """(the value kept for `key`, whether it was kept): when none is, `fetch()` makes it
+        (and puts it); while one thread fetches a key, another asking for the same key waits
+        for it and then reads what it kept, so that picks at once never spend the same call
+        to Onshape twice. A fetch that fails leaves nothing kept, and the next to ask
+        fetches."""
+        while True:
+            with self._lock:
+                fetching = self._fetching.get((table, key))
+                if fetching is None:
+                    self._fetching[(table, key)] = threading.Event()
+            if fetching is not None:
+                # bounded by the calls' own time-outs; this is a hang guard only
+                fetching.wait(SHARED_WAIT_S)
+                found = self.get(table, key)
+                if found is not None:
+                    return found, True
+                continue
+            try:
+                found = self.get(table, key)
+                if found is not None:
+                    return found, True
+                return fetch(), False
+            finally:
+                with self._lock:
+                    self._fetching.pop((table, key)).set()
 
     def _drop(self, table, key):
         _value, _at, size = self._tables[table].pop(key)
@@ -170,6 +215,8 @@ def register(app):
     ctx = app.extensions["penguin_front"]
     ctx["picks"] = RateLimit(ctx["clock"], PICKS_PER_MINUTE)
     ctx["onshape_memory"] = Memory(ctx["clock"])
+    # the wait between two tries of the bill of materials (a test passes it on its clock)
+    ctx["onshape_pause"] = lambda seconds: ctx["clock"].sleep(seconds)
     app.add_url_rule(PATH, "onshape_parts", pick_route, methods=["POST"])
 
 
@@ -444,32 +491,64 @@ class Pick:
 
     def element_kind(self):
         key = self._key(self.element_id)
-        kind = self.ctx["onshape_memory"].get("kind", key)
-        if kind is not None:
-            self.kept.append("kind")
-        else:
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
             body, _size = self.json_call(
                 "kind", f"/documents/d/{self.document_id}/{self.wvm}/{self.wvm_id}/elements",
                 {"elementId": self.element_id})
             try:
-                kind = pick_reading.element_kind(body, self.element_id)
+                found = pick_reading.element_kind(body, self.element_id)
             except Unusable as exc:
                 self.refuse("onshape.pick_unreadable", str(exc))
-            if kind is None:
+            if found is None:
                 self.refuse("onshape.pick_unreadable",
                             f"the list of elements does not name element {self.element_id}")
-            self.ctx["onshape_memory"].put("kind", key, kind)
+            memory.put("kind", key, found)
+            return found
+
+        kind, kept = memory.shared("kind", key, fetch)
+        if kept:
+            self.kept.append("kind")
         self.line["element_kind"] = kind[:40]
         return kind
 
     def _kept_or_asked(self, table, key, step, path, query):
-        """(the answer, whether it came from memory)."""
-        found = self.ctx["onshape_memory"].get(table, key)
-        if found is not None:
-            return found, True
-        body, size = self.json_call(step, path, query)
-        self.ctx["onshape_memory"].put(table, key, body, size)
-        return body, False
+        """(the answer, whether it came from memory); one call for picks asking at once."""
+        memory = self.ctx["onshape_memory"]
+
+        def fetch():
+            if step == "definition":
+                self._definition_known_failing()
+            body, size = self.json_call(step, path, query)
+            memory.put(table, key, body, size)
+            return body
+
+        return memory.shared(table, key, fetch)
+
+    # An assembly's definition that answered `5xx`, remembered: for the element at the
+    # click's workspace microversion (or the version the panel is at) as long as the front
+    # server runs, else for `KEPT_S`.
+
+    def _definition_fails_key(self):
+        microversion = self.form["pick"].get("workspaceMicroversionId")
+        if self.wvm == "w" and not (isinstance(microversion, str) and microversion):
+            return "definition_fails_recent", self._key(self.element_id, self.configuration)
+        return "definition_fails", self._key(self.element_id, self.configuration,
+                                             microversion if self.wvm == "w" else None)
+
+    def _definition_known_failing(self):
+        """Raises `_DefinitionUnanswered` when the definition is remembered failing."""
+        table, key = self._definition_fails_key()
+        status = self.ctx["onshape_memory"].get(table, key)
+        if status is not None:
+            self.kept.append("definition_fails")
+            raise _DefinitionUnanswered(status)
+
+    def _remember_definition_fails(self, status):
+        if "definition_fails" not in self.kept:
+            table, key = self._definition_fails_key()
+            self.ctx["onshape_memory"].put(table, key, status)
 
     def _found_in(self, table, key, path, query, read):
         """(the answer, what `read` found in it): a kept answer in which `read` finds nothing
@@ -518,6 +597,7 @@ class Pick:
             definition, instance = self._found_in("definition", key, api, query,
                                                   lambda body: pick_reading.walk(body, path))
         except _DefinitionUnanswered as exc:
+            self._remember_definition_fails(exc.status)
             return self.by_bill_of_materials(path, exc.status)
         if instance is None or not isinstance(instance.get("partId"), str):
             self.refuse("onshape.pick_unreadable",
@@ -557,8 +637,9 @@ class Pick:
         (`sub_definition`). Every failure of either step is `onshape.pick_unreadable` naming
         the step; the pick's time bound and the sign-in are as for any call."""
         route = self.line["second_route"] = {"definition_status": status, "row": None,
-                                             "failed_step": None}
+                                             "failed_step": None, "bom_tries": 0}
         self.definition_status = status
+        self.deadline = self.started + SECOND_ROUTE_BOUND_S
         api = f"/assemblies/d/{self.document_id}/{self.wvm}/{self.wvm_id}/e/{self.element_id}"
         query = self._configured(dict(BOM_QUERY), self.configuration)
         _bom, row = self._route_found("bom", self._key(self.element_id, self.configuration),
@@ -638,25 +719,59 @@ class Pick:
             except Unusable as exc:
                 self.route_failed(step, str(exc))
 
-        body = memory.get(step, key)
-        kept = body is not None
-        body = body if kept else asked()
+        body, kept = memory.shared(step, key, asked)
         found = found_in(body)
         if found is None and kept:
-            body, kept = asked(), False
+            memory.put(step, key, None)
+            body, kept = memory.shared(step, key, asked)
             found = found_in(body)
         if kept:
             self.kept.append(step)
         return body, found
 
     def _route_call(self, step, path, query):
-        """(the JSON, its bytes) of one call of the second route, or `route_failed`."""
-        try:
-            answer = self.ask(step, path, query=query, timeout_s=CALL_TIMEOUT_S)
-        except FrontError as exc:
-            if exc.code not in ("onshape.unreachable", "onshape.export_failed"):
-                raise
-            self.route_failed(step, "no answer from Onshape")
+        """(the JSON, its bytes) of one call of the second route. The bill of materials is
+        tried `retrying.BOM_TRIES` times on the policy's waits while it gives no answer or
+        answers `5xx`, within the route's bound; its tries spent are `onshape.took_too_long`,
+        which the page does not try again. A sub-assembly's definition that gives no answer
+        is `onshape.unreachable`, which the page tries again (the bill of materials kept).
+        Any other failure is `route_failed`."""
+        tries = retrying.BOM_TRIES if step == "bom" else 1
+        timeout_s = BOM_TIMEOUT_S if step == "bom" else SUB_DEFINITION_TIMEOUT_S
+        waits = retrying.Waits()
+        for attempt in range(1, tries + 1):
+            if step == "bom":
+                self.line["second_route"]["bom_tries"] = attempt
+            try:
+                answer = self.ask(step, path, query=query, timeout_s=timeout_s)
+                why = None if answer.status < 500 else f"it answered {answer.status}"
+            except FrontError as exc:
+                if exc.code == "onshape.took_too_long":
+                    self.line["second_route"]["failed_step"] = step
+                    raise
+                if exc.code not in ("onshape.unreachable", "onshape.export_failed"):
+                    raise
+                why = "no answer from Onshape"
+            if why is None:
+                break
+            if attempt == tries:
+                self.line["second_route"]["failed_step"] = step
+                if step == "bom":
+                    self.refuse("onshape.took_too_long",
+                                f"the definition answered {self.definition_status}, and the "
+                                f"bill of materials gave no usable answer in {tries} tries, "
+                                f"each waiting {BOM_TIMEOUT_S} s: {why}")
+                if why == "no answer from Onshape":
+                    self.refuse("onshape.unreachable",
+                                f"the definition answered {self.definition_status}, and the "
+                                f"second route's {step} call gave no answer in "
+                                f"{timeout_s} s")
+                self.route_failed(step, why)
+            wait = waits.take()
+            if self.ctx["clock"].now() + wait >= self.deadline:
+                self.line["second_route"]["failed_step"] = step
+                self.too_long(f"waiting to try the {step} call again")
+            self.ctx["onshape_pause"](wait)
         if not 200 <= answer.status < 300:
             self.route_failed(step, f"it answered {answer.status}")
         body = None if answer.too_large else answer.json()

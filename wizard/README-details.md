@@ -228,6 +228,7 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `RETRY_WINDOW_ATTEMPTS`, `RETRY_WINDOW_S` | 12, 60 | The most attempts one failing request makes in any 60 seconds, whatever wakes it | The policy, rule 8 |
 | `RETRY_LONG_WAIT_S` | 15 | While the wait before the next attempt is longer than this, the amber line offers Try now and Stop | The policy, rule 9 |
 | `ONSHAPE_TRIES` | 3 | The tries of a request that spends a call to Onshape: every attempt the front server received, but a `front.too_many_requests` | The policy, rule 5 |
+| `PICKS_AT_ONCE` | 3 | Inside Onshape's panel, the most picks sent to the front server at once (`onshape-panel.js`'s `atOnce`); a further click waits its turn | The fixes after the second use, Sun 2026-12-06 |
 | `ATTEMPT_TIMEOUT_S`, `UPLOAD_ATTEMPT_TIMEOUT_S` | 15, 60 | An attempt whose headers do not arrive in this time from sending, or whose body then brings no bytes for this time, counts as failed ("the time the builder sets" in the contract) | This file |
 | `STREAM_REOPEN_FAIL_S` | 20 | A progress stream failing to reopen this long counts as a failed request | The guide |
 | `STREAM_SILENT_S` | 45 | An open progress stream carrying nothing, not even a comment line, this long counts as failed | The guide; three times the front server's 15 seconds |

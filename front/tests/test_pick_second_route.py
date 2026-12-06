@@ -50,7 +50,7 @@ def test_a_part_in_a_linked_sub_assembly_is_found_through_the_bill_of_materials(
     assert export["query"]["linkDocumentId"] == OPEN_DOCUMENT
     [line] = log.events("pick")
     assert line["second_route"] == {"definition_status": 500, "row": "sub_assembly",
-                                    "failed_step": None}
+                                    "failed_step": None, "bom_tries": 1}
     assert line["part"]["link_document_id"] == OPEN_DOCUMENT
     [definition] = [a for a in log.events("onshape_answer") if a["step"] == "definition"]
     assert definition["status"] == 500 and "support code" in definition["body"]
@@ -70,13 +70,14 @@ def test_a_part_row_with_a_path_of_one_id_is_the_part(client, failing, log):
     assert log.events("pick")[0]["second_route"]["row"] == "part"
 
 
-def test_both_answers_are_kept_so_a_second_pick_asks_only_the_definition_again(client,
+def test_both_answers_and_the_failing_definition_are_kept_so_a_second_pick_asks_nothing(client,
                                                                               failing, log):
     post_pick(client, assembly(LINKED))
     failing.requests.clear()
     assert post_pick(client, assembly(LINKED)).status_code == 200
-    assert steps(failing) == ["definition", "export", "download"]
-    assert log.events("pick")[-1]["kept"] == ["kind", "bom", "sub_definition", "units"]
+    assert steps(failing) == ["export", "download"]
+    assert log.events("pick")[-1]["kept"] == ["kind", "definition_fails", "bom",
+                                              "sub_definition", "units"]
 
 
 def test_a_row_missing_from_a_kept_bill_of_materials_asks_for_it_again_once(client, failing):
@@ -84,7 +85,7 @@ def test_a_row_missing_from_a_kept_bill_of_materials_asks_for_it_again_once(clie
     failing.requests.clear()
     assert post_pick(client, assembly(["MNoSuchInstance01"])).get_json()["code"] == \
         "onshape.pick_unreadable"
-    assert steps(failing) == ["definition", "bom"]
+    assert steps(failing) == ["bom"]
 
 
 def unreadable(client, path, step):
@@ -95,7 +96,7 @@ def unreadable(client, path, step):
     return report
 
 
-@pytest.mark.parametrize("plan", [(500, DEFINITION_ERROR), (404, {}), (402, {}),
+@pytest.mark.parametrize("plan", [(404, {}), (402, {}),
                                   (200, b"<html>"), (200, {"rows": "none"})])
 def test_a_bill_of_materials_that_fails_ends_unreadable_naming_its_step(client, failing, log,
                                                                        plan):
@@ -129,15 +130,6 @@ def test_a_path_the_sub_assemblys_definition_does_not_hold_is_unreadable(client,
     unreadable(client, path, "sub_definition")
 
 
-@pytest.mark.parametrize("step", ["bom", "sub_definition"])
-def test_a_step_with_no_answer_is_unreadable_at_that_step(app, client, failing, monkeypatch,
-                                                          step):
-    from test_pick_refusals import time_out_at
-
-    time_out_at(app, monkeypatch, step)
-    unreadable(client, LINKED, step)
-
-
 def sub_instance(failing, **change):
     root = failing.sub_definition["rootAssembly"]
     failing.sub_definition = {**failing.sub_definition, "rootAssembly": {
@@ -158,10 +150,10 @@ def test_standard_content_in_the_sub_assembly_is_refused_as_any(client, failing,
     assert log.events("pick")[0]["second_route"]["failed_step"] is None
 
 
-def test_the_routes_calls_are_held_to_the_picks_60_seconds(client, failing, clock):
-    from penguin_front.picks import PICK_BOUND_S
+def test_the_routes_calls_are_held_to_the_routes_300_seconds(client, failing, clock):
+    from penguin_front.picks import SECOND_ROUTE_BOUND_S
 
-    failing.on_call["bom"] = lambda: clock.advance(PICK_BOUND_S + 1)
+    failing.on_call["bom"] = lambda: clock.advance(SECOND_ROUTE_BOUND_S + 1)
     assert post_pick(client, assembly(LINKED)).get_json()["code"] == "onshape.took_too_long"
 
 

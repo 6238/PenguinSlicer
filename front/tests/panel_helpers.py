@@ -26,9 +26,12 @@ def example(name):
 
 
 def panel_app(tmp_path, clock, log, onshape, **extra):
-    """A front server signing in with Onshape, pointed at the stand-in."""
-    return front(tmp_path, clock, log, PENGUIN_DEV_IDENTITY=None,
-                 PENGUIN_RELAY_SECRET_KEY=RELAY_KEY, **onshape.settings(), **extra)
+    """A front server signing in with Onshape, pointed at the stand-in; the waits between
+    a pick's tries pass on the test's clock at once."""
+    app = front(tmp_path, clock, log, PENGUIN_DEV_IDENTITY=None,
+                PENGUIN_RELAY_SECRET_KEY=RELAY_KEY, **onshape.settings(), **extra)
+    app.extensions["penguin_front"]["onshape_pause"] = clock.advance
+    return app
 
 
 def trip(client, onshape, path="/signin"):

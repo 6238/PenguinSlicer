@@ -300,7 +300,9 @@ slice service and the printer connector) retries a failed request by one policy:
 growing by 1.414 from about one second to a ceiling of 60 seconds, each spread by a tenth
 either way; at most 12 attempts in any 60 seconds by one failing request; one wake by
 another request's answer in a request's life; at most three tries of a request that spends
-a call to Onshape; and, on the page, Try now and Stop while a wait is longer than 15
+a call to Onshape, but five of the bill of materials of an assembly whose definition Onshape
+cannot give, each waiting 60 seconds, within the 300 seconds a request to an outside service
+has; and, on the page, Try now and Stop while a wait is longer than 15
 seconds. The figures live in one place in each language. The policy, with its reasons, is
 [the design of Sun 2026-12-06](../specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy).
 

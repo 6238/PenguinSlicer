@@ -36,6 +36,10 @@ export const RETRY_LONG_WAIT_S = 15;
 // A request that spends a call to Onshape is tried at most this many times for the codes of
 // Onshape or the sign-in not answering, then fails.
 export const ONSHAPE_TRIES = 3;
+// Inside Onshape's panel: the most picks sent to the front server at once; a further click
+// waits for one of them to end. The front server shares one call of the same answer between
+// picks made at once, so that none is spent twice.
+export const PICKS_AT_ONCE = 3;
 export const ATTEMPT_TIMEOUT_S = 15;
 export const UPLOAD_ATTEMPT_TIMEOUT_S = 60;
 

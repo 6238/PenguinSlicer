@@ -56,10 +56,18 @@ again later.
   clicked part is not documented. The browser half does not interpret it: it sends the whole
   entry to the server, whose one table of names finds the part in it. When real Onshape is
   seen to say it differently, that table changes, not the code around it.
-- **Clicks are sent one at a time, in the order made,** and each is given ninety seconds,
-  longer than the server's own minute for the calls of one part, so that the page never
-  gives up on a part the server is still making. A part whose bytes do not match what the
-  server says it sent is asked for once more.
+- **Up to three clicks are fetched at once,** a further one waiting its turn, and the parts
+  join the list in the order the clicks were made, whatever order they come back in. A click
+  on a part still being fetched raises that part's count and fetches nothing more. Each
+  click is given five and a half minutes, longer than the server's own bound for the calls of
+  one part (a minute, five for a very large assembly read through its bill of materials), so
+  that the page never gives up on a part the server is still making; after five seconds its
+  row says it is still waiting for Onshape. A click refused shows one red line with Try again,
+  and the same refusal again replaces that line rather than adding another. A part whose
+  bytes do not match what the server says it sent is asked for once more.
+- **One request for a click is open with Onshape at a time,** and one that Onshape ends
+  without a click is asked again only after the retry policy's growing waits, so that no
+  answer of Onshape's can make the panel send messages in a tight loop.
 - **Signing in is the way PenguinCAM's panel signs in, which is known to work in Onshape.**
   The Connect button opens a small window in the press itself, so that the browser counts it
   as the user's own act. The page learns how the trip ended both from the window's message
@@ -126,7 +134,9 @@ believed, each recorded at its use so that the log shows which way it went:
 
 | Limit | Figure |
 |---|---|
-| One attempt of a click, from sending until the answer begins | 90 seconds |
+| One attempt of a click, from sending until the answer begins | 330 seconds |
+| Clicks fetched at once | 3 |
+| A click still being fetched before its row says it is waiting | 5 seconds |
 | Tries of a click when Onshape does not answer | 3 |
 | Clicks remembered for one part | The 20 newest |
 | Lines held unsent | 200 |

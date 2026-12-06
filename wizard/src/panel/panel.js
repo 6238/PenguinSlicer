@@ -193,11 +193,11 @@ export function createPanel(root, { api, clock, store }) {
     })));
   }
 
-  function notify({ kind, what, todo, key }) {
+  function notify({ kind, what, todo, key, action = null }) {
     const id = key ?? `n${notices.length}-${what}`;
     const at = notices.findIndex((n) => n.key === id);
     if (at >= 0) notices.splice(at, 1);
-    notices.push({ kind, what, todo, key: id });
+    notices.push({ kind, what, todo, key: id, action });
     drawNotices();
   }
 

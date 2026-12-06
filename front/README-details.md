@@ -1220,20 +1220,40 @@ it (`pick_reading.walk`); the instance found goes through `Pick.of_instance` wit
 as home, and a part of another document than the open one gets the open document as
 `linkDocumentId`. Both answers are kept in the tables `bom` and `sub_definition`, keyed by
 the user and the place asked, and a row or path missing from a kept answer asks for it again
-once (`Pick._route_found`). Every failure of either step (`Pick._route_call`: a status that
-is not a success, no answer, an answer not JSON or past its limit; `Unusable`; no row; a
-part row with a longer path; a sub-assembly row with a one-id path; a path the sub-assembly
-does not hold) is `onshape.pick_unreadable` (`Pick.route_failed`), its `detail` naming the
-step; the pick's 60 seconds (`onshape.took_too_long`) and a second `401`
-(`front.not_signed_in`) are as for any call. The line's `second_route`: `definition_status`,
-`row`, `failed_step`.
+once (`Pick._route_found`). **Waits and tries** (`Pick._route_call`): `bom` waits
+`BOM_TIMEOUT_S` (60) and is tried `retrying.BOM_TRIES` (5) times while it gives no answer or
+answers `5xx`, the waits between tries `retrying.Waits` (1, 1.4, 2, 2.8 s) passed through
+`ctx["onshape_pause"]` (the clock's `sleep`; the suite's `panel_app` passes them on the fake
+clock); its tries spent are `onshape.took_too_long` ("Onshape took too long to answer about
+the part you clicked"), which the page never sends again, so the bill of materials is asked
+at most five times for one click. `sub_definition` waits `SUB_DEFINITION_TIMEOUT_S` (30); no
+answer is `onshape.unreachable`, which the page tries again within its three tries, `bom`
+kept. Taking the route moves the pick's bound to `SECOND_ROUTE_BOUND_S` (300) from its
+start; a wait that would pass it is `onshape.took_too_long`. Every other failure of either
+step (a status that is not a success, an answer not JSON or past its limit; `Unusable`; no
+row; a part row with a longer path; a sub-assembly row with a one-id path; a path the
+sub-assembly does not hold) is `onshape.pick_unreadable` (`Pick.route_failed`), its
+`detail` naming the step; a second `401` (`front.not_signed_in`) is as for any call. The
+line's `second_route`: `definition_status`, `row`, `failed_step`, `bom_tries`.
+**Remembered failing:** the definition's `5xx` is kept (`Pick._remember_definition_fails`)
+in the table `definition_fails`, keyed by the user, place, element, configuration and the
+click's `workspaceMicroversionId` (none in a version), as long as the front server runs, or,
+for a click in a workspace with no microversion, in `definition_fails_recent` for `KEPT_S`;
+a pick meeting it (`Pick._definition_known_failing`, before the definition's call) goes
+straight to the bill of materials, its `kept` holding `definition_fails`. The bill of
+materials itself is kept for `KEPT_S` per user and element, across pages.
 
 **Each call once.** A `5xx` to any other call of a pick is `onshape.unreachable`, the call
-made once in the request; the page's three tries are the page's. Tests:
-`tests/test_pick_calls.py` (one call counted for each step), `tests/test_pick_second_route.py`.
+made once in the request; the page's three tries are the page's. **Picks at once** share one
+call of the same answer (`Memory.shared`: while one pick fetches a key, another asking for it
+waits, at most `SHARED_WAIT_S` (330) as a hang guard, and reads what was kept; a failed fetch
+keeps nothing and the next to ask fetches); a pick's own state (`Pick`, its `UserCalls`, its
+line) is its own, and a user's renewals are one at a time (`Renewals`). Tests:
+`tests/test_pick_calls.py` (one call counted for each step; picks at once share one call),
+`tests/test_pick_second_route.py`, `tests/test_pick_second_route_waits.py`.
 
-**What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` for as long as the front
-server runs, `parts`, `definition`, `bom`, `sub_definition` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
+**What is kept** (`picks.Memory`, `ctx["onshape_memory"]`): `kind` and `definition_fails` for as long as the front
+server runs, `parts`, `definition`, `bom`, `sub_definition`, `definition_fails_recent` and `units` for `KEPT_S` (600), at most `KEPT_ENTRIES`
 (256) of each and `KEPT_BYTES` (32 MiB, *proposed*) of the answers each was read from, the
 oldest dropped first, and every keeping drops the entries past their time; keyed by the
 user, document, place, element and configuration (*proposed*: by the user too, so that no

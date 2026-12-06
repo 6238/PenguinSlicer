@@ -105,9 +105,19 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   pick is queued, `repeat(click)` (the wizard's `parts.repeatClick`) is asked; true, the
   wizard raised the part, and the pick is a line `pick_repeat` (`pick_number`), told
   `{ type: 'repeat', pick }`, and sent nowhere. A `part`'s event carries its `click`.
-- Picks go one at a time, in the order heard (`drain`): `POST /api/onshape/parts` with
+- Picks go up to `atOnce` at a time (the wizard's `PICKS_AT_ONCE`, 3; 1 when not handed in),
+  in the order heard, a further one queued (`drain`). A click whose memory equals that of a
+  pick still open (being fetched, or a part held for an earlier pick) is a line
+  `pick_repeat` (`pick_number`, `of_pick`), told `{ type: 'repeat_arriving', pick }` with the
+  open pick's number, and sent nowhere. A part is told only once every pick heard before it
+  has ended (`end`, `finish`), so that the parts join the list in the order of the clicks; a
+  refusal or a stop is told at once. A pick still being made `PICK_WAITING_S` (5) after it
+  was sent is told `{ type: 'waiting', pick }`. A refused pick is kept (the newest 20) for
+  `tryAgain(pick)`, which queues the same click again under a new number. Each pick:
+  `POST /api/onshape/parts` with
   `{ context: context.request, pick, pick_number, message_id }`, `expect: 'bytes'`,
-  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (90), each attempt a line `pick_sent` (the api's
+  `timeoutS: PICK_ATTEMPT_TIMEOUT_S` (330, above the front server's 300 s on the second
+  route), each attempt a line `pick_sent` (the api's
   `onAttempt`). The answer's `X-PenguinSlicer-Part-Name` is `decodeURIComponent`-ed, its
   `X-PenguinSlicer-Part-Units` must be `in` or `mm`, and `hash(bytes)` must be
   `X-PenguinSlicer-Part-Sha256`; a difference sends the pick once more, a second is

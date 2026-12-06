@@ -28,6 +28,11 @@ CEILING_S = 60.0
 SPREAD = 0.1
 #: The most attempts one failing request makes in any 60 seconds.
 MOST_ATTEMPTS_A_MINUTE = 12
+#: A request that spends a call to Onshape is tried at most three times (the page counts
+#: them, `ONSHAPE_TRIES` of its constants); the bill of materials of an assembly whose
+#: definition Onshape cannot give is the one exception, tried this many times by the front
+#: server within one pick, on the waits above, since it was seen to take long.
+BOM_TRIES = 5
 
 
 def unspread(n):

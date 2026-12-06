@@ -51,7 +51,7 @@ import { panelHeaders } from './panel-headers.js';
 import { createPanelGroup } from './panel-group.js';
 import { joinPicks } from './panel-picks.js';
 import { createUserGuard } from './panel-user-guard.js';
-import { badAnswer } from './sentences.js';
+import { TRY_AGAIN, badAnswer } from './sentences.js';
 import { message } from './panel/telling.js';
 // The Onshape integration's browser half (onshape/src/, taken into the page by the wizard's build):
 // the panel context, the page's lines, the exchange with Onshape's page and its sentences, and the
@@ -59,7 +59,8 @@ import { message } from './panel/telling.js';
 import { readPanelContext } from '../../onshape/src/onshape-context.js';
 import { createLines, everySecondsOf } from '../../onshape/src/onshape-lines.js';
 import { createOnshapePanel } from '../../onshape/src/onshape-panel.js';
-import { ARRIVING, CLICK_A_PART, NO_DOCUMENT } from '../../onshape/src/onshape-sentences.js';
+import { ARRIVING, CLICK_A_PART, NO_DOCUMENT, WAITING } from '../../onshape/src/onshape-sentences.js';
+import { PICKS_AT_ONCE } from './page-constants.js';
 import { WINDOW_FEATURES, WINDOW_NAME, createConnectTrip } from '../../onshape/src/open/connect-trip.js';
 import { createWidthLine, faultText, openedFields, pageIdOf } from '../../onshape/src/open/open-page.js';
 import { fetchTransport } from './seams/transport.js';
@@ -189,7 +190,7 @@ const signOut = createSignOut({ api, storage, go: (address) => goTo(address), no
 createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), {
   parts, geometry, panel, window,
-  onshape: onshape ? { prompt: CLICK_A_PART, arriving: ARRIVING, noDocument: onshape.context.usable ? null : NO_DOCUMENT } : null,
+  onshape: onshape ? { prompt: CLICK_A_PART, arriving: ARRIVING, waiting: WAITING, noDocument: onshape.context.usable ? null : NO_DOCUMENT } : null,
 });
 const layout = createLayout({ geometry, storage, store, parts, panel });
 const layoutStep = createLayoutStep(document.querySelector('section.step[data-step="layout"]'), {
@@ -309,8 +310,9 @@ if (onshape) {
     repeat: (click) => parts.repeatClick(click),
     // a selection request that ended with no click is asked again on the one retry policy's waits
     retry: { waitS: (index) => retryWaitS(index, Math.random), opensAt: windowOpensAt },
+    atOnce: PICKS_AT_ONCE,
   });
-  joinPicks({ onshapePanel, parts, panel });
+  joinPicks({ onshapePanel, parts, panel, tryAgainLabel: TRY_AGAIN });
   onshapePanel.start();
   // The sign-in checked at opening: Onshape's page is asked for a click only once the opening's
   // GET /api/me has answered 200 (the front server renews the tokens then when their hour is near

@@ -89,6 +89,43 @@ def test_at_most_256_answers_of_a_kind_are_kept_the_oldest_dropped(clock):
     assert memory.get("parts", KEPT_ENTRIES) == [KEPT_ENTRIES]
 
 
+def test_picks_at_once_share_one_call_of_the_same_answer(clock):
+    # Parts fetched several at a time: while one pick asks Onshape for an answer, another
+    # asking for the same answer waits and reads what the first kept; a failed fetch leaves
+    # nothing kept, and the next to ask fetches.
+    import threading
+
+    from penguin_front.picks import Memory
+
+    memory = Memory(clock)
+    calls, release, started = [], threading.Event(), threading.Event()
+
+    def fetch():
+        calls.append(1)
+        started.set()
+        release.wait(30)  # hang guard only: the test releases it
+        memory.put("bom", "k", {"rows": []}, 10)
+        return {"rows": []}
+
+    results = []
+    first = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
+    first.start()
+    assert started.wait(30)
+    second = threading.Thread(target=lambda: results.append(memory.shared("bom", "k", fetch)))
+    second.start()
+    release.set()
+    first.join(30)
+    second.join(30)
+    assert len(calls) == 1
+    assert sorted(kept for _value, kept in results) == [False, True]
+
+    def failing():
+        raise RuntimeError("no answer")
+    with pytest.raises(RuntimeError):
+        memory.shared("parts", "p", failing)
+    assert memory.shared("parts", "p", lambda: "asked again") == ("asked again", False)
+
+
 def test_answers_past_their_ten_minutes_are_dropped_at_the_next_keeping(clock):
     # An entry no one reads again is not kept until 256 newer push it out.
     from penguin_front.picks import Memory
