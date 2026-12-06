@@ -42,6 +42,7 @@ from . import log_retention, sliced
 from .buckets import BucketUnavailable
 from .every import Every
 from .keeping import Keeping
+from .newest import ALWAYS
 
 #: How often the sweep runs (*proposed*): it bounds only how long past its two hours an
 #: unasked-for sliced file can exist.
@@ -58,7 +59,10 @@ _FILE = ".gcode.3mf"
 
 class Sweeper:
     def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
-                 interval_s=SWEEP_INTERVAL_S, keeping=None, keep_log_within=False):
+                 interval_s=SWEEP_INTERVAL_S, keeping=None, keep_log_within=False,
+                 newest=ALWAYS):
+        #: Asked before each sweep whether this front server is still the newest.
+        self._newest = newest
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
@@ -77,11 +81,18 @@ class Sweeper:
     def start(self):
         self.every.start()
 
+    def halt(self):
+        """Sweep no more (the front server asked to stop); returns at once."""
+        self.every.halt()
+
     def stop(self):
         self.every.stop()
 
     def sweep(self):
-        """One sweep; gives its counts, or None when the listing failed."""
+        """One sweep; gives its counts, or None when the listing failed or a newer front
+        server sweeps."""
+        if not self._newest.may_work("sweep"):
+            return None
         now = self._clock.now()
         self._remove_abandoned(now)
         if self._log_to_trim is not None:

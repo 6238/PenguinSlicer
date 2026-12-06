@@ -81,7 +81,9 @@ def upload_part():
     headers = {**user_key_header(identity.user_id), "Content-Length": str(length),
                "Content-Type": "application/octet-stream"}
     try:
-        raw = ctx["slice"].send("POST", "/parts", headers=headers, params=params,
+        # Never made twice: the upload is passed on as it comes and not kept; a failure is
+        # answered to the page, which uploads again by itself.
+        raw = ctx["slice"].send("POST", "/parts", again=False, headers=headers, params=params,
                                 content=_pieces(request.stream, length))
     except SliceUnreachable as exc:
         raise FrontError("front.slice_unreachable", str(exc)) from None

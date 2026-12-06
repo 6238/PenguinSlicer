@@ -83,6 +83,16 @@ DEFAULT_MAX_WAITING = 4           # the owner's figure, Wed 2026-12-02
 TIME_LIMIT_RANGE = (1, 86_400)
 MAX_RUNNING_RANGE = (1, 16)
 MAX_WAITING_RANGE = (0, 100)
+# The stop's own bound (slice/README-details.md, "Asked to stop", step 6): unset, a stop waits
+# for the running slice job to end and its file to be collected, then for its lines to be
+# gathered, as on one machine; set, it waits that many seconds at most for the drain and then
+# stops as at a second stop, and does not wait for its lines. At Railway it is set below the
+# service's draining time, so that the slice service ends by itself, saying what it lost,
+# before Railway kills it, and never holds a deploy.
+STOP_BOUND_ENV = "PENGUIN_SLICE_STOP_S"
+STOP_BOUND_RANGE = (1, 86_400)
+# The slice service's version (slice/README-details.md, "Settings"), from its environment.
+VERSION_ENV = "PENGUIN_VERSION"
 
 # The stop rule for scripts/measure_plate.py: a measurement is stopped when Orca passes it.
 # Above the hosted ceiling's starting figure of 6,000 MB by more than the largest rise
@@ -195,6 +205,21 @@ def max_running(environ=None):
 def max_waiting(environ=None):
     """How many slice jobs may wait: PENGUIN_SLICE_MAX_WAITING, DEFAULT_MAX_WAITING (4) by default."""
     return _whole_setting(environ, MAX_WAITING_ENV, DEFAULT_MAX_WAITING, *MAX_WAITING_RANGE, "slice jobs")
+
+
+def stop_bound_s(environ=None):
+    """The stop's own bound in seconds: PENGUIN_SLICE_STOP_S, or None (no bound) when unset."""
+    if (os.environ if environ is None else environ).get(STOP_BOUND_ENV, "") == "":
+        return None
+    return _whole_setting(environ, STOP_BOUND_ENV, "no bound", *STOP_BOUND_RANGE, "seconds")
+
+
+def release_version(environ=None):
+    """The slice service's version: PENGUIN_VERSION (the slice container's start command sets
+    it from the version file the image's build wrote, `<build moment>-<commit>`), or None when
+    unset or empty, as on one machine. Carried by GET /health and the lines
+    `slice_service_started` and `slice_service_load`; never refused, since it is only reported."""
+    return (os.environ if environ is None else environ).get(VERSION_ENV) or None
 
 
 def near_limit(peak_kb, ceiling_mb, orca_s, time_limit):

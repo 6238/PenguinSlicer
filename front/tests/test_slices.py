@@ -554,3 +554,51 @@ def test_a_submission_refused_for_its_size_does_not_count(tmp_path, clock, log, 
         assert submit(client, plate(plate_id="p3", submission_id="s3")).status_code == 429
     finally:
         shut(app, standin)
+
+
+@pytest.fixture
+def chosen(monkeypatch):
+    """Every request the front server makes of the slice service, with whether its caller
+    marked it safe to make twice (`again`), by method and path."""
+    from penguin_front.slice_client import SliceClient
+
+    seen = {}
+    send, stream = SliceClient.send, SliceClient.stream
+
+    def noted_send(self, method, path, **kwargs):
+        seen[(method, path)] = kwargs["again"]
+        return send(self, method, path, **kwargs)
+
+    def noted_stream(self, path, headers=None, **kwargs):
+        seen[("GET", path)] = kwargs["again"]
+        return stream(self, path, headers, **kwargs)
+
+    monkeypatch.setattr(SliceClient, "send", noted_send)
+    monkeypatch.setattr(SliceClient, "stream", noted_stream)
+    return seen
+
+
+def test_only_the_requests_safe_to_make_twice_are_tried_again_on_a_new_connection(
+        chosen, app, client, standin):
+    """docs/specs/2026-12-05-phase-3-hosting-design.md, "The slice service at Railway": the
+    retry on a new connection covers submitting a plate, asking about a slice job, the
+    listings and the gathering; never a part's upload or the delete of a sliced file."""
+    job = submit(client).get_json()["slice"]["id"]
+    assert client.get(f"/api/slices/{job}", headers=DEV_GROUP).status_code == 200
+    assert client.get("/api/settings-table").status_code == 200
+    ctx = app.extensions["penguin_front"]
+    ctx["collector"]._collect_once()
+    ctx["gatherer"]._ask(0)
+    end_done(app, standin, job)
+    assert chosen == {
+        ("POST", "/parts"): False,
+        ("POST", "/slices"): True,
+        ("GET", f"/slices/{job}"): True,
+        ("GET", f"/slices/{job}/events"): True,
+        ("GET", f"/slices/{job}/summary"): True,
+        ("GET", f"/slices/{job}/file"): True,
+        ("DELETE", f"/slices/{job}/file"): False,
+        ("GET", "/slices"): True,
+        ("GET", "/log"): True,
+        ("GET", "/settings-table"): True,
+    }

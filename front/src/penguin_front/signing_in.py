@@ -3,7 +3,8 @@ contracts/wizard-front-server.md, "Signing in and signing out").
 
 A sign-in is a **trip**: `GET /signin` sends the browser to Onshape's approval page with a
 random value (OAuth's `state`), which it also seals with the cookie key into a short-lived
-cookie of the trip's own, `penguinslicer_trip`, with the `return` path and the moment the
+cookie of the trip's own, `penguinslicer_trip` (hosted `__Host-penguinslicer_trip`), with
+the `return` path and the moment the
 trip began; `GET /signin/callback` opens that cookie, compares the value, exchanges the code
 for the user's two tokens, asks Onshape who the user is and which companies and classrooms
 they belong to (the only two calls of a sign-in), sets the cookie and goes back to `return`.
@@ -26,13 +27,16 @@ from flask import g, jsonify, redirect, request
 from . import plain_pages
 from .answers import target_path
 from .context import context
-from .cookie import COOKIE_NAME, Identity
+from .cookie import Identity, cookie_name
 from .errors import FrontError
-from .identity import (cookie_attributes, identity_or_none, safe_return, set_cookie_for,
-                       sign_in_dev_identity)
+from .identity import (cookie_attributes, identity_or_none, safe_return, session_cookie_name,
+                       set_cookie_for, sign_in_dev_identity)
 from .onshape import OnshapeRefused, OnshapeUnreachable
 
-#: The trip's own cookie, sent only to `/signin` and below it (so to the callback).
+#: The trip's own cookie on one machine, sent only to `/signin` and below it (so to the
+#: callback). Hosted it is `__Host-penguinslicer_trip` with `Path=/` (`_trip_cookie`), as the
+#: prefix requires: no other site of the zone can then plant a trip of its own making (one
+#: begun in its own browser) and end a user's callback in its sign-in.
 TRIP_COOKIE = "penguinslicer_trip"
 TRIP_PATH = "/signin"
 #: How long a trip may take, from `/signin` to the callback (*proposed*): ten minutes.
@@ -60,8 +64,8 @@ def signin():
     trip = ctx["cookie_key"].seal_fields({"state": state, "return": return_to,
                                           "began": int(ctx["clock"].now())})
     response = redirect(ctx["onshape"].approval_address(state), 302)
-    response.set_cookie(TRIP_COOKIE, trip, max_age=SIGNIN_TRIP_S,
-                        **{**cookie_attributes(ctx["settings"]), "path": TRIP_PATH})
+    name, attributes = _trip_cookie(ctx)
+    response.set_cookie(name, trip, max_age=SIGNIN_TRIP_S, **attributes)
     ctx["log"].write("sign_in_trip", return_path=return_to[:_LINE_VALUE_CHARS])
     return response
 
@@ -103,7 +107,8 @@ def callback():
 def _open_trip(ctx):
     """(the trip's sealed fields, None) when the trip's cookie is ours, in date and its value
     is the one Onshape returned; otherwise (the fields or None, why not)."""
-    fields, _previous = ctx["cookie_key"].open_fields(request.cookies.get(TRIP_COOKIE, ""))
+    fields, _previous = ctx["cookie_key"].open_fields(
+        request.cookies.get(_trip_cookie(ctx)[0], ""))
     if not isinstance(fields, dict) or not isinstance(fields.get("state"), str) \
             or not isinstance(fields.get("return"), str) \
             or not isinstance(fields.get("began"), int):
@@ -175,9 +180,18 @@ def _failed(ctx, exc, return_to):
     return response
 
 
+def _trip_cookie(ctx):
+    """(the trip's cookie's name, its attributes): hosted `__Host-penguinslicer_trip` at
+    `Path=/`, which the prefix requires; on one machine `penguinslicer_trip` at `/signin`."""
+    attributes = cookie_attributes(ctx["settings"])
+    if attributes["secure"]:
+        return cookie_name(True, TRIP_COOKIE), attributes
+    return TRIP_COOKIE, {**attributes, "path": TRIP_PATH}
+
+
 def _remove_trip(ctx, response):
-    response.delete_cookie(TRIP_COOKIE, **{**cookie_attributes(ctx["settings"]),
-                                           "path": TRIP_PATH})
+    name, attributes = _trip_cookie(ctx)
+    response.delete_cookie(name, **attributes)
 
 
 def signout():
@@ -186,7 +200,8 @@ def signout():
     ctx = context()
     identity = identity_or_none()
     response = jsonify({})
-    response.delete_cookie(COOKIE_NAME, **cookie_attributes(ctx["settings"]))
+    response.delete_cookie(session_cookie_name(ctx["settings"]),
+                           **cookie_attributes(ctx["settings"]))
     ctx["log"].write("sign_out", user_key=None if identity is None else identity.user_id)
     return response
 

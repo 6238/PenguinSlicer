@@ -14,7 +14,14 @@ followed, or else in the slice job's record in the state bucket. A line whose sl
 cannot be placed keeps no group.
 
 - **A changed `process`** (the slice service restarted, its numbering begun again at 1):
-  asked again at once from `0`, with a line `slice_log_process_changed`.
+  asked again at once from `0`, with a line `slice_log_process_changed`. One process is
+  followed at a time, known by its mark: a process met before (at a deploy the old one can
+  still answer on a connection opened before the name moved) is asked from where its
+  gathering stopped, not from `0` (`PROCESSES_KEPT` of them remembered).
+- **Lines reach the log after their position is written:** a gathering's lines are kept
+  aside until the position is written; when it is refused because another front server
+  moved it (two are alive at a deploy), they are thrown away (that one has them), with the
+  count in `slice_log_cursor_moved`.
 - **`dropped` not 0:** a line of the front server's own, `slice_log_lines_dropped`.
 - **Where it stopped** (the process and the last `n`) is kept in the state bucket
   (`CURSOR`), so that a front server started later goes on from there and gathers no line
@@ -31,8 +38,9 @@ import threading
 from collections import OrderedDict
 
 from . import sliced
-from .buckets import BadName, BucketUnavailable, NotFound
+from .buckets import BadName, BucketUnavailable, ConditionFailed, NotFound
 from .every import Every
+from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
 from .slice_client import SliceUnreachable, json_object
 
@@ -48,7 +56,12 @@ CURSOR_KIND = "log_cursor"
 MAX_ASKS = 100
 #: The groups remembered by slice job, so that a record is read once (*proposed*).
 GROUPS_KEPT = 10_000
+#: The slice service processes met before the current one that are remembered, with where
+#: their gathering stopped (*proposed*): a deploy has two at once, a crash loop a few more.
+PROCESSES_KEPT = 8
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+#: The cursor's marker when a cursor was there but could not be read: it is written over.
+_ANY = object()
 
 
 class _NotTheLog(Exception):
@@ -56,8 +69,12 @@ class _NotTheLog(Exception):
 
 
 class Gatherer:
-    def __init__(self, *, clock, slice_client, bucket, follower, log, every_s=LOG_GATHER_S):
-        """`every_s`: the seconds between two gatherings (the setting PENGUIN_LOG_GATHER_S)."""
+    def __init__(self, *, clock, slice_client, bucket, follower, log, every_s=LOG_GATHER_S,
+                 newest=ALWAYS):
+        """`every_s`: the seconds between two gatherings (the setting PENGUIN_LOG_GATHER_S);
+        `newest`, asked before each gathering whether this front server is still the
+        newest."""
+        self._newest = newest
         self._slice = slice_client
         self._bucket = bucket
         self._follower = follower
@@ -67,27 +84,49 @@ class Gatherer:
         self._after = 0
         self._cursor_read = False
         self._saved = None
+        # The cursor's marker as last read or written: None when there was none (the next
+        # write only if still absent); `_ANY` when one was there but unreadable (overwritten).
+        self._marker = None
         self._unavailable = False
         self._resumed = False   # the line `slice_log_resumed` written, once for each start
         self._gathered = 0
         self._groups = OrderedDict()
+        #: The slice service processes met before the current one, each with the last line's
+        #: number gathered from it.
+        self._met = OrderedDict()
+        #: The lines of the gathering in progress, kept until its position is written.
+        self._pending = []
         self.loop = Every(clock, every_s, self.gather_once, log, "gather")
 
     def start(self):
         self.loop.start()
 
+    def halt(self):
+        """Gather no more (the front server asked to stop); returns at once."""
+        self.loop.halt()
+
     def stop(self):
         self.loop.stop()
 
     def gather_once(self):
-        """Gather every line the slice service holds after the last one received."""
+        """Gather every line the slice service holds after the last one received. The lines
+        reach the log only once the position they move it to has been written (or could not
+        be, the state bucket failing: it is then kept in memory and written next time); a
+        position refused because another front server moved it throws them away, since that
+        one has them (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front
+        service")."""
+        if not self._newest.may_work("gathering"):
+            return                  # a newer front server gathers
         with self._lock:
             if not self._read_cursor():
                 return
+            self._pending = []
             try:
                 self._gather()
             finally:
-                self._save_cursor()
+                lines, self._pending = self._pending, []
+                if self._save_cursor(len(lines)):
+                    self._log.gather(lines)
 
     def _gather(self):
         lookups, began = {}, self._after
@@ -111,12 +150,21 @@ class Gatherer:
                 return
             self._unavailable = False
             if process != self._process:
+                # One slice service process at a time, known by its mark: a process not met
+                # is gathered from its first line; one met before (an old process still
+                # answering on a connection open since before a deploy) from where its
+                # gathering stopped, so that no line of it is gathered twice.
                 previous, self._process = self._process, process
                 if previous is not None:
+                    self._met[previous] = self._after
+                    while len(self._met) > PROCESSES_KEPT:
+                        self._met.popitem(last=False)
+                    start = self._met.pop(process, 0)
                     self._log.write("slice_log_process_changed", previous=previous,
-                                    process=process, after=self._after)
-                    if self._after != 0:
-                        self._after = 0
+                                    process=process, after=self._after,
+                                    goes_on_from=start)
+                    if self._after != start:
+                        self._after = start
                         continue
             if dropped:
                 self._log.write("slice_log_lines_dropped", process=process,
@@ -136,7 +184,7 @@ class Gatherer:
             if unreadable:
                 self._log.write("slice_log_lines_unreadable", process=process,
                                 count=unreadable)
-            self._log.gather(kept)
+            self._pending.extend(kept)
             self._gathered += len(kept)
             # An answer that kept no line leaves `after` where it was: asked again, the slice
             # service would answer the same, so the rest waits for the next gathering. A
@@ -147,7 +195,7 @@ class Gatherer:
 
     def _ask(self, after):
         try:
-            raw = self._slice.send("GET", "/log", params={"after": str(after)})
+            raw = self._slice.send("GET", "/log", again=True, params={"after": str(after)})
         except SliceUnreachable as exc:
             raise _NotTheLog(str(exc)) from None
         if raw.status != 200:
@@ -212,13 +260,16 @@ class Gatherer:
         if self._cursor_read:
             return True
         try:
-            record, _marker = read_record(self._bucket, CURSOR, CURSOR_KIND, self._log)
-        except (NotFound, UnreadableRecord):
-            record = None
+            record, marker = read_record(self._bucket, CURSOR, CURSOR_KIND, self._log)
+        except NotFound:
+            record, marker = None, None
+        except UnreadableRecord:
+            record, marker = None, _ANY
         except BucketUnavailable as exc:
             self._log.write("slice_log_cursor_unreadable", detail=str(exc))
             return False
         self._cursor_read = True
+        self._marker = marker
         if record is not None:
             process, after = record.get("process"), record.get("after")
             if isinstance(process, str) and isinstance(after, int) \
@@ -227,15 +278,35 @@ class Gatherer:
                 self._saved = (process, after)
         return True
 
-    def _save_cursor(self):
+    def _save_cursor(self, lines):
+        """Write where the gathering stopped, if it moved; gives whether the gathering's
+        `lines` (their count) may reach the log: False only when another front server moved
+        the position since this one read or wrote it."""
         now = (self._process, self._after)
         if self._process is None or now == self._saved:
-            return
+            return True
+        # Written only if nobody wrote it since this front server read or wrote it: at a
+        # deploy two front servers are alive for the draining time, and the one stopping must
+        # never move the cursor back past lines the new one has gathered
+        # (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service").
+        condition = {} if self._marker is _ANY else \
+            {"if_absent": True} if self._marker is None else {"if_marker": self._marker}
         try:
-            write_record(self._bucket, CURSOR, CURSOR_KIND,
-                         {"process": self._process, "after": self._after})
+            marker = write_record(self._bucket, CURSOR, CURSOR_KIND,
+                                  {"process": self._process, "after": self._after},
+                                  **condition)
+        except ConditionFailed:
+            # Another front server moved it, and has gathered these lines: they are thrown
+            # away, so that none is in the log twice, and the position is read again at the
+            # next gathering, which goes on from there.
+            self._log.write("slice_log_cursor_moved", process=self._process,
+                            after=self._after, lines_thrown_away=lines)
+            self._cursor_read = False
+            self._saved = None
+            return False
         except BucketUnavailable as exc:
             self._log.write("slice_log_cursor_unwritten", process=self._process,
                             after=self._after, detail=str(exc))
-            return
-        self._saved = now
+            return True
+        self._saved, self._marker = now, marker
+        return True

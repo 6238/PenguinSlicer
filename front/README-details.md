@@ -57,7 +57,10 @@ printer only.
 Of [Phase 3](#phase-3-hosted), built: [the R2 form of the bucket interface](#the-bucket-interface)
 with the fake of R2 and its calibration run, each bucket's form from the settings
 ([Secrets and settings](#secrets-and-settings)), finishing work in flight when asked to stop
-([Stopping](#stopping)), and [running hosted](#running-hosted): the health route, the
+([Stopping](#stopping)), [two front servers at once](#two-front-servers-at-once), the new
+connection after a stopping slice service
+([The slice service's requests](#the-slice-services-requests)), and
+[running hosted](#running-hosted): the health route, the
 client's address behind Railway's edge and the public scheme, the image, the check after each
 deploy and the measurements' commands; [the command that reads the log bucket](#the-log);
 and the test that the previous front server's records are read, as far as it can be built
@@ -134,6 +137,7 @@ printer.
 - [The version, and old and new versions together](#the-version-and-old-and-new-versions-together)
 - [Starting, and what a restart does](#starting-and-what-a-restart-does)
 - [Stopping](#stopping)
+- [Two front servers at once](#two-front-servers-at-once)
 - [Threads](#threads)
 - [Running the relay, from phase 5](#running-the-relay-from-phase-5)
 - [Secrets and settings](#secrets-and-settings)
@@ -410,7 +414,8 @@ A sign-in is a **trip**: the browser goes to Onshape and comes back.
 1. **`GET /signin?return=<path>`** sends the browser to Onshape's approval page with a
    random value of the front server's own making, which it also keeps in a short-lived
    cookie of its own for the callback to compare (*proposed*: OAuth's `state`, in a cookie
-   named `penguinslicer_trip`, lasting ten minutes, `SIGNIN_TRIP_S` 600). `return` must
+   named `penguinslicer_trip`, hosted `__Host-penguinslicer_trip`, lasting ten minutes,
+   `SIGNIN_TRIP_S` 600). `return` must
    start with a single `/`; anything else is ignored and `/` used. A signed-in browser makes
    the trip as well; each trip makes a fresh value and the last one wins. In phase 2,
    with the development identity on, it sets the development identity's cookie and goes
@@ -459,9 +464,13 @@ again by hand.
 `penguin_front.plain_pages`; phase 3, against the stand-in for Onshape only). `/signin`
 makes a random value of 32 bytes (`STATE_BYTES`, 43 base64url characters) and seals it, with
 the checked `return` and the trip's start in whole seconds, under the cookie key into the
-trip's cookie `penguinslicer_trip` (`TRIP_COOKIE`), `Path=/signin`, `Max-Age` of
-`SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise (`identity.cookie_attributes`,
-the one place they are decided). It answers `302` to Onshape's approval page,
+trip's cookie, `Max-Age` of `SIGNIN_TRIP_S` (600), with the cookie's own attributes otherwise
+(`identity.cookie_attributes`, the one place they are decided): on one machine
+`penguinslicer_trip` (`TRIP_COOKIE`) at `Path=/signin`; hosted `__Host-penguinslicer_trip` at
+`Path=/` (`signing_in._trip_cookie`), since the prefix requires `Path=/`, for the reason
+[The cookie](#the-cookie) gives: no other site of the zone can plant a trip begun in its own
+browser and so end a user's callback in another sign-in. Hosted, a trip's cookie under the
+name without the prefix is not read, and the callback is a failed sign-in. It answers `302` to Onshape's approval page,
 `https://cad.onshape.com/oauth/authorize` (`onshape.AUTHORIZE_URL`, the host SEEN working in
 PenguinCAM's integration; the setting `PENGUIN_ONSHAPE_AUTHORIZE_URL` switches it to the host
 Onshape's OAuth guide documents, `https://oauth.onshape.com/oauth/authorize`
@@ -548,10 +557,19 @@ Guide: [The cookie, and why there are no sessions](README.md#the-cookie-and-why-
 [The cookie inside Onshape's panel](README.md#the-cookie-inside-onshapes-panel).
 Contract: [Signed in](../contracts/wizard-front-server.md#signed-in).
 
-A sign-in sets one cookie, **the cookie**, named `penguinslicer`, `HttpOnly`, `Path=/`.
-Hosted it is `Secure; SameSite=None`, the kind a browser sends to a page embedded in another
-site, so that the same cookie serves Onshape's panel from phase 4; on one machine over plain
-HTTP it is `SameSite=Lax` without `Secure`. It holds the user's Onshape id and name, each
+A sign-in sets one cookie, **the cookie**, `HttpOnly`, `Path=/`, with no `Domain`. Hosted it
+is named `__Host-penguinslicer` and is `Secure; SameSite=None`, the kind a browser sends to a
+page embedded in another site, so that the same cookie serves Onshape's panel from phase 4;
+on one machine over plain HTTP it is named `penguinslicer` and is `SameSite=Lax` without
+`Secure`. **Why the prefix** (the hosting design's "Cloudflare", from its review's S4): the
+hosted address shares the zone `popcornpenguins.com` with the Railway project's other sites,
+and any of them can set a cookie for the whole zone; a browser accepts a cookie whose name
+begins `__Host-` only from the address itself, `Secure`, `Path=/` and without `Domain`, so no
+other site can set this one and put a user into another sign-in. The trip's own cookie takes
+the prefix too ([Signing in](#signing-in)). There is one hosted environment, at
+`https://penguinslicer.popcornpenguins.com`. Phase 4's embedded cookie needs nothing more: `SameSite=None` already demands `Secure`, which
+the prefix demands too, and neither rule touches `SameSite`; whether Chrome sends an embedded
+page's cookie at all is the open question below, the same with the prefix as without. It holds the user's Onshape id and name, each
 of their groups by id and name in a fixed order, the two tokens Onshape issued (the access
 token, which authorises calls for an hour, and the refresh token, which renews it), the
 time of its last use and a format number. It is encrypted and authenticated with the
@@ -653,8 +671,11 @@ characters or of the wrong form, a changed byte, another key, a format other tha
 days (`COOKIE_LIFETIME_S`) move on when more than `COOKIE_EXTEND_AFTER_S` (86,400 s) has
 passed since `used_at`, on every answer to a request that read the cookie, an error
 included; a request that reads no cookie (a path not offered) carries none. The cookie goes
-out with `Max-Age` of the thirty days; `Secure; SameSite=None` whenever `PENGUIN_BASE_URL`
-is `https`, `SameSite=Lax` otherwise. Every cookie set (`identity.set_cookie_for`, at
+out with `Max-Age` of the thirty days; named `__Host-penguinslicer` with
+`Secure; SameSite=None` whenever `PENGUIN_BASE_URL` is `https` (`identity.session_cookie_name`,
+`cookie.cookie_name`, `cookie.HOSTED_PREFIX`), and is then read under that name alone;
+`penguinslicer` with `SameSite=Lax` otherwise. Its size is counted under the name it is set
+with, so hosted it is seven bytes longer for the same groups. Every cookie set (`identity.set_cookie_for`, at
 sign-in and when the thirty days move on) is sealed by `CookieKey.seal_fitted`: the most
 groups, in their order and at least one, whose sealed cookie is under
 `COOKIE_SIZE_LINE_BYTES` (3,800); a sealed cookie's length depends on its fields alone, never
@@ -678,8 +699,13 @@ On a fake clock:
   thirty days on; one unused for thirty days is treated as no sign-in; a cookie used every
   twenty days for a year is still read.
 - An answer within a day of the last extension carries no `Set-Cookie`.
-- The cookie hosted carries `HttpOnly`, `Secure`, `SameSite=None` and `Path=/`; on one
-  machine `HttpOnly`, `SameSite=Lax`, no `Secure`.
+- The cookie hosted is named `__Host-penguinslicer` and carries `HttpOnly`, `Secure`,
+  `SameSite=None`, `Path=/` and no `Domain`, is read and moved on under that name alone, and
+  the same value under `penguinslicer` is no sign-in; on one machine it is `penguinslicer`
+  with `HttpOnly`, `SameSite=Lax`, no `Secure`. Hosted, the trip's cookie is
+  `__Host-penguinslicer_trip` at `Path=/`, a trip's cookie planted without the prefix ends
+  no callback, and signing out removes the prefixed cookie (`tests/test_identity.py`,
+  `tests/test_signing_in.py`).
 - A cookie made with the previous key is accepted, rewritten with the current key, and the
   use is logged (phase 3).
 - The cookie of a user with sixty groups of 80-character names keeps the first that fit,
@@ -1106,8 +1132,43 @@ request it sends carry 30 s for connecting, reading, writing and waiting for a p
 connection
 (`test_the_front_servers_own_requests_to_the_slice_service_carry_slice_timeout_s`).
 
+**A new connection after a stopping slice service** (phase 3, built; the spec's
+[The slice service at Railway](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-slice-service-at-railway)).
+The client's connections are kept open and reused, and at Railway an open connection still
+reaches the old slice service process after a deploy has moved the name to the new one. So
+when a request's connection fails (`httpx.TransportError` before the answer), or the slice
+service answers `503` `slice.stopping` (`is_stopping`), the client gives up its set of open
+connections (`_renew`: new requests take a new set; the old set is closed once its last
+request ends, so that a progress stream the old process is still finishing is never cut) and,
+for a request its caller marks safe to make twice, sends it once more on a new connection.
+Only that second answer, or its failure, is the caller's; a second `slice.stopping` reaches
+the page, which waits and submits again. Every request names the choice: `send(method, path,
+*, again, …)`, `get_raw(path, *, again, …)` and `stream(path, headers, *, again)` take
+`again` as a required `True` or `False` (anything else is `TypeError`). An iterable `content`
+is never sent twice whatever `again` says. `renewals` counts the sets given up.
+
+| Request | `again` | Why |
+|---|---|---|
+| `POST /slices` | `True` | A repeated submission is answered with the first attempt's slice job |
+| `GET /slices`, `GET /slices/<job>`, `GET /slices/<job>/events`, `GET /slices/<job>/summary`, `GET /slices/<job>/file` | `True` | The listing and asking about a slice job, which change nothing |
+| `GET /settings-table`, `GET /log?after=<n>` | `True` | The table and the gathering, which change nothing the next asking does not repeat |
+| `DELETE /slices/<job>/file` | `False` | Made again it would reach the new process, whose `slice.unknown_job` the following takes for a delete done while the old process still holds its copy; a failure is tried again as a step of storing, after a wait |
+| `POST /parts` | `False` | The upload is passed on as it comes and not kept; its failure is answered to the page, which uploads again by itself |
+
+A progress stream open on the old process ends when that process is killed; the page, asking
+about its slice job, is told the slice job is unknown and submits again.
+
 ### Tests
 
+- The retry on a new connection (`tests/test_slice_client.py`, on httpx's `MockTransport`): a
+  stopping answer and a failed connection are each tried once more on a new connection and
+  the old set closed; a second stopping answer is passed on; two failed connections are
+  `SliceUnreachable`; a request marked `again=False` is sent once and still renews the
+  connections; an upload passed on as it comes is never sent twice; a call without `again`, or
+  with one that is not a boolean, is refused; another refusal is not tried again; a stream
+  open on a set given up is not cut. Which caller marks which request:
+  `test_only_the_requests_safe_to_make_twice_are_tried_again_on_a_new_connection`
+  (`tests/test_slices.py`).
 - The stand-in for the slice service answers as [its contract](../contracts/slice-http-interface.md)
   says, its answers checked against the contract's examples, and lets a test put its events
   in an exact order; it records every request it receives (built:
@@ -1388,7 +1449,15 @@ as `follower`):
   reports it not yet final and it is not followed (a front server started since it was
   submitted), with its record's group or else the current group. So a page that comes back
   after a restart of the front server has its slice job stored, before item 17 collects
-  them all at start.
+  them all at start. The same holds at a deploy for a slice job submitted through the old
+  front server after the new one collected: the old one follows nothing new, the page's
+  progress stream there closes at once, and the page's next asking, which reaches the new
+  one, starts its following there.
+- **Only the newest front server starts a following.** `follow` reads the record of the
+  newest front server (`newest.may_work("following")`) before it starts a new one, outside
+  its lock, and starts none once this front server has stood down or been asked to stop
+  (`halt`); the followings in progress go on to their ends, since they feed the pages
+  still connected ([Two front servers at once](#two-front-servers-at-once)).
 - **Each following has a thread of its own, counted among the 100.** The follower tells
   `on_count` the number followed whenever it changes, and the running server then serves
   with that many fewer request threads, never fewer than one ([Threads](#threads)). So a
@@ -1408,7 +1477,17 @@ as `follower`):
   gone without being stored: deleted, gone from the slice service's disk, or a front server
   stopped between a delete and its record) writes the line `sliced_file_lost` and the
   record `lost`, then ends the following; a write of it that fails is tried again from the
-  start of storing. From then on every ask about the slice job answers it unknown (`404`
+  start of storing. **A `stored` or `failed` record is never replaced by `lost`**
+  (`_write_lost`): the record is read just before and `lost` written only if absent
+  (`if_absent`) or unchanged since that read (`if_marker`); a write refused because the
+  record changed is read again (`LOST_WRITE_TRIES`, 3, *proposed*, then the step waits and is
+  tried again). This is the race of two front servers at a deploy
+  ([Two front servers at once](#two-front-servers-at-once)): the other stored the file,
+  wrote its record and told the slice service, which then answers this one
+  `slice.file_gone`. Found `stored` or `failed`, the following writes
+  `sliced_file_already_stored` and gives the pages the record's final report. A record of a
+  format this front server cannot read is left as it is (`sliced_file_lost` with
+  `recorded` false). From then on every ask about the slice job answers it unknown (`404`
   `front.slice_unknown`) without asking the slice service, so the page slices again by
   itself within its two hours ([Asking](#asking-about-a-slice-job)), rather than being told
   "running" for as long as the slice service remembers the slice job. A delete answered
@@ -1486,6 +1565,11 @@ clock:
   and a page asking sees the slice job running.
 - A sliced file gone from the stand-in before it was stored writes the `lost` record before
   the pages' streams close, and a write of it that fails is tried again.
+- A `stored` record written by another front server, just after this following's check or
+  between its read for `lost` and the write, is never replaced by `lost`, and the pages get
+  the stored `done` report (`test_a_stored_record_is_never_replaced_by_lost`, spec review
+  M3); a `submitted` record is replaced; a record of a newer format is left; a record that
+  keeps changing, or cannot be read, is tried again after a wait.
 - An end time the collector gives a slice job already followed, before its record is
   written, is the one the record keeps.
 - A stand-in giving a sliced file of 50 MB and one byte (the test may lower the limit)
@@ -2134,8 +2218,10 @@ Every record the front server writes to the state bucket carries its format numb
 server reads every format up to its own and refuses one it does not know, saying so in the
 log. As built (`penguin_front.records`): `write_record(bucket, name, kind, record)` is the
 one way a record is written, and always writes the front server's format for its kind
-(`FORMATS`: `configuration` 1, `sliced_file` 1, `log_cursor` 1, the last being where the
-log's gathering of the slice service's lines stopped, [The log](#the-log)), whatever
+(`FORMATS`: `configuration` 1, `sliced_file` 1, `log_cursor` 1, where the log's gathering of
+the slice service's lines stopped, [The log](#the-log), and `newest_front_server` 1, the
+record of the newest front server,
+[Two front servers at once](#two-front-servers-at-once)), whatever
 `format` the record held;
 `read_record(bucket, name, kind, log)` gives the record and its marker when its `format` is a
 whole number from 1 to the front server's, and otherwise raises `UnreadableRecord` and writes
@@ -2256,8 +2342,13 @@ server; `gather_once()` for the tests):
   move the cursor past every line of the process still to come;
 - every gathered line's `component` is written as `slice`, whatever the line names, so that
   a line from the slice service never passes for another component's;
-- a `process` other than the last one's writes `slice_log_process_changed` (`previous`,
-  `process`, `after`) and asks again from `0`, unless it had asked from `0` already;
+- **one slice service process at a time**, known by the `process` mark its lines carry: a
+  `process` other than the last one's writes `slice_log_process_changed` (`previous`,
+  `process`, `after`, `goes_on_from`) and asks again from `0` for a process it has not met,
+  or from where its gathering stopped for one it has (at a deploy the old process can still
+  answer on a connection opened before the name moved: spec review S1d), unless it had asked
+  from there already. The processes met are remembered in memory, the most recent
+  `PROCESSES_KEPT` (8, *proposed*), each with its last line's number;
 - `dropped` not 0 writes `slice_log_lines_dropped` (`process`, `after`, `dropped`);
 - the group is the one the following notes beside the slice job while it is followed
   (`Follower.group_of`), or else the `group` of the slice job's record in the state bucket,
@@ -2271,9 +2362,20 @@ server; `gather_once()` for the tests):
   gathers no line twice; a cursor of another form, or of a format it does not read, is no
   cursor. A cursor that cannot be read writes `slice_log_cursor_unreadable` and that
   gathering takes nothing, so that lines are not gathered again; one that cannot be written writes
-  `slice_log_cursor_unwritten` and is kept in memory. The lines gathered reach the log
+  `slice_log_cursor_unwritten` and is kept in memory. **The cursor is written only if it
+  has not changed** since this front server read or wrote it (`if_marker`, or `if_absent`
+  when there was none; a cursor that could not be read is written over), and **a gathering's
+  lines reach the log only after their cursor is written**: they are kept aside while the
+  gathering asks, and when the write is refused because another front server moved the
+  cursor (two are alive at a deploy, [Two front servers at once](#two-front-servers-at-once))
+  they are thrown away, since that one has them, with `slice_log_cursor_moved` (`process`,
+  `after`, `lines_thrown_away`), and the cursor is read again at the next gathering. A
+  cursor that cannot be written keeps its lines. The lines gathered reach the log
   bucket within the minute, so a crash between the cursor and the file loses that minute's
   lines, which stay in the slice service's own output;
+- **only the newest front server gathers**: each gathering first reads the record of the
+  newest front server (`newest.may_work("gathering")`), and gathers nothing once this one has
+  stood down;
 - a slice service that does not answer, or answers with what is not the log (a slice service
   of a version without `GET /log` answers `404`), writes `slice_log_unavailable` (`why`,
   `after`) once, and again only after an answer that was the log; nothing is gathered
@@ -2419,6 +2521,11 @@ request is not designed.
   line naming another component, and a gathering broken off that still saves where it
   stopped; and in `tests/test_server.py`, the running server's gathered line in the log
   folder's file with its group, and its gathering ended by its stop).
+- One slice service process at a time: one met before is asked from its own last line, never
+  from `0` again, across old, new, old, new
+  (`test_a_process_met_before_goes_on_from_where_its_gathering_stopped`); the processes met
+  are bounded. A cursor that cannot be written keeps its lines; lines of a gathering whose
+  cursor is refused never reach the log (`tests/test_two_front_servers.py`).
 - Gathering every 5 seconds, and the receipt (built, item 19, on the fake clock, in
   `tests/test_gathering.py`): an answer saying `stopping` with lines is followed at once by
   the asking that is its receipt; one with no line is not; the stand-in drained between two
@@ -2600,9 +2707,18 @@ record), taking each one's group from its record and its `slice_ended_at` from t
 front server was down is stored a moment after it comes back. It answers requests meanwhile.
 A secret it needs and lacks stops the start ([Secrets and settings](#secrets-and-settings)).
 
+**The newest front server's record** (phase 3, built): before anything runs beside the web
+server, the running server writes the record `front-servers/newest.json`
+(`newest.Newest.claim`, line `front_server_newest`), so that a front server still alive from
+before stands down at its next round of background work
+([Two front servers at once](#two-front-servers-at-once)).
+
 **Collecting as built** (`penguin_front.collecting.Collector`, on a thread of its own, started
 by the running server after the `start` line; `collected` is set when it has ended):
 
+- each pass first reads the record of the newest front server
+  (`newest.may_work("collecting")`); one that finds a newer front server ends the
+  collection at once, `collected` unset: the newer one collects;
 - the waits are the following's (`FIRST_WAIT_S` 1 doubling to `LONGEST_WAIT_S` 30), each
   with a line `slices_list_retry` (`why`, `wait_s`); an answer other than `200` with a list
   of slice jobs, and a state bucket that does not answer while the records are read, are
@@ -2709,8 +2825,10 @@ uploads and downloads in progress finish, closes its progress streams and, from 
 answers its held syncs, so that pages and connectors reconnect to its replacement; and it
 writes the log lines it has gathered. It does not touch the slice container and ends no
 slice job; a slice job it was following is found again by its replacement at start. It has
-whatever time Railway allows a stopping container (*proposed*: its own bound on the stop, a
-setting, `PENGUIN_FRONT_STOP_S`, set below Railway's once Railway's is known). The bound is
+the time Railway allows a stopping container, the draining time, 45 s hosted
+(`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`), and its own bound on the stop, a setting,
+`PENGUIN_FRONT_STOP_S`, 30 s hosted: both are written in the hosting's settings file, not
+in the front server's defaults (unset, there is no bound of its own). The bound is
 one deadline counted from the stop's beginning and shared by every wait of the stop
 (`server.StopDeadline`): the wait for the connectors' answers gets `CONNECTOR_ANSWERS_S` or what
 is left, the wait for storings `FINISH_STORING_S` or what is left after that, and a wait
@@ -2726,6 +2844,15 @@ Tested in `tests/test_real_relay.py`
 
 - **No new connection** from the moment the stop begins: the listening socket alone is
   closed first in the stop (before the relay's stop), the connections already open stay.
+- **No new background work** from the same moment (`halt()` of the follower, the collector,
+  the gatherer and the sweep, each returning at once): no new following of a slice job, no
+  collecting, no gathering and no sweep starts; a run of one in progress finishes, and the
+  threads are waited for at the end of the stop as before. A new front server may already
+  hold the address and work on the same buckets (at Railway the old one is told to stop up to
+  three seconds after the new one serves and lives on for the draining time). Most often
+  this front server has stood down before then
+  ([Two front servers at once](#two-front-servers-at-once)); the halt covers a stop that
+  comes first.
 - **No new request on an open connection:** once stopping, a connection reads no request
   begun after the stop began (`_channel_refusing_large_bodies(..., stopping)`, whose
   `received` drops the bytes of one whose head had not begun to arrive); a request whose head
@@ -2746,16 +2873,21 @@ Tested in `tests/test_real_relay.py`
 - **The bound:** the waits of the stop are now the connectors' answers
   (`CONNECTOR_ANSWERS_S`, 5), the storings (`FINISH_STORING_S`, 10) and the requests in
   progress (`FINISH_REQUESTS_S`, 30), one after another under the one deadline; with the
-  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Set
-  `PENGUIN_FRONT_STOP_S` at least 15 s below Railway's draining time
+  relay's stop (up to 10) and the web server's own end (up to 5) outside it. Hosted,
+  `PENGUIN_FRONT_STOP_S` is 30 and Railway's draining time
   (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, 0 unless set, the
-  [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)); with
+  [Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md)) is 45: the
+  bound plus the 15 s those two may take (`deploy/settings.toml`); with
   Railway's at its default of 0 nothing of this stop runs, since the container is killed at
-  once. Setting both is the hosting's, not the front server's.
+  once. Both are in the hosting's settings file, not in the front server's defaults.
 
-**Open:** [what Railway does at a deploy](README.md#what-railway-does-at-a-deploy), tried
-first in phase 3. Build the stop for the worst case, a plain stop and then a start. The
-check after each deploy, which tells the owner when it fails, is in
+**What Railway does at a deploy** (seen in the phase 3 trials, the spec's
+[What a deploy does](../docs/specs/2026-12-05-phase-3-hosting-design.md#what-a-deploy-does)):
+the new container starts while the old one serves; when its health check answers, the name
+and the public traffic move to it; within three seconds the old one is told to stop and lives
+on until the draining time ends. So two front servers are alive at once, which
+[Two front servers at once](#two-front-servers-at-once) covers. The check after each deploy,
+which tells the owner when it fails, is in
 [A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down)
 (built: `make -C front test-hosted`, [Running hosted](#running-hosted)).
 
@@ -2775,6 +2907,74 @@ server's own five seconds made none so that what finishes was finished by the st
   one on a connection kept open, or sent behind a download, is not read or answered.
 - No request reaches the stand-in for the slice service's cancel during a stop with a slice
   job followed.
+- Once asked to stop, while a request in progress holds the stop, it starts no following, and
+  its gathering, collecting and sweep run no more however far the clock moves
+  (`test_once_asked_to_stop_it_starts_no_following_gathering_collecting_or_sweep`).
+
+## Two front servers at once
+
+Guide: [Restarts and deploys](README.md#restarts-and-deploys). Phase 3, built (the spec's
+[The front service](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-front-service)).
+
+At a deploy Railway starts the new front server while the old one serves, and tells the old
+one to stop only after the new one serves; the old one then lives on for the draining time.
+Both work on one set of buckets for up to about 48 seconds. What follows keeps that harmless.
+
+**Only the newest front server does background work** (`penguin_front.newest.Newest`, in the
+application's context as `newest`):
+
+- **The record.** `front-servers/newest.json` in the state bucket, kind
+  `newest_front_server` (`records.FORMATS`, format 1): `boot` (sixteen hexadecimal digits
+  made at random for the process), `started_at` (RFC 3339 in UTC, to the millisecond) and
+  `version`. The running server writes it at its start, before anything runs beside the web
+  server (`claim`, line `front_server_newest` with `boot` and `started_at`).
+- **Read before each round.** A new following of a slice job, each pass of collecting at
+  start, each gathering of the slice service's lines and each sweep first ask
+  `may_work(work)`, which reads the record. Its own `boot` there: work. Another's: it
+  **stands down** at once, for good: the line `front_server_stood_down` (`boot`,
+  `started_at`, `newer_boot`, `newer_started_at`, `work`), then every action given to
+  `on_stand_down`: the follower, the collector, the gatherer and the sweep halted (as at a
+  stop), and the relay told (`Relay.stand_down()`, whose rounds then write nothing,
+  [the relay and its caller](../contracts/relay-caller.md#threads)). It goes on answering
+  every request it receives. So the two overlap in background work for at most one round,
+  and the gathering's five seconds bound that round for the relay as well. The followings
+  in progress go on to their ends, since they feed pages still connected; what they write
+  is harmless twice (below).
+- **What a front server does with no answer.** An application built without a start (as in
+  most tests) reads nothing and always works. A record that could not be written at the
+  start (`newest_record_unwritten`) is written before the next round, only over no record or
+  over the record of a front server that started earlier (compared by `started_at`), on the
+  condition of what was read, so that a front server whose start write failed never takes
+  the place of one started after it. A state bucket that does not answer leaves the front
+  server working as it was, said once by `newest_record_unread` until it answers again. A
+  record removed by hand is written again. A record of a format this front server cannot
+  read is a newer front server's: it stands down.
+- **Pages on the front server stood down.** A submission or an asking there starts no
+  following: the page's progress stream closes at once (`following_ended`), and its next
+  asking, which reaches the newest front server, starts the following there
+  ([Following](#following-slice-jobs-and-storing-sliced-files), spec review S13).
+
+**What both may still write is harmless twice:** a sliced file stored twice is the same bytes
+under the same name; a `stored` or `failed` record is never replaced by `lost`
+([Following](#following-slice-jobs-and-storing-sliced-files)); the slice service's lines are
+written by whichever front server moves the log's cursor, which is written only if it has
+not changed, and the one refused throws its lines away ([The log](#the-log)); a delivery
+job's permission to start is given once, by the bucket's own check; and the relay reads the
+store before it answers that it does not know a delivery job, a connector or a pairing
+([printer delivery's details](../delivery/README-details.md#two-relays-at-once)).
+
+### Tests
+
+Built: `tests/test_newest.py` (the record's rules, on one folder for two front servers),
+`tests/test_two_front_servers.py` (two applications on one folder of the state bucket and
+one stand-in for the slice service: only the newest does background work and the old one,
+stood down, still answers; a slice job submitted through the old one after the new one
+collected is followed and stored by the new one when the page asks; a sliced file stored
+by both; the log's cursor never moved back, and lines gathered by the one refused not in the
+log; a cursor written by another front server read again; a delivery job's permission to
+start given once), `tests/test_stopping.py`
+(`test_the_start_writes_the_newest_record_before_any_background_work`) and
+`tests/test_previous_records.py` (the record as the previous release writes it).
 
 ## Threads
 
@@ -3370,8 +3570,10 @@ what they are built against.
 Guide: [Secrets](README.md#secrets).
 
 PenguinSlicer has six secrets. The front server holds four, as settings given to it through
-Railway (*proposed* names): the Onshape app's identifier and secret (`ONSHAPE_CLIENT_ID`,
-`ONSHAPE_CLIENT_SECRET`), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
+Railway (*proposed* names): the Onshape app's secret (`ONSHAPE_CLIENT_SECRET`, with its
+identifier `ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
+Sat 2026-12-05: it is in every signing-in user's address bar, is set from
+`deploy/settings.toml`, and a log line may show it), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
 phase 3 `PENGUIN_COOKIE_KEY_PREVIOUS`); from phase 5 the relay's secret key
 (`PENGUIN_RELAY_SECRET_KEY`, and during a replacement `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`,
 each 64 hexadecimal digits, fixed by [the relay and its caller](../contracts/relay-caller.md#making-the-relay));
@@ -3546,11 +3748,17 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
   not the connector's build time and would make a connector whose code did not change look
   new at every deploy. To record it, printer delivery's packing would take the commit's
   time from a build argument filled from a fetch of the history at build time: not built;
-- the version: `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
-  docs.railway.com/variables/reference, "Git variables"; build arguments must be declared,
-  docs.railway.com/builds/dockerfiles), written at build as `<build moment in UTC>-<its first
-  seven characters>` to `/app/release-version`, with `0000000` as the stated stand-in when the
-  build was given none or one not of hexadecimal digits;
+- the version: `ARG PENGUIN_RELEASE_COMMIT`, the full commit the deploy command sets as a
+  variable of the service at Railway (Railway passes a service variable to a build that
+  declares it as an argument: *believed*, docs.railway.com/builds/dockerfiles), read first;
+  then `ARG RAILWAY_GIT_COMMIT_SHA` (Railway's, for a deploy from GitHub,
+  docs.railway.com/variables/reference, "Git variables"); then `0000000`. The commit is
+  written at build as `<build moment in UTC>-<its first seven characters>` to
+  `/app/release-version`, with `0000000` as the stated stand-in when the build was given
+  none, or one shorter than seven characters or not of hexadecimal digits. Both arguments
+  are declared after every other step, so a new commit rebuilds only this one. Tested in
+  `tests/test_image.py`: the step itself, run by `sh` with the arguments as its
+  environment, for each order and each refused form;
 - it runs as the unprivileged user `penguin` (uid 10001); its `CMD`, in exec form, is
   `/bin/sh -c 'export PENGUIN_VERSION=...; exec python -m penguin_front serve --host ::
   --port "${PORT:-8600}"'`: the shell only reads `PORT` (8080 on Railway, seen) and the
@@ -3582,27 +3790,57 @@ health check asks it, the user it runs as, process 1, a stop by
 checkout's, for a machine where docker cannot run, and checks all but the user.
 
 **The check after each deploy** (`python -m penguin_front check-deploy`,
-`make -C front test-hosted URL= EXPECT= [SINCE=] [SLICE=1]`): its steps are those of
-[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down):
-`health` (`200` with the version expected, `--expect` a whole version or the commit its
-version ends with, and that version in the header), `page` (`GET /` `302` to `/signin`),
-`file` (`GET /assets/panel.js` `401` `front.not_signed_in`, and `GET /connector.py` `200`
-naming the address checked), `mark` (`POST /api/parts` without the mark, with another site's
-`Origin`, `403` `front.not_from_wizard`), `signed-out` (`GET /api/me` `401`
-`front.not_signed_in`) and `log` (since `--since`, fifteen minutes ago by default: the front
-server's `start` line of the version expected, its `slice_log_resumed` after it, and with
-`--slice` the slice service's `slice_service_started`, of the version expected when the line
-names one; read again every `--round-s` 10 s for at most `--wait-s` 150 s). It reads the log
-bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or `--folder`. One line a
-step, `ok` or `FAIL` with what was seen, then a sentence; status 0 healthy, 1 not, 2 an
-argument or setting refused. The `mark` step holds the defences against requests from other
+`make -C front test-hosted URL= EXPECT= EXPECT_SLICE= [SINCE=]`), the hosting design's
+"deploy check": its steps are those of
+[A deploy that fails](README.md#a-deploy-that-fails-and-learning-that-the-service-is-down).
+It is given both services' commits, `--expect` for the front service and `--expect-slice`
+for the slice service, each a commit (seven to forty hexadecimal digits) or a whole version,
+both required, since a release that changes one service leaves the other on the commit it
+ran. `health` (`200` with the version expected, and that version in the header), `page`
+(`GET /` `302` to `/signin`), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
+and `GET /connector.py` `200` naming the address checked), `mark` (`POST /api/parts`
+without the mark, with another site's `Origin`, `403` `front.not_from_wizard`),
+`signed-out` (`GET /api/me` `401` `front.not_signed_in`) and `log`, read again every
+`--round-s` 10 s for at most `--wait-s` 150 s until both of these hold:
+
+- **The front service.** Deployed just now, the front server's `start` line of the version
+  expected, its time since `--since` (fifteen minutes ago by default). Which case it is,
+  ruled (Sun 2026-12-06): the build moment of the version the health route answered, at or
+  after `--since`, is a front service deployed just now; one built before `--since` is a
+  front service the deploy did not touch, and its version on the health route, already
+  checked by `health`, is enough, said as such in the step's line. A health route that
+  failed gives no build moment, and the start line is then needed. The version's build
+  moment is the one record that needs no word from the deploy command about what it
+  deployed; the front server's `slice_log_resumed` is no longer asked, since the slice
+  service's line below shows the same joint.
+- **The slice service.** A line of `component` `slice` whose `version` is the one expected
+  (the slice service writes it on both lines; one machine's `null` never matches): its
+  `slice_service_started` with its time since `--since`, or its once-a-minute
+  `slice_service_load` in a log file the bucket stored within `SLICE_RECENT_S` (300 s) of
+  the check's clock, by the listing's time of the file (`Entry.stored_at`, R2's
+  `LastModified`: the bucket's own clock, never the line's own time). The log is read from
+  the earlier of `--since` and those five minutes (`log_reading.read_stored_lines`, which
+  gives each line with its file's entry). This one line shows three joints: the front
+  server writes to R2, reaches the slice service over the private network and gathers its
+  lines.
+
+It reads the log bucket with the log reader's settings (`PENGUIN_LOG_READER_*`) or
+`--folder`. One line a step, `ok` or `FAIL` with what was seen (the `log` step names each
+line it found, in Pacific time, or each line still missing), then a sentence; status 0
+healthy, 1 not, 2 an argument or setting refused. The `mark` step holds the defences against requests from other
 sites ([Requests from other sites](#requests-from-other-sites)), which are on only when the
 front server is hosted (`PENGUIN_BASE_URL` `https`), as it is wherever this check is run, and
 which come before the sign-in check, so an unsigned request without the mark is `403`.
 Tested in `tests/test_deploy_check.py`: whole, every step `ok`, against a local front server
 whose `PENGUIN_BASE_URL` is `https` (its defences on), on the folder
-form with the stand-in slice service and the stand-in relay, the log read on the front
-server's minute, and each failure against answers a test chooses.
+form with the stand-in slice service (its start line of a version of another commit) and the
+stand-in relay, the log read on the front server's minute; and each failure against answers
+and log files a test chooses: a start line of another version, of no version or under the
+other component; a slice line of another version, of none, of another event, a start before
+`--since`, a minute line stored more than five minutes ago; a slice service not deployed
+just now passing on its recent minute line; a front service built before `--since` passing
+on its health route alone, and needing its start line when built after or when its health
+route fails; each of the two commits refused when of the wrong form, and both required.
 
 **The measurements only the hosted service can make** (`scripts/measure_hosted.py`,
 `make -C front measure-hosted ARGS="..."`, run by hand against the hosted address with a
@@ -3662,7 +3900,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_ONSHAPE_RECORD` (phase 3) | unset; given by the calibration command | unset |
 | `PENGUIN_GROUPS_REREAD` | as [Groups](#groups-and-the-current-group) says | the same |
 | `PENGUIN_FRONT_THREADS` | 100 | 100 |
-| `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | below Railway's, once known |
+| `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | 30, with Railway's draining time 45 |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
 | `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
@@ -4438,17 +4676,30 @@ First, before anything else of this phase,
   exist; unproven against real Onshape);
 - the defences against requests from other sites: the wizard's mark, the origin check, and
   `frame-ancestors` naming Onshape (built);
+- the cookie's and the trip's cookie's names with the prefix `__Host-` when hosted (built,
+  [The cookie](#the-cookie));
 - the second cookie key (built), and the written procedure for replacing each secret (the
   cookie key's and the Onshape app's secret's built, under
   [Two cookie keys](#two-cookie-keys-and-replacing-one));
 - the test that a record written by the previous front server is read by the new one (the
   format number is written from phase 2; built as far as it can be before a second
   release, `tests/test_previous_records.py`);
-- finishing work in flight when asked to stop (built, [Stopping](#stopping));
+- finishing work in flight when asked to stop, with no new background work from the stop's
+  first moment (built, [Stopping](#stopping));
+- two front servers alive at once at a deploy (built,
+  [Two front servers at once](#two-front-servers-at-once)): only the newest does background
+  work, by its record in the state bucket; a `stored` record never replaced by `lost`; the
+  log's cursor written only if unchanged, with the lines of a refused gathering thrown away
+  and one slice service process followed at a time; a slice job submitted through the old
+  one followed by the new one when its page asks; the relay told to stand down and reading
+  the store for what it does not know (printer delivery's part);
+- a new connection to the slice service after a stopping answer or a failed connection, for
+  the requests each caller marks safe to make twice (built,
+  [The slice service's requests](#the-slice-services-requests));
 - the refusal to start with the development identity on Railway (built);
 - the command that reads the log bucket (built, [The log](#the-log)), and the check that runs
-  after each deploy (built, [Running hosted](#running-hosted)) and tells the owner when it
-  fails (how it tells the owner is the hosting's);
+  after each deploy, given both services' commits (built, [Running hosted](#running-hosted))
+  and tells the owner when it fails (how it tells the owner is the hosting's);
 - the measurements only the hosted service can make, as commands (built, not run,
   [Running hosted](#running-hosted)).
 

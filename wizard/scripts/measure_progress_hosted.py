@@ -16,7 +16,7 @@ submission, on this machine's own steady clock, so no two clocks are compared), 
 and exits 0 for unheld, 1 for held, 2 when the run could not be made. A slice of one small part is
 quick: if the slice service reports few stages, run it again with `--part` naming a larger part.
 
-The cookie is the value of the browser's `penguinslicer` cookie after signing in at the hosted
+The cookie is the value of the browser's `__Host-penguinslicer` cookie after signing in at the hosted
 address (Chrome: the developer tools' Application tab, Cookies). It is a secret: it is read from the
 environment variable PENGUINSLICER_COOKIE and never printed or written anywhere.
 
@@ -51,6 +51,9 @@ class Front:
         self.https = parts.scheme == "https"
         self.host = parts.netloc
         self.cookie = cookie
+        # The front server names its cookie `__Host-penguinslicer` when hosted (https), and
+        # `penguinslicer` on one machine (contracts/wizard-front-server.md, "Signed in").
+        self.cookie_name = "__Host-penguinslicer" if self.https else "penguinslicer"
         self.timeout_s = timeout_s
         self.group = None
 
@@ -59,7 +62,8 @@ class Front:
         return kind(self.host, timeout=timeout_s or self.timeout_s)
 
     def headers(self, method, extra=None):
-        headers = {"Cookie": f"penguinslicer={self.cookie}", "X-PenguinSlicer-Page": PAGE_VERSION}
+        headers = {"Cookie": f"{self.cookie_name}={self.cookie}",
+                   "X-PenguinSlicer-Page": PAGE_VERSION}
         if self.group:
             headers["X-PenguinSlicer-Group"] = self.group
         if method != "GET":

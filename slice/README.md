@@ -1090,7 +1090,8 @@ under 1.8 seconds and 160 MB, where before that figure was counted 40 took 30 se
 | A slice job remembered | Two hours after it ends; its sliced file only until the front server has stored it | Memory of the slice service process | Tests that move a clock |
 | A quiet progress stream | An empty comment line every 15 seconds | Railway's 5 minutes and Cloudflare's 125 seconds without data, both theirs | A test |
 | Grace when stopping Orca | 5 seconds, then killed | How long a stop can take to be reported | Tests with a stand-in Orca that ignores the request |
-| Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | At a deploy the slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it | Phase 3's trial of a deploy during a slice |
+| Retrying a submission while the slice service stops | 300 seconds; the wizard's figure | On one machine a stopping slice service finishes its running slice and turns new submissions away meanwhile ([What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)). The page goes on submitting by itself for this long before it says the server could not be reached, so the time limit and the time a new slice service takes to start must together stay under it. At Railway the new slice service is already running when the old one stops | Phase 3's trial of a deploy during a slice |
+| A stop at Railway | 20 seconds, a setting of the slice service, set only at Railway; Railway's draining time for the slice service is 30 seconds | The stop ends by itself, ending the running slice and saying what it lost, before Railway kills the container. On one machine there is no such bound | Tests of the bound reached and of a drain before it, with a clock the test moves |
 | Near-miss warning in the log (for a slice that came close to a limit without reaching it) | 80 percent of the memory ceiling or of the time limit, chosen without a measurement | At 6,000 MB and 240 s: a peak over 4,800 MB, or Orca running over 192 s | Tests |
 
 ### What the slice service itself costs
@@ -1326,7 +1327,17 @@ one loss is time: a slice that was cut off runs again from its start.
 
 ### What a user sees while the slice service stops
 
-*Built in phase 2, except what Railway itself does, which phase 3 measures.*
+*Built in phase 2; the stop at Railway, with its own time bound, built in phase 3.*
+
+**What Railway does at a deploy.** Railway starts the new slice container while the old one
+still runs. When the new one answers Railway's health check, a request the slice service
+answers at once with its version and nothing else, Railway moves the slice service's name to
+it, and within three seconds tells the old one to stop. A new container that cannot start
+never answers its health check and never takes over. So by the time the old slice service
+is asked to stop, every new request of the front server already reaches the new one. Railway
+gives the old container 30 seconds, its draining time, before it kills it; the time was
+chosen short because nothing can count on reaching the old process once the name has moved,
+and a short time frees its memory sooner (Railway took about 45 seconds in practice).
 
 **When asked to stop.** A deploy asks the slice service to stop, and the project is
 deployed continuously, so this happens while people are slicing. It does four things:
@@ -1335,10 +1346,14 @@ deployed continuously, so this happens while people are slicing. It does four th
    answering until the front server has fetched and stored that sliced file. Then it
    finishes writing the answers it is in the middle of, above all the one that tells the
    front server its copy is deleted, waiting at most ten seconds for them, so that the
-   front server is never left asking again for an answer that was cut off. Then it goes on
-   answering until the front server has fetched every line of its log, for at most ten
-   seconds more ([no line is lost at a deploy](#the-log)), finishes writing the answer
-   that told it so, and exits.
+   front server is never left asking again for an answer that was cut off. On one machine it
+   then goes on answering until the front server has fetched every line of its log, for at
+   most ten seconds more ([the log](#the-log)), finishes writing the answer that told it so,
+   and exits. At Railway the stop has a time bound of its own, 20 seconds, under the
+   draining time: a slice not finished and collected by then is stopped as at a second
+   request to stop (below), and the slice service does not wait for its log to be fetched,
+   since the front server's fetches already reach the new one. So the old slice service
+   always ends by itself, saying what it lost, before Railway would kill it.
 2. **It ends the slice jobs still waiting,** each ended early with the reason that the
    slice service was asked to stop, so that its page submits the plate again by itself.
 3. **It answers each new submission with an answer of its own,** different from "busy",
@@ -1356,25 +1371,32 @@ sliced anything waits for the second request to stop.
 Nothing else holds a submission meanwhile. The front server keeps nothing back for
 later: it passes the slice service's answer to the page
 ([the front server's guide](../front/README.md#a-plate-configuration-submitted-while-the-slice-service-stops)).
-The wizard shows the slice as waiting, says that the slicer is restarting, and submits
-again by itself until the new slice service accepts, for up to 300 seconds. The new slice
-service starts with an empty part store, so the page uploads the plate's parts again
-when it is told they are missing.
+At Railway it first makes the request once more on a new connection, which reaches the new
+slice service; only a second "stopping" reaches the page. The wizard shows the slice as
+waiting, says that the slicer is restarting, and submits again by itself until the new
+slice service accepts, for up to 300 seconds. The new slice service starts with an empty
+part store, so the page uploads the plate's parts again when it is told they are missing.
 
-What each user sees, with the time limit of 240 seconds:
+What each user sees at a deploy at Railway, with the time limit of 240 seconds:
 
 | The user | What they see |
 |---|---|
-| Their slice was running | Nothing unusual. The slice goes on to its end and the sliced file arrives as always |
-| Their slice was waiting | Their slice job is ended early and the page submits the plate again, which puts them in the next case |
-| They submit while the slice service is stopping | A slice that is waiting, with words saying the slicer is restarting, and then its ordinary progress once the new slice service has accepted it. The wait is at most the time limit of 240 seconds, the moment the front server takes to store the sliced file, and the time the new slice service takes to start, which was never measured. If it passes 300 seconds, the wizard treats the server as one that cannot be reached: the user is told so and must press to try again. Their plate is kept either way |
-| The running slice outlasts the time Railway allows a stopping container | Railway kills the slice service process and Orca dies with it. The user whose slice was running sees its progress start again from nothing, as after any restart. The users whose pages were submitting again get through as soon as the new slice service has started |
+| Their slice was running | If it ends within the 20 seconds and its sliced file is collected, nothing unusual. Otherwise it is stopped there, and the page, finding the slice gone, submits it to the new slice service by itself: its progress starts again from nothing, as after any restart |
+| Their slice was waiting | Their slice job is ended early and the page submits the plate again; the new slice service, already running, accepts it |
+| They submit while the old slice service is stopping | Their submission reaches the new slice service, which accepts it as usual |
 
-A user is thus shown what is true, a slice that is waiting, and never an error for a
-deploy that goes as designed. The design rests on two things that only the host can
-show: how long Railway allows a stopping container, and how long a new slice service
-takes to start, which with the time limit must stay under the 300 seconds. Both are
-under [Unmeasured](#unmeasured).
+On one machine, where nothing starts a new slice service first and the stop has no bound
+of its own, the running slice goes on to its end and its sliced file arrives as always; a
+user who submits meanwhile sees a slice that is waiting, with words saying the slicer is
+restarting, until the new slice service has started and accepted it. That wait is the rest
+of the running slice (at most the time limit of 240 seconds), the moment the front server
+takes to store its sliced file, and the time the new slice service takes to start. If it
+passes 300 seconds, the wizard treats the server as one that cannot be reached: the user is
+told so and must press to try again. Their plate is kept either way.
+
+A user is thus shown what is true, a slice that is waiting or starting again, and never an
+error for a deploy that goes as designed. At Railway the cost of a deploy is at most one
+running slice done over again.
 
 **Old and new versions together.** A deploy replaces one container and not the other, so
 a new front server meets the previous slice service and the reverse. Each container's
@@ -1420,8 +1442,9 @@ the one machine, and from phase 3 into the log bucket. Where the log goes and ho
 read is in [the architecture](../docs/architecture.md#reading-what-happened) and
 [the front server's guide](../front/README.md#the-log).
 
-**No line is lost at a deploy.** *Built.* A slice service asked to stop, once its
-sliced files are collected and its last line written, goes on answering until the front
+**Lines at a stop.** *Built.* On one machine no line is lost at a stop. A slice service
+asked to stop, once its sliced files are collected and its last line written, goes on
+answering until the front
 server has fetched every line it wrote, and only then exits; a line written while it waits
 (a refused plate, for one) must be fetched too. Only lines the slice service has actually
 sent count as fetched: a front server that still holds its place in the previous slice
@@ -1431,14 +1454,26 @@ with every answer about its lines, and the front server then asks again at once,
 wait is normally a fraction of a second and at most about 5 seconds. The wait is bounded
 at 10 seconds, the front server's 5 seconds between fetches and 5 more for one late or
 failed fetch; past it the slice service writes a line saying how far the front server got
-and exits, and its last lines stay only in the host's own log view, for seven days. A
-front server that is itself restarting at that moment, or one of the previous version
-that fetches once a minute, meets that bound. A second request to stop ends the wait at
-once. So a deploy of the slice container loses no line from the log, and a crash of it
-loses at most the last 5 seconds' lines. The owner chose this on Wed 2026-12-02, together
-with the fetch every 5 seconds; whether a deploy on Railway loses no line in practice is
-tested in phase 3, where the time Railway allows a stopping container is measured
+and exits, and its last lines stay only in its own output. A front server that is itself
+restarting at that moment, or one of the previous version that fetches once a minute,
+meets that bound. A second request to stop ends the wait at once. The owner chose this on
+Wed 2026-12-02, together with the fetch every 5 seconds.
+
+At Railway the slice service does not wait for its lines to be fetched. By the time it is
+asked to stop, Railway has moved its name to the new slice container, so the front server's
+fetches reach the new one and nothing can count on reaching the old. Its lines up to the
+last fetch, at most 5 seconds before the stop, are in the log bucket; its last lines (that it
+is stopping, what it ended, that it stopped) stay in Railway's own log view, which keeps
+seven days, and are not in the log bucket. Every line the new slice service writes reaches
+the log bucket. A crash, here as on one machine, loses at most the last 5 seconds' lines
+from the log bucket, and those too are in the host's log view
 ([the architecture](../docs/architecture.md#the-slice-services-lines-at-a-deploy)).
+
+**Its version on its lines.** The slice service's version, the moment its image was built
+and the commit it was built from, is on its line at start and on its line once a minute,
+as it is on its answer to Railway's health check. The check after each deploy finds the
+slice service's release by it in the log bucket, whether or not the slice service was
+deployed just then. On one machine it has no version.
 
 ## Taking a new Orca version
 
@@ -1667,7 +1702,13 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 - a new Orca version as a new image;
 - the previous release's requests and answers kept, so either container can be deployed
   first;
-- the log's figures for sizing and its three new kinds of line.
+- the log's figures for sizing and its three new kinds of line;
+- of the hosting design, built in the fast suite, its container's part not yet run on
+  Railway: the answer to Railway's health check, at once and with nothing else done; the
+  slice service's version, written when its image is built, on that answer and on its lines
+  at start and once a minute; and the stop's own time bound of 20 seconds, under Railway's
+  draining time of 30, at which a stop at a deploy ends the running slice and with which it
+  does not wait for its log to be fetched.
 
 **Phase 3 still needs:** the ceiling, the time limit and the estimates set from the
 measurements made on the slice container, and a plate heavier than any measured so far
@@ -1725,30 +1766,25 @@ limit. On one machine in phase 2 the starting figure is 1,024 MB, about five ful
 of the largest parts; the figure for the slice container is set from this measurement
 before phase 3.
 
-**How long Railway allows a stopping container, and whether it starts the new one
-first.** *To be learned:* both. *Why it matters:* finishing the running slice at a deploy
-only helps if Railway allows the time; if it allows less than a slice needs, a deploy
-during a slice costs that user the slice's time over again, as a crash does. And if
-Railway starts the new container before the old one has stopped, two slice service
-processes share one address for a time, which this design does not allow for. *What
-depends on it:* whether the stop described under
+**A stop at Railway during a slice.** *To be learned:* that a deploy during a slice goes as
 [What a user sees while the slice service stops](#what-a-user-sees-while-the-slice-service-stops)
-stands as designed. The item covers both containers and is the front server's
-([What Railway does at a deploy](../front/README.md#what-railway-does-at-a-deploy)). *What
-is known:* at one deploy of the idle slice container on Sat 2026-12-05, with a draining
-time of 300 seconds set, the new slice service was answering two seconds before the old one
-was asked to stop; the old one then stopped at once, having nothing to finish. So Railway
-does start the new one first, and the two overlap for at least those seconds.
+says: the old slice service ends the running slice at its 20-second bound, says so in
+Railway's log view and exits before the draining time of 30 seconds, and the page's slice
+runs again in the new one. *What is known:* Railway's order at a deploy was seen in ten
+deploys (the new container first, the name moved when it answers its health check, the old
+one told to stop within three seconds after); at one deploy of the idle slice container on
+Sat 2026-12-05 the old one stopped at once, having nothing to finish. A stop during a slice
+has not been seen on Railway, and the stop's bound is built and tested on one machine only.
+*Why it matters:* a stop that outlasts the draining time is killed by Railway without
+saying what it lost.
 
-**How long a new slice service takes to start.** *To be learned:* the time from the old
-slice service's exit to the new one accepting a plate. *Why it matters:* a user who
-submits during a stop waits for the running slice to end and then for this, and the page
-submits again by itself for 300 seconds only. *What depends on it:* how high the time
-limit may be set after phase 3's measurements. If the time limit and the start together
-pass 300 seconds, either the time limit stays lower or the wizard's 300 seconds rises.
-*What is known:* on Railway a deployed slice container answered about six seconds after its
-image was ready, and at a deploy the new one was answering before the old one stopped
-(the item above); a stop during a slice has not been seen.
+**How long a new slice service takes to start.** *To be learned:* the time from a deploy's
+start to the new slice service accepting a plate. *Why it matters:* on one machine a user
+who submits during a stop waits for the running slice to end and then for this, and the
+page submits again by itself for 300 seconds only. At Railway the new one starts before the
+old one stops, so a deploy makes no user wait for it; a restart after a crash does. *What
+depends on it:* how high the time limit may be set on one machine. *What is known:* on
+Railway a deployed slice container answered about six seconds after its image was ready.
 
 **Railway's limit on the body of a request.** *To be learned:* whether a part of 7.5 MB
 passes it. *What depends on it:* the limit on one part. The item is the front server's,

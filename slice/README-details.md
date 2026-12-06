@@ -71,8 +71,9 @@ pinned Orca unless supports and a raft are on, and the slice service says so
 **The owner's feedback on the phase 2 review** (built Wed 2026-12-02): four slice jobs
 waiting behind the running one (item 18, see
 [The places](#a-plates-slice-jobs-repeats-replacement-and-the-places)); a stop that goes on
-answering until the front server has gathered every log line, at most 10 s (item 19, see
-[Asked to stop](#asked-to-stop), step 5); a part of at most 7,864,320 bytes and 157,284
+answering until the front server has gathered every log line, at most 10 s, which since
+phase 3 holds on one machine only (item 19, see [Asked to stop](#asked-to-stop), steps 5
+and 6); a part of at most 7,864,320 bytes and 157,284
 triangles, and every size a user reads in megabytes of 1,048,576 bytes (item 20, see
 [Plate limits](#plate-limits)); the error reports' messages and remedies as the error
 report's contract gives them, the inside detail in the log line only (item 21, see
@@ -97,6 +98,14 @@ slice container's image, its start command, listening on Railway's private netwo
 both IPv4 and IPv6, and a new Orca version as a new image
 ([The slice container](#the-slice-container)); and the previous release's examples kept
 in the fast suite ([Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)).
+Of the hosting design ([the phase 3 hosting spec](../docs/specs/2026-12-05-phase-3-hosting-design.md),
+built Sun 2026-12-06 in the fast suite; the image's part is checked in the running slice
+container): the health route `GET /health` for Railway's health check
+([The HTTP interface](#the-http-interface)), the slice service's version on its health
+route and its start and load lines, written by the image's build from the commit the deploy
+command gives it ([The slice container](#the-slice-container)), and the stop's own bound,
+under which a stop at a deploy ends before Railway's draining time and does not wait for its
+lines to be gathered ([Asked to stop](#asked-to-stop), step 6, and [Settings](#settings)).
 One series of measurements was made on the slice container on Railway; the figures it
 sets are not yet set ([To be built](#phase-3-hosted-on-railway)).
 
@@ -242,8 +251,9 @@ These are decided and explained elsewhere; the slice service is built to fit the
 - **What every component logs.** Every error a user is shown, with its code, the user key
   and the job; every exception with its stack trace; every refusal; and once a minute a
   line with the memory held and the slices running and waiting. The front server fetches
-  the slice service's lines every 5 seconds, and a stopping slice service waits for them
-  to be fetched before it exits (at most 10 s), and writes them, with every other component's, into one file
+  the slice service's lines every 5 seconds (on one machine a stopping slice service waits
+  for them to be fetched before it exits, at most 10 s; hosted it does not, and its last
+  lines stay in Railway's own log view), and writes them, with every other component's, into one file
   each minute, adding the group; every line carries the component that wrote it. See
   [the architecture, Reading what happened](../docs/architecture.md#reading-what-happened)
   and [the front server's guide](../front/README.md#the-log). [D182, D183, D184, D191, D196]
@@ -325,7 +335,8 @@ instances the plate slices.
 
 `serve` writes one JSON log line per slice job transition, and one for each of its own
 (`slice_service_started` with the host, the port it listens on, which with `--port 0` the
-system chooses, and its process id; `slice_service_stopping`; `slice_service_stopped`), on
+system chooses, its process id and its `version`, `PENGUIN_VERSION` or `null`;
+`slice_service_stopping`; `slice_service_stopped`), on
 stderr, and no access line once it listens: werkzeug's access line for each request is
 dropped, since every refusal writes a line of its own (an answer of 400 or more that wrote
 none, such as a path not offered or a slice job that does not exist, gets
@@ -338,7 +349,8 @@ gathers it too (`__main__._ToTheLog`; tests: `tests/test_serve_stop.py`
 `TestTheWebServersOwnMessages`). The two lines it writes when it refuses to start, below,
 are plain text, before any JSON line. Ctrl-C and SIGTERM (what a container host sends) ask it to stop, as
 [Asked to stop](#asked-to-stop) says: the first lets the running slice job finish and waits
-for its sliced file to be collected, the second ends it too. By hand, with no front server
+for its sliced file to be collected (no longer than the stop's own bound, when that is set),
+the second ends it too. By hand, with no front server
 to collect a sliced file, a slice service that has sliced anything waits for the second
 Ctrl-C. A setting it refuses (see Settings) stops it before it listens, with a message
 naming the setting and exit status 2; an address it cannot listen on (one already taken),
@@ -407,10 +419,10 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    `tests/test_serve_stop.py`, the answer that drains it (with the bound set far beyond
    the test's backstop, so a wait that only the bound ends fails, and no
    `slice_service_answers_cut` line) and the answer cut at the bound.
-5. **Gathered before it exits** (built Wed 2026-12-02, the owner's feedback on the phase 2
-   review, item 19;
-   [the contract](../contracts/slice-http-interface.md#gathered-before-it-exits)). After a
-   drained stop, `serve` goes on answering every request as while stopping until the front
+5. **Gathered before it exits, on one machine** (built Wed 2026-12-02, the owner's feedback
+   on the phase 2 review, item 19;
+   [the contract](../contracts/slice-http-interface.md#gathered-before-it-exits)). With no
+   stop's own bound set (step 6), after a drained stop, `serve` goes on answering every request as while stopping until the front
    server has received every line it wrote (`__main__.wait_until_gathered`): the receipt is a
    `GET /log` whose `after` reaches the last line and is no greater than a line this process
    has handed out (`LogBuffer.gathered`), and a line written
@@ -441,15 +453,46 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    whose wait only its bound ends, fails). The other tests
    of `serve` either gather the way the front server does (`gather`) or meet a bound that has
    passed at once (`helpers.PassedBoundTimer`).
+6. **The stop's own bound, and a stop at a deploy** (built Sun 2026-12-06, phase 3;
+   [the hosting spec, "The slice service at Railway"](../docs/specs/2026-12-05-phase-3-hosting-design.md#the-slice-service-at-railway)).
+   `PENGUIN_SLICE_STOP_S` ([Settings](#settings); `limits.stop_bound_s`), unset on one
+   machine, is set at Railway to 20 s, under the slice service's draining time of 30 s
+   (Railway's `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, the time it gives a container between
+   telling it to stop and killing it; both figures are in the deploy command's settings file,
+   not in code). Set, it does two things. A first stop that is not drained by the bound stops
+   there as at a second stop (`run_until_stopped(..., stop_bound_s=...)`, its timer
+   `__main__.TIMER`): the line `slice_service_stopping` with `stop` `"bound"` and `bound_s`,
+   the running slice job ended early with `cancel_reason` `shutdown` once Orca is gone, and
+   `slice_service_stopped` with `how` `stop_bound` and `files_lost`; a drain before the bound
+   cancels it. And a drained stop does not wait for its lines to be gathered (step 5): it
+   writes `slice_service_stopped`, waits for the answers being written (step 4) and exits.
+   The reason is Railway's order at a deploy: the new slice container starts, answers its
+   health check (`GET /health`), takes the slice service's name, and only then is the old one
+   told to stop, so nothing can count on reaching the old process, and the front server's
+   next request goes to the new one. The running slice at a deploy is therefore ended at the
+   bound and runs again in the new container when its page submits it again (the
+   architecture's row "A slice was waiting or running"); the old process's last lines (that it
+   is stopping, that it stopped, and any the front server had not gathered) stay in its
+   standard error, which Railway keeps in its own log view for seven days, and are not in
+   the log bucket. Seen on Railway, Sat 2026-12-05: the replaced deployment logged
+   `slice_service_stopping` and `slice_service_stopped` two seconds after the new one started
+   ([The slice container](#the-slice-container)). Tests: `tests/test_cli.py`
+   `TestRunUntilStopped` `test_the_stops_own_bound_stops_as_a_second_stop_does` and
+   `test_a_drain_before_the_bound_cancels_it`,
+   `test_with_the_stops_own_bound_it_exits_without_waiting_for_its_lines_to_be_gathered` (the
+   real `serve`, a drained stop: no gathering's line, no timer made) and
+   `test_serve_refuses_a_bad_place_or_time_limit_at_start` (0 and a word refused at start).
 
 The log lines: `slice_service_stopping` with `stop` 1, the ids of the waiting slice jobs it
 ended (`waiting_ended`) and whether the pool was drained at once; `slice_service_stopping`
-with `stop` 2 at a second stop; `slice_service_stopped` with `how` (`drained` or
-`second_stop`) and `files_lost`, the last line but those of step 5; `slice_service_answers_cut`
-when answers are cut; and `slice_service_lines_not_gathered` at the bound of step 5. Past the time Railway gives a stopping container, Railway
-kills the process and Orca dies with it (`PR_SET_PDEATHSIG`). Open: how long Railway gives a
-stopping container, whether it starts the new one first, and how long a new slice service
-takes to start ([Unmeasured](README.md#unmeasured)). Tests: `tests/test_jobs.py`
+with `stop` 2 at a second stop, or `stop` `"bound"` with `bound_s` at the stop's own bound;
+`slice_service_stopped` with `how` (`drained`, `second_stop` or `stop_bound`) and
+`files_lost`, the last line but those of step 5; `slice_service_answers_cut` when answers are
+cut; and `slice_service_lines_not_gathered` at the bound of step 5. Past the draining time
+Railway kills the process and Orca dies with it (`PR_SET_PDEATHSIG`); with the stop's own
+bound under the draining time, a stop ends by itself first, saying what it lost. How long a
+new slice service takes to start at Railway is not measured beyond the one deploy above
+([Unmeasured](README.md#unmeasured)). Tests: `tests/test_jobs.py`
 `TestAskedToStop` (the pool, with a worker the test releases), `tests/test_web.py`
 `TestWhileStopping` (the HTTP interface), `tests/test_cli.py` `TestRunUntilStopped` (the
 order of the stops and the drain, with a fake pool) and `tests/test_serve_stop.py`, which runs
@@ -504,7 +547,10 @@ user key missing and the stopping answer), and `tests/test_previous_release.py` 
 requests to the new slice service and checks that every answer has every field of the
 previous one, each of the same kind (an added field is new and optional for the previous
 front server), and that the progress stream holds nothing the previous front server's
-reader does not take. The copy is made from `contracts/examples/` by `make previous-release`;
+reader does not take. The copy is made from `contracts/examples/` by `make previous-release`,
+which names the files it copies: the requests and answers the front server makes and reads,
+and not `health.json`, since the health route's only caller is Railway's health check, which
+reads only the status (and the previous release, of phase 2, has no health route);
 a change to the HTTP interface leaves it as it is, so the test holds the new code to what the
 deployed front server expects, and the change after it, once it is deployed, copies them
 again. The copy made Sat 2026-12-05 is of the examples on `main` at the end of phase 2's
@@ -528,8 +574,19 @@ printer work (`cf0afac`), before phase 3 changed the progress stream's quiet lin
 | `DELETE /slices/<job>/file` | The front server has stored the sliced file: `{"job", "file": "deleted"}`, the slice service's copy deleted at once and the record kept until it expires (see "Remembered for two hours" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
 | `GET /settings-table` | The table of settings whole, `gzip`-encoded when the request accepts it; the user key is not looked at (see [The table of settings](#the-table-of-settings)) |
 | `GET /log?after=<n>` | `{process, lines, dropped, more}`, the log lines after the line numbered `n`; the user key is not looked at (see "The log the front server collects" under [Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)) |
+| `GET /health` | Phase 3: `{"version": ...}` at once, the slice service's version (`limits.release_version`, `PENGUIN_VERSION`) or `null`, for Railway's health check; the user key is not looked at (below) |
 
-**The user key.** Every one of these requests but `GET /slices`, `GET /settings-table` and `GET /log` carries the user key in the header
+**The health route** (built Sun 2026-12-06, phase 3;
+[the contract](../contracts/slice-http-interface.md#get-health)). Railway asks it of a new
+slice container before it moves the slice service's name there, so a release that cannot
+start never takes over. Its body is made once, by `create_app`, from the version read at
+start; the route (`web.create_app`'s `healthy`) reads nothing else, takes no lock (neither
+the pool's nor the log buffer's) and writes no line, not even `slice_http_refused`, since it
+answers 200. Tests: `tests/test_web.py` `TestHealth` (the contract's example with the
+version set; `null` unset and empty; an answer while the pool and the log buffer are locked
+and the slice service stops, with no line; another method refused `405`).
+
+**The user key.** Every one of these requests but `GET /slices`, `GET /settings-table`, `GET /log` and `GET /health` carries the user key in the header
 `X-Penguin-User-Key` (`web.USER_KEY_HEADER`). One without it, or with an empty one, is
 refused with `slice.no_user_key` (HTTP 400; [the contract's example](../contracts/examples/slice-http/no-user-key.json)),
 whose detail names the method, the path and whether the header was missing or empty. The
@@ -807,12 +864,16 @@ Underneath, the interface calls `service.slice_plate_configuration`, and that ca
 | `PENGUIN_SLICE_MAX_RUNNING` | 1 | How many Orcas run at once (`limits.max_running`, `limits.DEFAULT_MAX_RUNNING`): 1 to 16. Never more than fit in the slice container's memory with each at the memory ceiling ([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait)); the slice service does not check that rule. Refused at start like the time limit. |
 | `PENGUIN_SLICE_MAX_WAITING` | 4 | How many slice jobs may wait behind them (`limits.max_waiting`, `limits.DEFAULT_MAX_WAITING`): 0 to 100. Refused at start like the time limit. |
 | `PENGUIN_SLICE_ORCA_USER` | (unset) | The Unix user Orca runs as (`slicer.orca_user`; see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). Unset or empty: Orca runs as the slice service's own user, as on one machine. Refused at start, naming it, for a user the machine does not know, the slice service's own user, a user whose group the slice service is not a member of, or when the slice service lacks `CAP_SETUID`, `CAP_SETGID` or `CAP_KILL` (`slicer.check_orca_user`). |
+| `PENGUIN_SLICE_STOP_S` | (unset) | The stop's own bound, in seconds (`limits.stop_bound_s`; see [Asked to stop](#asked-to-stop), step 6). Unset or empty: no bound, as on one machine, where a stop waits for the running slice and its collection as long as they take, and then for its lines to be gathered. Set: a first stop not drained by then stops as at a second stop, and a stop does not wait for its lines to be gathered. A whole number from 1 to 86,400 in the digits `0` to `9`; anything else is refused at start, naming it. At Railway, 20 (the deploy command's settings file), under the slice service's draining time of 30 s. |
+| `PENGUIN_VERSION` | (unset) | The slice service's version (`limits.release_version`), `<build moment in UTC, YYYYMMDDTHHMMSSZ>-<first 7 characters of the commit>`, given by `GET /health` and on the lines `slice_service_started` and `slice_service_load`. Unset or empty: `null`, as on one machine. Never refused. The slice container's start command sets it from the version file its build wrote, unless it is already set ([The slice container](#the-slice-container)). |
 | `PENGUIN_SLICE_ORCA` | `slice/tools/orca/orca-slicer` | The Orca wrapper the service runs. |
 | `PENGUIN_SLICE_ORCA_DEST`, `PENGUIN_SLICE_ORCA_CACHE` | | For `scripts/install-orca.sh` only (see below). |
 
 The slice container sets `PENGUIN_SLICE_MAX_PEAK_MB` to 6,000, `PENGUIN_SLICE_ORCA_USER` to
-`orca` and `PENGUIN_SLICE_ORCA` to its Orca (`slice/Dockerfile`), and leaves the others at
-their defaults: 240 s, one running and four waiting, 1,024 MB of parts. The 6,000 MB is the
+`orca` and `PENGUIN_SLICE_ORCA` to its Orca (`slice/Dockerfile`), its start command sets
+`PENGUIN_VERSION`, and the slice service at Railway is given `PENGUIN_SLICE_STOP_S` 20 as a
+variable of the service, from the deploy command's settings file; the others stay at their
+defaults: 240 s, one running and four waiting, 1,024 MB of parts. The 6,000 MB is the
 figure to start from on the hosted service, chosen without a measurement there and the
 owner's to change; the default in the code stays 2,000 MB, for one machine. The slice
 container's own memory limit is set in Railway, above the ceiling plus what the slice
@@ -874,8 +935,27 @@ through that init: the replaced deployment logged `slice_service_stopping` and
 are what starting Orca as another user and stopping it need; `CAP_SETUID` lets the slice
 service become any user, so it guards against a flaw that writes where it should not, not
 against code run inside the slice service (see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)).
-A SIGTERM at a deploy then does what [Asked to stop](#asked-to-stop) says, and Railway's
-draining time, set in Railway, bounds it.
+A SIGTERM at a deploy then does what [Asked to stop](#asked-to-stop) says, bounded by the
+stop's own bound (`PENGUIN_SLICE_STOP_S`, 20 s at Railway, step 6), which ends it before
+Railway's draining time (30 s) does.
+
+**The version.** The image's last step writes the slice service's version into
+`/app/release-version` with `container/write-version.sh`: `<the build moment in UTC,
+YYYYMMDDTHHMMSSZ>-<the first 7 characters of the commit>`, the commit from the build argument
+`PENGUIN_RELEASE_COMMIT` (the Dockerfile declares it, and Railway passes the service's
+variable of that name, which the deploy command sets to the full commit it deploys, to a build
+that declares it: *believed*, from Railway's documentation), failing that
+`RAILWAY_GIT_COMMIT_SHA` (which Railway gives a build it makes from GitHub itself), failing
+both, or for a value that is not at least 7 hexadecimal digits, `0000000`. It is the image's
+last step so that a new commit builds no earlier layer again. The start command exports
+`PENGUIN_VERSION` from that file unless the environment already sets it, for every command
+it runs, so the slice service gives the version on `GET /health` and on its lines
+`slice_service_started` and `slice_service_load`. Tests: `tests/test_version_file.py` runs
+the script with each kind of commit (the deploy command's, Railway's own, none, capitals,
+too short, not hexadecimal) and holds the Dockerfile, the start command and the container's
+check to it; neither the build nor the start command can run here (no docker; the start
+command needs root), so the container's check compares the health route's version with the
+file.
 
 **Reached only over the private network.** `--host ::` listens on every address of both
 families on one socket (`__main__._Server` clears `IPV6_V6ONLY` before it binds), since
@@ -924,6 +1004,7 @@ then stops it with `docker stop`. All passed on Railway, x86_64, on Sat 2026-12-
 | Check | What it shows that no faster test can |
 |---|---|
 | It answers | The image's own start command runs a slice service that answers on port 8640 over IPv4 and IPv6: on loopback of each family, and on Railway over the private name (`RAILWAY_PRIVATE_DOMAIN`) with `curl -4` and `curl -6` |
+| Its version | `GET /health` answers `{"version": ...}` with exactly what `/app/release-version` holds: the build wrote the file and the start command exported it (added Sun 2026-12-06; not yet run on Railway) |
 | No public domain | On Railway, `RAILWAY_PUBLIC_DOMAIN` is unset in the container, which Railway sets for a service with a public domain |
 | The processes (`container/check_confinement.py`) | `tini` (PID 1 under docker, the child of Railway's init on Railway) and the one slice service process under it; both run as `penguin`, the slice service holding exactly `CAP_KILL`, `CAP_SETGID` and `CAP_SETUID` |
 | Orca confined (the same) | A stand-in Orca run by the slice service's own code (`container/escaping_orca.py`) runs as `orca` and its group, with no supplementary group, no capability in any set (inheritable included) and no way to gain one, its umask 007; it writes its own output folder and home, and is refused writing into the slice service's code, the work folder, another slice job's folder, the part store, `/tmp`, `/var/tmp` and the folder above its own; it cannot read another slice job's file or signal the slice service; it finds no folder to write in but its own and those the container runtime mounts for every process (`/dev/shm`, `/dev/mqueue`); what it wrote is removed afterwards |
@@ -937,10 +1018,14 @@ then stops it with `docker stop`. All passed on Railway, x86_64, on Sat 2026-12-
 the build from a fresh cache takes about a minute (the archive's arrival to the image
 pushed: 57 s, of which the distribution's packages 22 s and Orca's download and extraction
 2 s), and about 20 s when only the code changed; a deployed container answers about 6 s after
-its image is pushed. The service needs these variables in Railway and no secret:
-`RAILWAY_DOCKERFILE_PATH` `slice/Dockerfile` and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`
-(300 there, the time limit of 240 s with room to collect the sliced file); the image sets the
-rest. Railway's own `PORT` (8080) is ignored.
+its image is pushed. The service needs these settings in Railway and no secret, all written
+in the deploy command's settings file: `RAILWAY_DOCKERFILE_PATH` `slice/Dockerfile`;
+`RAILWAY_DEPLOYMENT_DRAINING_SECONDS` 30 (the trial ran at 300; nothing can count on reaching
+the old process once the name has moved, so a longer time protects nothing, and a short one
+frees the old container's memory sooner; Railway took about 45 s in practice);
+`PENGUIN_SLICE_STOP_S` 20; `PENGUIN_RELEASE_COMMIT`, set by the deploy command; and the
+health check's path, `/health`. The image sets the rest. Railway's own `PORT` (8080) is
+ignored.
 
 ## Orca Slicer
 
@@ -2547,7 +2632,7 @@ stop reached Orca after its sliced file was complete, `cancel_reason`, and
 `file_discarded` when a cancel threw away a finished sliced file), Orca's wall time and
 the slice job's wall time. The log sink is called through `jobs.SafeLog`, the one place a
 failing sink (a closed or broken stderr under `serve`) is caught: the failure is counted
-(`JobPool.log_failures()`; the HTTP interface has no health answer to show it in) and
+(`JobPool.log_failures()`; the health route does not show it, since it reads nothing) and
 never changes what a slice job or an answer does. A plate configuration refused before
 any slice job exists for it leaves one line too, with `"state": "refused"`: every answer of `POST /slices` that
 is not 202 (no user key, a check that refused it, parts missing from the part store, a body
@@ -2595,11 +2680,15 @@ D190, D308, D309]
   (`kB` or `s`). At 6,000 MB and 240 s that is a peak over 4,800 MB or Orca over 192 s. A
   slice over a limit is reported by that limit's own error, or its `memory_note`.
 - **Once a minute** (`jobs.LOAD_LINE_INTERVAL_S`, *proposed*), `{"event":
-  "slice_service_load", "memory_kb", "running", "waiting"}`: the resident memory the slice
+  "slice_service_load", "memory_kb", "running", "waiting", "version"}`: the resident memory the slice
   service process and its Orcas hold together (`slicer.service_memory_kb`: its own and that
-  of every process in the group of each of its children; `null` when unreadable) and the
-  slices running and waiting (`JobPool.counts`), from `JobPool.start_load_lines`, which
-  `create_app` starts with the sweeper.
+  of every process in the group of each of its children; `null` when unreadable), the
+  slices running and waiting (`JobPool.counts`) and the slice service's version (phase 3,
+  `PENGUIN_VERSION`, `null` when unset; the check after each deploy finds the slice
+  service's release by it when the slice service was not deployed just now), from
+  `JobPool.start_load_lines`, which `create_app` starts with the sweeper. Tests:
+  `tests/test_jobs.py` (the line with a version and without), `tests/test_cli.py`
+  `test_the_version_is_on_the_start_line_and_the_load_lines`.
 - **Every exception and every refusal.** Each route's refusal and exception already leaves
   a line (above); an exception that reaches only the web server (one raised while a
   progress stream is written, for one) becomes `http_server_message` with its `traceback`
@@ -2990,8 +3079,8 @@ only, and the reviewers read them without running them):
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |
 | `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and the profile catalog. |
 | `make image` | Builds the slice container's image with docker (`IMAGE`, `penguin-slice:local`; `PLATFORM=linux/amd64` for Railway's architecture on another machine). See [The slice container](#the-slice-container). |
-| `make image-check` | Builds the image and runs its checks with docker: it answers, Orca is confined, the real Orca slices as its own user, it stops on SIGTERM. Not part of the fast suite. Without docker, the same checks run on Railway from `railway ssh` ([The slice container's checks](#the-slice-containers-checks)). |
-| `make previous-release` | Copies the contract's examples of the HTTP interface into `tests/fixtures/previous-release/` (see [Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)). |
+| `make image-check` | Builds the image and runs its checks with docker: it answers, with its version, Orca is confined, the real Orca slices as its own user, it stops on SIGTERM. Not part of the fast suite. Without docker, the same checks run on Railway from `railway ssh` ([The slice container's checks](#the-slice-containers-checks)). |
+| `make previous-release` | Copies the contract's examples of the HTTP interface the front server sends and reads (all but `health.json`) into `tests/fixtures/previous-release/` (see [Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)). |
 
 In the fast suite `PENGUIN_SLICE_ORCA` always points at a placeholder that cannot run, so
 no test can start the real Orca by accident, and no real timer runs (`slicer.TIMER` is

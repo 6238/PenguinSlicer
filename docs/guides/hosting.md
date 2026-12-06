@@ -1,0 +1,330 @@
+# Running PenguinSlicer at Railway: the hosting guide
+
+For the owner, and for anyone who has to fix PenguinSlicer where it is hosted. Written
+Sat 2026-12-05, Pacific time. It says, with the exact clicks and commands, how the hosted
+service is set up, deployed, checked, put back, given new secrets and read.
+[The hosting design](../specs/2026-12-05-phase-3-hosting-design.md) says why it is built
+this way.
+
+## What runs where
+
+- **One hosted environment.** PenguinSlicer runs at `https://penguinslicer.popcornpenguins.com`
+  in the `production` environment of the Railway project "Popcorn Penguins", which belongs to
+  a co-lead of FRC Team 6238 and also runs the Popcorn Penguins' website, PenguinCAM and two
+  other services. There is no staging environment: a release goes straight to production,
+  and the suites inside the container are what stands before it.
+- **Two Railway services.** `penguinslicer-front` runs the front server (the wizard's pages,
+  sign-in, the relay for printers). `penguinslicer-slice` runs the slicer; it has no public
+  address and is reached only by the front server, over Railway's private network.
+- **Two buckets at Cloudflare R2.** `penguinslicer-state` holds sliced files and records;
+  `penguinslicer-log` holds the log, kept ninety days.
+- **Cloudflare** holds the DNS for `popcornpenguins.com` and passes requests on to Railway.
+- **Every setting that is not a secret** is written in one file, `deploy/settings.toml`. A
+  setting changed by hand at Railway is put back the next time the setup command runs, so a
+  setting is changed in that file, by pull request, and then the setup command is run.
+
+Never touch the Railway project's other services, their variables, volumes or domains. The
+commands in `deploy/` refuse every name but PenguinSlicer's own.
+
+## The commands
+
+Three commands, run from a checkout of the repository with Python 3.12, in the folder
+`deploy/`:
+
+```
+cd deploy
+python3 -m penguin_deploy setup              # bring Railway and Cloudflare to the settings file
+python3 -m penguin_deploy deploy --commit <commit of main>
+python3 -m penguin_deploy check              # the deploy check alone
+```
+
+`make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>` and `make -C deploy check`
+do the same. The deploy check runs the front server's own check, so run
+`make -C front install` once first.
+
+They read everything from the shell's environment, and ask nothing, so a GitHub workflow can
+run them:
+
+| Variable | What it is | Needed by |
+|---|---|---|
+| `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | all three |
+| `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | A Cloudflare token with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup |
+| `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, deploy, check |
+| `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
+| `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets | setup |
+| `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID`, `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY` | The R2 credential that only reads the log bucket | deploy, check, reading the log |
+
+When one is absent, the command stops and names it. On the owner's Mac, each is stored in the
+Keychain with `make secret-set SCOPE=popcornpenguins NAME=<variable>` in `~/agents/control`,
+and reaches an agent's container when its shell is next entered.
+
+The Onshape app's client identifier is not a secret (every user who signs in sees it in the
+address bar, and the log may show it): it is the setting `ONSHAPE_CLIENT_ID` in
+`deploy/settings.toml`. While it is empty there, the setup command stops and names it.
+
+What each command answers: status 0 when done; 1 when something failed (a deploy, the deploy
+check, a missing secret, Railway or Cloudflare refusing); 2 when it refused to act (a name, an
+argument, or a state it will not correct by itself, such as a public domain on the slice
+service).
+
+**Railway's limit on requests.** A Railway token may make 1,000 requests an hour, shared by
+everyone and every agent using it, and asking too often once locked the token out for forty
+minutes. The commands ask for a deploy's state once every ten seconds, read how many requests
+are left from each answer, and stop with a plain message when fewer than 100 are left or
+Railway refuses for asking too often. Run the command again after the hour turns.
+
+## The owner's secrets
+
+The owner does two things by hand, once, click by click as
+[the owner's steps](../orchestration/phase-3/owner-steps.md) say:
+
+- **Registers the PenguinSlicer Onshape app** on the owner's Onshape account, with the two
+  redirect addresses `https://penguinslicer.popcornpenguins.com/signin/callback` and
+  `http://localhost:6238/signin/callback`; stores its secret as
+  `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and gives its client identifier, which is not a
+  secret, to be written into `deploy/settings.toml` as `ONSHAPE_CLIENT_ID`.
+- **Makes two R2 credentials** at Cloudflare, limited to named buckets: one that reads and
+  writes `penguinslicer-state` and `penguinslicer-log` (stored as
+  `PENGUINSLICER_R2_ACCESS_KEY_ID` and `PENGUINSLICER_R2_SECRET_ACCESS_KEY`), one that only
+  reads `penguinslicer-log` (stored as `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
+  `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`). The agents' Cloudflare token cannot make
+  credentials, on purpose.
+
+Never use `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET` from an agent's container's
+environment: those are PenguinCAM's.
+
+## Setting it up from nothing
+
+1. Make sure `RAILWAY_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` and
+   `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` are in the shell.
+2. Run `python3 -m penguin_deploy setup --allow-missing-secrets` in `deploy/`. It creates the
+   two buckets with their rules for deleting old files, the two services in `production`
+   (or gives an existing service an instance there), every setting and non-secret variable,
+   the cookie key and the relay's secret key (made at random, sent straight to Railway and
+   never shown), the custom domain `penguinslicer.popcornpenguins.com` at Railway and its two
+   DNS records at Cloudflare (a proxied CNAME and a TXT that verifies it). Then it stops,
+   naming what the owner has still to give.
+3. The owner's steps (above); the client identifier written into `deploy/settings.toml`
+   by pull request.
+4. Run `python3 -m penguin_deploy setup` again: it sets the client identifier, copies the
+   owner's secrets into the front service and changes nothing else.
+5. Deploy (below) with `--every-service`.
+
+The setup command can be run at any time; when everything is as the settings file says it
+changes nothing and prints only that the hosting is set up. It makes the cookie key and the
+relay's secret key only when it gives the front service its instance in `production`; if
+either is ever absent from a front service that exists, it stops rather than make a new one,
+since a new cookie key signs every user out and a new relay key unpairs every printer.
+Replace them as [Replacing a secret](#replacing-a-secret) says.
+
+It fails if the slice service has a public domain at Railway. Remove it in Railway's
+dashboard (the service, **Settings**, **Networking**, the domain's menu, **Delete**) and run
+it again: the slice service's interface has no sign-in.
+
+## The first time the owner's secrets exist
+
+The hosted service is set up and both images are built; the front server refuses to start
+until it has the owner's secrets, and the health check keeps the refusal from taking over.
+Once the five values above are stored, a new shell is entered, and the client identifier is
+written into `deploy/settings.toml`:
+
+```
+make -C front install
+cd deploy
+python3 -m penguin_deploy setup
+python3 -m penguin_deploy deploy --commit <the commit to release> --every-service
+```
+
+The deploy command builds both services again, waits for each, and runs the deploy check.
+Then make the first real sign-in (below).
+
+## Deploying
+
+```
+python3 -m penguin_deploy deploy --commit <commit of main>
+```
+
+1. It refuses a commit that is not on `main` unless given `--allow-unmerged`.
+2. It reads, on each service at Railway, the variable `PENGUIN_RELEASE_COMMIT`: the commit the
+   service runs. A service whose folders (written in `deploy/settings.toml`) changed between
+   that commit and the new one is deployed; the other is left alone. `--every-service`
+   deploys both.
+3. The slice service first, then the front service. For each: it writes the new commit into
+   `PENGUIN_RELEASE_COMMIT` (the image's build reads it for the version), uploads exactly the
+   commit's files with `railway up`, and waits for Railway's outcome, asking every ten
+   seconds for at most twenty minutes.
+4. A deploy Railway marks failed stops the command. The previous release goes on serving:
+   a new container whose health check never answers never takes over. The variable is set
+   back to the commit that still runs.
+5. Then the deploy check, given the commit each service runs.
+
+Nothing is rolled back by itself.
+
+**What starts a deploy** is the owner's choice, still open
+([the design](../specs/2026-12-05-phase-3-hosting-design.md#the-owners-choice-what-starts-a-deploy)).
+Until it is made, the owner or an agent runs the deploy command after each merge.
+
+## Reading the deploy check's report
+
+The deploy check asks the hosted service only what needs no sign-in, and reads the log
+bucket. It prints one line a step, `ok` or `FAIL` with what it saw, then a sentence:
+
+| Step | What `ok` means |
+|---|---|
+| `health` | The front server answers its health route with a version ending in the front service's commit |
+| `page` | The wizard's address sends a visitor not signed in to sign in |
+| `file` | A wizard file is refused without a sign-in, and the connector's file is served naming the hosted address |
+| `mark` | A changing request without the wizard's mark, from another site, is refused |
+| `signed-out` | A request without a sign-in is answered "not signed in" |
+| `log` | The log bucket holds the front server's start line of its commit (when it was deployed just now) and a line of the slice service of its commit: this shows the front server reaches R2, reaches the slice service, and that the log is gathered |
+
+Run it alone at any time with `python3 -m penguin_deploy check`.
+
+## When the deploy check fails
+
+The release is in production. The owner's rule: work from the records, not from guesses.
+
+1. **Read the records.** The check's report says which step failed and what it saw. The log
+   bucket holds every component's lines (below, [Reading the log](#reading-the-log)).
+   Railway's own log view holds what never reached the bucket: open the Railway project,
+   the service, **Deployments**, the deployment, **View logs** (kept seven days). A front
+   server that refused to start says which setting in a line `start_refused`.
+2. **If users are harmed meanwhile, put the previous release back first** (below).
+3. **Find where a fake and the real service differ.** Every outside system is stood in for in
+   the suites by a fake (Railway's and Cloudflare's in `deploy/tests/fakes.py`, R2's in
+   `front/tests/r2_fake.py`, Onshape's in `front/tests/onshape_standin.py`, the slice
+   service's in `front/tests/slice_standin.py`), each behaviour marked as seen or believed.
+   The believed ones are the first suspects.
+4. **Correct the fake with a test made from the evidence**, so the suite fails as production
+   did, and mark the behaviour seen, with where it was seen.
+5. **Then fix the code**, and release the fix as the next release.
+
+## Putting the previous release back
+
+```
+python3 -m penguin_deploy deploy --commit <the earlier commit> --every-service
+```
+
+This builds the earlier code again with a new build moment, so its version is newer than the
+faulty one's and every open page reloads onto it. The variables at Railway stay as they are.
+Find the earlier commit in `git log main`, or in Railway's dashboard (each deployment's
+message is `release <commit>`).
+
+Railway also keeps earlier deployments for a time (believed, from its documentation: 72
+hours on this plan) and can redeploy one: the service, **Deployments**, the deployment's menu,
+**Redeploy**. That brings back that deployment's variables and an older version that open
+pages will not reload onto, so it is for when the build itself cannot be made. Afterwards set
+`PENGUIN_RELEASE_COMMIT` on the service to the commit that runs (the service, **Variables**).
+
+## Replacing a secret
+
+Each replacement follows [the architecture's table](../architecture.md#security). A planned
+replacement interrupts nobody; an emergency one (a secret has leaked) does not keep the old
+one. Every change of a variable at Railway below is made in the front service's
+**Variables** tab, and takes effect at the next deploy of the front service: run
+`python3 -m penguin_deploy deploy --commit <the commit it runs> --every-service`, or click
+**Deploy** on the staged change.
+
+### The cookie key
+
+1. Copy the value of `PENGUIN_COOKIE_KEY` into a new variable `PENGUIN_COOKIE_KEY_PREVIOUS`.
+2. Set `PENGUIN_COOKIE_KEY` to a new value: in a terminal,
+   `python3 -c "import secrets; print(secrets.token_hex(32))" | pbcopy` on the Mac, then
+   paste it into Railway. Do not keep it anywhere else.
+3. Deploy. A cookie made with the previous key is read and written back with the new one.
+4. One week later, delete `PENGUIN_COOKIE_KEY_PREVIOUS` and deploy. Anyone who has not used
+   PenguinSlicer in that week signs in again.
+
+In an emergency, skip step 1 and step 4: everyone signs in again.
+
+### The relay's secret key
+
+As [the relay's procedure](../../delivery/README-details.md#replacing-the-relays-secret-key)
+says: move `PENGUIN_RELAY_SECRET_KEY` to `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, set a new
+64-hexadecimal-digit value (made as for the cookie key), deploy, and once
+`python -m penguin_front previous-key-connectors` (run where the front server's settings
+are, as that procedure says) lists no connector, or after one week, delete the previous key
+and deploy. A connector switched off for that whole week must be paired again. In an
+emergency, no previous key: every printer is paired again.
+
+### The R2 credentials
+
+1. Make a new credential at Cloudflare, as
+   [the owner's steps](../orchestration/phase-3/owner-steps.md#part-2-make-two-credentials-at-cloudflare-r2)
+   say.
+2. Store its two values in the Keychain under the same names, and enter a new shell.
+3. Run `python3 -m penguin_deploy setup` (it copies the read-and-write one into the front
+   service) and deploy the front service.
+4. Check the deploy check passes, then delete the old credential at Cloudflare (R2,
+   **Manage** API tokens, the old token's menu, **Delete**).
+
+The read-only credential is used only by the commands and the log reader: store the new one
+and delete the old one.
+
+### The Onshape app's secret
+
+1. In Onshape's developer portal (`https://cad.onshape.com/appstore/dev-portal`), **OAuth
+   applications**, PenguinSlicer, **Keys and secret**, make a new secret. It is shown once.
+2. Store it as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, enter a new shell, run
+   `python3 -m penguin_deploy setup` and deploy the front service.
+
+No cookie depends on it, so nobody is signed out. Whether sign-ins fail between Onshape
+making the new secret and the front server having it is not known; do it at a quiet time
+and note in the front server's record what was seen.
+
+### The agents' tokens
+
+The Railway token is made at `https://railway.com/account/tokens` and the Cloudflare token
+at Cloudflare, **My Profile**, **API Tokens**; each is stored in the Keychain under its name
+and the old one deleted. Nothing at Railway or Cloudflare holds them.
+
+## Reading the log
+
+```
+make -C front install
+PENGUIN_LOG_READER_ENDPOINT=https://$POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com \
+PENGUIN_LOG_READER_ACCESS_KEY_ID=$PENGUINSLICER_LOG_R2_ACCESS_KEY_ID \
+PENGUIN_LOG_READER_SECRET_ACCESS_KEY=$PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY \
+PENGUIN_LOG_READER_BUCKET=penguinslicer-log \
+make -C front log ARGS="--since 2h"
+```
+
+It prints the reports the front server's details describe, in Pacific time
+([the front server's details](../../front/README-details.md#running-hosted)). The credential
+only reads: nothing a reader does can change the log.
+
+## The first real sign-in
+
+The sign-in was built against a stand-in for Onshape. The first real sign-in, in production,
+is a calibration run of that stand-in: what real Onshape must confirm, most doubtful first,
+is listed in [the front server's sign-in record](../orchestration/phase-3/records/front-signin.md).
+
+1. Once the deploy check passes with the owner's secrets in place, open
+   `https://penguinslicer.popcornpenguins.com/` in Chrome on the Mac.
+2. Sign in to Onshape if asked, and allow the PenguinSlicer app.
+3. The wizard opens, signed in. If it does not, note the page's words and the time.
+4. Ask an agent to read the log for that time (`--since 30m`): the lines of the sign-in,
+   with their sizes and Onshape's answers, show how real Onshape differs from the stand-in.
+   The agent corrects the stand-in with a test made from them and marks each behaviour seen.
+5. Once more, with an Onshape account of someone outside the owner's: whether another
+   account can approve an app not yet in Onshape's App Store is the most doubtful item.
+
+Each sign-in spends two calls of the owner's 2,500 a year.
+
+## Fixing it at Railway
+
+Anyone who is a member of the Railway project can open it at `https://railway.com`, project
+"Popcorn Penguins", environment **production**, and see `penguinslicer-front` and
+`penguinslicer-slice`: their deployments, logs, metrics and variables. Members can read the
+front service's secrets there; that follows from the owner's decision to run PenguinSlicer
+where others can help.
+
+- **A service is down.** Its **Deployments** tab shows the failed deployment and its logs.
+  The previous deployment goes on serving while a new one cannot pass its health check.
+- **A container misbehaves.** **Restart** on the deployment's menu restarts it in place
+  (several seconds with nothing answering); a redeploy starts a new container first.
+- **The slicer's own checks** run inside its container:
+  `railway ssh --project 5efcca6a-ec51-449a-8bd2-e5d42569d74f --environment production --service penguinslicer-slice -- /app/slice/container/check-container.sh`
+  ([the slice service's checks](../../slice/README-details.md#the-slice-containers-checks)).
+- **Change no setting by hand** but to stop harm: the next setup puts it back. Change
+  `deploy/settings.toml` by pull request.

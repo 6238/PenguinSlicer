@@ -16,9 +16,11 @@ and SIGTERM (what a container host sends) are the same request to stop
    answering every request until no done slice job still holds a sliced file the front
    server has not collected (DELETE /slices/<job>/file); then, its last line written, it
    goes on answering until the front server has received every line it wrote (GET /log), at
-   most GATHER_BOUND_S, and exits 0.
+   most GATHER_BOUND_S, and exits 0. With the stop's own bound, PENGUIN_SLICE_STOP_S (set
+   hosted), the drain is waited for at most that long, and the lines are not waited for.
 2. A second also ends the running slice job early ("shutdown") and exits 0 once Orca is gone,
    without waiting for any sliced file to be collected; such a file is lost with the process.
+   The stop's own bound, passed, stops it the same way.
 
 A setting it refuses (limits.SettingError) stops it at start, before it listens, with a
 message naming the setting on stderr and exit status 2; an address it cannot listen on, with
@@ -39,6 +41,7 @@ import traceback
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
+from . import limits
 from .limits import SettingError
 
 DEFAULT_PORT = 8640
@@ -46,6 +49,7 @@ STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 M_ARENA_MAX = -8          # glibc's mallopt parameter for the most malloc arenas
 MALLOC_ARENAS = 2         # the request threads' and the slice jobs' threads share these
 STOP, DRAINED = "stop", "drained"     # what run_until_stopped waits for, in its queue
+STOP_BOUND = "stop_bound"             # the stop's own bound passed (PENGUIN_SLICE_STOP_S)
 GATHERED, BOUND = "gathered", "bound"  # what wait_until_gathered waits for, in the same queue
 # Once stopped, the longest serve waits for the answers being written to finish (*proposed*):
 # every answer after the drain is short (each slice job has ended), so this bounds a hang.
@@ -133,12 +137,13 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
-def run_until_stopped(pool, events, log, before_stopped=lambda: None):
+def run_until_stopped(pool, events, log, before_stopped=lambda: None, stop_bound_s=None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
     put into), then stop as the module says: "drained" once the pool is drained, or
-    "second_stop" at a second STOP. Either way the pool is shut down, and `before_stopped()`
-    has run (serve's wait for the answers being written) before the line
-    `slice_service_stopped` is written and it returns."""
+    "second_stop" at a second STOP, or "stop_bound" when `stop_bound_s` (PENGUIN_SLICE_STOP_S)
+    passes first on TIMER, which stops as a second stop does. Either way the pool is shut
+    down, and `before_stopped()` has run (serve's wait for the answers being written) before
+    the line `slice_service_stopped` is written and it returns."""
     while events.get() != STOP:
         pass
     ended = pool.stop()
@@ -150,9 +155,22 @@ def run_until_stopped(pool, events, log, before_stopped=lambda: None):
             pool.wait_drained()
             events.put(DRAINED)
         threading.Thread(target=tell_when_drained, name="slice-stop-drain", daemon=True).start()
-        if events.get() == STOP:
+        deadline = None
+        if stop_bound_s is not None:
+            deadline = TIMER(stop_bound_s, lambda: events.put(STOP_BOUND))
+            deadline.daemon = True
+            deadline.start()
+        try:
+            got = events.get()
+        finally:
+            if deadline is not None:
+                deadline.cancel()
+        if got == STOP:
             how = "second_stop"
             log({"event": "slice_service_stopping", "stop": 2})
+        elif got == STOP_BOUND:
+            how = "stop_bound"
+            log({"event": "slice_service_stopping", "stop": "bound", "bound_s": stop_bound_s})
     pool.shutdown()          # at a second stop, ends the running slice job early and waits until Orca is gone
     before_stopped()
     lost = [entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
@@ -273,7 +291,8 @@ def serve(args, stderr):
             return 1
         listening = threading.Thread(target=server.serve_forever, name="slice-http", daemon=True)
         listening.start()
-        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid()})
+        log({"event": "slice_service_started", "host": args.host, "port": server.server_port, "pid": os.getpid(),
+             "version": app.extensions["penguin_slice_version"]})
         def answers_written():
             if not answering.wait_idle(STOP_ANSWERS_S):
                 log({"event": "slice_service_answers_cut", "answering": answering.answering(),
@@ -282,10 +301,14 @@ def serve(args, stderr):
             # The answers being written are finished before slice_service_stopped: above all
             # the front server's DELETE of the last sliced file, which is what drained it, and
             # whose answer tells the front server its file is stored.
-            how = run_until_stopped(pool, events, log, before_stopped=answers_written)
-            if how == "drained":
-                # Then it goes on answering until the front server holds every line it wrote,
-                # and the answer that was the receipt is written before it exits.
+            stop_bound_s = limits.stop_bound_s()
+            how = run_until_stopped(pool, events, log, before_stopped=answers_written,
+                                    stop_bound_s=stop_bound_s)
+            if how == "drained" and stop_bound_s is None:
+                # On one machine it then goes on answering until the front server holds every
+                # line it wrote, and the answer that was the receipt is written before it exits.
+                # With the stop's own bound (hosted) it does not: Railway has moved the name to
+                # the new container, so nothing can count on reaching this one to gather.
                 wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log)
                 answers_written()
         finally:

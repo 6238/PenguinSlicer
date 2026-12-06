@@ -5,7 +5,9 @@
 #
 # 1. answers:   the running slice service answers on port 8640 over IPv4 and IPv6 (loopback
 #               of each family, and on Railway its private name over each), so the start
-#               command, the users and the listening address work as built.
+#               command, the users and the listening address work as built; and its health
+#               route answers the version the build wrote, so the build argument and the
+#               start command's reading of the version file work as built.
 # 2. private:   on Railway, the service has no public domain (Railway gives a service with
 #               one RAILWAY_PUBLIC_DOMAIN): the HTTP interface has no sign-in.
 # 3. confined:  check_confinement.py, as the slice service: the processes run as the intended
@@ -40,6 +42,17 @@ fi
 if [ -n "${RAILWAY_PRIVATE_DOMAIN:-}" ]; then
     answers "IPv4 ($RAILWAY_PRIVATE_DOMAIN)" -4 "http://$RAILWAY_PRIVATE_DOMAIN:8640/slices"
     answers "IPv6 ($RAILWAY_PRIVATE_DOMAIN)" -6 "http://$RAILWAY_PRIVATE_DOMAIN:8640/slices"
+fi
+
+# 1b. its version: the health route (Railway's health check) gives the version the build wrote.
+written="$(cat /app/release-version 2>/dev/null || true)"
+health="$(curl -fsS --max-time 10 http://127.0.0.1:8640/health 2>/dev/null || true)"
+if [ -z "$written" ]; then
+    fail "the image has no version file, /app/release-version"
+elif [ "$health" = "{\"version\": \"$written\"}" ]; then
+    say "the health route answers its version, $written"
+else
+    fail "the health route answered '$health', not the version $written"
 fi
 
 # 2. private.

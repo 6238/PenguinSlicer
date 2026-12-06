@@ -11,12 +11,18 @@ import httpx
 import pytest
 
 import relay_fake
-from front_fakes import START
+from front_fakes import START, FakeClock
 from front_helpers import VERSION, environ, nobody_listens
 from penguin_front import deploy_check
 from penguin_front.buckets import FolderBucket
 
 COMMIT = VERSION.rsplit("-", 1)[1]
+#: The slice service's version: of another commit, as after a release that changed one
+#: service only.
+SLICE_VERSION = "20261120T080000Z-5e6f7a8"
+SLICE_COMMIT = "5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f"
+#: The front server's version built before the deploy began: the front service untouched.
+OLD_VERSION = "20261120T090000Z-" + COMMIT
 #: httpx's client, kept before any test replaces it.
 CLIENT = httpx.Client
 SINCE = datetime.fromtimestamp(START - 60, timezone.utc).isoformat()
@@ -44,7 +50,7 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
         return built[-1]
 
     monkeypatch.setattr(server_module, "build", keep)
-    standin.log_line("slice_service_started", host="::", port=8640, version=VERSION)
+    standin.log_line("slice_service_started", host="::", port=8640, version=SLICE_VERSION)
 
     def ready(server):
         servers.append(server)
@@ -76,7 +82,7 @@ def test_the_check_of_a_local_front_server_on_the_folder_form(tmp_path, clock, m
         app.extensions["penguin_front"]["gatherer"].loop.wait_for_runs(1)
         url = f"http://127.0.0.1:{int(servers[0].effective_port)}"
         status, report, _err = check(
-            ["--url", url, "--expect", COMMIT, "--since", SINCE, "--slice",
+            ["--url", url, "--expect", COMMIT, "--since", SINCE, "--expect-slice", SLICE_COMMIT,
              "--folder", str(tmp_path / "log"), "--wait-s", "600", "--round-s", "60"],
             clock=clock, wait=a_minute_passes)
     finally:
@@ -122,25 +128,33 @@ def log_step(report):
     return line
 
 
-@pytest.fixture
-def logged(tmp_path, clock):
-    """A log folder holding the front server's start line of VERSION and its
-    slice_log_resumed after it, and the slice service's start line."""
-    folder = tmp_path / "log"
-    lines = [{"time": "2026-11-27T22:14:06.000Z", "component": "front", "event": "start",
-              "version": VERSION},
-             {"time": "2026-11-27T22:14:07.000Z", "component": "front",
-              "event": "slice_log_resumed"},
-             {"time": "2026-11-27T22:14:01.000Z", "component": "slice",
-              "event": "slice_service_started"}]
-    FolderBucket(folder, clock).put("2026/11/27/221500-0a1b2c3d.jsonl",
-                                    "\n".join(map(json.dumps, lines)).encode())
+def log_file(folder, lines, *, stored_at=START, name="2026/11/27/221500-0a1b2c3d.jsonl"):
+    """A log file of `lines`, each given its time in turn unless it has one, stored by the
+    bucket at `stored_at`."""
+    stamped = [{"time": f"2026-11-27T22:14:{10 + n:02d}.000Z", **line}
+               for n, line in enumerate(lines)]
+    FolderBucket(folder, FakeClock(stored_at)).put(
+        name, "\n".join(map(json.dumps, stamped)).encode() or b"\n")
     return folder
 
 
+FRONT_START = {"component": "front", "event": "start", "version": VERSION}
+SLICE_START = {"component": "slice", "event": "slice_service_started",
+               "version": SLICE_VERSION}
+SLICE_LOAD = {"component": "slice", "event": "slice_service_load", "version": SLICE_VERSION}
+
+
+@pytest.fixture
+def logged(tmp_path):
+    """A log folder holding the front server's start line of VERSION and the slice service's
+    start line of SLICE_VERSION."""
+    return log_file(tmp_path / "log", [FRONT_START, SLICE_START])
+
+
 def args(folder, *more):
-    return ["--url", "https://penguinslicer.example", "--expect", COMMIT, "--since", SINCE,
-            "--folder", str(folder), "--wait-s", "0", *more]
+    return ["--url", "https://penguinslicer.example", "--expect", COMMIT,
+            "--expect-slice", SLICE_COMMIT, "--since", SINCE, "--folder", str(folder),
+            "--wait-s", "0", *more]
 
 
 def test_every_request_carries_the_checks_own_user_agent(logged, clock):
@@ -157,7 +171,7 @@ def test_every_request_carries_the_checks_own_user_agent(logged, clock):
 
 
 def test_a_healthy_service_is_status_0_with_every_step_ok(logged, clock):
-    status, report, _err = check(args(logged, "--slice"), clock=clock, client=answers())
+    status, report, _err = check(args(logged), clock=clock, client=answers())
     assert status == 0 and all(line.startswith("ok") for line in report[:-1])
     assert len(report) == 8 and report[-1] == (
         "The hosted service at https://penguinslicer.example is healthy.")
@@ -221,34 +235,82 @@ def test_the_log_read_again_until_the_lines_arrive(tmp_path, clock, logged):
     assert status == 0 and waits == [10, 10] and log_step(report).startswith("ok    log: ")
 
 
-@pytest.mark.parametrize("lines, said", [
-    ([], "the front server's start line of the version expected"),
-    ([{"component": "front", "event": "start", "version": "20261127T221405Z-9999999"}],
-     "the front server's start line of the version expected"),
-    ([{"component": "front", "event": "start", "version": VERSION}],
-     "the front server's slice_log_resumed line after its start"),
-    ([{"component": "front", "event": "slice_log_resumed"},
-      {"component": "front", "event": "start", "version": VERSION}],
-     "the front server's slice_log_resumed line after its start"),
-    ([{"component": "front", "event": "start", "version": VERSION},
-      {"component": "front", "event": "slice_log_resumed"},
-      {"component": "slice", "event": "slice_service_started", "version": "20261127T221405Z-9999999"}],
-     "the slice service's slice_service_started line")])
-def test_a_log_without_the_lines_fails_naming_what_is_missing(tmp_path, clock, lines, said):
-    folder = tmp_path / "log"
-    stamped = [dict(line, time=f"2026-11-27T22:14:{10 + n:02d}.000Z")
-               for n, line in enumerate(lines)]
-    FolderBucket(folder, clock).put("2026/11/27/221500-0a1b2c3d.jsonl",
-                                    "\n".join(map(json.dumps, stamped)).encode() or b"\n")
-    status, report, _err = check(args(folder, "--slice", "--wait-s", "20", "--round-s", "10"),
+FRONT_MISSING = "the front server's start line of the version expected"
+SLICE_MISSING = "a line of the slice service of the version expected"
+OTHER = "20261127T221405Z-9999999"
+
+
+@pytest.mark.parametrize("lines, stored_at, said", [
+    ([], START, FRONT_MISSING),
+    ([], START, SLICE_MISSING),
+    ([{**FRONT_START, "version": OTHER}, SLICE_START], START, FRONT_MISSING),
+    # The front server's line under the slice service's name, or with no version.
+    ([{**FRONT_START, "component": "slice"}, SLICE_START], START, FRONT_MISSING),
+    ([{**FRONT_START, "version": None}, SLICE_START], START, FRONT_MISSING),
+    ([FRONT_START, {**SLICE_START, "version": OTHER}], START, SLICE_MISSING),
+    # One machine's slice service writes no version: it is never the one expected.
+    ([FRONT_START, {**SLICE_START, "version": None}], START, SLICE_MISSING),
+    ([FRONT_START, {**SLICE_LOAD, "version": OTHER}], START, SLICE_MISSING),
+    # A slice service's line of its version, but neither its start nor its minute.
+    ([FRONT_START, {**SLICE_START, "event": "slice_ended"}], START, SLICE_MISSING),
+    # Its once-a-minute line in a file the bucket stored more than five minutes ago.
+    ([FRONT_START, SLICE_LOAD], START - deploy_check.SLICE_RECENT_S - 1, SLICE_MISSING),
+    ([FRONT_START, SLICE_START], START, None)])
+def test_a_log_without_the_lines_fails_naming_what_is_missing(tmp_path, clock, lines,
+                                                              stored_at, said):
+    folder = log_file(tmp_path / "log", lines, stored_at=stored_at)
+    status, report, _err = check(args(folder, "--wait-s", "20", "--round-s", "10"),
                                  clock=clock, client=answers(), wait=lambda s: None)
+    if said is None:
+        assert status == 0, report
+        return
     assert status == 1 and log_step(report).startswith("FAIL  log: not in the log bucket since ")
     assert said in log_step(report)
 
 
+def test_a_slice_service_not_deployed_just_now_shows_by_its_recent_minute_line(tmp_path,
+                                                                               clock):
+    # Its start was long before the deploy began; its once-a-minute line, of its version,
+    # is in a file the bucket stored a moment ago by its own clock.
+    folder = log_file(tmp_path / "log", [FRONT_START, SLICE_LOAD],
+                      stored_at=START - deploy_check.SLICE_RECENT_S + 1)
+    status, report, _err = check(args(folder), clock=clock, client=answers())
+    assert status == 0, report
+    assert "the slice service's slice_service_load at " in log_step(report)
+
+
+def test_a_slice_start_written_before_the_deploy_began_does_not_count(tmp_path, clock):
+    folder = log_file(tmp_path / "log", [FRONT_START, {**SLICE_START,
+                                                       "time": "2026-11-27T22:12:00.000Z"}])
+    status, report, _err = check(args(folder), clock=clock, client=answers())
+    assert status == 1 and SLICE_MISSING in log_step(report)
+
+
+def test_a_front_service_not_deployed_just_now_needs_no_start_line(tmp_path, clock):
+    # Its version on the health route was built before the deploy began: the release changed
+    # the slice service only, and the front server's start is long past.
+    folder = log_file(tmp_path / "log", [SLICE_START])
+    old = answers(**{"/health": (200, {"version": OLD_VERSION},
+                                 {"X-PenguinSlicer-Version": OLD_VERSION})})
+    status, report, _err = check(args(folder), clock=clock, client=old)
+    assert status == 0, report
+    assert "the front service not deployed since then" in log_step(report)
+    # The same front server answering a version built since the deploy began needs its line.
+    status, report, _err = check(args(folder), clock=clock, client=answers())
+    assert status == 1 and FRONT_MISSING in log_step(report)
+
+
+def test_a_front_service_whose_health_fails_still_needs_its_start_line(tmp_path, clock):
+    folder = log_file(tmp_path / "log", [SLICE_START])
+    status, report, _err = check(args(folder), clock=clock,
+                                 client=answers(**{"/health": (503, "not yet", {})}))
+    assert status == 1 and FRONT_MISSING in log_step(report)
+
+
 def test_lines_written_before_the_deploy_began_do_not_count(logged, clock):
-    status, report, _err = check(args(logged)[:5] + ["2026-11-27T22:16:00Z"] + args(logged)[6:],
-                                 clock=clock, client=answers())
+    given = args(logged)
+    given[given.index("--since") + 1] = "2026-11-27T22:16:00Z"
+    status, report, _err = check(given, clock=clock, client=answers())
     assert status == 1 and log_step(report).startswith("FAIL  log")
 
 
@@ -260,7 +322,8 @@ def test_a_log_bucket_that_cannot_be_read_fails_the_log_step(tmp_path, clock):
 
 
 @pytest.mark.parametrize("bad, said", [
-    (["--expect", "main"], "is neither a version nor a commit"),
+    (["--expect", "main"], "--expect 'main' is neither a version nor a commit"),
+    (["--expect-slice", "abc"], "--expect-slice 'abc' is neither a version nor a commit"),
     (["--url", "penguinslicer.example"], "is not an http or https address"),
     (["--since", "yesterday"], "is not a date")])
 def test_an_argument_of_the_wrong_form_is_status_2(logged, clock, bad, said):
@@ -271,9 +334,13 @@ def test_an_argument_of_the_wrong_form_is_status_2(logged, clock, bad, said):
 
 
 def test_without_a_folder_it_reads_with_the_log_readers_credential(clock):
-    status, report, err = check(["--url", "https://a.example", "--expect", COMMIT],
+    status, report, err = check(["--url", "https://a.example", "--expect", COMMIT,
+                                 "--expect-slice", SLICE_COMMIT],
                                 clock=clock, client=answers())
     assert status == 2 and "PENGUIN_LOG_READER_ENDPOINT is not set" in err
+    # Both commits are needed: a release may leave either service as it was.
+    assert check(["--url", "https://a.example", "--expect", COMMIT, "--folder", "x"],
+                 clock=clock)[0] == 2
     assert check(["--url", "x"], clock=clock)[0] == 2 and check(["--help"], clock=clock)[0] == 0
 
 

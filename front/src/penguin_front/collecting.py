@@ -29,6 +29,7 @@ from . import sliced
 from .buckets import BadName, BucketUnavailable
 from .following import FINAL_STATES, FIRST_WAIT_S, LONGEST_WAIT_S  # noqa: F401
 from .following import _Waits
+from .newest import ALWAYS
 from .slice_client import SliceUnreachable, json_object
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -42,7 +43,9 @@ class _Again(Exception):
 
 
 class Collector:
-    def __init__(self, *, clock, slice_client, bucket, follower, log):
+    def __init__(self, *, clock, slice_client, bucket, follower, log, newest=ALWAYS):
+        #: Asked before each pass whether this front server is still the newest.
+        self._newest = newest
         self._clock = clock
         self._slice = slice_client
         self._bucket = bucket
@@ -57,16 +60,22 @@ class Collector:
         self._thread = threading.Thread(target=self.run, name="collect", daemon=True)
         self._thread.start()
 
-    def stop(self):
-        """End the collection at its next wait, and wait for it."""
+    def halt(self):
+        """Collect no more (the front server asked to stop); returns at once."""
         self._stopping.set()
         self._clock.wake()
+
+    def stop(self):
+        """End the collection at its next wait, and wait for it."""
+        self.halt()
         if self._thread is not None:
             self._thread.join()
 
     def run(self):
         waits = _Waits()
         while not self._stopping.is_set():
+            if not self._newest.may_work("collecting"):
+                return              # a newer front server collects
             try:
                 self._collect_once()
             except _Again as again:
@@ -80,7 +89,7 @@ class Collector:
 
     def _collect_once(self):
         try:
-            raw = self._slice.send("GET", "/slices")
+            raw = self._slice.send("GET", "/slices", again=True)
         except SliceUnreachable as exc:
             raise _Again(str(exc)) from None
         if raw.status != 200:

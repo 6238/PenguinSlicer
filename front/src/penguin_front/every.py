@@ -43,10 +43,15 @@ class Every:
             if self._clock.sleep(self.seconds, self._stop):
                 return
 
-    def stop(self):
-        """End the loop at its next wait, and wait for it."""
+    def halt(self):
+        """Start no new run: a run in progress finishes, and the loop ends at its next wait.
+        Returns at once (`stop` waits for the loop)."""
         self._stop.set()
         self._clock.wake()
+
+    def stop(self):
+        """End the loop at its next wait, and wait for it."""
+        self.halt()
         if self._thread is not None:
             self._thread.join()
 

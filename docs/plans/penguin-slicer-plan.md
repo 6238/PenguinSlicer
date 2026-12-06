@@ -456,9 +456,19 @@ As of Fri 2026-12-04:
   from other sites, the Safari page and the development identity's refusal on Railway; the R2
   form of the buckets against a fake of R2, its run against a real bucket not yet made; the
   health route, the client's address behind Railway's edge, finishing work in flight at a
-  stop, the image (never built: no docker where it was written), the command that reads the
-  log bucket, the check after each deploy and the hosted measurements as commands. Its state
+  stop, the image, the command that reads the
+  log bucket, the check after each deploy and the hosted measurements as commands; and two
+  front servers alive at once on one set of buckets, as at every deploy at Railway, the
+  sign-in cookie's `__Host-` prefix when hosted and a new connection to the slice service
+  after its stopping answer. Its image was first built at Railway on Sat 2026-12-05 and
+  started there, refusing to start, as it must, until the owner's secrets exist. Its state
   is in [its guide](../../front/README.md).
+- **The hosting** (`deploy/`, Sat 2026-12-05): the settings file and the setup, deploy and
+  check commands, with a fast suite against stand-ins for Railway and Cloudflare
+  ([the hosting guide](../guides/hosting.md)). Set up in the Railway project's `production`:
+  both buckets, both services with their settings and generated keys, the custom domain and
+  its DNS records; the slice service deployed and its container's checks passed there; the
+  front service built and waiting for the owner's Onshape app and R2 credentials.
 - **The joined suite** is, from Sat 2026-12-05, a smoke run of twelve tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
@@ -673,30 +683,32 @@ because it has the three things the design needs of its object store
     that phase 2 does not build: the test that a record written by the previous front
     server is read by the new one. (Its rule for an installed connector applies from phase 5.)
   - The command that reads the log bucket, the check that runs after each deploy, and the
-    hosting itself, which is new.
-  - Tests on the hosted service showing that a deploy which updates both the front server
-    and the slice service loses no log line in practice: every line each wrote around the
-    deploy is in the log bucket
+    hosting itself, which is new: [the hosting design](../specs/2026-12-05-phase-3-hosting-design.md),
+    [its plan](2026-12-05-phase-3-hosting-plan.md) and the commands in `deploy/`
+    ([the hosting guide](../guides/hosting.md)). One hosted environment, the Railway
+    project's `production`: the owner decided on Sat 2026-12-05 against a staging
+    environment, the suites inside the container, kept true by the records of what
+    production did, being what stands before it.
+  - After each deploy, the deploy check shows that every line the new processes write
+    reaches the log bucket; a stopping slice service's last lines stay in Railway's log view
     ([The slice service's lines at a deploy](../architecture.md#the-slice-services-lines-at-a-deploy)).
-    The slice service's wait for its lines to be gathered, at most 10 seconds, must fit
-    inside the time Railway allows a stopping container, which this phase measures first.
-- **First, what Railway does at a deploy,** since the standing requirement on deploys
-  rests on it: whether one of the two containers can be deployed without the other, and
-  how long a stopping container is given.
-- **Then the measurements that set the limits:** plates of rising weight sliced on the
-  slice container, each measured for memory and time, which set the memory ceiling, the
-  time limit and the estimates ([the slice service's guide](../../slice/README.md#unmeasured)). Every
-  measurement so far is from aarch64 Linux and from plates far lighter than the starting
-  ceiling of 6,000 MB.
+- **What Railway does at a deploy** is seen (Sat 2026-12-05,
+  [the trial](../orchestration/phase-3/trials/railway.md)): each service is deployed alone;
+  the new container starts first and takes the name once its health check answers; the old
+  one lives on for the draining time.
+- **The measurements that set the limits:** eleven plates sliced in the slice container at
+  Railway, from 317 to 2,562 MB ([the record](../orchestration/phase-3/records/slice-image.md)).
+  Still unmeasured: a plate between 2,600 and 6,000 MB, anywhere
+  ([the slice service's guide](../../slice/README.md#unmeasured)).
 - **Onshape's allowance of calls.** The owner intends to make the Onshape app public;
   until then its calls count against a yearly allowance, and development and testing
   with users must fit inside it with room to spare. The figures and the count are in
   [the front server's guide](../../front/README.md#onshapes-yearly-allowance-of-calls).
-- **Risks:** feasibility: everything listed in the architecture under
-  [To confirm before building on it](../architecture.md#to-confirm-before-building-on-it)
-  is believed and not checked, Railway's behaviour at a deploy and Orca's on Railway's
-  machines first among them; resources: an Onshape app registered for the hosted address,
-  a Railway account and a Cloudflare R2 account, with their secrets.
+- **Risks:** feasibility: what is listed in the architecture under
+  [To confirm before building on it](../architecture.md#to-confirm-before-building-on-it),
+  real Onshape first among it (the sign-in is built against a stand-in); resources: the
+  PenguinSlicer Onshape app and the two R2 credentials, which the owner makes
+  ([the hosting guide](../guides/hosting.md#the-owners-secrets)).
 
 ### Phase 4: inside Onshape
 

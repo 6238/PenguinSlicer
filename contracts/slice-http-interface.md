@@ -16,7 +16,10 @@ slice job's report, `GET`, `events`, `file`, `summary` and `DELETE` of one slice
 `GET /settings-table`, `GET /slices`, `DELETE /slices/<job>/file`, `GET /log`,
 `slice.output_too_large` and `slice.stopping`
 ([The HTTP interface](../slice/README-details.md#the-http-interface) in the slice
-service's details file). The slice service's builder and the front
+service's details file). *Phase 3 added, built:* `GET /health`, the field `version` of the
+lines `slice_service_started` and `slice_service_load`, and a stop that does not wait for its
+lines to be gathered when the stop's own bound is set ([Gathered before it exits](#gathered-before-it-exits)).
+The slice service's builder and the front
 server's builder both build to this file; neither settles a name or a shape of it alone. A
 change to it changes this file, its examples in [examples/slice-http/](examples/slice-http/)
 and both components' tests in one commit ([the contracts' rules](README.md#rules)).
@@ -30,6 +33,7 @@ and both components' tests in one commit ([the contracts' rules](README.md#rules
 - [The sliced file](#the-sliced-file)
 - [The table of settings](#the-table-of-settings)
 - [The log](#the-log)
+- [The health route](#the-health-route)
 - [Error codes](#error-codes)
 - [Examples](#examples)
 
@@ -48,6 +52,7 @@ and both components' tests in one commit ([the contracts' rules](README.md#rules
 | `DELETE` | `/slices/<job>` | Cancel a slice job: kept as built, and sent by no component of PenguinSlicer | yes |
 | `GET` | `/settings-table` | The table of settings, with the profile catalog's names | no |
 | `GET` | `/log?after=<n>` | The log lines written after line `n` | no |
+| `GET` | `/health` | Phase 3: Railway's health check; answers at once with the version | no |
 
 Any other path answers `404` `slice.bad_request`, and a method a path does not take `405`
 `slice.bad_request`, as built.
@@ -61,7 +66,7 @@ slice job held, under the user key that sent it. A request marked "yes" without 
 with an empty one, is answered `400` `slice.no_user_key`, which is a fault of the front
 server's. A request about a slice job of another user key is answered exactly as one about an
 unknown slice job, `404` `slice.unknown_job`, and logged as a refusal, so that nobody learns
-that the slice job exists. The three requests marked "no" answer for the whole slice service
+that the slice job exists. The four requests marked "no" answer for the whole slice service
 and ignore the header.
 
 **Answers.** A successful answer is a JSON object (`Content-Type: application/json`), except
@@ -88,8 +93,9 @@ deep to read included (`400`), looked at in that order — which is refused
 `slice.bad_plate_configuration` as at any other time, since the body is read before the
 repeat is looked for); every other request is answered as usual until the process exits
 ([the slice service's details, "Asked to stop"](../slice/README-details.md#asked-to-stop)).
-Once its sliced files are collected, a stopping slice service goes on answering, in the same
-way, until its log lines have been gathered, for at most 10 seconds
+Once its sliced files are collected, a stopping slice service on one machine goes on
+answering, in the same way, until its log lines have been gathered, for at most 10 seconds;
+hosted, where its stop has a bound of its own, it exits without that wait
 ([Gathered before it exits](#gathered-before-it-exits)).
 
 **Old and new versions together.** From phase 3 the front server and the slice service are
@@ -299,9 +305,12 @@ RFC 3339, to the millisecond), `component` (`"slice"`) and `event`, and whicheve
 ([Reading what happened](../docs/architecture.md#reading-what-happened)). A line never holds a
 part's bytes, a payload, a path of the caller's or an environment variable. A failing buffer
 never changes any other answer. A line about the slice service process itself
-(`slice_service_started`, with its `host`, `port` and `pid`; `slice_service_stopping`;
+(`slice_service_started`, with its `host`, `port`, `pid` and `version`; `slice_service_load`,
+once a minute, with `memory_kb`, `running`, `waiting` and `version`; `slice_service_stopping`;
 `slice_service_stopped`; `http_server_message`, a message of the web server's own) carries no
-`job` and no `user_key`. Once the process listens, its standard error holds these lines and
+`job` and no `user_key`. `version` is the slice service's version as [GET /health](#get-health)
+gives it, `null` when it has none, as on one machine: the check after each deploy finds the
+slice service's release by it in the log bucket (phase 3). Once the process listens, its standard error holds these lines and
 no access line for a request: every answer of 400 or more leaves a line of its own
 (`slice_http_refused` when nothing else wrote one). Text Python writes itself, such as a
 traceback of a thread outside any request or a warning of its `warnings` module, would still
@@ -310,8 +319,12 @@ slice job, then one of the process stopping.
 
 #### Gathered before it exits
 
-A stopping slice service exits only once the front server has received every line it wrote,
-so that a deploy of the slice container loses none of its lines from the log bucket:
+What a stopping slice service does about its lines depends on where it runs: on one machine
+it waits for them to be gathered; hosted, it does not.
+
+**On one machine** (its stop has no bound of its own), a stopping slice service exits only
+once the front server has received every line it wrote, so that a stop loses none of its
+lines from the log:
 
 1. Once it is drained (its sliced files are collected and nothing waits or runs) and the
    answers being written have ended, it writes its last line, `slice_service_stopped`. From
@@ -332,15 +345,46 @@ so that a deploy of the slice container loses none of its lines from the log buc
    `slice_service_lines_not_gathered`, with `last_line` (its last line's `n`) and
    `received` (the highest `after` it was asked with that counted as a receipt, by step 2;
    `0` for none), and exits; that line
-   and any line not gathered reach only its standard error, and so Railway's log view. A
-   front server that is itself stopping or restarting, or one of a previous version that
-   gathers every 60 seconds and ignores `stopping`, meets the bound.
+   and any line not gathered reach only its standard error. A front server that is itself
+   stopping or restarting, or one of a previous version that gathers every 60 seconds and
+   ignores `stopping`, meets the bound.
 4. **A second stop** ends the wait at once: `slice_service_stopped` with `how`
    `second_stop` is written and the process exits without waiting for a receipt.
 
 With the front server asking every 5 seconds and again at once on `stopping`, the wait for a
-receipt adds at most about 5 seconds to a deploy of the slice container, inside the time
-Railway allows a stopping container, which phase 3 measures.
+receipt adds at most about 5 seconds to a stop.
+
+**Hosted** (its stop has a bound of its own, set at Railway to 20 seconds, under the slice
+service's draining time of 30), a stopping slice service does not wait for its lines to be
+gathered. A deploy moves the slice service's name to the new container before the old one is
+told to stop, so nothing can count on reaching the old process: the front server's next
+request goes to the new one. Once it is drained, the stopping slice service writes
+`slice_service_stopped`, waits only for the answers being written to end, and exits. If it is
+not drained by its stop's bound, it stops there as at a second stop: the running slice job
+ends early with `cancel_reason` `shutdown`, and `slice_service_stopped` has `how`
+`stop_bound` and `files_lost`; the slice runs again in the new container when its page
+submits it again. Either way the lines the front server had not gathered (that it is stopping,
+that it stopped, at least) reach only its standard error, which Railway keeps in its own log
+view for seven days, and not the log bucket. Until it exits, `GET /log` answers as above, with
+`stopping` true, to a front server whose connection still reaches it; a receipt changes
+nothing.
+
+## The health route
+
+### `GET /health`
+
+**For:** Railway's health check of a new slice container, which Railway waits on before it
+moves the slice service's name to that container (added in phase 3). The front server makes
+no request of it.
+
+**Answer.** `200` at once, `{"version": <the slice service's version, or null>}`: the version
+is `<the build moment in UTC, YYYYMMDDTHHMMSSZ>-<the first 7 characters of the commit>`, which
+the slice container's build writes, and `null` on one machine, where it has none. The route
+does nothing else: it writes no log line (a check every few seconds would fill the log), reads
+no file and takes no lock a slice, a stop or a gathering may hold, so it answers while the
+slice service slices and while it stops. It answers for the whole slice service and ignores the
+user key. See [examples/slice-http/health.json](examples/slice-http/health.json). A slice
+service of phase 2 has no such route and answers it `404` `slice.bad_request`.
 
 ## Error codes
 
@@ -374,6 +418,7 @@ In [examples/slice-http/](examples/slice-http/):
 | [log.json](examples/slice-http/log.json) | The answer to `GET /log?after=41` from a slice service just asked to stop (`stopping` true) |
 | [no-user-key.json](examples/slice-http/no-user-key.json) | The error report for a request without the user key |
 | [stopping.json](examples/slice-http/stopping.json) | The error report answered to a submission while the slice service stops |
+| [health.json](examples/slice-http/health.json) | The answer to `GET /health` from a slice service built at a commit (phase 3) |
 
 The answers that carry a data contract whole have their examples beside that contract: the
 summary is [examples/sliced-file.json](examples/sliced-file.json), the table of settings

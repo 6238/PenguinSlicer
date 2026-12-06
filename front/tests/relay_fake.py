@@ -316,6 +316,8 @@ class Relay:
         self.clock = clock
         self._lock = threading.Lock()
         self.calls = []
+        #: Whether `stand_down()` was called: a newer front server holds the buckets.
+        self.stood_down = False
         self._scripts = {call: _default(call) for call in REQUESTS}
         self.uses = {}
         self.firsts = {}
@@ -473,6 +475,11 @@ class Relay:
     def tick(self):
         with self._lock:
             self.calls.append(("tick", {}))
+
+    def stand_down(self):
+        with self._lock:
+            self.calls.append(("stand_down", {}))
+            self.stood_down = True
 
     def stop(self):
         if self.on_stop is not None:

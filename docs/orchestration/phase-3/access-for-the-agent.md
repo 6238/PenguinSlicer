@@ -79,8 +79,12 @@ know first.
 
 By Railway's documentation: custom domains, services that stay running (the Free plan
 puts every idle service to sleep, which would lose the slice jobs in a slice container's
-memory), and up to 48 GB of memory and 48 processors for a service. The architecture says
-8 GB; the design spec will correct the figure.
+memory), and up to 48 GB of memory and 48 processors for a service. What was seen on
+Sat 2026-12-05: a container in the Railway project "Popcorn Penguins" has 8 GB and 8
+processors; your own Railway workspace is a trial, capped at 1 GB a container, too small for
+the slice service, so PenguinSlicer and the trials that need memory run in the Railway
+project ([the hosting design](../../specs/2026-12-05-phase-3-hosting-design.md)), in its
+`production` environment only.
 
 Use is billed by the minute on top of the plan's $5 a month, which includes $5 of use:
 memory at $10 for each GB held for a month, processor at $20 for each processor used for
@@ -137,7 +141,10 @@ tokens page lists your tokens; expect a delete control there.
 - Deletes the trial project when the trials end, and tells you it has.
 
 The agent creates nothing outside the trial project, changes no other project in the
-account, and does not touch a custom domain without saying so first.
+account, and does not touch a custom domain without saying so first. Since Sat 2026-12-05
+it also creates and changes, in the Railway project "Popcorn Penguins", PenguinSlicer's two
+services in `production` and nothing else of that project, through the commands of
+[the hosting guide](../../guides/hosting.md).
 
 ### Not needed yet: connecting Railway to GitHub
 
@@ -291,7 +298,7 @@ This step does not block the Railway and Cloudflare trials. Do it when convenien
    | Name | `PenguinSlicer` | Users see it when asked to approve the app |
    | Primary format | `com.popcornpenguins.penguinslicer` | A unique identifier that users never see. Onshape's help says it cannot be changed after registering, so choose it with care; this value is a suggestion |
    | Summary | One sentence, such as "Slices parts and sends them to a 3D printer." | Users see it when asked to approve the app |
-   | Redirect URLs | `https://penguinslicer.popcornpenguins.com/signin/callback` and `http://localhost:6238/signin/callback` | The first is the hosted service. The second is for the copy you run from the Mac at port 6238. Enter both exactly; Onshape refuses a sign-in whose address is not on the list |
+   | Redirect URLs | `https://penguinslicer.popcornpenguins.com/signin/callback` and `http://localhost:6238/signin/callback` | The first is the hosted service (the only hosted environment: there is no staging). The second is for the copy you run from the Mac at port 6238. Enter both exactly; Onshape refuses a sign-in whose address is not on the list |
    | Type | The same type PenguinCAM's app has, if the form shows it; otherwise **Integrated Cloud App** | Onshape's documentation does not say which type a web service that later runs in Onshape's panel should pick. Tell the agent which you chose |
    | OAuth URL | Leave blank | It can be added later |
    | Permissions | Tick **Read profile information** and **Read documents** only | Leave write, delete, purchase and share unticked. PenguinSlicer never writes to Onshape. Reading documents is not used until phase 4, and is asked for now so that nobody has to approve the app a second time |
