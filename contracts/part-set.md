@@ -15,10 +15,10 @@ and keeps it in the browser's storage. From there on the part is named by the SH
 of its bytes, with its units ([the plate configuration](plate-configuration.md#a-part-in-phase-2)).
 The part set itself is not kept: it is the handing over, not a record.
 
-How the Onshape integration divides between the browser and the server, and so whether its
-part sets reach the wizard inside the browser or through the front server, is settled by
-phase 4's design ([the plan](../docs/plans/penguin-slicer-plan.md)). This contract holds in
-both cases.
+The Onshape integration's browser half makes its part sets inside the browser, each of one
+part with quantity 1, from the front server's answer to a pick: the STL's bytes, with the
+part's name and units beside them
+([the Onshape integration and the front server](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)).
 
 ## Fields
 
@@ -38,9 +38,9 @@ both cases.
 | `stl_bytes` | bytes | yes | The part's file, a binary STL, exactly as it was read or exported. |
 
 Inside the browser a part set is an object with these fields and `stl_bytes` holds the
-bytes themselves (an `ArrayBuffer`). Where a part set crosses a network as JSON, which
-phase 4's design may need, `stl_bytes` is the bytes in base64 (RFC 4648, with padding, no
-line breaks); [examples/part-set.json](examples/part-set.json) is that form.
+bytes themselves (an `ArrayBuffer`). No part set crosses a network. Written as JSON, as an
+example is, `stl_bytes` is the bytes in base64 (RFC 4648, with padding, no line breaks);
+[examples/part-set.json](examples/part-set.json) is that form.
 
 ## Rules
 
@@ -59,8 +59,9 @@ line breaks); [examples/part-set.json](examples/part-set.json) is that form.
   read "7.5 MB" by [the rule for sizes](README.md#sizes-a-user-reads)), and a binary STL of
   157,284 triangles, the most a part may have, is the largest that fits (the plate
   configuration's [limits](plate-configuration.md#limits)). The wizard checks the size before uploading
-  and does not add a larger part; whether the Onshape integration exports such a part again
-  more coarsely by itself is for phase 4's design.
+  and does not add a larger part. The Onshape integration refuses a part whose export
+  passes that size, and does not export it again more coarsely
+  ([Known future work](../docs/plans/penguin-slicer-plan.md#known-future-work)).
 - **One part, one row.** The wizard knows a part by its hash and its units together. A part
   of a part set whose hash and units are those of a part already on the plate raises that
   part's quantity by the part set's `quantity` and adds no row; the same bytes under other

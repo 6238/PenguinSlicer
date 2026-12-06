@@ -1,0 +1,7 @@
+{
+  "code": "onshape.asked_too_often",
+  "message": "Onshape asked PenguinSlicer to wait before it exports more parts.",
+  "remedy": "The part is asked for again by itself in a moment.",
+  "retryable": true,
+  "detail": "pick 1: the parts list answered 429 with Retry-After 12"
+}

@@ -1,0 +1,7 @@
+{
+  "code": "onshape.pick_unreadable",
+  "message": "PenguinSlicer could not tell which part was clicked in Onshape.",
+  "remedy": "Click the part again.",
+  "retryable": false,
+  "detail": "pick 1: no row of the reader's table finds a part id in the pick; its keys are elementId, entityType, selectionType. A fault to fix: correct the table from the pick's line."
+}

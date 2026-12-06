@@ -1,0 +1,8 @@
+{
+  "code": "onshape.unreachable",
+  "message": "Onshape did not answer while exporting Shooter Hood Rib.",
+  "where": {"part": "Shooter Hood Rib"},
+  "remedy": "Wait a moment, then click the part again.",
+  "retryable": true,
+  "detail": "pick 1: the export of part JHD: no answer from Onshape: ReadTimeout"
+}

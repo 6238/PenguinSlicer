@@ -1,0 +1,10 @@
+{
+  "defaultUnits": {
+    "units": [
+      {"key": "LENGTH", "value": "INCH"},
+      {"key": "ANGLE", "value": "DEGREE"},
+      {"key": "MASS", "value": "POUND"}
+    ]
+  },
+  "unitsDisplayPrecision": {"INCH": 3, "DEGREE": 2, "POUND": 3}
+}

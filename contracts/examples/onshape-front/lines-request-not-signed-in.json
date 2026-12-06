@@ -1,0 +1,13 @@
+{
+  "lines": [
+    {"seq": 1, "at_ms": 35, "kind": "opened", "home": "connect", "context_fields": ["document_id", "workspace_id", "element_id", "server"], "width_px": 320, "framed": true, "ancestor_origin": "https://cad.onshape.com", "target": "ancestor", "target_origin": "https://cad.onshape.com", "storage": "unknown", "storage_access": false},
+    {"seq": 2, "at_ms": 4200, "kind": "signin_window", "state": "pressed", "ms": 0},
+    {"seq": 3, "at_ms": 4201, "kind": "signin_window", "state": "opened", "ms": 1},
+    {"seq": 4, "at_ms": 9950, "kind": "signin_window", "state": "message", "ms": 5750, "outcome": "sign_in_failed", "code": "front.sign_in_refused"},
+    {"seq": 5, "at_ms": 10300, "kind": "signin_window", "state": "closed", "ms": 6100},
+    {"seq": 6, "at_ms": 10420, "kind": "signin_check", "after": "closed", "outcome": "not_signed_in", "ms": 6220},
+    {"seq": 7, "at_ms": 15000, "kind": "signin_window", "state": "pressed", "ms": 0},
+    {"seq": 8, "at_ms": 15001, "kind": "signin_window", "state": "blocked", "ms": 1},
+    {"seq": 9, "at_ms": 15010, "kind": "script_fault", "where": "connect", "detail": "TypeError: example of a fault"}
+  ]
+}

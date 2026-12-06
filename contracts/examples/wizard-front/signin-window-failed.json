@@ -1,0 +1,10 @@
+{
+  "penguinslicer": "sign_in_failed",
+  "report": {
+    "code": "front.sign_in_refused",
+    "message": "You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.",
+    "remedy": "Sign in again, and allow PenguinSlicer when you are asked.",
+    "retryable": false,
+    "detail": "Onshape answered access_denied: the user refused"
+  }
+}

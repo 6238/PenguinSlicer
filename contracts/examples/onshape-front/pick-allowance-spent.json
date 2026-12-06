@@ -1,0 +1,7 @@
+{
+  "code": "onshape.allowance_spent",
+  "message": "Something went wrong inside PenguinSlicer.",
+  "remedy": "Tell the PenguinSlicer team what you were doing when it happened.",
+  "retryable": false,
+  "detail": "Onshape answered 402: the year's allowance of calls is spent.\npick 1: the list of elements answered 402"
+}

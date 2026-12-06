@@ -16,7 +16,9 @@ machine, the development identity, no Onshape and no printer; **phase 3**, hoste
 Onshape sign-in; **phase 4**, inside Onshape's panel; **phase 5**, the printer. Each request
 below says which phase builds it. A section headed "To be built" would fix shapes that no
 component builds yet ([shapes not yet built](README.md#shapes-not-yet-built)); there is none
-today, and everything here describes the code as built.
+today, and everything here describes the code as built. What is marked phase 4 is built
+with phase 4, in the pull request that brings
+[the Onshape integration and the front server](onshape-front-server.md).
 
 This file refers to the data contracts by file and does not restate them:
 [the configuration](configuration.md), [the part set](part-set.md),
@@ -85,6 +87,14 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 | `GET` | `/guides/<guide>` | A guide page, a document for people who use PenguinSlicer; no sign-in | 3 |
+| `POST` | `/api/onshape/parts` | Inside Onshape's panel: one pick turned into one part ([the Onshape integration and the front server](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)) | 4 |
+| `POST` | `/api/onshape/lines` | Inside Onshape's panel: a batch of the page's lines for the log; a reduced set with no sign-in ([the same contract](onshape-front-server.md#post-apionshapelines--the-pages-lines)) | 4 |
+| `GET` | `/open/<file>` | The small scripts of the Connect page and of the small window's last page; no sign-in ([the same contract](onshape-front-server.md#the-small-scripts-and-their-pages)) | 4 |
+
+The three requests of phase 4's own are defined in
+[the Onshape integration and the front server](onshape-front-server.md), with the headers
+of a page in Onshape's panel, the page id and the log lines of that phase; this file holds
+what phase 4 changes in the requests it already had.
 
 The page makes no request of `/health`: it answers `200` with `{"version": "<the front
 server's version>"}` once the front server serves, and is not the page's
@@ -145,8 +155,8 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout`, `/signed-out`, `/health`, `/health/joints` and `/guides/<guide>`, which each
-say what they do without one. The sign-in is the **cookie**, one
+`/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>` and, from
+phase 4, `/open/<file>` and `/api/onshape/lines`, which each say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
 `/assets/` request without a readable cookie in date is answered `401` with the error report
@@ -183,8 +193,10 @@ and always the first ([`GET /api/me`](#who-the-user-is)). A request that acts fo
 is answered `403` with `front.group_not_allowed`, and the refusal is logged. On that answer the
 page takes the first group of `/api/me` and says so
 ([A user in several groups](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-Inside Onshape's panel, from phase 4, a group the cookie does not list first makes the front
-server read the user's groups again ([Inside Onshape's panel](#inside-onshapes-panel)).
+Inside Onshape's panel, from phase 4, the current group is chosen and sent in the same way,
+and the same refusal holds; one request only, `GET /api/me` naming the document's company,
+makes the front server read the user's groups again
+([Inside Onshape's panel](#inside-onshapes-panel)).
 
 ### The wizard's mark and the origin
 
@@ -202,8 +214,9 @@ phase 3. No `GET` changes anything, so no `GET` needs the mark.
 
 No answer carries `Access-Control-Allow-Origin` or any other header that lets another site
 read it. Every page answer carries a `Content-Security-Policy` whose `frame-ancestors` names
-Onshape's address alone (from phase 3; `'self'` on one machine), so no other site can show the
-wizard in a frame; its whole value is under [The wizard's built files](#the-wizards-built-files).
+Onshape's hosts alone (from phase 3 Onshape's one address, from phase 4 every `https` host
+under `onshape.com`; `'self'` on one machine), so no other site can show the wizard in a
+frame; its whole value is under [The wizard's built files](#the-wizards-built-files).
 
 ### The version on every answer
 
@@ -275,8 +288,9 @@ the user's work is dropped.
   proxy's error page, for one);
 - an error report whose code is one of `front.slice_unreachable`,
   `front.state_bucket_unreachable`, `front.onshape_unreachable` (on an `/api/` request),
-  `front.too_many_requests` and `front.unexpected`. An answer with a `Retry-After` header is not
-  tried again before that many seconds have passed.
+  `front.too_many_requests` and `front.unexpected`; and, from phase 4,
+  `front.sign_in_renewing`, `onshape.unreachable` and `onshape.asked_too_often`. An answer
+  with a `Retry-After` header is not tried again before that many seconds have passed.
 
 `slice.stopping` is retried by the page too, in its own way
 ([Submitting a plate configuration](#submitting-a-plate-configuration)). Every other error
@@ -326,7 +340,10 @@ The tests of the front server run the previous release's page against the new fr
 
 **Request.** No body. Any query string is kept through a sign-in. Inside Onshape's panel, from
 phase 4, the address registered with the Onshape app carries `in=onshape` and Onshape's own
-parameters (the document and element).
+parameters ([the panel context](onshape-front-server.md#the-panel-context)). The front
+server reads none of them but `in`: with `in=onshape` it makes
+[a page id](onshape-front-server.md#the-page-id), writes it into the page it answers, and
+writes the line `panel_page`, whatever it answers.
 
 **Answers.**
 
@@ -335,7 +352,7 @@ parameters (the document and element).
 | `200` | The browser is Safari, in a tab or in the panel, signed in or not | A plain page saying that PenguinSlicer needs Chrome, with none of the wizard's code (phase 3) |
 | `200` | Signed in | The wizard's page: an HTML file naming its code and style files under `/assets/`, with its version in `<meta name="penguinslicer-version" content="…">` |
 | `302` | Not signed in, outside Onshape's panel | To `/signin?return=<this path and query>`. In phase 2 the trip signs in the development identity at once |
-| `200` | Not signed in, inside Onshape's panel (`in=onshape`, phase 4) | The **Connect page**: a plain page with the header's first line and one button, Connect, and none of the wizard's code ([Inside Onshape's panel](#inside-onshapes-panel)) |
+| `200` | Not signed in, inside Onshape's panel (`in=onshape`, phase 4) | The **Connect page**: a plain page with the header's first line and one button, Connect, and none of the wizard's code; its one script is the Onshape integration's ([the Connect page](onshape-front-server.md#the-connect-page)) |
 
 The page answer is `Cache-Control: private, no-cache`: a browser may keep it but asks again on
 every load, so a reload always finds the newest version, and no proxy keeps it.
@@ -351,6 +368,9 @@ changes nothing. **Phase:** 2; the Safari page 3; the Connect page 4.
 `Cache-Control: private, max-age=31536000, immutable`, since a file of that name never changes.
 `401` `front.not_signed_in` without a sign-in, so that no browser without a signed-in user
 receives the wizard's code. `404` `front.no_such_request` for a name this release does not have.
+The small scripts of the Connect page and of the small window's last page are not under
+`/assets/`: they hold none of the wizard's code and are served at
+[`/open/<file>`](onshape-front-server.md#get-openfile) without a sign-in (phase 4).
 
 **Group:** none. **Repeat:** safe. **Phase:** 2.
 
@@ -403,7 +423,12 @@ the content security policy).*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
   ```
 
-  with `frame-ancestors https://cad.onshape.com` in place of `'self'` from phase 3. So the
+  with, hosted, `frame-ancestors https://cad.onshape.com` in place of `'self'` from phase 3
+  and `frame-ancestors https://onshape.com https://*.onshape.com` from phase 4 (every
+  `https` host under `onshape.com`, as PenguinCAM allows in production). The setting
+  `PENGUIN_ONSHAPE_EXTRA_ORIGIN`, for one machine only, adds its one origin after them
+  ([what the front server writes into a page](onshape-front-server.md#what-the-front-server-writes-into-a-page)).
+  The small window's last page carries the same policy. So the
   wizard has no inline script and no `style` attribute or element in its markup (styles set
   from code on an element's style object are allowed), loads nothing from another site, and
   may start workers from its own files or from `blob:` addresses. It uses no WebAssembly in
@@ -446,7 +471,8 @@ sequenceDiagram
 | Parameter | Required | Meaning |
 |---|---|---|
 | `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/` used |
-| `window` | no | `1` when the trip is made in the small window that the Connect button opens (phase 4) |
+| `window` | no | `1` when the trip is made in the small window that the Connect button opens (phase 4). The trip keeps it, with `page`, in its short-lived cookie |
+| `page` | no | With `window=1`: [the page id](onshape-front-server.md#the-page-id) of the page that opened the window, written in the trip's lines. A value not in a page id's form is ignored (phase 4) |
 
 **Answers.**
 
@@ -454,6 +480,7 @@ sequenceDiagram
 |---|---|---|
 | `302` | Hosted | To Onshape's approval page, with a random value of the front server's own making, which it also keeps in a short-lived cookie of its own for the callback to compare |
 | `302` | Phase 2, the development identity on | The cookie of the development identity is set and the browser goes straight to `return`, with no call to Onshape ([The development identity](../front/README.md#the-development-identity)) |
+| `200` | The development identity on, in the small window (`window=1`, phase 4) | The cookie is set and the answer is [the small window's last page](onshape-front-server.md#the-small-windows-last-page), signed in |
 
 **Signed in:** not needed; a signed-in browser makes the trip as well, which is how a
 different person is signed in. **Group:** none. **Mark:** none: it is a navigation of the
@@ -472,7 +499,7 @@ Onshape.
 | Status | When | Body |
 |---|---|---|
 | `302` | The value is the one sent out and Onshape answered both calls (who the user is, and their companies and classrooms) | Sets the cookie; to `return` |
-| `200` | The same, in the small window (`window=1`) | A small page that tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself |
+| `200` | The same, in the small window (`window=1`) | Sets the cookie; [the small window's last page](onshape-front-server.md#the-small-windows-last-page), which tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself |
 | `401` | The user refused Onshape's request | The **failed sign-in page**, with `front.sign_in_refused` |
 | `401` | The value is not the one sent out, or Onshape refused the code | The failed sign-in page, with `front.sign_in_failed` |
 | `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
@@ -483,46 +510,115 @@ The **failed sign-in page** is a plain page served by the front server, since th
 code cannot run without a sign-in: the header's first line, the error report's `message` and
 `remedy`, and that the user's parts, layout and settings are kept in this browser, with one
 button, **Sign in with Onshape**, a link to `/signin` with the same `return`
-([Signing in](../wizard/README.md#signing-in)). In the small window the failed page instead
-tells its opener `{"penguinslicer": "sign_in_failed", "report": <error report>}` and closes
-itself; the panel shows the report's sentences in place of the step, with the Connect button.
+([Signing in](../wizard/README.md#signing-in)). In the small window each failed ending is,
+with the same status, [the small window's last page](onshape-front-server.md#the-small-windows-last-page)
+instead: it holds the same sentences, tells its opener
+`{"penguinslicer": "sign_in_failed", "report": <error report>}`
+([examples/wizard-front/signin-window-failed.json](examples/wizard-front/signin-window-failed.json))
+and closes itself; the page that opened it shows the report's sentences, with the Connect
+button.
 
 **Repeat:** a callback is used once; a repeat of it finds its random value spent and answers
 `front.sign_in_failed`, and Sign in with Onshape makes a new trip. **Phase:** 3; the window 4.
 
 ### Inside Onshape's panel
 
-From phase 4 the page in Onshape's panel signs in through the **Connect** button: the first
-time in a browser, or when the sign-in has run out, the panel shows Connect, which opens
-`/signin?window=1&return=/` in a small window; the window makes the trip and closes itself
-when its callback tells the opener the outcome
+*Built in phase 4, with
+[the Onshape integration and the front server](onshape-front-server.md), which holds the
+Connect page's and the small window's pages, the headers' table and the lines.*
+
+**The trip by Connect.** The page in Onshape's panel signs in through the **Connect**
+button: the first time in a browser the front server answers the Connect page, and an open
+page whose request is answered `front.not_signed_in` shows Connect in place of the step
 ([The cookie inside Onshape's panel](../front/README.md#the-cookie-inside-onshapes-panel)).
-On `signed_in` the Connect page reloads itself, or an open page goes on with the request that
-was refused. The opener accepts a message only from the front server's own address.
 
-Every request of a page in the panel carries:
+- A press opens `/signin?window=1&page=<page id>&return=/` in a small window, in the click
+  itself and before any request. A browser that gives no window is the blocked window: the
+  page shows the Onshape integration's two sentences for it, with Connect.
+- The window makes the trip, and its last page tells its opener the outcome and closes
+  itself. The opener accepts that message only from the front server's own address and
+  only from the window it opened.
+- The page does not depend on the message: it also watches the window, and when it sees it
+  closed it asks `GET /api/me`, without `X-PenguinSlicer-Onshape-User`, who is signed in.
+  `200` is signed in. `401` is not: the page shows the report of the window's message when
+  one was heard, else the `401`'s own report, with Connect.
+- After 180 seconds with the window still open the page asks once the same way. Not signed
+  in, it goes on watching and listening for as long as the window stays open, and shows a
+  failure only once the window has closed.
+- Signed in, the Connect page loads its own address again, and an open page goes on with
+  the request that was refused.
 
-| Header | Meaning |
-|---|---|
-| `X-PenguinSlicer-In: onshape` | The request comes from the page in Onshape's panel |
-| `X-PenguinSlicer-Onshape-Document` | The id of the Onshape document the user has open |
-| `X-PenguinSlicer-Onshape-User` | The Onshape user Onshape says is signed in, when Onshape tells the panel |
-| `X-PenguinSlicer-Group` | The company of that document, when Onshape tells the panel |
+**The headers.** Every request of a page in Onshape's panel carries
+`X-PenguinSlicer-In: onshape`, `X-PenguinSlicer-Page-Id`, the document and the user
+Onshape named when it named them, and the current group as in a tab
+([the headers of a page in Onshape's panel](onshape-front-server.md#the-headers-of-a-page-in-onshapes-panel)).
 
-- **A different person.** When `X-PenguinSlicer-Onshape-User` is not the user the cookie names,
-  the request is answered `401` `front.not_signed_in`, as one that is not signed in. The page
-  makes the trip by Connect; after it, `/api/me` names the new user and the page clears the
-  previous user's stored work.
-- **The group follows the document.** With `X-PenguinSlicer-In: onshape`, a current group the
-  cookie does not list makes the front server read the user's groups again from Onshape with
-  the tokens in the cookie, and write the fresh list into the cookie in the same answer; only
-  then is the request accepted or answered `front.group_not_allowed`. Without the group
-  header, the front server finds the company of `X-PenguinSlicer-Onshape-Document` from
-  Onshape. What the browser says is never proof: it can cause a fresh read, and only
-  Onshape's answer adds a group. Outside the panel nothing causes a fresh read.
+**A different person.** On an `/api/` request other than `POST /api/onshape/lines`, when
+`X-PenguinSlicer-Onshape-User` is 24 hexadecimal characters and is not, letter case set
+aside, the user the cookie names, the answer is `401` `front.not_signed_in`, as to a
+request that is not signed in, and the line `panel_user_mismatch` is written. A value in
+any other form is ignored. The page makes the trip by Connect; after it, `/api/me` names
+the new user and the page clears the previous user's stored work.
 
-Whether Onshape tells a panel the user and the company is not known until phase 4; the headers
-are written so that either answer fits ([Left open by the guides](#left-open-by-the-guides)).
+**The loop guard.** That the id Onshape names is the id the sign-in reads is only
+believed. If, straight after a trip by Connect ends signed in, the user `/api/me` names is
+still not the panel context's user, the page stops sending
+`X-PenguinSlicer-Onshape-User`, keeps that finding in the browser's storage for thirty
+days under the two ids, and works as the signed-in user. A later load whose panel context
+names the same user sends no such header while the finding is kept; when `/api/me` then
+names another user than the finding's, the finding is dropped and the header is sent
+again. Each of the three is a line of the page's (`user_guard`).
+
+**The group follows the document, where the user belongs to it.** The page chooses the
+current group when it opens, from the `GET /api/me` it already makes:
+
+1. It sends that request with `X-PenguinSlicer-Onshape-Company`, the panel context's
+   company, unless the panel context has none or the browser remembers, from the last 24
+   hours, that this user is not in that company.
+2. With that header and `X-PenguinSlicer-In: onshape`, when the cookie does not list the
+   company, the front server reads the user's groups again from Onshape with the tokens in
+   the cookie (one call), and writes the fresh list into the cookie in the same answer,
+   the company placed straight after the first group when Onshape lists it, so that the
+   cut to 3,800 bytes keeps it. The answer is `/api/me`'s, from the fresh list.
+3. The company is among the answer's groups: it is the current group. Otherwise the
+   current group is the one a tab would open in (the group of the page's own stored plate
+   while the user has it, else the stored choice, else the first of the list), and the
+   page remembers for 24 hours that this user is not in that company.
+
+Every request then carries the current group in `X-PenguinSlicer-Group`, as in a tab, and a
+group the cookie does not list is answered `front.group_not_allowed`, as in a tab. What
+the browser says is never proof: it can cause one fresh read, and only Onshape's answer
+adds a group. No other request, in Onshape's panel or outside it, causes a fresh read.
+
+### Renewing Onshape's tokens
+
+From phase 4 two requests call Onshape for a signed-in user: `POST /api/onshape/parts` and
+`GET /api/me` naming a company. Onshape's access token lasts an hour, and a renewal spends
+the renewal token it used. So:
+
+- Before a call, when the cookie's own expiry time for the access token is within 300
+  seconds or past, and once when Onshape answers a call `401`, the front server renews the
+  tokens and makes the call with the new pair. The answer to that request sets the cookie
+  with the new pair.
+- Within one front server a user's renewals run one at a time. For 120 seconds it
+  remembers which pair replaced a renewal token: a request arriving with that spent token
+  is given the same pair without asking Onshape, and its answer sets the cookie with it.
+- An answer that moves the cookie's thirty days on ([Signed in](#signed-in)) carries the
+  newest pair this front server holds for the user, never an older one its request arrived
+  with.
+- When Onshape refuses the renewal token, the answer is `503` `front.sign_in_renewing`, a
+  quiet retry: the retry carries the browser's cookie as it then stands, which another
+  answer may have renewed. A renewal token this front server has already seen refused
+  (remembered for 600 seconds) is answered `401` `front.not_signed_in` instead, and the
+  page shows Connect.
+- Onshape not answering a renewal is `front.onshape_unreachable` on `/api/me` and
+  `onshape.unreachable` on a pick.
+
+Each case writes the line `onshape_renewal`
+([the log lines](onshape-front-server.md#the-log-lines)). The development identity has no
+tokens: with it on, neither request calls Onshape. `/api/me` answers from the cookie, and
+a pick is answered `onshape.export_failed`, its `detail` saying that the development
+identity holds no tokens.
 
 ### `POST /api/signout` — sign out
 
@@ -593,9 +689,23 @@ groups the others. The front server answers from the cookie, without calling Ons
 
 In phase 2 the answer is the development identity's made-up user and group.
 
+**Naming a company, inside Onshape's panel (phase 4).** The request may carry
+`X-PenguinSlicer-Onshape-Company`, a company's id of 24 hexadecimal characters, with
+`X-PenguinSlicer-In: onshape`. When the cookie does not list that company, the front
+server reads the user's groups again from Onshape, once, before it answers
+([Inside Onshape's panel](#inside-onshapes-panel)); the answer has the same shape, from
+the fresh list, and sets the cookie. It is the one request that calls Onshape for the
+groups after a sign-in. A header in any other form, or without
+`X-PenguinSlicer-In: onshape`, is ignored. Then the answer may also be `503`
+`front.onshape_unreachable` (Onshape did not answer; a quiet retry) or `503`
+`front.sign_in_renewing` ([Renewing Onshape's tokens](#renewing-onshapes-tokens)). Any
+other refusal of Onshape's to that call leaves the answer as the cookie has it, with the
+line `groups_read_again` saying so.
+
 See [examples/wizard-front/me.json](examples/wizard-front/me.json).
 
-**Signed in:** yes. **Group:** none. **Repeat:** safe. **Phase:** 2.
+**Signed in:** yes. **Group:** none. **Repeat:** safe; a repeat whose cookie now lists the
+company makes no call. **Phase:** 2; the company 4.
 
 ## The configuration
 
@@ -971,8 +1081,9 @@ Both kinds share these rules:
   report comes from a browser like any other request.
 - The page sends at most a few reports a minute, and the front server holds each page to the
   same limit itself, counted for the signed-in user and the report's `page`, a random id the
-  page makes when it loads (the figure is the builder's). Past it the answer is `429`
-  `front.too_many_reports`.
+  page makes when it loads (the figure is the builder's); inside Onshape's panel, from
+  phase 4, `page` is [the page id](onshape-front-server.md#the-page-id) the front server
+  wrote into the page. Past it the answer is `429` `front.too_many_reports`.
 - A report that cannot be sent, or is refused, is dropped: the page does not retry it, so a
   report can never loop.
 - **Answers:** `204`, no body; or `429` as above; or the refusals every request can meet.
@@ -2018,13 +2129,14 @@ wrong only in its `detail`. "Quiet retry" is defined under
 
 | Code | Status | When | `retryable` | The page |
 |---|---|---|---|---|
-| `front.not_signed_in` | `401` | No cookie, one neither cookie key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape | false | Makes the trip to Onshape at a quiet moment; inside the panel, Connect |
+| `front.not_signed_in` | `401` | No cookie, one neither cookie key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape, or a renewal token of Onshape's refused a second time | false | Makes the trip to Onshape at a quiet moment; inside the panel, Connect |
 | `front.sign_in_refused` | `401` | The user refused Onshape's request (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_limited` | `429` | More failed sign-ins in a minute from the client's address (an IPv6 address by its /64), or from every address, than the front server's limit; Onshape is not asked (the failed sign-in page, with `Retry-After`) | true | Sign in with Onshape, after a minute |
 | `front.sign_in_unavailable` | `503` | Signing in with Onshape is not set up on this front server, in its reduced form (the Onshape app's identifier or secret not given); `/signin` and its callback answer the failed sign-in page at once, Onshape never asked | false | Nothing, in honest use; a cookie already held goes on working |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in (the failed sign-in page) or while reading a user's groups again | true | On an `/api/` request, a quiet retry |
-| `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list, even after reading the groups again | false | Takes the first group and says so |
+| `front.sign_in_renewing` | `503` | Phase 4: Onshape refused the renewal token of the user's cookie, most often because another answer has just renewed it ([Renewing Onshape's tokens](#renewing-onshapes-tokens)) | true | Quiet retry |
+| `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list | false | Takes the first group and says so |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |
 | `front.configuration_changed` | `409` | A write whose `based_on` is no longer the saved document | false | Reload and edit again |
 | `front.configuration_invalid` | `422` | A write of a document that breaks the configuration's rules | false | Shown |
@@ -2042,6 +2154,13 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.no_such_request` | `404` | A path or method this front server does not offer | false | A fault of the page; shown |
 | `front.unexpected` | `500` | An unexpected failure inside the front server; the trace goes to the log | true | Quiet retry |
 
+`front.sign_in_renewing` reads "Your sign-in is being renewed." and "It is tried again by
+itself in a moment."
+([examples/wizard-front/sign-in-renewing.json](examples/wizard-front/sign-in-renewing.json)).
+The codes `onshape.*`, which `POST /api/onshape/parts` answers, are the Onshape
+integration's: their sentences name Onshape, since that request comes only from Onshape's
+panel ([The refusals](onshape-front-server.md#the-refusals)).
+
 One code is the slice service's and is named by this contract: `slice.stopping` (`503`,
 `retryable` true), the stopping answer to a submission
 ([Submitting a plate configuration](#submitting-a-plate-configuration)).
@@ -2051,20 +2170,16 @@ One code is the slice service's and is named by this contract: `slice.stopping` 
 Each item is owned by a guide and not settled here. The requests above are written so that
 either answer fits.
 
-- **What Onshape tells a panel** (phase 4): whether it gives the user and the company. The
-  page sends `X-PenguinSlicer-Onshape-User` and `X-PenguinSlicer-Group` when it knows them and
-  the document always; without the company the front server finds it from the document, at a
-  call to Onshape; without the user nothing triggers a new sign-in for a different person.
-  Also open there: what a user meets for a document of a company they are not in, answered
-  `front.group_not_allowed` as designed
-  ([What Onshape tells a panel](../front/README.md#what-onshape-tells-a-panel)).
+- **What Onshape tells a panel** (phase 4): whether it gives the user and the company is
+  believed, not seen. The page sends each when it has it; without the company the current
+  group is the one a tab would open in; without the user nothing triggers a new sign-in
+  for a different person. The first use of Onshape's panel shows which, in the line
+  `panel_page` ([What Onshape tells a panel](../front/README.md#what-onshape-tells-a-panel)).
 - **Whether the trip can be made unseen inside the panel, and whether Chrome sends the cookie
-  to the embedded page** (phase 4). Connect and its small window are the baseline; an unseen
-  trip would use the same `/signin` and callback
+  to the embedded page** (phase 4). Connect and its small window are what is built; an
+  unseen trip would use the same `/signin` and callback. The cookie of the embedded page is
+  believed from PenguinCAM's panel, and `panel_page` says at each load whether one came
   ([What Chrome allows an embedded page](../front/README.md#what-chrome-allows-an-embedded-page)).
-- **Two requests renewing Onshape's tokens at once** (phase 4): answers that each rewrite the
-  cookie could spoil it
-  ([Two requests renewing the tokens at once](../front/README.md#two-requests-renewing-the-tokens-at-once)).
 - **A user's fifth progress stream.** It is refused with `front.too_many_streams`; what the page
   shows, or whether it follows by `GET /api/slices/<slice>` every second or two instead, is the
   wizard's to settle

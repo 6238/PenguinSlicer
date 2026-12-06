@@ -1,0 +1,19 @@
+{
+  "context": {
+    "document_id": "5f0c2a9e1b7d4c3a8e6f0001",
+    "workspace_id": "5f0c2a9e1b7d4c3a8e6f0002",
+    "element_id": "5f0c2a9e1b7d4c3a8e6f0004",
+    "configuration_unfilled": true,
+    "server": "https://cad.onshape.com"
+  },
+  "pick": {
+    "elementId": "5f0c2a9e1b7d4c3a8e6f0004",
+    "entityType": "BODY",
+    "partId": "JHD",
+    "occurrencePath": ["MSubAssembly1Instance00", "MGussetInstance0000002"],
+    "selectionId": "JHD",
+    "selectionType": "ENTITY"
+  },
+  "pick_number": 2,
+  "message_id": "penguinslicer-2"
+}

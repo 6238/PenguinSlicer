@@ -1,0 +1,8 @@
+{
+  "code": "onshape.export_failed",
+  "message": "Onshape could not export Shooter Hood Rib, so it was not added.",
+  "where": {"part": "Shooter Hood Rib"},
+  "remedy": "Check in Onshape that it is one closed solid, not a surface and not several bodies, and that its Part Studio rebuilds with no red features.",
+  "retryable": false,
+  "detail": "pick 1: the export of part JHD answered 400 at hop 0"
+}

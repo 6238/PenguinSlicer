@@ -486,7 +486,8 @@ Every test uses the fake Onshape; none reaches Onshape.
 - **`contracts/`**: a new contract, the Onshape integration and the front server (the two
   requests, the pick's shape, the small scripts' pages, the lines, and the browser half's
   interface to the wizard); the wizard and the front server's contract brought up to this
-  design; the part set's contract unchanged.
+  design; the part set's contract unchanged in its shapes, saying now where its part sets
+  are made.
 - **The joined suite**: one test, the page in Chromium inside the fake Onshape's page,
   over the real front server and the fake's interface: Connect, the small window, a click
   on a part, the part on the Parts step. The fake's page runs on another port of the same

@@ -7,6 +7,7 @@ outside its own folder.
 |---|---|---|---|
 | Part set | The Onshape integration, or a file upload | Wizard | [part-set.md](part-set.md) |
 | The wizard's requests and the front server's answers | Wizard | Front server, and back | [wizard-front-server.md](wizard-front-server.md) |
+| The Onshape integration and the front server: a pick turned into a part, the lines of the page in Onshape's panel, the small scripts of signing in there, and the browser half's interface to the wizard (phase 4) | The Onshape integration's browser half | Front server, and back; and the wizard | [onshape-front-server.md](onshape-front-server.md) |
 | Configuration | Front server | Wizard | [configuration.md](configuration.md) |
 | Table of settings | Slice service, through the front server | Wizard | [settings-table.md](settings-table.md) |
 | Plate configuration | Wizard, through the front server | Slice service | [plate-configuration.md](plate-configuration.md) |

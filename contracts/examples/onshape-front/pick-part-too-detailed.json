@@ -1,0 +1,8 @@
+{
+  "code": "onshape.part_too_detailed",
+  "message": "Shooter Hood Rib is too detailed to print here: it is larger than 7.5 MB, so it was not added.",
+  "where": {"part": "Shooter Hood Rib"},
+  "remedy": "Simplify the part in Onshape, then click it again.",
+  "retryable": false,
+  "detail": "pick 1: the export of part JHD passed 7,864,320 bytes at hop 1; reading stopped"
+}

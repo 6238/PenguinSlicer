@@ -1,0 +1,7 @@
+{
+  "code": "onshape.document_not_readable",
+  "message": "Onshape did not let PenguinSlicer read this document.",
+  "remedy": "Check that the document is shared with you in Onshape, then click the part again.",
+  "retryable": false,
+  "detail": "pick 1: the list of elements answered 403"
+}
