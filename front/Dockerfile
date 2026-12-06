@@ -3,7 +3,7 @@
 # Built with the repository's root as its context, as Railway builds it when given the root
 # and this file's path (RAILWAY_DOCKERFILE_PATH=front/Dockerfile):
 #
-#     docker build -f front/Dockerfile --build-arg RAILWAY_GIT_COMMIT_SHA=$(git rev-parse HEAD) .
+#     docker build -f front/Dockerfile --build-arg PENGUIN_RELEASE_COMMIT=$(git rev-parse HEAD) .
 #
 # It holds the wizard's built files, the front server with printer delivery's relay (a path
 # dependency, delivery/relay/), and the printer connector's folder it serves
@@ -32,14 +32,20 @@ RUN uv sync --frozen --no-dev --project front && rm -rf /root/.cache
 COPY delivery/connector delivery/connector
 COPY --from=wizard /build/wizard/dist wizard/dist
 
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin penguin
+
 # The version, `YYYYMMDDTHHMMSSZ-<commit>`: the moment of this build in UTC, then the first
-# seven characters of the commit Railway built (RAILWAY_GIT_COMMIT_SHA, given to a build from
-# GitHub), or 0000000 when the build was given none.
+# seven characters of the commit built. The commit is PENGUIN_RELEASE_COMMIT, the variable the
+# deploy command sets on the service at Railway (which passes a service variable to a build
+# that declares it as an argument), else RAILWAY_GIT_COMMIT_SHA (Railway's, for a build from
+# GitHub), else 0000000; and 0000000 too when the one given is shorter than seven characters
+# or not of hexadecimal digits. Declared last, so a new commit rebuilds only this step.
+ARG PENGUIN_RELEASE_COMMIT=
 ARG RAILWAY_GIT_COMMIT_SHA=
-RUN commit="$(printf '%s' "${RAILWAY_GIT_COMMIT_SHA:-0000000}" | cut -c1-7 | tr 'A-F' 'a-f')" \
-    && case "$commit" in *[!0-9a-f]*|"") commit=0000000 ;; esac \
-    && printf '%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$commit" > /app/release-version \
-    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin penguin
+RUN commit="${PENGUIN_RELEASE_COMMIT:-${RAILWAY_GIT_COMMIT_SHA:-0000000}}" \
+    && commit="$(printf '%s' "$commit" | cut -c1-7 | tr 'A-F' 'a-f')" \
+    && case "$commit" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) commit=0000000 ;; esac \
+    && printf '%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$commit" > /app/release-version
 
 USER penguin
 EXPOSE 8600
