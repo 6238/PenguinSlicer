@@ -1,0 +1,118 @@
+{
+  "answers": [
+    {
+      "request": "token exchange",
+      "shape": {
+        "access_token": "str(24)",
+        "expires_in": 3437,
+        "refresh_token": "str(32)",
+        "scope": "OAuth2ReadPII OAuth2Read",
+        "token_type": "bearer"
+      },
+      "status": 200
+    },
+    {
+      "request": "/users/sessioninfo",
+      "shape": {
+        "canMakePersonalCopies": "bool",
+        "clientId": "str(40)",
+        "company": null,
+        "companyPlan": "bool",
+        "companyUserState": 0,
+        "confirmationRequested": "bool",
+        "documentationName": null,
+        "documentationNameOverride": null,
+        "email": "str(16)",
+        "firstName": "str(5)",
+        "globalPermissions": null,
+        "href": "str(62)",
+        "id": "str(24)",
+        "image": "str(28)",
+        "invitationState": "int",
+        "isExternal": "bool",
+        "isGuest": "bool",
+        "isLight": "bool",
+        "isOnshapeSupport": "bool",
+        "jsonType": "BTUserOAuth2SummaryInfo",
+        "lastLoginTime": "str(29)",
+        "lastName": "str(5)",
+        "name": "str(11)",
+        "oauth2Scopes": 4097,
+        "personalMessageAllowed": "bool",
+        "planGroup": "str(12)",
+        "role": "int",
+        "roles": {
+          "item_shapes": [
+            "str(4)",
+            "str(9)"
+          ],
+          "list_length": 2
+        },
+        "scheduledRemovalDate": null,
+        "showOffBoardingNotification": "bool",
+        "source": "int",
+        "state": "int"
+      },
+      "status": 200
+    },
+    {
+      "request": "/companies",
+      "shape": {
+        "href": "str(74)",
+        "items": {
+          "item_shapes": [
+            {
+              "address": {
+                "address": null,
+                "city": null,
+                "country": null,
+                "countryCode": null,
+                "id": null,
+                "state": null,
+                "stateCode": null,
+                "zip": null
+              },
+              "admin": "bool",
+              "awsCmkKmsArn": null,
+              "description": null,
+              "domainPrefix": null,
+              "enterpriseBaseUrl": null,
+              "enterpriseSubtype": 0,
+              "href": "str(66)",
+              "id": "str(24)",
+              "image": null,
+              "name": "str(16)",
+              "noPublicDocuments": "bool",
+              "ownerId": "str(24)",
+              "purchase": null,
+              "secondaryDomainPrefixes": {
+                "item_shapes": [],
+                "list_length": 0
+              },
+              "state": "int",
+              "type": 0
+            }
+          ],
+          "list_length": 1
+        },
+        "next": null,
+        "previous": null
+      },
+      "status": 200
+    }
+  ],
+  "callback_query": {
+    "code": "str(24)",
+    "state": "str(43)"
+  },
+  "calls": 2,
+  "cookie_bytes": 428,
+  "groups_dropped": 0,
+  "groups_kept": 1,
+  "groups_read": 1,
+  "outcome": "signed_in",
+  "token_lengths": {
+    "access_token": 24,
+    "refresh_token": 32
+  }
+}

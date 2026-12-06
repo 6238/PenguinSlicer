@@ -122,7 +122,7 @@ def test_the_command_records_one_sign_in_and_stops(tmp_path, onshape):
         assert personal not in text
     # The watch of conftest.py holds every token and code the stand-in issued against the
     # lines; the record is held here.
-    assert '"access_token": 1000' in text and "Bearer" in text
+    assert '"access_token": 1000' in text and "bearer" in text
 
 
 def test_a_refused_sign_in_is_recorded_and_the_command_fails(tmp_path, onshape):

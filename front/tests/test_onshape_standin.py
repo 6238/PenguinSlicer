@@ -47,8 +47,8 @@ def test_a_whole_sign_in_counts_two_calls(onshape, http):
     returned = approve(http)
     assert returned["state"] == "st4te"
     tokens = exchange(http, returned["code"]).json()
-    assert tokens["token_type"] == "Bearer" and tokens["expires_in"] == 3600
-    assert len(tokens["access_token"]) == len(tokens["refresh_token"]) == onshape.token_chars
+    assert tokens["token_type"] == "bearer" and tokens["expires_in"] == 3600
+    assert (len(tokens["access_token"]), len(tokens["refresh_token"])) == (24, 32)   # as real Onshape's
     bearer = {"Authorization": f"Bearer {tokens['access_token']}"}
     assert http.get("/api/v13/users/sessioninfo", headers=bearer).json() == onshape.user
     listing = http.get("/api/v13/companies", params={"activeOnly": "true"}, headers=bearer)

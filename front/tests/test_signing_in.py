@@ -222,7 +222,7 @@ def test_the_cookie_holds_onshapes_two_tokens_and_when_the_access_token_runs_out
     value = set_cookie(answer, COOKIE_NAME).split(";", 1)[0].split("=", 1)[1]
     identity = CookieKey(KEY).open(value, clock.now())
     assert set(identity.tokens) == {"access", "refresh", "expires_at"}
-    assert len(identity.tokens["access"]) == onshape.token_chars
+    assert len(identity.tokens["access"]) == onshape.access_chars
     assert identity.tokens["expires_at"] == int(clock.now()) + 3600
 
 
