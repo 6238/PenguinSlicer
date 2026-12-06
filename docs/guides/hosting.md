@@ -14,14 +14,21 @@ this way.
   other services. There is no staging environment: a release goes straight to production,
   and the suites inside the container are what stands before it.
 - **Two Railway services.** `penguinslicer-front` runs the front server (the wizard's pages,
-  sign-in, the relay for printers). `penguinslicer-slice` runs the slicer; it has no public
-  address and is reached only by the front server, over Railway's private network.
+  sign-in, the relay for printers). `penguinslicer-slice` runs the slice service; it has no
+  public address and is called only by the front server, over Railway's private network,
+  which it shares with the Railway project's other services
+  ([what that lets through](../specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through)).
 - **Two buckets at Cloudflare R2.** `penguinslicer-state` holds sliced files and records;
   `penguinslicer-log` holds the log, kept ninety days.
 - **Cloudflare** holds the DNS for `popcornpenguins.com` and passes requests on to Railway.
 - **Every setting that is not a secret** is written in one file, `deploy/settings.toml`. A
   setting changed by hand at Railway is put back the next time the setup command runs, so a
   setting is changed in that file, by pull request, and then the setup command is run.
+
+- **The development copy** runs on one machine at `http://localhost:6238`, the second
+  redirect address of the Onshape app. PenguinCAM's development server is pinned to the
+  same port by its own Onshape app, so on one machine the two cannot run at the same time
+  when the development copy signs in with Onshape.
 
 Never touch the Railway project's other services, their variables, volumes or domains. The
 commands in `deploy/` refuse every name but PenguinSlicer's own.
@@ -41,6 +48,11 @@ python3 -m penguin_deploy check              # the deploy check alone
 `make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>` and `make -C deploy check`
 do the same. The deploy check runs the front server's own check, so run
 `make -C front install` once first.
+
+The deploy command uploads each release to Railway with Railway's own command-line tool,
+`railway`, so it must be installed and on the path where the deploy command runs, as
+[Railway's documentation](https://docs.railway.com/cli) says; the setup command and the
+deploy check do not use it.
 
 They read everything from the shell's environment, and ask nothing, so a GitHub workflow can
 run them:
@@ -242,9 +254,17 @@ In an emergency, skip step 1 and step 4: everyone signs in again.
 As [the relay's procedure](../../delivery/README-details.md#replacing-the-relays-secret-key)
 says: move `PENGUIN_RELAY_SECRET_KEY` to `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, set a new
 64-hexadecimal-digit value (made as for the cookie key), deploy, and once
-`python -m penguin_front previous-key-connectors` (run where the front server's settings
-are, as that procedure says) lists no connector, or after one week, delete the previous key
-and deploy. A connector switched off for that whole week must be paired again. In an
+`python -m penguin_front previous-key-connectors` lists no connector, or after one week,
+delete the previous key and deploy. The command reads the front server's settings and its
+state bucket, so it runs inside the front service's container, from a shell Railway opens
+there (`railway ssh` needs an SSH key registered with Railway first):
+
+```
+railway ssh --project 5efcca6a-ec51-449a-8bd2-e5d42569d74f --environment production --service penguinslicer-front -- /app/front/.venv/bin/python -m penguin_front previous-key-connectors
+```
+
+That a shell opened this way holds the service's variables is believed, not yet tried: if
+the command stops naming a missing setting, it did not. A connector switched off for that whole week must be paired again. In an
 emergency, no previous key: every printer is paired again.
 
 ### The R2 credentials
@@ -323,8 +343,40 @@ where others can help.
   The previous deployment goes on serving while a new one cannot pass its health check.
 - **A container misbehaves.** **Restart** on the deployment's menu restarts it in place
   (several seconds with nothing answering); a redeploy starts a new container first.
-- **The slicer's own checks** run inside its container:
+- **The slice container's own checks** run inside it:
   `railway ssh --project 5efcca6a-ec51-449a-8bd2-e5d42569d74f --environment production --service penguinslicer-slice -- /app/slice/container/check-container.sh`
   ([the slice service's checks](../../slice/README-details.md#the-slice-containers-checks)).
 - **Change no setting by hand** but to stop harm: the next setup puts it back. Change
   `deploy/settings.toml` by pull request.
+
+### The two empty entries in staging
+
+`penguinslicer-front` and `penguinslicer-slice` each still have an entry in the Railway
+project's `staging` environment, left from the evening of Sat 2026-12-05 before the owner
+decided against staging. Each is empty: no deployment, domain, variable or volume, so it
+runs nothing, serves nothing and, by Railway's billing by use, should cost nothing. Nothing
+of PenguinSlicer's reads or needs them.
+
+A Railway service is one object across a project's environments. Deleting one was refused
+to the owner's token ("Not Authorized"), with the environment named and without it, and
+Railway's documentation says a project's editors cannot delete services: only the Railway
+project's owner, the co-lead, can remove them. They may also be left as they are.
+
+To remove them, the Railway project's owner:
+
+1. Opens `https://railway.com`, the project "Popcorn Penguins", and switches the
+   environment (at the top of the project's page) to **staging**. Never do this in
+   **production**: there the same two services are PenguinSlicer.
+2. For each of the two, opens the service, its **Settings** tab, and at the bottom, in the
+   danger section, deletes it. Railway's documentation gives only that path ("Delete a
+   service by opening the project's settings and scrolling to the danger section") and
+   does not say whether a delete made with `staging` open removes the service from that
+   environment alone; its command-line tool documents `railway service delete` as "Delete a
+   service from an environment".
+3. Switches back to **production** and checks that `penguinslicer-front` and
+   `penguinslicer-slice` are still there, with their deployments. If they are gone, run the
+   setup command and then the deploy command with `--every-service`: the setup command
+   makes both again, with new keys, which signs every user out and unpairs every printer.
+
+Leaving the two entries costs nothing known; removing them risks that cost until Railway's
+behaviour is known.

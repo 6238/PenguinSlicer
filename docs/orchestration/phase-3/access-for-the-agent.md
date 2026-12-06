@@ -23,14 +23,15 @@ follow.
 | 1 | Railway | Make an account token in your co-lead's Railway account | `RAILWAY_API_TOKEN` |
 | 2 | Cloudflare | Enable R2 on the account | Nothing new |
 | 3 | Cloudflare | Add two permissions to the Cloudflare token the agent already holds | The same `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`, with more scope |
-| 4 | Onshape | Register the PenguinSlicer Onshape app | `PENGUINSLICER_ONSHAPE_CLIENT_ID`, `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` |
+| 4 | Onshape | Register the PenguinSlicer Onshape app | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`; the client identifier, which is not a secret, pasted in the conversation |
 
 Each secret goes into the Keychain with `make secret-set` and reaches the agent as an
 environment variable when its shell is next entered from the Mac. The agent never needs a
 secret pasted into the conversation or written to a file.
 
-One choice in this guide is yours:
-[who owns the PenguinSlicer Onshape app](#your-choice-who-owns-the-penguinslicer-onshape-app).
+**The steps to follow now are [the owner's steps](owner-steps.md)**, written Sat
+2026-12-05 after the trials; where this guide and they differ, they are right. This guide
+stays as the record of the access asked for the trials.
 
 ## Terms
 
@@ -71,8 +72,8 @@ Observed from the agent container on Thu 2026-12-03:
 ## Step 1. Railway
 
 PenguinSlicer runs in the Railway account of your co-lead, which is on the Hobby plan and
-which you reach without access to its plan or billing settings (your decision of Sun
-2026-12-06). So there is one thing to do, making the Railway token, and three things to
+which you reach without access to its plan or billing settings (your decision of Sat
+2026-12-05). So there is one thing to do, making the Railway token, and three things to
 know first.
 
 ### 1a. What the Hobby plan gives
@@ -96,9 +97,10 @@ goes on the account's bill.
 
 Railway offers a hard limit on a workspace's spending, and when it is reached Railway
 takes every service in the workspace offline. In an account that runs other live sites
-that would take them down too, so no hard limit is set for the trials. The agent bounds
-the cost itself instead: every trial container is small unless a measurement needs
-memory, and each is stopped as soon as its measurement is taken. Whoever can open the
+that would take them down too, so no spending limit is set, for the trials or after them
+(your decision of Sat 2026-12-05). The agent bounds the trials' cost itself instead: every
+trial container is small unless a measurement needs memory, and each is stopped as soon as
+its measurement is taken; PenguinSlicer's own limits bound the hosted service's. Whoever can open the
 account's usage page (`https://railway.com/workspace/usage`) can set an email alert there,
 which costs nothing and stops nothing.
 
@@ -285,9 +287,8 @@ This step does not block the Railway and Cloudflare trials. Do it when convenien
 
 ### Register the app
 
-1. Sign in at `https://cad.onshape.com` with the account that will own the app (see
-   [the choice below](#your-choice-who-owns-the-penguinslicer-onshape-app); the steps
-   here are for your own account).
+1. Sign in at `https://cad.onshape.com` with your own account, which owns the app
+   ([who owns the PenguinSlicer Onshape app](#who-owns-the-penguinslicer-onshape-app)).
 2. Open `https://cad.onshape.com/appstore/dev-portal`, or click your account icon at the
    top right, then **My account**, then **Developer**.
 3. Open **OAuth applications** and click **Create new OAuth application**.
@@ -305,15 +306,18 @@ This step does not block the Railway and Cloudflare trials. Do it when convenien
 
 5. Create the application. Onshape shows the secret once ("You will not be able to access
    this secret key again"): copy it straight into the Keychain.
-6. The client identifier is on the app's **Keys and secret** tab.
+6. The client identifier is on the app's **Keys and secret** tab. It is not a secret (every
+   user who signs in sees it in the address bar): paste it to the agent in the
+   conversation, and it is written into the repository's settings file.
 7. On the Mac, in `~/agents/control`:
-   `make secret-set SCOPE=popcornpenguins NAME=PENGUINSLICER_ONSHAPE_CLIENT_ID` and
    `make secret-set SCOPE=popcornpenguins NAME=PENGUINSLICER_ONSHAPE_CLIENT_SECRET`.
 
-The two names carry the prefix `PENGUINSLICER_` because the container already holds
+The secret's name carries the prefix `PENGUINSLICER_` because the container already holds
 `ONSHAPE_CLIENT_ID` and `ONSHAPE_CLIENT_SECRET` for PenguinCAM's development app, and the
-two apps must not be confused. (The hosted front server will read its own copies as
-settings in Railway, under the names its guide gives.)
+two apps must not be confused. The front server reads its own as
+`PENGUIN_ONSHAPE_CLIENT_ID` (a setting in `deploy/settings.toml`) and
+`PENGUIN_ONSHAPE_CLIENT_SECRET` (given to it at Railway by the setup command), and never
+the two names PenguinCAM's app uses.
 
 Whether a redirect URL can be added or changed after registering is not stated in
 Onshape's documentation. PenguinCAM's app was registered with two, so entering both now
@@ -327,9 +331,8 @@ calls that succeed count. A sign-in makes two. The trials need on the order of t
 sign-ins, so tens of calls. The Developer page has an API usage view showing the year's
 count.
 
-One question in the architecture is answered by the documentation: two apps owned by the
-same account draw on the same allowance, because calls count against the owner, not the
-app.
+Calls count against the app's owner, not the app, so every app you own draws on the same
+allowance; PenguinSlicer has one app, serving the hosted service and the copy on the Mac.
 
 ### What you will be asked to do during the Onshape trial
 
@@ -339,46 +342,19 @@ what comes back. To learn whether another account can approve the app, the same 
 is opened once by someone with a different Onshape account, or by you with a second
 account if you have one.
 
-### Your choice: who owns the PenguinSlicer Onshape app
+### Who owns the PenguinSlicer Onshape app
 
-**What this is.** An Onshape OAuth app belongs either to a person or to a company or
-classroom. The owner decides whose yearly allowance the app's calls are counted against,
-and who can edit the app and replace its secret.
+Your own Onshape account owns it (your decision of Sat 2026-12-05). So its calls count
+against your personal allowance (2,500 a year on a Free, Standard or student account),
+shared with any other app you own; only you can edit the app or replace its secret; and a
+user who signs in spends nothing of their own allowance. The hosted service makes two calls
+at each sign-in and none otherwise until phase 4, so twenty people each signing in from two
+browsers spend about 80 calls of the 2,500. The allowance stops mattering once the app is
+public in Onshape's App Store, which you intend.
 
-**What is true today.** PenguinSlicer has no app. PenguinCAM's development app is
-registered somewhere the agent cannot see. The architecture's figures: the hosted service
-makes two calls at each sign-in and none otherwise until phase 4, so twenty people each
-signing in from two browsers spend about 80 calls of a 2,500 allowance.
-
-**Option A: your own account** (the Developer page, as in the steps above).
-
-- Calls count against your personal allowance: 2,500 a year on a Free, Standard or
-  student account.
-- Only you can edit the app or replace its secret.
-- Any other app you own, PenguinCAM's development app included if it is yours, draws on
-  the same 2,500.
-
-**Option B: a company or classroom** (its settings page, Developer section, by one of its
-administrators).
-
-- Calls count against the company's or classroom's allowance. For an educator's classroom
-  Onshape's table gives 2,500 a year for the whole classroom, shared with every other use
-  of the API in it; for a Professional company, 5,000 for each user.
-- Its administrators can edit the app, so the app does not depend on one person.
-- If PenguinCAM's production app lives there, the two products share that allowance.
-
-**Under either option** a user who signs in spends nothing of their own allowance, and
-the allowance stops mattering once the app is public in Onshape's App Store, which you
-intend.
-
-**Recommendation.** Option A. It needs nobody else, phase 3's use is a small part of
-2,500, and the app's owner matters less once the app is public.
-
-**What is not known.** Which kind of Onshape account you have and so which allowance
-applies; where PenguinCAM's apps are registered and how much of that allowance they
-spend; and whether an app can be moved from a person to a company later (Onshape's
-documentation does not say). If it cannot, publishing from a personal account ties the
-public app to that account.
+Not known: which kind of Onshape account you have, and so which allowance applies; and
+whether an app can be moved from a person to a company later (Onshape's documentation does
+not say). If it cannot, publishing from your account ties the public app to it.
 
 ## What the trials will find out
 

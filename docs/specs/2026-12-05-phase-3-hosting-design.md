@@ -56,7 +56,7 @@ These terms belong to this design; every other term is the plan's or the archite
 | Term | Meaning |
 |---|---|
 | **the Railway project** | The project "Popcorn Penguins" at Railway, in the workspace of a co-lead of FRC Team 6238, which also runs the Popcorn Penguins' website, PenguinCAM and two other services. |
-| **the environment** | The Railway project's `production` environment, the only one PenguinSlicer uses: its containers, private network, variables and address. (The Railway project has a `staging` environment of its own for other services; nothing of PenguinSlicer's runs there.) |
+| **the environment** | The Railway project's `production` environment, the only one PenguinSlicer uses: its containers, private network, variables and address. (The Railway project has a `staging` environment of its own for other services; nothing of PenguinSlicer's runs there, and the two empty entries the trials left there are listed under [What the trials leave behind](#what-the-trials-leave-behind).) |
 | **the front service** | The Railway service `penguinslicer-front`, which runs the front server's container. |
 | **the slice service at Railway** | The Railway service `penguinslicer-slice`, which runs the slice container. (The plan's "slice service" stays the component.) |
 | **hosted address** | The public address of the front service: `https://penguinslicer.popcornpenguins.com`. |
@@ -64,7 +64,7 @@ These terms belong to this design; every other term is the plan's or the archite
 | **deploy** | Putting a release's image into one service. The word is used for nothing else: bringing a whole release to the environment is "running the deploy command". |
 | **draining time** | The time Railway gives a container between telling it to stop and killing it. |
 | **health check** | The request Railway makes of a new container, waiting for an answer of success before it sends the container any traffic. |
-| **deploy check** | The script that checks the hosted service after the deploy command has deployed to it (the architecture's "short scripted check" after each deploy; the front server's `test-hosted`). |
+| **deploy check** | The script that checks the hosted service after the deploy command has deployed to it (the front server's `check-deploy`, run by its make target `test-hosted`). |
 | **the setup command** | The command, kept in the repository, that creates and corrects the services, settings, buckets and DNS records. |
 | **the deploy command** | The command, kept in the repository, that deploys a release to the services that need it and runs the deploy check. |
 | **the development copy** | The front server and slice service an owner or agent runs on one machine, reached at `http://localhost:6238`. |
@@ -87,7 +87,7 @@ flowchart TB
 The diagram is the whole of PenguinSlicer's hosting: one environment.
 
 **The Railway project.** Both services are created in the Railway project, in its
-`production` environment, by a script in the repository that names only these two services. Nothing of
+`production` environment, by the setup command, which names only these two services. Nothing of
 PenguinSlicer's is created anywhere else at Railway, and no other service, volume, variable
 or setting of the Railway project is read for its values or changed. Each service runs one
 container, always on (Railway's serverless setting off), in the US West region, with
@@ -124,9 +124,12 @@ The slice container's image holds the slice service and the pinned Orca, taken b
 service's own install script, so the Orca version and its checksums are written in one
 place. Each server runs as an unprivileged Unix user, and Orca as a third.
 
-There is no docker in the agents' containers, so an image is checked where it runs: each
-image has a documented check that is run inside the running container at Railway (the slice
-container's is built and passes; the front server's is built and not yet run).
+There is no docker in the agents' containers. The slice container's checks run inside the
+running container at Railway, from `railway ssh`, and pass there. The front server's image
+check starts the image under docker; with no docker, the same checks run the image's own
+start command from a checkout, which passes. The front server's image is built at Railway,
+and no check has run inside its running container: the deploy check, against the hosted
+service, is the first.
 
 **The version.** The front server's version is its build moment and the commit it was built
 from. The deploy command gives the build the commit. Every answer carries the version, which
@@ -161,12 +164,10 @@ deploy, and of an outage whenever a new release cannot start.
 ### The front service
 
 The health check is the front server's health route, which answers only once the server can
-serve. The draining time is the front server's own bound on stopping plus 15 seconds. Asked
-to stop, the front server finishes the uploads and downloads in progress, closes its
-progress streams and answers its held syncs, as the architecture says, so pages and
-connectors reconnect and reach the new container.
-
-The draining time is 45 seconds: the front server's bound on stopping, 30 seconds, plus 15.
+serve. The draining time is 45 seconds: the front server's own bound on stopping, 30
+seconds, plus 15. Asked to stop, the front server finishes the uploads and downloads in
+progress, closes its progress streams and answers its held syncs, as the architecture says,
+so pages and connectors reconnect and reach the new container.
 
 **Two front servers are alive at once,** from the moment the new one starts until the old
 one is killed, and Railway tells the old one to stop only after the new one is serving. The
@@ -254,10 +255,13 @@ this case.
   on both paths and which held the true address in the trials. A setting tells the front
   server it is behind Railway's edge; the settings file sets it, and the setup command
   refuses a settings file without it, since without it every stranger would count as one
-  address. One caller can still invent that header: a service inside the environment's
-  private network, which reaches the front server without passing the edge.
-  That is the slice container alone, which could at worst use up the pairing-code offers of
-  an address, and is accepted.
+  address. One kind of caller can still invent that header: a process inside the
+  environment's private network, which reaches the front server without passing the edge.
+  That is the slice container, and every other service of the Railway project in the
+  environment (*believed*, from Railway's documentation: one private network for each
+  project and environment). Such a caller could at worst use up the pairing-code offers of
+  an address, and that is accepted; what else the private network lets through is under
+  [What the private network lets through](#what-the-private-network-lets-through).
 - **The sign-in cookie cannot be set by another site of the zone.** The hosted address
   shares `popcornpenguins.com` with the Railway project's other sites, and a site can set a
   cookie for the whole zone. When hosted, the cookie's name carries the prefix (`__Host-`)
@@ -271,7 +275,7 @@ this case.
 | `penguinslicer-log` | The log bucket | Every file after ninety days |
 
 The buckets are private, in the Cloudflare account that holds the zone, and are created with
-their rules by the same script that creates the Railway services. The R2 trial confirmed what
+their rules by the setup command, which also creates the Railway services. The R2 trial confirmed what
 the design relies on: a write only if the file is absent, a write only if it has not
 changed, a listing that is current at once, and that storing a file again restarts the
 three-day count.
@@ -301,9 +305,24 @@ One Onshape app, "PenguinSlicer", owned by the owner's Onshape account, serves t
 service and development. It asks to read the user's profile and documents and never to
 write. Its two redirect addresses are the hosted address's and the development copy's
 (`http://localhost:6238`), each followed by the callback's path `/signin/callback`. The front
-service holds its client id and secret. One app for both follows from the owner registering
-one app: its cost is that the development copy's sign-ins are counted against the same
-yearly allowance as the hosted service's (two calls a sign-in).
+server reads the app's client identifier from `PENGUIN_ONSHAPE_CLIENT_ID`, a setting kept in
+the settings file, and its secret from `PENGUIN_ONSHAPE_CLIENT_SECRET`, which the setup
+command gives the front service from the owner's `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`.
+Nothing of PenguinSlicer's reads `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET`, the names
+PenguinCAM's development app has in the agents' containers, so the two apps cannot be mixed
+up. One app for both follows from the owner registering one app: its cost is that the
+development copy's sign-ins are counted against the same yearly allowance as the hosted
+service's (two calls a sign-in).
+
+The development copy's redirect address is port 6238 of the machine, the port PenguinCAM's
+development server is pinned to by its own Onshape app. So on one machine the development
+copy, when it signs in with Onshape, and PenguinCAM's development server cannot run at the
+same time. The calibration run of the stand-in for Onshape on one machine uses port 6238
+too, for the same reason.
+
+Failed sign-ins are limited: a client that keeps sending the front server back from
+Onshape with codes that fail is refused past a small number a minute, so nobody can make
+the front server send Onshape token exchanges without limit.
 
 The front server sends its sign-in requests to the Onshape addresses PenguinCAM's working
 code uses, and a setting switches it to the addresses Onshape's documentation names.
@@ -321,8 +340,8 @@ holds none.
 | Secret | Who makes it | Where it lives |
 |---|---|---|
 | The Onshape app's client secret | The owner, at Onshape | The owner's Keychain, and the front service |
-| The cookie key | The setup script, at random, sent straight to Railway and never shown | The front service |
-| The relay's secret key | The setup script, the same way | The front service |
+| The cookie key | The setup command, at random, sent straight to Railway and never shown | The front service |
+| The relay's secret key | The setup command, the same way | The front service |
 | The credential that reads and writes the two buckets | The owner, at Cloudflare | The owner's Keychain, and the front service |
 | The credential that only reads the log bucket | The owner, at Cloudflare | The owner's Keychain |
 | The agents' Railway token and Cloudflare token | The owner | The owner's Keychain |
@@ -338,7 +357,7 @@ The settings that are not secret (the hosted address, the Onshape app's client i
 the slice service's private address,
 the buckets' names and R2's endpoint, the bound on stopping, the memory ceiling, the
 Dockerfile's path, the draining time, the health check's path) are written in one file in
-the repository, which the setup script applies. The repository is
+the repository, which the setup command applies. The repository is
 where a setting is changed; a setting changed by hand at Railway is put back by the next
 run.
 
@@ -359,8 +378,11 @@ PenguinSlicer's own:
   and says so, since a new key signs every user out or unpairs every printer. It checks that
   the slice service at Railway has no public domain, and fails if it has one. It can be
   run again at any time and changes nothing that is already right. It reads the secrets the
-  owner made from the shell's environment and stops, naming the missing variable, when one is
-  absent.
+  owner made from the shell's environment and checks at its start that everything it needs
+  is present, stopping, naming the missing variable, before it changes anything. It tries
+  the owner's R2 credentials before anything is deployed: with the front server's, a small
+  write and delete in each bucket; with the read-only one, a listing of the log bucket and a
+  write that must be refused.
 - **Deploy** puts one commit of `main` into the services whose folders changed since the
   commit each is running, the slice service first when both changed, waits for Railway to
   report each deploy's outcome, and runs the deploy check. Which commit a service runs is
@@ -419,9 +441,12 @@ this is decided, an agent or the owner runs the deploy command after a merge.
 **Option A: a workflow at GitHub runs the deploy command.** On every push to `main`, GitHub
 runs the suites, then the deploy command.
 
-- What it needs: a Railway token for the environment and the log bucket's read-only
-  credentials, stored as secrets of the repository at GitHub; and the suites running at
-  GitHub, which they never have (the real-Orca suite needs Orca installed there). A Railway
+- What it needs: a Railway token for the environment, the log bucket's read-only
+  credential and the Cloudflare account's id, stored as secrets of the repository at
+  GitHub; Railway's command-line tool installed on GitHub's machine, since the deploy command
+  uploads each release with it, and the front server's environment installed there, since
+  the deploy check is the front server's; and the suites running at GitHub, which they never
+  have (the real-Orca suite needs Orca installed there). A Railway
   token for the environment reaches every service of the Railway project in it, the website
   and PenguinCAM included, so whoever can change the repository's workflows could deploy to
   those too.
@@ -469,20 +494,21 @@ under a memory ceiling and a time limit, in a container that can hold no more th
 ## What the owner does
 
 Each of these is done once, by hand, because no agent can or should do it. The steps, click
-by click, are in [the access guide](../orchestration/phase-3/access-for-the-agent.md) and
-the procedure this design adds.
+by click, are in [the owner's steps](../orchestration/phase-3/owner-steps.md); the
+procedures after them are in [the hosting guide](../guides/hosting.md).
 
 1. **Register the PenguinSlicer Onshape app** on the owner's Onshape account, with two
-   redirect addresses (the hosted address's and the development copy's), and store its client
-   id and secret in the Keychain.
-2. **Make two credentials at Cloudflare R2** once the setup script has created the buckets:
+   redirect addresses (the hosted address's and the development copy's); store its client
+   secret in the Keychain as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and give its client
+   identifier, which is not a secret, to be written into the settings file.
+2. **Make two credentials at Cloudflare R2** once the setup command has created the buckets:
    one that reads and writes objects in the two buckets, and one that only reads the log
    bucket; and store them in the Keychain.
 3. **Decide [what starts a deploy](#the-owners-choice-what-starts-a-deploy).**
 
-After the first two, the setup script and the deploy command bring the hosted service up, and
-the first real sign-in is the calibration run of the stand-in for Onshape, which the owner
-makes in a browser at the hosted address.
+After the first two, the setup command and the deploy command bring the hosted service up,
+and the first real sign-in is the calibration run of the stand-in for Onshape, which the
+owner makes in a browser at the hosted address.
 
 ## What the trials leave behind
 
@@ -491,6 +517,18 @@ them: the project `penguinslicer-trial` in the owner's own Railway workspace, th
 records of `penguinslicer-trial.popcornpenguins.com` (removed already), and the bucket
 `penguinslicer-trial-1206` once the time R2 takes to delete under a rule has been read from
 it.
+
+One thing the agents cannot remove. Both services, `penguinslicer-front` and
+`penguinslicer-slice`, still have an entry in the Railway project's `staging` environment,
+left from before the owner decided against staging. Each is empty: no deployment, domain,
+variable or volume. A Railway service is one object across a project's environments, and
+removing it from one environment was refused to the owner's token ("Not Authorized"):
+Railway's documentation says a project's editors cannot delete services, so only the
+Railway project's owner, the co-lead, can. Empty, they run nothing and serve nothing. The
+Railway project's
+owner removes them or leaves them; the steps, and the risk to production that Railway's
+documentation leaves open, are in
+[the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging).
 
 ## What is not known
 
@@ -504,6 +542,10 @@ it.
 - **The connector's first download through Cloudflare.** The connector names itself and
   passed; the tool that fetches the connector's code at its start sends its own user agent,
   not seen through Cloudflare yet.
+- **A client's IPv6 address through Railway's edge.** The limit on pairing-code offers counts
+  the address Railway's edge reports, compared whole. Whether the edge reports an IPv6
+  client's address was not seen; if it does, one machine with many IPv6 addresses is not
+  held by the limit for one address, and the relay's limit for all addresses still holds.
 - **Bot Fight Mode.** Whether the zone has it on cannot be read with the agents' token. A
   named script client was never challenged in five minutes of requests, so nothing rests on
   it today.
@@ -515,7 +557,9 @@ it.
   deploy's state no more often than every few seconds and stops with a plain message when
   it is refused for asking too often.
 - **The front server's R2 code** has passed only its stand-in until its calibration run,
-  which needs the owner's credential.
+  which an agent makes on a throwaway bucket of its own with the agents' Cloudflare token;
+  the owner's credentials themselves are tried by the setup command, a write and a delete,
+  before the first deploy.
 - **Believed from documentation, not seen:** that a credential can be limited to two buckets,
   and that Cloudflare stores no answer marked as not to be stored.
 - **When R2 really deletes** under a rule: the documentation says within a day of a file
@@ -531,8 +575,13 @@ What must change in the living documents when this design is built; the build ch
 | The architecture, "The slice service's lines at a deploy" | A stopping slice service waits to be collected and gathered | Its replacement already holds the name; the old process's running slice and last lines are collected only over a connection still open. The slice runs again; the lines stay in Railway's log view |
 | The architecture, "What makes a deploy cheap" | A container asked to stop finishes what it is doing: the slice container finishes its slice and waits for the front server | True of the front server. The slice service at Railway is given 30 seconds, and its running slice runs again in the new container |
 | The architecture, "Size" | 8 GB is the most a container gets on the Hobby plan | A container in the Railway project has 8 GB and 8 processors. Railway's plan table says more; 8 GB is what was seen |
-| The architecture, "Security", who may use it | The address Cloudflare reports is used to count pairing-code offers | The address Railway reports. Cloudflare's header can be forged by going around Cloudflare |
-| The architecture, "Secrets" | Six secrets | The same six, of one hosted environment, the Onshape app's shared with the development copy |
+| The architecture, "Security", who may use it; printer delivery's guide and details; [the relay and its caller](../../contracts/relay-caller.md) | The address Cloudflare reports is used to count pairing-code offers | The address Railway reports. Cloudflare's header can be forged by going around Cloudflare |
+| The architecture, "Secrets" | Six secrets, the Onshape app's client identifier among them | Six secrets of one hosted environment. The client identifier is a setting, not a secret; the six are the client secret, the two keys, the two R2 credentials and the owner's Cloudflare sign-in. One Onshape app serves the hosted service and the development copy |
+| The architecture, "Keeping it true" | After each deploy a short scripted check runs; when it fails, the owner puts the previous version back | The deploy check; a failure is worked from the records, and the previous release is put back first only when users are harmed |
+| The architecture, "Security", uploaded files as hostile input | Orca runs as a Unix user of its own and cannot reach another slice job's files | The same, and Orca shares the slice container's network: what that lets it reach is stated as a known limit |
+| [The wizard and the front server](../../contracts/wizard-front-server.md) | The sign-in cookie and the trip's cookie are named `penguinslicer` and `penguinslicer_trip`; no health route | Hosted, both names carry the prefix `__Host-` and the trip's cookie is at `Path=/`; `GET /health` answers with the version and needs no sign-in |
+| [The relay and its caller](../../contracts/relay-caller.md) | One relay in one front server process | Two relays may be alive at once, one in each front server; the older one is told to stand down when the front server finds a newer one, and every relay reads the store for what it does not know |
+| [The repository's README](../../README.md) | Five components | Five components and a sixth project, `deploy/`, the hosting's settings and commands, with [the hosting guide](../guides/hosting.md) |
 | The plan, phase 3, "First, what Railway does at a deploy" and "the measurements" | To be done | Done, with what is still unmeasured listed above |
 | The plan, phase 3 | Tests on the hosted service show that a deploy of both containers loses no log line | The slice service's last lines at a deploy stay in Railway's log view; the test is of what is true: every line the new processes write is in the log bucket |
 | The slice service's HTTP interface, "Gathered before it exits" | The stopping process waits until its lines are gathered | It does not wait to be gathered when hosted; the contract says what it does at a stop with nothing reaching it |
@@ -552,59 +601,79 @@ What must change in the living documents when this design is built; the build ch
 
 ## Security invariants this design touches
 
-- **The slice service's HTTP interface is reachable only from the front server.** Held by the
-  slice service at Railway having no public domain; the setup script never gives it one and
-  the deploy check fails if it has one.
+- **The slice service's HTTP interface is reachable only from the front server.** From the
+  internet, held by the slice service at Railway having no public domain: the setup command
+  never gives it one and fails if it has one. Inside the environment's private network the
+  invariant does not hold as written: see the next section.
 - **The front server never starts with the development identity when hosted.** Held by the
   front server's own refusal at Railway, built in this phase.
-- **No secret in the repository, a bucket, a log line or a page.** The setup script sends the
+- **No secret in the repository, a bucket, a log line or a page.** The setup command sends the
   two keys it makes straight to Railway and prints neither; the settings file holds no secret.
 - **Limits are enforced by the front server, not by Cloudflare,** since Cloudflare can be
   gone around.
 
-## Adversarial review (folded in)
+### What the private network lets through
 
-One reviewer read this spec against the code, the trial records and the build records on
-Sat 2026-12-05 and reported 22 findings, none blocking the design
-([its report](../orchestration/phase-3/spec-review.md)). Each is folded into the text above:
+A known limit, not decided here.
 
-- **Two front servers at once (M3, M4, S12, S13).** The first text said the old front server
-  stops background work when told to stop. It is told up to three seconds after the new one
-  serves, and as built its gatherer and sweeper stop last. The design now has only the newest
-  front server doing background work, names what must be harmless twice (a stored record
-  never replaced by a lost one, the log's position, the permission to start), and has the
-  relay read the bucket for what it does not know.
-- **The deploy check with one service deployed (M2).** Each service's commit is recorded at
-  Railway and given to the build; the check is given both commits; the slice service's lines
-  carry its version.
-- **The slice service's health route (M5)** did not exist; it is added to the contract.
-- **"The deploy check fails if the slice service has a public domain" (M6)** could not be
-  done by a check with no Railway token; the setup command checks it.
-- **Who can write to the buckets (M7)** is stated as it is.
-- **The three commands' tests (M8)** have a home, `deploy/`.
-- **What was seen (M1, S9).** The deploy order at the public edge was then seen in a trial of
-  a public service, and is stated as seen; the image, the R2 code and three beliefs from
-  documentation are listed under "What is not known".
-- **The retry on a new connection (S1)** now says which requests it covers and what happens
-  to uploads, open progress streams and the gathering.
-- **The draining times (S2)** have figures and a reason.
-- **The client's address (S3)** names the one caller that can still invent it, and the
-  setting that must be on.
-- **The cookie (S4)** takes the prefix that keeps other sites of the zone from setting it.
-- **One Onshape app, and members reading secrets (S5),** are stated with their costs as what
-  follows from the owner's decisions.
-- **Keys (S6)** are made only when the front service is created.
-- **Putting a release back (S7)** is by the deploy command; Railway's control is believed
-  and has costs.
-- **Option A (S8)** says what a token at GitHub reaches; where "passed staging" lives is
-  stated; staging's cost is named.
-- **No staging (Sat 2026-12-05, the owner's decision after the review):** the staging parts of
-  S5 and S8 no longer apply.
-- **What the trials leave behind (S10)** and two more differences are listed.
-- **Folders to images (S11)** are written once.
-- **Terms (N1):** "deploy" has one meaning, and the setup command, the development copy and
-  the newest front server are defined.
+**What is true.** Railway gives each project and environment one private network
+(*believed*, from Railway's documentation; the trials saw services of one project reach each
+other by name, and never tried two services of different owners). PenguinSlicer's two
+services share the `production` environment of the Railway project with the Popcorn
+Penguins' website, PenguinCAM and two other services. So:
 
-**Lenses.** New entities and identifiers: the section above. Security invariants: the
-section above, with the cookie's prefix and the buckets' writers added by the review. Steps
-for a person: [What the owner does](#what-the-owner-does); none is added by the review.
+- **A flaw in Orca** reaches more than the forged client address named under
+  [Cloudflare](#cloudflare). Orca runs as a Unix user of its own, with no capability and no
+  way to gain one, and cannot read another slice job's files (folders it may pass through
+  but not list, names that are hashes). But it shares the slice container's network: it can
+  call every port the Railway project's other services listen on inside the environment,
+  the front server's included, and anywhere on the internet. So it could send out the parts
+  of the slice it is running, and probe the other services.
+- **A flaw in any other service of the Railway project** reaches the slice service's HTTP
+  interface, which has no sign-in: every part uploaded in the last two hours and every
+  sliced file the slice container still holds, and the ability to submit slices.
+
+**What would close it, and what each costs.** Closing Orca's network (running it in a
+network namespace of its own, with no network) needs a capability the slice container is
+not given today, or a change to how the image starts Orca; whether Railway's runtime allows
+it has not been tried. Closing the slice service to the other services needs a secret
+shared by the front server and the slice service, checked on every request: a change to the
+slice service's HTTP interface and a seventh secret to replace by procedure. Moving
+PenguinSlicer to a Railway project of its own would close both, against the owner's decision
+to run it where others of FRC Team 6238 can help.
+
+**Recommendation.** Add the shared secret between the front server and the slice service
+before PenguinSlicer has users outside FRC Team 6238. It is the smallest of the three, it
+closes the larger of the two openings (a stranger's parts readable through a flaw in a
+neighbouring service), and it keeps PenguinSlicer where others can help. Leave Orca's
+network as it is until Orca in a network of its own has been tried at Railway.
+
+**What is not known.** Whether Railway isolates services of one environment from each other
+in any way; whether Orca has a flaw that a crafted part can reach; and how the Railway
+project's other services are guarded. Nothing closes it today; whether to close it, and
+how, is the owner's to decide.
+
+## Reviews
+
+Two reviews read this design against the code and the records, and what each found is in
+the text above.
+
+- **The adversarial review of Sat 2026-12-05** ([its report](../orchestration/phase-3/spec-review.md)),
+  22 findings, none blocking. It added: only the newest front server doing background work,
+  with what both may write made harmless twice; each service's commit recorded at Railway
+  and given to the deploy check; the slice service's health route; the setup command, not
+  the deploy check, refusing a public domain on the slice service; who can write to the
+  buckets; `deploy/` as the commands' project; which requests are tried again on a new
+  connection; the draining times' figures; the cookie's prefix; the keys made only with the
+  front service; and the terms.
+- **The final review of phase 3, the evening of Sat 2026-12-05** (what was changed for it to the documents
+  is in [its record](../orchestration/phase-3/records/review-fixes-docs.md)). It added: PenguinSlicer's own
+  names for the Onshape app's settings and port 6238 for the calibration run; the owner's R2
+  credentials tried by the setup command; the agents' own bucket for the R2 calibration run;
+  failed sign-ins limited; the staging entries under
+  [What the trials leave behind](#what-the-trials-leave-behind); and
+  [What the private network lets through](#what-the-private-network-lets-through).
+
+**Lenses.** New entities and identifiers: [their section](#new-entities-and-identifiers).
+Security invariants: [their section](#security-invariants-this-design-touches). Steps for a
+person: [What the owner does](#what-the-owner-does).

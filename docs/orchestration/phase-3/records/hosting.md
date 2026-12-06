@@ -32,7 +32,10 @@ guarantee to its test.
    (`python -m penguin_deploy`), stand-ins for Railway and Cloudflare marked SEEN or BELIEVED,
    119 tests, coverage 100%. The Onshape app's client identifier is the setting
    `ONSHAPE_CLIENT_ID` there, empty until the owner gives it (the owner's ruling: not a
-   secret); while empty, the setup command stops naming it.
+   secret); while empty, the setup command stops naming it. *(Superseded by the final
+   review's fixes, Sat 2026-12-05: the front server's settings are `PENGUIN_ONSHAPE_CLIENT_ID`
+   and `PENGUIN_ONSHAPE_CLIENT_SECRET`, and nothing of PenguinSlicer's reads
+   `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET`.)*
 6. **Documents:** [the hosting guide](../../../guides/hosting.md); the design brought to one
    hosted environment (the owner's decision of Sat 2026-12-05 evening); the architecture, the
    plan, the access guide, the decision map (D373 to D378) and `CLAUDE.md`.
@@ -70,7 +73,8 @@ The owner stores `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, `PENGUINSLICER_R2_ACCESS
 `PENGUINSLICER_R2_SECRET_ACCESS_KEY`, `PENGUINSLICER_LOG_R2_ACCESS_KEY_ID` and
 `PENGUINSLICER_LOG_R2_SECRET_ACCESS_KEY`, and gives the Onshape app's client identifier
 ([the owner's steps](../owner-steps.md)). An agent writes the identifier into
-`deploy/settings.toml` (`ONSHAPE_CLIENT_ID`, by the owner's ruling a setting, not a secret),
+`deploy/settings.toml` (`ONSHAPE_CLIENT_ID`, by the owner's ruling a setting, not a secret;
+*`PENGUIN_ONSHAPE_CLIENT_ID` since the final review's fixes*),
 and in a new shell:
 
 ```

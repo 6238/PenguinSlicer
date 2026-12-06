@@ -11,6 +11,15 @@ Safari page) and "The development identity"; its guide,
 [the contract between the wizard and the front server](../../../../contracts/wizard-front-server.md),
 which this lane did not change.
 
+**Superseded in part (marked Sat 2026-12-05, evening):** ruling 4 and item 3 of "What real Onshape
+must still confirm" by [the joining in lane front-hosting's record](front-hosting.md#joining)
+(the default addresses are `cad.onshape.com`); ruling 8's `Path=/signin` by
+[the contract](../../../../contracts/wizard-front-server.md) (hosted, the trip's cookie is
+`__Host-penguinslicer_trip` at `Path=/`); and "What the owner does for the calibration run"
+by [the owner's steps](../owner-steps.md) and the front server's details, "The calibration
+run" (the Onshape app's settings are `PENGUIN_ONSHAPE_CLIENT_ID` and
+`PENGUIN_ONSHAPE_CLIENT_SECRET`, the port is 6238). Each is marked where it stands.
+
 ## What was built
 
 All of it against the stand-in for Onshape only. Nothing here has met real Onshape.
@@ -77,7 +86,10 @@ The owner may want to overrule the first three.
    calibration run shows tokens near 1,000 characters, a user's cookie keeps few groups (the
    test with 1,200-character tokens and forty 80-character groups keeps a handful), and a
    first group that alone passes the line writes `cookie_large`.
-4. **The authorize and token addresses are Onshape's documented ones**
+4. *Superseded by [the joining](front-hosting.md#joining), item 1: the defaults are
+   `https://cad.onshape.com/oauth/...`, where PenguinCAM's sign-in is seen working, and the
+   documented addresses are what the two settings switch to.* **The authorize and token
+   addresses are Onshape's documented ones**
    (`https://oauth.onshape.com/oauth/...`, the owner's ruling), each replaceable by a setting;
    **the client authenticates at the token exchange with HTTP Basic**, as PenguinCAM's working
    code does at `cad.onshape.com`, and gives `redirect_uri` again as Onshape's guide asks. That
@@ -96,6 +108,8 @@ The owner may want to overrule the first three.
    path rides in it unaltered and nothing of a trip is kept on the server; it has the
    cookie's own attributes (one decision, `identity.cookie_attributes`), so hosted it is
    `Secure; SameSite=None`, the embedded kind phase 4's window needs, with `Path=/signin`.
+   *(`Path=/signin` superseded: hosted, the trip's cookie is `__Host-penguinslicer_trip` at
+   `Path=/`, as [the contract](../../../../contracts/wizard-front-server.md) says.)*
 9. **A cookie read with the previous key is renewed at once**, whatever the day's rule for
    moving the thirty days on, so the replacement finishes at each user's first request.
 10. **The sentences of the three new reports never say "Onshape"** (the details file's rule
@@ -148,7 +162,9 @@ first. The calibration run is how each is learned.
    person.
 2. **How long the tokens are**, which decides how many groups fit in the cookie. The stand-in
    issues 22 characters by default, a guess.
-3. **That the token exchange works at `https://oauth.onshape.com/oauth/token` with HTTP Basic
+3. *Superseded by [the joining](front-hosting.md#joining): the default is
+   `cad.onshape.com`, so what is to confirm is the documented host, should the settings ever
+   switch to it.* **That the token exchange works at `https://oauth.onshape.com/oauth/token` with HTTP Basic
    client authentication**, and that the approval page there accepts the `redirect_uri` of a
    web app; PenguinCAM proves both at `cad.onshape.com` only. A failure here shows as
    `front.sign_in_failed` with `onshape_token` status `400` or `401`, and the remedy is the
@@ -171,6 +187,13 @@ first. The calibration run is how each is learned.
 11. **Accounts of an Onshape Enterprise**, which sign in at their own address: not built for.
 
 ## What the owner does for the calibration run
+
+*Superseded: the app is registered by [the owner's steps](../owner-steps.md) with the
+redirect address `http://localhost:6238/signin/callback`; its identifier is a setting,
+`PENGUIN_ONSHAPE_CLIENT_ID`, never stored in the Keychain; its secret reaches the front
+server as `PENGUIN_ONSHAPE_CLIENT_SECRET`, never under PenguinCAM's names; and the run is
+made on port 6238, as the front server's details, "The calibration run", say. The steps
+below are kept as the record of the first plan.*
 
 Once, when the PenguinSlicer Onshape app exists:
 
@@ -245,11 +268,12 @@ Changed small and local, for the orchestrator's merge with lane front-hosting:
   test's settings), and the tests whose settings turn the development identity off:
   `test_settings.py`, `test_relay_start.py`, `test_reachable.py`; `test_rules.py` (`BUILT`
   and the phase 3 rows), `test_identity.py`, `test_pages.py`, `test_no_secrets.py`.
-- `front/README-details.md`: its opening paragraph, "By phase" > "Phase 3", the settings'
-  table and "Secrets and settings", besides this lane's own sections. `front/README.md`: "The
-  development identity", "Requests from other sites", "Whether the cookie fits" and a "Built
-  of phase 3" list.
-- Not changed, for the orchestrator: the front server's row of the table in `CLAUDE.md`,
+- [front/README-details.md](../../../../front/README-details.md): its opening paragraph, "By
+  phase" > "Phase 3", the settings' table and "Secrets and settings", besides this lane's own
+  sections. [front/README.md](../../../../front/README.md): "The development identity",
+  "Requests from other sites", "Whether the cookie fits" and a "Built of phase 3" list.
+- Not changed, for the orchestrator: the front server's row of the table in
+  [CLAUDE.md](../../../../CLAUDE.md),
   which could name phase 3's sign-in as built and the target `onshape-calibration`.
 
 The contract was not changed.
