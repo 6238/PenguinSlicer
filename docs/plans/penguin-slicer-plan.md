@@ -295,6 +295,15 @@ again without the user asking, a print goes on, and a page or a connector made f
 previous version keeps working. How each component meets this is in
 [the architecture](../architecture.md#restarts-and-deploys).
 
+**Retrying.** Every part a user or a printer depends on (the page, the front server, the
+slice service and the printer connector) retries a failed request by one policy: waits
+growing by 1.414 from about one second to a ceiling of 60 seconds, each spread by a tenth
+either way; at most 12 attempts in any 60 seconds by one failing request; one wake by
+another request's answer in a request's life; at most three tries of a request that spends
+a call to Onshape; and, on the page, Try now and Stop while a wait is longer than 15
+seconds. The figures live in one place in each language. The policy, with its reasons, is
+[the design of Sun 2026-12-06](../specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy).
+
 **Supportable from the server.** Every transition of a job writes one log line with enough
 in it to diagnose a failure without asking the user for anything. So does every error a
 user is shown, every exception and every refusal. The line that ends a job carries the
@@ -957,6 +966,7 @@ Not part of the phases, and in no order.
 | **Reading a Part Studio's configuration when the address gives none** | If Onshape leaves the panel's configuration unfilled, a configured Part Studio is exported in its default configuration, and the pick's line says the configuration was unfilled. Reading the element's configuration costs one more call; it is built if the log shows Onshape leaves it unfilled. |
 | **Cutting back what the log keeps of Onshape's answers** | Phase 4 keeps every answer of Onshape's to a pick, but an STL's bytes, up to 64 kB each, names of parts, documents and companies included, so that the first uses can be understood from the log. It is cut back when volume or privacy gives a reason, at the latest when the Onshape app is made public. |
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
+| **A regular look for the errors users meet, and a way to be sure each is fixed** | Asked by the owner on Sun 2026-12-06. Every error a user is shown, every exception and every refusal already writes a line (the standing requirement "Supportable from the server"), and the command that reads the log reports the errors of a span; nothing yet reads them on a schedule or follows one to its fix. It needs design: who or what reads the log and how often (an agent on a schedule is the likely answer), how errors are grouped so that one fault met fifty times is one finding, what tells a fault of the service from a user's own mistake that the words could have prevented, where a finding is recorded and how it is closed (a fix merged, with the test made from the log's evidence), and what is told to the owner and when. |
 | **Figures for how busy slicing is, and a pool of slice service processes sized by them** | Asked by the owner on Sun 2026-12-06. First the figures: how many slice jobs run and wait at each moment, how long a slice job waits before it starts and how long it then takes, by hour and by day, read from the log, so that waiting is seen as it begins. The line that ends a slice job already carries the figures needed to size the service (the standing requirement "Supportable from the server"); what is missing is a report of them over time and of the wait in the queue. Then, if slice jobs wait often, more than one slice service process, and possibly a pool that grows when slice jobs wait and shrinks when none do, sized for the least cost that keeps the wait short. It needs design: a slice job lives in the memory of the slice service process that accepted it, so the front server must keep sending a slice job's requests to its own process; what starts and stops a process at the host and how fast; and what a user is told while a process starts. The entry below is the same change seen from the design. |
 | **More than one slice container** | The design has one. |
 | **A connector that installs itself to start at boot** | Starting the connector is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
