@@ -304,6 +304,10 @@ class FrontServer:
         started = self.running.wait_for_event("start")
         self.port = started["port"]
         self.version = started["version"]
+        # As Railway's health check does before it gives a new front server traffic: the front
+        # server claims its background work (collecting at start, the gathering, the sweep)
+        # only once its health route has answered, never at the start of its process.
+        assert httpx.get(f"{self.url}/health", timeout=BACKSTOP_S).status_code == 200
         return self
 
     def stop(self):

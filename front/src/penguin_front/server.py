@@ -66,6 +66,14 @@ FINISH_REQUESTS_S = 30
 #: How long one round of that wait waits for the web server's sockets; the round ends at
 #: once when a socket is ready.
 SEND_ROUND_S = 0.05
+#: The longest a stop waits for each loop's thread to end (*proposed*), or what is left of
+#: the stop's own bound when that is shorter: a collecting, a gathering or a sweep in
+#: progress, which takes well under a second against a slice service and a state bucket
+#: that answer. Past it the thread is left to end with the process.
+FINISH_BACKGROUND_S = 5
+#: The longest the web server's own end waits for its request threads: waitress's figure,
+#: or what is left of the stop's own bound when that is shorter.
+DISPATCHER_S = 5
 
 
 def build(settings, *, clock, stdout, relay_package=None):
@@ -95,7 +103,8 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
-    in_flight = InFlight(app, apart=connector_routes.is_connector_request)
+    in_flight = InFlight(claiming(app, app.extensions[EXTENSION]["newest"]),
+                         apart=connector_routes.is_connector_request)
     # Hosted, every client reaches the public address over HTTPS (Railway's edge ends the
     # TLS, and sends X-Forwarded-Proto: https), so the scheme the application sees is https whatever the last hop was.
     server = waitress.create_server(in_flight, **listening_on(args.host, args.port),
@@ -347,15 +356,51 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
                       detail="the relay did not start; the front server stops")
             raise RelayStartFailed() from exc
         ctx["relay_started"] = True
-    # This front server is now the newest: written before any background work starts, so
-    # that a front server still alive from before (a deploy) stands down at its next round.
-    ctx["newest"].claim()
+    # No background work before this front server claims it, which it does once Railway
+    # gives it traffic (`claiming`), never here: a new front server whose health check never
+    # passes leaves the one still serving at work. The claim, and each taking up again after
+    # standing down, starts it (each start is once only, but collecting, which runs again).
+    newest = ctx["newest"]
+    newest.arm()
+    newest.on_take_up(lambda: _start_background(ctx))
     log.start()
+    newest.start()
+    ctx["load_loop"].start()
+    (on_listening or _nothing)(server)
+
+
+def _start_background(ctx):
+    """At the claim and each taking up again: collecting at start, the gathering and the
+    sweep."""
     ctx["collector"].start()
     ctx["gatherer"].start()
     ctx["sweeper"].start()
-    ctx["load_loop"].start()
-    (on_listening or _nothing)(server)
+
+
+def claiming(app, newest):
+    """The application, telling `newest` when Railway gives this front server traffic: before
+    a request that is not a health check is handled, and once the health route (`GET
+    /health`, the path Railway's health check asks) has answered success. A path under the
+    health route's (`/health/...`) is a check too, and claims nothing."""
+    health = hosting.HEALTH_PATH
+
+    def wsgi(environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        if path != health and not path.startswith(health + "/"):
+            newest.traffic()
+            return app(environ, start_response)
+        statuses = []
+
+        def noting(status, headers, exc_info=None):
+            statuses.append(status)
+            return start_response(status, headers, exc_info)
+
+        answer = app(environ, noting)
+        if path == health and statuses and statuses[0].startswith("2"):
+            newest.traffic()
+        return answer
+
+    return wsgi
 
 
 def _end(follower, ctx, server, log, settings, in_flight, clock):
@@ -375,6 +420,8 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     # following of a slice job, collects none, gathers no more of the slice service's lines
     # and runs no sweep; a run of one in progress finishes, and their threads are waited for
     # at the end (docs/specs/2026-12-05-phase-3-hosting-design.md, "The front service").
+    # Nor does it claim, or take the work up again, from here on.
+    ctx["newest"].halt()
     follower.halt()
     ctx["collector"].halt()
     ctx["gatherer"].halt()
@@ -386,7 +433,7 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     if ctx.get("relay_started"):
         stop_relay(ctx["relay"], log)
         _send_connector_answers(server, in_flight, clock, log, deadline.bound(CONNECTOR_ANSWERS_S))
-    ctx["collector"].stop()
+    _wait_for(ctx["collector"], "collecting", deadline, log)
     ctx["streams"].stop()
     follower.stop()
     # A sliced file being written now is let finish, for a bounded time: a write cut short
@@ -397,13 +444,26 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
         log.write("stop_storing_cut", bound_s=bound)
     # Then the uploads and downloads in progress finish, and every answer is sent.
     _finish_requests(server, in_flight, clock, log, deadline.bound(FINISH_REQUESTS_S))
-    ctx["sweeper"].stop()
-    ctx["gatherer"].stop()
-    ctx["load_loop"].stop()
-    server.task_dispatcher.shutdown()
+    # Each loop's thread is waited for within what is left of the stop's bound, so that a
+    # slice service that neither answers nor refuses (a gathering waits SLICE_TIMEOUT_S for
+    # it, twice) never holds the stop past it: one still running is left to end with the
+    # process, said in `stop_background_cut`, and the log is written all the same.
+    for part, work in ((ctx["newest"], "newest"), (ctx["sweeper"], "sweep"),
+                       (ctx["gatherer"], "gathering"), (ctx["load_loop"], "load")):
+        _wait_for(part, work, deadline, log)
+    server.task_dispatcher.shutdown(timeout=deadline.bound(DISPATCHER_S))
     wasyncore.close_all(server._map)
     log.write("stop")
     log.stop()
+
+
+def _wait_for(part, work, deadline, log):
+    """Stop `part` (its `stop(bound_s)`) and wait for its thread for at most
+    `FINISH_BACKGROUND_S` or what is left of the stop's bound; past it the line
+    `stop_background_cut` (`work`, `bound_s`)."""
+    bound = deadline.bound(FINISH_BACKGROUND_S)
+    if not part.stop(bound):
+        log.write("stop_background_cut", work=work, bound_s=bound)
 
 
 def tolerate_closed_wakeup(server, log, stopping):
