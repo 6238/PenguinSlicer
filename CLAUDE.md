@@ -139,14 +139,15 @@ either interface, a dashboard.
 - **Spend Railway's requests sparingly:** 1,000 an hour for the token, shared with every
   other agent using it (the figure and the floor are under
   [Gotchas learned the hard way](#gotchas-learned-the-hard-way)).
-- **In the owner's own Railway workspace, touch only the project `penguinslicer-trial`.**
+- **In the owner's own Railway workspace, touch only a project named `penguinslicer-trial`,**
+  made for a trial and deleted after it. None exists now.
 - **In Cloudflare's zone `popcornpenguins.com`, touch only the two DNS records of the
   hosted address:** the CNAME `penguinslicer` and the TXT `_railway-verify.penguinslicer`.
   Never another record (the zone serves the Popcorn Penguins' website and other services),
   and never a zone setting: none has been changed for PenguinSlicer.
 - **At Cloudflare R2, touch only buckets whose names begin `penguinslicer-`:**
-  `penguinslicer-state`, `penguinslicer-log`, the trial bucket and the throwaway bucket the
-  R2 calibration run makes and deletes. Never another bucket of the account, and never an
+  `penguinslicer-state`, `penguinslicer-log`, a trial's own bucket and the throwaway bucket
+  the R2 calibration run makes and deletes. Never another bucket of the account, and never an
   account setting.
 - When work seems to need anything beyond these limits, stop and ask the owner.
 

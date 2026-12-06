@@ -119,11 +119,6 @@ The agents read the log bucket with the Cloudflare token they already hold
 to make. That token can also write to and empty every R2 bucket of the account, so an agent
 reading the log holds more than reading needs; that is accepted.
 
-### If you see a third bucket
-
-`penguinslicer-trial-1206` is a leftover of the agent's trial, kept for a few days to see
-when R2 deletes old files. Do not select it for the credential. The agent removes it.
-
 ## What happens next
 
 Until then, by your decision of Sat 2026-12-05, the hosted service already runs in its
