@@ -288,6 +288,31 @@ def test_the_story_of_each_page_in_onshapes_panel(tmp_path):
     assert not any(USER in text or VERSION in text for text in story)
 
 
+def test_a_page_that_dropped_its_own_lines_says_so_under_its_heading_and_in_the_errors(tmp_path):
+    folder = tmp_path / "log"
+    flood = [line(f"2026-12-06T00:{50 + i}:00Z", event="panel_lines_dropped", page_id=WIZARD,
+                  user_key=USER, by_page=0, by_user=2, by_address=0, by_all=0, not_allowed=0,
+                  unknown=0, page_dropped=33_480) for i in range(3)]
+    write(folder, "2026-12-06T01:01:00Z",
+          line("2026-12-06T00:49:00Z", event="panel_page", page_id=WIZARD, answer="wizard",
+               parameters=[]),
+          *flood,
+          line("2026-12-06T00:50:30Z", event="panel_lines_dropped", page_id=CONNECT,
+               signed_in=False, by_page=0, by_user=0, by_address=0, by_all=0, not_allowed=1,
+               unknown=0, page_dropped=0))
+    _status, out, _err = run(folder, "--report", "panel", "--since", "2h")
+    wizard = next(i for i, text in enumerate(out) if text.startswith(f"page {WIZARD}"))
+    assert out[wizard + 1] == ("  dropped: 100,440 lines by the page itself, 6 by the front "
+                               "server's limits")
+    assert out[wizard + 2] == ("  WARNING: this page dropped 100,440 of its own lines: it was "
+                               "probably repeating something; read its first lines")
+    connect = next(i for i, text in enumerate(out) if text.startswith(f"page {CONNECT}"))
+    assert out[connect + 1] == "  dropped: 0 lines by the page itself, 1 by the front server's limits"
+    assert "WARNING" not in out[connect + 2]
+    _status, out, _err = run(folder, "--report", "errors", "--since", "2h")
+    assert out[1:] == ["      1  page that dropped over 1,000 of their own lines"]
+
+
 def test_a_time_with_no_page_says_so(tmp_path):
     assert run(tmp_path / "log", "--report", "panel")[1][1:] == [
         "No page in Onshape's panel in this time."]

@@ -1295,10 +1295,14 @@ whose own `dropped` is above 0, writes `panel_lines_dropped` (`by_page`, `by_use
 for each `page_id` in the span, a heading (its lines, its calls with status 200 to 399, the
 `download` hops apart, its users' keys or "not signed in", its page versions, the Connect
 page's load it followed by `after`, and "the page's code did not run" for a `panel_page`
-with no `panel_opened`), then its lines of both components in the order of `time`, the
+with no `panel_opened`), then, when the page has `panel_lines_dropped` lines, their totals
+(`page_dropped`, the lines the page itself dropped, and the sum of the front server's six
+limits) and, when the page dropped more than `PAGE_DROPPED_MANY` (1,000) of its own, a
+plain warning that it was probably repeating something, then its lines of both components in the order of `time`, the
 page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
-out). `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
+out). The report `errors` counts, below the error codes, the pages that dropped more than
+`PAGE_DROPPED_MANY` of their own lines. `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
 Every load of the page in Onshape's panel has a page id. The front server records the load

@@ -185,10 +185,15 @@ def report_errors(lines):
             codes[line["error_code"]] += 1
         elif isinstance(error, dict) and isinstance(error.get("code"), str):
             codes[error["code"]] += 1
-    if not codes:
+    flooding = _flooding_pages(lines)
+    if not codes and not flooding:
         return ["No error in this time."]
-    return [f"{count:7d}  {code}" for code, count in
-            sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
+    out = [f"{count:7d}  {code}" for code, count in
+           sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
+    if flooding:
+        out.append(f"{flooding:7d}  {_plural(flooding, 'page')} that dropped over "
+                   f"{PAGE_DROPPED_MANY:,} of their own lines")
+    return out
 
 
 def report_active(lines):
@@ -382,8 +387,50 @@ def report_panel(lines):
         if "panel_page" in events and "panel_opened" not in events:
             heading += "; the page's code did not run (no panel_opened line)"
         out.append(heading)
+        out.extend(_dropped_lines(held))
         out.extend(story_line(moment, line) for moment, line in held)
     return out
+
+
+#: A page that dropped more of its own lines than this was flooding its log: the panel report
+#: warns under its heading, and the errors report counts it.
+PAGE_DROPPED_MANY = 1_000
+_FRONT_DROPS = ("by_page", "by_user", "by_address", "by_all", "not_allowed", "unknown")
+
+
+def _dropped_of(held):
+    """(the lines the page itself dropped, the lines the front server's limits dropped), from
+    the page's `panel_lines_dropped` lines; None when it has none."""
+    drops = [line for _m, line in held if line.get("event") == "panel_lines_dropped"]
+    if not drops:
+        return None
+    def count(value):
+        return int(value) if _number(value) and value > 0 else 0
+    page = sum(count(line.get("page_dropped")) for line in drops)
+    front = sum(count(line.get(key)) for line in drops for key in _FRONT_DROPS)
+    return page, front
+
+
+def _dropped_lines(held):
+    dropped = _dropped_of(held)
+    if dropped is None:
+        return []
+    page, front = dropped
+    out = [f"  dropped: {page:,} lines by the page itself, {front:,} by the front server's "
+           "limits"]
+    if page > PAGE_DROPPED_MANY:
+        out.append(f"  WARNING: this page dropped {page:,} of its own lines: it was probably "
+                   "repeating something; read its first lines")
+    return out
+
+
+def _flooding_pages(lines):
+    """How many pages dropped more than PAGE_DROPPED_MANY of their own lines."""
+    pages = defaultdict(list)
+    for moment, line in lines:
+        if line.get("event") == "panel_lines_dropped" and isinstance(line.get("page_id"), str):
+            pages[line["page_id"]].append((moment, line))
+    return sum(1 for held in pages.values() if _dropped_of(held)[0] > PAGE_DROPPED_MANY)
 
 
 # The command.
