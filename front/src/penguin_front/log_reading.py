@@ -301,9 +301,11 @@ def report_onshape(lines, oldest):
     return out
 
 
-#: The fields a line of a page's story leaves out: said by the story's own heading, or too
-#: long for one line (read them with `--event` and `--json`).
-STORY_LEFT_OUT = ("time", "component", "event", "page_id", "body", "parameters")
+#: The fields a line of a page's story leaves out: said by the story's own heading (the page
+#: id, its users and its versions, once each), or too long for one line (read them with
+#: `--event` and `--json`).
+STORY_LEFT_OUT = ("time", "component", "event", "page_id", "body", "parameters", "user_key",
+                  "page_version", "signed_in")
 #: The most characters of one value, and of one line, of a page's story.
 STORY_VALUE_CHARS = 120
 STORY_LINE_CHARS = 400
@@ -326,13 +328,27 @@ def story_line(moment, line):
     return text if len(text) <= STORY_LINE_CHARS else text[:STORY_LINE_CHARS - 3] + "..."
 
 
+def _plural(count, word):
+    return word if count == 1 else word + "s"
+
+
+def _distinct(values):
+    """The text values, each once, in the order first met."""
+    seen = []
+    for value in values:
+        if isinstance(value, str) and value not in seen:
+            seen.append(value)
+    return seen
+
+
 def report_panel(lines):
     """The story of each page in Onshape's panel (phase 4): for each `page_id`, its lines of
     the front server's and of the page's own in the order of time, the page's own in the
     order of `seq`, one line each, with the calls to Onshape counted (status 200 to 399, the
-    downloads after a redirect apart). A page with a `panel_page` line and no `panel_opened`
-    is marked as a page whose code did not run; `after` names the Connect page's load that
-    came before."""
+    downloads after a redirect apart). The heading names the page's users (or that it was
+    not signed in) and its versions once, and its lines leave them out. A page with a
+    `panel_page` line and no `panel_opened` is marked as a page whose code did not run;
+    `after` names the Connect page's load that came before."""
     pages = defaultdict(list)
     for moment, line in lines:
         if isinstance(line.get("page_id"), str):
@@ -352,8 +368,14 @@ def report_panel(lines):
         made = [line for _m, line in held if line.get("event") == "onshape_call"
                 and isinstance(line.get("status"), int) and 200 <= line["status"] < 400]
         downloads = sum(1 for line in made if line.get("step") == "download")
-        heading = (f"page {page_id}: {len(held)} lines, {len(made) - downloads} calls to "
-                   f"Onshape and {downloads} downloads after a redirect")
+        calls = len(made) - downloads
+        heading = (f"page {page_id}: {len(held)} lines, {calls} {_plural(calls, 'call')} to "
+                   f"Onshape and {downloads} {_plural(downloads, 'download')} after a redirect")
+        users = _distinct(line.get("user_key") for _m, line in held)
+        heading += f"; user {', '.join(users)}" if users else "; not signed in"
+        versions = _distinct(line.get("page_version") for _m, line in held)
+        if versions:
+            heading += f"; page version {', '.join(versions)}"
         loads = [line for _m, line in held if line.get("event") == "panel_page"]
         if loads and isinstance(loads[0].get("after"), str):
             heading += f"; loaded after the Connect page {loads[0]['after']}"

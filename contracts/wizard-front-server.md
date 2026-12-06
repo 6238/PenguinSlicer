@@ -558,7 +558,10 @@ Onshape named when it named them, and the current group as in a tab
 aside, the user the cookie names, the answer is `401` `front.not_signed_in`, as to a
 request that is not signed in, and the line `panel_user_mismatch` is written. A value in
 any other form is ignored. The page makes the trip by Connect; after it, `/api/me` names
-the new user and the page clears the previous user's stored work.
+the new user and the page clears the previous user's stored work. The development
+identity's user is never of that form, so a page in a fake Onshape's page that names a user
+while the development identity is signed in is answered not signed in on every request: a
+run on one machine signs in through the stand-in for Onshape and names its user.
 
 **The loop guard.** That the id Onshape names is the id the sign-in reads is only
 believed. If, straight after a trip by Connect ends signed in, the user `/api/me` names is

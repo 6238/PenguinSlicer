@@ -238,6 +238,8 @@ def test_the_downloads_after_a_redirect_are_counted_apart(tmp_path):
 
 CONNECT = "0b8e4c1a-6d2f-4a3b-9c7e-1f2a3b4c5d6e"
 WIZARD = "7c1d9e2f-3a4b-4c5d-8e6f-0a1b2c3d4e5f"
+USER = "5f1e0c2a9b3d4e6f7a8b9c0d"
+VERSION = "20261206T005000Z-abc1234"
 
 
 def test_the_story_of_each_page_in_onshapes_panel(tmp_path):
@@ -259,25 +261,31 @@ def test_the_story_of_each_page_in_onshapes_panel(tmp_path):
           line("2026-12-06T00:50:13Z", event="onshape_answer", page_id=WIZARD,
                body="x" * 70_000),
           # The page's own lines, written together when their batch arrived: in seq order.
-          line("2026-12-06T00:50:20Z", "onshape", "panel_width", page_id=WIZARD, seq=3),
+          line("2026-12-06T00:50:20Z", "onshape", "panel_width", page_id=WIZARD, seq=3,
+               user_key=USER, page_version=VERSION),
           line("2026-12-06T00:50:20Z", "onshape", "panel_opened", page_id=WIZARD, seq=1,
-               message="m" * 500),
-          line("2026-12-06T00:50:20Z", "onshape", "panel_pick_heard", page_id=WIZARD, seq=2),
+               message="m" * 500, user_key=USER, page_version=VERSION),
+          line("2026-12-06T00:50:20Z", "onshape", "panel_pick_heard", page_id=WIZARD, seq=2,
+               user_key=USER, page_version=VERSION),
           line("2026-12-06T00:50:30Z", event="start"))
     status, out, _err = run(folder, "--report", "panel", "--since", "2h")
     assert status == 0 and out[0].startswith("panel: ")
     connect = out.index(f"page {CONNECT}: 2 lines, 0 calls to Onshape and 0 downloads after a "
-                        "redirect; the page's code did not run (no panel_opened line)")
+                        "redirect; not signed in; the page's code did not run (no panel_opened "
+                        "line)")
     assert "front panel_page  parameters=1  answer=connect" in out[connect + 1]
     wizard = next(i for i, text in enumerate(out) if text.startswith(f"page {WIZARD}"))
-    assert out[wizard] == (f"page {WIZARD}: 9 lines, 2 calls to Onshape and 1 downloads "
-                           f"after a redirect; loaded after the Connect page {CONNECT}")
+    assert out[wizard] == (f"page {WIZARD}: 9 lines, 2 calls to Onshape and 1 download "
+                           f"after a redirect; user {USER}; page version {VERSION}; loaded "
+                           f"after the Connect page {CONNECT}")
     story = out[wizard + 1:]
     assert [text.split("  ")[2].split()[1] for text in story] == [
         "panel_page", "onshape_call", "onshape_call", "onshape_call", "onshape_call",
         "onshape_answer", "panel_opened", "panel_pick_heard", "panel_width"]
     assert all(len(text) <= 400 for text in story)
     assert "x" * 200 not in "\n".join(story) and "m" * 200 not in "\n".join(story)
+    # The user and the version are said once, in the heading, not on every line.
+    assert not any(USER in text or VERSION in text for text in story)
 
 
 def test_a_time_with_no_page_says_so(tmp_path):

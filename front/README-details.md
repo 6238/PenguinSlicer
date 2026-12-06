@@ -1203,10 +1203,12 @@ whose own `dropped` is above 0, writes `panel_lines_dropped` (`by_page`, `by_use
 
 `make -C front log ARGS="--report panel --since 2h"` (`log_reading.report_panel`) prints,
 for each `page_id` in the span, a heading (its lines, its calls with status 200 to 399, the
-`download` hops apart, the Connect page's load it followed by `after`, and "the page's code
-did not run" for a `panel_page` with no `panel_opened`), then its lines of both components
-in the order of `time`, the page's own in the order of `seq`, one line each, cut to 400
-characters (`body` and `parameters` left out). The report `onshape` counts the `download`
+`download` hops apart, its users' keys or "not signed in", its page versions, the Connect
+page's load it followed by `after`, and "the page's code did not run" for a `panel_page`
+with no `panel_opened`), then its lines of both components in the order of `time`, the
+page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
+`parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
+out). `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
 ### The fake Onshape's interface

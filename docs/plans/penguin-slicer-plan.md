@@ -32,8 +32,11 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   ([the record](../orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md),
   which lists what is still unseen: a print that fails by itself, a stop while the printer
   prepares or waits for a person, an AMS). Whether phase 5 is done is the owner's to say.
-  **Not started:** the
-  Onshape integration. The wizard's mockup, version 8, which
+  **Built for phase 4 on Sun 2026-12-06, and not yet used in real Onshape:** the Onshape
+  integration, with the wizard's home in Onshape's right panel and the front server's half,
+  joined on one machine against a fake Onshape; every behaviour of Onshape it rests on is
+  believed and recorded at its first use. Adding the panel to the Onshape app and trying it
+  is [the owner's guide](../guides/onshape-panel-setup.md). The wizard's mockup, version 8, which
   the owner accepted as the last version on Thu 2026-11-26, is kept as the reference for
   how the wizard looks.
 - **How the components fit together when hosted is designed** and approved by the owner
@@ -57,8 +60,8 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
 |---|---|---|
 | This plan | Nothing | What PenguinSlicer is, its terms, the standing requirements, where each component stands, and the phases |
 | [The architecture](../architecture.md) | This plan | The hosted design's terms, what runs where when hosted, where each piece of state lives, restarts and deploys, security, the log, what is still to be confirmed, and what is undecided across components |
-| A component's guide: [slice](../../slice/README.md), [delivery](../../delivery/README.md), [wizard](../../wizard/README.md), [front](../../front/README.md) (the Onshape integration has none yet) | This plan | For the person who decides: what the component must do and why, how it does the hard parts, its limits and its security, what is built and what is to be built, and, in its last part, what is undecided or unmeasured |
-| A component's details file: [slice](../../slice/README-details.md), [delivery](../../delivery/README-details.md), [wizard](../../wizard/README-details.md), [front](../../front/README-details.md) | Its guide | For the builder: everything someone building or changing the component needs, with the code-level names, every figure, rule, error code and required test |
+| A component's guide: [slice](../../slice/README.md), [delivery](../../delivery/README.md), [wizard](../../wizard/README.md), [front](../../front/README.md), [onshape](../../onshape/README.md) | This plan | For the person who decides: what the component must do and why, how it does the hard parts, its limits and its security, what is built and what is to be built, and, in its last part, what is undecided or unmeasured |
+| A component's details file: [slice](../../slice/README-details.md), [delivery](../../delivery/README-details.md), [wizard](../../wizard/README-details.md), [front](../../front/README-details.md), [onshape](../../onshape/README-details.md) | Its guide | For the builder: everything someone building or changing the component needs, with the code-level names, every figure, rule, error code and required test |
 | [contracts/](../../contracts/README.md) | This plan | The list of the contracts and the rules every contract follows |
 | [The part set](../../contracts/part-set.md) | The contracts' list | The parts the Onshape integration or a file upload hands the wizard |
 | [The wizard and the front server](../../contracts/wizard-front-server.md) | The architecture | Every request the wizard makes of the front server and every answer |
@@ -69,6 +72,7 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
 | [The slice service's HTTP interface](../../contracts/slice-http-interface.md) | The contracts' list | Every request the front server makes of the slice service and every answer |
 | [The error report](../../contracts/error-report.md) and [the progress report](../../contracts/progress-report.md) | The contracts' list | The one shape of a failure and the one shape of progress, for every component |
 | [The relay and its caller](../../contracts/relay-caller.md) | The contracts' list | The calls the front server makes of printer delivery's relay inside its process, and what the front server supplies the relay |
+| [The Onshape integration and the front server](../../contracts/onshape-front-server.md) | The wizard and the front server | A pick into a part, the page's lines, the small scripts and their pages, the log lines of Onshape's panel, and the browser half's exports to the wizard |
 | [The mockup](../mockups/print-wizard/index.html) and [its decisions](../mockups/print-wizard/DECISIONS.md) | This plan | The reference for how the wizard looks, kept in the repository; what the wizard does is in its guide |
 | [The hosted architecture design](../specs/2026-11-25-hosted-architecture-design.md) | This plan | The record of what the owner approved on Thu 2026-11-26; not kept current, and needed only to check what was approved: nothing else depends on it |
 | [The map of the hosted design's decisions](../orchestration/hosted-architecture/decision-map.md) | The hosted architecture design | Which living document holds each decision of the approved design, and of the owner's decisions since |
@@ -170,11 +174,15 @@ contracts.
   configurations, and runs the relay. It is built for phase 2, on one machine with the
   development identity and a folder for each bucket, and its half of phase 5 is built
   against the simulated printer ([its guide](../../front/README.md)).
-- **The Onshape integration**, in `onshape/` (not yet created), makes PenguinSlicer work
-  inside Onshape (phase 4): the Onshape app and its panel; the exchange with Onshape's page
-  that tells the wizard which document and element it is in and what is selected; and the
-  export of the selected parts and the document's units, delivered to the wizard as a part
-  set. Signing in is not part of it; that is the front server's.
+- **The Onshape integration** makes PenguinSlicer work inside Onshape's right panel
+  (phase 4, [its guide](../../onshape/README.md)). It has two halves. Its browser half, in
+  `onshape/`, runs in the wizard's page there: it reads what Onshape tells the page, talks to
+  Onshape's page, sends each part a user clicks to the front server, makes a part set of one
+  part from the answer, and holds the small scripts of the Connect page and the sign-in
+  window; the wizard's build takes it in. Its server half is the front server's: it makes
+  every call to Onshape's interface, finds the part a click names and exports its STL in the
+  document's units. `onshape/fake/` holds the fake Onshape's page that every test uses.
+  Signing in is the front server's.
 - **The joined suite**, in `together/`, is not a component: it runs the real front server
   and the real slice service together on one machine, and for the printer the real connector
   and the simulated printer beside them, through their start commands and interfaces
@@ -196,8 +204,8 @@ flowchart TB
 The wizard calls nothing but the front server. The sliced file goes from the slice
 service to printer delivery through the front server, which keeps it as the relay's
 caller. What runs where when hosted is in [the architecture](../architecture.md#the-shape).
-How the Onshape integration divides between the browser and the server, and so how its
-part set reaches the wizard, is settled by phase 4's design spec.
+How the Onshape integration divides between the browser and the server is in
+[the design of phase 4](../specs/2026-12-06-phase-4-onshape-panel-design.md).
 
 Rules that keep the components separate:
 
@@ -333,7 +341,22 @@ tries hostile inputs wherever the change reads something from outside.
 
 ## Where things stand
 
-As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05:
+As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05 and phase 4 to
+Sun 2026-12-06:
+
+- **Phase 4 is built and not yet used in real Onshape** (Sun 2026-12-06,
+  [the design](../specs/2026-12-06-phase-4-onshape-panel-design.md),
+  [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its three units
+  under `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel
+  with a Connect button and a small sign-in window; a click on a part in Onshape becomes a
+  part on the Parts step in the document's units; the group follows the document where the
+  user belongs to its company. Everything Onshape says is kept in the log, and one command
+  prints the story of each load of the panel. It is joined on one machine: the wizard's
+  build in Chromium inside a fake Onshape's page, over the real front server and a fake
+  Onshape's interface. Nothing has met real Onshape; every behaviour of Onshape it rests on
+  is believed, in a table a reading of the log corrects. Next is the owner's: adding the
+  panel to the Onshape app and the first use,
+  [the owner's guide](../guides/onshape-panel-setup.md), after a deploy.
 
 - **Phase 3 is done,** declared by the owner on Sat 2026-12-05. PenguinSlicer runs whole at
   `https://penguinslicer.popcornpenguins.com`, with Onshape sign-in and both buckets at R2.
@@ -491,12 +514,14 @@ As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05:
   services' empty entries in the Railway project's `staging` environment are for the Railway
   project's owner to remove or leave
   ([the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging)).
-- **The joined suite** is, from Sat 2026-12-05, a smoke run of thirteen tests that wait on no
+- **The joined suite** is, from Sun 2026-12-06, a smoke run of fourteen tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
   wizard in Chromium over them (the walk to a download, signing in again across a restart,
-  and signing in with a stand-in for Onshape, signing out and a refused trip); the deploy
+  and signing in with a stand-in for Onshape, signing out and a refused trip); the page in
+  Onshape's panel inside the fake Onshape's page, from Connect to a clicked part on the Parts
+  step and the panel's story in the log; the deploy
   command's walk over them as the test identity;
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
@@ -506,7 +531,10 @@ As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05:
   other behaviour it once ran is held by a fast suite. The three walks run with the real Orca
   too, outside the run
   ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md)).
-- **The Onshape integration** has no code.
+- **The Onshape integration** is built for phase 4, its browser half in `onshape/` with its
+  own fast suite and the fake Onshape's page, its server half in the front server, joined on
+  one machine and not yet used in real Onshape. Its state is in
+  [its guide](../../onshape/README.md).
 
 **What is undecided.** The last part of each of the four guides, "What is undecided or
 unmeasured", holds what remains open in its component: what only a trial, the real host,
@@ -745,8 +773,25 @@ already there from phase 3: the panel uses the same sign-in and the same routes 
 phase 3, made inside the panel as PenguinCAM does, by a Connect button and a small window
 the first time in a browser, and the current group follows the document the user has
 open ([the wizard's guide](../../wizard/README.md#to-be-confirmed-inside-onshape-in-phase-4)
-says what only real Onshape can confirm). How the integration divides between the browser and the server is for this
-phase's design spec.
+says what only real Onshape can confirm).
+
+**As built (Sun 2026-12-06), not yet used in real Onshape.** Built from
+[the design of phase 4](../specs/2026-12-06-phase-4-onshape-panel-design.md) without a probe of
+real Onshape first, on the owner's direction, in three units
+([the phase's plan](2026-12-06-phase-4-onshape-panel-plan.md)): the front server's half, the
+browser half with the wizard's home in the panel, and their joining. The integration's
+browser half talks to Onshape's page and sends each click on a whole part to the front
+server, which finds the part and exports its STL in the document's units: four calls to
+Onshape for the first part of an element, one for each after (five and two if the download
+after the export's redirect counts). Sign-in in the panel is the Connect button and a small
+window, as in PenguinCAM. Everything Onshape says, every message and every answer but an
+STL's bytes, is kept in the log under a page id, and one command prints each load's story.
+The fast suites of the three components and one joined test hold it, every test against a
+fake Onshape. What only real Onshape shows is each row of the design's
+[table of what is believed](../specs/2026-12-06-phase-4-onshape-panel-design.md#what-is-believed-and-what-follows-if-it-is-wrong);
+the first use, in the order of [the owner's guide](../guides/onshape-panel-setup.md), shows
+them in the log. The extension is not yet added to the Onshape app, and the phase is not yet
+deployed.
 
 - **Done when** a user opens PenguinSlicer in Onshape's right panel in a real Part Studio
   and a real Assembly, picks parts there, sees them arrive in the Parts step in the
@@ -899,6 +944,14 @@ Not part of the phases, and in no order.
 | **More than one printer for a group** | The design links one group to one connector. |
 | **Other Bambu Lab models** | Printer delivery reads the H2S, and every reading is seen only on it. A reading that holds for every model needs, from [the research of Sat 2026-12-05](../research/2026-12-05-bambu-printer-messages.md#what-differs-by-model): reports merged, since the P1 and A1 send only what changed (`msg` 1) where the H2S sends the whole report every time (`msg` 0 a reset, every other merged onto it, objects key by key and lists of units and slots by `id`); one table for every model of what is shared (the stage numbers and their names, the main states, the fault and health-report key forms, the stop, pause and resume messages, the AMS unit kinds and their presence bits, the packing of temperatures); rules that read every form by what the report holds, never by model (packed temperatures before flat, the extruder's loaded source before `ams.tray_now`, `vir_slot` before `vt_tray`, the nested nozzle before the plain one); and a table per model family of what differs (the idle stage, -1 or 255; the fault tables by serial number; the print address and storage folders, for sending and removing files; which firmware needs signed commands; the model's name). Each model's readings stay believed until a calibration run on that model shows them. |
 | **Making the Onshape app public** | It lifts the yearly allowance of calls to Onshape. |
+| **The development copy inside Onshape's panel** | On one machine the front server is plain HTTP and its cookie is not of the kind a browser sends to an embedded page, so the development copy cannot be signed in inside real Onshape's panel; phase 4 is tried on the hosted service. It needs a secure local address and the embedded cookie on one machine, as PenguinCAM's development server has ([the design of phase 4](../specs/2026-12-06-phase-4-onshape-panel-design.md#outside-this-phase)). |
+| **A sign-in in Onshape's panel the user never sees** | The panel signs in through the Connect button and a small window, once in a browser. Whether the trip to Onshape can be made inside the panel without the user seeing it is not known and was not tried; the first use's record shows what Chrome allows the embedded page. |
+| **Exporting an over-size part again, more coarsely** | A part whose STL passes 7.5 MB is refused with a sentence asking the user to simplify it. A second export with coarser tolerances could bring it under; it costs a second export's calls, and how coarse is acceptable needs a measurement on real parts. |
+| **Adding every part of an assembly at once, with its counts** | Phase 4 adds the one part a user clicks. Adding a whole assembly needs its definition read for every part and instance, with the quantities, and a design of what the Parts step shows while many parts arrive. |
+| **A part's quantity read from an assembly** | A click adds one part with quantity 1, and a second click raises it. Reading how many instances an assembly holds would set it at once; it waits for the item above. |
+| **A keep-alive for the panel's sign-in** | Onshape's access token lasts an hour and the front server renews it when a call needs it. If the log of real use shows sign-ins lost to a renewal token that ran out, a periodic renewal while the panel is open would keep it; nothing is built until the log shows the need. |
+| **Reading a Part Studio's configuration when the address gives none** | If Onshape leaves the panel's configuration unfilled, a configured Part Studio is exported in its default configuration, and the pick's line says the configuration was unfilled. Reading the element's configuration costs one more call; it is built if the log shows Onshape leaves it unfilled. |
+| **Cutting back what the log keeps of Onshape's answers** | Phase 4 keeps every answer of Onshape's to a pick, but an STL's bytes, up to 64 kB each, names of parts, documents and companies included, so that the first uses can be understood from the log. It is cut back when volume or privacy gives a reason, at the latest when the Onshape app is made public. |
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
 | **More than one slice container** | The design has one. |
 | **A connector that installs itself to start at boot** | Starting the connector is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
