@@ -67,7 +67,7 @@ name is gone from the document falls back to the first filament or the first pro
 The front server checks a group's document each time it reads it. A document is invalid
 when any of these holds:
 
-1. it is larger than 256 kB, 262,144 bytes (*proposed*; the default is under 2 kB), written
+1. it is larger than 256 kB, 262,144 bytes (*proposed*; the default is under 3 kB), written
    in a sentence by [the rule for sizes](README.md#sizes-a-user-reads), is not JSON, or is
    not a JSON object;
 2. `format` is missing, or is a number this front server does not know;
@@ -122,21 +122,34 @@ A group with no document, or with an invalid one, gets the built-in default:
 [examples/configuration-default.json](examples/configuration-default.json). It is the
 front server's own copy, and the front server's tests check that the copy it serves is
 this file. It names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded
-files in inches, and offers two filaments:
+files in inches, and offers two filaments. PETG has four profiles, one for each kind of
+robot part, chosen from
+[the research for the owner's request of Sat 2026-12-05](../docs/research/2026-12-05-print-profiles-for-robot-parts.md);
+PLA has one. Every profile uses the filament profile `Generic PETG @BBL H2S` or
+`Generic PLA @BBL H2S`.
 
-| Filament | Profiles, by the group's names | Orca's filament and process profiles |
-|---|---|---|
-| PETG | Standard, Structural, Draft, Fine | `Generic PETG @BBL H2S`; `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` (Standard; Structural, with four walls and 40% infill), `0.30mm Standard @BBL H2S 0.6 nozzle` (Draft), `0.18mm Balanced Quality @BBL H2S 0.6 nozzle` (Fine) |
-| PLA | Standard | `Generic PLA @BBL H2S`; `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` |
+| Filament | Profile | Purpose | Orca's process profile | Its overrides, besides supports on |
+|---|---|---|---|---|
+| PETG | Structural | bearing blocks, brackets and other parts that carry load | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | 6 walls, 40% gyroid infill, 5 top and 5 bottom layers; supports 0.24 mm below the part and 0.5 mm beside it |
+| PETG | Pulley | pulleys, gears and sprockets, where the teeth must be true | `0.18mm Balanced Quality @BBL H2S 0.6 nozzle` | 4 walls printed inner, outer, inner, with precise wall off (Orca ignores it with that order); outer wall at 60 mm/s; 40% gyroid infill, 5 top and 5 bottom layers; supports 0.5 mm beside the part |
+| PETG | Mount | camera and electronics mounts, stiff, with room for inserts | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | 4 walls, 30% gyroid infill, 5 top and 5 bottom layers; supports 0.24 mm below the part and 0.5 mm beside it |
+| PETG | Draft | a quick check of shape and fit, with the least filament | `0.30mm Standard @BBL H2S 0.6 nozzle` | 10% lightning infill, 2 bottom layers; supports only under overhangs flatter than 25 degrees, with no interface where they stand on the part |
+| PLA | Standard | everyday parts | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | none |
 
 Every profile turns supports on with the override `"enable_support": "1"`, so the Settings
-step's Supports starts at On and the Layout step keeps instances 12 mm apart; the supports'
-type, style and threshold are the process profile's own (tree, placed automatically).
+step's Supports starts at On and the Layout step keeps instances 12 mm apart. The supports'
+type is the process profile's own, tree supports placed automatically, in every profile;
+the PETG profiles set the gaps and the threshold for their kind of part. The slice
+service's fast suite fails if any profile of the default turns supports off, makes them
+manual, or keeps them to the plate or to critical regions only.
 
-Every name in it is in the profile catalog of the pinned Orca and fits the printer. Its
-first filament and first profile name the Orca profiles of the slice service's default set
+Every name in it is in the profile catalog of the pinned Orca and fits the printer, and
+every override is one the slice service accepts; the slice service's fast suite checks
+both, and its real-Orca suite slices a real part with each profile. Its first filament and
+first profile name the Orca profiles of the slice service's default set
 ([Profiles](plate-configuration.md#profiles)), so a plate sliced with the default and no
-change slices as a plate configuration that names no profile would with supports on. The front server's
+change slices as a plate configuration that names no profile would, with the Structural
+profile's overrides. The front server's
 answer names the default as such ("PenguinSlicer default"), and the wizard's header shows
 that name.
 

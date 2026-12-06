@@ -98,9 +98,9 @@ test('a new plate starts with the first filament and its first profile, shown in
   const a = await openPage(b, 'A');
   assert.equal(a.store.get().plate.filament, 'PETG');
   assert.equal(a.store.get().plate.filamentFull, 'PETG');
-  assert.equal(a.store.get().plate.profile, 'Standard');
+  assert.equal(a.store.get().plate.profile, 'Structural');
   await a.storage.written();
-  assert.deepEqual(b.records.value(`plates/${a.store.get().plateId}`).settings, { filament: 'PETG', profile: 'Standard', changes: {} });
+  assert.deepEqual(b.records.value(`plates/${a.store.get().plateId}`).settings, { filament: 'PETG', profile: 'Structural', changes: {} });
 });
 
 test('the header names the group\'s own configuration by the name the front server gives', async () => {
@@ -144,9 +144,9 @@ test('a stored filament gone from the configuration since the plate was used is 
   b.locks.closeTab('A');
   const again = await openPage(b, 'A', { tab: a.tab });          // the default now: no PETG-CF
   assert.equal(again.store.get().plate.filament, 'PETG');
-  assert.equal(again.store.get().plate.profile, 'Standard');
+  assert.equal(again.store.get().plate.profile, 'Structural');
   assert.deepEqual(again.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [
-    { kind: 'warn', what: 'PETG-CF is no longer in the configuration.', todo: 'The plate now uses PETG · Standard.' },
+    { kind: 'warn', what: 'PETG-CF is no longer in the configuration.', todo: 'The plate now uses PETG · Structural.' },
   ]);
 });
 
@@ -171,9 +171,9 @@ test('the reload glyph with the chosen filament gone picks the first filament an
   a.store.set({ plate: { filament: 'Orange PETG', filamentFull: 'Orange PETG', profile: 'Structural' } });
   await a.panel.reload();                                       // the default: no Orange PETG
   assert.equal(a.store.get().plate.filament, 'PETG');
-  assert.equal(a.store.get().plate.profile, 'Standard');
+  assert.equal(a.store.get().plate.profile, 'Structural');
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]),
-    [['warn', 'Orange PETG is no longer in the configuration.', 'The plate now uses PETG · Standard.']]);
+    [['warn', 'Orange PETG is no longer in the configuration.', 'The plate now uses PETG · Structural.']]);
   await a.storage.written();
   assert.equal(b.records.value(`plates/${a.store.get().plateId}`).settings.filament, 'PETG');
 });
@@ -181,14 +181,14 @@ test('the reload glyph with the chosen filament gone picks the first filament an
 test('the reload glyph with the chosen profile gone from its filament picks the filament\'s first profile, and says which', async () => {
   const b = browser();
   const a = await openPage(b, 'A');
-  a.store.set({ plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Fine' } });
-  const withoutFine = structuredClone(DEFAULT);
-  withoutFine.filaments[0].profiles = withoutFine.filaments[0].profiles.filter((p) => p.name !== 'Fine');
-  b.server.script('GET', '/api/configuration', configurationAnswer(withoutFine));
+  a.store.set({ plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Draft' } });
+  const withoutDraft = structuredClone(DEFAULT);
+  withoutDraft.filaments[0].profiles = withoutDraft.filaments[0].profiles.filter((p) => p.name !== 'Draft');
+  b.server.script('GET', '/api/configuration', configurationAnswer(withoutDraft));
   await a.panel.reload();
-  assert.equal(a.store.get().plate.profile, 'Standard');
+  assert.equal(a.store.get().plate.profile, 'Structural');
   assert.deepEqual(a.panel.notices.map((n) => [n.kind, n.what, n.todo]),
-    [['warn', 'Fine is no longer offered for PETG.', 'The plate now uses PETG · Standard.']]);
+    [['warn', 'Draft is no longer offered for PETG.', 'The plate now uses PETG · Structural.']]);
 });
 
 test('the reload glyph asks for the table of settings again only when the configuration names a printer the table lacks', async () => {

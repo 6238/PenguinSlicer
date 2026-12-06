@@ -866,7 +866,12 @@ the reload glyph in the wizard's header.
 **The front server never gives the wizard a configuration it cannot use.** A group with
 no saved document gets the **built-in default**, which names the profiles of the Bambu
 Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
-anything up. Every profile in it slices with supports on. A group whose saved document is invalid (damaged, or of a format the front
+anything up. For PETG it offers four profiles, one for each kind of part a robot is made
+of: load-bearing parts such as bearing blocks, pulleys and gears, camera and electronics
+mounts, and a quick draft to check a shape with the least filament; for PLA it offers one
+everyday profile. Every profile in it slices with supports on
+([the research behind the PETG profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md)).
+A group whose saved document is invalid (damaged, or of a format the front
 server does not know) gets the built-in default in its place as well. The saved file is
 left untouched, so a hand-written document is never lost to a typing mistake, and the
 front server writes an error to the log naming the group and what is wrong.

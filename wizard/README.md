@@ -897,7 +897,8 @@ one of a few profiles. It has two menus, four quick changes and one button.
 **Filament and Profile.** The Filament menu offers the configuration's filaments, each
 with its colour beside its name, so that two filaments of one material (a red PLA and a
 green PLA) can be told apart. The Profile menu offers the chosen filament's own profiles,
-under the group's own names ("Structural", "Pulley", "Camera mount", "Draft", "Fine");
+under the group's own names (the built-in default's PETG offers "Structural", "Pulley",
+"Mount" and "Draft");
 Orca's own profile names are not names a group would choose and say nothing of what a
 profile is for. A profile's purpose is its option's tooltip, not a line under the menu.
 Picking another filament picks that filament's first profile. There is no printer row:

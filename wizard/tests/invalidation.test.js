@@ -95,17 +95,17 @@ const CASES = [
   }],
   // the Settings step
   ['Settings: the filament', (page) => settingsOf(page, { filament: 'PLA', profile: 'Standard' })],
-  ['Settings: the profile', (page) => settingsOf(page, { profile: 'Fine' })],
+  ['Settings: the profile', (page) => settingsOf(page, { profile: 'Draft' })],
   ['Settings: a quick change (Infill)', (page) => changes(page, { sparse_infill_density: '15%' })],
-  ['Settings: a quick change (Walls)', (page) => changes(page, { wall_loops: '6' })],
+  ['Settings: a quick change (Walls)', (page) => changes(page, { wall_loops: '3' })],
   ['Settings: a quick change (Supports)', (page) => changes(page, { enable_support: '1', support_type: 'tree(auto)' })],
   ['Settings: a quick change (Brim)', (page) => changes(page, { brim_type: 'outer_only' })],
   ['Settings: a setting in advanced settings', (page) => changes(page, { layer_height: '0.16' })],
   ['Settings: the profile\'s own override edited by an administrator, read again', async (page) => {
-    page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+    page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].overrides.wall_loops = '5'; }) });
   }],
   ['Settings: the profile\'s printer profile changed in the configuration, read again', async (page) => {
-    page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].process = `${c.filaments[0].profiles[1].process} (edited)`; }) });
+    page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].process = `${c.filaments[0].profiles[0].process} (edited)`; }) });
   }],
   ['Settings: the filament dropped from the configuration, read again', async (page) => {
     const configuration = configurationWith((c) => { c.filaments = c.filaments.filter((f) => f.name !== 'PETG'); });
@@ -154,7 +154,7 @@ test('whether the sliced plate stands is worked out again only after the stored 
   assert.equal(page.view().kind, 'changed', 'a change of the stored plate is seen at the next reading');
   await instances(page, first({ x: 80 }));
   assert.equal(page.view().kind, 'done');
-  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].overrides.wall_loops = '5'; }) });
   assert.equal(page.view().kind, 'changed', 'a change of the configuration is seen at the next reading');
 });
 
@@ -306,7 +306,7 @@ test('a configuration read again on the Preview step while the slice runs: the p
   await page.enter();
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { ...accepted().slice, id: 'job-2' } }));
   feedStream(page);
-  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].overrides.wall_loops = '5'; }) });
   page.slicing.plateChanged();
   await page.clock.advance(0);
   const sent = page.submissions();
@@ -321,7 +321,7 @@ test('a configuration read again on the Preview step after slicing: the plate as
   const page = await slicedPage({ step: 'preview' });
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { ...accepted().slice, id: 'job-2' } }));
   feedStream(page);
-  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].overrides.wall_loops = '5'; }) });
   assert.notEqual(page.view().kind, 'done');
   page.slicing.plateChanged();
   await page.clock.advance(0);
@@ -334,7 +334,7 @@ test('a configuration read again on the Send step after slicing: the page goes t
   const page = await slicedPage({ step: 'send' });
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { ...accepted().slice, id: 'job-2' } }));
   feedStream(page);
-  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[1].overrides.wall_loops = '5'; }) });
+  page.store.set({ configuration: configurationWith((c) => { c.filaments[0].profiles[0].overrides.wall_loops = '5'; }) });
   assert.equal(page.result.send(), null);
   assert.deepEqual(await page.result.download(), { ok: false });
   page.slicing.plateChanged();
