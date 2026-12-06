@@ -1,4 +1,4 @@
-.PHONY: install test coverage setup deploy check walk
+.PHONY: install test coverage setup deploy check check-credentials r2-calibration walk
 
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -13,7 +13,8 @@ install:
 
 # The fast suite: stand-ins for Railway and Cloudflare, no network, random order.
 test:
-	$(PYTEST) $(CURDIR)/tests
+	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
+	$(PYTEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
 coverage:
 	$(BOUNDED) $(PYTHON) -m coverage run --rcfile=$(CURDIR)/pyproject.toml -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(CURDIR)/tests
@@ -29,6 +30,15 @@ deploy:
 
 check:
 	cd $(CURDIR) && python3 -m penguin_deploy check
+
+# The owner's R2 credentials tried on the two buckets (the setup command also runs it).
+check-credentials:
+	cd $(CURDIR) && python3 -m penguin_deploy check-credentials
+
+# The R2 calibration run, an agent's: the front server's bucket tests against a throwaway
+# bucket of its own, with keys derived from POPCORNPENGUINS_CLOUDFLARE_API_TOKEN.
+r2-calibration:
+	cd $(CURDIR) && python3 -m penguin_deploy r2-calibration
 
 # The walk alone (penguin_deploy/walk.py): needs `make -C front install`.
 walk:

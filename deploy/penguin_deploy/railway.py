@@ -158,6 +158,16 @@ class Railway:
             {"env": self.environment_id(environment), "svc": service})
         return data.get("serviceInstance")
 
+    def tcp_proxies(self, name, environment):
+        """The service's TCP proxies in `environment`, as Railway answers them (a list, each
+        with `domain` and `proxyPort`; anything else is passed on for the caller to refuse).
+        BELIEVED: the query's form, from Railway's public GraphQL schema, never called in a
+        trial."""
+        data = self._ask("query($env: String!, $svc: String!) { tcpProxies(environmentId: "
+                         "$env, serviceId: $svc) { id domain proxyPort applicationPort } }",
+                         {"env": self.environment_id(environment), "svc": self._known(name)})
+        return (data or {}).get("tcpProxies")
+
     def update_instance(self, name, environment, fields):
         self._ask("mutation($svc: String!, $env: String!, $input: ServiceInstanceUpdateInput!) "
                   "{ serviceInstanceUpdate(serviceId: $svc, environmentId: $env, input: $input) }",
@@ -178,6 +188,17 @@ class Railway:
                   {"input": {"projectId": self.project_id,
                              "environmentId": self.environment_id(environment),
                              "serviceId": self._known(name), "name": variable, "value": value,
+                             "skipDeploys": True}})
+
+    def set_variables(self, name, environment, values):
+        """Set several variables in one change, without starting a deploy: either all are
+        set or none is. BELIEVED: `variableCollectionUpsert`, from Railway's public GraphQL
+        schema, never called in a trial."""
+        self._ask("mutation($input: VariableCollectionUpsertInput!) { "
+                  "variableCollectionUpsert(input: $input) }",
+                  {"input": {"projectId": self.project_id,
+                             "environmentId": self.environment_id(environment),
+                             "serviceId": self._known(name), "variables": dict(values),
                              "skipDeploys": True}})
 
     def create_custom_domain(self, name, environment, domain, port):
@@ -203,10 +224,15 @@ class Railway:
         it ended "Deploy failed: Healthcheck failure", status 1), so the wait after it asks
         Railway once or twice. Railway's tool reads RAILWAY_API_TOKEN itself."""
         self._known(name)
-        done = self._run([RAILWAY_CLI, "up", str(folder), "--path-as-root", "--ci",
-                          "--project", self.project_id, "--environment", environment,
-                          "--service", name, "--message", message],
-                         capture_output=True, text=True)
+        try:
+            done = self._run([RAILWAY_CLI, "up", str(folder), "--path-as-root", "--ci",
+                              "--project", self.project_id, "--environment", environment,
+                              "--service", name, "--message", message],
+                             capture_output=True, text=True)
+        except FileNotFoundError:
+            raise RailwayError(f"Railway's command-line tool ({RAILWAY_CLI}) is not installed "
+                               "on this machine: see docs/guides/hosting.md, \"What you "
+                               "need\"") from None
         if done.returncode != 0:
             tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-15:])
             if _LIMITED.search(tail):

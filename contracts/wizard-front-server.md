@@ -83,10 +83,46 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
+| `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 
 The page makes no request of `/health`: it answers `200` with `{"version": "<the front
 server's version>"}` once the front server serves, and is not the page's
 ([the front server's details](../front/README-details.md#running-hosted)).
+
+### `GET /health/joints`
+
+Not the page's either: the check after each deploy asks it, so that the check reads no
+bucket and holds no credential. No sign-in, and no check of host, origin or mark. It reads
+only what the front server holds in memory and calls nothing; it always answers `200`
+(`Cache-Control: no-store`), the report holding the verdict's evidence, never the verdict,
+so a broken joint never turns it, or `/health` beside it, into a failure. The report holds
+versions, moments and true or false only, never a name, an address, a count of users or
+anything of a user's. Every moment is RFC 3339 UTC to the millisecond, by the front server's
+own clock, `now` among them, so a reader compares no two clocks; a moment not yet known is
+`null`.
+
+```json
+{"version": "20261206T015410Z-1a2b3c4", "reduced": [], "now": "2026-12-06T02:01:10.250Z",
+ "started_at": "2026-12-06T01:58:02.100Z", "background_work": true,
+ "state_bucket": {"last_write_ok": true, "last_write_at": "2026-12-06T02:01:05.010Z",
+                  "last_answered_write_at": "2026-12-06T02:01:05.010Z"},
+ "log_bucket": {"last_write_ok": true, "last_write_at": "2026-12-06T02:00:03.400Z",
+                "last_answered_write_at": "2026-12-06T02:00:03.400Z"},
+ "slice_service": {"version": "20261206T014800Z-9f8e7d6", "heard_at": "2026-12-06T02:01:05.000Z"},
+ "slice_log_gathered_at": "2026-12-06T02:01:05.000Z",
+ "log_file_written_at": "2026-12-06T02:00:03.400Z"}
+```
+
+| Field | What it is |
+|---|---|
+| `version` | The front server's version |
+| `reduced` | What this front server runs without, in its reduced form: `sign_in` (signing in with Onshape not set up: the Onshape app's identifier or secret not given), `buckets` (no R2 credential: both buckets on the container's own disk, nothing kept across a deploy or a restart); empty when it runs whole |
+| `now`, `started_at` | The front server's clock now, and when this process started |
+| `background_work` | Whether this front server is the one doing the background work (following slice jobs, gathering, sweeping, the relay's rounds) |
+| `state_bucket`, `log_bucket` | `last_write_ok`: whether the bucket answered this process's last write to it (a condition that did not hold is an answer); `last_write_at`: when that write was made; `last_answered_write_at`: the last write the bucket answered. Each `null` before the first write |
+| `slice_service` | `version`: the slice service's version as the newest line of its log read over the private network says; `heard_at`: when that line was read |
+| `slice_log_gathered_at` | When the slice service's log was last read |
+| `log_file_written_at` | When this process last wrote a file of the log |
 
 `/connector.py` and `/connector/<wheel>` begin `/connector`; the relay's routes for a connector's own requests begin
 `/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
@@ -108,7 +144,8 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout`, `/signed-out` and `/health`, which each say what they do without one. The sign-in is the **cookie**, one
+`/api/signout`, `/signed-out`, `/health` and `/health/joints`, which each say what they do
+without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
 `/assets/` request without a readable cookie in date is answered `401` with the error report
@@ -437,6 +474,8 @@ Onshape.
 | `200` | The same, in the small window (`window=1`) | A small page that tells its opener, by a message to the front server's own address only, `{"penguinslicer": "signed_in"}` ([examples/wizard-front/signin-window-signed-in.json](examples/wizard-front/signin-window-signed-in.json)), and closes itself |
 | `401` | The user refused Onshape's request | The **failed sign-in page**, with `front.sign_in_refused` |
 | `401` | The value is not the one sent out, or Onshape refused the code | The failed sign-in page, with `front.sign_in_failed` |
+| `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
+| `503` | Signing in is not set up on this front server (its reduced form: the Onshape app's identifier or secret not given), to `/signin` as to its callback; Onshape is not asked | The failed sign-in page, with `front.sign_in_unavailable` |
 | `503` | Onshape did not answer | The failed sign-in page, with `front.onshape_unreachable` |
 
 The **failed sign-in page** is a plain page served by the front server, since the wizard's
@@ -1965,6 +2004,8 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.not_signed_in` | `401` | No cookie, one neither cookie key reads, one past its thirty days, or (phase 4) a different person signed in to Onshape | false | Makes the trip to Onshape at a quiet moment; inside the panel, Connect |
 | `front.sign_in_refused` | `401` | The user refused Onshape's request (the failed sign-in page) | false | Sign in with Onshape |
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code (the failed sign-in page) | false | Sign in with Onshape |
+| `front.sign_in_limited` | `429` | More failed sign-ins in a minute from the client's address (an IPv6 address by its /64), or from every address, than the front server's limit; Onshape is not asked (the failed sign-in page, with `Retry-After`) | true | Sign in with Onshape, after a minute |
+| `front.sign_in_unavailable` | `503` | Signing in with Onshape is not set up on this front server, in its reduced form (the Onshape app's identifier or secret not given); `/signin` and its callback answer the failed sign-in page at once, Onshape never asked | false | Nothing, in honest use; a cookie already held goes on working |
 | `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in (the failed sign-in page) or while reading a user's groups again | true | On an `/api/` request, a quiet retry |
 | `front.group_not_allowed` | `403` | A request that acts for a group names none, or one the cookie does not list, even after reading the groups again | false | Takes the first group and says so |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | Nothing, in honest use |

@@ -466,6 +466,18 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    `slice_service_stopped` with `how` `stop_bound` and `files_lost`; a drain before the bound
    cancels it. And a drained stop does not wait for its lines to be gathered (step 5): it
    writes `slice_service_stopped`, waits for the answers being written (step 4) and exits.
+   **The whole stop fits inside the draining time.** With the bound set, the end of the stop
+   after the wait for the drain, however that wait ended, is held to `STOP_END_S` (8 s,
+   *proposed*): the wait for Orca to go (`JobPool.shutdown`: SIGTERM, `slicer.STOP_GRACE_S`
+   of 5 s, then SIGKILL) runs on a thread of its own and is waited for at most that long,
+   past which the line `slice_service_orca_not_gone` (`waited_s`) is written and the shutdown
+   is left running; the wait for the answers being written (step 4) is then given what is
+   left of the 8 s, at most `STOP_ANSWERS_S`. Hosted, a stop so takes at most 20 + 8 = 28 s,
+   inside the draining time of 30 s, its last line written; what is still running then ends
+   with the process, every line already written. Without the bound (one machine) the
+   shutdown is waited for as long as it takes and the answers for `STOP_ANSWERS_S`. The
+   remaining time is read on `__main__.MONOTONIC` (`time.monotonic`), which the fast suite
+   replaces.
    The reason is Railway's order at a deploy: the new slice container starts, answers its
    health check (`GET /health`), takes the slice service's name, and only then is the old one
    told to stop, so nothing can count on reaching the old process, and the front server's
@@ -479,6 +491,11 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    ([The slice container](#the-slice-container)). Tests: `tests/test_cli.py`
    `TestRunUntilStopped` `test_the_stops_own_bound_stops_as_a_second_stop_does` and
    `test_a_drain_before_the_bound_cancels_it`,
+   `test_with_the_bound_a_shutdown_that_never_ends_and_the_answers_share_the_end_of_the_stop`
+   (a pool whose shutdown never returns: the stopped line written, the answers given what is
+   left), `test_with_the_bound_the_answers_get_what_is_left_of_the_end_at_most_their_own_figure`,
+   `test_a_shutdown_that_fails_within_the_end_raises` and
+   `test_without_the_bound_the_answers_get_their_own_figure`,
    `test_with_the_stops_own_bound_it_exits_without_waiting_for_its_lines_to_be_gathered` (the
    real `serve`, a drained stop: no gathering's line, no timer made) and
    `test_serve_refuses_a_bad_place_or_time_limit_at_start` (0 and a word refused at start).
@@ -488,7 +505,8 @@ ended (`waiting_ended`) and whether the pool was drained at once; `slice_service
 with `stop` 2 at a second stop, or `stop` `"bound"` with `bound_s` at the stop's own bound;
 `slice_service_stopped` with `how` (`drained`, `second_stop` or `stop_bound`) and
 `files_lost`, the last line but those of step 5; `slice_service_answers_cut` when answers are
-cut; and `slice_service_lines_not_gathered` at the bound of step 5. Past the draining time
+cut; `slice_service_orca_not_gone` when, with the bound, Orca was not gone within the end of
+the stop; and `slice_service_lines_not_gathered` at the bound of step 5. Past the draining time
 Railway kills the process and Orca dies with it (`PR_SET_PDEATHSIG`); with the stop's own
 bound under the draining time, a stop ends by itself first, saying what it lost. How long a
 new slice service takes to start at Railway is not measured beyond the one deploy above

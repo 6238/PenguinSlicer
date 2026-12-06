@@ -16,10 +16,13 @@ bucket. Whether the phase is done is the owner's to say.
 for Railway, Cloudflare, R2 and Onshape, each behaviour of a stand-in marked as seen from the
 real service or only believed. At Railway and Cloudflare the hosting is set up as far as it
 goes without the owner: the buckets, both services, the custom domain and its DNS records;
-the slice service is deployed and its container's checks passed there. **Nothing serves at
-the hosted address yet:** the front server refuses to start until the owner's Onshape app
-and R2 credentials exist, and Railway's health check keeps the refusal from taking over. So
-the "Done when" cannot be walked until the owner's steps are done.
+the slice service is deployed and its container's checks passed there. **The front server
+starts without the owner's values, in a stated reduced form** (the owner's decision of
+Sat 2026-12-05, so that an agent can bring production up and test it first): nobody can sign
+in, and the buckets are on the container's own disk, so nothing is kept across a deploy or a
+restart; it says so at every start and at the top of every deploy check's report
+([the hosting guide](guides/hosting.md#the-reduced-form)). So the "Done when" cannot be
+walked until the owner's steps are done.
 
 **How it was decided and built.** The owner asked on Sat 2026-12-05 for the design, its plan
 and its building to go ahead without a review of each, and decided that day: the service runs
@@ -70,15 +73,15 @@ documents and security, whose findings were fixed before the merge.
 
 In the order the work needs them; the first three unblock everything else.
 
-1. **Register the PenguinSlicer Onshape app** on your own Onshape account, with the two
-   redirect addresses; store its secret as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` and paste its
-   client identifier to the agent
-   ([the owner's steps, Part 1](orchestration/phase-3/owner-steps.md#part-1-register-the-penguinslicer-onshape-app)).
-2. **Make the two R2 credentials** at Cloudflare and store their four values
-   ([the owner's steps, Part 2](orchestration/phase-3/owner-steps.md#part-2-make-two-credentials-at-cloudflare-r2)).
-3. **Re-enter the agent's shell from the Mac**, so the five values reach it. The agent then
-   runs the setup command, which tries each credential before anything is deployed, and the
-   first deploy ([section 8](#8-the-first-deploy)).
+1. **Store the PenguinSlicer Onshape app's secret** as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`
+   (the app is registered, Sat 2026-12-05, and its client identifier is in
+   `deploy/settings.toml`) ([the owner's steps](orchestration/phase-3/owner-steps.md)).
+2. **Make the R2 credential** at Cloudflare and store its two values
+   ([the owner's steps](orchestration/phase-3/owner-steps.md)).
+3. **Re-enter the agent's shell from the Mac**, so the three values reach it. The agent then
+   runs the setup command, which tries the credential before anything is given to Railway,
+   and deploys both services again: the reduced form ends
+   ([section 8](#8-the-first-deploy)).
 4. **Make the first real sign-in** at the hosted address in Chrome, and once more with
    another person's Onshape account ([the hosting guide](guides/hosting.md#the-first-real-sign-in)).
    It is also the calibration run of the stand-in for Onshape.
@@ -138,7 +141,11 @@ are deleted. No zone setting was changed.
 Most doubtful first. Each is believed from documentation, from PenguinCAM's working code or
 from a stand-in, and is learned at the first deploy or the first real sign-in.
 
-1. **Real Onshape.** Nothing of the sign-in has met it. Most doubtful: whether an account
+1. **Real Onshape.** Only its approval page has been seen
+   ([the trial](orchestration/phase-3/trials/onshape.md): a sign-in starts from outside
+   Onshape, the address and the development return address are accepted, the code and the
+   state come back as built for); the exchange and the calls behind it have not. Most
+   doubtful: whether an account
    other than yours can approve an app not yet in Onshape's App Store (if not, nobody else can
    sign in until the app is public); then how long Onshape's tokens are, which decides how
    many groups fit in the cookie; what Onshape answers for an account in no company or
@@ -150,7 +157,7 @@ from a stand-in, and is learned at the first deploy or the first real sign-in.
    start command passed from a checkout.
 3. **The front server's R2 code against real R2.** It has passed only its stand-in. Its
    calibration run is an agent's, on a throwaway bucket of the agent's own; the setup
-   command tries your two credentials with a small write and delete before the first deploy.
+   command tries your credential with a small write and delete before it gives it to Railway.
 4. **The deploy check and the deploy command against the live service.** The deploy check has
    run only against front servers on one machine. The deploy command's own suite runs
    against the stand-in for Railway; it has not yet ended a deploy with a passing deploy
@@ -364,9 +371,10 @@ The code fixes' own rulings are in
 
 ## 8. The first deploy
 
-Once the five values are stored, the agent's shell re-entered and the client identifier
-written into `deploy/settings.toml` by pull request, from a checkout of the commit to
-release, with Railway's command-line tool installed:
+The first deploy can be made before the owner's values exist: the front server then runs its
+reduced form, and the deploy check passes with a warning for each reduction at the top of its
+report. Once the three values are stored and the agent's shell re-entered, from a checkout of
+the commit to release, with Railway's command-line tool installed:
 
 ```
 make -C front install
@@ -375,9 +383,10 @@ python3 -m penguin_deploy setup
 python3 -m penguin_deploy deploy --commit <the commit to release> --every-service
 ```
 
-The setup command first checks that everything it needs is present and tries your two
-credentials, then gives the front service its secrets; the deploy command builds both
-services, waits for each and runs the deploy check. A commit not yet on `main` needs
+The setup command first checks that everything it needs is present and tries your
+credential, then gives the front service its secrets; the deploy command builds both
+services, waits for each and runs the deploy check, which from then on fails a front server
+that runs reduced. A commit not yet on `main` needs
 `--allow-unmerged`. Then the first real sign-in. Where these lines and
 [the hosting guide's](guides/hosting.md#the-first-time-the-owners-secrets-exist) differ, the
 hosting guide is right.

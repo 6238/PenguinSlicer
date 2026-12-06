@@ -564,10 +564,11 @@ def command(argv, *, walk_status=0, check_status=0):
     def walk(client):
         walked_with.append(client)
         return walk_status
-    status = main([a.replace("NEW", NEW) for a in argv], environ={}, out=out,
-                  clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
-                  check=lambda commits, since=None: check_status, walk=walk, clock=clock,
-                  sleep=clock.sleep, settings=filled_settings())
+    status = main([a.replace("NEW", NEW) for a in argv], environ={"RAILWAY_API_TOKEN": "t"},
+                  out=out, clients=(railway, FakeCloudflare()),
+                  git=FakeGit(GIT, main=[OLD, NEW]), check=lambda commits: check_status,
+                  walk=walk, found=lambda tool: True, clock=clock, sleep=clock.sleep,
+                  settings=filled_settings())
     return status, out.getvalue(), walked_with == [railway] * len(walked_with), len(walked_with)
 
 

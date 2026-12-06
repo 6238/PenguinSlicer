@@ -2,7 +2,8 @@
 (docs/specs/2026-12-05-phase-3-hosting-design.md, "Setting up, deploying, checking").
 
 Deploy puts one commit of `main` into the services whose folders changed since the commit
-each is running (`config.RELEASE_VARIABLE` on the service), the slice service first, waits
+each is running (`config.DEPLOYED_VARIABLE` on the service, written only once Railway
+reports a deploy succeeded), the slice service first, waits
 for Railway's outcome of each deploy, then runs the deploy check with the commit each service
 runs. There is one hosted environment, production. Nothing is rolled back by itself; putting
 a release back is this command with the earlier commit.
@@ -39,10 +40,9 @@ def changed_services(settings, git, running, full):
 
 
 def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_unmerged=False,
-           every_service=False, since=None):
+           every_service=False):
     """Returns the commits each service runs once done; raises `DeployFailed` or
-    `config.Refused`. `since` (RFC 3339, the command's start) is given to the check as when
-    the deploy began."""
+    `config.Refused`. `check(commits)` is the deploy check's status."""
     environment = config.guard_environment(settings.environment.name)
     full = git.resolve(commit)
     if not git.on_main(full):
@@ -51,26 +51,28 @@ def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_un
                                  "merged is deployed only with --allow-unmerged")
         say(f"{full[:12]} is not on main: deployed as asked (--allow-unmerged)")
     railway.resolve(settings.project_id)
-    running = {s.name: railway.variables(s.name, environment).get(config.RELEASE_VARIABLE)
+    running = {s.name: railway.variables(s.name, environment).get(config.DEPLOYED_VARIABLE)
                for s in settings.ordered_services()}
     names = [s.name for s in settings.ordered_services()] if every_service else \
         changed_services(settings, git, running, full)
     if not names:
         say(f"nothing to deploy: both services already run what {full[:12]} holds")
     for name in names:
-        _one(railway, git, name, environment, full, running.get(name), say=say, clock=clock,
-             sleep=sleep)
+        _one(railway, git, name, environment, full, say=say, clock=clock, sleep=sleep)
         running[name] = full
     # A service with no recorded commit was deployed above, so each has one now.
     commits = {name: running[name] for name in (FRONT, SLICE)}
-    if check(commits, since) != 0:
+    if check(commits) != 0:
         raise DeployFailed("the deploy check failed (its report is above). Nothing was rolled "
                            "back: see docs/guides/hosting.md, \"When the deploy check fails\"")
     say("the deploy check passed")
     return commits
 
 
-def _one(railway, git, name, environment, full, previous, *, say, clock, sleep):
+def _one(railway, git, name, environment, full, *, say, clock, sleep):
+    """Deploy `full` to one service. The record of what it runs (`DEPLOYED_VARIABLE`) is
+    written only once Railway reports success: whatever cuts the deploy short (an interrupt,
+    a refusal, the request floor, a failure Railway reports) leaves it at what still runs."""
     say(f"{name}: deploying {full[:12]}")
     before = railway.latest_deployment(name, environment)
     railway.set_variable(name, environment, config.RELEASE_VARIABLE, full)
@@ -78,24 +80,15 @@ def _one(railway, git, name, environment, full, previous, *, say, clock, sleep):
     try:
         railway.up(name, environment, folder, f"release {full}")
         outcome = wait_for_deploy(railway, name, environment, before, clock=clock, sleep=sleep)
-    except Exception:
-        _record_back(railway, name, environment, previous)
-        raise
     finally:
         git.discard(folder)
     if outcome != "SUCCESS":
-        _record_back(railway, name, environment, previous)
         raise DeployFailed(
             f"{name}: Railway marked the deploy of {full[:12]} {outcome}. The previous "
             "release goes on serving (a health check that never answers keeps it). Read "
             "the build and deploy logs in Railway's dashboard, or `railway logs`.")
+    railway.set_variable(name, environment, config.DEPLOYED_VARIABLE, full)
     say(f"{name}: {full[:12]} is running")
-
-
-def _record_back(railway, name, environment, previous):
-    """What runs is still `previous`: the record says so again (empty when nothing was
-    recorded, which the next deploy reads as unknown)."""
-    railway.set_variable(name, environment, config.RELEASE_VARIABLE, previous or "")
 
 
 def wait_for_deploy(railway, name, environment, before, *, clock, sleep):
@@ -112,29 +105,46 @@ def wait_for_deploy(railway, name, environment, before, *, clock, sleep):
         sleep(railway_module.POLL_S)
 
 
-def run_check(settings, commits, environ, since=None, *, run=subprocess.run,
-              front=config.REPOSITORY / "front"):
-    """The deploy check (the front server's `check-deploy`), given the commit each service
-    runs; its status. Reads the log bucket with the read-only credential
-    (`config.MissingSecret` when absent)."""
-    env = settings.environment
-    names = settings.check
-    missing = [names[k] for k in ("log_access_key_id", "log_secret_access_key")
-               if not environ.get(names[k])]
-    account = environ.get("POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID")
-    if not account:
-        missing.append("POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID")
+ACCOUNT_VARIABLE = "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"
+
+
+def run_credentials_check(settings, environ, *, run=subprocess.run,
+                          front=config.REPOSITORY / "front"):
+    """The owner's R2 credential tried (the front server's `check-credentials`): the front
+    server's pair writes and deletes one small file under the reserved prefix in each of its
+    buckets. Its status; its plain report goes to the standard output."""
+    sources = settings.owner_secrets(FRONT)
+    missing = [sources[k] for k in ("PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY")
+               if not environ.get(sources[k])]
+    if not environ.get(ACCOUNT_VARIABLE):
+        missing.append(ACCOUNT_VARIABLE)
     if missing:
         raise config.MissingSecret(missing)
-    child = {k: v for k, v in environ.items() if not k.startswith("PENGUIN_LOG_READER_")}
+    child = {k: v for k, v in environ.items() if not k.startswith(("PENGUIN_", "PENGUINSLICER_"))}
     child.update({
-        "PENGUIN_LOG_READER_ENDPOINT": settings.r2_endpoint_for(account),
-        "PENGUIN_LOG_READER_ACCESS_KEY_ID": environ[names["log_access_key_id"]],
-        "PENGUIN_LOG_READER_SECRET_ACCESS_KEY": environ[names["log_secret_access_key"]],
-        "PENGUIN_LOG_READER_BUCKET": env.log_bucket})
+        "PENGUIN_R2_ENDPOINT": settings.r2_endpoint_for(environ[ACCOUNT_VARIABLE]),
+        "PENGUIN_R2_ACCESS_KEY_ID": environ[sources["PENGUIN_R2_ACCESS_KEY_ID"]],
+        "PENGUIN_R2_SECRET_ACCESS_KEY": environ[sources["PENGUIN_R2_SECRET_ACCESS_KEY"]],
+        "PENGUIN_STATE_BUCKET": settings.environment.state_bucket,
+        "PENGUIN_LOG_BUCKET": settings.environment.log_bucket})
     python = Path(front) / ".venv" / "bin" / "python"
-    done = run([str(python), "-m", "penguin_front", "check-deploy", "--url", env.address,
-                "--expect", commits[FRONT], "--expect-slice", commits[SLICE],
-                *(["--since", since] if since else [])],
+    done = run([str(python), "-m", "penguin_front", "check-credentials"], env=child,
+               stdout=sys.stdout, stderr=sys.stderr)
+    return done.returncode
+
+
+def run_check(settings, commits, environ, *, whole=False, run=subprocess.run,
+              front=config.REPOSITORY / "front"):
+    """The deploy check (the front server's `check-deploy`), given the commit each service
+    runs; its status. It asks the hosted address what needs no sign-in, the front server's
+    report of its joints among it, and is given no credential and no secret: every variable
+    of PenguinSlicer's, of the owner's and of Cloudflare's is left out of its environment."""
+    child = {k: v for k, v in environ.items()
+             if not k.startswith(("PENGUIN_", "PENGUINSLICER_", "POPCORNPENGUINS_",
+                                  "RAILWAY_"))}
+    python = Path(front) / ".venv" / "bin" / "python"
+    done = run([str(python), "-m", "penguin_front", "check-deploy", "--url",
+                settings.environment.address, "--expect", commits[FRONT],
+                "--expect-slice", commits[SLICE], *(["--whole"] if whole else [])],
                env=child, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode

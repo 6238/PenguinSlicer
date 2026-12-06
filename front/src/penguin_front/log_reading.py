@@ -4,11 +4,13 @@ architecture's "Reading it"):
     python -m penguin_front log [filters] [--report NAME] [--since WHEN] [--until WHEN]
     make -C front log ARGS="..."
 
-It reads the log bucket with a credential that can read that bucket and nothing else, given
-in settings of its own, never the front server's: `PENGUIN_LOG_READER_ENDPOINT`,
-`PENGUIN_LOG_READER_ACCESS_KEY_ID`, `PENGUIN_LOG_READER_SECRET_ACCESS_KEY` and
-`PENGUIN_LOG_READER_BUCKET`. With `--folder PATH` it reads a folder that stands for the log
-bucket instead (on one machine, `PENGUIN_LOG_DIR`), which is how it is tested.
+It reads the log bucket with R2 keys derived from the agents' Cloudflare token
+(`POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID`; the owner's
+decision of Sat 2026-12-05, `token_keys.py`), never the front server's credential; the bucket
+is `PENGUIN_LOG_READER_BUCKET`, by default `penguinslicer-log`. Keys may instead be given
+outright (`PENGUIN_LOG_READER_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` and
+`_BUCKET`), which is how the tests reach the fake of R2. With `--folder PATH` it reads a
+folder that stands for the log bucket instead (on one machine, `PENGUIN_LOG_DIR`).
 
 Every time it shows is in Pacific time, with its weekday and date (`Sat 12-05 17:03:00.123
 PT`). It picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`,
@@ -40,14 +42,17 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import walk_identity
+from . import token_keys, walk_identity
 from .buckets import BucketUnavailable, FolderBucket
 from .r2 import R2Bucket
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
-#: The reader's own settings: a credential that can read the log bucket and nothing else.
+#: Keys given outright (the tests' fake of R2 is reached so); without all four, the keys are
+#: derived from the agents' Cloudflare token.
 READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY_ID",
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
+#: The hosted log bucket (deploy/settings.toml), read when no other is named.
+LOG_BUCKET = "penguinslicer-log"
 REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape")
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
@@ -296,19 +301,31 @@ def parser():
     return parse
 
 
-def bucket_of(args, environ, clock):
-    """The log bucket to read: the folder asked for, or R2 with the reader's credential."""
+def bucket_of(args, environ, clock, *, transport=None):
+    """The log bucket to read: the folder asked for; or R2, with keys given
+    (`PENGUIN_LOG_READER_*`, all four) or else derived from the agents' Cloudflare token
+    (`token_keys`), the bucket `PENGUIN_LOG_READER_BUCKET` or `penguinslicer-log`.
+    `transport` reaches stand-ins in tests."""
     if args.folder:
         return FolderBucket(args.folder, clock)
-    values = {}
-    for name in READER_SETTINGS:
+    extra = {} if transport is None else {"transport": transport}
+    if all(environ.get(name) for name in READER_SETTINGS):
+        return R2Bucket(*(environ[name] for name in (
+            "PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_BUCKET",
+            "PENGUIN_LOG_READER_ACCESS_KEY_ID", "PENGUIN_LOG_READER_SECRET_ACCESS_KEY")),
+            clock, **extra)
+    for name in (token_keys.TOKEN_VARIABLE, token_keys.ACCOUNT_VARIABLE):
         if not environ.get(name):
-            raise Refused(f"{name} is not set: the log bucket is read with a credential "
-                          "that can read it and nothing else (or give --folder)")
-        values[name] = environ[name]
-    return R2Bucket(*(values[name] for name in (
-        "PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_BUCKET",
-        "PENGUIN_LOG_READER_ACCESS_KEY_ID", "PENGUIN_LOG_READER_SECRET_ACCESS_KEY")), clock)
+            raise Refused(f"{name} is not set: the log bucket is read with keys derived from "
+                          "the agents' Cloudflare token (or give --folder)")
+    try:
+        key_id, secret, endpoint = token_keys.s3_keys(
+            environ[token_keys.TOKEN_VARIABLE], environ[token_keys.ACCOUNT_VARIABLE],
+            transport=transport)
+    except token_keys.TokenRefused as exc:
+        raise Refused(str(exc)) from None
+    return R2Bucket(endpoint, environ.get("PENGUIN_LOG_READER_BUCKET") or LOG_BUCKET, key_id,
+                    secret, clock, **extra)
 
 
 def oldest_held(bucket):

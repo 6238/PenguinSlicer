@@ -226,12 +226,86 @@ def test_each_report_of_an_empty_time_says_so(tmp_path, report, said):
 
 # Where it reads.
 
-def test_without_a_folder_it_needs_the_readers_own_credential_and_names_what_is_missing():
+def test_without_a_folder_it_needs_the_agents_token_and_names_what_is_missing():
+    # Keys given in part are not keys: the token is asked for.
     status, _out, err = run(None, environ={"PENGUIN_LOG_READER_ENDPOINT": "https://a.example"})
-    assert status == 2 and "PENGUIN_LOG_READER_ACCESS_KEY_ID is not set" in err
+    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN is not set" in err
     # The front server's own credential is not the reader's.
-    status, _out, err = run(None, environ={"PENGUIN_R2_ACCESS_KEY_ID": "x"})
-    assert status == 2 and "PENGUIN_LOG_READER_ENDPOINT is not set" in err
+    status, _out, err = run(None, environ={"PENGUIN_R2_ACCESS_KEY_ID": "x",
+                                           "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "t"})
+    assert status == 2 and "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID is not set" in err
+
+
+TOKEN = "made-up-cloudflare-token"
+
+
+def cloudflare_and_r2(fake, token_ids):
+    """One transport: Cloudflare's check of the token, answering each path of `token_ids`
+    with that id (or refusing), and the fake of R2 for every other host."""
+    import httpx
+
+    r2 = fake.transport()
+
+    def handle(request):
+        if request.url.host == "api.cloudflare.com":
+            assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+            assert request.headers["User-Agent"] == "penguinslicer-front/1"
+            token_id = token_ids.get(request.url.path.split("/client/v4", 1)[1])
+            if token_id is None:
+                return httpx.Response(401, json={"success": False})
+            return httpx.Response(200, json={"success": True, "result": {"id": token_id}})
+        return r2.handle_request(request)
+
+    return httpx.MockTransport(handle)
+
+
+@pytest.mark.parametrize("path", ["/user/tokens/verify", "/accounts/acct/tokens/verify"])
+def test_the_log_bucket_is_read_with_keys_derived_from_the_agents_token(path):
+    # The owner's decision of Sat 2026-12-05: no credential of its own; the access key id is
+    # the token's id, the secret the SHA-256 of its value.
+    import hashlib
+
+    from penguin_front.r2 import R2Bucket
+
+    clock = Clock()
+    secret = hashlib.sha256(TOKEN.encode()).hexdigest()
+    fake = FakeR2(clock, {"tok-id": secret}, buckets=("penguinslicer-log",))
+    R2Bucket("https://acct.r2.cloudflarestorage.com", "penguinslicer-log", "tok-id", secret,
+             clock, transport=fake.transport()).put(
+        "2026/12/06/005900-0a1b2c3d.jsonl",
+        json.dumps(line("2026-12-06T00:58:00Z", event="kept")).encode())
+    transport = cloudflare_and_r2(fake, {path: "tok-id"})
+    environ = {"POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": TOKEN,
+               "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"}
+    args = log_reading.parser().parse_args([])
+    bucket = log_reading.bucket_of(args, environ, clock, transport=transport)
+    assert bucket.bucket == "penguinslicer-log"
+    assert [e.name for e in bucket.list("2026/")] == ["2026/12/06/005900-0a1b2c3d.jsonl"]
+
+
+def test_a_check_of_the_token_that_does_not_answer_or_answers_no_json_is_no_id():
+    import httpx
+
+    from penguin_front import token_keys
+
+    def handle(request):
+        if request.url.path.endswith("/user/tokens/verify"):
+            raise httpx.ConnectError("no route", request=request)
+        return httpx.Response(200, text="<html>not json")
+
+    with pytest.raises(token_keys.TokenRefused, match="gave no id"):
+        token_keys.s3_keys(TOKEN, "acct", transport=httpx.MockTransport(handle))
+
+
+def test_a_token_cloudflare_gives_no_id_for_is_refused_plainly():
+    clock = Clock()
+    transport = cloudflare_and_r2(FakeR2(clock, {}), {})
+    args = log_reading.parser().parse_args([])
+    with pytest.raises(log_reading.Refused, match="gave no id") as refused:
+        log_reading.bucket_of(args, {"POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": TOKEN,
+                                     "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct"},
+                              clock, transport=transport)
+    assert TOKEN not in str(refused.value)
 
 
 def test_it_reads_the_log_bucket_at_r2_with_the_readers_credential(monkeypatch):

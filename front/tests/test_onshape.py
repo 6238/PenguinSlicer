@@ -41,6 +41,18 @@ def tokens_from(standin, client):
     return client.exchange(query_of(back)["code"])
 
 
+def test_a_client_id_ending_in_an_equals_sign_reaches_onshape_intact(client, standin):
+    # The PenguinSlicer app's id ends in `=` (registered Sat 2026-12-05): encoded as %3D in
+    # the approval address, and whole in HTTP Basic; the stand-in compares both.
+    from urllib.parse import parse_qs, urlsplit
+
+    assert CLIENT_ID.endswith("=")
+    address = client.approval_address("s")
+    assert "client_id=" + CLIENT_ID[:-1] + "%3D&" in address
+    assert parse_qs(urlsplit(address).query)["client_id"] == [CLIENT_ID]
+    assert tokens_from(standin, client)["access"]
+
+
 def test_onshapes_addresses_are_those_seen_working_unless_a_setting_replaces_them(log, clock):
     # SEEN working in PenguinCAM: cad.onshape.com, the credentials in HTTP Basic. The
     # documented host is what the settings switch to.
@@ -99,6 +111,7 @@ def test_each_call_writes_one_line_naming_it_and_the_exchange_one_of_its_own(sta
 def test_the_calibration_command_is_a_command_of_its_own(tmp_path):
     stdout = io.StringIO()
     status = main(["onshape-calibration", "--port", "0", "--out", str(tmp_path / "r.json")],
-                  environ={"PENGUIN_BASE_URL": "http://127.0.0.1:1"}, stdout=stdout,
-                  stderr=io.StringIO())
-    assert status == 2 and "ONSHAPE_CLIENT_ID" in stdout.getvalue()
+                  environ={}, stdout=stdout, stderr=io.StringIO())
+    # The settings file's client identifier (empty until the owner gives it) or the secret
+    # is missing here: the command says which, and serves nothing.
+    assert status == 2 and "onshape-calibration: stopped: PENGUIN" in stdout.getvalue()

@@ -71,6 +71,22 @@ def test_a_pairing_made_through_the_old_relay_collects_its_token_through_the_new
     assert new.relay.printer(ALEX).body['printer']['state'] != 'no_printer'
 
 
+def test_an_offer_at_the_new_relay_reads_its_index_afresh_for_a_pairing_made_through_the_old(
+        old):
+    """The new relay's index of codes is built before the pairing; the pairing is made
+    through the old relay, so only the store has it. Within the overlap, the connector's next
+    offer, at the new relay, reads the index afresh before it answers "not paired"."""
+    new = old.restarted()
+    new.relay._index()                             # built now: no code of this group in it
+    assert old.offer().status_code == 404
+    assert old.relay.pair(ALEX, CODE).status == 201
+    assert new.relay._hashes is not None and old.paired_record()['code_hash'] \
+        not in new.relay._hashes
+    collected = new.offer()
+    assert collected.status_code == 200, collected.get_json()
+    assert new.paired_record()['token_collected_at'] is not None
+
+
 def test_a_token_collected_through_the_old_relay_is_taken_by_the_new_one_after_the_overlap(
         old):
     assert old.offer().status_code == 404
@@ -158,6 +174,7 @@ def test_a_pairing_not_collected_in_time_is_read_again_before_it_is_undone(old):
     assert old.relay.pair(ALEX, CODE).status == 201
     new = old.restarted(RelaySettings(end_settle_s=0.0, overlap_s=3600.0))
     new.relay.printer(ALEX)
+    new.relay.tick()          # its first round, which reads every group, is behind it
     new.clock.advance(14 * 60)
     assert old.offer().status_code == 200          # collected through the old one
     new.clock.advance(2 * 60)
@@ -200,6 +217,35 @@ def test_a_relay_stood_down_reads_the_store_for_what_it_does_not_know(old):
     job = newer.send()                             # a send made through the newer relay
     assert old.relay.delivery(ALEX, job).status == 200
     assert old.relay._others_may_write() is True
+
+
+def test_a_relay_taken_up_again_writes_in_its_rounds_after_reading_what_the_other_wrote(old):
+    """The newer front server died after its claim: the one stood down takes the work up
+    again. Its relay's rounds write again, with an overlap from that moment in which it reads
+    the store again at each need, and the first round after it reads every group held again."""
+    assert old.offer().status_code == 404
+    assert old.relay.pair(ALEX, CODE).status == 201
+    old.relay.stand_down()
+    old.clock.advance(16 * 60)
+    old.relay.tick()
+    assert old.log.events('pairing_undone') == []          # stood down: the other's to undo
+    old.relay.take_up()
+    old.relay.take_up()                                    # said once
+    assert len(old.log.events('relay_took_up')) == 1
+    assert old.relay._others_may_write() is True           # the overlap from the taking up
+    old.relay.tick()
+    assert len(old.log.events('pairing_undone')) == 1      # its rounds write again
+    old.clock.advance(OVERLAP_S)
+    assert old.relay._others_may_write() is False
+    assert old.relay._reread_after_overlap is False
+    old.relay.tick()                                       # every group held read again
+    assert old.relay._reread_after_overlap is True
+
+
+def test_a_relay_never_stood_down_takes_nothing_up(old):
+    old.relay.take_up()
+    assert old.log.events('relay_took_up') == []
+    assert old.relay._others_may_write() is False
 
 
 def test_a_print_stop_sent_through_the_old_relay_is_known_to_the_new_one(old):

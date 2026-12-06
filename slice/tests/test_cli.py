@@ -552,6 +552,63 @@ class TestRunUntilStopped:
         assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
         assert made[0].cancelled
 
+    def test_with_the_bound_a_shutdown_that_never_ends_and_the_answers_share_the_end_of_the_stop(
+            self, monkeypatch):
+        # Hosted, the whole stop fits inside the draining time of 30 s: the bound (20 s), then
+        # Orca's going and the answers being written within STOP_END_S. Here the pool's
+        # shutdown never returns (Orca that will not go) and the time read moves only as the
+        # test says: the stopped line is written all the same, the answers given what is left.
+        assert (cli.STOP_END_S, cli.STOP_ANSWERS_S) == (8, 10)
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        moments = iter([100.0, 103.0])               # the end's start, then after the shutdown
+        monkeypatch.setattr(cli, "MONOTONIC", lambda: next(moments))
+        monkeypatch.setattr(cli, "STOP_END_S", 0)    # the wait for the shutdown ends at once
+        pool, events, logs, outcome, given = FakePool(files=["j1"]), queue.SimpleQueue(), [], [], []
+        released = threading.Event()
+
+        def never_ends():
+            pool.calls.append("shutdown")
+            released.wait(FAILSAFE_S)
+        pool.shutdown = never_ends
+        thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
+            pool, events, logs.append, before_stopped=given.append, stop_bound_s=20)), daemon=True)
+        thread.start()
+        events.put(STOP)
+        thread.join(FAILSAFE_S)
+        released.set()
+        assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
+        assert {"event": "slice_service_orca_not_gone", "waited_s": 0} in logs
+        assert logs[-1] == {"event": "slice_service_stopped", "how": "stop_bound", "files_lost": ["j1"]}
+        assert given == [0]                          # nothing left of the end for the answers
+
+    def test_with_the_bound_the_answers_get_what_is_left_of_the_end_at_most_their_own_figure(
+            self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        for moments, left in (([100.0, 103.0], 5.0), ([100.0, 100.0], 8)):
+            readings = iter(moments)
+            monkeypatch.setattr(cli, "MONOTONIC", lambda: next(readings))
+            monkeypatch.setattr(cli, "STOP_ANSWERS_S", 10 if left == 5.0 else 7)
+            given = []
+            run_until_stopped(FakePool(), _stopped_queue(), [].append,
+                              before_stopped=given.append, stop_bound_s=20)
+            assert given == [min(left, cli.STOP_ANSWERS_S)]
+
+    def test_a_shutdown_that_fails_within_the_end_raises(self, monkeypatch):
+        monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+        pool = FakePool()
+
+        def failing():
+            raise RuntimeError("the pool's own fault")
+        pool.shutdown = failing
+        with pytest.raises(RuntimeError, match="own fault"):
+            run_until_stopped(pool, _stopped_queue(), [].append, stop_bound_s=20)
+
+    def test_without_the_bound_the_answers_get_their_own_figure(self):
+        given = []
+        run_until_stopped(FakePool(drained=True), _stopped_queue(), [].append,
+                          before_stopped=given.append)
+        assert given == [cli.STOP_ANSWERS_S]
+
     def test_a_drain_before_the_bound_cancels_it(self, monkeypatch):
         made = []
 
@@ -575,6 +632,13 @@ class TestRunUntilStopped:
         pool.drain.set()
         thread.join(FAILSAFE_S)
         assert outcome == ["drained"] and made[0].cancelled
+
+
+def _stopped_queue():
+    """The events of a slice service asked to stop once."""
+    events = queue.SimpleQueue()
+    events.put(STOP)
+    return events
 
 
 def _ipv6_loopback():

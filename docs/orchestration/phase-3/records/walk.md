@@ -128,12 +128,25 @@ New: `front/src/penguin_front/walk_identity.py`, `front/tests/test_walk_identity
 `deploy/tests/fakes.py` (`variables`' marks), `deploy/Makefile`, `deploy/README.md`,
 `docs/specs/2026-12-05-phase-3-hosting-design.md`, `docs/guides/hosting.md`,
 `docs/plans/2026-12-05-phase-3-hosting-plan.md`, `docs/plans/penguin-slicer-plan.md`,
-`front/README.md`, `front/README-details.md`, `together/README.md`, `CLAUDE.md`. The lane
-`review-fixes-code` changes `deploy/penguin_deploy/__main__.py` and `deploy.py` (the check
-called as `check(commits)`, `config.DEPLOYED_VARIABLE`, `missing_for`): the walk's hook is
-after `deploy_module.deploy(...)` returns and in the `walk` branch, and its `_clients` needs
-`walk` among the commands given a Railway client and `NEEDS["walk"] = (RAILWAY_API_TOKEN,)`,
-`TOOLS["walk"] = ("front",)` when merged.
+`front/README.md`, `front/README-details.md`, `together/README.md`, `CLAUDE.md`.
+
+## After the merge of `review-fixes-code` (PR 134)
+
+Merged `origin/phase-3/hosting` into this branch the same evening, both sides kept. The walk
+now fits the commands as PR 134 left them: `NEEDS["walk"]` is Railway's token alone and
+`TOOLS["walk"]` the front server's environment, so a missing one is named before anything
+runs (PR 134's `missing_for`, in place of the walk's own); the deploy command runs the walk
+after `deploy.deploy(...)` returns, that is after PR 134's deploy check (`check(commits)`,
+`--whole` when the owner's values are given) passed; the walk names the front service by
+`deploy.FRONT`. It never starts a sign-in, so it passes against the front server's **reduced
+form** (no Onshape app's identifier or secret, the buckets as folders on the container's own
+disk), which production runs tonight: the joined test now walks a real front server in that
+form at an `https` address it believes it has (`PENGUIN_BASE_URL`), reached over loopback,
+so the hosted cookie's name, the wizard's mark and the origin are all checked; the walk takes
+the front server's own address as its `Origin` for that (`Walk(origin=...)`). The deploy
+check already checks a changing request without the mark and a request with no cookie; the
+walk's `mark` and `signed-out` steps make the same two requests with the test identity's
+cookie and after signing out, which is what the owner asked of it, so both stay.
 
 ## Results (Sat 2026-12-05, an aarch64 Linux machine)
 

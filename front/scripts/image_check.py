@@ -90,7 +90,7 @@ def main(argv):
            "PENGUIN_R2_ENDPOINT": f"http://127.0.0.1:{r2.server_port}",
            "PENGUIN_R2_ACCESS_KEY_ID": KEY_ID, "PENGUIN_R2_SECRET_ACCESS_KEY": SECRET,
            "PENGUIN_STATE_BUCKET": "penguin-state", "PENGUIN_LOG_BUCKET": "penguin-log",
-           "PENGUIN_COOKIE_KEY": "image-check-cookie-key-" + secrets.token_hex(8),
+           "PENGUIN_COOKIE_KEY": secrets.token_hex(32),
            "PENGUIN_RELAY_SECRET_KEY": secrets.token_hex(32), "PENGUIN_FRONT_THREADS": "8",
            # Made-up settings, on this machine only: the development identity signs the check
            # in, so that it can be served the wizard's page and a file of it.

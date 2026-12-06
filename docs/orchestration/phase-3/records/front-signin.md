@@ -155,6 +155,12 @@ first. The calibration run is how each is learned.
 
 ## What real Onshape must still confirm, most doubtful first
 
+**Seen since, Sat 2026-12-05 ([the approval-page trial](../trials/onshape.md)), and so no
+longer to confirm:** an Integrated cloud app's sign-in starts from outside Onshape; the
+approval page at `cad.onshape.com/oauth/authorize` accepts the app's client identifier (its
+`=` as `%3D`), the two scopes and a return address of `http://localhost:6238`; the code comes
+back as 24 letters and digits, and the `state` unchanged. The stand-in's marks say so.
+
 1. **Whether an account outside the owner's can approve the app before it is in Onshape's
    App Store.** Onshape's documentation does not say; one forum reply says it works. If not,
    nobody but the owner's own accounts can sign in until the app is public. The calibration

@@ -1162,7 +1162,9 @@ store but not in the new relay's memory. So:
   relay, which from then on does none of its own background work on the store (no
   deadline's moment written, no old record removed, no pairing undone): the new relay does
   that work. It still answers every request that reaches it, reading the store for what it
-  does not know.
+  does not know. Should the new front server stop working (it died just after it began),
+  the old one takes the work up again after thirty seconds and tells its relay, which then
+  does its background work again, first reading once more what the other relay wrote.
 - **A pairing whose token was not collected in time** is undone only after its record is
   read again, since the token may have been collected through the other relay.
 

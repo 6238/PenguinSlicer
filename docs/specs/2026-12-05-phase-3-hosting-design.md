@@ -178,12 +178,23 @@ front server's background work (following slice jobs to their stored sliced file
 collecting at start, gathering the slice service's lines, the sweep of expired sliced files)
 and the relay inside it were built for one process. So:
 
-- **Only the newest front server does background work.** A front server writes a record of
-  its start to the state bucket when it starts, and before each piece of background work it
-  reads which front server is the newest. One that finds a newer one stops its background
-  work at once, without waiting to be told to stop, and goes on answering the requests it
-  still receives. So the two overlap in background work for at most one round of it, a few
-  seconds.
+- **Only the newest front server does background work.** A new front server claims the
+  background work only once Railway gives it traffic: when its health route has answered
+  success once, or when it receives a request that is not a health check. It never claims
+  at the start of its process, and before its claim it does no background work. Its claim
+  is a record in the state bucket naming it. Before each piece of background work a front
+  server reads that record. One that finds another named there stands down at once, without
+  waiting to be told to stop, and goes on answering the requests it still receives. So the
+  two overlap in background work for at most one round of it, a few seconds.
+- **Standing down can be undone.** The front server at work writes its record again at
+  each of its own rounds, every five seconds. One that is stood down reads the record at
+  each of its rounds. If the record has not changed for six rounds in a row (thirty seconds),
+  the front server named in it has stopped working: it died after its claim, or it never
+  got its traffic after all. The one stood down then takes the work up again, its relay
+  included. It writes its own record only if the record is still the stale one, so when two
+  try to take the work up at once, only one does. Thus a failed deploy never leaves the
+  front server that still serves without its background work for good, and once things
+  settle, at most one front server works.
 - **What both may still write in those seconds is harmless twice.** A sliced file stored
   twice is the same bytes under the same name. A record that a sliced file is stored is never
   replaced by a record that it was lost. The slice service's lines are written to the log
@@ -284,12 +295,16 @@ changed, a listing that is current at once, and that storing a file again restar
 three-day count.
 
 **Credentials.** The front server holds one R2 credential that reads and writes objects in
-the two buckets and nothing else. A second credential only reads the log bucket; it is kept
-with the owner's secrets and is what the command that reads the log bucket and the deploy
-check use. Both are made by the
-owner at Cloudflare ([What the owner does](#what-the-owner-does)): the agents' Cloudflare
-token cannot make credentials, on purpose, since a token that makes tokens can give itself
-anything.
+the two buckets and nothing else, made by the owner at Cloudflare
+([What the owner does](#what-the-owner-does)): the agents' Cloudflare token cannot make
+credentials, on purpose, since a token that makes tokens can give itself anything. There is
+no credential of its own for reading the log, by the owner's decision of Sat 2026-12-05: the
+agents read the log bucket with R2 keys derived from the Cloudflare token they already hold
+(the access key id is the token's id, the secret the SHA-256 of the token's value, as
+Cloudflare documents). The cost, accepted by the owner: an agent reading the log holds a
+token that can write to and empty every R2 bucket of the account and edit the zone's DNS.
+The deploy check reads no bucket at all and holds no credential
+([Setting up, deploying, checking](#setting-up-deploying-checking)).
 
 **Who else can write.** The architecture says only the front server's credential and the
 owner can write to the buckets. Two more can, by the owner's grant of Sat 2026-12-05, and the
@@ -324,8 +339,9 @@ same time. The calibration run of the stand-in for Onshape on one machine uses p
 too, for the same reason.
 
 Failed sign-ins are limited: a client that keeps sending the front server back from
-Onshape with codes that fail is refused past a small number a minute, so nobody can make
-the front server send Onshape token exchanges without limit.
+Onshape with codes that fail is refused past a small number a minute (proposed: ten from one
+address, an IPv6 address counted by its /64, and a hundred from all addresses together), so
+nobody can make the front server send Onshape token exchanges without limit.
 
 The front server sends its sign-in requests to the Onshape addresses PenguinCAM's working
 code uses, and a setting switches it to the addresses Onshape's documentation names.
@@ -346,12 +362,27 @@ holds none.
 | The cookie key | The setup command, at random, sent straight to Railway and never shown | The front service |
 | The relay's secret key | The setup command, the same way | The front service |
 | The credential that reads and writes the two buckets | The owner, at Cloudflare | The owner's Keychain, and the front service |
-| The credential that only reads the log bucket | The owner, at Cloudflare | The owner's Keychain |
 | The agents' Railway token and Cloudflare token | The owner | The owner's Keychain |
 
 Whoever is a member of the Railway project can read the variables of its services, so the
 people who can fix PenguinSlicer there can also read its secrets. That follows from the
 owner's decision to run it where others can help, and is accepted.
+
+**The reduced form.** The hosted front server starts without the values the owner makes, by
+the owner's decision of Sat 2026-12-05 ("make the prod work without those values"), so that
+production can be brought up and tested by an agent before they exist. Without the Onshape
+app's secret or client identifier, signing in is not set up: every request carrying a valid
+cookie works, and a sign-in is answered at once with the failed sign-in page and an error
+report of the service's (`front.sign_in_unavailable`), nothing sent to Onshape. Without the R2
+credential (both of its values absent), both buckets are kept in their folder form on the
+container's own disk, so nothing outlasts a deploy or a restart (sliced files,
+configurations, paired printers, delivery jobs, and the log beyond Railway's own log view),
+which is the stated cost. It is never silent: one warning line for each reduction at every
+start, the front server's report of its joints naming each, and the deploy check printing
+each at the top of its report. Still stopping the start, naming the variable: the cookie key
+and the relay's secret key absent or of the wrong form, one of the R2 credential's two
+values without the other, and any setting of the wrong form. The development identity stays
+refused when hosted.
 
 The Onshape app's client identifier is not a secret, by the owner's ruling of Sat 2026-12-05:
 every user who signs in sees it in the address bar, and the log may show it. It is a setting.
@@ -376,39 +407,53 @@ PenguinSlicer's own:
 
 - **Set up** creates what does not exist and corrects what differs: the two services, their
   settings and non-secret variables, the buckets with their rules, the custom domain and its
-  two DNS records. It makes the cookie key and the relay's secret key only when it creates
-  the front service; if either is absent from a front service that already exists it stops
-  and says so, since a new key signs every user out or unpairs every printer. It checks that
-  the slice service at Railway has no public domain, and fails if it has one. It can be
-  run again at any time and changes nothing that is already right. It reads the secrets the
-  owner made from the shell's environment and checks at its start that everything it needs
-  is present, stopping, naming the missing variable, before it changes anything. It tries
-  the owner's R2 credentials before anything is deployed: with the front server's, a small
-  write and delete in each bucket; with the read-only one, a listing of the log bucket and a
-  write that must be refused.
+  two DNS records, whose zone and names are constants of the commands' code, never taken
+  from the settings file. It makes the cookie key and the relay's secret key, both in one
+  change, only for a front service never deployed; if either is absent from one that has
+  been deployed it stops and says so, since a new key signs every user out or unpairs every
+  printer. It fails when either service can be reached from outside but through the front
+  service's address (a public domain or a TCP proxy on the slice service, a TCP proxy on the
+  front service, or an answer about them it cannot read), and reports, leaving them, the
+  variables at Railway the settings file does not name. It can be run again at any time and
+  changes nothing that is already right. It checks at its start that its tokens and tools
+  are present, stopping, naming what is missing, before it changes anything. A value the
+  owner makes that is absent is said, with what the front server will lack, and the rest
+  goes on (the reduced form). When the owner's R2 credential is given, it is tried before
+  anything is given to Railway: a small write and delete under `credential-check/` in each
+  bucket.
 - **Deploy** puts one commit of `main` into the services whose folders changed since the
   commit each is running, the slice service first when both changed, waits for Railway to
-  report each deploy's outcome, and runs the deploy check. Which commit a service runs is
-  recorded on the service at Railway by the deploy command, as a variable the build also
-  reads, so the version never depends on how the files reached Railway. Which folders belong
-  to which image is written once, in the settings file; a test holds each Dockerfile to it. Once the deploy check passes it runs
-  the walk. A deploy that Railway marks failed, a deploy check that fails, or a walk that
-  fails, ends the command with a failure and a report in plain words; nothing is rolled back
-  by itself.
+  report each deploy's outcome, and runs the deploy check. The commit being built is given to
+  the build as a variable of the service, so the version never depends on how the files
+  reached Railway; which commit a service runs is recorded on it only once Railway reports
+  that deploy succeeded, so a deploy cut short is deployed again by the next run. Changed
+  paths are read from git whole, a moved file under both its paths. A change of the settings
+  file reaches the running containers only by the setup command and then a deploy of every
+  service. Which folders belong
+  to which image is written once, in the settings file; a test holds each Dockerfile to it.
+  Once the deploy check passes it runs the walk. A deploy that Railway marks failed, a deploy
+  check that fails, or a walk that fails, ends the command with a failure and a report in
+  plain words; nothing is rolled back by itself.
 - **Check** runs the deploy check alone.
 - **Walk** runs the walk alone.
 
-**The deploy check** asks only what needs no sign-in, and reads the log bucket. It is given
-the commit each service should be running, which need not be the same commit, since a
-release that changes one service leaves the other as it was. It checks that: the health
-route answers with the front service's commit in its version; the connector's file is
-served; a changing request without the wizard's mark is refused; a request without a
-sign-in is answered "not signed in"; the log bucket holds a start line of the front server
-at its commit; and the log bucket holds a line of the slice service at its commit (its
-start line when it was deployed just now, otherwise its latest once-a-minute line, each of
-which carries the slice service's version) written in the last few minutes by the bucket's
-own clock. The last shows three joints at once: the front server reaches R2, it reaches the
-slice service over the private network, and the log is being gathered.
+**The deploy check** asks only what needs no sign-in: it reads no bucket and holds no
+credential. It is given the commit each service should be running, which need not be the
+same commit, since a release that changes one service leaves the other as it was. It checks
+that: the health route answers with the front service's commit in its version; the
+connector's file is served; a changing request without the wizard's mark is refused; a
+request without a sign-in is answered "not signed in"; and the front server's report of its
+own joints, a route beside the health route that needs no sign-in and holds only versions,
+moments and yes or no, shows the front server doing the background work, a write the state
+bucket answered since it started, a file of the log written since it started (or the first
+not yet due), and the slice service's version at its commit heard over the private network
+in the last few minutes. Every moment it compares is the front server's own clock, given in
+the report, so no two clocks are compared; it asks again for up to two and a half minutes,
+and a failure names each joint still broken. The health route itself stays cheap and
+answers success as soon as the front server can serve, since Railway's health check gates
+traffic on it. In the reduced form the check passes, with each reduction printed at the top
+of its report; the deploy command makes a reduction a failure whenever it holds the owner's
+values, so a release never quietly falls back.
 
 ### The walk
 
@@ -423,7 +468,10 @@ Railway, one request with the Railway token the deploy command already uses, and
 front server's own cookie code, run in the front server's environment, seal the cookie of
 **the test identity**. Nothing is added to the hosted front server: no route, no setting, no
 secret. The key and the cookie are held in the walk's memory only, and never printed, logged,
-written to disk or put in an error.
+written to disk or put in an error. It never starts a sign-in, so it works the same against
+the front server's reduced form, before the owner's values exist: there no sign-in can be
+made, but a cookie made with the key is read as anywhere, and signing out and "not signed in"
+work as ever.
 
 **The test identity** is defined once, in the front server's code, where the walk and the
 command that reads the log both name it. Its user id, `penguinslicer-walk`, and its one
@@ -501,9 +549,10 @@ this is decided, an agent or the owner runs the deploy command after a merge.
 **Option A: a workflow at GitHub runs the deploy command.** On every push to `main`, GitHub
 runs the suites, then the deploy command.
 
-- What it needs: a Railway token for the environment, the log bucket's read-only
-  credential and the Cloudflare account's id, stored as secrets of the repository at
-  GitHub; Railway's command-line tool installed on GitHub's machine, since the deploy command
+- What it needs: a Railway token for the environment, stored as a secret of the repository
+  at GitHub, and nothing else secret: the deploy check holds no credential, and the setup
+  command, which is not part of a deploy, is not run at GitHub; Railway's command-line tool
+  installed on GitHub's machine, since the deploy command
   uploads each release with it, and the front server's environment installed there, since
   the deploy check is the front server's; and the suites running at GitHub, which they never
   have (the real-Orca suite needs Orca installed there). A Railway
@@ -561,14 +610,16 @@ procedures after them are in [the hosting guide](../guides/hosting.md).
    redirect addresses (the hosted address's and the development copy's); store its client
    secret in the Keychain as `PENGUINSLICER_ONSHAPE_CLIENT_SECRET`, and give its client
    identifier, which is not a secret, to be written into the settings file.
-2. **Make two credentials at Cloudflare R2** once the setup command has created the buckets:
-   one that reads and writes objects in the two buckets, and one that only reads the log
-   bucket; and store them in the Keychain.
+2. **Make one credential at Cloudflare R2** once the setup command has created the buckets:
+   one that reads and writes objects in the two buckets; and store its two values in the
+   Keychain.
 3. **Decide [what starts a deploy](#the-owners-choice-what-starts-a-deploy).**
 
-After the first two, the setup command and the deploy command bring the hosted service up,
-and the first real sign-in is the calibration run of the stand-in for Onshape, which the
-owner makes in a browser at the hosted address.
+Before the first two are done, the hosted service runs in its reduced form
+([Secrets and settings](#secrets-and-settings)). Once their three values reach the agent, it
+runs the setup command and deploys again, and the reduced form ends; the deploy check then
+fails any release that falls back to it. The first real sign-in is the calibration run of
+the stand-in for Onshape, which the owner makes in a browser at the hosted address.
 
 ## What the trials leave behind
 
@@ -636,7 +687,7 @@ What must change in the living documents when this design is built; the build ch
 | The architecture, "What makes a deploy cheap" | A container asked to stop finishes what it is doing: the slice container finishes its slice and waits for the front server | True of the front server. The slice service at Railway is given 30 seconds, and its running slice runs again in the new container |
 | The architecture, "Size" | 8 GB is the most a container gets on the Hobby plan | A container in the Railway project has 8 GB and 8 processors. Railway's plan table says more; 8 GB is what was seen |
 | The architecture, "Security", who may use it; printer delivery's guide and details; [the relay and its caller](../../contracts/relay-caller.md) | The address Cloudflare reports is used to count pairing-code offers | The address Railway reports. Cloudflare's header can be forged by going around Cloudflare |
-| The architecture, "Secrets" | Six secrets, the Onshape app's client identifier among them | Six secrets of one hosted environment. The client identifier is a setting, not a secret; the six are the client secret, the two keys, the two R2 credentials and the owner's Cloudflare sign-in. One Onshape app serves the hosted service and the development copy |
+| The architecture, "Secrets" | Six secrets, the Onshape app's client identifier among them | Five secrets of one hosted environment. The client identifier is a setting, not a secret; the five are the client secret, the two keys, the R2 credential and the owner's Cloudflare sign-in (no credential only for reading the log: the agents read it with their Cloudflare token). One Onshape app serves the hosted service and the development copy |
 | The architecture, "Keeping it true" | After each deploy a short scripted check runs; when it fails, the owner puts the previous version back | The deploy check; a failure is worked from the records, and the previous release is put back first only when users are harmed |
 | The architecture, "Security", uploaded files as hostile input | Orca runs as a Unix user of its own and cannot reach another slice job's files | The same, and Orca shares the slice container's network: what that lets it reach is stated as a known limit |
 | [The wizard and the front server](../../contracts/wizard-front-server.md) | The sign-in cookie and the trip's cookie are named `penguinslicer` and `penguinslicer_trip`; no health route | Hosted, both names carry the prefix `__Host-` and the trip's cookie is at `Path=/`; `GET /health` answers with the version and needs no sign-in |
@@ -662,11 +713,19 @@ What must change in the living documents when this design is built; the build ch
 ## Security invariants this design touches
 
 - **The slice service's HTTP interface is reachable only from the front server.** From the
-  internet, held by the slice service at Railway having no public domain: the setup command
-  never gives it one and fails if it has one. Inside the environment's private network the
-  invariant does not hold as written: see the next section.
+  internet, held by the slice service at Railway having no public domain and no TCP proxy:
+  the setup command never gives it one and fails if it has one, or if Railway's answer about
+  them cannot be read. Inside the environment's private network the invariant does not hold
+  as written: see the next section.
 - **The front server never starts with the development identity when hosted.** Held by the
-  front server's own refusal at Railway, built in this phase.
+  front server's own refusal whenever its address is `https`, and at Railway whatever its
+  address, and by the settings file refusing the variable, built in this phase.
+- **A missing value the owner makes is never silent.** The front server runs its reduced
+  form without the Onshape app's values or the R2 credential, and says so at every start, in
+  its report of its joints and at the top of the deploy check's report. A missing cookie key
+  or relay key, or half an R2 credential, still stops the start, naming the variable.
+- **Only PenguinSlicer's DNS records are touched.** The zone and the two names are constants
+  of the commands' code; a settings file naming another address is refused.
 - **No secret in the repository, a bucket, a log line or a page.** The setup command sends the
   two keys it makes straight to Railway and prints neither; the settings file holds no secret.
 - **Limits are enforced by the front server, not by Cloudflare,** since Cloudflare can be

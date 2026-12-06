@@ -76,6 +76,7 @@ relay = Relay(
 relay.start()                     # at the front server's start, before it serves
 ...
 relay.stand_down()                # when the front server finds a newer one on its buckets
+relay.take_up()                   # when the front server takes its background work up again
 relay.stop()                      # when the front server is asked to stop
 ```
 
@@ -405,7 +406,8 @@ The connector reaches the relay at the front server's address (hosted, the hoste
   to the draining time. Then:
   - every write is conditional (`if_marker`, `if_absent`), so the start gate's yes is given by
     only one of two;
-  - for `RelaySettings.overlap_s` (120 s) after `start()`, and for good once stood down, the
+  - for `RelaySettings.overlap_s` (120 s) after `start()` or `take_up()`, and all the while
+    it is stood down, the
     relay reads a group's records again at each need, and takes what the other relay wrote;
     at any time it reads the store before it answers that it does not know a delivery job
     (`UnknownDelivery`) or a connector's pairing; the first round after the overlap reads
@@ -415,8 +417,15 @@ The connector reaches the relay at the front server's address (hosted, the hoste
     [the front server's details](../front/README-details.md#two-front-servers-at-once)),
     returns at once: from then on the relay's rounds write nothing to the store, the newer
     relay's doing that work, and it goes on answering every call and connector's request.
-    It is called at most once a process, before or without `stop()`, and a second call does
+    It is called before or without `stop()`; a second call before a `take_up()` does
     nothing.
+  - `take_up()`, which the front server calls each time it takes its background work up:
+    at its claim, and again when the newer front server's record went stale (that one
+    died after its claim, or never got its traffic). It returns at once. On a relay stood
+    down, its rounds write again, the overlap above starts again from that moment, and the
+    first round after it reads every group it holds once more, with the line
+    `relay_took_up`; on a relay not stood down it does nothing. It is called before or
+    without `stop()`.
 
 ## The relay's records
 
@@ -566,6 +575,7 @@ code. A line names a printer by its connector id and group.
 | Start | Makes the relay with the four objects, calls `start()` before it serves its first request, and hands it `/printer/` requests from then on | Notes the start time (`started_at`); starts its thread; reads a group's records when a call or a connector's request first needs them (a group's paired-printer record, a group's delivery jobs' records), and its first round after the start reads every group's records (every paired-printer record and every group's delivery jobs' records), so that a record past its day and a pairing whose token was not collected in time are removed in a group nobody has asked about since the start; a store that fails that round is written in the log and the next round tries again. It keeps what it read in memory, the store remaining the record of truth |
 | After a restart | Nothing more than at a start | Has nothing in memory: no codes on offer, no connector's last sync, no printer's status, no live figures. A connector's first sync brings the printer's status back; a live delivery job's reports go on from its record's `sequence` plus one; its 3 and 15 minutes count from `sent_at` and `collected_at`; its day without word starts again; a connector not heard within two minutes of `started_at` whose record has no `silent_since` is offline "for at least" the time since the start |
 | A newer front server found on its buckets (a deploy, before the old one is asked to stop) | Calls `stand_down()` once, and goes on handing the relay its requests | Writes `relay_stood_down`; its rounds write nothing to the store from then on; reads the store for what it does not know |
+| The newer front server's record stale (it died after its claim) | Calls `take_up()` as it takes its background work up again | Writes `relay_took_up`; its rounds write again, after reading the store at each need for the overlap and every group held once more after it |
 | Asked to stop (a deploy) | Calls `stop()` when it is asked to stop, before it stops taking requests, then finishes as its own stop says | Answers every held sync at once with no delivery job, calls each listener with `None`, ends its thread; from then on answers each new sync at once and holds none. It returns once all of that is done, without waiting for the answers to be written |
 | A crash | Nothing | Nothing is lost that a restart does not lose: every moment that must outlast a restart was written before it was answered |
 
@@ -588,6 +598,8 @@ code. A line names a printer by its connector id and group.
   `/printer/` path reaches `connector_app` with no cookie, with `REMOTE_ADDR` and
   `wsgi.url_scheme` set; `stop()` is called when asked to stop, before the last request is
   answered; `stand_down()` is called when a newer front server is found on the same
-  buckets, and the front server goes on answering.
+  buckets, and the front server goes on answering; `take_up()` is called when it takes the
+  work up again.
 - **Printer delivery** also tests two relays on one store: what one wrote is known to the
-  other before it answers "not known", and a relay stood down writes nothing in its rounds.
+  other before it answers "not known", a relay stood down writes nothing in its rounds, and
+  one taken up again writes again after reading what the other wrote.

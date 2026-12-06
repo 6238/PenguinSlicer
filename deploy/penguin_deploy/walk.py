@@ -56,12 +56,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config
+from .deploy import FRONT
 
 #: The walk's own user agent: Cloudflare refuses Python's default (SEEN, trials/railway.md, D).
 USER_AGENT = "penguinslicer-walk/1"
 #: The front service's variable holding the cookie key (made by the setup command).
 COOKIE_KEY_VARIABLE = "PENGUIN_COOKIE_KEY"
-FRONT = "penguinslicer-front"
 #: The walk's target against the hosted address when the slicer is free: most of it is the
 #: slice of the tiny part by the real Orca. A walk over it still passes; its slowest steps
 #: say where the time went.
@@ -244,8 +244,12 @@ class Walk:
     checked, as the front server decides both from its own address."""
 
     def __init__(self, url, *, read_key, make_cookie, say, clock=time.monotonic,
-                 sleep=time.sleep, limits=Limits(), hosted=None, part=None, front=None):
+                 sleep=time.sleep, limits=Limits(), hosted=None, part=None, front=None,
+                 origin=None):
         self.url = url.rstrip("/")
+        # The `Origin` of a changing request: the front server's own address, which is the
+        # address walked but for a test that reaches a hosted-form front server on loopback.
+        self.origin = origin or self.url
         self.hosted = self.url.startswith("https://") if hosted is None else hosted
         self.read_key, self.make_cookie = read_key, make_cookie
         self.say, self.clock, self.sleep, self.limits = say, clock, sleep, limits
@@ -276,7 +280,7 @@ class Walk:
         if group and self.group:
             headers["X-PenguinSlicer-Group"] = self.group
         if changing:
-            headers["Origin"] = self.url
+            headers["Origin"] = self.origin
             if mark:
                 headers["X-PenguinSlicer-Wizard"] = "1"
         return headers

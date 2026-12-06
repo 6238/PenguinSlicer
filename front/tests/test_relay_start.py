@@ -22,7 +22,7 @@ from penguin_front.settings import Settings, SettingError
 
 #: A previous relay key only the tests use; never a real one.
 RELAY_KEY_PREVIOUS = "c3" * 32
-COOKIE_KEY = "a-cookie-key-only-the-tests-use-7f3a"
+COOKIE_KEY = "7f3a" * 16
 OFF = {"PENGUIN_COOKIE_KEY": COOKIE_KEY, **ONSHAPE_MADE_UP}
 
 

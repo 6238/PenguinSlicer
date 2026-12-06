@@ -1,5 +1,12 @@
 # Phase 3: the access the agent needs
 
+**Superseded in part (Sat 2026-12-05):** there is no credential that only reads the log
+bucket (the agents read it with keys derived from their Cloudflare token), and the owner's
+values are three, made as [the owner's steps](owner-steps.md) say; the Onshape app's names
+are `PENGUIN_ONSHAPE_CLIENT_ID` and `PENGUIN_ONSHAPE_CLIENT_SECRET` at the front server, never
+`ONSHAPE_CLIENT_ID`. Where this guide and the owner's steps or
+[the hosting guide](../../guides/hosting.md) differ, they are right.
+
 Written Thu 2026-12-03, Pacific time, for the owner. Phase 3 hosts PenguinSlicer on
 Railway, behind Cloudflare, at `https://penguinslicer.popcornpenguins.com/`
 ([the plan](../../plans/penguin-slicer-plan.md#phase-3-the-same-hosted)). Before its design

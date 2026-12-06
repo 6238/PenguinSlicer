@@ -33,6 +33,9 @@ bucket to show where it does.
   403 `InvalidAccessKeyId`; a body whose SHA-256 is not the one signed 400
   `XAmzContentSHA256Mismatch`. BELIEVED (S3's codes); that R2 checks the signature at all is
   DOCUMENTED.
+- A credential limited to named buckets, and to reading only: DOCUMENTED (the owner makes
+  them so). A request past its limit answered 403 `AccessDenied`: BELIEVED (S3's code);
+  played when a test gives `scopes`.
 - One write a second to one key, past which 429: DOCUMENTED; played only when a test asks
   (`fail_next`), since the fake's writes take no real time.
 """
@@ -72,9 +75,15 @@ class FakeR2:
     `clock` dates each store (the test's fake clock, or a real one); `credentials` maps each
     access key id the fake accepts to its secret."""
 
-    def __init__(self, clock, credentials, *, buckets=("state", "log")):
+    def __init__(self, clock, credentials, *, buckets=("state", "log"), scopes=None):
         self.clock = clock
         self.credentials = dict(credentials)
+        #: {access key id: (the buckets it may reach, whether it may write)}; a key id not
+        #: named reaches every bucket and writes. DOCUMENTED: an R2 credential is limited to
+        #: named buckets and to "Object Read only" or "Object Read & Write"
+        #: (research/cloudflare-docs-brief.md). BELIEVED: a request past it is 403
+        #: `AccessDenied`, as S3 answers.
+        self.scopes = dict(scopes or {})
         self.buckets = {name: {} for name in buckets}
         self.requests = []
         self._lock = threading.Lock()
@@ -133,6 +142,11 @@ class FakeR2:
             return refused
         parts = unquote(path).lstrip("/").split("/", 1)
         bucket = parts[0]
+        key_id = headers.get("authorization", "").split("Credential=", 1)[-1].split("/", 1)[0]
+        if key_id in self.scopes:
+            reach, writes = self.scopes[key_id]
+            if bucket not in reach or (method in ("PUT", "DELETE") and not writes):
+                return self._error(403, "AccessDenied")
         if bucket not in self.buckets:
             return self._error(404, "NoSuchBucket")
         if len(parts) == 1 or parts[1] == "":

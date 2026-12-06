@@ -496,8 +496,12 @@ or one job, and it reports: errors counted by code, the
 users and groups active each day, slices and prints for each group, the busiest hours,
 the slices that came near a limit, and the year's calls to Onshape.
 
-The owner's coding agents read the log bucket with the read-only credential. It
-cannot read the state bucket.
+The owner's coding agents read the log bucket with R2 keys derived from the Cloudflare token
+they already hold (the owner's decision of Sat 2026-12-05: no credential of its own for the
+log). That token can also write to and empty every R2 bucket of the account and edit the
+zone's DNS, so an agent reading the log holds all of that; the owner accepted the cost. The
+check after each deploy reads no bucket: it asks the front server's report of its own
+joints, which needs no sign-in.
 
 No log line holds a secret, a token, a pairing code or a part's geometry. Log lines do
 hold users' names and part names, and a printer's messages hold its serial number and the
@@ -790,7 +794,7 @@ its printer, and a sent print starts by itself with nobody at the printer. That 
 for the small groups PenguinSlicer is meant for; permissions are added later if a group
 needs them.
 
-**Secrets.** There are six.
+**Secrets.** There are five.
 
 1. The Onshape app's client secret. (Its client identifier is not a secret: every user who
    signs in sees it in the address bar. It is a setting of the front server, and the log may
@@ -798,14 +802,22 @@ needs them.
 2. The cookie key, which encrypts the cookie.
 3. The relay's secret key, which signs the connectors' tokens.
 4. The credential with which the front server reads and writes the two buckets.
-5. The credential that only reads the log bucket.
-6. The owner's own sign-in to Cloudflare, which reaches both buckets.
+5. The owner's own sign-in to Cloudflare, which reaches both buckets.
 
 They are the one hosted environment's; the Onshape app also serves the development copy.
 The first four are environment variables of the front server, set in Railway, where every
-member of the Railway project can read them. The fifth
-is kept with the owner's other secrets and reaches a coding agent as environment
-variables. The sixth is the owner's alone. None is in the repository, a bucket, a log line or a page.
+member of the Railway project can read them. The fifth is the owner's alone. The agents'
+own tokens for Railway and Cloudflare are kept with the owner's other secrets and reach a
+coding agent as environment variables; the log is read with the Cloudflare token. None is
+in the repository, a bucket, a log line or a page.
+
+Without the first or the fourth (or the Onshape app's client identifier), the hosted front
+server still starts, in a stated reduced form (the owner's decision of Sat 2026-12-05, so
+production can be brought up before those values exist): without the Onshape app's values
+nobody can sign in, a browser already signed in going on; without the R2 credential both
+buckets are on the container's own disk and nothing outlasts a deploy or a restart. It says
+so at every start, in its report of its joints and at the top of the deploy check's report.
+Without the second or the third, it does not start.
 
 **Replacing a secret.** Every secret can be replaced, and a planned replacement
 interrupts nobody who uses PenguinSlicer within a week of it. Replacing any of the first four changes a setting of the front server, which restarts as
