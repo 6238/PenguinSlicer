@@ -47,6 +47,8 @@ def parse_args(argv):
     # (log_reading, deploy_check).
     commands.add_parser("log", help="read the log bucket")
     commands.add_parser("check-deploy", help="check the hosted service after a deploy")
+    commands.add_parser("check-credentials",
+                        help="try the owner's R2 credentials on the two buckets")
     return parser.parse_args(argv)
 
 
@@ -57,12 +59,13 @@ def main(argv=None, environ=None, stdout=None, stderr=None, clock=None):
 
     argv = sys.argv[1:] if argv is None else argv
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
-    if argv and argv[0] in ("log", "check-deploy"):
+    if argv and argv[0] in ("log", "check-deploy", "check-credentials"):
         # Their arguments, options among them, are read by their own modules.
-        from . import deploy_check, log_reading
+        from . import credentials_check, deploy_check, log_reading
         from .clock import RealClock
 
-        run = log_reading.main if argv[0] == "log" else deploy_check.main
+        run = {"log": log_reading.main, "check-deploy": deploy_check.main,
+               "check-credentials": credentials_check.main}[argv[0]]
         return run(list(argv[1:]), environ=os.environ if environ is None else environ,
                    stdout=stdout, stderr=stderr, clock=clock or RealClock())
     args = parse_args(argv)
