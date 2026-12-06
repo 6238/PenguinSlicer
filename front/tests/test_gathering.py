@@ -178,6 +178,70 @@ def test_a_changed_process_before_any_line_takes_the_answer_as_it_is(clock, clie
     assert log.own("slice_log_process_changed")[0]["after"] == 0
 
 
+class TwoProcesses:
+    """The slice service as seen across a deploy, through the client: each answer of
+    `GET /log` comes from the process the test names next (`answer_from`), the old one on a
+    connection still open, the new one by the name. Each process holds its own lines."""
+
+    def __init__(self):
+        self.lines = {"old": [], "new": []}
+        self.next = []
+        self.asked = []
+
+    def add(self, process, count):
+        held = self.lines[process]
+        base = len(held)
+        held.extend([{"n": base + k + 1, "event": "slice_job", "job": f"{process}{base + k}"}
+                     for k in range(count)])
+
+    def send(self, method, path, *, again, params=None, **_kwargs):
+        from penguin_front.slice_client import Raw
+        process = self.next.pop(0)
+        after = int(params["after"])
+        self.asked.append((process, after))
+        lines = [line for line in self.lines[process] if line["n"] > after]
+        body = json.dumps({"process": process, "lines": lines, "dropped": 0, "more": False,
+                           "stopping": False}).encode()
+        return Raw(200, {}, body)
+
+
+def test_a_process_met_before_goes_on_from_where_its_gathering_stopped(clock, state, log):
+    """At a deploy the gathering can reach the old slice service process and the new one in
+    turn (spec review S1d): each is followed from its own last line, never from 0 again."""
+    service = TwoProcesses()
+    found = gatherer(clock, service, state, log)
+    service.add("old", 3)
+    service.next = ["old"]
+    found.gather_once()                       # old: 1 to 3
+    service.add("new", 2)
+    service.next = ["new", "new"]
+    found.gather_once()                       # new, not met: asked again from 0
+    service.add("old", 1)
+    service.next = ["old", "old"]
+    found.gather_once()                       # old again: from 3, not 0
+    service.add("new", 1)
+    service.next = ["new", "new"]
+    found.gather_once()                       # new again: from 2
+    assert service.asked == [("old", 0), ("new", 3), ("new", 0), ("old", 2), ("old", 3),
+                             ("new", 4), ("new", 2)]
+    assert [line["job"] for line in log.gathered] == ["old0", "old1", "old2", "new0", "new1",
+                                                      "old3", "new2"]
+    assert [(c["previous"], c["process"], c["goes_on_from"])
+            for c in log.own("slice_log_process_changed")] == \
+        [("old", "new", 0), ("new", "old", 3), ("old", "new", 2)]
+
+
+def test_the_processes_met_are_bounded_the_oldest_forgotten(clock, state, log):
+    service = TwoProcesses()
+    found = gatherer(clock, service, state, log)
+    service.lines = {f"p{k}": [] for k in range(gathering.PROCESSES_KEPT + 2)}
+    for name in service.lines:
+        service.next = [name]
+        found.gather_once()
+    assert len(found._met) == gathering.PROCESSES_KEPT
+    assert "p0" not in found._met and "p1" in found._met
+
+
 def test_a_slice_job_with_no_record_is_looked_for_once_in_a_gathering(clock, client, log,
                                                                       standin, tmp_path):
     class Counting(Failing):
@@ -306,6 +370,8 @@ def test_a_cursor_that_cannot_be_written_is_kept_in_memory(clock, client, state,
     found.gather_once()
     assert asked(standin) == ["after=0", "after=1"]
     assert len(log.own("slice_log_cursor_unwritten")) == 2
+    # Not refused by another front server: the lines are kept, the position in memory.
+    assert [line["n"] for line in log.gathered] == [1, 2]
     state.refuse_writes = False
     found.gather_once()
     record, _ = read_record(state, gathering.CURSOR, gathering.CURSOR_KIND, Lines())
@@ -396,21 +462,28 @@ def test_a_gathered_line_is_the_slice_services_whatever_component_it_names(
 
 def test_a_gathering_that_breaks_off_still_saves_where_it_stopped(clock, client, state,
                                                                  tmp_path, standin):
-    class Breaking(Kept):
-        def gather(self, lines):
-            if self.gathered:
-                raise RuntimeError("the second page could not be kept")
-            super().gather(lines)
+    class Breaking(Followed):
+        def __init__(self):
+            super().__init__()
+            self.asked = 0
 
-    log = Breaking(clock, tmp_path / "broken-log")
+        def group_of(self, user_key, job):
+            self.asked += 1
+            if self.asked == 3:
+                raise RuntimeError("the second page's first line could not be placed")
+            return super().group_of(user_key, job)
+
+    log = Kept(clock, tmp_path / "broken-log")
     standin.log_page = 2
     for n in range(5):
         standin.log_line("slice_job", job=f"j{n}", user_key=USER)
     with pytest.raises(RuntimeError):
-        gatherer(clock, client, state, log).gather_once()
-    # A front server started later does not gather the first page again.
+        gatherer(clock, client, state, log, Breaking()).gather_once()
+    # A front server started later does not gather the first page again, and its lines reach
+    # the log once their position is written.
     record, _ = read_record(state, gathering.CURSOR, gathering.CURSOR_KIND, Lines())
-    assert record["after"] == 4
+    assert record["after"] == 2
+    assert [line["n"] for line in log.gathered] == [1, 2]
 
 
 def test_an_answer_saying_more_with_no_lines_ends_the_gathering(clock, client, state, log,
@@ -455,10 +528,11 @@ def test_a_minutes_lines_of_every_component_are_one_file_and_none_is_printed_aga
     [path] = list((tmp_path / "log").rglob("*.jsonl"))
     assert str(path.relative_to(tmp_path / "log")) == name
     written = [json.loads(text) for text in path.read_text().splitlines()]
+    # The gathered line is kept once its position is written, after the gathering's own line.
     assert [(line["component"], line["event"]) for line in written] == [
-        ("front", "sign_in"), ("wizard", "failure_report"), ("slice", "slice_job"),
-        ("front", "slice_log_resumed")]
-    assert written[2]["group"] == "group-of-rec"
+        ("front", "sign_in"), ("wizard", "failure_report"), ("front", "slice_log_resumed"),
+        ("slice", "slice_job")]
+    assert written[3]["group"] == "group-of-rec"
     assert '"slice_job"' not in log.out.getvalue()
 
 

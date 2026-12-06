@@ -138,8 +138,12 @@ def test_the_log_position_is_never_moved_back_by_the_front_server_stopping(
         client.close()
     record, _ = read_record(state, gathering.CURSOR, gathering.CURSOR_KIND, Lines())
     assert (record["process"], record["after"]) == (standin.process, 6)
-    assert old._log.own("slice_log_cursor_moved")
+    assert old._log.own("slice_log_cursor_moved")[0]["lines_thrown_away"] == 3
     assert not new._log.own("slice_log_cursor_moved")
+    # Lines 4 to 6 reach the log once, by the new front server: the old one's refused
+    # gathering threw its copies away.
+    assert [line["n"] for line in old._log.gathered] == [1, 2, 3]
+    assert [line["n"] for line in new._log.gathered] == [4, 5, 6]
 
 
 def test_a_cursor_written_by_another_front_server_is_read_again_before_the_next_gathering(
@@ -158,14 +162,16 @@ def test_a_cursor_written_by_another_front_server_is_read_again_before_the_next_
         standin.log_line("slice_job", state="running", job="j0", user_key=USER)
         first.gather_once()                     # its write "only if absent" is refused
         assert first._log.own("slice_log_cursor_moved")
+        assert first._log.own("slice_log_cursor_moved")[0]["lines_thrown_away"] == 2
         first.gather_once()                     # it reads the cursor again and goes on
     finally:
         client.close()
     record, _ = read_record(state, gathering.CURSOR, gathering.CURSOR_KIND, Lines())
     assert record["after"] == 2
-    # Line 2 was gathered in the refused gathering and again after the cursor was read
-    # again (at 1, the other's): in the log twice, never lost.
-    assert [line["n"] for line in first._log.gathered] == [1, 2, 2]
+    # Line 2 was gathered in the refused gathering and thrown away with it; gathered again
+    # after the cursor was read again (at 1, the other's), it is in the log once.
+    assert [line["n"] for line in first._log.gathered] == [2]
+    assert [line["n"] for line in second._log.gathered] == [1]
 
 
 def test_a_delivery_jobs_permission_to_start_is_given_by_one_front_server_only(
