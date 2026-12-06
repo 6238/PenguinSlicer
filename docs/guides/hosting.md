@@ -156,18 +156,41 @@ environment: those are PenguinCAM's.
 
 1. Make sure `RAILWAY_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` and
    `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` are in the shell.
-2. Run `python3 -m penguin_deploy setup --allow-missing-secrets` in `deploy/`. It creates the
-   two buckets with their rules for deleting old files, the two services in `production`
-   (or gives an existing service an instance there), every setting and non-secret variable,
-   the cookie key and the relay's secret key (made at random, sent straight to Railway and
-   never shown), the custom domain `penguinslicer.popcornpenguins.com` at Railway and its two
-   DNS records at Cloudflare (a proxied CNAME and a TXT that verifies it). Then it stops,
-   naming what the owner has still to give.
-3. The owner's steps (above); the client identifier written into `deploy/settings.toml`
-   by pull request.
-4. Run `python3 -m penguin_deploy setup` again: it sets the client identifier, copies the
-   owner's secrets into the front service and changes nothing else.
-5. Deploy (below) with `--every-service`.
+2. Run `python3 -m penguin_deploy setup` in `deploy/`. It creates the two buckets with their
+   rules for deleting old files, the two services in `production` (or gives an existing
+   service an instance there), every setting and non-secret variable, the cookie key and the
+   relay's secret key (made at random, sent straight to Railway and never shown), the custom
+   domain `penguinslicer.popcornpenguins.com` at Railway and its two DNS records at
+   Cloudflare (a proxied CNAME and a TXT that verifies it). Each value the owner makes that
+   is not yet given it names, with what the front server will lack, and goes on.
+3. Deploy (below) with `--every-service`. Without the owner's values the front server runs
+   its **reduced form** ([below](#the-reduced-form)).
+4. The owner's steps (above). Once their values reach the shell, run
+   `python3 -m penguin_deploy setup` again (it tries the R2 credential, then copies the
+   owner's secrets into the front service and changes nothing else) and deploy with
+   `--every-service`: the reduced form ends.
+
+### The reduced form
+
+By the owner's decision of Sat 2026-12-05, so that production can be brought up and tested
+before the owner's values exist, the hosted front server starts without them:
+
+- **Without the Onshape app's secret or client identifier**, signing in is not set up. A
+  browser that already holds a valid sign-in goes on working; a sign-in is answered at once
+  with the failed sign-in page ("Something went wrong inside PenguinSlicer."), and nothing is
+  sent to Onshape.
+- **Without the R2 credential** (both its values absent), both buckets are kept on the
+  container's own disk. Nothing outlasts a deploy or a restart of the container: sliced
+  files, configurations, paired printers, delivery jobs, and the log beyond Railway's own log
+  view, which still shows every line.
+
+It is never silent. The front server writes one warning line (`reduced_form`) for each at
+every start, its report of its joints names each, and the deploy check prints each at the
+top of its report, as `WARNING  reduced: ...` lines before its steps, and still passes. Once
+the shell holds the owner's three values, the deploy command makes the check fail a front
+server that runs reduced (its `whole` step), so a release can never quietly fall back. The
+cookie key, the relay's secret key, and one of the R2 credential's values without the other
+still stop the start, naming the variable.
 
 The setup command can be run at any time; when everything is as the settings file says it
 changes nothing and prints only that the hosting is set up. It makes the cookie key and the
