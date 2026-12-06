@@ -2011,13 +2011,15 @@ a request, and the page's tries are the page's, but for the bill of materials, t
 
 A fail-safe below the retry policy at the one function that calls Onshape,
 `onshape.Onshape.ask` (`_guarded`, before anything is sent): `retrying.LoopGuard` counts the
-calls of one user (`GUARD_ONSHAPE_PER_USER`, 1,200) and of one page (`GUARD_ONSHAPE_PER_PAGE`,
-600) in any `GUARD_WINDOW_S` (60); past either the call is refused unmade,
-`onshape.asked_too_often` with `Retry-After` 60 and a `detail` saying the loop guard stopped
-it, and the first refusal of each trip writes one line `loop_guard_tripped` (`where`
-`onshape`, `scope` `user` or `page`, `step`, `count`, `window_s`, `ceiling`, `user_key`,
-`page_id`). The keys reopen as the window empties. Honest use is far below: a user's 30 picks a
-minute at about 8 calls each is 240. The calls to the slice service and to the buckets have no
+calls of one user (`GUARD_ONSHAPE_PER_USER`: 40 in any 10 s and 120 in any 60 s) and of one
+page (`GUARD_ONSHAPE_PER_PAGE`: 100 in any 60 s), figures set against an allowance of 2,500
+calls a year (honest peak: three first clicks at once, about 21 calls). The call past a ceiling
+trips its key, which latches: a user stays refused `GUARD_USER_LATCH_S` (600 s), a page until
+it reloads (a new page id), its refused calls neither made nor counted. A refused call is
+`onshape.asked_too_often` with a `detail` saying the loop guard stopped calls until when, and
+`Retry-After` the seconds left (at most 300); the call that trips writes one line
+`loop_guard_tripped` (`where` `onshape`, `scope` `user` or `page`, `step`, `count`, `until`, a
+UTC time or "the page reloads", `user_key`, `page_id`). There is no ceiling across users. The calls to the slice service and to the buckets have no
 one client function between them and are not guarded; printer delivery's connector is not
 guarded either (its calls are not made through one function). The report `errors` puts the
 trips first, in capitals, counting these lines and the page's failure reports
