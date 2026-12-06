@@ -32,6 +32,20 @@ what each run found.
 - [ ] The printer's state shows in PenguinSlicer within about seven seconds of typing the
       right code.
 
+**Did a restart pick up new code?** The printer connector fetches its code from
+PenguinSlicer each time it starts. It has no version number; the first line it prints at
+each start names its code instead, for example "The printer connector (code fd9f31483dc2,
+built Sat 2026-12-05 14:03 PST) is running for PenguinSlicer at …". The code id, the twelve
+letters and digits after "code", changes whenever the code does, and the build time with
+it, shown in the time zone of the connector's computer. After PenguinSlicer is updated,
+stop the printer connector (Ctrl-C) and start it again: a different code id means it runs
+the new code. The same code id means the code it fetched is unchanged, or that the fetch
+failed, in which case a dated line above it says it is running the copy on this computer.
+To compare with what PenguinSlicer hands out, an agent reads `connector_code_of` on the
+front server's first log line after its start. "Build time not known" means the
+PenguinSlicer it came from could not tell when its code was committed; the code id alone
+still tells one code from another.
+
 ## Seen so far
 
 Two prints were sent on Saturday 5 December 2026

@@ -22,7 +22,9 @@ Every answer is JSON but the file; an exception that escapes is the relay's own 
 with an error report. A store that fails is `503 {"error": "store unavailable"}`, which the
 connector tries again after its wait. Every answer lists the relay's abilities in the header
 `X-PenguinSlicer-Abilities` (abilities.py), and every request's header is read as the
-connector's own; no connector is refused for its version or its abilities.
+connector's own; no connector is refused for its code id or its abilities. Every
+`connector_request` line, and every line of connector telemetry, carries the connector's
+code id and build time as its User-Agent gives them (`code_from_agent`).
 """
 
 import json
@@ -40,7 +42,7 @@ from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text
                      report_for_code)
 from .limits import Limit
 from .relay import bounded_snapshot
-from .service import trace_text, version_from_agent
+from .service import code_from_agent, trace_text
 
 #: The largest request body the relay reads on every route but telemetry, which reads its
 #: own limits (telemetry.py).
@@ -93,12 +95,12 @@ def make_connector_app(relay):
     app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
     settings = relay.settings
 
-    def version():
-        return version_from_agent(request.headers.get('User-Agent'))
+    def code():
+        """The connector's code id and build time, from this request's User-Agent."""
+        return code_from_agent(request.headers.get('User-Agent'))
 
     def line(route, status, **fields):
-        relay.log('connector_request', route=route, status=status, connector_version=version(),
-                  **fields)
+        relay.log('connector_request', route=route, status=status, **code(), **fields)
 
     def theirs():
         """The abilities the connector lists in this request (none without the header)."""
@@ -423,6 +425,7 @@ def make_connector_app(relay):
         except tm.BadRequest as error:
             line('telemetry', 400, code='bad_request', error=str(error))
             return jsonify({'error': str(error)}), 400
+        head = {**code(), **head}
         named = identity is not None and identity[0] == connector
         group = identity[1] if named else None
         retry = relay.telemetry.limited(named, connector, address(), group=group)

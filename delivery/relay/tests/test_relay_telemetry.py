@@ -8,13 +8,14 @@ import pytest
 
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import telemetry as tm
-from service_fakes import AGENT, ALEX, CONNECTOR, GROUP, OTHER_GROUP, Bench
+from service_fakes import (AGENT, ALEX, BUILD_TIME, CODE_OF, CONNECTOR, GROUP, OTHER_GROUP,
+                           Bench)
 
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'telemetry')
 PLATFORM = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
             'runtime': 'CPython 3.12.7'}
-HEAD = ['connector', 'group', 'verified', 'connector_version', 'os', 'os_version', 'machine',
-        'runtime', 'boot', 'n', 'connector_time', 'level']
+HEAD = ['connector', 'group', 'verified', 'code_of', 'build_time', 'os', 'os_version',
+        'machine', 'runtime', 'boot', 'n', 'connector_time', 'level']
 
 
 def fixture(name):
@@ -31,14 +32,21 @@ def report(n, event='computer_slept', fields=None, at='2026-11-28T18:02:09.880Z'
     return {'n': n, 'at': at, 'event': event, 'level': 'info', 'fields': fields}
 
 
-def body(reports, *, connector=CONNECTOR, boot='b71c0e2a', version='1.1.0', platform=None):
-    return {'connector': connector, 'boot': boot, 'version': version,
+def body(reports, *, connector=CONNECTOR, boot='b71c0e2a', version=None, platform=None):
+    """A request's body; `version`, the field retired with code ids, only when given, as a
+    connector of before them sent it."""
+    sent = {'connector': connector, 'boot': boot,
             'platform': dict(PLATFORM) if platform is None else platform,
             'reports': reports}
+    if version is not None:
+        sent['version'] = version
+    return sent
 
 
-def post(bench, data, *, token=None, address='203.0.113.7', raw=None):
+def post(bench, data, *, token=None, address='203.0.113.7', raw=None, agent=None):
     headers = dict(AGENT)
+    if agent is not None:
+        headers['User-Agent'] = agent
     if token:
         headers['Authorization'] = f'Bearer {token}'
     kwargs = {'data': raw, 'content_type': 'application/json'} if raw is not None \
@@ -67,7 +75,10 @@ def test_each_event_of_the_table_sent_with_exactly_its_fields_becomes_one_line_i
     assert [event for event, _ in written] == list(EXAMPLES)
     for (event, fields), sent in zip(written, reports):
         row = tm.EVENTS[event]
-        assert list(fields) == HEAD + [name for name in row['fields'] if name in sent['fields']]
+        # `connector_started`'s own `code_of` takes the head's place, the connector's word
+        # for the same thing as its User-Agent.
+        assert list(fields) == HEAD + [name for name in row['fields']
+                                       if name in sent['fields'] and name not in HEAD]
         assert fields['connector'] == CONNECTOR and fields['group'] == GROUP
         assert fields['verified'] is True and fields['level'] == EXAMPLES[event]['level']
         assert fields['connector_time'] == sent['at'] and fields['n'] == sent['n']
@@ -201,7 +212,6 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
               'where': wide * 300, 'trace': wide * 1000 + frames[-1000:],
               'delivery': 'j8f3a2c10'}
     answer = post(bench, body([report(1, 'error', fields)],
-                              version='v' * 40,
                               platform={name: 'p' * 80 for name in PLATFORM}))
     assert answer.status_code == 200
     [(_, line)] = lines(bench)
@@ -298,13 +308,24 @@ def test_a_pairing_code_in_the_display_form_is_removed(bench):
         assert lines(bench)[-1][1]['message'] == 'the code <code> was refused'
 
 
-def test_the_version_is_cut_to_32_and_a_non_ascii_platform_character_is_a_question_mark(bench):
+def test_a_platform_field_is_cut_to_64_and_a_non_ascii_character_is_a_question_mark(bench):
     platform = dict(PLATFORM, os='Wíndows\nX', machine='m' * 80)
-    post(bench, body([report(1)], version='1.' + '9' * 38, platform=platform),
-         token=bench.token)
+    post(bench, body([report(1)], platform=platform), token=bench.token)
     [(_, line)] = lines(bench)
-    assert line['connector_version'] == ('1.' + '9' * 38)[:32]
     assert line['os'] == 'W?ndows?X' and line['machine'] == 'm' * 64
+
+
+def test_a_line_carries_the_code_id_and_build_time_of_the_user_agent_never_the_body(bench):
+    """The body's `version`, which a connector of before code ids sends, is retired: its
+    report is taken, the line shows no code (its agent names a version, not a code id), and
+    nothing of the body's field reaches the line, however hostile."""
+    post(bench, body([report(1)]), token=bench.token)
+    post(bench, body([report(1)], boot='00000002', version='1.1.0\n{"code_of": "x"}' * 50),
+         token=bench.token, agent='penguinslicer-connector/1.1.0')
+    [(_, new), (_, old)] = lines(bench)
+    assert (new['code_of'], new['build_time']) == (CODE_OF, BUILD_TIME)
+    assert (old['code_of'], old['build_time']) == (None, None)
+    assert 'connector_version' not in old and 'version' not in old
 
 
 # -- what proves a report --------------------------------------------------------------------
@@ -464,12 +485,11 @@ def test_a_number_past_10_to_the_12_is_dropped_and_one_at_it_kept(bench):
     assert 'attempt' not in written[2]
 
 
-def test_a_missing_version_or_platform_field_is_written_unknown(bench):
+def test_a_missing_platform_field_is_written_unknown(bench):
     sent = body([report(1)], platform={'os': 'Linux', 'machine': 7})
-    del sent['version']
     assert post(bench, sent, token=bench.token).status_code == 200
     [(_, line)] = lines(bench)
-    assert line['connector_version'] == 'unknown' and line['os'] == 'Linux'
+    assert line['os'] == 'Linux'
     assert line['os_version'] == 'unknown' and line['machine'] == 'unknown'
     assert line['runtime'] == 'unknown'
 
@@ -664,13 +684,14 @@ def test_a_verified_connectors_new_boot_leaves_one_key_for_it(bench):
     assert [f['boot'] for _, f in lines(bench)] == ['b71c0e2a', 'b71c0e2a', '00000002']
 
 
-def test_every_answer_writes_its_request_line_with_the_connector_and_its_version(bench):
+def test_every_answer_writes_its_request_line_with_the_connector_and_its_code(bench):
     post(bench, body([report(1)]), token=bench.token)
     post(bench, body([report(1)], boot='00000009'))
     requests = [f for f in bench.log.events('connector_request') if f['route'] == 'telemetry']
-    assert [(r['status'], r.get('connector'), r.get('group'), r['connector_version'],
+    assert [(r['status'], r.get('connector'), r.get('group'), r['code_of'], r['build_time'],
              r['accepted_through']) for r in requests] == [
-        (200, CONNECTOR, GROUP, '1.1.0', 1), (200, CONNECTOR, None, '1.1.0', 1)]
+        (200, CONNECTOR, GROUP, CODE_OF, BUILD_TIME, 1),
+        (200, CONNECTOR, None, CODE_OF, BUILD_TIME, 1)]
 
 
 # -- printer messages (contracts/connector-relay.md, the telemetry route) ---------------------

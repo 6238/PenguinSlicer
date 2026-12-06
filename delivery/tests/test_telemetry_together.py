@@ -41,7 +41,9 @@ FIXTURE = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'relay'
 #: whose line numbers move with every change to the code and differ in another language.
 IGNORED = {'took_ms', 'after_ms', 'after_gate_ms', 'for_s', 'ran_s', 'connected_s',
            'out_of_reach_s', 'last_document_age_s', 'next_try_s', 'slept_s', 'asked_s',
-           'took_s', 'since', 'where', 'trace'}
+           'took_s', 'since', 'where', 'trace',
+           # On every line, from the request's User-Agent: the head's, not the report's own.
+           'code_of'}
 
 
 class BrokenFtp:
@@ -86,7 +88,7 @@ class Story:
         self.client = RelayClient(BASE, token=None, session=self.session)
         self.downloads = str(tmp_path / 'home' / 'downloads')
         self.telemetry = tm.Telemetry(
-            self.client, self.config, version='1.1.0', clock=self.mono, wall=self.wall.now,
+            self.client, self.config, clock=self.mono, wall=self.wall.now,
             rand=lambda: 0.0, boot='b71c0e2a',
             platform={'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
                       'runtime': 'CPython 3.12.7'},
@@ -182,10 +184,12 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     refused = by_event[('connector', 'printer_connect_failed')]
     assert [(f['reason'], f['verified'], f['group']) for f in refused] == [
         ('refused', False, None), ('refused', False, None)]
-    # The previous run was cut off; the connector's computer and its version.
+    # The previous run was cut off; the connector's computer and its code, here unpacked and
+    # so with no code id or build time (a packed one's: test_abilities_together.py).
     started = by_event[('connector', 'connector_started')][0]
-    assert (started['previous_run'], started['os'], started['connector_version']) == (
-        'cut_off', 'Windows', '1.1.0')
+    assert (started['previous_run'], started['os'], started['build_time']) == (
+        'cut_off', 'Windows', None)
+    assert 'connector_version' not in started
     # After pairing, every report is the paired connector's, with its group.
     after = by_event[('connector', 'printer_reconnected')][0]
     assert (after['verified'], after['group'], after['out_of_reach_s']) == (True, GROUP, 45)
@@ -230,7 +234,7 @@ def test_a_full_memorys_drop_is_the_first_line_the_relay_writes_of_the_next_requ
     config = cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR)
     client = RelayClient(BASE, token=None, session=InProcessSession(bench.relay.connector_app))
     mono = connector_fakes.FakeClock()
-    telemetry = tm.Telemetry(client, config, version='1.1.0', clock=mono, wall=bench.clock.now,
+    telemetry = tm.Telemetry(client, config, clock=mono, wall=bench.clock.now,
                              rand=lambda: 0.0, boot='b71c0e2a',
                              platform={'os': 'Linux', 'os_version': '6.8.0',
                                        'machine': 'x86_64', 'runtime': 'CPython 3.11.9'},

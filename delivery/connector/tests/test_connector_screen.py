@@ -44,7 +44,7 @@ class ScreenTestCase(unittest.TestCase):
         self.printer = FakePrinter(starts_running=True)
         self.screen = []
         self.log_file = LogFile()
-        self.telemetry = tm.Telemetry(self.relay, self.config, version='1.1.0',
+        self.telemetry = tm.Telemetry(self.relay, self.config,
                                       clock=self.clock, wall=self.wall, boot='b71c0e2a',
                                       platform={}, rand=lambda: 0.0)
         self.telling = tl.Telling(self.screen.append, self.log_file, self.telemetry,

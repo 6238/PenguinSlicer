@@ -113,6 +113,11 @@ class ConnectorFiles:
     wheel_name: str
     wheel: bytes = field(repr=False)
     code_of: str
+    build_time: str | None = None
+
+
+#: The stand-in's build time, the same at every packing.
+BUILD_TIME = "2026-01-01T00:00:00Z"
 
 
 def pack_connector(folder):
@@ -143,7 +148,8 @@ def pack_connector(folder):
             digest.update(name.encode() + b"\0" + data)
             wheel.writestr(zipfile.ZipInfo(name, _WHEEL_TIME), data)
     return ConnectorFiles(script_template=template, wheel_name=WHEEL_NAME,
-                          wheel=packed.getvalue(), code_of=digest.hexdigest()[:12])
+                          wheel=packed.getvalue(), code_of=digest.hexdigest()[:12],
+                          build_time=BUILD_TIME)
 
 
 # The objects the contract names.

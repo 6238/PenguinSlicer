@@ -226,6 +226,13 @@ file, nothing else.
   that is not hosted (`PENGUIN_BASE_URL` not `https`) writes into `connector.py` the address
   it was downloaded at, so the test uses the suite's ordinary `front_server`; a hosted one
   always writes `PENGUIN_BASE_URL`.
+- **The printer connector has no version number.** Its code id (`code_of`) and build time
+  say which code runs; the `1.1.0` in the wheel's name and `delivery/connector/pyproject.toml`
+  is a placeholder that never changes, since every downloaded `connector.py` names that file.
+  The build time is read with git when the front server packs the connector: a front server
+  started from a worktree whose connector files are not committed, or from a folder with no
+  history, serves "build time not known", which is right, not a fault
+  ([the connector's code, as served](contracts/connector-relay.md#the-connectors-code-as-served)).
 - **A passing run is quiet.** A suite whose passing run prints a line per test or a warning
   summary fills an agent's context: the wizard's Node suite prints one line through its own
   reporter (`wizard/scripts/quiet-reporter.mjs`), and a warning is fixed at its source or

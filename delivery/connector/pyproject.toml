@@ -1,5 +1,9 @@
 [project]
 name = "penguin-delivery-connector"
+# A placeholder, never shown and never compared: a wheel must carry a version, and every
+# connector.py ever downloaded names the wheel's file by this one, so it never changes. The
+# connector has no version number; its code id and build time say which code runs
+# (contracts/connector-relay.md, "The connector's code, as served").
 version = "1.1.0"
 description = "Printer delivery's connector: runs in the shop, fetches jobs from the relay and starts them on a Bambu Lab printer"
 requires-python = ">=3.11"

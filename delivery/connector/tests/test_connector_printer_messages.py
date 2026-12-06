@@ -99,7 +99,7 @@ class Rig:
                                           printer_serial='01P00A', access_code=access_code,
                                           token=token or '')
         self.telemetry = tm.Telemetry(
-            self.relay, self.config, version='1.1.0', clock=self.clock, wall=self.wall,
+            self.relay, self.config, clock=self.clock, wall=self.wall,
             rand=lambda: 0.0, boot='b71c0e2a',
             platform={'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
                       'runtime': 'CPython 3.11.9'},

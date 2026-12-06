@@ -76,8 +76,8 @@ is handed a new one at its sync and saves it; the limits are counted for each us
 each connector, an offer for its address before the whole relay; a stop and a restart of the
 front server before any request of a delivery job leaves the print whole, tested at each,
 and a fetch waits up to ten minutes for a relay that does not answer; every connector line
-carries the connector's version, and a refusal below an oldest version is built and set to
-refuse nothing; every error a user is shown is logged with the user's name and every
+carries the connector's code id and build time (once its version, until Sat 2026-12-05),
+and no connector is refused for them; every error a user is shown is logged with the user's name and every
 exception with its stack trace, and a guard fails any test whose relay hands its log a
 line holding a secret
 ([Keys, limits, stopping and the log in phase 5](#keys-limits-stopping-and-the-log-in-phase-5)).
@@ -557,7 +557,8 @@ the system picks (with `Cache-Control: no-store`, as the front server serves it)
 the test's holding `toydep`'s and `toyextra`'s wheels is `uv`'s only place to find packages
 (`UV_NO_INDEX`, `UV_FIND_LINKS`), standing for the package index; `UV_CACHE_DIR` is in the
 test's folder, `UV_PYTHON` the test's interpreter, `UV_PYTHON_DOWNLOADS=never`. It checks the
-first fetch and run; a changed code picked up at the next start; the fallback line and the
+first fetch and run; a changed code picked up at the next start, under the same wheel name
+and placeholder version, the toy's entry printing the new code id; the fallback line and the
 last code with the server stopped; the fallback line and a `fetch_error` with the server
 answering and the packages' folder gone; a new wheel that adds a dependency; a file asking
 for `uv` `>=99` stopping with `uv`'s own sentence; `uv run connector.py` and `./connector.py`
@@ -584,33 +585,55 @@ started by `python -m`, it is the form every system takes, `uv run connector.py 
 command of its own.
 
 **The connector's code as one wheel** (the relay's `connector_files.py`, which the front
-server calls at its start): `pack_connector(folder)` gives `ConnectorFiles(script_template,
-wheel_name, wheel, code_of)` from `delivery/connector/`, or raises `ConnectorUnusable` naming
-the folder and what is wrong (no package, no `__init__.py`, no `pyproject.toml` or one that
-cannot be read or names another version than 1.1.0, no `connector.py`, one that is not UTF-8
+server calls at its start): `pack_connector(folder, run=subprocess.run)` gives
+`ConnectorFiles(script_template, wheel_name, wheel, code_of, build_time)` from
+`delivery/connector/`, or raises `ConnectorUnusable` naming the folder and what is wrong (no
+package, no `__init__.py`, no `pyproject.toml` or one that cannot be read or names another
+version than the placeholder `WHEEL_VERSION`, 1.1.0, no `connector.py`, one that is not UTF-8
 or holds no `ADDRESS_PLACEHOLDER`, `__PENGUINSLICER_ADDRESS__`). The wheel,
 `WHEEL_NAME` = `penguin_delivery_connector-1.1.0-py3-none-any.whl`, is written with
 `zipfile`: every `.py` of the package in sorted order, `penguin_delivery_connector/_code_of.py`
-(`CODE_OF = "<code_of>"`, written by the packing and in no folder; one left in the folder is
-replaced), then `penguin_delivery_connector-1.1.0.dist-info/` with `METADATA`
-(`Metadata-Version: 2.1`, the name, the version, `Requires-Python` and one `Requires-Dist`
-for each pin of `pyproject.toml`, in its order), `WHEEL` (`py3-none-any`, purelib) and
-`RECORD` (the SHA-256 and size of each file, last). Every entry carries the time
-1980-01-01 00:00, so two packings of one folder are the same bytes. No tests, no caches and
-not `connector.py`. `code_of` is the first twelve hexadecimal digits of the SHA-256 over the
-package's files in sorted order, each name and its bytes with their lengths: the template and
-the tests change it not. The package's version is 1.1.0 for good
-(`test_connector_package.py`, `test_the_versions_agree`); run from the checkout, which holds
-no `_code_of.py`, `CODE_OF` is `None` and `connector_started` carries no `code_of`
-(`relay/tests/test_relay_connector_files.py`).
+(`CODE_OF = "<code id>"` and `BUILD_TIME = "<build time>"` or `BUILD_TIME = None`, written by
+the packing and in no folder; one left in the folder is replaced), then
+`penguin_delivery_connector-1.1.0.dist-info/` with `METADATA` (`Metadata-Version: 2.1`, the
+name, the placeholder version, `Requires-Python` and one `Requires-Dist` for each pin of
+`pyproject.toml`, in its order), `WHEEL` (`py3-none-any`, purelib) and `RECORD` (the SHA-256
+and size of each file, last). Every entry carries the time 1980-01-01 00:00, so two packings
+of one folder at one commit are the same bytes. No tests, no caches and not `connector.py`.
+
+The connector has no version number. The **code id**, `code_of`, is the first twelve
+hexadecimal digits of the SHA-256 over the package's files in sorted order, each name and
+its bytes with their lengths: the template and the tests change it not. The **build time**,
+`build_time_of(folder, run=)`, is the committer time in UTC (`%Y-%m-%dT%H:%M:%SZ`) of the
+last commit that changed `:(glob)penguin_delivery_connector/*.py` (`git log -1 --format=%ct`),
+run in the folder with a bound of 10 s (`GIT_BOUND_S`, a hang guard); it is `None` when git
+cannot be started or fails, when `git rev-parse --is-shallow-repository` says anything but
+`false` (no repository, or a shallow clone, whose last commit would be the clone's and not
+the code's), when `git status --porcelain --untracked-files=all` lists any of those files
+(the code packed is not the commit's), or when the time read is not ASCII digits. So it
+changes only when the packed code does, and is the same on every machine packing that
+commit, with no step by hand. A deploy that packs a folder with no git history serves no
+build time, and the code id alone tells its code apart. The `1.1.0` in the wheel's name and
+metadata is a placeholder, never shown or compared, fixed because every `connector.py` names
+the wheel's file; a new deploy's code still reaches each connector at its next start, since
+the wheel's bytes differ whenever the code does (`test-uv`). Run from the checkout, which
+holds no `_code_of.py`, `CODE_OF` and `BUILD_TIME` are `None` and `connector_started` carries
+no `code_of` (`relay/tests/test_relay_connector_files.py`: the build time from a real
+repository made in the test's folder, a commit that changes nothing packed, a changed or
+new module uncommitted, and git missing, timing out, shallow or answering what is not a
+time, through a stand-in for `subprocess.run`).
 
 The connector calls itself "the printer connector" on its screen and in its `--help`
-("The printer connector, version X" at the head of `status`, "The printer connector,
-version X, is running for PenguinSlicer at ..." when `run` starts), and is named after
-PenguinSlicer in its `User-Agent`
-(`penguinslicer-connector/<version>`; the relay still reads a connector of the first attempt's
-`penguincam-printer/<version>`). Its version decides nothing (abilities
-do). Every request it sends, the fetch of a sliced file and telemetry included, lists its
+("The printer connector (code fd9f31483dc2, built Sat 2026-12-05 14:03 PST)" at the head of
+`status`, "The printer connector (code …, built …) is running for PenguinSlicer at ..." when
+`run` starts), the words from `penguin_delivery_connector.code_words()`: the build time in
+the computer's own time zone, its name or else its offset from UTC, "build time not known"
+without one, and "code not packed, run from a checkout" without a code id. It is named after
+PenguinSlicer in its `User-Agent`, `penguin_delivery_connector.user_agent()`:
+`penguinslicer-connector/<code id> (built <build time>)`, the parenthesis left out without a
+build time, and `penguinslicer-connector/unpacked` without a code id. Its code id and build
+time decide nothing (abilities do); the telemetry body's `version` is retired, never sent.
+Every request it sends, the fetch of a sliced file and telemetry included, lists its
 abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `fault_codes`,
 `filament_sources`, `print_stop`, `printer_messages` and `remove_files`, written by
 `abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
@@ -618,8 +641,8 @@ list from every answer, whatever its status (`abilities.parse`: a name not in `a
 dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
 each answer replacing the last; `relay_can(name)` is false until an answer has been read. The
 connector uses a new thing only when the relay listed it, and knows no refusal for its
-version: a `403` other than `unpaired` is a plain failure, backed off from and tried again
-(`connector/tests/test_connector_abilities.py`, `test_connector_versions.py`). When `pair` hears no printer it says
+code: a `403` other than `unpaired` is a plain failure, backed off from and tried again
+(`connector/tests/test_connector_abilities.py`, `test_connector_code_id.py`). When `pair` hears no printer it says
 "Many networks do not pass on the announcement a printer makes, so typing the address is
 common." `pair` and `status` run [the connection check](#the-connection-check). `status`
 says `not paired yet` with the waiting code when there is no token, and otherwise what
@@ -2209,8 +2232,8 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400), `tick_s` (5) and `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's version: no connector is refused
-for its version, and whether it is out of date is decided by its abilities
+(86,400), `tick_s` (5) and `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's code: no connector is refused
+for its code id or build time, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
 
 ### The front server's requests
@@ -2278,14 +2301,15 @@ download address `download_path` is `/printer/download/<delivery>/<download>`, w
 
 **The printer object** is built by `_printer_object` from the paired-printer record, the
 `Relay`'s memory of each connector (`_Heard`: the time of any request since the start, of the
-last sync, the version from the `User-Agent`, kept for the lines and the printer object, and
+last sync, the code id and build time from the `User-Agent` (`code_from_agent`), kept for
+the printer object, and
 `abilities`, the names the relay lists that the connector's last request heard listed in
 `X-PenguinSlicer-Abilities`), the engine's last snapshot and the
 group's delivery job that has not ended. `connector` is `null` until the connector has collected
 its token in this process or sent a request with it since (its offers before that are a
 stranger's); `outdated` is true when the relay lists an ability (`abilities.RELAYS`) that the
-connector's last request heard did not list in `X-PenguinSlicer-Abilities`; the version
-decides nothing. With no
+connector's last request heard did not list in `X-PenguinSlicer-Abilities`; the code id
+and build time decide nothing. With no
 sync since the later of the token's collection and the start: `not_heard_from` for two
 minutes, then `offline` with `silent_for_s` from the record's `silent_since` when it holds
 one (`silent_at_least` false), else from the start when the token was collected before it
@@ -3239,7 +3263,7 @@ from:
   `failed`: the state follows the connector's next snapshot.
 - `name` and `pairing` from the record; `silent_for_s` and `silent_at_least` as
   [How long a printer has been silent](#how-long-a-printer-has-been-silent) says; `connector`
-  from the version in the connector's `User-Agent`.
+  `{code_of, build_time, outdated}`, the first two from the connector's `User-Agent`.
 - `current` from the group's delivery job that has not ended (its record, and its latest
   report's figures, which are `null` after a restart until the connector's next sync), or, for a
   print started at the printer's own screen, from the snapshot, which has no sender, no
@@ -3372,7 +3396,7 @@ this section is the whole of the four, on both halves, with the tests that hold 
 | Module | What it holds |
 |---|---|
 | `relay/penguin_delivery_relay/service.py` | `Relay.read_token_and_key`, `key_used` (the new token, `previous_key_used`, `token_key_moved`), `previous_key_connectors`; `_refused` and `_limited` (the lines of every refusal); `trace_text` |
-| `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, token, record), the offer's two limits in their order, the sync answer's `token`, the `connector_version` of every line |
+| `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, token, record), the offer's two limits in their order, the sync answer's `token`, the `code_of` and `build_time` of every line |
 | `connector/penguin_delivery_connector/relay_client.py` | `RelayUnreachable`, the `token` of `sync_answer` |
 | `connector/penguin_delivery_connector/run_loop.py` | `RunLoop._take_new_token`; `_download`'s wait for a relay that does not answer |
 | `tests/secret_guard.py`, `conftest.py` | The guard that finds a secret in any line of any test (`no_secret_in_a_line`) |
@@ -3579,21 +3603,25 @@ stands for a connector started before the relay's deploy. The run loop driving i
 version's, since what the rule asks of the relay is that a connector keeps working with the
 abilities it has.
 
-**Connector versions and abilities.** The relay reads the connector's version from the
-`User-Agent` of each connector request (`penguinslicer-connector/<version>`, or
-`penguincam-printer/<version>` from a connector installed under the first attempt's name),
-keeps it in memory for each connector, writes it as `connector_version` on every
-`connector_request` line (`unknown` when the `User-Agent` names none), and answers it in the
-printer object's `connector` `{"version", "outdated"}`. The version decides nothing: no
-connector is refused for it, and `outdated` is true while the relay lists an ability the
-connector did not list in its last request heard (`abilities.RELAYS` against `_Heard`'s
-`abilities`). The connector built here is version 1.1.0 (`penguin_delivery_connector.VERSION`
-and `connector/pyproject.toml`), kept for display. Self-updating is left to the design of the
-single executable.
+**Connector code ids and abilities.** The connector has no version number. The relay reads
+the connector's code id and build time from the `User-Agent` of each connector request
+(`service.code_from_agent`: `penguinslicer-connector/<code id> (built <build time>)`, the
+code id exactly twelve lowercase hexadecimal digits, the build time exactly
+`YYYY-MM-DDTHH:MM:SSZ` and a real moment, the whole header of that form and nothing more;
+anything else, `penguinslicer-connector/1.1.0` from a connector of before code ids and
+`penguinslicer-connector/unpacked` from one run from a checkout among them, is neither
+known, and a build time that names no real moment is not known while the code id is kept),
+keeps them in memory for each connector, writes them as `code_of` and `build_time` on every
+`connector_request` line (left out when not known) and on every telemetry line (`null` when
+not known), and answers them in the printer object's `connector`
+`{"code_of", "build_time", "outdated"}`. They decide nothing: no connector is refused for
+them, and `outdated` is true while the relay lists an ability the connector did not list in
+its last request heard (`abilities.RELAYS` against `_Heard`'s `abilities`). Self-updating is
+left to the design of the single executable.
 
 *Tests* (`tests/test_deploys_together.py`, `tests/test_abilities_together.py`,
-`tests/test_keys_together.py`, `relay/tests/test_relay_versions.py`,
-`relay/tests/test_relay_abilities.py`, `connector/tests/test_connector_versions.py`,
+`tests/test_keys_together.py`, `relay/tests/test_relay_code_id.py`,
+`relay/tests/test_relay_abilities.py`, `connector/tests/test_connector_code_id.py`,
 `connector/tests/test_connector_abilities.py`, `connector/tests/test_connector_job_flow.py`,
 and those
 of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
@@ -3616,17 +3644,23 @@ On the connector: a relay that does not answer the fetch is waited for and count
 a `5xx` on the fetch or a sync is `RelayUnreachable` (`test_connector_relay_client.py`); one
 unreachable for ten minutes fails the fetch with `delivery.download_failed` at the 14th
 fetch, before ten minutes and one capped wait; an answered fetch between two outages
-starts the ten minutes again. Versions and abilities: every connector line carries the
-version, and a version in digits other than ASCII is not read; no version is refused; the
-printer object names the version, and `outdated` follows the abilities alone; the
-connector's `User-Agent` names its version, its client knows no refusal for a version, and
-any `403` but `unpaired` is a plain failure it backs off from. The abilities of each side
+starts the ten minutes again. Code ids and abilities: every connector line carries the code
+id and build time its `User-Agent` names; a `User-Agent` not of the exact form (upper case,
+eleven or thirteen digits, digits other than ASCII, a space or text more, an unclosed
+parenthesis, a line break, 100,000 characters, a connector of before code ids) names
+neither, and a build time of no real moment is not known while the code id is kept; a
+connector of before code ids is refused nothing; the printer object names the code id and
+build time, and `outdated` follows the abilities alone; the connector's `User-Agent` names its
+code id and build time, `code_words` says them in the computer's own time zone, its client
+knows no refusal for its code, and any `403` but `unpaired` is a plain failure it backs off
+from. The abilities of each side
 are tested in its own suite ([Running the connector](#running-the-connector) and the relay's
 `test_relay_abilities.py`). Together (`tests/test_abilities_together.py`): a connector of
-this version and the relay each hear the other's list on every request and answer, and the
-connector is not out of date; a connector that lists none pairs, prints to `done`, sends the
+now and the relay each hear the other's list on every request and answer, the code id and
+build time its `User-Agent` names reach the printer object, and the connector is not out of
+date; a connector that lists none pairs, prints to `done`, sends the
 header on no request while every answer lists the relay's, is held to no ability by the
-relay, is called out of date with this version's number, and uses nothing the relay lists;
+relay, is called out of date, and uses nothing the relay lists;
 started again with its abilities, it is no longer out of date at its next request. Through
 the front server (`front/tests/test_connector_routes.py`): the header passes both ways
 unchanged, names neither half knows included, and with the real relay behind the front
@@ -3654,7 +3688,8 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   delivery job when there is one, so that every error a user is shown is logged with its
   code, the user key and name, the group and the job.
 - One `connector_request` line for each connector request, with `route`, `status`,
-  `connector_version`, and `connector` and `group` once the token is read; each refusal adds its
+  `code_of` and `build_time` when the `User-Agent` names them, and `connector` and `group`
+  once the token is read; each refusal adds its
   `code` (`rate_limited`, `outdated`, `token_invalid`, `unpaired`,
   `not_paired`, `file_unknown`, `sliced_file_gone`).
 - `delivery_stage` for each change of a delivery job's state or stage, and the line that
@@ -3711,7 +3746,8 @@ log of its own; a send's lines carry the user key and the group; every error a u
 shown is logged with its code, the user key and name and the group, and a refusal about a
 delivery job names it; an exception on a connector route and in the relay's round is logged
 with its stack trace; a long stack trace keeps its last 4,000 characters, the exception
-at its end; a connector's request lines name the connector, the group and the version;
+at its end; a connector's request lines name the connector, the group, the code id and the
+build time;
 the key lines are plain JSON; a print going on writes one line per sync and no stage line;
 the line that ends a delivery job carries its figures (in `test_relay_service.py`). The
 guard sees every line of a whole delivery, and finds a token, a pairing code in each of
@@ -3759,9 +3795,10 @@ first report it counts when the relay cannot have taken it (below, under the mem
 reports). So the numbers rise through a request, but a `reports_dropped` may carry a lower `n`
 than reports noted before it, and an `at` later than that of the report after it.
 
-The relay cuts `version` to 32 characters and each `platform` field to 64, and replaces in
-these five any character outside printable ASCII by `?`, so that each of them is at most as
-many bytes as characters in the line; a missing one is written `unknown`.
+The relay cuts each `platform` field to 64 characters, and replaces in these four any
+character outside printable ASCII by `?`, so that each of them is at most as many bytes as
+characters in the line; a missing one is written `unknown`. The code id and build time come
+from the `User-Agent`, only in their exact forms (twelve and twenty ASCII characters).
 
 **The answers.**
 
@@ -3851,7 +3888,7 @@ otherwise; a field of the wrong kind is dropped.
 
 | Event | Level | When | Fields | Before pairing |
 |---|---|---|---|---|
-| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model`, `fetched` (bool: whether this start's fetch of the code succeeded), `fetch_error` (the last lines of `uv`'s error when it did not, at most 400 characters, `MAX_FETCH_ERROR_CHARS`, cleaned as every text is), `code_of` (the twelve hexadecimal digits of the wheel's `CODE_OF`); the last three only when started from `connector.py` (`entry.run`), and `code_of` only from the wheel | yes |
+| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model`, `fetched` (bool: whether this start's fetch of the code succeeded), `fetch_error` (the last lines of `uv`'s error when it did not, at most 400 characters, `MAX_FETCH_ERROR_CHARS`, cleaned as every text is), `code_of` (the code id, the twelve hexadecimal digits of the wheel's `CODE_OF`, kept so that a relay of before code ids, which reads none from the `User-Agent`, still shows it); the last three only when started from `connector.py` (`entry.run`), and `code_of` only from the wheel. Its text names the code as the start line does | yes |
 | `connector_stopping` | info | The process stops on purpose | `why` (`keyboard`, `signal`, `unpaired`, `error`), `ran_s` | yes |
 | `connector_unpaired` | warning | A request is answered that the connector is unpaired (once) | | yes |
 | `pairing_offered` | info | The first offer of a new pairing code (never the code) | `code_valid_s` | yes |
@@ -3957,19 +3994,23 @@ other limit of the relay.
 **What the limits allow into the log.** A line is at most about 2,750 bytes, in either of
 its JSON forms: the report's own fields, which the relay holds to 2,048 bytes as the log
 writes them, and at most about 700 of the fields the relay and the front server put before
-them (the ids, the version of at most 32 characters, the four platform fields of at most 64,
+them (the ids, the code id and build time of 12 and 20 characters, the four platform fields
+of at most 64,
 the two times, the component and the event, with their names). The largest line the relay
 writes for any event of the first set, with every text of four-byte characters and every
-field at its longest, is 2,748 bytes as the front server's log writes it (measured on Sun
-2026-11-29). So one paired connector writes at most about 14 MB a day (5,000 lines); one
+field at its longest, is 2,757 bytes as the front server's log writes it (2,748 measured on
+Sun 2026-11-29 with a version of 32 characters where the code id and build time now stand,
+which add 9). So one paired connector writes at most about 14 MB a day (5,000 lines); one
 address without a token at most about 2.75 MB a day (1,000 lines); and all unverified
 reports together, from however many addresses, at most about 27.5 MB a day (10,000 lines),
 which is the most a stranger can add. The log bucket keeps ninety days.
 
 **The line each report becomes.** The relay calls `log("connector", <event>, fields)` with, in
-this order: `connector`, `group`, `verified`, `connector_version`, `os`, `os_version`, `machine`,
-`runtime`, `boot`, `n`, `connector_time` (the report's `at`), `level`, then the event's own
-fields in the order of its row; the front server adds `time`, its own clock, so that the two
+this order: `connector`, `group`, `verified`, `code_of`, `build_time` (the request's
+`User-Agent`'s, each `null` when not known; the body's `version`, retired, is read from no
+one), `os`, `os_version`, `machine`, `runtime`, `boot`, `n`, `connector_time` (the report's
+`at`), `level`, then the event's own fields in the order of its row (`connector_started`'s own
+`code_of`, the connector's word for the same thing, standing in the head's place); the front server adds `time`, its own clock, so that the two
 clocks sit side by side ([the example](../contracts/examples/relay-caller/log-line-telemetry.json)).
 The relay's own lines about the same connector carry the same `connector`, so that one connector's
 story is every line with that `connector`, read in order of `time`, and within one `boot` of

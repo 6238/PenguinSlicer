@@ -365,7 +365,7 @@ class Telemetry:
     `clock` the monotonic clock every wait is measured on; `wall` the wall clock a report's
     `at` is read from; `folders` the connector's folders besides the homes (its downloads)."""
 
-    def __init__(self, relay, config, *, version, clock=time.monotonic, wall=time.time,
+    def __init__(self, relay, config, *, clock=time.monotonic, wall=time.time,
                  rand=random.random, boot=None, platform=None, homes=(), folders=(),
                  printer_messages=None):
         self.relay = relay
@@ -373,7 +373,6 @@ class Telemetry:
         #: beside the reports; None sends none.
         self.printer_messages = printer_messages
         self.config = config
-        self.version = str(version)[:32]
         self.clock = clock
         self.wall = wall
         self.rand = rand
@@ -561,8 +560,10 @@ class Telemetry:
         many of the oldest reports as keep it within MAX_BODY_BYTES; then, when printer
         messages go (`_printer_messages_go`), the list `printer_messages` with as many of
         the oldest waiting as keep the whole within MAX_PROVEN_BODY_BYTES."""
+        # No `version`: retired (contracts/connector-relay.md); the code id and build time
+        # go in every request's User-Agent.
         body = {'connector': getattr(self.config, 'connector_id', None), 'boot': self.boot,
-                'version': self.version, 'platform': dict(self.platform), 'reports': []}
+                'platform': dict(self.platform), 'reports': []}
         with self._lock:
             reports, size = body['reports'], _sent_size(body)
             for report in self._queue:

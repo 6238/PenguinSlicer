@@ -109,10 +109,12 @@ relay.stop()                      # when the front server is asked to stop
 - `pack_connector(folder: Path) -> ConnectorFiles` packs the connector's code from its folder
   (`delivery/connector/`) for the front server to hand out
   ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)):
-  `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str)`, the
-  text of `connector.py` before the front server writes its address in, the wheel's file
-  name, the wheel's bytes and the twelve hexadecimal digits the wheel's `CODE_OF` holds. Two
-  packings of one folder give the same bytes. It raises `ConnectorUnusable`, whose message
+  `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str,
+  build_time: str | None)`, the text of `connector.py` before the front server writes its
+  address in, the wheel's file name, the wheel's bytes, the code id (the twelve hexadecimal
+  digits the wheel's `CODE_OF` holds) and the build time (`2026-12-05T22:03:11Z`, the wheel's
+  `BUILD_TIME`, or `None` when not known), which the front server's `start` line names. Two
+  packings of one folder at one commit give the same bytes. It raises `ConnectorUnusable`, whose message
   names what is wrong, when the folder cannot be packed; the front server then does not
   start, as with a page folder it cannot use. The front server packs once, at its start,
   and only when it runs the relay.
@@ -516,10 +518,14 @@ code. A line names a printer by its connector id and group.
   `to_printer_s` (from the send to the start command), `printed_s` (from the start command to
   the end) and `ended`. See
   [examples/relay-caller/log-line-delivery-ended.json](examples/relay-caller/log-line-delivery-ended.json),
-  the `fields` the relay hands over and, beside them, the line the front server writes.
+  the `fields` the relay hands over and, beside them, the line the front server writes. A
+  line of a connector request carries the connector's `code_of` (code id) and `build_time`
+  as its `User-Agent` names them, each left out when not known
+  ([the connector and the relay](connector-relay.md#every-request)).
 - **`component` `"connector"`:** one line for each connector telemetry report the relay accepts,
   event the report's own, with the fields printer delivery's
-  [connector telemetry](../delivery/README-details.md#connector-telemetry) lists. See
+  [connector telemetry](../delivery/README-details.md#connector-telemetry) lists, the
+  connector's `code_of` and `build_time` among them (each `null` when not known). See
   [examples/relay-caller/log-line-telemetry.json](examples/relay-caller/log-line-telemetry.json).
 - **A printer message:** `log("connector", "printer_message", fields)`, one line for each
   printer message the relay takes from a paired connector, with `connector`, `group`,

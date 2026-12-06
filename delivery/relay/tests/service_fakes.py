@@ -36,11 +36,14 @@ ALEX_ELSEWHERE = Asker(ALEX.user_key, ALEX.user_name, OTHER_GROUP)
 CODE = 'B6MQDN77'
 KEY = b'k' * 32
 OLD_KEY = b'o' * 32
-#: The bench's connector names a version and lists every ability the relay lists, as a connector
-#: of the current version does; a test of a connector lacking them sends its own headers.
-AGENT = {'User-Agent': 'penguincam-printer/1.1.0',
+#: The code id and build time the bench's connector names in its User-Agent.
+CODE_OF = 'fd9f31483dc2'
+BUILD_TIME = '2026-12-05T22:03:11Z'
+#: The bench's connector names its code and lists every ability the relay lists, as a
+#: connector of the current code does; a test of a connector lacking them sends its own headers.
+AGENT = {'User-Agent': f'penguinslicer-connector/{CODE_OF} (built {BUILD_TIME})',
          'X-PenguinSlicer-Abilities': ','.join(sorted(RELAYS))}
-#: A connector of the version before the print stop: every ability but `print_stop`.
+#: A connector of before the print stop: every ability but `print_stop`.
 NO_STOP_AGENT = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
     sorted(name for name in RELAYS if name != 'print_stop'))})
 #: 2026-11-28T18:12:30Z, the moment of the examples' send.

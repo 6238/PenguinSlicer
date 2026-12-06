@@ -348,7 +348,7 @@ was typed, so that the group reads "No printer" again.
 ### A settings file that holds a pairing code
 
 The connector's settings never hold a pairing code. A settings file written by the connector's
-first version, 1.0.0, may hold one, since that version kept its code as a lasting secret
+first release, which called itself 1.0.0, may hold one, since that version kept its code as a lasting secret
 there. The connector drops such a code from its settings when it next starts. If that connector
 was never paired, it offers the code once more until someone types it; if it was already
 paired, it never offers that code again, so an unpairing later leaves it waiting for a new
@@ -945,7 +945,7 @@ of the sliced file for up to ten minutes. An installed connector may be much old
 relay, so a change to the relay may add to what it sends a connector and may never remove or
 change what an installed connector relies on. What is built is that each side tells the
 other, with every request and every answer, which of the newer things it can do, and uses
-one only when the other has named it; no connector is refused for its version, and a
+one only when the other has named it; no connector is refused for the code it runs, and a
 connector that names fewer than the relay is called out of date in the printer details
 ([Connector versions](#connector-versions)).
 
@@ -1528,7 +1528,7 @@ nothing: every line goes to the front server, as names and values that the front
 writes as one line each, with the time. Every error a user is shown is written with its
 code, the user key and the user's name, the group and the delivery job; every unexpected fault
 inside the relay with where in the code it happened; every connector's request with the
-connector, its group and the connector's version; every line about a send with the user and the
+connector, its group and the code id and build time of the code it runs; every line about a send with the user and the
 group. No line holds a pairing code, a token, the address a connector fetches a file from
 (not even the line of a request refused for its size or failed inside, which names the
 route with that address cut out), a
@@ -1562,7 +1562,7 @@ for each of these things as it happens, and sends what it has noted in a request
 own, beside the sync, so that a held wait never delays a report and a connector not yet paired
 can send one too:
 
-- **Its start and its stop:** its version, the operating system and its version, the kind
+- **Its start and its stop:** its code id and build time, the operating system and its version, the kind
   of machine and the version of the language the connector runs in; whether it is paired;
   whether its previous run ended cleanly or was cut off (a crash, a power cut, the window
   closed); and, when it stops, why.
@@ -1983,9 +1983,9 @@ it saves, with a line in the log at each use of the previous key
 each user and each connector, and an offer for its address before the whole relay
 ([Limits on the rate of requests](#limits-on-the-rate-of-requests)); a deploy at any moment
 of a delivery job leaving the print whole, the connector waiting for a relay that does not
-answer, its fetch included; each connector's version in the log and the printer details, and
-what each side can do named to the other with every request and answer, no connector
-refused for its version ([Connector versions](#connector-versions)); its lines handed to the front server's log,
+answer, its fetch included; each connector's code id and build time on its screen and in the
+log, and what each side can do named to the other with every request and answer, no
+connector refused for the code it runs ([Connector versions](#connector-versions)); its lines handed to the front server's log,
 with no secret in any of them
 ([The log, and connector telemetry](#the-log-and-connector-telemetry)); connector telemetry, each
 connector's short reports about itself proven by its token, kept within their limits and
@@ -2226,7 +2226,7 @@ the relay may add to what it sends a connector and never remove or change what a
 connector relies on. To be decided: how an installed connector is brought to a new version,
 whether the relay can tell which version a connector runs, and what the relay does about a
 connector too old to be safe. It matters because a fault found in the connector stays on
-every computer it was installed on. Known: the connector sends its name and version with
+every computer it was installed on. Known: the connector names itself and its code with
 every request; installing a new version is the
 administrator installing again from a terminal
 ([What the administrator does, once](#what-the-administrator-does-once)); the connector is
@@ -2251,8 +2251,18 @@ executable.
 
 What is built departs from that recommendation in one thing, by
 [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md):
-there is no refusal. The relay writes each connector's version on the lines of its requests
-and shows it in the printer details, and the version decides nothing. What decides is what
+there is no refusal, and since Sat 2026-12-05 there is no version number either. A version
+number that a person had to raise by hand stayed the same through a day of fixes, so a
+connector started again with new code still showed the old number. In its place the
+connector is known by two things that change by themselves when its code does: its code
+id, twelve letters and digits worked out from the code itself, the same for the same code
+on every computer; and its build time, when the last change to that code was committed, or
+"not known" when the server that hands the code out cannot tell. The connector shows both
+on the first line it prints at each start ("The printer connector (code fd9f31483dc2,
+built Sat 2026-12-05 14:03 PST) is running for PenguinSlicer at …"), and when it is asked
+for its status. It sends both with every request; the relay writes them on the lines of
+its requests, and the front server writes on its own first line the code id and build time
+of the code it hands out, so the two can be compared. Neither decides anything. What decides is what
 each side says it can do: with every request the connector names the newer things it can
 do, with every answer the relay names its own, and each uses a new thing only when the
 other has named it. One such thing exists so far, passing on the printer's messages. A
@@ -2261,7 +2271,10 @@ is called out of date in the printer details, with how to bring it up to date; a
 the relay has not heard from since it started is not called out of date. A connector is
 brought up to date without installing again, as built: the downloaded file fetches the
 connector's code from the PenguinSlicer it came from at every start, so stopping it and
-starting it again is all there is to it, and each start reports a mark of the code it runs.
+starting it again is all there is to it, and the code id on its first line says whether
+the start picked up the new code. A connector of before code ids keeps working against a
+relay of now, which shows its code id and build time as not known; a connector of now
+against a relay of before shows there as an unknown version.
 The fetch is the self-updating the list above weighs, decided by the owner: the code
 comes only from the address the administrator downloaded the file from, never from a
 redirect, and over a plain address it is fetched unencrypted

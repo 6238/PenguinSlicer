@@ -87,12 +87,6 @@ class TestOneName(unittest.TestCase):
                         found.append(f'{os.path.basename(path)}:{number}: {line.strip()}')
         self.assertEqual(found, [])
 
-    def test_the_relay_reads_the_version_under_either_name(self):
-        from penguin_delivery_relay.service import version_from_agent
-        self.assertEqual(version_from_agent('penguinslicer-connector/1.4.7'), '1.4.7')
-        # A connector installed before the name changed is still read.
-        self.assertEqual(version_from_agent('penguincam-printer/1.0.0'), '1.0.0')
-
 
 class TestTheScreenSaysPenguinSlicer(PairTestCase):
     def test_pair_names_penguinslicer_not_the_relay(self):

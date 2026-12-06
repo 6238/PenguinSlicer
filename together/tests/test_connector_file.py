@@ -70,5 +70,13 @@ def test_connector_py_downloaded_from_the_front_server_runs_with_the_real_uv_and
         page.close()
     started = front_server.running.wait_for_event("connector_started", component="connector")
     assert started["fetched"] is True and re.fullmatch(r"[0-9a-f]{12}", started["code_of"])
+    # The code id the packed wheel holds is the one on the screen's start line and in the
+    # User-Agent the relay read (its build time depends on the checkout's state, so is not
+    # compared here).
+    assert any(f"The printer connector (code {started['code_of']}, " in text
+               for text in fetched.screen()), fetched.screen()
+    synced = front_server.running.wait_for_event("connector_request", route="sync",
+                                                 status=200, since=mark)
+    assert synced["code_of"] == started["code_of"]
     assert fetched.stop() in (0, 130)
     assert not [text for text in fetched.screen() if FALLBACK in text]

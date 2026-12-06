@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from penguin_delivery_connector import USER_AGENT
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import run_loop as rl
@@ -69,7 +70,7 @@ class Connector:
         self.downloads = str(tmp_path / 'home' / 'downloads')
         os.makedirs(self.downloads, exist_ok=True)
         self.telemetry = tm.Telemetry(
-            self.relay, self.config, version='1.1.0', clock=self.clock, wall=self.wall,
+            self.relay, self.config, clock=self.clock, wall=self.wall,
             rand=lambda: 0.0, boot='b71c0e2a',
             platform={'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
                       'runtime': 'CPython 3.11.9'},
@@ -616,7 +617,7 @@ def test_the_first_report_after_a_start_goes_at_once_then_one_request_in_ten_sec
     assert len(connector.relay.telemetry_bodies) == 2
     body, token = connector.relay.telemetry_bodies[0]
     assert token == TOKEN
-    assert body == {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
+    assert body == {'connector': CONNECTOR, 'boot': 'b71c0e2a',
                     'platform': {'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
                                  'runtime': 'CPython 3.11.9'},
                     'reports': [{'n': 1, 'at': '2026-11-28T18:02:00.000Z',
@@ -678,7 +679,7 @@ def test_a_body_of_non_ascii_errors_stays_within_32768_bytes_as_the_client_sends
 
 
 #: A body's head as the connector of these tests sends it, with no reports.
-HEAD = {'connector': CONNECTOR, 'boot': 'b71c0e2a', 'version': '1.1.0',
+HEAD = {'connector': CONNECTOR, 'boot': 'b71c0e2a',
         'platform': {'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
                      'runtime': 'CPython 3.11.9'},
         'reports': []}
@@ -1043,7 +1044,7 @@ def test_the_relay_clients_telemetry_request_reads_each_answer(response, outcome
     url, headers, timeout, _body = session.calls[0]
     assert url == 'https://relay.test/printer/connector/telemetry'
     assert headers['Authorization'] == 'Bearer the-token' and timeout == 10.0
-    assert headers['User-Agent'] == 'penguinslicer-connector/1.1.0'
+    assert headers['User-Agent'] == USER_AGENT
 
 
 def test_the_relay_clients_telemetry_request_without_a_token_sends_none():

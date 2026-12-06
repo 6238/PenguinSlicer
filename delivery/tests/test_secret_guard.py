@@ -171,7 +171,7 @@ def report_kept(guard, text, *, homes=('/home/alex-the-user',),
     from penguin_delivery_connector import telemetry as tm
     config = ConnectorConfig(backend_url='https://relay.test', token='signed-token-0123',
                           access_code='40917253', pairing_code='B6MQDN77')
-    telemetry = tm.Telemetry(FakeRelay(token=config.token), config, version='1.1.0',
+    telemetry = tm.Telemetry(FakeRelay(token=config.token), config,
                              clock=lambda: 0.0, wall=lambda: 0.0, boot='00000001',
                              platform={}, homes=homes, folders=folders)
     telemetry._keep({'n': 1, 'at': 'x', 'event': 'error', 'level': 'error',

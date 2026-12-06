@@ -253,7 +253,7 @@ class TestRunWritesIt(RunTestCase):
         self.write_config()
         self.run_run()
         self.assertRegex(self.out.getvalue(),
-                         r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d The printer connector, version')
+                         r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d The printer connector \(code ')
 
     def test_no_printer_message_is_written_to_it(self):
         self.write_config()

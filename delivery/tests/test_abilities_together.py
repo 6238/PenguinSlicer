@@ -3,12 +3,13 @@ design of Thu 2026-12-03, "Old and new together"): the connector's real RelayCli
 talking to the contract's Relay through an in-process session, as in `test_pairing_together.py`.
 
 Each side lists its abilities in one header on every exchange and uses a new thing only when
-the other has listed it. A connector of this version and the relay each hear the other's list.
+the other has listed it. A connector of now and the relay each hear the other's list, and the
+code id and build time its User-Agent names reach the printer object.
 A connector that lists none, which stands for a connector started before a deploy of the relay
 (`no_abilities_connector.NoAbilitiesClient`), still pairs and prints, is called out of date in
-the printer object, and is asked for nothing new; its version decides nothing."""
+the printer object, and is asked for nothing new; its code decides nothing."""
 
-from penguin_delivery_connector import USER_AGENT, VERSION
+from penguin_delivery_connector import USER_AGENT, relay_client, user_agent
 from penguin_delivery_connector import abilities as connector_abilities
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector.relay_client import RelayClient
@@ -69,7 +70,11 @@ class AbilitiesShop(Shop):
         return delivery, self.relay_bench.record(delivery)
 
 
-def test_a_connector_of_this_version_and_the_relay_each_hear_the_others_abilities(tmp_path):
+def test_a_connector_of_this_code_and_the_relay_each_hear_the_others_abilities_and_code(
+        tmp_path, monkeypatch):
+    # The code id and build time a packed wheel holds; the suite runs the code unpacked.
+    monkeypatch.setattr(relay_client, 'USER_AGENT',
+                        user_agent('fd9f31483dc2', '2026-12-05T22:03:11Z'))
     shop = AbilitiesShop(tmp_path).paired()
     assert shop.session.sent, 'the connector made no request'
     for path, headers in shop.session.sent:
@@ -81,7 +86,8 @@ def test_a_connector_of_this_version_and_the_relay_each_hear_the_others_abilitie
         assert listed == abilities.write(abilities.RELAYS), path
     assert shop.loop.relay.relay_can('printer_messages')
     assert shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.printer_object()['connector'] == {'version': VERSION, 'outdated': False}
+    assert shop.printer_object()['connector'] == {
+        'code_of': 'fd9f31483dc2', 'build_time': '2026-12-05T22:03:11Z', 'outdated': False}
 
 
 def test_a_connector_that_lists_no_abilities_pairs_prints_and_is_called_out_of_date(tmp_path):
@@ -98,9 +104,10 @@ def test_a_connector_that_lists_no_abilities_pairs_prints_and_is_called_out_of_d
         assert headers['User-Agent'] == USER_AGENT, path
     for path, listed in shop.session.answered:
         assert listed == abilities.write(abilities.RELAYS), path
-    # The relay holds it to none; the version is this one's, and decides nothing.
+    # The relay holds it to none; its code, unpacked here and so not known, decides nothing.
     assert not shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.printer_object()['connector'] == {'version': VERSION, 'outdated': True}
+    assert shop.printer_object()['connector'] == {
+        'code_of': None, 'build_time': None, 'outdated': True}
     # The connector asks for nothing new: it knows no ability of the relay's.
     assert not any(shop.loop.relay.relay_can(name) for name in abilities.RELAYS)
 
@@ -115,4 +122,5 @@ def test_a_connector_restarted_with_its_abilities_is_no_longer_out_of_date(tmp_p
     shop.loop = shop.start_connector()
     shop.tick()
     assert shop.relay.connector_can(CONNECTOR, 'printer_messages')
-    assert shop.printer_object()['connector'] == {'version': VERSION, 'outdated': False}
+    assert shop.printer_object()['connector'] == {
+        'code_of': None, 'build_time': None, 'outdated': False}

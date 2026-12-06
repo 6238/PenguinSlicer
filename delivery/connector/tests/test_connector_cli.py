@@ -31,6 +31,8 @@ from connector_fakes import FakeCheck, FakeClock, FakeRelay
 
 #: The address of PenguinSlicer each `pair` here is given (the connector has none of its own).
 BACKEND = 'https://example.test'
+#: What `code_words` says for a packed wheel on a computer in Los Angeles.
+CODE_WORDS = 'code fd9f31483dc2, built Sat 2026-12-05 14:03 PST'
 #: The wall clock's reading at the fake clock's zero.
 WALL = 1_764_352_000.0
 
@@ -612,10 +614,13 @@ class TestRun(RunTestCase):
         self.run_run()
         self.assertIsInstance(self.loops[-1].held_executor, rl.HeldThread)
 
-    def test_run_names_the_printer_connector_when_it_starts(self):
+    def test_run_names_the_printer_connector_and_its_code_when_it_starts(self):
+        """The code id and build time, as `code_words` puts them (test_connector_code_id.py),
+        are how a person tells that a start picked up new code."""
         self.write_config()
-        self.run_run()
-        self.assertIn(f'The printer connector, version {main_mod.VERSION}, is running for '
+        with mock.patch.object(main_mod, 'code_words', lambda: CODE_WORDS):
+            self.run_run()
+        self.assertIn(f'The printer connector ({CODE_WORDS}) is running for '
                       'PenguinSlicer at https://example.test, for the printer at 10.0.0.42.',
                       self.out.getvalue())
 
@@ -1065,11 +1070,11 @@ class TestStatus(unittest.TestCase):
         config.connector_id = 'd3f8a61c09b27e450'
         cfg.save_config(config, path=self.path)
         pairing.save_code(os.path.join(self.dir, 'pairing-code.json'), '7K3MQ9XW')
-        self.assertEqual(self.run_status(self.healthy_relay()), 0)
+        with mock.patch.object(main_mod, 'code_words', lambda: CODE_WORDS):
+            self.assertEqual(self.run_status(self.healthy_relay()), 0)
         text = self.out.getvalue()
         self.assertIn('10.0.0.42', text)
-        self.assertEqual(text.splitlines()[0],
-                         f'The printer connector, version {main_mod.VERSION}')
+        self.assertEqual(text.splitlines()[0], f'The printer connector ({CODE_WORDS})')
         self.assertIn("the printer connector's id: d3f8a61c09b27e450", text)
         self.assertIn('pairing code: 7K3M-Q9XW', text)
         self.assertIn('https://example.test', text)

@@ -50,7 +50,7 @@ class Told:
         self.config = cfg.ConnectorConfig(backend_url='https://relay.test', token='signed-0123',
                                           connector_id='d3f8a61c09b27e450')
         self.telemetry = tm.Telemetry(
-            FakeRelay(token='signed-0123'), self.config, version='1.1.0', clock=self.clock,
+            FakeRelay(token='signed-0123'), self.config, clock=self.clock,
             wall=self.wall, boot='b71c0e2a', platform={},
             homes=('/home/alex',)) if telemetry else None
         self.telling = tl.Telling(self.screen.append, self.log_file, self.telemetry, self.wall)

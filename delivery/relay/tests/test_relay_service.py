@@ -159,7 +159,8 @@ def test_the_next_offer_collects_a_token_naming_the_connector_and_the_group(benc
     assert record['token_key'] == hashlib.sha256(KEY).hexdigest()[:16]
     printer = bench.relay.printer(ALEX).body['printer']
     assert (printer['state'], printer['pairing']) == ('not_heard_from', 'complete')
-    assert printer['connector'] == {'version': '1.1.0', 'outdated': False}
+    assert printer['connector'] == {'code_of': 'fd9f31483dc2',
+                                    'build_time': '2026-12-05T22:03:11Z', 'outdated': False}
     # The code is dead: offered again it collects nothing, typed again it is wrong.
     assert bench.offer().status_code == 404
     assert bench.relay.pair(SAM, CODE).status == 404
@@ -1472,20 +1473,19 @@ def test_a_connector_paired_and_never_synced_is_not_heard_from_then_offline(benc
         'offline', 121, False)
 
 
-def test_a_connector_listing_no_ability_reads_outdated_and_one_naming_no_version_unknown(bench):
+def test_a_connector_listing_no_ability_reads_outdated_and_one_naming_no_code_id_none(bench):
     bench.paired()
     bench.client.post('/printer/connector/sync', json=IDLE,
                       headers={'User-Agent': 'penguincam-printer/1.0.0',
                                'Authorization': f'Bearer {bench.token}'})
-    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': '1.0.0',
-                                                                    'outdated': True}
+    none = {'code_of': None, 'build_time': None}
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == dict(none, outdated=True)
     bench.client.post('/printer/connector/sync', json=IDLE,
                       headers={'Authorization': f'Bearer {bench.token}'})
-    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': 'unknown',
-                                                                    'outdated': True}
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == dict(none, outdated=True)
     bench.sync()
-    assert bench.relay.printer(ALEX).body['printer']['connector'] == {'version': '1.1.0',
-                                                                    'outdated': False}
+    assert bench.relay.printer(ALEX).body['printer']['connector'] == {
+        'code_of': 'fd9f31483dc2', 'build_time': '2026-12-05T22:03:11Z', 'outdated': False}
 
 
 def test_a_connector_silent_since_before_a_restart_is_offline_at_least_as_the_example(bench):

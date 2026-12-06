@@ -147,7 +147,7 @@ CODES = {
     'delivery.start_without_instance': Code(
         'The computer the printer connector runs on asked to start a print without naming '
         'itself, so PenguinSlicer did not let it start.',
-        'Ask an administrator to update the printer connector to the current version.',
+        'Ask an administrator to update the printer connector.',
         False, 'starting'),
     # -- the page's printer requests through the contract's Relay (service.py) ---------
     'delivery.pairing_code_unknown': Code(

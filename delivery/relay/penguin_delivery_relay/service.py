@@ -29,6 +29,7 @@ import threading
 import traceback
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Optional
 
 from itsdangerous import URLSafeSerializer
@@ -132,22 +133,27 @@ def connector_id_for_code(code):
     return 'd' + hashlib.sha256(f'penguinslicer-connector:{code}'.encode()).hexdigest()[:16]
 
 
-def parse_version(text):
-    """'1.0.0' -> (1, 0, 0); None for anything that is not dotted numbers."""
-    if not isinstance(text, str) or not re.fullmatch(r'[0-9]{1,6}(\.[0-9]{1,6}){0,3}', text):
-        return None
-    return tuple(int(part) for part in text.split('.'))
+#: The connector's User-Agent: its code id, then its build time when it knows one.
+_AGENT_RE = re.compile(r'penguinslicer-connector/([0-9a-f]{12})'
+                       r'(?: \(built ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)\))?')
 
 
-def version_from_agent(agent):
-    """The connector's version from its User-Agent (`penguinslicer-connector/<version>`, or
-    `penguincam-printer/<version>` for a connector installed under the first attempt's name),
-    or 'unknown'."""
-    match = re.fullmatch(r'(?:penguinslicer-connector|penguincam-printer)/(\S{1,32})',
-                         (agent or '').strip())
-    if match and parse_version(match.group(1)) is not None:
-        return match.group(1)
-    return 'unknown'
+def code_from_agent(agent):
+    """`{'code_of', 'build_time'}` from the connector's User-Agent
+    (`penguinslicer-connector/<code id> (built <build time>)`), each None when not known: a
+    connector of before code ids (which sent a version number there), one run from a
+    checkout, or anything not of that exact form. A build time that names no real moment is
+    not known; the code id is kept."""
+    match = _AGENT_RE.fullmatch(agent) if isinstance(agent, str) else None
+    if match is None:
+        return {'code_of': None, 'build_time': None}
+    built = match.group(2)
+    if built is not None:
+        try:
+            datetime.strptime(built, '%Y-%m-%dT%H:%M:%SZ')
+        except ValueError:
+            built = None
+    return {'code_of': match.group(1), 'build_time': built}
 
 
 def wait_sentence(retry_after):
@@ -329,8 +335,10 @@ class _Heard:
 
     any_at: Optional[float] = None
     last_sync: Optional[float] = None
-    #: Kept for the lines and the printer object; it decides nothing.
-    version: str = 'unknown'
+    #: Its code id and build time from its last request heard (`code_from_agent`), kept for
+    #: the printer object; they decide nothing.
+    code_of: Optional[str] = None
+    build_time: Optional[str] = None
     #: The abilities the connector listed in its last request heard (abilities.py).
     abilities: frozenset = frozenset()
     #: The print the connector watched at its last sync (`watching`), or None.
@@ -1336,8 +1344,8 @@ class Relay:
                        else 'awaiting_connector',
                        last_print=self._last_print(asker, group, now))
         if heard is not None and heard.any_at is not None:
-            printer['connector'] = {'version': heard.version,
-                                 'outdated': self._outdated(heard.abilities)}
+            printer['connector'] = {'code_of': heard.code_of, 'build_time': heard.build_time,
+                                    'outdated': self._outdated(heard.abilities)}
         report = self._report(live) if live is not None else None
         if live is not None:
             printer['current'] = self._current_of_delivery(asker, live, report, can_stop, stop)
@@ -1432,7 +1440,7 @@ class Relay:
 
     @staticmethod
     def _outdated(listed):
-        """Out of date: the relay lists an ability the connector did not. Its version decides
+        """Out of date: the relay lists an ability the connector did not. Its code id decides
         nothing."""
         return not set(abilities.RELAYS) <= listed
 
@@ -2692,7 +2700,8 @@ class Relay:
         with self._lock:
             heard = self._heard.setdefault(printer, _Heard())
             heard.any_at = now
-            heard.version = version_from_agent(agent)
+            code = code_from_agent(agent)
+            heard.code_of, heard.build_time = code['code_of'], code['build_time']
             heard.abilities = frozenset(listed)
             if sync:
                 heard.last_sync = now

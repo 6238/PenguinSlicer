@@ -1923,3 +1923,38 @@ connector's flag or mark. The same day's log showed the printer's own serial at
 module of `info.module[]` (`SERIAL=` still adds one); print ids (`task_id` and its kin), a
 print's name in a `file`, `gcode_file` or `url`, the host of any URL and a Wi-Fi name joined
 the tables. The connector's own replacement is unchanged.
+
+**Sat 2026-12-05, the owner: the printer connector has no version number; a code id and a
+build time say which code it runs.** The connector fetches its code at every start and
+abilities decide what it can do, yet it showed and reported "version 1.1.0", which stayed
+the same through a day of fixes: the owner started it again, saw "still 1.1.0" and took it
+that nothing new was fetched, while the front server's log showed a different `code_of`
+(`662dcc9b0373`, then `fd9f31483dc2`). The owner: "I feel like we should just not have a
+version number, probably just a hash code and a build timestamp. It seems silly to maintain a
+version number if we're really basically judging things on a short id." So the connector's
+`VERSION` is gone. The **code id** is the existing `code_of`, twelve hexadecimal digits of
+the hash of the packed code. The **build time** is the committer time, in UTC, of the last
+commit that changed the packed files, read with git from the connector's folder when the
+front server packs it, and none when there is no whole history (no git, no repository, a
+shallow clone) or the files differ from that commit. That is the simplest source that
+changes only when the code changes and is the same on every machine that packs a commit, with
+nothing to raise by hand; a time from the files' dates would differ from one checkout to
+another, and a packing time would change at every start. Its cost: a hosted image built
+without the repository's history serves the code id alone, which still tells one code from
+another; phase 3 may carry the history or the time into its image. The connector shows both
+on its start line and in `status`, the build time in its own computer's zone ("The printer
+connector (code fd9f31483dc2, built Sat 2026-12-05 14:03 PST) is running for PenguinSlicer
+at …"), and sends both in its `User-Agent`, `penguinslicer-connector/<code id> (built <build
+time>)`; the relay writes them on its lines (`code_of`, `build_time`, in place of
+`connector_version`) and in the printer object (in place of `version`, which no page read),
+and the front server's `start` line names the code id and build time it serves. The
+telemetry body's `version` is retired, the first field retired under the contracts' new rule
+(it stays in the table, marked). The wheel's file name and metadata keep `1.1.0` as a
+placeholder that is never shown or compared, since every `connector.py` ever downloaded
+names that file; the test with the real `uv` shows new code under the same name still runs
+at the next start. Old and new: a connector of before against the relay of now shows its code
+as not known, its `connector_started` line still carrying its own `code_of`; a connector of
+now against a relay of before shows there as version `unknown`. The remedy of
+`delivery.start_without_instance` no longer says "the current version". The approved design
+of Thu 2026-12-03 says "A version number decides nothing" and names none for the connector;
+this takes the version number away altogether, and its pull request says so.
