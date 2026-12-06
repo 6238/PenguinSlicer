@@ -1,0 +1,3 @@
+#!/bin/sh
+# The escaping stand-in for Orca of the image's checks (escaping_orca.py), started as Orca is.
+exec /usr/local/bin/python3 -I /app/slice/container/escaping_orca.py "$@"

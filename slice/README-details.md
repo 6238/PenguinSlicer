@@ -83,6 +83,22 @@ progress report and log line (item 15, under
 rule measured between shadows, so that parts nested by hand pass (item 14, see
 [Shadows](#shadows) under [Plate limits](#plate-limits)).
 
+**Phase 3, hosted on Railway** (built Sat 2026-12-05, the lane `slice` of phase 3, tested in
+the fast suite and, for the image, by checks that need docker and were not run where it was
+built; [its record](../docs/orchestration/phase-3/records/slice.md)): the time limit and
+the places as settings, the hosted memory ceiling of 6,000 MB as the slice container's
+setting, the command that measures plates of rising weight on the slice container (see
+[Settings](#settings) and [Measuring on the slice container](#measuring-on-the-slice-container));
+the comment line on a quiet progress stream and the three new kinds of log line (under
+[Progress, cancellation and cleanup](#progress-cancellation-and-cleanup)); Orca as a Unix
+user of its own ([Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)); the
+slice container's image, its start command, listening on Railway's private network over
+both IPv4 and IPv6, and a new Orca version as a new image
+([The slice container](#the-slice-container)); and the previous release's examples kept
+in the fast suite ([Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)).
+The measurements themselves, on the slice container, are not yet made
+([To be built](#phase-3-hosted-on-railway)).
+
 **Not built or not known:**
 
 - Orca 2.5.x cannot be taken yet (see
@@ -94,9 +110,10 @@ rule measured between shadows, so that parts nested by hand pass (item 14, see
   an Orca that fails between two of the watchdog's samples.
 - Not measured: the disk held by the part store and by finished slice jobs, which keep
   their sliced file until the front server has stored it, or for two hours when nothing
-  collects it; CPU time; how many slices a host can run at once. Every measurement is
+  collects it; how many slices a host can run at once. Every measurement is
   from aarch64 Linux machines: almost all from one with 4 CPUs, and nine plates of the
-  memory model's fit from another.
+  memory model's fit from another. Orca's processor time is now logged with every slice
+  and measured by the measuring command, but has not been measured on the slice container.
 
 **What the phases still need from it** is in [To be built](#to-be-built), by phase. No
 sentence of its error reports names a role or "the print server" (see "Plain words" under
@@ -190,8 +207,14 @@ These are decided and explained elsewhere; the slice service is built to fit the
   The split makes the front server pass parts and plate configurations through, fetch each
   sliced file and fetch the slice service's log lines from a route of the slice service.
   See [the architecture, The shape](../docs/architecture.md#the-shape). [D34, D36]
-- **The slice container's size.** It is allowed 8 GB, the most one container gets on
-  Railway's Hobby plan. See [the architecture, The shape](../docs/architecture.md#the-shape). [D39]
+- **The slice container's size.** Its own memory limit is set in Railway, in the slice
+  service's settings there (Railway's Hobby plan allows one service up to 48 GB by its plan
+  table, [the Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md),
+  section 8); the slice service is not designed around any platform figure. The memory
+  ceiling starts at 6,000 MB, and the container's limit is set above the ceiling plus what
+  the slice service needs beside Orca (6,902 MB by the calculation under
+  [Plate limits](#plate-limits), "Sizing the host"). See
+  [the architecture, The shape](../docs/architecture.md#the-shape). [D39]
 - **Only the front server calls it, with the user key.** The front server sets the user
   key from the sign-in cookie (the browser cannot name one) and passes it with each part
   and each plate configuration, so a user reaches only their own parts, slice jobs and
@@ -239,166 +262,27 @@ it.
 
 The slice service runs alone in the slice container, and the front server in a container
 of its own. The guide lists what this phase adds under
-[What is built and what is not](README.md#what-is-built-and-what-is-not).
+[What is built and what is not](README.md#what-is-built-and-what-is-not). Of its nine
+items, all the code is built and described in the body (see
+[Where it stands](#where-it-stands)); what is left is done on the slice container itself,
+once it is deployed:
 
-**1. The limits become settings**
-([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait),
-[The limits](README.md#the-limits)). The slice service stops an Orca that passes the memory
-ceiling or the time limit and reports each as an error the wizard explains: passing the
-memory ceiling is `slice.out_of_memory`, passing the time limit is `slice.timeout`, both as
-built. Both limits, and how many Orcas run at once and how many slice jobs may wait behind
-them, are settings of the slice service, each refused at start with a message that names it
-and exit status 2 (*proposed*), as `PENGUIN_SLICE_MAX_PEAK_MB` is as built. The settings'
-names are *proposed*:
+**The measurements on the slice container** ([Unmeasured](README.md#unmeasured)). The
+command of [Measuring on the slice container](#measuring-on-the-slice-container) is run in
+the slice container on Railway. Its rows then set the memory ceiling (confirmed at
+6,000 MB or changed, with the slice container's own limit in Railway above it), the time
+limit (a few times the slowest plate that finishes, with the start of a new slice service
+under the wizard's 300 seconds), the two counts of places, and the memory and time models'
+constants, refitted with `scripts/measure_plate.py --fit` (the fast suite's tests of the
+models follow the new constants). Until then the hosted service runs at 6,000 MB, 240 s,
+one running and four waiting. [D44, D46, D47, D48, D49, D50, D350]
 
-| Setting | Default | Replaces |
-|---|---|---|
-| `PENGUIN_SLICE_TIME_LIMIT_S` | 240 | `limits.PLATE_SLICE_TIMEOUT_S` (240 s) |
-| `PENGUIN_SLICE_MAX_RUNNING` | 1 | `jobs.MAX_RUNNING` (1) |
-| `PENGUIN_SLICE_MAX_WAITING` | 4 | `jobs.MAX_QUEUED` (4) |
-
-The hosted service starts with one running and four waiting, changed from what is seen in
-use. These stay settings because how many processors Railway gives the slice container,
-how long real plates take there and how often two users slice at the same moment are not
-yet known ([Unmeasured](README.md#unmeasured)). Tests: each setting's refusal of a bad value; a time limit set by the test
-fires `slice.timeout` through the replaced `slicer.TIMER`; with two running, two fake
-Orcas run at once. [D43, D51, D52, D56, D301, D304]
-
-**2. The memory ceiling at the hosted figure**
-([Bounding Orca's memory](README.md#bounding-orcas-memory), [The limits](README.md#the-limits)).
-The slice container sets `PENGUIN_SLICE_MAX_PEAK_MB` to 6,000 MB, the figure to start from
-on the hosted service, chosen without a measurement there and the owner's to change; the
-default in the code stays 2,000 MB. 6,000 MB leaves 2 GB of the slice container's 8 GB for
-the slice service process, its checks on uploaded parts and the operating system. The
-margin matters because Railway stops a container that passes its 8 GB, which would take
-the waiting slice jobs with it, where the ceiling ends only the one slice. A high ceiling
-costs money only while a heavy plate is slicing, since Railway bills the memory a
-container holds at each moment. By the figures of "Sizing the host" under
-[Plate limits](#plate-limits), Orca can pass the ceiling by the rise between two of the
-watchdog's readings (502 MB, the largest measured) and a host is sized for 400 MB of the
-slice service beside Orca, so 6,000 MB plus both is 6,902 MB, under the 8 GB (a
-calculation, not a measurement). The 400 MB was measured without the part store and
-without the checks of parts on arrival; open: what the slice service needs beside Orca
-([Unmeasured](README.md#unmeasured)), and if the true figure is much larger, the ceiling
-comes down. The slice container never runs more Orcas than fit in its memory
-with each at the memory ceiling: with 6,000 MB that is one, and two at once would need a
-ceiling of about 3,000 MB each, and so smaller plates. Orca uses several processors by
-itself, so a second Orca would share them, not use idle ones. Replaces: the 2,000 MB the
-service runs at as built, and the rule in the docstring of `jobs.py` (min of the CPUs and
-memory over one slice's peak; *proposed*). Error report: `slice.out_of_memory`, as built. Tests: none
-new in the fast suite (the setting's tests exist); the measurements below. [D44, D45, D53,
-D303]
-
-**3. Measurements on the slice container set the two limits**
-([Unmeasured](README.md#unmeasured), its items on Orca on the hosted machines, how often
-two users slice at once and Orca's processor time). The heaviest plate ever
-measured peaked at 2,569 MB (six Stanford bunnies with supports on). The plates the Popcorn
-Penguins print took at most 22.5 s of Orca's time (four-each-b with supports on), and the
-slowest plate of their parts measured, twelve Elevator Block Bottom Inners with supports on
-at a 3,000 MB ceiling, 34.3 s, about a seventh of the time limit of 240 s. All of it was
-measured on aarch64 machines, where Railway's
-are believed to be x86_64, and on plates far lighter than 6,000 MB; a plate that heavy will
-take longer. The time limit must be long enough that every plate which would finish does
-finish, and no longer, because a slice that hangs holds up everyone waiting behind it. So
-both are settled by one set of measurements on the slice container: plates of rising
-weight up to the memory ceiling, each timed, with Orca's processor time beside its elapsed
-time. The time limit and the time a new slice service takes to start must together stay
-under the wizard's 300 seconds of submitting again
-([How long a new slice service takes to start](README.md#unmeasured)). The time limit is then set at a few times the
-slowest plate that finishes; until then it starts at 240 seconds. For plates heavier than
-any measured, the slice service's estimates of memory and time are extended beyond what
-was measured: the memory and time models (`limits.estimate_peak_mb`,
-`limits.estimate_seconds`) are linear in the instances and the volume, and are refitted on
-these runs (`scripts/measure_plate.py --fit`; *proposed*). Replaces: `limits.MEASURE_STOP_MB`
-(3,072 MB), the ceiling `scripts/measure_plate.py` slices under, which stops a measurement
-below the hosted ceiling and must rise above it (*proposed*); the time limit a measurement runs under
-(`slicer.slice_plate`'s default, `PLATE_SLICE_TIMEOUT_S`, 240 s; `limits.MEASURE_MAX_SECONDS`,
-180, is defined and used nowhere); and the models' constants (`MEMORY_*`, `TIME_*`).
-Tests: the fast suite's tests of the models follow their new constants. [D46, D47, D48,
-D49, D50]
-
-**4. A comment line on a quiet progress stream**
-([Report progress](README.md#report-progress)). Railway closes a request after fifteen
-minutes, or after five without data, and Cloudflare after 125 seconds without data. So the
-progress stream sends a comment line (`: keep-alive`, *proposed*) at least every fifteen seconds while
-it has nothing to report, as the relay's does. Replaces (*proposed*): `JobPool.follow` repeating the
-latest progress report, with its same `sequence`, every `jobs.WAIT_S` (15 s) when nothing
-changes. Error report: none. Tests: with the wait injected, a quiet stream sends a comment
-line and no repeated report; a new report follows the comment line. [D60, D300]
-
-**5. Orca as a Unix user of its own** ([Security](README.md#security)). Orca runs as a
-Unix user of its own that can write
-only the scratch folder of its slice job, so a flaw in Orca cannot alter the slice service
-or reach another slice job's files. The slice container's image makes the user, and the
-slice service starts Orca as it (*proposed*). Replaces: Orca run as the slice service's own user (with
-its allowlisted environment and its `HOME` in the scratch folder, which stay). Error report:
-an Orca that cannot be started as that user is `slice.orca_unstartable` (*proposed*). Tests: in the fast
-suite, the command the slice service builds names the user; in the slice container's
-image, a fake Orca that tries to write outside its scratch folder is refused. [D253, D305]
-
-**6. A new Orca version is a new image**
-([Taking a new Orca version](README.md#taking-a-new-orca-version)). A new Orca version is
-rolled out as a new image of
-the slice container, built with the version pinned in `scripts/install-orca.sh` after
-`make upgrade-orca` (*proposed*) and the upstream check pass, and deployed like any other change. The
-image installs the distribution's packages listed under [Orca Slicer](#orca-slicer)
-(*proposed*), since the install script stops instead when it runs as root. Replaces:
-nothing; as built Orca is installed into `tools/orca` on the machine that runs the
-service. Tests: the image's build runs `make test-upstream` (*proposed*). [D42]
-
-**7. Reached only over the private network** ([Security](README.md#security)). Hosted, the
-slice service listens on Railway's
-private network and has no address on the internet; on one machine it listens on the
-loopback address, as `serve --host 127.0.0.1` does by default as built. The slice
-container's start command passes the private network's address (*proposed*: `--host ::`,
-since Railway's private network is reached over IPv6). Nothing in a request proves that it
-comes from the front server: the private network, or the loopback address, is the only
-guard, which is accepted. Replaces: nothing. Tests: none in the fast suite; the slice
-container's image is checked to answer on the private network and not on a public address
-(*proposed*).
-
-**8. Two versions side by side at a deploy**
-([What a user sees while the slice service stops](README.md#what-a-user-sees-while-the-slice-service-stops),
-[the plate configuration contract](../contracts/plate-configuration.md#old-and-new-versions-together)).
-A deploy replaces one container and not the
-other, so a new front server meets the previous slice service and the reverse. A change to
-[the plate configuration contract](../contracts/plate-configuration.md) or to the HTTP
-interface is made so that the previous front server still works against the new slice
-service, and the previous slice service against the new front server: a field added to
-the plate configuration after phase 2 is optional, with a meaning when it is left out, and
-no field is removed or given a new meaning while a previous front server may still send
-it. Replaces: nothing. Tests (*proposed*): the fast suite keeps
-the previous release's example requests and answers and checks that the new slice service
-still answers those requests as the previous front server expects.
-
-**9. The log's new lines** ([The log](README.md#the-log)). The route by which the front
-server collects the lines is built in phase 2 (item 16 there); from phase 3 the front
-server writes the files into the log bucket. The time and the user key on every line are
-built in phase 2 too (item 16 there). [D307] Phase 3 adds:
-
-- The line that ends a slice job, which already carries Orca's peak memory
-  (`peak_rss_kb`), the estimates (`estimated_peak_mb`, `expected_s`), the memory ceiling
-  (`memory_ceiling_mb`), its times (`orca_wall_s`, `wall_s`) and each part's measurements,
-  gains the bytes of each part, the bytes of the sliced file and how long the slice job
-  waited before it ran. It also carries the number of parts and the number of instances
-  as figures of their own. [D188, D308]
-- A slice that passes 80 percent of the memory ceiling or of the time limit also writes a
-  line marked as a warning, so that near misses can be found without reading every slice:
-  with 6,000 MB and 240 s, a peak over 4,800 MB or Orca running over 192 s (the derived
-  figures *proposed*). [D190]
-- Once a minute a line gives the memory the slice service process and its Orcas hold
-  together (*proposed*), and the slices running and waiting (`JobPool.counts`). [D309]
-- A line for every exception and every refusal, whichever route it comes from. As built
-  only the refusals of `POST /slices` (`"state": "refused"`) and the exceptions of the
-  routes (`slice_http_error`), the sweeper and the cleanup are logged; the refusal of
-  another user key's slice job (phase 2) is logged too; every refusal of `POST /parts`
-  joins them. [D309]
-
-Replaces: lines with no time and no user key. Error report: none; a log that fails never
-changes an answer, as built (`jobs.SafeLog`). Tests: each kind of line produced on purpose
-(a fake Orca reporting a peak over 80 percent of a ceiling the test sets, a fake clock past
-80 percent of the time limit, the once-a-minute line on a fake clock, a refusal at every
-route); every line carries the time and the user key where the request had one.
+**The slice container's checks on Railway.** What the image's checks
+([The slice container](#the-slice-container)) show with docker is seen once on Railway too:
+that the slice container starts with the three capabilities the start command asks for
+(the slice service refuses to start without them, naming `PENGUIN_SLICE_ORCA_USER`), that
+the front server reaches it at `slice.railway.internal:8640` (*proposed*: the service is
+named `slice` in Railway) and that it has no public domain.
 
 ## Use
 
@@ -597,6 +481,33 @@ and a new one started on the same work folder, with its own pool, part store and
 
 What the front server and the page do in each row is asserted in their own suites against
 their stand-ins, and the whole row, all three together, in the joined suite.
+
+### Two versions side by side at a deploy
+
+Built in phase 3
+([What a user sees while the slice service stops](README.md#what-a-user-sees-while-the-slice-service-stops),
+[the plate configuration contract](../contracts/plate-configuration.md#old-and-new-versions-together)).
+A deploy replaces one container and not the other, so a new front server meets the previous
+slice service and the reverse. A change to
+[the plate configuration contract](../contracts/plate-configuration.md) or to the HTTP
+interface is made so that the previous front server still works against the new slice
+service, and the previous slice service against the new front server: a field added to the
+plate configuration after phase 2 is optional, with a meaning when it is left out, and no
+field is removed or given a new meaning while a previous front server may still send it.
+
+The fast suite holds the slice service to the previous release: `tests/fixtures/previous-release/`
+keeps the previous release's examples of the HTTP interface (its requests: the phase 2
+plate configuration and its two parts; its answers: the part's record, the slice job
+accepted, the list, the progress stream, the log, the file deleted, the parts missing, the
+user key missing and the stopping answer), and `tests/test_previous_release.py` sends those
+requests to the new slice service and checks that every answer has every field of the
+previous one, each of the same kind (an added field is new and optional for the previous
+front server), and that the progress stream holds nothing the previous front server's
+reader does not take. The copy is made from `contracts/examples/` by `make previous-release`;
+a change to the HTTP interface leaves it as it is, so the test holds the new code to what the
+deployed front server expects, and the change after it, once it is deployed, copies them
+again. The copy made Sat 2026-12-05 is of the examples on `main` at the end of phase 2's
+printer work (`cf0afac`), before phase 3 changed the progress stream's quiet line.
 
 ## The HTTP interface
 
@@ -891,8 +802,97 @@ Underneath, the interface calls `service.slice_plate_configuration`, and that ca
 |---|---|---|
 | `PENGUIN_SLICE_MAX_PEAK_MB` | 2000 | The memory ceiling (see "Plate limits"). Unset or empty: the default. Otherwise 1 to 6 plain digits `0` to `9`, not 0; anything else (`²`, `٣`, `1e3`, a space, 30 digits) is refused at start with a message that names the setting. |
 | `PENGUIN_SLICE_PART_STORE_MAX_MB` | 1024 | The limit on the disk the part store may take in all, in MB (see [The part store](#the-part-store)): the starting figure for one machine, since the disk was never measured. Unset or empty: the default. Otherwise 1 to 7 plain digits `0` to `9`, at least 8 (room for the largest part); anything else is refused at start with a message that names the setting. |
+| `PENGUIN_SLICE_TIME_LIMIT_S` | 240 | The time limit, the longest one Orca may run on a plate before it is stopped (`slice.timeout`; `limits.time_limit_s`, its default `limits.PLATE_SLICE_TIMEOUT_S`). Unset or empty: the default. Otherwise a whole number from 1 to 86,400 in the digits `0` to `9`; anything else is refused at start with a message that names the setting. |
+| `PENGUIN_SLICE_MAX_RUNNING` | 1 | How many Orcas run at once (`limits.max_running`, `limits.DEFAULT_MAX_RUNNING`): 1 to 16. Never more than fit in the slice container's memory with each at the memory ceiling ([Run one slice at a time, and let a few wait](README.md#run-one-slice-at-a-time-and-let-a-few-wait)); the slice service does not check that rule. Refused at start like the time limit. |
+| `PENGUIN_SLICE_MAX_WAITING` | 4 | How many slice jobs may wait behind them (`limits.max_waiting`, `limits.DEFAULT_MAX_WAITING`): 0 to 100. Refused at start like the time limit. |
+| `PENGUIN_SLICE_ORCA_USER` | (unset) | The Unix user Orca runs as (`slicer.orca_user`; see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). Unset or empty: Orca runs as the slice service's own user, as on one machine. Refused at start, naming it, for a user the machine does not know, the slice service's own user, a user whose group the slice service is not a member of, or when the slice service lacks `CAP_SETUID`, `CAP_SETGID` or `CAP_KILL` (`slicer.check_orca_user`). |
 | `PENGUIN_SLICE_ORCA` | `slice/tools/orca/orca-slicer` | The Orca wrapper the service runs. |
 | `PENGUIN_SLICE_ORCA_DEST`, `PENGUIN_SLICE_ORCA_CACHE` | | For `scripts/install-orca.sh` only (see below). |
+
+The slice container sets `PENGUIN_SLICE_MAX_PEAK_MB` to 6,000, `PENGUIN_SLICE_ORCA_USER` to
+`orca` and `PENGUIN_SLICE_ORCA` to its Orca (`slice/Dockerfile`), and leaves the others at
+their defaults: 240 s, one running and four waiting, 1,024 MB of parts. The 6,000 MB is the
+figure to start from on the hosted service, chosen without a measurement there and the
+owner's to change; the default in the code stays 2,000 MB, for one machine. The slice
+container's own memory limit is set in Railway, above the ceiling plus what the slice
+service needs beside Orca (6,902 MB by the calculation under "Sizing the host" in
+[Plate limits](#plate-limits)), so that the ceiling ends one slice before Railway would
+end the container and every waiting slice job with it. Any of these is changed in the slice
+service's variables in Railway, which redeploys it.
+
+## The slice container
+
+Built in phase 3 ([Security](README.md#security),
+[Taking a new Orca version](README.md#taking-a-new-orca-version)). [D33, D42, D253, D305]
+The slice container runs one slice service process and the pinned Orca, from the image
+`slice/Dockerfile`, built with the repository's root as its context (Railway is given the
+root and the Dockerfile's path). `.dockerignore` at the root keeps out what is made on one
+machine (every `.venv`, `slice/tools`, the slice service's tests, `.git`) and keeps
+`front/`, `delivery/`, `wizard/` and `contracts/` whole for the front server's image.
+
+**The image.** `python:3.12-slim-trixie` (Debian 13, glibc 2.41: Orca's Ubuntu 24.04
+AppImage needs 2.38 or newer), published for x86_64 and aarch64, with the distribution's
+packages of [Orca Slicer](#orca-slicer), `tini` and `curl`. Orca is installed by
+`scripts/install-orca.sh`, so the version and its checksums are stated there alone; run as
+root, the script stops on a library Orca's binary cannot find, so the image's build fails
+on an unresolved library, and it runs Orca's `--help`. The environment is `uv sync
+--frozen --no-dev` into `/app/slice/.venv`, and the build ends by slicing the sample part
+with the real Orca (`container/smoke_slice.py`), which shows Orca runs on the build's
+architecture. The image's build does not run the upstream check, which takes minutes and a
+gigabyte or two at every deploy; the upstream check is run when the pin moves
+(`make upgrade-orca`), as below.
+
+**A new Orca version is a new image.** The version moves with `make upgrade-orca
+VERSION=x.y.z` and the upstream check on a development machine (see
+[Taking a new upstream version](#taking-a-new-upstream-version)); the pull request that
+changes the pin in `scripts/install-orca.sh` is deployed like any other change, and the
+image built from it carries the new Orca.
+
+**Two users.** `orca` (uid and gid 10002), whom Orca runs as, and `penguin` (10001), the
+slice service, also a member of the group `orca` so that it reads and removes what Orca
+writes. Neither has a home or a shell. Every folder and file of the image writable by every
+user loses that (`/tmp` and `/var/tmp` become `penguin`'s alone, mode 1770), and `/app` is
+writable by root only. The work folder `/work` is `penguin`'s, passed through (not listed)
+by the group `orca` (0710).
+
+**The start command.** `container/as-the-service.sh`, the image's entry point (in exec
+form, so Railway's SIGTERM reaches PID 1), starts as root only to switch at once with
+`setpriv` to `penguin`, keeping `CAP_KILL`, `CAP_SETGID` and `CAP_SETUID` as ambient
+capabilities, with the bounding set cut to those three, and the umask 077; nothing runs as
+root after it. It then execs `tini` as PID 1, which passes SIGTERM and SIGINT on to its one
+child and reaps what Orca leaves behind, and under it the one slice service process:
+`python -m penguin_slice serve --work /work --host :: --port 8640`. The three capabilities
+are what starting Orca as another user and stopping it need; `CAP_SETUID` lets the slice
+service become any user, so it guards against a flaw that writes where it should not, not
+against code run inside the slice service (see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)).
+A SIGTERM at a deploy then does what [Asked to stop](#asked-to-stop) says, and Railway's
+draining time, set in Railway, bounds it.
+
+**Reached only over the private network.** `--host ::` listens on every address of both
+families on one socket (`__main__._Server` clears `IPV6_V6ONLY` before it binds), since
+Railway's private name resolves to IPv6 and IPv4 in environments made after Thu 2025-10-16
+and to IPv6 only before ([the Railway brief](../docs/orchestration/phase-3/research/railway-docs-brief.md),
+section 7). The port is 8640, fixed; the front server reaches the slice service at
+`http://<the slice service's name in Railway>.railway.internal:8640`. The slice service
+is given no public domain in Railway, so it has no address on the internet; nothing in a
+request proves that it comes from the front server, and the private network is the only
+guard, which is accepted. On one machine `serve` listens on the loopback address by
+default, as before. Test: `tests/test_cli.py`
+`test_on_the_ipv6_any_address_serve_answers_ipv4_and_ipv6`.
+
+**The image's checks** (`make -C slice image-check`, after `make -C slice image`; they need
+docker, so they are not part of the fast suite; `container/check-image.sh`):
+
+| Check | What it shows that no faster test can |
+|---|---|
+| It answers | The image's own start command runs a slice service that answers on port 8640 over IPv4, and over IPv6 where the docker network has it |
+| The processes (`container/check_confinement.py`) | PID 1 is `tini` and the one slice service process under it; both run as `penguin`, the slice service holding exactly `CAP_KILL`, `CAP_SETGID` and `CAP_SETUID` |
+| Orca confined (the same) | A stand-in Orca run by the slice service's own code (`container/escaping_orca.py`) runs as `orca` and its group only, with no capability and no way to gain one, its umask 007; it writes its own output folder and home, and is refused writing into the slice service's code, the work folder, another slice job's folder, the part store, `/tmp`, `/var/tmp` and the folder above its own; it cannot read another slice job's file or signal the slice service; it finds no folder to write in but its own and those the container runtime mounts for every process (`/dev/shm`, `/dev/mqueue`); what it wrote is removed afterwards |
+| The real Orca slices (`container/smoke_slice.py`) | The pinned Orca slices the sample part as `orca`, with only its scratch folder to write in |
+| It stops | `docker stop` sends SIGTERM to PID 1, as Railway does at a deploy: the slice service writes `slice_service_stopped` and the container exits 0 |
+
+`make -C slice image PLATFORM=linux/amd64` builds Railway's architecture on another machine
+(docker buildx with QEMU); by default the image is built for the machine that builds it.
 
 ## Orca Slicer
 
@@ -949,6 +949,63 @@ before Orca writes anything is never handed an old file.
 killed once Orca has exited, and only then is Orca reaped, so the group's id cannot be
 reused under the service. A cancel is reported only after all of this, and a cancel always
 discards the sliced file.
+
+### Orca as a Unix user of its own
+
+Built in phase 3 ([Security](README.md#security)). [D253, D305] With
+`PENGUIN_SLICE_ORCA_USER` set (the slice container sets `orca`), the slice service starts
+Orca as that user, so a flaw in Orca cannot alter the slice service or reach another slice
+job's files; unset, as on one machine, Orca runs as the slice service's own user. In
+`slicer._run_orca`, for each run:
+
+- **Shared with Orca's group, and nothing more** (`slicer.share_with_orca`): Orca's output
+  folder is made the group's, read, written and passed through, its new entries the
+  group's (mode 2770); each file Orca reads (the plate 3MF, the slice job's process file;
+  the printer and filament profiles are the image's, readable by all) gets the group's read;
+  every folder above them that the slice service owns gets the group's pass-through only,
+  never its listing. The slice service's umask is 077 in the slice container, so another
+  slice job's folder, the part store and the parts a slice job holds stay the slice
+  service's alone. Orca's home and XDG folders are the group's (2770), its `TMPDIR` a
+  folder of its own beside them (`slicer.orca_env(shared=True)`), and the progress pipe the
+  group's to write (0660).
+- **Started as that user** (`slicer._as_user`): Popen's `user`, `group`, `extra_groups=[]`
+  and `umask=0o007`, so Orca has its user and group and no other, and what it writes its
+  group may read, write and remove; then the child set-up (`slicer._child_setup`) clears
+  the ambient capabilities, so the program it execs holds none of the slice service's, sets
+  `no_new_privs`, and sets the parent-death signal (after the switch, which would clear it).
+- **Swept after** (`slicer.sweep_after_orca`, `slicer.ORCA_SWEEP`): once Orca is gone, a
+  shell run as Orca's user kills every process of that user left over (a process a flaw
+  started in a session of its own escapes the group's stop), but only when no other Orca of
+  this slice service process runs (`slicer._ORCAS`; the kill and the count are under one
+  lock, so no Orca starts in between), and makes everything in the output folder the
+  group's to read, write and remove whatever Orca did to its modes. The sweep never
+  changes how the slice ended. At start, with an Orca user, the slice service sweeps its
+  whole work folder the same way, for what a slice service process that died left.
+- **The sliced file delivered is the slice service's** (`service.slice_plate_configuration`):
+  a sliced file Orca's user wrote is first copied into a file of the slice service's own,
+  so no later Orca can alter a sliced file waiting to be collected.
+
+Starting Orca as another user and stopping it need `CAP_SETUID`, `CAP_SETGID` and
+`CAP_KILL`, which the slice container's start command gives the slice service
+([The slice container](#the-slice-container)); without them the slice service refuses to
+start, naming `PENGUIN_SLICE_ORCA_USER` (`slicer.check_orca_user`, reading `CapEff` from
+`/proc/self/status`), rather than run Orca it could not stop. If Railway's runtime does not
+grant them, unsetting `PENGUIN_SLICE_ORCA_USER` in Railway runs Orca as the slice service
+again, without this confinement, until it does. An Orca that cannot be started as its user
+is `slice.orca_unstartable`, its detail naming the user. Not confined: what the container
+runtime mounts writable for every process (`/dev/shm`, `/dev/mqueue`), and the slice
+container's network; the measurement run beside the slice service
+([Measuring on the slice container](#measuring-on-the-slice-container)) is a second slice
+service process, whose sweep can kill the slice service's Orca and the reverse, so it is
+run while nobody slices.
+
+Tests: `tests/test_orca_user.py` (the setting and its refusals; the check of the
+capabilities at start; Popen's arguments name the user, group, no other group and the umask;
+a switch this unprivileged process may not make is `slice.orca_unstartable`; what is shared
+and its modes; the sweep's command, its kill only when alone, and the sweep's shell making a
+locked folder the group's), `tests/test_service.py`
+`test_a_sliced_file_of_orcas_own_user_is_delivered_as_a_copy_of_the_services`; and the
+image's checks, which alone run two users.
 
 **What Orca reports while slicing.** Found by experiment with the pinned 2.4.2, headless on
 aarch64 Linux: stdout carries almost nothing (one line on failure, `run found error,
@@ -2071,6 +2128,17 @@ supports, about 95 pulleys or more) are stopped with the remedy to remove some i
 the ceiling for them would let Orca's worst case pass the 2.5 GB the 5 GB test machine
 allows one Orca.
 
+Hosted, the slice container sets the ceiling to 6,000 MB (see [Settings](#settings)). By the
+same figures Orca can then reach 6,502 MB and, beside the slice service's 400 MB, the
+container 6,902 MB (a calculation, not a measurement; the 400 MB was measured without the
+part store and the checks of parts on arrival, so if what the slice service needs beside
+Orca is much larger, the ceiling comes down). The slice container's own limit is set in
+Railway above that, so the ceiling ends one slice before Railway would end the container
+and every waiting slice job with it; a high limit costs money only while a heavy plate is
+slicing, since Railway bills the memory a container holds at each moment. With 6,000 MB
+one Orca runs at a time: two would need a ceiling of about 3,000 MB each, and Orca uses
+several processors by itself, so a second would share them, not use idle ones.
+
 Measured on an aarch64 Linux machine with the pinned Orca, one slice at a time, before
 the sample after each progress message existed (the peaks were then the higher of the
 watchdog's reading and `ru_maxrss`):
@@ -2172,16 +2240,71 @@ uv run --project slice python slice/scripts/measure_plate.py --plate organic-3 -
 uv run --project slice python slice/scripts/measure_plate.py --fit results.jsonl
 ```
 
-The script slices under the memory watchdog with a ceiling of 3 GB (`MEASURE_STOP_MB`)
-and records a plate stopped there as `over`.
+The script slices under the memory watchdog with a ceiling of 7,168 MB
+(`limits.MEASURE_STOP_MB`, *proposed*: above the hosted ceiling's 6,000 MB by more than the
+502 MB Orca can rise between two readings) and a time limit of 1,800 s
+(`limits.MEASURE_MAX_SECONDS`, *proposed*: far past the time limit it is there to set), each
+changed with `--stop-mb` and `--time-limit`, and records a plate stopped at the first as
+`over` and at the second as `timeout`.
+
+### Measuring on the slice container
+
+Built in phase 3 (the method; the measurements are [to be built](#phase-3-hosted-on-railway)).
+[D46, D47, D48, D49, D50] The memory ceiling, the time limit and the two models are set
+from plates of rising weight sliced on the slice container itself, since every figure so
+far is from aarch64 machines and plates under 2,600 MB. One command, run inside the running
+slice container on Railway (from a shell `railway ssh` opens in it, as root), measures them:
+
+```
+/app/slice/container/as-the-service.sh measure --out /work/measured.jsonl
+```
+
+(`as-the-service.sh measure` is `scripts/measure_plate.py --series --work /work` as the
+slice service, so Orca runs as its own user, as in use.) For each plate of `SERIES`, in
+order of rising weight, it prints one JSON line with Orca's peak memory (`peak_mb`, the
+watchdog's reading), elapsed time (`seconds`) and processor time (`cpu_s`, user and system
+from `wait4`), with the plate's instances, triangles, volume, supports, the models'
+estimates (`estimate_mb`, `expected_s`), the sliced file's bytes and the verdict, and
+appends it to `--out`. `SERIES`: the six reference plates measured before (312 to 915 MB on
+an aarch64 machine), then the organic body alone in the middle of the plate scaled by 1.5,
+2, 2.5 and 2.8 (1,573 to 10,231 cm³; at 2.8 it is 308 x 252 x 280 mm, the largest the plate
+takes with its margin), and the largest with supports on: by the memory model's 0.5 MB a
+cm³ for this body, about 800 to 6,600 MB. It stops after the first plate stopped at the stop
+rule, since every heavier one would be too. Each plate runs to its end, one at a time, in a
+folder of its own under `/work` removed after it; nothing else should be slicing meanwhile
+(see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)), and the slice
+container's memory limit in Railway must allow the stop rule's 7,168 MB beside the slice
+service. `measure_plate.py --fit measured.jsonl` then refits the memory model. Proven where
+it was built only on the lightest plate (`mechanism`: 306 MB, 3.1 s, 11.9 s of processor
+time with the real Orca, aarch64, Sat 2026-12-05). Tests: `tests/test_limits.py`
+`TestMeasurePlate` (a row through the slice with the stand-in Orca, with its times; the
+stop rule and the time limit above the hosted ones; a stop at each; the series of rising
+weight stopping after the first `over`; the command line writing the rows).
 
 ## Progress, cancellation and cleanup
 
-`jobs.JobPool` runs slice jobs one at a time (`MAX_RUNNING`), with at most `MAX_QUEUED`
-waiting; a further one is refused with `slice.busy` (see
+`jobs.JobPool` runs `max_running` slice jobs at a time (`PENGUIN_SLICE_MAX_RUNNING`, one),
+with at most `max_queued` waiting (`PENGUIN_SLICE_MAX_WAITING`, four); a further one is
+refused with `slice.busy` (see
 [A plate's slice jobs: repeats, replacement and the places](#a-plates-slice-jobs-repeats-replacement-and-the-places)).
 Each slice job's latest progress report is kept with a `sequence` that rises by one with
-every report; a follower that connects late gets it at once. The stages, in order:
+every report; a follower that connects late gets it at once.
+
+**A comment line on a quiet progress stream.** Built in phase 3
+([Report progress](README.md#report-progress)). [D60, D300] Railway closes a request after
+five minutes without data and Cloudflare after 125 seconds, so when `jobs.WAIT_S` (15 s)
+passes with no new report `JobPool.follow` yields `jobs.KEEP_ALIVE` and the progress
+stream sends the comment line `: keep-alive` and a blank line (`web.KEEP_ALIVE_LINE`),
+never the same report again; a client passes over it
+([the contract](../contracts/slice-http-interface.md#get-slicesjobevents--the-progress-stream)).
+The front server of phase 2 already passes comment lines over and drops a report whose
+`sequence` it has seen, so either version works with the other. Tests: `tests/test_jobs.py`
+`test_a_quiet_stream_sends_a_keep_alive_and_never_repeats_a_report`,
+`test_a_new_report_follows_the_keep_alive`; `tests/test_web.py`
+`test_a_quiet_stream_sends_a_comment_line_and_no_repeated_report` (the wait injected as
+`jobs.WAIT_S`).
+
+The stages, in order:
 
 | Stage | Words | Fraction |
 |---|---|---|
@@ -2365,6 +2488,43 @@ leaves one line `{"event": "slice_repeat", ...}` with the `job` it was answered 
 `user_key`, `plate_id`, `submission_id`, `http_status` 202 and that slice job's `state`. No
 payload, path of the caller or environment variable is logged.
 
+**The log's lines for sizing.** Built in phase 3 ([The log](README.md#the-log)). [D188,
+D190, D308, D309]
+
+- **The line that ends a slice job** (`done`, `failed`, `cancelled`) also carries how long
+  it waited before it ran (`waited_s`; for one ended while waiting, until it ended), the
+  bytes of each part (`parts.<key>.bytes`), the number of parts and of instances
+  (`part_count`, `instance_count`), the bytes of the sliced file (`sliced_bytes`), Orca's
+  processor time (`orca_cpu_s`, user and system from `wait4`) and, on a failure too, Orca's
+  wall time (`orca_wall_s`); every line of the slice job carries the time limit
+  (`time_limit_s`) beside the memory ceiling (`memory_ceiling_mb`).
+- **A near miss** writes, after that line, `{"event": "slice_near_limit", "level":
+  "warning", ...}` for each limit a slice came near without reaching it: Orca's peak over
+  80 percent of the memory ceiling (`limits.NEAR_LIMIT_SHARE`, *proposed*) and not over it,
+  or Orca's wall time over 80 percent of the time limit and not over it; with `job`,
+  `user_key`, `state`, `limit` (`memory` or `time`), `value`, `bound`, `share` and `unit`
+  (`kB` or `s`). At 6,000 MB and 240 s that is a peak over 4,800 MB or Orca over 192 s. A
+  slice over a limit is reported by that limit's own error, or its `memory_note`.
+- **Once a minute** (`jobs.LOAD_LINE_INTERVAL_S`, *proposed*), `{"event":
+  "slice_service_load", "memory_kb", "running", "waiting"}`: the resident memory the slice
+  service process and its Orcas hold together (`slicer.service_memory_kb`: its own and that
+  of every process in the group of each of its children; `null` when unreadable) and the
+  slices running and waiting (`JobPool.counts`), from `JobPool.start_load_lines`, which
+  `create_app` starts with the sweeper.
+- **Every exception and every refusal.** Each route's refusal and exception already leaves
+  a line (above); an exception that reaches only the web server (one raised while a
+  progress stream is written, for one) becomes `http_server_message` with its `traceback`
+  (`__main__._ToTheLog`).
+
+Tests: `tests/test_jobs.py` `TestTheLogsNewLines` (the wait, the sliced file's bytes, a
+peak over 80 percent of a ceiling the test sets, at the share and over the ceiling none, a
+time past 80 percent of the limit on a failure, the once-a-minute line on the test's
+ticks, a reading that fails), `tests/test_web.py`
+`test_a_plate_configuration_is_sliced_and_its_file_fetched` (the final line's figures
+through the HTTP interface), `tests/test_orca_runner.py`
+`test_the_services_memory_is_its_own_and_its_orcas_groups`, `tests/test_cli.py`
+`test_an_exception_the_web_server_caught_carries_its_stack_trace`.
+
 **The log the front server collects.** Built in phase 2
 ([The log](README.md#the-log)). The slice service holds no credential to store its log, so
 every line goes into a buffer in memory (`log_buffer.LogBuffer`, the log sink `create_app`
@@ -2420,8 +2580,10 @@ Built in phase 2
 [The plate and the submission](../contracts/plate-configuration.md#the-plate-and-the-submission)).
 [D97, D98, D295]
 
-**The places.** One slice job running and four waiting (`jobs.MAX_RUNNING`, `jobs.MAX_QUEUED`;
-four is the owner's figure, Wed 2026-12-02) are the slice service's five places, counted
+**The places.** One slice job running and four waiting (the settings
+`PENGUIN_SLICE_MAX_RUNNING` and `PENGUIN_SLICE_MAX_WAITING`, their defaults
+`limits.DEFAULT_MAX_RUNNING` and `limits.DEFAULT_MAX_WAITING`; four is the owner's figure,
+Wed 2026-12-02) are the slice service's five places, counted
 together over every user key: nothing limits
 the slice jobs of one user key. A slice job holds a place from its acceptance until it ends
 or is asked to end early; one being stopped holds none, though its Orca may run on for the
@@ -2559,7 +2721,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.scratch_unwritable` | building | The plate 3MF, the process file or Orca's folders cannot be written (a full disk, a folder where an earlier run's sliced file was), or the HTTP interface cannot make a slice job's folder in its work folder or hold its parts there, or the part store cannot keep an uploaded part (HTTP 500). The upload's own sentence (`web.PART_STORE_UNWRITABLE_MESSAGE`, "The slicer could not keep this part.") leads its detail. |
 | `slice.orca_missing` | slicing | No Orca at `PENGUIN_SLICE_ORCA` or `tools/orca`. |
 | `slice.orca_unstartable` | slicing | Orca is there but will not start (not executable, another architecture), or exits 126 or 127 with no `result.json` (the loader could not load a library it needs). |
-| `slice.timeout` | slicing | Orca took longer than `PLATE_SLICE_TIMEOUT_S`; the service stopped it, and the stop is what ended Orca, before its sliced file was complete. On a plate of one instance the remedy is to simplify or split the part, with no action. |
+| `slice.timeout` | slicing | Orca took longer than the time limit (`PENGUIN_SLICE_TIME_LIMIT_S`, by default `PLATE_SLICE_TIMEOUT_S`, 240 s); the service stopped it, and the stop is what ended Orca, before its sliced file was complete. On a plate of one instance the remedy is to simplify or split the part, with no action. |
 | `slice.cancelled` | slicing | The slice job was ended early (replaced, at shutdown, or by a requested cancel) and Orca is gone: the answer of its file and summary (HTTP 409). Its `cancelled` report itself carries no error report, only `cancel_reason`. |
 | `slice.out_of_memory` | slicing | "This plate is too large to slice.", with no figure. The memory watchdog stopped Orca at the memory ceiling before its sliced file was complete (the detail holds the measured peak and the ceiling); or Orca was killed and the cgroup's `oom_kill` count rose (the kernel's out-of-memory killer); or Orca printed `bad_alloc`. On a plate of one instance the remedy is to split or simplify the part, with no action. |
 | `slice.orca_crashed` | slicing | Orca died on a signal that means it failed (SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGSYS), also when a stop of the service's was asked at the same moment (the detail says so). |
@@ -2738,6 +2900,9 @@ only, and the reviewers read them without running them):
 | `make test-upstream` | The upstream check: the tests that run the real Orca (`tests_orca/`), one at a time, with each test's time, after `make orca-source`. `make test-orca` is the same. |
 | `make orca-source` | Fetches and verifies the pinned Orca's source into `tools/orca-source/` (see [The table of settings](#the-table-of-settings)). |
 | `make settings-table` | Regenerates `src/penguin_slice/settings/table.json` from that source and the profile catalog. |
+| `make image` | Builds the slice container's image with docker (`IMAGE`, `penguin-slice:local`; `PLATFORM=linux/amd64` for Railway's architecture on another machine). See [The slice container](#the-slice-container). |
+| `make image-check` | Builds the image and runs its checks with docker: it answers, Orca is confined, the real Orca slices as its own user, it stops on SIGTERM. Not part of the fast suite. |
+| `make previous-release` | Copies the contract's examples of the HTTP interface into `tests/fixtures/previous-release/` (see [Two versions side by side at a deploy](#two-versions-side-by-side-at-a-deploy)). |
 
 In the fast suite `PENGUIN_SLICE_ORCA` always points at a placeholder that cannot run, so
 no test can start the real Orca by accident, and no real timer runs (`slicer.TIMER` is
