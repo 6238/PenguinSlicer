@@ -124,6 +124,43 @@ def test_serve_runs_the_http_interface_until_stopped_and_shuts_its_pool_down(tmp
     assert (started["host"], started["port"], started["pid"]) == ("127.0.0.1", 43210, os.getpid())
 
 
+@pytest.mark.parametrize("raw, version", [("20261205T221405Z-1a2b3c4", "20261205T221405Z-1a2b3c4"),
+                                          ("", None), (None, None)])
+def test_the_version_is_on_the_start_line_and_the_load_lines(tmp_path, monkeypatch, servers, raw, version):
+    # PENGUIN_VERSION, which the slice container's start command sets from the build's file;
+    # null when unset or empty, as on one machine.
+    from penguin_slice.jobs import JobPool
+    if raw is None:
+        monkeypatch.delenv("PENGUIN_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("PENGUIN_VERSION", raw)
+    given = []
+    monkeypatch.setattr(JobPool, "start_load_lines", lambda self, memory_kb, **kw: given.append(kw.get("version")))
+    code, err = run(["serve", "--work", str(tmp_path / "work"), "--port", "0"])
+    assert code == 0
+    started = lines(err)[0]
+    assert started["event"] == "slice_service_started" and started["version"] == version
+    assert given == [version]
+
+
+def test_with_the_stops_own_bound_it_exits_without_waiting_for_its_lines_to_be_gathered(
+        tmp_path, monkeypatch, servers):
+    # Hosted (PENGUIN_SLICE_STOP_S set), Railway has moved the name to the new container before
+    # the stop, so nothing can count on reaching this process to gather its lines
+    # (contracts/slice-http-interface.md, "Gathered before it exits"): a drained stop exits at
+    # once, its last lines in its standard error (Railway's log view). Nothing gathers here: a
+    # serve that waited would meet the gathering's bound (passed at once) and say so.
+    monkeypatch.setenv("PENGUIN_SLICE_STOP_S", "20")
+    BoundTimer.reset()
+    monkeypatch.setattr(cli, "TIMER", PassedBoundTimer)
+    code, err = run(["serve", "--work", str(tmp_path / "work"), "--port", "0"])
+    assert code == 0
+    assert [line["event"] for line in lines(err)] == ["slice_service_started", "slice_service_stopping",
+                                                      "slice_service_stopped"]
+    assert lines(err)[-1]["how"] == "drained"
+    assert BoundTimer.made == []                # drained at once: neither bound was made
+
+
 @pytest.mark.parametrize("raw", ["²", "٣", "0", "lots", "9" * 30])
 def test_serve_refuses_a_bad_memory_ceiling_at_start(tmp_path, monkeypatch, raw, servers):
     # "²" once made every slice fail with slice.unexpected; "٣" was read as 3 MB.

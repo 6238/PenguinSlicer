@@ -652,10 +652,11 @@ class JobPool:
         if state != "done":
             self._cleanup(payload, job_id)
 
-    def start_load_lines(self, memory_kb, interval_s=LOAD_LINE_INTERVAL_S, wait=None):
+    def start_load_lines(self, memory_kb, interval_s=LOAD_LINE_INTERVAL_S, wait=None, version=None):
         """A background thread that writes, every `interval_s` until shutdown(), the line
         `slice_service_load`: `memory_kb()` (the memory the slice service process and its
-        Orcas hold together, None when unreadable) and the slices running and waiting.
+        Orcas hold together, None when unreadable), the slices running and waiting, and
+        `version`, the slice service's (limits.release_version; None as on one machine).
         `wait(interval_s)` as for start_sweeper."""
         wait = wait or self._closing.wait
 
@@ -667,7 +668,7 @@ class JobPool:
                     held = None
                 counts = self.counts()
                 self._log({"event": "slice_service_load", "memory_kb": held, "running": counts["running"],
-                           "waiting": counts["queued"]})
+                           "waiting": counts["queued"], "version": version})
         thread = threading.Thread(target=loop, name="slice-load-lines", daemon=True)
         thread.start()
         return thread

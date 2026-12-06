@@ -64,6 +64,14 @@ RUN mkdir /work && chown penguin:orca /work && chmod 0710 /work \
         -exec chmod o-w {} + \
     && chmod -R go-w /app
 
+# The version, `YYYYMMDDTHHMMSSZ-<commit>`: the moment of this build in UTC, then the first
+# seven characters of the commit (PENGUIN_RELEASE_COMMIT, which the deploy command sets on
+# the service at Railway and Railway passes to the build; failing that RAILWAY_GIT_COMMIT_SHA;
+# failing both 0000000). Last, so that a new commit builds no earlier layer again.
+ARG PENGUIN_RELEASE_COMMIT=
+ARG RAILWAY_GIT_COMMIT_SHA=
+RUN container/write-version.sh /app/release-version
+
 ENV PENGUIN_SLICE_ORCA=/app/slice/tools/orca/orca-slicer \
     PENGUIN_SLICE_ORCA_USER=orca \
     PENGUIN_SLICE_MAX_PEAK_MB=6000
