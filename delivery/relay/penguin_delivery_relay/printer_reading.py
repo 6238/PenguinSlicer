@@ -622,6 +622,12 @@ def nozzle(report, log: Callable[[str, object], None] = lambda path, value: None
 # slots in `tray[]`; the external spool in `vir_slot[]` (seen on the H2S, one entry) or
 # `vt_tray`; the one loaded in the extruder's `snow` (seen on the H2S), else `ams.tray_now`;
 # whether a slot holds a spool in a bit of `ams.tray_exist_bits`, by the unit's kind.
+# Seen Sun 2026-12-06 (13:27 to 14:15 PT and 22:10 PT on; an AMS 2 Pro fitted to the H2S,
+# four spools without RFID tags put in one by one and set on the printer's screen): the
+# unit `ams.ams[]` with `id` "0" and its four slots `tray[]` with `id` "0" to "3", as text;
+# `vir_slot` still one entry beside the AMS, `vt_tray` absent; an empty slot sending only
+# its `id` and `state` 0, its presence bit clear; a spool fed in whose material the printer
+# has not filled sending the same, with `state` 9 and its presence bit set (read as empty).
 
 
 @dataclass(frozen=True)
@@ -645,8 +651,12 @@ class UnitKind:
                 + slot)
 
 
-#: The kinds of unit, each believed from Orca's `DevFilaSystem.cpp` (v2.4.2 and main; no AMS
-#: has yet been seen on the H2S). A slot's presence: for a unit of a kind below 4, bit
+#: The kinds of unit, each believed from Orca's `DevFilaSystem.cpp` (v2.4.2 and main) but
+#: `ams_2_pro`'s kind, numbers, slots and presence bits, seen Sun 2026-12-06 on the H2S: its
+#: `info` an eight-digit hexadecimal text whose low four bits are 3, unit 0, four slots,
+#: `tray_exist_bits` hexadecimal text going "0", "2", "3", "7", "f" as spools went into slots
+#: 1, 0, 2 and 3, `ams_exist_bits` "1"; whether a start can name its slots is still believed
+#: (no print from the AMS yet). A slot's presence: for a unit of a kind below 4, bit
 #: `unit * 4 + slot` of `tray_exist_bits`; for an AMS HT unit (128 to 135, one slot), bit
 #: `16 + unit - 128` of `tray_exist_bits` (`ams_exist_bits` bit `4 + unit - 128` says only
 #: whether the unit itself is there).
@@ -659,16 +669,29 @@ UNIT_KINDS: dict[str, UnitKind] = {
 }
 UNIT_INFO_KIND_MASK = 0xF
 #: `ams.tray_now`: nothing loaded, the external spool; 128 to 135 an AMS HT unit's one slot;
-#: 0 to 15 unit `n >> 2`, slot `n & 3`.
+#: 0 to 15 unit `n >> 2`, slot `n & 3`. Seen Sun 2026-12-06, as text: "255" with nothing
+#: loaded, "0" to "3" while the AMS fed unit 0's slots, each beside `snow` naming the same
+#: slot but for one report ("0" beside `snow` 1, a slot changing); and "0" beside `snow`
+#: 0xFF00 while the external spool was loaded with the AMS fitted, which alone would read as
+#: slot 0: `tray_now` is never read when `snow` is there. 254 and 128 to 135 believed.
 TRAY_NOW_NOTHING, TRAY_NOW_EXTERNAL = 255, 254
 TRAY_NOW_HT = range(128, 136)
 TRAY_NOW_SLOTS = range(0, 16)
 #: The extruder's `snow`: the unit in bits 8 to 15, the slot in bits 0 to 7; these units are
-#: the external spool, and this value is nothing loaded.
+#: the external spool, and this value is nothing loaded. Seen on the H2S: 0xFF00 the external
+#: spool (Sat 2026-12-05), 0xFFFF nothing loaded and 0 to 3 unit 0's slots (Sun 2026-12-06);
+#: 254 as the external spool's unit believed.
 SNOW_NOTHING = 0xFFFF
 SNOW_EXTERNAL_UNITS = frozenset({254, 255})
 #: A slot's fields: its material, colour and name, and the fields whose value, not all
-#: zeros, says the printer read the spool's tag.
+#: zeros, says the printer read the spool's tag. Seen Sun 2026-12-06 for spools without a
+#: tag, in the AMS and the external spool alike: `tray_type` the material set on the
+#: printer's screen (the printer fills "PLA" by itself when a spool without a tag is fed),
+#: `tray_color` eight hexadecimal digits RRGGBBAA, alpha "FF", the same as `cols[0]`,
+#: `tray_sub_brands` "", `tag_uid` 16 zeros and `tray_uuid` 32 zeros (while
+#: `ams.tray_is_bbl_bits` said "f": not a sign of a tag). A colour of a spool without a tag is
+#: the printer's colour for that slot or one set on its screen; nothing in the report tells
+#: the two apart. A tag read, and a spool's name, are believed.
 MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tray_sub_brands'
 IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')
 #: The most characters kept of a material and of a spool's name, and the most units and

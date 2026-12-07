@@ -1633,10 +1633,12 @@ same text in the field `error`), and the log's detail of a picture names them as
 ### The nozzle and the filament sources: the relay's reading
 
 Built in PR-13 (T13.2). Two more readers in `printer_reading.py`, read at each sync into
-`Reading.nozzle` and `Reading.sources`. **Every row of their tables is believed** (from Orca's
-source, which does not say which form the H2S sends; the log held no printer message when
-they were built), and each reader takes both believed forms: a form it does not know reads
-as nothing, with a `printer_report_unread` line, never a failure.
+`Reading.nozzle` and `Reading.sources`. **Every row of their tables was believed when built**
+(from Orca's source, which does not say which form the H2S sends; the log held no printer
+message then), and each reader takes both believed forms: a form it does not know reads
+as nothing, with a `printer_report_unread` line, never a failure. The column "Believed"
+below says which rows the H2S has since shown; the calibration run with an AMS 2 Pro of Sun
+2026-12-06 is in [what the H2S sends](../docs/orchestration/printer/h2s-messages.md#an-ams-2-pro-read-on-sun-2026-12-06).
 
 | Table | Reads | Believed |
 |---|---|---|
@@ -1644,9 +1646,18 @@ as nothing, with a `printer_report_unread` line, never a failure.
 | `NESTED_DIAMETER`, `NESTED_TYPE`, `EXTRUDER_STATE_SHIFT`, `EXTRUDER_STATE_MASK` | the nested form, which wins when present: the current extruder (bits 4 to 7 of `device.extruder.state`, else the first) and its nozzle now (`hnow`) in `device.nozzle.info` | Orca's source |
 | `FLOW_LETTERS`, `FLOW_TYPE_CHARS`, `FLOW_LETTER_AT` | the flow from a four-character type's second character (`S`, `A`, `X` standard; `H`, `E`, `U`, `B` high flow); a plain name such as `hardened_steel` gives no flow | Orca's source |
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
-| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main) |
-| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win |
-| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source |
+| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), but whether a start can name its slots, still believed |
+| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254, the AMS HT's values and a print's own loading still believed |
+| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sun 2026-12-06 for spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A tagged spool, its name and a colour of "none" still believed |
+
+An AMS slot that sends only its `id` and `state` (an empty slot, `state` 0 and its presence bit
+clear; or a spool in whose material is not yet set, `state` 9 and its bit set) is read as
+empty: seen Sun 2026-12-06. The colour of a spool without a tag is the printer's colour for
+its slot or one set on the printer's screen, and the report holds nothing that tells the two
+apart; the page draws it as it draws any colour. A spool's other fields the reading does not
+take (`tray_info_idx`, the printer's filament preset id, `GFG60` for its Generic PETG;
+`tray_id_name`; `remain`, -1 without a tag; `state`; the unit's `humidity`, `humidity_raw`,
+`temp` and its drying fields) are recorded in the same place.
 
 The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
 (`0.6000000238418579` is 0.6); `"0.6mm"` is not read. The external spool comes from
