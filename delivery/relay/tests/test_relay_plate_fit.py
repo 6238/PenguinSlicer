@@ -176,7 +176,8 @@ def test_only_a_choosable_source_is_preselected():
 
 
 @pytest.mark.parametrize('material, same', [
-    ('PETG-CF', False), (' petg ', True), ('Petg', True), ('PET', False), (None, False)])
+    ('PETG-CF', False), (' petg ', True), ('Petg', True), ('PET', False), (None, False),
+    ('PETG HF', False)])
 def test_two_materials_are_the_same_after_trimming_and_upper_casing(material, same):
     assert (chosen([spool(slot(0, 0), material)]) == slot(0, 0)) is same
 
@@ -188,21 +189,35 @@ def test_with_no_material_in_the_plate_nothing_is_preselected_or_warned_of():
     assert plate_fit.choices(None, [spool(slot(0, 0))], can_choose=True).print_from is None
 
 
+DIFFERS = ("The printer reports this spool as PLA; the plate was sliced for PETG. Load PETG, "
+           "or correct the material on the printer's screen.")
+NO_MATERIAL = ('The printer reports no material for this spool; the plate was sliced for PETG. '
+               "Set the spool's material on the printer's screen.")
+
+
 def test_each_warnings_words():
     choices = plate_fit.choices(PETG, [
-        spool(EXTERNAL, 'PLA'), spool(slot(0, 0), identified=False),
-        spool(slot(0, 1), 'PLA', identified=False), spool(slot(0, 2)),
-        spool(slot(0, 3), empty=True), spool(slot(1, 0), None, identified=False)],
-        can_choose=True)
+        spool(EXTERNAL, 'PLA'), spool(slot(0, 2)), spool(slot(0, 3), empty=True),
+        spool(slot(1, 0), None, identified=False)], can_choose=True)
     assert choices.warnings == [
-        {'place': EXTERNAL, 'message': 'This spool is PLA; the plate was sliced for PETG.'},
-        {'place': slot(0, 0), 'message': 'The printer has not identified this spool; the '
-                                         'plate was sliced for PETG.'},
-        # both hold: the first sentence
-        {'place': slot(0, 1), 'message': 'This spool is PLA; the plate was sliced for PETG.'},
-        # no material reported: the sentence that the printer has not identified it
-        {'place': slot(1, 0), 'message': 'The printer has not identified this spool; the '
-                                         'plate was sliced for PETG.'}]
+        {'place': EXTERNAL, 'message': DIFFERS},
+        {'place': slot(1, 0), 'message': NO_MATERIAL}]
+
+
+@pytest.mark.parametrize('place', [EXTERNAL, slot(0, 0)])
+def test_a_spool_set_on_the_printers_screen_counts_as_known(place):
+    """No tag read (`identified` false), the material set by a person at the printer: it is
+    warned of exactly as a spool whose tag was read, the external spool and an AMS slot
+    alike."""
+    for identified in (True, False):
+        assert plate_fit.choices(PETG, [spool(place, 'PETG', identified=identified)],
+                                 can_choose=True).warnings == []
+        assert plate_fit.choices(PETG, [spool(place, 'PLA', identified=identified)],
+                                 can_choose=True).warnings == [
+            {'place': place, 'message': DIFFERS}]
+        assert plate_fit.choices(PETG, [spool(place, None, identified=identified)],
+                                 can_choose=True).warnings == [
+            {'place': place, 'message': NO_MATERIAL}]
 
 
 def test_a_source_that_cannot_be_chosen_carries_no_warning():
@@ -213,7 +228,9 @@ def test_a_source_that_cannot_be_chosen_carries_no_warning():
 def test_the_plates_material_is_named_as_the_sliced_file_gives_it():
     needs = PlateNeeds(' petg ', None, None)
     warning = plate_fit.choices(needs, [spool(slot(0, 0), 'PLA')], can_choose=True).warnings
-    assert warning[0]['message'] == 'This spool is PLA; the plate was sliced for petg.'
+    assert warning[0]['message'] == ("The printer reports this spool as PLA; the plate was "
+                                     "sliced for petg. Load petg, or correct the material on "
+                                     "the printer's screen.")
 
 
 def test_without_the_ability_only_the_external_spool_is_preselected():

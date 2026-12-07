@@ -641,6 +641,9 @@ const PLATE = {
   for_plate: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate.json', import.meta.url), 'utf8')),
   nozzle_refused: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate-nozzle-refused.json', import.meta.url), 'utf8')),
 };
+// The relay's warning for the example's slot of PETG; its external spool, PLA set at the
+// printer's screen with no tag, is the plate's material and carries none.
+const PETG_NOT_PLA = "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen.";
 const plate = (name, change = (p) => p) => {
   const body = structuredClone(PLATE[name]);
   change(body.printer);
@@ -720,9 +723,7 @@ test('"Print from": every source the printer reports, the relay\'s preselection 
   assert.equal(m.button.disabled, false);
   assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES });
   assert.equal(`${T.CLEAR_PLATE}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
-  assert.deepEqual(m.view.sources.map((s) => s.warning), [
-    'The printer has not identified this spool; the plate was sliced for PLA.', null,
-    'This spool is PETG; the plate was sliced for PLA.', null, null]);
+  assert.deepEqual(m.view.sources.map((s) => s.warning), [null, null, PETG_NOT_PLA, null, null]);
 });
 
 test('with nothing preselected Send is off until a source is chosen', async () => {
@@ -739,11 +740,9 @@ test('with nothing preselected Send is off until a source is chosen', async () =
 test('a source with a warning shows it and Send stays on; the warning goes with another choice', async () => {
   const { sending } = await setUp({ printer: plate('for_plate') });
   sending.pick('ams:0:1');
-  assert.equal(sending.model().warning, 'This spool is PETG; the plate was sliced for PLA.');
+  assert.equal(sending.model().warning, PETG_NOT_PLA);
   assert.equal(sending.model().button.disabled, false);
   sending.pick('external');
-  assert.equal(sending.model().warning, 'The printer has not identified this spool; the plate was sliced for PLA.');
-  sending.pick('ams:0:0');
   assert.equal(sending.model().warning, null);
 });
 

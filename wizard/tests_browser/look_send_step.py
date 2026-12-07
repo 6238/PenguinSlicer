@@ -108,9 +108,9 @@ def sources(only_external=False):
     if only_external:
         p = body["printer"]
         p["filament_sources"] = [p["filament_sources"][0]]
-        p["filament_sources"][0].update(material="PETG", name=None)
+        p["filament_sources"][0].update(material=None, name=None)
         p["for_plate"].update(print_from={"kind": "external"}, warnings=[
-            {"place": {"kind": "external"}, "message": "The printer has not identified this spool; the plate was sliced for PETG."}])
+            {"place": {"kind": "external"}, "message": "The printer reports no material for this spool; the plate was sliced for PLA. Set the spool's material on the printer's screen."}])
     return body
 
 

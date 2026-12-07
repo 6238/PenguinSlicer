@@ -26,9 +26,13 @@ FLOW_WORDS = {'standard': 'standard', 'high_flow': 'high-flow'}
 #: Why a source cannot be chosen.
 CANNOT_START_FROM = 'The printer connector cannot start a print from this unit.'
 EMPTY_SLOT = 'This slot is empty.'
-#: The warnings on a choosable source (a warning never refuses a send).
-MATERIAL_DIFFERS = 'This spool is {spool}; the plate was sliced for {plate}.'
-NOT_IDENTIFIED = 'The printer has not identified this spool; the plate was sliced for {plate}.'
+#: The warnings on a choosable source (a warning never refuses a send): what is wrong, then
+#: what to do. A material set at the printer's screen counts as a tag's: whether the tag was
+#: read plays no part.
+MATERIAL_DIFFERS = ('The printer reports this spool as {spool}; the plate was sliced for '
+                    "{plate}. Load {plate}, or correct the material on the printer's screen.")
+NO_MATERIAL = ('The printer reports no material for this spool; the plate was sliced for '
+               "{plate}. Set the spool's material on the printer's screen.")
 
 
 def _rounded(value):
@@ -99,19 +103,21 @@ class Choices:
 
 
 def _same_material(one, other):
-    """Two materials are the same when equal after trimming and upper-casing."""
+    """Two materials are the same when equal after trimming and upper-casing. Both sides name
+    a filament type in one vocabulary (the plate's from the profile's `filament_type`, the
+    printer's `tray_type`), so no family is guessed: `PETG` is not `PETG-CF`."""
     return (isinstance(one, str) and isinstance(other, str)
             and one.strip().upper() == other.strip().upper() and bool(one.strip()))
 
 
 def _warning(source, material):
-    """The relay's sentence for a choosable source against the plate's material, or None.
-    A material that differs is said first; a spool the printer did not identify, or whose
-    material it does not report, is said otherwise."""
-    if source.material is not None and not _same_material(source.material, material):
+    """The relay's sentence for a choosable source against the plate's material, or None:
+    none when the printer reports the plate's material, whether a tag or a person at the
+    printer's screen set it; otherwise the material that differs, or that none is reported."""
+    if source.material is None:
+        return NO_MATERIAL.format(plate=material)
+    if not _same_material(source.material, material):
         return MATERIAL_DIFFERS.format(spool=source.material, plate=material)
-    if not source.identified or source.material is None:
-        return NOT_IDENTIFIED.format(plate=material)
     return None
 
 

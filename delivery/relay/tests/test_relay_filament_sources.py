@@ -34,11 +34,12 @@ SLOT_0 = {'kind': 'ams', 'unit': 0, 'slot': 0}
 SLOT_1 = {'kind': 'ams', 'unit': 0, 'slot': 1}
 SLOT_2 = {'kind': 'ams', 'unit': 0, 'slot': 2}
 UUID = '0123456789ABCDEF0123456789ABCDEF'
+PLA_NOT_PETG = ("The printer reports this spool as PLA; the plate was sliced for PETG. "
+                "Load PETG, or correct the material on the printer's screen.")
 
 
 def with_sources(snapshot=IDLE, tray_now='254'):
-    """The snapshot with the printer's report holding the external spool (PLA, not
-    identified) and an AMS of three slots: PETG identified, empty, PETG identified. The forms
+    """The snapshot with the printer's report holding the external spool (PLA, no tag) and an AMS of three slots: PETG identified, empty, PETG identified. The forms
     are the believed ones (the plain `vt_tray` and `ams`)."""
     snapshot = reported(snapshot)
     report = dict(snapshot['printer_report'])
@@ -82,7 +83,7 @@ def test_the_status_preselects_and_warns_for_a_plate(bench):
     assert printer['for_plate'] == {
         'print_from': SLOT_0, 'send_allowed': True, 'refusal': None,
         'warnings': [{'place': EXTERNAL,
-                      'message': 'This spool is PLA; the plate was sliced for PETG.'}]}
+                      'message': PLA_NOT_PETG}]}
 
 
 def test_a_send_names_its_source_and_the_connector_is_given_it(bench):
@@ -168,7 +169,7 @@ def test_a_connector_without_the_ability():
     assert printer['filament_sources'][1]['loaded'] is True
     assert printer['for_plate']['print_from'] is None
     assert printer['for_plate']['warnings'] == [
-        {'place': EXTERNAL, 'message': 'This spool is PLA; the plate was sliced for PETG.'}]
+        {'place': EXTERNAL, 'message': PLA_NOT_PETG}]
     answer = send(bench, SLOT_0)
     assert (answer.status, answer.body['code']) == (409, 'delivery.filament_source_unnamable')
     assert send(bench, EXTERNAL).status == 202

@@ -2099,9 +2099,15 @@ nozzle and its filament sources (the external spool and each slot of the AMS, wi
 material, colour and name the printer reports); the sliced file says what the plate needs
 (the filament's material, the nozzle's diameter and its flow); a send is refused when the
 printer's nozzle is not the plate's, the sentence naming both; the user chooses which
-source to print from, with one preselected and a warning when its material is not the
-plate's or the printer has not identified the spool; and the printer connector starts the
-print from that source, and starts nothing if the chosen slot is found empty just before.
+source to print from, with one preselected; and the printer connector starts the print from
+that source, and starts nothing if the chosen slot is found empty just before. A source
+carries a warning when the material the printer reports for it is not the plate's, or the
+printer reports none; the warning says what is wrong, then what to do (load the plate's
+material, or correct or set the material on the printer's screen), and never stops a send.
+A material a person set on the printer's screen counts as much as one read from a spool's
+tag, for the external spool and the AMS alike, so a spool without a tag set to the plate's
+material carries no warning. Materials are compared by name, ignoring case and nothing
+else: PETG and PETG-CF are different materials.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
 
