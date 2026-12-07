@@ -1,299 +1,273 @@
 # The last print and the printer's state: design
 
-The printer-status icon reads the printer's own report of its last job as the printer's
-state, however old that job is. So a print that failed a day ago, or one PenguinSlicer never
-sent, turns the icon "Failed", and a user takes it to mean the printer cannot be used. The
-backlog entry is
+The backlog entry is
 [What the panel shows of a print that ended long ago](../plans/penguin-slicer-plan.md#known-future-work).
 
-This design separates what the printer can do now from how its last print ended, and decides
-for each user whether that ending is still news. The header and the Send step both tell a
-fresh ending; neither highlights an old one; an old one stays in the printer details, in grey.
-
-Terms used throughout: **availability** is what the printer can do now; the **last ending** is
-how the printer's last print ended; **news** is whether the last ending is still to be told to
-this user; the **news window** is how long after its end an ending can be news; a **fault
-now** is a fault the printer reports while no print is going. The **header chip** is the
-printer-status icon in the panel's header; the **printer details** are the joined box that
-opens from it ([the wizard's guide](../../wizard/README.md#the-printer-status-icon)); the
-**mark** is the small sign on the header chip's printer glyph that an ending is news.
+Terms: **availability** is what the printer can do now; the **last ending** is how its last
+print ended; **news** is whether the last ending is still to be told to this user; the **news
+window** is how long after its end an ending can be news; the **badge** is the small sign on
+the printer-status icon's glyph that an ending is news; a **printer notice** is a serious
+message on the printer's own screen while no print is going. The printer-status icon and the
+printer details are [the wizard's guide's](../../wizard/README.md#the-printer-status-icon).
 
 ## The model
 
 ### Availability
 
-The printer object's `state` says only what the printer can do now. The states are those of
-[the printer object](../../contracts/wizard-front-server.md#the-printer-object) with one
-change: `failed` is gone, and `fault` takes its place in the order of the rules.
+The printer object's `state` says only what the printer can do now: `free`; busy (`sending`,
+`starting`, `preparing`, `printing`); `waiting_for_person`; `no_printer`; and the states of a
+printer that cannot be reached or is not understood, which
+[the design for a printer the connector cannot reach](2026-12-07-printer-unreachable-design.md)
+defines. With no print going, the printer is `free`, whatever its last print did: the main
+state `FAILED` and every code the ended print left belong to the last ending.
 
-| Availability | `state` | Send |
-|---|---|---|
-| Free | `free` | On |
-| Busy | `sending`, `starting`, `preparing`, `printing` | Off; nothing queues |
-| A print waits for a person | `waiting_for_person` | Off |
-| A fault now | `fault` | On, with a caution ([choice 3](#owners-choice-3-whether-a-fault-now-holds-send)) |
-| Cannot be reached or not understood | `offline`, `unreachable`, `not_heard_from`, `not_understood` | Off |
-| No printer | `no_printer` | Download only |
-
-Rule 9 of `state` becomes: **`fault`** when no print is going and the printer reports a
-serious health report (level 1 or 2) standing now. The printer's main state `FAILED`, and an
-error of the print (`print_error`) left from the print that ended, are never availability:
-they belong to the last ending. A printer whose last print failed and that reports no fault
-now is `free`.
+**A printer notice**, the field `printer_notice`, is a health report of level 1 or 2 standing
+for at least 30 seconds (*proposed*, a setting) while no print is going, in the form of
+[a fault](../../contracts/wizard-front-server.md#a-fault); else `null`. It is a caution, never a
+state: the printer stays `free` and Send stays on
+([choice 3](#owners-choice-3-what-a-printer-notice-does)). The 30 seconds hide a prompt of a few
+seconds, such as one during a filament change at the printer's screen.
 
 ### The last ending
 
-A new field of the printer object, `last_ending`, the same for every user of the group, is
-how the printer's last print ended, whoever started it. It is `null` when the relay knows of
-no ended print under the pairing that holds now.
+The field `last_ending`, the same for every user of the group, is how the printer's last print
+ended, whoever started it; `null` when nothing is known under the current pairing, or absent.
+It has the fields of `last_print` (`ended`, `sender`, `description`, `delivery`, `stopped_by`,
+`printer_fault`, `layer`, `total_layers`; the sender, description and delivery `null` for a print
+started at the printer, `stopped_by` `null` when the printer does not say who stopped it), and:
 
 | Field | Meaning |
 |---|---|
-| `id` | Names the ending, for "seen": the delivery job's id, or for a print started at the printer an id the relay makes (*proposed*: `e` and the end's time in seconds) |
-| `ended` | `done`, `failed`, `stopped`, `stopped_following` or `given_up`, the words of `last_print.ended` |
+| `id` | Names the ending for "seen": the delivery job's id, or one the relay makes (*proposed*); `null` under rule 3, whose endings are never news |
 | `from_penguinslicer` | Whether PenguinSlicer sent the print |
-| `sender`, `description`, `delivery` | As in `last_print`; `null` for a print started at the printer |
-| `stopped_by` | With `stopped`: a user, or the printer's screen |
-| `ended_at`, `ended_age_s` | When it ended, and the seconds since then as of this answer; both `null` when the relay did not see the end |
-| `printer_fault` | With `failed`, what failed: [a fault](../../contracts/wizard-front-server.md#a-fault), or `null` when the printer gave none |
-| `layer`, `total_layers` | The last layer reported, and the count |
+| `ended_at` | When the relay learned of the end; `null` under rule 3 |
+| `ended_after` | The last moment the relay heard the print still going; `null` when not known |
+| `ended_age_s` | Seconds since `ended_at`, as of this answer |
 
-Where the relay takes it from, the later first:
+`last_print` stays as it is: pages of before read it, and it also names a send that never
+became a print.
 
-1. **A delivery job that ended**, from its stored record (kept a day after its end). A
-   cancel before the start, and a send that failed before the print, are no print and are
-   never the last ending.
-2. **A print started at the printer whose end the relay saw** (the printer's report going
-   from a print to `FINISH`, `FAILED` or idle while the connector was heard), read by the
-   same rules as a delivery job's end, the 15 seconds' wait for a cancelling code included.
-   Kept in the relay's memory only, until the next print.
-3. **The printer's word alone:** when the relay knows neither, or what it knows disagrees
-   with the printer (the printer reports `FAILED` and the known ending is `done`), and the
-   printer reports `FAILED` with no cancelling code: `ended` `failed`, `ended_at` `null`,
-   `printer_fault` the error of the print it still reports. A `FINISH` the relay did not see
-   is no last ending: a free printer says enough.
+**When it ended.** The printer reports no time for a print's end. When `ended_after` and
+`ended_at` are at most 40 seconds apart (the limit at which a print goes quiet), the time is
+exact; otherwise it is a span ("between 6:30 pm and 9:00 am"), or with `ended_after` not known a
+bound ("by 9:00 am").
+
+**Where the relay takes it from,** the later first:
+
+1. **A delivery job that ended.** A cancel before the start and a send that failed before the
+   print are no print.
+2. **A print started at the printer whose end the relay saw,** read by a delivery job's rules,
+   the 15 seconds' wait for a cancelling code included. A print that ends after its delivery job
+   was no longer followed is recognised by its file's name and keeps its sender.
+3. **The printer's word alone,** when the relay knows neither, or the printer contradicts it
+   (`FAILED` against a known `done`): `FAILED` with a cancelling code in `fail_reason` is
+   `stopped`; with another code, `failed` with that fault; with none, `failed` with no fault.
+   `FINISH` alone is no last ending.
+
+**Reading the ending.** The cancelling code and the fault are looked for in `print_error`, then
+in `fail_reason` (a new row of the relay's reading tables): `print_error` clears after the end,
+and `fail_reason` keeps the last code until the next print.
+
+**Where it is kept.** The relay writes the last ending into the paired-printer record, once per
+print. So it survives restarts and outlives the delivery job's record, and the printer details
+name the last print until the next one. Unpairing removes it.
 
 ### News
 
-The browser decides news, from the last ending and two things of its own; the front server
-holds no news and no "seen".
+The browser decides news; the front server holds neither news nor "seen". An ending is
+**news** to a user when:
 
-An ending is **news** to a user when all of these hold:
-
-- it is the last ending (a newer print has not started; a print going now hides it);
-- its `ended_at` is known, and it ended less than the news window ago, counted from
-  `ended_age_s` at the answer's arrival on the page's clock, so a wrong clock in the browser
-  changes nothing;
-- `ended` is `done`, `failed` or `stopped` (a print no longer followed has no known ending
-  to tell);
-- the user has not seen it, for the header chip only
+- it is the last ending and no print is going;
+- its time is exact and it ended less than the news window ago, counted from `ended_age_s` on
+  the page's clock (a wrong clock in the browser changes nothing); a span or a bound is never
+  news;
+- `ended` is `done`, `failed` or `stopped`;
+- for the badge only, the user has not seen it
   ([choice 2](#owners-choice-2-whether-seeing-an-ending-ends-its-news)).
 
-A user has **seen** an ending once its full sentence has been on the user's screen: the
-printer details opened while telling it, the Send step showing it, or the last-print note
-showing it. The ending's `id` is then kept in the browser's storage for the news window, and
-the header chip's mark goes in every tab of that browser.
+A user has **seen** an ending when its sentence is on the screen while the page is visible and
+the user then acts on the page (a click, a key, a step change; opening the printer details
+counts). Its `id` is kept in the browser's storage for the news window, and the badge goes in
+every tab of that browser.
 
-The same rule holds for the sender, for other users of the group and for a print started at
-the printer. The sender alone also has the card of the last print and the last-print note,
-as today, with the news window as their limit. Clearing the plate cannot end news: the
-printer reports nothing of what is on its plate, so the plate-clear line stays the user's
-check.
+The rule is the same for the sender, other users of the group and a print started at the
+printer. The sender's card of the last print and last-print note record the outcome: they show
+a span or a bound too, and go when the news window has passed since `ended_after` (or
+`ended_at` when exact). The printer reports nothing of its plate, so clearing it cannot end
+news.
 
 ## What each surface shows
 
-Times are in the browser's time zone: "3:12 pm" on the day of the ending, "Sat 3:12 pm"
-after it. "Shop H2S", "Alex Chen", "Sam Rivera" and the plate are examples.
+Times are in the browser's time zone: "3:12 pm" on the day of the ending; "Sat 3:12 pm" within
+six days; "28 Nov, 3:12 pm" before that. Names and the plate are examples.
 
-| Case | Header chip | Printer details | Send step, before a send |
+| Case | Printer-status icon | Printer details | Send step, before a send |
 |---|---|---|---|
-| Free, no last ending | Free | "Nothing is printing." | The plate-clear line as today |
-| Free, another user's print failed, news | Free, with a red "!" on the printer | The news lines of a failure (below) | The plate-clear line led by the ending: **"Alex Chen's print failed at 3:12 pm. Check that the plate is clear and PETG is loaded."** "Send starts the print at once." |
-| Free, the user's own print failed, news | Free, with the red "!" until seen | The news lines, "Your print…" | The card of the last print first, as today ("Print failed", the printer's sentence in amber); the plate-clear line as today |
-| Free, a print finished, news | Free, with a green tick on the printer | "Alex Chen's print of 8 instances of Gusset Plate finished at 3:12 pm. Check the plate before the next print." | The plate-clear line led by "Alex Chen's print finished at 3:12 pm." (the sender: the card of the last print) |
-| Free, a print stopped, news | Free, with a grey square on the printer | "Alex Chen's print of 8 instances of Gusset Plate was stopped by Sam Rivera at 3:12 pm. Check the plate before the next print." ("was stopped at the printer at 3:12 pm") | The plate-clear line led by "Alex Chen's print was stopped at 3:12 pm." |
-| Free, a print started at the printer failed, news | Free, with the red "!" | "The print started at the printer failed at 3:12 pm." then the printer's sentence and "Check the plate before the next print." | The plate-clear line led by "The print started at the printer failed at 3:12 pm." |
-| Free, an ending in the window that this user has seen | Free | The news lines, as above | As above: the plate-clear line is about the plate, and seen does not end it |
-| Free, an ending past the news window | Free | "Nothing is printing." and one grey line: "Last print failed Sat 3:12 pm (Alex Chen).", the printer's sentence under it in grey | The plate-clear line as today |
-| Free, the printer reports its last print failed and the relay did not see when | Free | "Nothing is printing." and grey: "The printer's last print did not finish. When it ended is not known.", the printer's sentence under it when it gives one | The plate-clear line as today |
-| A fault now | **Fault** (red) | "Shop H2S reports a fault that needs a person.", the printer's sentence in amber, then "See to it at the printer's screen. A print sent now may not start until it is fixed." Any line of the last ending under it | An amber message, the same three sentences, above the plate-clear line; Send stays on |
-| A fault now, and a failure that is news | Fault, with the red "!" | The fault's lines, then the failure's news lines | The fault's message, then the plate-clear line led by the ending |
-| A newer print going | Preparing, Printing… as today, no mark | The print's rows as today | The print card as today |
-| Offline after an ending that is news | Offline, with the ending's mark | "Not heard from for 7 minutes.", then the ending's news lines | The offline message as today |
-| A print no longer followed | As its availability, no mark | The line of today ("Stopped following Alex Chen's print at 11:40 am. How it ended is not known."), while the relay keeps the delivery job, a day | As today |
+| Free, no last ending | Free | "Nothing is printing." | The plate-clear line: **"Check that the plate is clear and PETG is loaded."** "Send starts the print at once." |
+| Free, news, another user's print or one started at the printer | Free, with the badge: red "!" for a failure, green tick for a finish, grey square for a stop | "Nothing is printing.", the ending's sentence, what failed (a failure only), then "Check the plate before the next print." | The plate-clear line led by the ending's sentence: **"Alex Chen's print failed at 3:12 pm. Check that the plate is clear and PETG is loaded."** |
+| Free, news, the user's own print | Free, with the badge until seen | As above, "Your print…" | The card of the last print first: its head ("Print failed", "Print finished", "Stopped by you"…), when it ended, the layer reached, what failed; then the plate-clear line without the ending |
+| Free, in the window and seen by this user | Free | As for news | As for news: the line concerns the plate |
+| Free, past the window, or a span or bound | Free | "Nothing is printing.", then one grey line: "Last print failed Sat 3:12 pm (Alex Chen).", with "(you)" or "(started at the printer)", a span or bound for the time, what failed under it in grey | The plate-clear line; the sender, within the window, the card of the last print with the span |
+| Free, rule 3 | Free | "Nothing is printing.", then grey: "The printer reports that its last print did not finish. When it ended is not known." ("…was stopped."), what failed under it | The plate-clear line |
+| A printer notice | Free | The notice's sentences in amber, above any line of the last ending | The notice's sentences in amber above the plate-clear line; Send on |
+| A print going | Preparing, Printing 61%, Sending 40% or Waiting; no badge | The print's rows | The print card |
+| Cannot be reached | As [its design](2026-12-07-printer-unreachable-design.md) says, with the badge when news | That design's lines, then the ending's | That design's message |
+| A print no longer followed | Its availability; no badge | "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." ("Gave up following…after 24 hours without news."), until the next print | The plate-clear line |
 
-**The news lines of a failure**, in the printer details, in order:
+**The ending's sentences** (the details add the plate: "Alex Chen's print of 8 instances of
+Gusset Plate…"; "Your print…" for the user's own):
 
-1. "Alex Chen's print of 8 instances of Gusset Plate failed at 3:12 pm, at layer 51 of 74."
-   ("Your print of…" for the user's own; the layer left out when not reported.)
-2. In amber, what failed: `The printer says: "…" (0300-4001)`, or the code with
-   "The printer reports 0300-4001 and gives no description of it.", or "The printer gave no
-   reason."; with PenguinSlicer's note under it when there is one, as today.
-3. "Check the plate before the next print."
+- Failed: "Alex Chen's print failed at 3:12 pm, at layer 51 of 74." (no layer when not reported)
+- Finished: "Alex Chen's print finished at 3:12 pm."
+- Stopped: "Sam Rivera stopped Alex Chen's print at 3:12 pm."; "You stopped…"; "Alex Chen's
+  print was stopped at the printer's screen at 3:12 pm."
+- Started at the printer: "A print that was started at the printer's screen failed at 3:12 pm."
+- Not exact: "…failed between 6:30 pm and 9:00 am." or "…failed by 9:00 am."
 
-**The header chip** keeps one word, and that word is always availability: no ending ever
-changes the word or the dot. A fresh ending adds a small mark on the printer glyph: a red
-"!" for a failure, a green tick for a finish, a grey square for a stop. The mark goes when
-the ending stops being news. A screen reader hears the two in one sentence: "Shop H2S is free.
-Alex Chen's print failed at 3:12 pm."; "Shop H2S reports a fault that needs a person." for
-`fault`.
+**What failed**, in amber: `The printer says: "…" (0300-4001)`; "The printer reports 0300-4001
+and gives no description of it."; or "The printer gave no reason."; PenguinSlicer's note under
+it when there is one.
 
-**Old news is in the printer details only**, one grey line, for as long as the relay knows
-the ending: a day for a delivery job, until the next print for a print started at the
-printer, and as long as the printer reports it for an ending whose time is not known.
-Nothing else in the panel names an old ending.
+**A printer notice:** "The printer's screen shows a message that needs a person: "Please pull
+the external filament from the extruder." (07FF-2000-0002-0004)" and "Follow the message on the
+printer's screen before sending."
 
-## The printer's report: a fault now against a print that failed earlier
+The printer-status icon's word and dot always say availability. The badge sits on the glyph,
+apart from the word, so that red is never read as the printer's state; a screen reader hears
+"Shop H2S is free. Alex Chen's print failed at 3:12 pm." Old news is in the printer details
+only.
 
-| What the reading rests on | Mark |
+## The printer's report
+
+From the hosted front server's log of Sat 2026-12-05 22:28 to Sun 2026-12-06 21:59 and
+[the record of the first prints](../orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md).
+Each row is data in the relay's reading tables, so a calibration run changes a row, not code
+([what the H2S sends](../orchestration/printer/h2s-messages.md)).
+
+| What the design rests on | Marked |
 |---|---|
-| The H2S keeps its main state at the last job's ending while idle: `FINISH` on every idle report | **seen** Sat 2026-12-05 ([what the H2S sends](../orchestration/printer/h2s-messages.md#the-idle-report-read-on-sat-2026-12-05)) |
-| It keeps `FAILED` the same way, for hours, until the next print | **seen** by its effect, the chip reading "Failed" about 20 hours after a failure on Sun 2026-12-06; the printer's messages of that stretch are not yet read |
-| A printer in `FAILED` takes a new print with nothing cleared at its screen | **seen** once: the third print of Sat 2026-12-05 started an hour after a print ended `FAILED` ([the record](../orchestration/printer/records/2026-12-05-first-prints-at-the-h2s.md)); that the main state still read `FAILED` at that start is believed |
-| An error of the print (`print_error`) still set after the end is the ending's fault, not a fault now | **believed**; `0300400C` was seen set after a stop and `fail_reason` seen to keep the last fault |
-| A fault now is a health report (`hms`) of level 1 or 2 standing while no print is going, and it clears when fixed | **believed** (Orca's source); only level-3 reports were seen standing ("The front door is open.", and `0500-0200-0003-000A`), which are not faults now |
-| The printer reports no time for a print's end and nothing of what is on its plate | **believed**: no such field is known |
+| `FINISH` stands while idle: Sun 2026-12-06 10:18 until the connector lost the printer at 14:15 | **seen** |
+| `FAILED` stands until the next print: about 18 h 44 min, from the print stopped from the page at Sat 2026-12-05 14:21 to the next print at Sun 2026-12-06 09:05. This was the case reported: a stop, not a failure | **seen** |
+| A print is accepted straight from `FAILED` | **seen** Sun 2026-12-06 09:05 |
+| After the end `print_error` clears; `fail_reason` keeps the last code until the next print's first `RUNNING` | **seen** for a stop (`0300-400C`); **believed** for a failure |
+| A level-3 health report stands on a usable printer (`0500-0200-0003-000A` all day, idle and printing) | **seen** |
+| A level 1 or 2 report while idle is a printer notice | **believed**; seen once, for 10 s, Sun 2026-12-06 13:31 (`07FF-2000-0002-0004`) |
+| No field gives the time a print ended | **seen**: every key searched |
+| Nothing reports what is on the plate | **believed** |
+| A print that fails by itself, and whether its health report outlasts it | **unseen** |
 
-The relay keeps each row as data in its reading tables, marked as above, so a calibration run
-changes a row, not code. To correct them from real use, the relay writes one line when it
-records an ending (`printer_ending`: how it ended, the main state, every code standing, the
-ending's source of the three) and one when availability turns `fault` or back
-(`printer_fault_now`: the codes and their levels). With the printer's messages already in the
-log, a reported "Fault" or a wrong ending is read against what the printer sent. The session at
-the H2S adds two cases to [its checklist](../guides/session-at-the-h2s.md): a print that fails
-by itself, then the printer left idle for an hour; and a fault raised while idle (the door
-opened is level 3, so a level-2 fault is needed, such as a filament run-out with no print, if the
-printer reports one).
+**Recorded in real use.** The relay writes `printer_ending` (*proposed*) with each ending (its
+rule, the main state, `print_error`, `fail_reason`, every health report, both times) and
+`printer_notice` when a notice comes and goes. The page writes one of its lines when it first
+draws a badge and when an ending is seen. So what a user was shown can be read from the log.
 
-**The simulated printer** gains four invented scenarios, each with its `believed` list
-([the scenarios](../../delivery/simulator/scenarios/README.md)): `failed_by_itself` (a print
-ends `FAILED` with an error of the print, then idle reports holding `FAILED` and that error);
-`failed_before_pairing` (its `idle` document is `FAILED` with an error, so the relay never sees
-the end); `fault_while_idle` (`FINISH`, then a level-2 health report standing, then cleared);
-and `failed_with_fault_standing` (a failure whose health report stays after the end). The
-level-3 reports of `first_print_at_the_h2s`, from the log, hold that a standing report of
-level 3 leaves the printer free.
+**The simulated printer** gains `stopped_then_idle` and `idle_prompt`, cut from that log, and
+two invented scenarios: `failed_by_itself` (a code in `fail_reason`, `print_error` 0) and
+`failed_before_pairing` (the first report already `FAILED`).
 
 ## Restarts and deploys
 
-Nothing here adds a stored record. A delivery job's ending is in its record and survives any
-restart. "Seen" is in the browser and is untouched by the front server. News is reckoned in the
-page from `ended_age_s`, so a restart moves no window. An ending of a print started at the
-printer lives in the relay's memory; after a restart the relay falls back to the printer's word
-(rule 3 of the last ending), which has no time and so is never news. A restart can therefore
-make an ending quieter, never louder: the cost is that a print started at the printer that
-failed minutes before a deploy loses its mark, and its line in the printer details says the time
-is not known. If a print started at the printer failed after a delivery job that also failed,
-and the front server restarted in between, the details name the delivery job's failure as the
-last; this is accepted as rare.
-
-A page of before this change meets `fault` as a state it does not know and shows the grey dot
-until it reloads for the new version, as it did with `preparing`; it never sees `failed` again.
-A page of this version against a front server of before reads `failed` as `free`.
+The last ending is in the paired-printer record, "seen" in the browser, and news is reckoned in
+the page, so a restart changes none of them. The last time a print was heard going is in memory:
+after a restart in a silence the ending is a bound, never news; a restart makes an ending
+quieter, never louder. A page of before ignores the new fields; a page of this version reads
+`failed` from a front server of before as `free`.
 
 ## Tests
 
-Each at the lowest level that shows it; no joined test is added, since no part of this needs
-real processes to show it: the relay's answer is tested against its store and the simulated
-printer, and the page against the contract's examples.
+At the lowest level; no joined test, since nothing here needs real processes.
 
-| Level | What it holds |
-|---|---|
-| Relay, reading tables | `FAILED` with no serious health report gives `free`; a level-1 or 2 health report while no print is going gives `fault` with that report; level 3 gives `free`; each row's mark is present |
-| Relay, last ending (fake clock, store in memory) | A delivery job's end gives `last_ending` with `ended_age_s`; a print at the printer ending `FINISH`, `FAILED`, and `FAILED` with a cancelling code within 15 s give `done`, `failed`, `stopped`; a printer first heard in `FAILED` gives `failed` with no time; a known `done` against a reported `FAILED` gives the printer's word; a cancel and a failure before the print are never the last ending; a new pairing empties it; a restart keeps a delivery job's ending and drops one at the printer |
-| Relay, the log | `printer_ending` and `printer_fault_now` written once per event, with the codes and no identifying value |
-| Simulated printer | The four scenarios load and play to their end with no real wait (`test-sim`) |
-| Contract | New examples ([below](#differences-from-the-code-as-built)) pass `check_to_be_built.py`; every new sentence passes `check_user_words.py` |
-| Wizard, Node, fake clock | News: at exactly the news window's end it stops; a newer print hides it; `ended_at` `null` is never news; a print no longer followed is never news; seen clears the mark only, and in every tab through the storage event; a damaged or refused storage falls back to time alone. Header chip: the word and dot never move with the ending; each mark and each sentence. Details: every row of the table above from the contract's examples. Send step: the plate-clear line led by an ending of another user's print or one at the printer, never for the user's own card; the fault's message with Send on |
-| Wizard, Chromium | One test: the mark drawn on the icon at 320 px, the details opening on a news ending, and the mark gone after; `look-printer` gains the new states |
+- **Printer delivery** (fake clock, store in memory): each table row; the three rules; exact,
+  span and bound; the record across a restart; the notice's 30 seconds; the log lines; the
+  scenarios played through.
+- **Contract:** the examples pass `check_to_be_built.py`, the sentences `check_user_words.py`.
+- **Wizard on Node** (fake clock): the window's end, a newer print, span and bound never news;
+  seen only when visible and acted on, across tabs, with storage refused; every row and sentence.
+- **Wizard in Chromium:** the badge at 320 px, gone once seen; `look-printer` gains the screens.
 
 ## Owner's choice 1: how long an ending stays news
 
-**What it is.** The news window: how long after its end an ending can still be marked on the
-header chip and named on the Send step.
+**What it is.** How long after its end an ending may carry the badge and lead the plate-clear
+line, and how long the sender's card of the last print and last-print note stay.
 
-**What the code does today.** The `failed` state lasts until the next print, with no limit:
-the case reported, about 20 hours. The card of the last print, the last-print note and the
-printer details' "Last print finished…" line go 12 hours after the end (decision 60). The relay
-keeps a delivery job's record a day after its end.
+**What the code does today.** `failed` lasts until the next print: 18 h 44 min in the case
+reported. The card, the note and "Last print finished…" go after 12 hours
+([decision 60](../mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7)).
 
 | Option | What a user sees |
 |---|---|
-| 2 hours | A failure is marked while its sender is likely still near. A user who comes back after lunch or the next morning sees nothing marked; the details hold it |
-| 12 hours | One figure for every surface, as the card and the note have today. An evening failure is marked at breakfast; anything from the day before is not |
-| Until the end of the day of the ending | Matches "today's news", but a print ending at 11:50 pm is news for ten minutes |
+| 2 hours | The badge while the sender is likely near; nothing marked after lunch or overnight |
+| 12 hours | One figure everywhere; an evening ending is marked at breakfast, nothing from the day before |
+| Until midnight | "Today's news", but a print ending at 11:50 pm is news for ten minutes |
 
-**Recommendation: 12 hours,** one figure for the mark, the Send step, the card of the last
-print and the last-print note. The reported case of 20 hours is then old news.
+Each costs the same: one figure.
 
-**Not known:** how long real users take to come back to a print; the log of real use will show
-when users first open the panel after an ending.
+**Recommendation: 12 hours.** The case reported is then old news.
+
+**Not known:** how long users take to come back to a print; the page's lines will show it.
 
 ## Owner's choice 2: whether seeing an ending ends its news
 
-**What it is.** Whether the mark on the header chip goes once the user has read the ending, and
-where that knowledge lives.
+**What it is.** Whether the badge goes once the user has read the ending, and where that is
+kept.
 
-**What the code does today.** Nothing is "seen": every surface follows time and the next send
-only.
+**What the code does today.** Nothing is "seen"; surfaces follow time and the next send.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| Time only | The mark stays for the whole news window, also after the user has read it | Nothing stored anywhere |
-| Seen, in the browser's storage | The mark goes once read, in every tab of that browser; another computer or browser still shows it until the window ends | A small entry per ending, dropped with the window; no server record; untouched by deploys |
-| Seen, recorded by the relay for each user | The mark goes once read, on every computer | A new stored record per user and ending, a write at each reading, and a new request |
+| Time only | The badge stays the whole window, read or not | Nothing stored |
+| Seen, in the browser's storage | The badge goes once read, in every tab of that browser; another browser shows it until the window ends | A small entry per ending; no server record; untouched by deploys |
+| Seen, recorded by the relay per user | The badge goes once read, on every computer | A stored record per user and ending, and a new request |
 
-**Recommendation: seen, in the browser's storage,** ending the mark only. The Send step and the
-details keep telling the ending within the window, since there it is about the plate, not about
-being new.
+**Recommendation: the browser's storage,** ending the badge only; the Send step and the printer
+details keep naming the ending within the window, since there it concerns the plate.
 
-**Not known:** how many users move between computers within a window; whether a mark left up
-after reading annoys in practice.
+**Not known:** how often users change computers within a window.
 
-## Owner's choice 3: whether a fault now holds Send
+## Owner's choice 3: what a printer notice does
 
-**What it is.** Whether Send is turned off while the printer reports a fault now.
+**What it is.** What the panel does while the printer shows a serious message on its screen
+with no print going.
 
-**What the code does today.** A serious health report while idle makes the state `failed`, and
-a printer `failed` is free for a send; the printer's own refusal or pause then shows as a failure
-before the print or as waiting for a person.
+**What the code does today.** The icon reads "Failed" in red for `FAILED` alone, for any error
+of the print while idle, and for a serious health report while idle; Send stays on. On the real
+printer a level-3 report stood all day while it printed normally, and a level-2 one stood 10
+seconds during what looks like a filament change.
 
-| Option | What a user sees |
-|---|---|
-| Send stays on, with the amber caution | The user may send; if the printer will not start, the card says so in the printer's words. A wrongly read level never blocks a print |
-| Send waits until the fault clears | Nobody sends onto a printer that needs a person. If a level is read wrongly, the group cannot send at all until the reading table is corrected |
+| Option | What a user sees | What it costs |
+|---|---|---|
+| A caution only | Free; the printer's message in amber in the details and on the Send step; Send on. If the printer will not start, the print card says so in its words | The field, drawn in two places |
+| The icon turns amber, "Check printer" | A sign on every step; a usable printer may read as unusable while a message outlasts its cause | One more icon state |
+| Send waits until it clears | Nobody sends onto a printer showing a message; a level read wrongly stops the group printing until the table is corrected | A refusal of the send |
 
-**Recommendation: Send stays on.** Every reading of a fault now is believed, and a believed
-reading should not be able to stop a group from printing; the log of each `fault` lets a
-calibration move to holding Send once the levels are seen.
+**Recommendation: a caution only.** Every reading here is believed, and a sign in the header
+would repeat the problem this design removes: a usable printer shown as unusable.
 
-**Not known:** which health reports the H2S raises while idle, at which levels, and whether it
+**Not known:** which reports the printer raises while idle, at which levels, and whether it
 refuses a start under them.
 
 ## Differences from the code as built
 
 - **[The wizard and the front server](../../contracts/wizard-front-server.md#the-printer-object):**
-  `state` loses `failed` and gains `fault` (rule 9); the paragraph "A printer whose state is
-  `failed` is free for a send" goes; the printer object gains `last_ending`. Written under "To
-  be built" until built, with examples in `contracts/examples/to-be-built/`: free after a
-  failure that is news, free after a finish, free with an ending whose time is not known, and
-  `fault`; `printer-failed.json` is retired. `last_print` and `GET /api/printer/mine` are
-  unchanged. [The relay and its caller](../../contracts/relay-caller.md) is unchanged: the relay
-  answers the printer object whole.
-- **Printer delivery** ([its guide](../../delivery/README.md) and details): the relay's status
-  rules (rule 9) and the last ending, its in-memory ending of a print started at the printer,
-  the two log lines, the reading table rows marked as above, the four scenarios; "What the
-  printer's status documents mean" and "What only the session at the H2S can settle" updated.
-  The connector is unchanged: `FAILED` stays its class "ended badly", free for a send.
-- **The wizard** ([its guide](../../wizard/README.md) and details): the header chip's table
-  (Failed goes, Fault comes, the mark), the printer details' rows, the Send step's plate-clear
-  line and the fault's message, "The user's last print" (its 12 hours become the news window),
-  "After a print is no longer followed" (its line lasts while the relay keeps the delivery job,
-  not "until the next print"), "What the browser keeps" (the seen entries). In code:
-  `printer-model.js` (`iconOf`, `detailsOf`, a news function), `printer-sentences.js`,
-  `panel/printer-icon.js`, the Send step's plate-clear line, `page-constants.js`
-  (`LAST_PRINT_NOTE_H` becomes the news window).
-- **The mockup's decision 43** ("Failed (red)") is departed from, as the guide records; the
-  mockup itself is not edited.
-- **The plan's backlog entry** is taken up by this design and leaves "Known future work" when it
-  is built.
+  `state` loses `failed` and its rule 9; the paragraph "A printer whose state is `failed` is
+  free for a send" goes; the printer object gains `last_ending` and `printer_notice`, under "To
+  be built" with examples (news, a finish, a span, rule 3, a notice); `printer-failed.json` is
+  retired. [The relay and its caller](../../contracts/relay-caller.md) is unchanged.
+- **Printer delivery** ([guide](../../delivery/README.md),
+  [details](../../delivery/README-details.md)): the status rules, the last ending in the
+  paired-printer record, `fail_reason`, the time last heard, the notice, the log lines, the
+  table rows and the scenarios. The connector is unchanged.
+- **The wizard** ([guide](../../wizard/README.md), [details](../../wizard/README-details.md)):
+  the icon (Failed goes, the badge comes), the details' rows, the plate-clear line, the notice,
+  "The user's last print" (12 hours become the news window), "What the browser keeps" and the
+  page's lines.
+- **[The mockup's decision 43](../mockups/print-wizard/DECISIONS.md#the-printer-status-icon)**
+  ("Failed (red)") is departed from; the mockup itself is not edited.
+
+## Adversarial review (folded in)
+
+The review read the hosted log: the case reported was a stop, which the first draft would
+still have called a failure, so endings are now read from `fail_reason` too. Times learned
+after a silence are spans and never news. A "Fault" state became a printer notice shown as a
+caution, since a level-3 report stood all day on a usable printer. The last ending moved into
+the paired-printer record, and "seen" needs a visible page and an action.
