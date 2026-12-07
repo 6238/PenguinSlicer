@@ -1011,7 +1011,8 @@ Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
 anything up. For PETG it offers four profiles, one for each kind of part a robot is made
 of: load-bearing parts such as bearing blocks, pulleys and gears, camera and electronics
 mounts, and a quick draft to check a shape with the least filament; for PLA it offers one
-everyday profile. Every profile in it slices with supports on
+everyday profile. Every profile in it slices with supports on, and it reads uploaded
+files in millimetres, the units most STL files are written in
 ([the research behind the PETG profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md)).
 A group whose saved document is invalid (damaged, or of a format the front
 server does not know) gets the built-in default in its place as well. The saved file is

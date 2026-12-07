@@ -71,7 +71,7 @@ def test_an_empty_parts_step_has_the_upload_area_its_switch_and_no_parts(wizard)
     assert w.page.locator("#dropzone").inner_text() == "Drop STL files here, or click to choose"
     assert w.page.locator("#f-upload").get_attribute("accept") == ".stl"
     assert w.page.locator("#upload-units").inner_text() == "Read STL files in:  inches /  millimetres"
-    assert w.page.locator("#upload-units input[value=in]").is_checked()
+    assert w.page.locator("#upload-units input[value=mm]").is_checked()     # the built-in default's
     assert w.page.locator("#parts-total").inner_text() == "No parts yet."
     assert w.page.locator("#btn-next").is_disabled()
 
@@ -84,16 +84,16 @@ def test_a_chosen_file_becomes_a_row_with_its_picture_name_size_and_quantity_and
     row = w.page.locator("#parts-list .part-item")
     assert row.locator(".name").inner_text() == "Gusset Plate"
     # the fake front server's record measures the example's part, 50.8 by 50.8 by 4.775 mm
-    assert row.locator(".dims").inner_text() == "2.000 × 2.000 × 0.188 in"
+    assert row.locator(".dims").inner_text() == "50.8 × 50.8 × 4.8 mm"
     # every title in the panel becomes the panel's own tooltip
-    assert row.locator(".dims").get_attribute("data-tip") == "Size as modelled, in inches (this file was read in inches)"
+    assert row.locator(".dims").get_attribute("data-tip") == "Size as modelled, in millimetres (this file was read in millimetres)"
     assert row.locator(".part-qty").input_value() == "1"
     assert row.locator(".remove").get_attribute("aria-label") == "Remove Gusset Plate"
     assert row.locator("canvas.thumb").count() == 1
     assert w.page.locator("#parts-total").inner_text() == "1 part, 1 instance on one plate."
     assert not w.page.locator("#btn-next").is_disabled()
     [(path, body)] = uploads(w.server)
-    assert path == "/api/parts?units=in"
+    assert path == "/api/parts?units=mm"
     assert body == data
     assert w.problems == []
 
@@ -157,19 +157,19 @@ def test_the_same_file_twice_is_one_row_with_quantity_2_and_the_other_units_anot
     choose(w, ("twice.stl", data))
     w.until("return wizard.parts.rows()[0].quantity === 2;")
     assert w.page.locator("#parts-list .part-qty").input_value() == "2"
-    w.page.check("#upload-units input[value=mm]")
+    w.page.check("#upload-units input[value=in]")
     choose(w, ("twice.stl", data))
     rows_settled(w, 2)
-    assert w.page.locator("#parts-list .dims").nth(1).inner_text() == "50.8 × 50.8 × 4.8 mm"
-    assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=in", "/api/parts?units=mm"]
+    assert w.page.locator("#parts-list .dims").nth(1).inner_text() == "2.000 × 2.000 × 0.188 in"
+    assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=mm", "/api/parts?units=in"]
 
 
 def test_the_switch_is_kept_through_a_refresh(wizard):
     w = wizard(320)
-    w.page.check("#upload-units input[value=mm]")
-    w.until("return wizard.parts.units() === 'mm';")
+    w.page.check("#upload-units input[value=in]")
+    w.until("return wizard.parts.units() === 'in';")
     w.reload()
-    assert w.page.locator("#upload-units input[value=mm]").is_checked()
+    assert w.page.locator("#upload-units input[value=in]").is_checked()
 
 
 def test_a_quantity_cannot_be_typed_past_150_and_parts_past_150_give_the_red_message_and_next_off(wizard):
@@ -359,12 +359,13 @@ def test_a_file_the_browser_cannot_read_is_a_notification_and_the_others_are_add
     choose(w, ("huge.stl", b"\x00" * 7_864_321))
     w.page.wait_for_selector("#notices .n-what:text-is('huge.stl is 7.6 MB. PenguinSlicer takes parts up to 7.5 MB, so it was not added.')")
     assert w.run("return window.unreadable;") == 1
-    assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=in"]
+    assert [p for p, _ in uploads(w.server)] == ["/api/parts?units=mm"]
     assert w.problems == []
 
 
 def test_a_part_the_slice_service_refuses_is_a_notification_naming_it_and_no_row(wizard):
     w = wizard(320)
+    w.page.check("#upload-units input[value=in]")      # read in inches, so the reminder follows
     choose(w, ("kept.stl", box_stl(b"kept")))
     rows_settled(w, 1)
     w.server.script("POST", "/api/parts", (422, error_report("slice.part_too_large")))
@@ -382,7 +383,7 @@ def test_a_part_the_slice_service_refuses_is_a_notification_naming_it_and_no_row
 def test_a_warning_stays_on_its_row_in_amber_and_next_stays_on(wizard):
     w = wizard(320)
     data = box_stl(b"leaky")
-    record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(data).hexdigest(), "units": "in"}
+    record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(data).hexdigest(), "units": "mm"}
     w.server.script("POST", "/api/parts", (201, record))
     choose(w, ("Gusset Plate.stl", data))
     rows_settled(w, 1)
@@ -513,7 +514,7 @@ def test_a_hostile_file_name_is_shown_as_text(wizard):
 def test_the_parts_step_with_long_names_a_warning_and_the_red_message_has_no_sideways_scroll(wizard, width):
     w = wizard(width)
     data = box_stl(b"leaky")
-    record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(data).hexdigest(), "units": "in"}
+    record = {**example("wizard-front/part-record.json"), "sha256": hashlib.sha256(data).hexdigest(), "units": "mm"}
     w.server.script("POST", "/api/parts", (201, record))
     choose(w, ("A part with a very long name that goes on and on without stopping anywhere.stl", data),
            ("Averyveryverylongnamewithnospacesatallthatcannotwrapanywhereatall.stl", box_stl(b"b")))

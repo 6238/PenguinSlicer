@@ -866,14 +866,17 @@ and open it from a Part Studio or an Assembly in Onshape."
 chosen, and binary STL only: an STL file can be written as text or as binary, and no
 other kind of file, a text STL and a 3MF included, is taken. An STL file carries no
 units, so a switch beside the upload area says how the next files are read: "Read STL
-files in: inches / millimetres". It starts at the configuration's value and the user's
-choice is kept in the browser's storage. The switch is there because no user can edit a
-configuration until its edit screens exist, and most STL files from other CAD programs
-are in millimetres; whether it stays is decided again when those screens are designed. A
-file read in the wrong units arrives 25.4 times too large or too small. The slice
-service checks each part with its units when it is added, so a file that is too large is
-usually refused on this step; one that passes fails the height or plate checks on the
-Layout step. A row has no switch of its own: a part read in the wrong units is removed
+files in: inches / millimetres". It starts at the configuration's value, which is
+millimetres in the built-in default, since most STL files are written in millimetres, and
+the user's choice is kept in the browser's storage: a user who once chose keeps that
+choice, and a part already added keeps the units it was read in. The switch is there
+because no user can edit a configuration until its edit screens exist; whether it stays
+is decided again when those screens are designed. A file read in the wrong units arrives
+25.4 times too large or too small. The slice service checks each part with its units
+when it is added: a file in millimetres read as inches is usually refused as too large on
+this step, and one that passes fails the height or plate checks on the Layout step; a
+file in inches read as millimetres arrives small, and when every side is under 5 mm the
+slice service warns that it may be a file in inches. A row has no switch of its own: a part read in the wrong units is removed
 and added again.
 
 **Remove all parts.** A **Remove all parts** button on this step, under the list while the
@@ -934,7 +937,7 @@ failure of the same part replaces its notification.
 | Onshape cannot export the part (phase 4) | The Onshape integration's | That Onshape could not export the part, so it was not added ("Onshape could not export Shooter Hood Rib, so it was not added."), and what to check in Onshape: that it is one closed solid, not a surface and not several bodies, and that the Part Studio rebuilds with no red features | Next stays as it was. There is no Try again: the part is broken until it is mended in Onshape |
 | The file cannot be read as a part: it is empty, cut off or padded, or is not an STL at all (a picture, a zip or a 3MF saved under that name) | The slice service's | That the file could not be read as a part, naming it, and to export it again | The same |
 | The file is a text STL | The slice service's | That a binary STL is needed, naming the file: an STL file can be written as text or as binary, and the slice service reads only the binary kind, whose length it can check exactly. The remedy is to export the part again as a binary STL | The same |
-| The slice service's check refuses the part: too small or flat, nothing to print, or too large for the printer | The slice service's | Which part and what is wrong with it. For an uploaded file refused as too large, the notification is followed by the wizard's own reminder of how the file was read ("STL files are being read in inches."), since a file in millimetres read as inches is the likeliest cause, and the switch is beside the upload area | The same |
+| The slice service's check refuses the part: too small or flat, nothing to print, or too large for the printer | The slice service's | Which part and what is wrong with it. For an uploaded file read in inches and refused as too large, the notification is followed by the wizard's own reminder of how the file was read ("STL files are being read in inches."), since a file in millimetres read as inches is the likeliest cause, and the switch is beside the upload area. A file read in millimetres and refused as too large has no reminder: a file in inches read as millimetres is too small, never too large | The same |
 | The part is over the size limit | The wizard's, since the page checks before sending | See [The limits on a plate](#the-limits-on-a-plate) | The same |
 | The browser cannot read the chosen file at all: it was moved, deleted or locked after it was chosen | The wizard's, since nothing was sent | That the file could not be read, naming it as it was chosen, so it was not added, and to check that the file is still there and add it again. The other files dropped or chosen with it are added as usual | The same |
 
