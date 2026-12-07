@@ -668,7 +668,12 @@ TRAY_NOW_SLOTS = range(0, 16)
 SNOW_NOTHING = 0xFFFF
 SNOW_EXTERNAL_UNITS = frozenset({254, 255})
 #: A slot's fields: its material, colour and name, and the fields whose value, not all
-#: zeros, says the printer read the spool's tag.
+#: zeros, says the printer read the spool's tag. The external spool's are seen Sat 2026-12-05
+#: (the H2S's `vir_slot[0]`, a spool set at the printer's screen: `tray_type` PETG,
+#: `tray_color`, `tray_info_idx`, `tray_sub_brands` empty, `tag_uid` and `tray_uuid` all
+#: zeros); an AMS slot's are believed from Orca's source (no AMS yet seen on the H2S). A
+#: material set at the screen is read as a tag's is: `identified` only says whether a tag
+#: was read.
 MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tray_sub_brands'
 IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')
 #: The most characters kept of a material and of a spool's name, and the most units and

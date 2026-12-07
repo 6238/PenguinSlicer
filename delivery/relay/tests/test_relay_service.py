@@ -663,13 +663,9 @@ def test_a_send_for_another_nozzle_is_refused_and_the_status_said_so(bench):
     assert answer.body['message'] == ('This plate was sliced for a 0.6 mm high-flow nozzle; '
                                       'the printer reports a 0.6 mm standard nozzle.')
     # The external spool, PETG as the plate and loaded, is preselected; neither it nor the
-    # AMS slot of PETG was identified by its tag, so each choosable source is warned of.
-    unread = ('The printer has not identified this spool; the plate was sliced for PETG.')
+    # AMS slot of PETG carries a tag, and both report the plate's material: no warning.
     assert verdict == {'print_from': {'kind': 'external'}, 'send_allowed': False,
-                       'refusal': answer.body,
-                       'warnings': [{'place': {'kind': 'external'}, 'message': unread},
-                                    {'place': {'kind': 'ams', 'unit': 0, 'slot': 0},
-                                     'message': unread}]}
+                       'refusal': answer.body, 'warnings': []}
     assert bench.log.events('send')[-1]['status'] == 409
     assert not bench.store.list(rec.deliveries_prefix(GROUP))
 

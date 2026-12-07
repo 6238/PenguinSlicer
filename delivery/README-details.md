@@ -1646,7 +1646,7 @@ as nothing, with a `printer_report_unread` line, never a failure.
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
 | `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main) |
 | `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win |
-| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source |
+| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | the external spool's seen Sat 2026-12-05: the H2S's `vir_slot[0]` for a spool set at its screen, `tray_type` PETG, `tray_color`, `tray_info_idx` GFG60, `tray_sub_brands` empty, `tag_uid` and `tray_uuid` all zeros; an AMS slot's believed from Orca's source |
 
 The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
 (`0.6000000238418579` is 0.6); `"0.6mm"` is not read. The external spool comes from
@@ -1676,9 +1676,18 @@ that the status's verdict and the send's refusal are the same answer.
 - *The choice,* `choices(needs, sources, can_choose=)`: preselected, among the sources that
   can be chosen, the loaded one of the plate's material, else the first AMS slot of it, else
   the external spool of it, else none. Materials match equal after trimming and
-  upper-casing. A warning for a choosable source of another material ("This spool is PLA; the
-  plate was sliced for PETG.") or one the printer has not identified ("The printer has not
-  identified this spool; the plate was sliced for PETG."), the first when both hold. A source
+  upper-casing, and nothing looser: the plate's material is its filament profile's
+  `filament_type` and the printer's is `tray_type`, the same vocabulary of filament types,
+  so `PETG` matches `petg` but not `PETG-CF` (a type of its own in the profiles). Bambu's
+  PETG HF profile says `PETG`; that the printer's `tray_type` for it is `PETG` too, the "HF"
+  only in the spool's name, is believed (the simulated printer's scenarios assume it). A
+  material set at the printer's screen counts as a tag's: `identified` plays no part in the
+  choice or the warnings. A choosable source gets a warning, what is wrong and then what to
+  do, only when its material is not the plate's ("The printer reports this spool as PLA;
+  the plate was sliced for PETG. Load PETG, or correct the material on the printer's
+  screen.") or none is reported ("The printer reports no material for this spool; the plate
+  was sliced for PETG. Set the spool's material on the printer's screen."); the same for the
+  external spool and an AMS slot, with a tag or without. A source
   can be chosen when it is not empty and its unit's kind is one a start can name; with a
   connector that does not list `filament_sources`, only the external spool can be, every
   other source's `reason` being "The printer connector cannot start a print from this unit.".

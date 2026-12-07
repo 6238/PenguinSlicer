@@ -1760,10 +1760,12 @@ sources: one line for each, the external spool and each slot of the AMS, with th
 colour, its material and its name, and "empty" for a slot that holds no spool. One is chosen
 already, the one printer delivery preselects: the spool in the nozzle if it is the plate's
 material, else the first slot of the AMS that is, else the external spool if it is; when none
-is, Send waits for the user to choose. Choosing a spool of another material, or one the printer
-has not identified, shows a warning naming both materials, a message under the card above the
-plate-clear line, and Send stays on, since many spools
-carry nothing a printer can read. An empty slot cannot be chosen, nor can a spool in a unit the
+is, Send waits for the user to choose. Choosing a spool the printer reports as another
+material, or with no material, shows printer delivery's warning, saying what the plate was
+sliced for and what the printer reports, then what to do, a message under the card above the
+plate-clear line, and Send stays on. A spool whose material a person set on the printer's
+screen counts as known, as one read from a tag does, so a spool without a tag of the plate's
+material shows no warning. An empty slot cannot be chosen, nor can a spool in a unit the
 printer connector cannot start a print from; such a line says why. The plate-clear line then
 leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
 the printer reports no filament sources, the step is as above, and the print is from the

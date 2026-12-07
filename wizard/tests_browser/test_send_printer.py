@@ -528,7 +528,7 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert w.page.locator("#send-printer .source-warning .msg").count() == 0
     # a source with a warning: shown under the card, above the plate-clear line, Send stays on
     lines.nth(2).click()
-    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "This spool is PETG; the plate was sliced for PLA."
+    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
     warning = w.page.locator("#send-printer .source-warning").bounding_box()
     assert warning["y"] > w.page.locator("#send-summary .card").bounding_box()["y"]
     assert warning["y"] < w.page.locator("#send-printer .plate-clear-line").bounding_box()["y"]

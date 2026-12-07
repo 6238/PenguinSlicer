@@ -84,12 +84,8 @@
       "refusal": null,
       "warnings": [
         {
-          "place": {"kind": "external"},
-          "message": "The printer has not identified this spool; the plate was sliced for PLA."
-        },
-        {
           "place": {"kind": "ams", "unit": 0, "slot": 1},
-          "message": "This spool is PETG; the plate was sliced for PLA."
+          "message": "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
         }
       ]
     }
