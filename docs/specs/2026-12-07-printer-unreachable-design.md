@@ -100,6 +100,14 @@ under `access_code`. A field takes the code as the printer's screen shows it; "U
 submits it. While Offline the field says "The printer connector is not heard from now: the
 code waits up to ten minutes for it."
 
+The printer details offer "Change the address" the same way, first under `no_answer`,
+`ports_closed` and `other_network`: the address as the printer's screen shows it travels as a
+second connection value, `address` (an IP address or host name; ability
+`connection_value_address`). The printer connector tries it through the identity check and
+keeps it only when the paired printer answers there; otherwise it stays at the old address
+and the result is `refused`. Unlike the access code, the address is not a secret and may be
+logged and shown.
+
 **How it travels.**
 
 1. `POST /api/printer/connection-change` carries `printer` (the printer object's new opaque
