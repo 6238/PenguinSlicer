@@ -1,7 +1,7 @@
 {
   "code": "delivery.printer_state_unrecognised",
-  "message": "The printer reported something this version of PenguinSlicer does not know, so it cannot tell whether the printer is free.",
-  "remedy": "Check the printer, then try again in a moment.",
+  "message": "The printer is in a state PenguinSlicer does not recognise, so it cannot tell whether the printer is free.",
+  "remedy": "Look at the printer's screen, then send the print again in a moment.",
   "retryable": true,
   "detail": "printer state CALIBRATING_X not recognised"
 }

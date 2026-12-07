@@ -11,7 +11,7 @@
     "error": {
       "code": "delivery.upload_failed",
       "message": "The file could not be sent to the printer; the printer's storage may be full.",
-      "remedy": "Check that the printer is switched on and on its network and that its storage has room, then send the print again.",
+      "remedy": "Check that the printer is on and connected to the same network as the computer running the printer connector, and that its storage has room, then send the print again.",
       "retryable": true,
       "detail": "upload of Gusset_Plate-20261128-1205-j5b20e7c4.gcode.3mf failed: 552 Requested action aborted: exceeded storage allocation",
       "where": {"stage": "uploading"}

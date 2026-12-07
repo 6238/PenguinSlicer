@@ -2,7 +2,7 @@
   "code": "slice.part_too_detailed",
   "message": "This part is too detailed to print here: it is larger than 7.5 MB.",
   "where": {"stage": "checking"},
-  "remedy": "Export the part with a coarser tessellation, or simplify it, and add it again.",
+  "remedy": "Export the part again at a coarser resolution, or simplify it, and add it again.",
   "retryable": false,
   "detail": "upload Content-Length 7,864,321 bytes, cap 7,864,320"
 }

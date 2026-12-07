@@ -17,10 +17,15 @@ This script checks, with nothing but the standard library:
    the words below, which are the unambiguous words of "What a user never reads";
 3. no such error report's message or remedy holds a word of before the connector's rename
    (NOT_THE_CONNECTORS_WORDS below);
-4. no printer's fault among the examples whose PenguinSlicer `hint` holds a word of 2 or 3.
+4. no printer's fault among the examples whose PenguinSlicer `hint` holds a word of 2 or 3;
+5. no such message, remedy or hint holds a retired phrase (RETIRED_PHRASES: "the computer
+   the printer connector runs on", asking an administrator) or a contraction ("can't",
+   "isn't", "it's"), and no Python or JavaScript file of the code that writes a user's
+   sentences (SENTENCE_SOURCES) holds a retired phrase.
 
-    python3 contracts/scripts/check_user_words.py            # this checkout
-    python3 contracts/scripts/check_user_words.py <root>     # another copy of the repository
+    python3 contracts/scripts/check_user_words.py              # this checkout
+    python3 contracts/scripts/check_user_words.py <root>       # another copy of the repository
+    python3 contracts/scripts/check_user_words.py --self-test  # plants each fault of 5
 
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
@@ -41,13 +46,43 @@ NEVER_READ_RE = re.compile(r"\b(?:" + "|".join(NEVER_READ) + r")\b", re.IGNORECA
 
 # The words a user read before the connector's rename and never reads again (the design of
 # Thu 2026-12-03, "The words a user reads"): a sentence says "the printer connector" and
-# "the computer the printer connector runs on". Matched as whole words, case ignored.
+# "the computer running the printer connector". Matched as whole words, case ignored.
 NOT_THE_CONNECTORS_WORDS = [
     r"daemons?", r"the PenguinSlicer program", r"PenguinSlicer's printer program",
     r"computer beside", r"beside the printer", r"beside it",
 ]
 NOT_THE_CONNECTORS_WORDS_RE = re.compile(
     r"\b(?:" + "|".join(NOT_THE_CONNECTORS_WORDS) + r")\b", re.IGNORECASE)
+
+# Phrases retired from every sentence a user reads (error-report.md, "Rules"): the
+# computer's old name, and asking an administrator, who is every user of a group. Each is
+# a list of words, matched case ignored across spaces, line breaks and the joins of a string
+# split over lines in Python or JavaScript ('... the printer ' '"connector ...').
+RETIRED_PHRASES = [
+    "the computer the printer connector runs on",
+    "ask an administrator",
+    "ask your administrator",
+]
+_JOIN = r"(?:\s|['\"]\s*\+?\s*['\"]?|\+)+"
+RETIRED_PHRASES_RE = re.compile(
+    r"\b(?:" + "|".join(_JOIN.join(map(re.escape, p.split())) for p in RETIRED_PHRASES) + r")\b",
+    re.IGNORECASE)
+
+# Contractions, which no sentence a user reads holds (error-report.md, "Rules": "Cannot",
+# never "Can't"). Read only in the examples' sentences: Orca's and the printers' own words,
+# which hold contractions, are quoted elsewhere and never checked. A possessive ("the
+# printer's") is not a contraction; "it's", "that's" and the like are.
+CONTRACTION_RE = re.compile(
+    r"\b(?:\w+n['’]t|(?:it|that|there|here|what|who|let)['’]s"
+    r"|(?:I|you|we|they)['’](?:m|re|ll|ve|d)|(?:he|she|it)['’](?:ll|d))\b",
+    re.IGNORECASE)
+
+# Where the code that writes a user's sentences lives: the retired phrases are refused in
+# every Python and JavaScript file under these folders.
+SENTENCE_SOURCES = [
+    "wizard/src", "onshape/src", "front/src", "slice/src",
+    "delivery/relay/penguin_delivery_relay", "delivery/connector/penguin_delivery_connector",
+]
 
 CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard|onshape)\.[a-z_]+)`")
 
@@ -143,13 +178,89 @@ def check(root):
                 if hit:
                     faults.append(f"{where}: {field} holds the old words {hit.group(0)!r}: "
                                   f"{report[field]!r}")
+                for pattern, what in ((RETIRED_PHRASES_RE, "the retired phrase"),
+                                      (CONTRACTION_RE, "the contraction")):
+                    hit = pattern.search(report[field])
+                    if hit:
+                        faults.append(f"{where}: {field} holds {what} {hit.group(0)!r}: "
+                                      f"{report[field]!r}")
         for fault in printer_faults(document):
             where = f"{path.relative_to(root)} (the hint of {fault['code']})"
-            for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE):
+            for pattern in (NEVER_READ_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE,
+                            CONTRACTION_RE):
                 hit = pattern.search(fault["hint"])
                 if hit:
                     faults.append(f"{where}: holds {hit.group(0)!r}: {fault['hint']!r}")
+    faults.extend(retired_in_sources(root))
     return faults
+
+
+def retired_in_sources(root):
+    """Each retired phrase in the code that writes a user's sentences."""
+    faults = []
+    for folder in SENTENCE_SOURCES:
+        base = root / folder
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.suffix not in (".py", ".js") or not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8")
+            for hit in RETIRED_PHRASES_RE.finditer(text):
+                line = text.count("\n", 0, hit.start()) + 1
+                faults.append(f"{path.relative_to(root)}:{line}: holds the retired phrase "
+                              f"{' '.join(hit.group(0).split())!r}")
+    return faults
+
+
+#: The self-test's plantings: (name, the example's message, its remedy, a source file's
+#: text or None, whether a fault is wanted).
+_CASES = [
+    ("a retired name of the computer", "The printer connector could not save a file.",
+     "Check the computer the printer connector runs on.", None, True),
+    ("asking an administrator", "The printer connector is out of date.",
+     "Ask an administrator to restart it.", None, True),
+    ("a contraction", "Can't reach the printer.", "Look at the printer's screen.", None, True),
+    ("a contraction with a curly apostrophe", "It’s not responding.",
+     "Look at the printer.", None, True),
+    ("a retired phrase split over two strings in the code", "Cannot reach the printer.",
+     "Look at the printer's screen.",
+     "MESSAGE = ('Check that the computer the printer connector runs '\n           "
+     "'on is on and online.')\n", True),
+    ("the sentences in the standard's words", "Cannot reach the printer: the printer "
+     "connector is running, but the printer is not responding to it.",
+     "Check that the computer running the printer connector is on and online, and look at "
+     "the printer's screen.", "TEXT = 'The administrator of the group pairs the printer.'\n",
+     False),
+]
+
+
+def self_test():
+    """Plant each case alone in a copy of the contracts and the wizard's source; return what
+    went wrong."""
+    import shutil
+    import tempfile
+    here = Path(__file__).resolve().parent.parent.parent
+    wrong = []
+    for name, message, remedy, source, wanted in _CASES:
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder)
+            shutil.copytree(here / "contracts", copy / "contracts")
+            shutil.copytree(here / "wizard" / "src", copy / "wizard" / "src")
+            planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
+            report = json.loads(planted.read_text(encoding="utf-8"))
+            report["message"], report["remedy"] = message, remedy
+            planted.write_text(json.dumps(report), encoding="utf-8")
+            if source is not None:
+                code = copy / "front" / "src" / "penguin_front" / "planted.py"
+                code.parent.mkdir(parents=True)
+                code.write_text(source, encoding="utf-8")
+            faults = check(copy)
+        if wanted and not faults:
+            wrong.append(f"{name} was not refused")
+        if not wanted and faults:
+            wrong.append(f"{name} was refused: {faults}")
+    return wrong
 
 
 def printer_faults(value):
@@ -167,8 +278,11 @@ def printer_faults(value):
 
 
 def main(argv):
-    root = Path(argv[1]).resolve() if len(argv) > 1 else Path(__file__).resolve().parent.parent.parent
-    faults = check(root)
+    if argv[1:] == ["--self-test"]:
+        faults = self_test()
+    else:
+        root = Path(argv[1]).resolve() if len(argv) > 1 else Path(__file__).resolve().parent.parent.parent
+        faults = check(root)
     for fault in faults:
         print(fault)
     if faults:

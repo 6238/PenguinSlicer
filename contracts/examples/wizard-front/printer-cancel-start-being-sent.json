@@ -1,7 +1,7 @@
 {
   "code": "delivery.start_being_sent",
-  "message": "The computer the printer connector runs on has been told to start this print and may already have sent the start command, so it can no longer be cancelled from here.",
-  "remedy": "Look at the printer: if this print starts, press Stop print or stop it at the printer's screen; if it does not, wait for this print's report to end before sending it again.",
+  "message": "The printer connector may already have told the printer to start this print, so it can no longer be cancelled from here.",
+  "remedy": "Look at the printer: if this print starts, press Stop print or stop it on the printer's screen; if it does not, send it again once PenguinSlicer shows how this print ended.",
   "retryable": false,
   "detail": "the start of delivery job j5b20e7c4 was allowed at 2026-11-28T18:14:02Z and the connector has not said the start command went",
   "where": {"stage": "starting"}
