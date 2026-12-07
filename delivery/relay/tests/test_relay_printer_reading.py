@@ -806,6 +806,83 @@ def test_a_unit_listed_twice_is_read_once(lines):
     assert [s.material for s in sources] == ['PLA']
 
 
+# --- the filament sources as the H2S sent them with an AMS 2 Pro, Sun 2026-12-06 ---------------
+# Each report below holds the fields the reading uses, with the values the H2S sent (the
+# printer's messages in the front server's log, 13:27 to 14:15 and 22:10 PT on).
+
+def seen_slot(slot, colour, material='PETG', info_idx='GFG60'):
+    """A slot of a spool without an RFID tag, its material set on the printer's screen."""
+    return {'id': str(slot), 'state': 11, 'tray_type': material, 'tray_color': colour,
+            'cols': [colour], 'tray_info_idx': info_idx, 'tray_sub_brands': '',
+            'tray_id_name': '', 'tag_uid': '0' * 16, 'tray_uuid': '0' * 32, 'remain': -1}
+
+
+def seen_report(slots, tray_exist_bits='f', tray_now='255', snow=0xFFFF):
+    return {
+        'ams': {'ams': [{'id': '0', 'info': '10941023', 'humidity': '4', 'temp': '64.5',
+                         'tray': slots}],
+                'ams_exist_bits': '1', 'tray_exist_bits': tray_exist_bits,
+                'tray_is_bbl_bits': 'f', 'tray_now': tray_now, 'tray_tar': '255'},
+        'vir_slot': [dict(seen_slot(255, '161616FF'), remain=0)],
+        'device': {'extruder': {'state': 1, 'info': [{'id': 0, 'hnow': 0, 'snow': snow}]}}}
+
+
+def test_the_idle_h2s_with_four_spools_set_on_its_screen_seen(lines):
+    """22:10 PT on: four spools without tags, each set to PETG, nothing loaded."""
+    report = seen_report([seen_slot(0, 'F72323FF'), seen_slot(1, 'FFFFFFFF'),
+                          seen_slot(2, 'FFF144FF'), seen_slot(3, 'C1C1C1FF')])
+    assert [(s.place, s.material, s.colour, s.name, s.identified, s.loaded, s.empty,
+             s.unit_kind) for s in pr.sources(report, lines)] == [
+        ({'kind': 'external'}, 'PETG', '#161616', None, False, False, False, None),
+        *[({'kind': 'ams', 'unit': 0, 'slot': n}, 'PETG', colour, None, False, False, False,
+           'ams_2_pro')
+          for n, colour in enumerate(('#F72323', '#FFFFFF', '#FFF144', '#C1C1C1'))]]
+    assert lines == []
+
+
+def test_the_external_spool_loaded_beside_an_ams_is_read_from_snow_not_tray_now_seen(lines):
+    """13:27 PT: the AMS just fitted, its slots empty, the external spool still loaded:
+    `tray_now` "0" beside `snow` 0xFF00."""
+    report = seen_report([{'id': str(n), 'state': 0} for n in range(4)],
+                         tray_exist_bits='0', tray_now='0', snow=0xFF00)
+    sources = by_place(pr.sources(report, lines))
+    assert [k for k, s in sources.items() if s.loaded] == [('external', None, None)]
+    assert all(sources['ams', 0, n].empty for n in range(4))
+    assert lines == []
+
+
+@pytest.mark.parametrize('snow, tray_now, slot', [
+    (1, '1', 1), (0, '0', 0), (2, '2', 2), (3, '3', 3), (3, '255', 3), (1, '0', 1)])
+def test_a_slot_the_ams_feeds_is_named_by_snow_seen(lines, snow, tray_now, slot):
+    """13:42 to 13:48 PT: as each spool went in, the AMS fed it and `snow` named its slot;
+    `tray_now` agreed but for two reports."""
+    report = seen_report([seen_slot(n, 'FFFFFFFF', 'PLA', 'GFL99') for n in range(4)],
+                         tray_now=tray_now, snow=snow)
+    assert [k for k, s in by_place(pr.sources(report, lines)).items() if s.loaded] == \
+        [('ams', 0, slot)]
+
+
+def test_a_slot_takes_its_presence_bit_as_its_spool_goes_in_seen(lines):
+    """13:42:56 PT: the first spool, in slot 1, filled by the printer as PLA; `tray_exist_bits`
+    "2"; the other three slots send only `id` and `state` 0."""
+    report = seen_report([{'id': '0', 'state': 0}, seen_slot(1, 'FFFFFFFF', 'PLA', 'GFL99'),
+                          {'id': '2', 'state': 0}, {'id': '3', 'state': 0}],
+                         tray_exist_bits='2')
+    sources = by_place(pr.sources(report, lines))
+    assert [n for n in range(4) if not sources['ams', 0, n].empty] == [1]
+    assert (sources['ams', 0, 1].material, sources['ams', 0, 1].colour) == ('PLA', '#FFFFFF')
+    assert lines == []
+
+
+def test_a_spool_in_whose_material_is_not_set_reads_as_empty_seen(lines):
+    """13:46:31 to 13:51:51 PT: slot 3's spool in (its bit set) with no material: `state` 9."""
+    report = seen_report([seen_slot(n, 'FFFFFFFF') for n in range(3)]
+                         + [{'id': '3', 'state': 9}])
+    sources = by_place(pr.sources(report, lines))
+    assert sources['ams', 0, 3].empty and sources['ams', 0, 3].material is None
+    assert lines == []
+
+
 def test_the_kinds_a_start_can_name_are_the_contracts_places():
     """`UNIT_KINDS` says which units a start can name; the contract's
     `filament-source-places.json` lists them."""
