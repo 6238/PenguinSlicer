@@ -53,17 +53,14 @@ FRONT_REPORTS = {
     },
     "front.sign_in_failed": {
         "status": 401, "retryable": False, "kind": USER,
-        "message": "Your sign-in could not be finished: what came back from your CAD "
-                   "program was not the answer to this browser's own sign-in, or could not "
-                   "be used.",
+        "message": "Your sign-in could not be finished.",
         "remedy": "Sign in again.",
     },
     "front.sign_in_limited": {
         # More failed sign-ins in a minute from the client's address, or the whole
         # service's, than the limit (signing_in.py): Onshape is not asked.
         "status": 429, "retryable": True, "kind": USER,
-        "message": "Too many sign-ins that could not be finished came from here in the "
-                   "last minute.",
+        "message": "Too many sign-ins failed in the last minute.",
         "remedy": "Wait a minute, then sign in again.",
     },
     "front.sign_in_unavailable": {
@@ -83,7 +80,7 @@ FRONT_REPORTS = {
     },
     "front.group_not_allowed": {
         "status": 403, "retryable": False, "kind": USER,
-        "message": "This was asked for a group your sign-in does not include.",
+        "message": "You are not in that group.",
         "remedy": "Choose one of your own groups and try again.",
     },
     "front.configuration_changed": {
@@ -119,7 +116,7 @@ FRONT_REPORTS = {
     },
     "front.slice_unknown": {
         "status": 404, "retryable": False, "kind": USER,
-        "message": "The server knows of no such slice.",
+        "message": "PenguinSlicer has no record of this slice.",
         "remedy": "Slice the plate again.",
     },
     "front.sliced_file_not_ready": {
@@ -137,7 +134,7 @@ FRONT_REPORTS = {
     "front.delivery_unknown": {
         # As contracts/examples/wizard-front/printer-delivery-unknown.json holds it.
         "status": 404, "retryable": False, "kind": USER,
-        "message": "The server knows of no such print.",
+        "message": "PenguinSlicer has no record of this print.",
         "remedy": "Look at the printer's status at the top of the panel.",
     },
     "front.too_many_streams": {

@@ -20,7 +20,7 @@
         "error": {
           "code": "delivery.printer_refused_stop",
           "message": "The printer refused to stop the print.",
-          "remedy": "The print can be stopped at the printer's screen.",
+          "remedy": "The print can be stopped on the printer's screen.",
           "retryable": true,
           "detail": "print stop s4e0b9c27d1f6a385 of delivery job j8c03a5f1 was sent to the printer at 2026-11-28T18:09:12Z; the printer answered 'FAIL' with the reason 'ERROR COMMAND'"
         }

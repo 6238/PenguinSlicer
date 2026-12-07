@@ -168,7 +168,7 @@ def _ask_until_answered(prompt, text):
 
 
 def _choose_printer(prompt, say, reach=lambda ip: True):
-    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name),
+    """Ask which printer to pair with (the administrator at the console answers). Returns (ip, serial, model, name),
     or None when `reach(ip)` says a typed address cannot be reached (it has said why)."""
     try:
         found = discover(timeout=DISCOVERY_SECONDS)
@@ -431,13 +431,13 @@ def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
                 code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
-        said = (f"{path} holds no token and no pairing code is waiting -- run "
-                f"{commands.say('pair')} first")
+        said = f"The printer connector is not paired. Run {commands.say('pair')} first."
         if last_log is None:
             log(said)
             last_log = now
         elif now - last_log >= not_paired_every:
-            repeat(f"{said} (waited {int(now - started)}s)")
+            # The settings file's path only in the log file's reminder, not on the screen.
+            repeat(f"{said} (waited {int(now - started)}s; {path} holds no token)")
             last_log = now
         sleep(interval)
 

@@ -570,7 +570,7 @@ def test_a_send_to_a_connector_silent_two_minutes_names_the_minutes(bench):
     bench2.clock.advance(121)
     answer = bench2.relay.send(ALEX, sliced_file())
     assert answer.body['code'] == 'delivery.connector_silent'
-    assert '2 minutes ago' in answer.body['message']
+    assert 'for 2 minutes' in answer.body['message']
 
 
 @pytest.mark.parametrize('snapshot, code', [
@@ -663,13 +663,9 @@ def test_a_send_for_another_nozzle_is_refused_and_the_status_said_so(bench):
     assert answer.body['message'] == ('This plate was sliced for a 0.6 mm high-flow nozzle; '
                                       'the printer reports a 0.6 mm standard nozzle.')
     # The external spool, PETG as the plate and loaded, is preselected; neither it nor the
-    # AMS slot of PETG was identified by its tag, so each choosable source is warned of.
-    unread = ('The printer has not identified this spool; the plate was sliced for PETG.')
+    # AMS slot of PETG carries a tag, and both report the plate's material: no warning.
     assert verdict == {'print_from': {'kind': 'external'}, 'send_allowed': False,
-                       'refusal': answer.body,
-                       'warnings': [{'place': {'kind': 'external'}, 'message': unread},
-                                    {'place': {'kind': 'ams', 'unit': 0, 'slot': 0},
-                                     'message': unread}]}
+                       'refusal': answer.body, 'warnings': []}
     assert bench.log.events('send')[-1]['status'] == 409
     assert not bench.store.list(rec.deliveries_prefix(GROUP))
 
@@ -1405,10 +1401,11 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
     assert {key: final['error'][key] for key in ('code', 'message', 'remedy', 'retryable',
                                                  'where')} == {
         'code': 'delivery.upload_failed',
-        'message': "The file could not be sent to the printer; the printer's storage may be "
-                   'full.',
-        'remedy': 'Check that the printer is switched on and on its network and that its '
-                  'storage has room, then send the print again.',
+        'message': "The printer connector could not send the file to the printer. The "
+                   "printer's storage may be full.",
+        'remedy': 'Check that the printer is on and connected to the same network as the '
+                  'computer running the printer connector, and that its storage has room, '
+                  'then send the print again.',
         'retryable': True, 'where': {'stage': 'uploading'}}
     assert final['printer_fault'] is None
 

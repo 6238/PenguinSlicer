@@ -16,9 +16,11 @@ from printer_helpers import (app, bucket, calls, client, example, log, open_,  #
 from sliced_helpers import ENDED, GROUP, JOB, SUMMARY, USER, at, queued, write_stored
 
 #: What the plate of the sliced file's contract example needs (contracts/sliced-file.md,
-#: "To be built"), written here since its example is not yet read as built.
-NEEDS = {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow"}
-PLATE = relay_fake.PlateNeeds(material="PLA", nozzle_diameter_mm=0.4, nozzle_flow="high_flow")
+#: "Summary").
+NEEDS = {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
+         "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+PLATE = relay_fake.PlateNeeds(material="PLA", nozzle_diameter_mm=0.4, nozzle_flow="high_flow",
+                              filament_id="GFA00", filament_profile="Bambu PLA Basic")
 NONE = relay_fake.PlateNeeds(material=None, nozzle_diameter_mm=None, nozzle_flow=None)
 HOUR = 3600
 
@@ -43,10 +45,16 @@ def status(client, query=f"?slice={JOB}"):
 
 # The send.
 
-def test_the_three_fields_of_the_summary_reach_the_sliced_files_needs(client, relay, bucket,
-                                                                     log):
+def test_the_fields_of_the_summary_reach_the_sliced_files_needs(client, relay, bucket, log):
+    assert SUMMARY == dict(SUMMARY, **NEEDS), "the contract's example carries every field"
     assert sent_needs(client, relay, bucket, **NEEDS) == PLATE
     assert log.events("plate_needs_unreadable") == []
+
+
+def test_a_summary_of_before_the_filament_profile_gives_the_three_alone(client, relay, bucket):
+    three = {k: NEEDS[k] for k in ("material", "nozzle_diameter_mm", "nozzle_flow")}
+    assert sent_needs(client, relay, bucket, **three) == \
+        relay_fake.PlateNeeds(material="PLA", nozzle_diameter_mm=0.4, nozzle_flow="high_flow")
 
 
 def test_a_summary_without_them_gives_no_needs(client, relay, bucket):
@@ -55,7 +63,8 @@ def test_a_summary_without_them_gives_no_needs(client, relay, bucket):
 
 
 @pytest.mark.parametrize("field, value", [("material", None), ("nozzle_diameter_mm", None),
-                                          ("nozzle_flow", None)])
+                                          ("nozzle_flow", None), ("filament_id", None),
+                                          ("filament_profile", None)])
 def test_a_field_given_as_null_is_none_with_no_line(client, relay, bucket, log, field,
                                                     value):
     needs = sent_needs(client, relay, bucket, **dict(NEEDS, **{field: value}))
@@ -76,6 +85,8 @@ def test_one_field_alone_still_gives_needs_the_others_none(client, relay, bucket
     ("nozzle_diameter_mm", float("nan")), ("nozzle_diameter_mm", [0.4]),
     ("nozzle_flow", "High Flow"), ("nozzle_flow", "Standard"), ("nozzle_flow", 1),
     ("nozzle_flow", {"flow": "standard"}),
+    ("filament_id", 99), ("filament_id", "G" * 17), ("filament_id", ["GFA00"]),
+    ("filament_profile", "P" * 65), ("filament_profile", True),
 ])
 def test_a_field_of_the_wrong_type_is_passed_as_none_with_a_line(client, relay, bucket, log,
                                                                  field, value):

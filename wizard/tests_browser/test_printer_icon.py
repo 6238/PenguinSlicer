@@ -106,10 +106,11 @@ DETAILS = [
                                          'The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)',
                                          "To stop the print instead, press Stop print."]),
     ("printer-gone-quiet.json", ["Alex Chen (you)", "61%", "No news since"]),
-    ("printer-offline-at-least.json", ["Not heard from for at least 3 minutes."]),
+    ("printer-offline-at-least.json", ["The printer connector has been offline for at least 3 minutes.",
+                                       "Check that the computer running the printer connector is on and online."]),
     ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
-    ("printer-not-followed.json", ["Not heard from for 21 minutes.", "Stopped following your print at", "How it ended is not known."]),
-    ("printer-paired.json", ["The printer connector has not finished pairing."]),
+    ("printer-not-followed.json", ["The printer connector has been offline for 21 minutes.", "Stopped following your print at", "How it ended is not known."]),
+    ("printer-paired.json", ["Pairing is not finished. The printer connector has not connected yet. Check that it is still running."]),
     ("printer-no-printer.json", ["No printer", "PenguinSlicer needs to be paired with a printer.", "How to pair a printer"]),
 ]
 

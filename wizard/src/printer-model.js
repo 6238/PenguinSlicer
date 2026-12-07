@@ -83,7 +83,9 @@ export const COLOUR = /^#[0-9A-Fa-f]{6}$/;
 const textOrNull = (v) => v === null || isString(v);
 
 function isSource(s) {
+  // (`profile` absent from a front server of before it, read as null)
   return isObject(s) && isPlace(s.place) && textOrNull(s.material) && textOrNull(s.colour) && textOrNull(s.name)
+    && (s.profile === undefined || textOrNull(s.profile))
     && ['identified', 'loaded', 'empty', 'choosable'].every((f) => typeof s[f] === 'boolean')
     && textOrNull(s.reason);
 }
@@ -94,7 +96,7 @@ function isSource(s) {
 export function filamentSourcesOf(printer) {
   const list = isObject(printer) ? printer.filament_sources : null;
   if (!Array.isArray(list) || !list.length || !list.every(isSource)) return null;
-  return list.map((s) => ({ ...s, key: placeKey(s.place), colour: s.colour !== null && COLOUR.test(s.colour) ? s.colour : null }));
+  return list.map((s) => ({ ...s, key: placeKey(s.place), profile: s.profile ?? null, colour: s.colour !== null && COLOUR.test(s.colour) ? s.colour : null }));
 }
 
 const isReport = (r) => isObject(r) && isString(r.code) && isString(r.message) && isString(r.remedy);

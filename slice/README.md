@@ -40,9 +40,12 @@ it, and whatever sends it to a printer never opens it. With it comes a **summary
 file's name, the number of instances, Orca's predicted print time, the filament used in
 metres and in grams, the number of layers, Orca's warnings about the plate, the slice
 service's own warnings about the parts, and what the plate needs of the printer: the
-filament's material, and the nozzle's diameter and flow (standard or high flow), each as
-the chosen profiles give it, so that printer delivery can tell whether the printer is set up
-for this plate. A number Orca did not report, or a need the profiles do not state in a form
+filament's material and the filament profile it was sliced for (its id, the one a Bambu
+printer reports for a spool set to that profile, and its name, such as Generic PETG), and the
+nozzle's diameter and flow (standard or high flow), each as the chosen profiles give it, so
+that printer delivery can tell whether the printer is set up for this plate. The slice
+service also keeps, beside the contracts, a table of every filament profile id of its
+catalog with the profile's name, which printer delivery uses to name a printer's spool. A number Orca did not report, or a need the profiles do not state in a form
 the slice service reads, is left empty and the sliced file is still good. The wizard's Preview step draws its layers from the sliced file itself; the slice
 service produces nothing else for it.
 
@@ -1249,7 +1252,7 @@ table below, "the service's words" means those two sentences.
 | The plate is not acceptable | Which instance is off the plate or too tall, or which two instances are closer than the spacing | Move them, press Arrange, turn supports off, or remove some and print them later |
 | A profile or setting is not accepted | To choose from the lists. A setting the slice service does not take is named ("cannot be changed here"), its reason going to the log; a value that does not fit is named with what it must be | Choose again |
 | Orca refuses settings that each passed the table of settings but do not work together or on this printer (a first layer higher than the nozzle is wide, for one) | That the slicer cannot use these print settings together on this printer, naming the settings the plate changes from its profile. Orca's own reason goes to the log only | Put one of those settings back to the profile's value; the wizard offers Back to Settings |
-| The slicer is busy: all five places are taken | "The slicer is busy, try again in a minute." | Slice again; the same plate may succeed unchanged. The page does not try again by itself |
+| The slicer is busy: all five places are taken | "The slicer is busy with other plates." | Wait a minute and slice again; the same plate may succeed unchanged. The page does not try again by itself |
 | The plate needs too much memory | "This plate is too large to slice." The memory ceiling and the peak go to the log | Remove some instances or the largest part and print them later; for a single instance, split or simplify the part |
 | The slice ran out of time | "The slicer took too long on this plate." | The same remedies |
 | Orca found two instances' paths would meet | Which two, and that supports are the likely cause when they are on | Spread them out, turn supports off, or remove some and print them later |
@@ -1417,7 +1420,9 @@ of line.*
 The owner runs the service alone and cannot look at a user's screen, so the log has
 to answer what went wrong and whether the service is the right size. The slice service
 writes one line for every change of a slice job's state, and one for a plate refused
-before any slice job exists. The line that ends a slice job carries the figures for
+before any slice job exists. The line that accepts a slice job says how many slice jobs
+were running or waiting before it, so that the log shows whether slicing queued. The line
+that ends a slice job carries the figures for
 sizing: how long it waited, how long Orca ran, Orca's peak memory beside the memory
 ceiling and beside the estimate, the estimated and actual time with Orca's processor time,
 the sizes of the parts and of the sliced file in bytes, and the number of parts and of

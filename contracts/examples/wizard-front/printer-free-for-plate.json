@@ -26,7 +26,8 @@
         "place": {"kind": "external"},
         "material": "PLA",
         "colour": "#1A1A1A",
-        "name": "Generic PLA",
+        "name": null,
+        "profile": "PolyLite PLA",
         "identified": false,
         "loaded": false,
         "empty": false,
@@ -38,6 +39,7 @@
         "material": "PLA",
         "colour": "#FFFFFF",
         "name": "Bambu PLA Basic",
+        "profile": "Bambu PLA Basic",
         "identified": true,
         "loaded": false,
         "empty": false,
@@ -49,6 +51,7 @@
         "material": "PETG",
         "colour": "#F2C200",
         "name": "Bambu PETG HF",
+        "profile": "Bambu PETG HF",
         "identified": true,
         "loaded": false,
         "empty": false,
@@ -60,6 +63,7 @@
         "material": "PLA",
         "colour": "#E4572E",
         "name": "Bambu PLA Basic",
+        "profile": "Bambu PLA Basic",
         "identified": true,
         "loaded": true,
         "empty": false,
@@ -71,6 +75,7 @@
         "material": null,
         "colour": null,
         "name": null,
+        "profile": null,
         "identified": false,
         "loaded": false,
         "empty": true,
@@ -84,12 +89,8 @@
       "refusal": null,
       "warnings": [
         {
-          "place": {"kind": "external"},
-          "message": "The printer has not identified this spool; the plate was sliced for PLA."
-        },
-        {
           "place": {"kind": "ams", "unit": 0, "slot": 1},
-          "message": "This spool is PETG; the plate was sliced for PLA."
+          "message": "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
         }
       ]
     }

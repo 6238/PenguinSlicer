@@ -367,9 +367,9 @@ the connector is started again it reconnects and works, with no pairing again.
   printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
   a week, with and without a restart of the front server meanwhile.
 - **While the connector is silent** the printer-status icon shows Offline, the printer
-  details say how long the printer has not been heard from
+  details say how long the printer connector has been offline
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
-  is disabled with a message that Send comes back when the printer answers. The connector's
+  is disabled with a message that Send comes back when the printer connector is online again. The connector's
   first sync (its regular request to the relay, described below) puts all three back.
   Built: the relay already counts a connector not heard for two minutes as silent and
   refuses a send, saying for how many minutes.
@@ -742,8 +742,9 @@ minutes after the connector collected the delivery job.
 
 From the moment the relay says yes, a cancel is refused, and the refusal is exact about
 what is known. Until the connector reports that the start command went, the user is told
-that the connector may already have sent it: stop the print, from PenguinSlicer or at the printer's
-screen, if it starts, otherwise wait for the delivery job to end before sending again. After that, the
+that the printer connector may already have told the printer to start it: stop the print, from
+PenguinSlicer or on the printer's screen, if it starts, otherwise send it again once PenguinSlicer
+shows how the print ended. After that, the
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
 
@@ -764,7 +765,7 @@ printer did not answer), the page says the print could not be stopped from here 
 it at the printer's screen. The printer answers the message that asks it to stop, and the
 connector passes that answer on to the relay at once, judging nothing itself: if the
 printer refuses, the page says so straight away, with the printer's reason kept in the log,
-and that the print can be stopped at the printer's screen. If the printer neither refuses
+and that the print can be stopped on the printer's screen. If the printer neither refuses
 nor stops, and is still printing thirty seconds after it was told, the page says the
 printer did not stop. Either way the user may ask again. A print
 that ends after the printer was told ends as stopped by the user who asked, and the printer
@@ -1198,7 +1199,7 @@ reads of the store for each request in those two minutes, and none after.
 
 ### How long a printer has been silent
 
-Built, and tested on fake clocks. The printer details say of an offline printer "Not heard from for 7 minutes", and
+Built, and tested on fake clocks. The printer details say of an offline printer "The printer connector has been offline for 7 minutes", and
 must still be able to say so after a restart of the front server, when the relay's memory
 is empty. The rule has three parts.
 
@@ -1206,7 +1207,7 @@ is empty. The rule has three parts.
    connector's last sync to the paired-printer record: one write at that moment, not one a
    minute while the connector is healthy, and no further write however long it stays off.
 2. A recorded time survives a restart of the front server and is used as it is: the
-   wizard says how long the printer has not been heard from, counted from that time.
+   wizard says how long the printer connector has been offline, counted from that time.
 3. After a restart of the front server, a paired connector not heard from within 2 minutes
    whose record holds no time (it was healthy, or silent for less than 2 minutes, when
    the front server restarted) is shown as silent "for at least" the time since the
@@ -2099,9 +2100,25 @@ nozzle and its filament sources (the external spool and each slot of the AMS, wi
 material, colour and name the printer reports); the sliced file says what the plate needs
 (the filament's material, the nozzle's diameter and its flow); a send is refused when the
 printer's nozzle is not the plate's, the sentence naming both; the user chooses which
-source to print from, with one preselected and a warning when its material is not the
-plate's or the printer has not identified the spool; and the printer connector starts the
-print from that source, and starts nothing if the chosen slot is found empty just before.
+source to print from, with one preselected; and the printer connector starts the print from
+that source, and starts nothing if the chosen slot is found empty just before. A source
+carries a warning when the material the printer reports for it is not the plate's, or the
+printer reports none; the warning says what is wrong, then what to do (load the plate's
+material, or correct or set the material on the printer's screen), and never stops a send.
+A material a person set on the printer's screen counts as much as one read from a spool's
+tag, for the external spool and the AMS alike, so a spool without a tag set to the plate's
+material carries no warning. Materials are compared by name, ignoring case and nothing
+else: PETG and PETG-CF are different materials. The printer also reports, for each spool, the
+filament profile it was set to, and the sliced file says which profile the plate was sliced
+for. The profile never warns: profiles of one material are taken as interchangeable (the
+owner's decision; the real H2S reports its spools set to PETG as PolyLite PETG, while the
+built-in default slices for Generic PETG, so a warning would show on every send). Filled
+materials stay apart, since every carbon- or glass-filled PETG profile names its own
+material (PETG-CF). The profile serves twice: the preselected source is one of the plate's
+own profile where there is one, then any of its material; and the printer's status names
+each spool's profile where the slice service's table of profile names knows it, so the page
+can show "PolyLite PETG" rather than "PETG". No warning stops a send, since a person who
+knows a slot's label is wrong may print from it on purpose.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
 
@@ -2194,7 +2211,7 @@ heard from for 3 weeks" of a connector heard a minute before the restart.
   connector's following syncs until it succeeds.
 - **Never clear it, and trust a recorded time only if the relay wrote it since it
   started.** No second write. After a restart every silent printer reads "for at least"
-  the time since the restart, so the exact "Not heard from for 3 weeks" is lost at every
+  the time since the restart, so the exact "The printer connector has been offline for 3 weeks" is lost at every
   deploy, which defeats the purpose of recording it.
 
 Recommendation: clear on the connector's return, and try a failed clearing again on the
@@ -2258,7 +2275,7 @@ anyone meaning to.
    or remove a record whose token was not collected within the code's fifteen minutes,
    so that the group reads "No printer" again and the pairing form returns to the
    printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that the printer connector has not finished pairing.
+   wizard say until then that pairing is not finished.
 
 What is built is the recommendation of each case: the relay refuses a second code with
 that sentence; pair says the connector is already paired and changes nothing unless asked to

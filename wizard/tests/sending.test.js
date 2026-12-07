@@ -13,7 +13,8 @@ import { createApi } from '../src/api.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { PAIRING_GUIDE } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createSending, sendView } from '../src/sending.js';
+import { sourceWords } from '../src/panel/send-step.js';
+import { createSending, notReadFromSpool, sendView } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
@@ -97,7 +98,7 @@ test('the page the Send step links to is in the repository and tells a user from
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
   assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
-  for (const heading of ['## What you need', '## At the computer the printer connector runs on', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
+  for (const heading of ['## What you need', '## At the computer running the printer connector', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
     assert.ok(page.includes(`\n${heading}\n`), heading);
   }
   assert.match(page, /printer details/);
@@ -164,12 +165,12 @@ test('offline with no print followed: the amber message with the minutes, "at le
   assert.equal(v.kind, 'offline');
   assert.equal(v.sendOff, true);
   const minutes = Math.floor((p.silent_for_s + 60) / 60);
-  assert.equal(v.message.what, `Shop H2S has not been heard from for at least ${minutes} minutes, so Send waits.`);
-  assert.equal(v.message.todo, 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.');
+  assert.equal(v.message.what, `The printer connector has been offline for at least ${minutes} minutes, so you cannot send yet.`);
+  assert.equal(v.message.todo, 'Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.');
   assert.equal(v.message.download, true);
   const exact = { ...at, printer: { ...p, silent_for_s: 420, silent_at_least: false } };
   v = view(exact);
-  assert.equal(v.message.what, 'Shop H2S has not been heard from for 7 minutes, so Send waits.');
+  assert.equal(v.message.what, 'The printer connector has been offline for 7 minutes, so you cannot send yet.');
 });
 
 test('out of the connector\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
@@ -177,12 +178,12 @@ test('out of the connector\'s reach, and a state not understood: their amber mes
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
   assert.equal(v.sendOff, true);
-  assert.equal(v.message.what, 'Shop H2S does not answer the computer the printer connector runs on, so Send waits.');
-  assert.equal(v.message.todo, 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.');
+  assert.equal(v.message.what, 'Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.');
+  assert.equal(v.message.todo, 'Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.');
   assert.equal(v.message.download, true);
   v = view({ offered: true, printer: { ...base, state: 'not_understood' }, answeredAt: 0 });
   assert.equal(v.kind, 'not_understood');
-  assert.equal(v.message.what, 'Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.');
+  assert.equal(v.message.what, 'PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.');
   assert.equal(v.message.todo, 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.');
 });
 
@@ -641,6 +642,9 @@ const PLATE = {
   for_plate: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate.json', import.meta.url), 'utf8')),
   nozzle_refused: JSON.parse(readFileSync(new URL('../../contracts/examples/wizard-front/printer-free-for-plate-nozzle-refused.json', import.meta.url), 'utf8')),
 };
+// The relay's warning for the example's slot of PETG; its external spool, PLA set at the
+// printer's screen with no tag, is the plate's material and carries none.
+const PETG_NOT_PLA = "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen.";
 const plate = (name, change = (p) => p) => {
   const body = structuredClone(PLATE[name]);
   change(body.printer);
@@ -720,9 +724,39 @@ test('"Print from": every source the printer reports, the relay\'s preselection 
   assert.equal(m.button.disabled, false);
   assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES });
   assert.equal(`${T.CLEAR_PLATE}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
-  assert.deepEqual(m.view.sources.map((s) => s.warning), [
-    'The printer has not identified this spool; the plate was sliced for PLA.', null,
-    'This spool is PETG; the plate was sliced for PLA.', null, null]);
+  assert.deepEqual(m.view.sources.map((s) => s.warning), [null, null, PETG_NOT_PLA, null, null]);
+});
+
+test('each source shows its profile\'s name where the relay gives it; one whose tag was not read is marked, a tagged one and an empty slot are not', async () => {
+  // The example's external spool is PLA with no tag read, PolyLite PLA by its profile; its AMS
+  // spools were read from their tags; slot 3 is empty.
+  const { sending } = await setUp({ printer: plate('for_plate') });
+  const shown = sending.model().view.sources;
+  assert.deepEqual(shown.map((s) => s.notReadFromSpool), [true, false, false, false, false]);
+  const tip = "The printer could not read this spool. Its material and colour are what was set on the printer's screen, or the printer's own default.";
+  assert.deepEqual(shown.map((s) => sourceWords(s)), [
+    { where: 'External spool', said: 'PolyLite PLA', mark: 'Not read from the spool', tip },
+    { where: 'AMS 1, slot 1', said: 'Bambu PLA Basic', mark: null, tip: null },
+    { where: 'AMS 1, slot 2', said: 'Bambu PETG HF', mark: null, tip: null },
+    { where: 'AMS 1, slot 3', said: 'Bambu PLA Basic', mark: null, tip: null },
+    { where: 'AMS 1, slot 4', said: 'empty', mark: null, tip: null },
+  ]);
+});
+
+test('without a profile\'s name a source shows its material and its spool\'s name, as before', async () => {
+  // (a front server of before `profile`, or an id the table does not hold)
+  const { sending } = await setUp({ printer: plate('for_plate', (p) => {
+    for (const s of p.filament_sources) delete s.profile;
+    p.filament_sources[1].profile = null;
+  }) });
+  assert.deepEqual(sending.model().view.sources.slice(0, 3).map((s) => sourceWords(s).said),
+    ['PLA', 'PLA · Bambu PLA Basic', 'PETG · Bambu PETG HF']);
+});
+
+test('a source with no tag and no material reported carries no mark: nothing was set', () => {
+  const s = { place: { kind: 'external' }, material: null, profile: null, name: null, identified: false, empty: false };
+  assert.equal(notReadFromSpool(s), false);
+  assert.deepEqual(sourceWords({ ...s, notReadFromSpool: notReadFromSpool(s) }), { where: 'External spool', said: 'not reported', mark: null, tip: null });
 });
 
 test('with nothing preselected Send is off until a source is chosen', async () => {
@@ -739,11 +773,9 @@ test('with nothing preselected Send is off until a source is chosen', async () =
 test('a source with a warning shows it and Send stays on; the warning goes with another choice', async () => {
   const { sending } = await setUp({ printer: plate('for_plate') });
   sending.pick('ams:0:1');
-  assert.equal(sending.model().warning, 'This spool is PETG; the plate was sliced for PLA.');
+  assert.equal(sending.model().warning, PETG_NOT_PLA);
   assert.equal(sending.model().button.disabled, false);
   sending.pick('external');
-  assert.equal(sending.model().warning, 'The printer has not identified this spool; the plate was sliced for PLA.');
-  sending.pick('ams:0:0');
   assert.equal(sending.model().warning, null);
 });
 

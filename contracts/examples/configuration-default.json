@@ -1,7 +1,7 @@
 {
   "format": 1,
   "printer": "Bambu Lab H2S 0.6 nozzle",
-  "upload_units": "in",
+  "upload_units": "mm",
   "filaments": [
     {
       "name": "PETG",

@@ -13,7 +13,9 @@ and the refusals of a send naming one, all from the relay's reading of the print
 of the kinds of unit a start can name (`UNIT_KINDS`).
 """
 
+import json
 import math
+import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -26,9 +28,21 @@ FLOW_WORDS = {'standard': 'standard', 'high_flow': 'high-flow'}
 #: Why a source cannot be chosen.
 CANNOT_START_FROM = 'The printer connector cannot start a print from this unit.'
 EMPTY_SLOT = 'This slot is empty.'
-#: The warnings on a choosable source (a warning never refuses a send).
-MATERIAL_DIFFERS = 'This spool is {spool}; the plate was sliced for {plate}.'
-NOT_IDENTIFIED = 'The printer has not identified this spool; the plate was sliced for {plate}.'
+#: The warnings on a choosable source (a warning never refuses a send): what is wrong, then
+#: what to do. A material set on the printer's screen counts as a tag's: whether the tag was
+#: read plays no part.
+MATERIAL_DIFFERS = ('The printer reports this spool as {spool}, but the plate was sliced for '
+                    "{plate}. Load {plate}, or correct the material on the printer's screen.")
+NO_MATERIAL = ('The printer reports no material for this spool. The plate was sliced for '
+               "{plate}. Set the spool's material on the printer's screen.")
+#: The contract's table of filament profile names (contracts/sliced-file.md, "Filament profile
+#: names"), the slice service's catalog's ids with their profiles' short names; this copy is
+#: held to the contract's by a test. It names a source's profile in `filament_sources`; a
+#: profile never warns (the owner, Mon 2026-12-07: profiles of one material are interchangeable
+#: here, and the H2S's spools set to PETG report PolyLite PETG beside the default Generic PETG).
+with open(os.path.join(os.path.dirname(__file__), 'filament_profile_names.json'),
+          encoding='utf-8') as _fh:
+    PROFILE_NAMES = json.load(_fh)
 
 
 def _rounded(value):
@@ -99,36 +113,61 @@ class Choices:
 
 
 def _same_material(one, other):
-    """Two materials are the same when equal after trimming and upper-casing."""
+    """Two materials are the same when equal after trimming and upper-casing. Both sides name
+    a filament type in one vocabulary (the plate's from the profile's `filament_type`, the
+    printer's `tray_type`), so no family is guessed: `PETG` is not `PETG-CF`."""
     return (isinstance(one, str) and isinstance(other, str)
             and one.strip().upper() == other.strip().upper() and bool(one.strip()))
 
 
+def _profile_id(value):
+    return value.strip().upper() if isinstance(value, str) and value.strip() else None
+
+
+def _same_profile(source, needs):
+    """True when the plate and the printer both give a filament profile id for the spool and
+    the two are the same; it only orders the preselection, and never warns."""
+    plate, spool = _profile_id(getattr(needs, 'filament_id', None)), _profile_id(source.profile_id)
+    return plate is not None and plate == spool
+
+
+def profile_name(source):
+    """The short name of the filament profile the printer reports for a source, from the
+    table of filament profile names; None for an id the table does not hold, or none."""
+    return PROFILE_NAMES.get(_profile_id(source.profile_id) or '')
+
+
 def _warning(source, material):
-    """The relay's sentence for a choosable source against the plate's material, or None.
-    A material that differs is said first; a spool the printer did not identify, or whose
-    material it does not report, is said otherwise."""
-    if source.material is not None and not _same_material(source.material, material):
+    """The relay's sentence for a choosable source against the plate's material, or None:
+    none when the printer reports the plate's material, whatever the filament profile and
+    whether a tag or a person on the printer's screen set it; otherwise the material that
+    differs, or that none is reported."""
+    if source.material is None:
+        return NO_MATERIAL.format(plate=material)
+    if not _same_material(source.material, material):
         return MATERIAL_DIFFERS.format(spool=source.material, plate=material)
-    if not source.identified or source.material is None:
-        return NOT_IDENTIFIED.format(plate=material)
     return None
 
 
+def _first_in_order(sources):
+    """The loaded source, else the first AMS slot, else the external spool, else None."""
+    ams = [s for s in sources if s.place.get('kind') == 'ams']
+    external = [s for s in sources if s.place.get('kind') == 'external']
+    return ([s for s in sources if s.loaded] or ams or external or [None])[0]
+
+
 def choices(needs: Optional[PlateNeeds], sources, *, can_choose: bool) -> Choices:
-    """Among the choosable sources only: the loaded source if its material is the plate's;
-    else the first AMS slot whose material is; else the external spool if its material is;
-    else None. With no material for the plate, or no sources, nothing is preselected and
-    nothing warned of."""
+    """Among the choosable sources only, first those of the plate's material and filament
+    profile, then those of its material, each in the order: the loaded source, the first AMS slot, the external spool; else None. With no
+    material for the plate, or no sources, nothing is preselected and nothing warned of."""
     material = needs.material if needs is not None else None
     if not isinstance(material, str) or not material.strip() or not sources:
         return Choices(None, [])
     material = material.strip()
     choosable = [s for s in sources if _why_not(s, can_choose) is None]
     matching = [s for s in choosable if _same_material(s.material, material)]
-    ams = [s for s in matching if s.place.get('kind') == 'ams']
-    external = [s for s in matching if s.place.get('kind') == 'external']
-    picked = ([s for s in matching if s.loaded] or ams or external or [None])[0]
+    picked = (_first_in_order([s for s in matching if _same_profile(s, needs)])
+              or _first_in_order(matching))
     warnings = []
     for source in choosable:
         message = _warning(source, material)
@@ -233,7 +272,9 @@ def source_objects(sources, *, can_choose: bool) -> Optional[list]:
         reason = _why_not(source, can_choose)
         objects.append({
             'place': dict(source.place), 'material': source.material,
-            'colour': source.colour, 'name': source.name, 'identified': source.identified,
+            'colour': source.colour, 'name': source.name,
+            'profile': None if source.empty else profile_name(source),
+            'identified': source.identified,
             'loaded': source.loaded, 'empty': source.empty, 'choosable': reason is None,
             'reason': reason})
     return objects

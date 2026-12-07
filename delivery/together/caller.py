@@ -57,14 +57,14 @@ def bad_request(detail):
 
 
 def slice_unknown(slice_id):
-    return _report('front.slice_unknown', 'The server knows of no such slice.',
+    return _report('front.slice_unknown', 'PenguinSlicer has no record of this slice.',
                    'Slice the plate again.',
                    f'no sliced file of slice {slice_id!r:.80} for this user in group '
                    f'{USER.group}')
 
 
 def delivery_unknown(delivery):
-    return _report('front.delivery_unknown', 'The server knows of no such print.',
+    return _report('front.delivery_unknown', 'PenguinSlicer has no record of this print.',
                    "Look at the printer's status at the top of the panel.",
                    f'no delivery job {delivery!r:.80} sent by this user in group '
                    f'{USER.group}')

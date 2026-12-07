@@ -61,13 +61,17 @@ class Asker:
 
 @dataclass(frozen=True)
 class PlateNeeds:
-    """What a plate needs of the printer, the three fields of the sliced file's summary:
-    the filament's material, the nozzle's diameter in millimetres and its flow (`standard`,
-    `high_flow`); each None when the summary does not say it."""
+    """What a plate needs of the printer, from the sliced file's summary: the filament's
+    material, the nozzle's diameter in millimetres and its flow (`standard`, `high_flow`),
+    and the filament profile's id and short name (`GFG99`, `Generic PETG`); each None when the
+    summary does not say it (the last two for every sliced file of before they were
+    written)."""
 
     material: Optional[str]
     nozzle_diameter_mm: Optional[float]
     nozzle_flow: Optional[str]
+    filament_id: Optional[str] = None
+    filament_profile: Optional[str] = None
 
 
 @dataclass(frozen=True)

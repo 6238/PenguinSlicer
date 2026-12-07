@@ -199,8 +199,8 @@ class FrontStandIn:
         if path == "/api/slices":
             if self.busy:
                 self.busy -= 1 if self.busy > 0 else 0
-                return self.json(handler, 503, report("slice.busy", "The slicer is busy, try "
-                                                      "again in a minute."))
+                return self.json(handler, 503, report("slice.busy", "The slicer is busy with "
+                                                      "other plates."))
             self.plate = json.loads(body)
             return self.json(handler, 202, {"slice": {"id": "s1", "progress": {
                 "job": "s1", "state": "queued", "ahead": 0, "sequence": 1, "elapsed_s": 0}}})

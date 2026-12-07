@@ -20,6 +20,7 @@ import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitCon
 import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
 import * as W from '../layout-sentences.js';
+import { chooseOrbitCentre, orbitAboutWhatIsSeen } from '../orbit.js';
 import { BAD, SELECTED, SELECTED_BAD, bodyColours } from './layout-colours.js';
 import { createFrameStats } from '../preview/frame-stats.js';
 import { createSweep, gripOf, placedShape, relFor, turnedAbout } from '../turning.js';
@@ -167,6 +168,8 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.addEventListener('change', invalidate);
+  // a turn of the view pivots about what is under the pointer when it begins (orbit.js)
+  orbitAboutWhatIsSeen(controls, canvas, (at) => chooseOrbitCentre(surfaceAt, at, contentsCentre));
 
   let printer = null;
   let plateGroup = null;
@@ -451,6 +454,23 @@ export function createLayoutView(container, { layout, geometry, frames, colourOf
   function planePoint(z) {
     const p = new THREE.Vector3();
     return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p) ? p : null;
+  }
+  // The orbit centre's two sources (orbit.js): the surface at `at` (the view's normalised
+  // coordinates), an instance or else the plate; and the centre of the instances' box, half way
+  // up, or the plate's centre when there are none.
+  function surfaceAt(at) {
+    ndc.set(at[0], at[1]);
+    raycaster.setFromCamera(ndc, camera);
+    const hit = hitInstance();
+    if (hit) return hit.point.toArray();
+    const p = planePoint(0);
+    if (!p || !printer || raycaster.ray.direction.z >= 0) return null;
+    return p.x >= printer.min[0] && p.x <= printer.max[0] && p.y >= printer.min[1] && p.y <= printer.max[1] ? p.toArray() : null;
+  }
+  function contentsCentre() {
+    const b = boxOf(model.instances);
+    if (b) return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.tall / 2];
+    return printer ? [(printer.min[0] + printer.max[0]) / 2, (printer.min[1] + printer.max[1]) / 2, 0] : null;
   }
   function hitInstance() {
     const hits = raycaster.intersectObjects([...meshes.values()], false);

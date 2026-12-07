@@ -147,17 +147,100 @@ def test_a_log_bucket_that_cannot_be_read_is_status_1(tmp_path):
 
 # The reports.
 
-def test_errors_are_counted_by_code(folder):
+def test_errors_are_grouped_by_component_and_code_with_users_and_first_and_last_time(folder):
     write(folder, "2026-12-06T01:01:00Z",
-          line("2026-12-06T01:00:10Z", event="error", code="front.slice_unreachable"),
-          line("2026-12-06T01:00:20Z", "slice", "slice_job", error_code="slice.out_of_memory"),
+          line("2026-12-06T01:00:10Z", event="error", code="front.slice_unreachable",
+               user_key="u2", detail="the slice service did not answer\nTraceback ..."),
+          line("2026-12-06T01:00:15Z", event="error", code="front.slice_unreachable",
+               user_key="u3", detail="a later sentence"),
+          line("2026-12-06T01:00:20Z", "slice", "slice_job", error_code="slice.out_of_memory",
+               user_key="u1", error_detail="Orca passed its memory ceiling"),
           line("2026-12-06T01:00:30Z", "wizard", "failure",
-               error={"code": "front.unexpected"}),
+               error={"code": "front.unexpected", "detail": "d" * 300, "message": "m" * 300}),
+          line("2026-12-06T01:00:40Z", "wizard", "failure_report", what="webgl_lost",
+               user_key="u1", detail="the drawing context was lost"),
+          line("2026-12-06T01:00:50Z", "slice", "slice_job", error_code="slice.part_missing",
+               user_key="u1", error_detail="the part Secret Bracket.stl was not found"),
           name_part="11111111")
     status, out, _err = run(folder, "--report", "errors")
     assert status == 0 and out[0].startswith("errors: Fri 12-04 17:03:00.000 PT to Sat")
-    assert out[1:] == ["      2  front.slice_unreachable", "      1  front.unexpected",
-                       "      1  slice.out_of_memory"]
+    # Only the code and the error's own sentence for a user: a `detail` can name a part or a
+    # file, and never reaches the text report.
+    assert out[1:4] == [
+        "      3  front error front.slice_unreachable  2 users  "
+        "Sat 12-05 16:59:30.000 PT to Sat 12-05 17:00:15.000 PT",
+        "      1  slice slice_job slice.out_of_memory  1 user  "
+        "Sat 12-05 17:00:20.000 PT to Sat 12-05 17:00:20.000 PT",
+        "      1  slice slice_job slice.part_missing  1 user  "
+        "Sat 12-05 17:00:50.000 PT to Sat 12-05 17:00:50.000 PT"]
+    assert out[4].startswith("      1  wizard failure front.unexpected  0 users  ")
+    assert out[5] == "           " + "m" * 157 + "..."
+    assert out[6].startswith("      1  wizard failure_report webgl_lost  1 user  ")
+    assert not any("Secret" in text or "Orca passed" in text or "drawing context" in text
+                   for text in out)
+    status, out, _err = run(folder, "--report", "errors", "--json")
+    [report] = [json.loads(text) for text in out]
+    details = {g["code"]: g["detail"] for g in report["groups"]}
+    assert details["slice.part_missing"] == "the part Secret Bracket.stl was not found"
+    assert details["front.slice_unreachable"] == "the slice service did not answer"
+
+
+def test_the_grouped_errors_as_json(folder):
+    write(folder, "2026-12-06T01:01:00Z",
+          line("2026-12-06T01:00:00Z", "wizard", "failure_report", what="loop_guard_tripped",
+               page="p1"),
+          name_part="11111111")
+    status, out, _err = run(folder, "--report", "errors", "--json")
+    [report] = [json.loads(text) for text in out]
+    assert status == 0 and report["report"] == "errors"
+    assert report["since"] == "Fri 12-04 17:03:00.000 PT" and report["loop_guard_trips"] == 1
+    assert report["flooding_pages"] == 0 and report["test_identity_lines_left_out"] == 0
+    assert report["groups"] == [{
+        "component": "front", "event": "error", "code": "front.slice_unreachable", "count": 1,
+        "users": 1, "first": "Sat 12-05 16:59:30.000 PT", "last": "Sat 12-05 16:59:30.000 PT",
+        "first_utc": "2026-12-06T00:59:30Z", "last_utc": "2026-12-06T00:59:30Z",
+        "sentence": None, "detail": None}]
+
+
+def slice_line(time, state, job, **fields):
+    return line(time, "slice", "slice_job", job=job, state=state, user_key="u1", **fields)
+
+
+def test_whether_slicing_queued(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T01:01:00Z",
+          slice_line("2026-12-06T00:50:00Z", "queued", "j1", ahead=0),
+          slice_line("2026-12-06T00:50:01Z", "running", "j1"),
+          slice_line("2026-12-06T00:50:05Z", "queued", "j2", ahead=1),
+          slice_line("2026-12-06T00:50:06Z", "queued", "j3", ahead=2),
+          slice_line("2026-12-06T00:51:00Z", "done", "j1", waited_s=0.1, wall_s=59.0),
+          slice_line("2026-12-06T00:52:00Z", "failed", "j2", waited_s=55.0, wall_s=4.5,
+                     error_code="slice.empty_layers"),
+          slice_line("2026-12-06T00:52:30Z", "cancelled", "j3", waited_s=144.0),
+          slice_line("2026-12-06T00:53:00Z", "expired", "j1"),
+          slice_line("2026-12-06T00:54:00Z", "queued", "j4"),
+          line("2026-12-06T00:54:30Z", "slice", "slice_job", job=None, state="refused",
+               error_code="slice.busy"),
+          line("2026-12-06T00:55:00Z", "slice", "slice_service_load", running=1, waiting=2),
+          line("2026-12-06T00:56:00Z", "slice", "slice_service_load", running=0, waiting=0))
+    status, out, _err = run(folder, "--report", "slicing", "--since", "2h")
+    assert status == 0 and out[0].startswith("slicing: Sat 12-05 15:03:00.000 PT")
+    assert out[1:] == [
+        "4 slice jobs accepted, 2 of them behind another (at most 2 ahead); "
+        "1 accepted with no count ahead in its line",
+        "1 refused because every place was taken",
+        "2 ran: done 1, failed 1; cancelled 1",
+        "longest wait before starting: 144.0 s, j3, ended Sat 12-05 16:52:30.000 PT",
+        "longest slice: 59.0 s, j1, ended Sat 12-05 16:51:00.000 PT",
+        "most waiting at once, from the slice service's line each minute: 2"]
+    status, out, _err = run(folder, "--report", "slicing", "--since", "2h", "--json")
+    [figures] = [json.loads(text) for text in out]
+    assert (figures["accepted"], figures["behind_another"], figures["most_ahead"]) == (4, 2, 2)
+    assert (figures["ran"], figures["ended"], figures["refused_busy"]) == (
+        2, {"done": 1, "failed": 1, "cancelled": 1}, 1)
+    assert figures["longest_wait"] == {"seconds": 144.0, "job": "j3",
+                                       "ended": "Sat 12-05 16:52:30.000 PT"}
+    assert figures["longest_slice"]["seconds"] == 59.0 and figures["most_waiting"] == 2
 
 
 def test_users_and_groups_active_each_pacific_day(folder):
@@ -219,6 +302,7 @@ def test_the_years_calls_to_onshape_counted_from_the_oldest_day_the_log_holds(fo
     ("groups", "No slice and no print ended in this time."),
     ("hours", "No line with a user in this time."),
     ("near-limit", "No slice came near a limit in this time."),
+    ("slicing", "No slice job in this time."),
     ("onshape", "0 calls to Onshape this year in the log (the log holds no line).")])
 def test_each_report_of_an_empty_time_says_so(tmp_path, report, said):
     assert run(tmp_path / "log", "--report", report)[1][1:] == [said]

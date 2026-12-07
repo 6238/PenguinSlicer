@@ -15,6 +15,7 @@
         "material": "PLA",
         "colour": "#E4572E",
         "name": "Bambu PLA Basic",
+        "profile": "Bambu PLA Basic",
         "identified": true,
         "loaded": true,
         "empty": false,

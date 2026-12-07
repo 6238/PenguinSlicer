@@ -323,7 +323,7 @@ slices and prints together. **Built meanwhile:**
 [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway):
 streams, and asking `GET /api/printer/deliveries/<delivery>` every two seconds counted apart
 from the status requests, should the hosts hold events back. The connector opens no port and only calls out to the relay, so nothing on the internet can call
-the computer the printer connector runs on ([the architecture](../docs/architecture.md)). An
+the computer running the printer connector ([the architecture](../docs/architecture.md)). An
 installed connector, which may be much older than the relay, keeps working: a change to the
 relay may add to what it sends a connector, and may not remove or change what an installed
 connector relies on ([the architecture](../docs/architecture.md)).
@@ -673,7 +673,7 @@ check stops at the first that fails and marks the rest `not_reached`:
 |---|---|---|---|
 | `ports` | Opens the printer's two ports, 8883 and 990, each within `PORT_LIMIT_S` (5 s) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
 | `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.py`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
-| `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection failed: <what failed>." |
+| `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection to the printer failed: <what failed>." |
 | `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run `<pair>`." Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<pair>` again; if it goes on, turn the printer off and on." |
 | `first_message` | Subscribes under the serial and asks for a whole report; one message must come within `FIRST_MESSAGE_WAIT_S` (10 s) | `delivery.check_no_message` | "The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on." |
 | `file_port` | The secure connection and the same login on the file port, and one listing | `delivery.check_file_port` | "The printer's file port refused the same login: a send would fail at the upload (<what failed>)." |
@@ -1121,9 +1121,9 @@ as cancelled at the 15-minute deadline (`JOB_HANDED_OUT_TIMEOUT_SECONDS`).
 
 Every wait of the connector comes before the gate, so a job that waits for the printer can
 always be cancelled. From the gate on, a cancel is refused: with
-`delivery.start_being_sent` ("may already have sent the start command", and what to do:
-press Stop print or stop it at the printer's screen if it starts, otherwise wait for the job's report
-to end before sending again) until the connector says the command went, with
+`delivery.start_being_sent` ("may already have told the printer to start this print", and
+what to do: press Stop print or stop it on the printer's screen if it starts, otherwise send it
+again once PenguinSlicer shows how this print ended) until the connector says the command went, with
 `delivery.cancel_too_late` ("has already been sent to the printer") after; neither says
 the print started. The connector sends the command right after the gate, with no wait in
 between, so the first refusal is seen in that instant, when the connector's word was lost on
@@ -1633,10 +1633,12 @@ same text in the field `error`), and the log's detail of a picture names them as
 ### The nozzle and the filament sources: the relay's reading
 
 Built in PR-13 (T13.2). Two more readers in `printer_reading.py`, read at each sync into
-`Reading.nozzle` and `Reading.sources`. **Every row of their tables is believed** (from Orca's
-source, which does not say which form the H2S sends; the log held no printer message when
-they were built), and each reader takes both believed forms: a form it does not know reads
-as nothing, with a `printer_report_unread` line, never a failure.
+`Reading.nozzle` and `Reading.sources`. **Every row of their tables was believed when built**
+(from Orca's source, which does not say which form the H2S sends; the log held no printer
+message then), and each reader takes both believed forms: a form it does not know reads
+as nothing, with a `printer_report_unread` line, never a failure. The column "Believed"
+below says which rows the H2S has since shown; the calibration run with an AMS 2 Pro of Sun
+2026-12-06 is in [what the H2S sends](../docs/orchestration/printer/h2s-messages.md#an-ams-2-pro-read-on-sun-2026-12-06).
 
 | Table | Reads | Believed |
 |---|---|---|
@@ -1644,9 +1646,23 @@ as nothing, with a `printer_report_unread` line, never a failure.
 | `NESTED_DIAMETER`, `NESTED_TYPE`, `EXTRUDER_STATE_SHIFT`, `EXTRUDER_STATE_MASK` | the nested form, which wins when present: the current extruder (bits 4 to 7 of `device.extruder.state`, else the first) and its nozzle now (`hnow`) in `device.nozzle.info` | Orca's source |
 | `FLOW_LETTERS`, `FLOW_TYPE_CHARS`, `FLOW_LETTER_AT` | the flow from a four-character type's second character (`S`, `A`, `X` standard; `H`, `E`, `U`, `B` high flow); a plain name such as `hardened_steel` gives no flow | Orca's source |
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
-| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main) |
-| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win |
-| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source |
+| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), but whether a start can name its slots, still believed |
+| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254, the AMS HT's values and a print's own loading still believed |
+| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sat 2026-12-05 for the external spool (`vir_slot[0]`) and Sun 2026-12-06 for AMS slots, spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A material set on the screen is read as a tag's is: `identified` only says whether a tag was read. A tagged spool, its name and a colour of "none" still believed |
+| `PROFILE_ID_FIELD` | a slot's `tray_info_idx`, the id of the filament profile the printer reports for the spool | Seen Sun 2026-12-06 for spools without a tag: `GFG60` once PETG was set on the screen, `GFL99` for PLA the printer filled by itself, `GFA05` for a slot set earlier. A tagged spool's believed to be its own profile's |
+
+An AMS slot that sends only its `id` and `state` (an empty slot, `state` 0 and its presence bit
+clear; or a spool in whose material is not yet set, `state` 9 and its bit set) is read as
+empty: seen Sun 2026-12-06. The colour of a spool without a tag is the printer's colour for
+its slot or one set on the printer's screen, and the report holds nothing that tells the two
+apart, nor from the PLA the printer fills by itself; the page marks a spool not
+`identified` as not read from the spool. `tray_info_idx` (`PROFILE_ID_FIELD`), the id of the filament profile the
+printer reports for the spool, is read as `Source.profile_id`, cut to 16 characters: seen
+`GFG60` for the spools set to PETG on the screen (PolyLite PETG in the table of filament
+profile names; Generic PETG is `GFG99`), `GFL99` where the printer filled PLA by itself. A
+spool's other fields the reading does not take (`tray_id_name`; `remain`, -1 without a tag;
+`state`; the unit's `humidity`, `humidity_raw`, `temp` and its drying fields) are recorded in
+the same place.
 
 The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
 (`0.6000000238418579` is 0.6); `"0.6mm"` is not read. The external spool comes from
@@ -1676,9 +1692,36 @@ that the status's verdict and the send's refusal are the same answer.
 - *The choice,* `choices(needs, sources, can_choose=)`: preselected, among the sources that
   can be chosen, the loaded one of the plate's material, else the first AMS slot of it, else
   the external spool of it, else none. Materials match equal after trimming and
-  upper-casing. A warning for a choosable source of another material ("This spool is PLA; the
-  plate was sliced for PETG.") or one the printer has not identified ("The printer has not
-  identified this spool; the plate was sliced for PETG."), the first when both hold. A source
+  upper-casing, and nothing looser: the plate's material is its filament profile's
+  `filament_type` and the printer's is `tray_type`, the same vocabulary of filament types,
+  so `PETG` matches `petg` but not `PETG-CF` (a type of its own in the profiles). Bambu's
+  PETG HF profile says `PETG`; that the printer's `tray_type` for it is `PETG` too, the "HF"
+  only in the spool's name, is believed (the simulated printer's scenarios assume it). A
+  material set on the printer's screen counts as a tag's: `identified` plays no part in the
+  choice or the warnings. A choosable source gets a warning, what is wrong and then what to
+  do, only when its material is not the plate's ("The printer reports this spool as PLA,
+  but the plate was sliced for PETG. Load PETG, or correct the material on the printer's
+  screen.") or none is reported ("The printer reports no material for this spool. The plate
+  was sliced for PETG. Set the spool's material on the printer's screen."); the same for the
+  external spool and an AMS slot, with a tag or without. A source of the plate's material is
+  a match whatever its filament profile (the owner, Mon 2026-12-07: profiles of one material
+  are interchangeable here; the H2S's spools set to PETG report PolyLite PETG, `GFG60`, beside
+  the default's Generic PETG, `GFG99`). The material comparison still tells a filled PETG
+  from a plain one: every carbon- or glass-filled PETG profile of the catalog reports a
+  material of its own (`PETG-CF` for Bambu PETG-CF and Generic PETG-CF; the catalog holds no
+  glass-filled PETG), held by the slice service's
+  `test_every_filled_petg_profile_reports_a_material_other_than_petg`. The profile only
+  orders the preselection (`_same_profile`: the plate's `PlateNeeds.filament_id` equal to the
+  source's `profile_id` after trimming and upper-casing): the order above is taken first among
+  the sources of the plate's own profile, then among every source of its material. Each
+  source object's `profile` is `profile_name(source)`, the source's id looked up in
+  `PROFILE_NAMES`, `null` for an empty slot or an id the table does not hold.
+  `PROFILE_NAMES` is read from `filament_profile_names.json` beside `plate_fit.py`, a copy
+  of the contract's
+  [table of filament profile names](../contracts/sliced-file.md#filament-profile-names)
+  that `test_the_relays_table_of_profile_names_is_the_contracts` holds to it; copy the
+  contract's file over it when the slice service rewrites it. A warning never refuses and
+  the page never turns Send off for one: a user may know a slot's label or colour is wrong. A source
   can be chosen when it is not empty and its unit's kind is one a start can name; with a
   connector that does not list `filament_sources`, only the external spool can be, every
   other source's `reason` being "The printer connector cannot start a print from this unit.".
@@ -1938,7 +1981,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.filament_source_empty_at_start` | The connector's acknowledgement at the stage `starting`: the chosen slot held no spool at its one look after the start gate, so it started nothing and removed the file (PR-14) | yes |
 | `delivery.rate_limited` | Over one of the page's limits (`429`, with `Retry-After`) | yes |
 | `delivery.cancel_too_late` | Cancel after the connector said the start command went to the printer, or after the printer showed the print | no |
-| `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print at the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
+| `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print on the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
 | `delivery.already_finished` | Cancel, stop-following or a print stop after a final state ("…nothing to cancel, stop or stop following.") | no |
 | `delivery.nothing_printing` | A print stop (`stop_print`) naming a watch's id while the relay holds no watch of the printer, or another watch (`409`) | no |
 | `delivery.print_stop_unavailable` | A print stop while the paired connector did not list `print_stop` in its last request (`409`) | no |
@@ -1968,7 +2011,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |
 | `delivery.job_failed` | Anything unexpected on the connector, the gate unreachable for ten minutes (`GATE_WAIT_SECONDS`), or an unknown code | yes |
-| `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped at the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
+| `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped on the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
 | `delivery.print_failed` | "The print failed.": the printer's own report says the print ended (`FAILED`) with no cancelling code, and it was not waiting for a person with a fault; its codes in `detail`, the fault in the final report's `printer_fault` (null when none). An error code while the print is paused or running is not this: it is the stage `waiting_for_person` | yes |
 | `delivery.print_ended_while_waiting` | "The print ended while the printer was waiting for someone.": the print ended while it waited for a person with a fault, and with no cancelling code (`where.stage` `waiting_for_person`); the fault in `printer_fault`. A print that ends with a cancelling code is no failure: it ends `cancelled` with `stopped_by` `{"kind": "printer"}` ([How a print ended](#how-a-print-ended)) | yes |
 | `delivery.print_vanished` | For two minutes (`PRINT_VANISH_SECONDS`) the printer's reports showed the print not under way (another file, none, or idle with ours named) without a finish; five (`RESTORED_VANISH_SECONDS`) for a print taken up from its record after a restart until it is seen under way | no |
@@ -2135,7 +2178,7 @@ on Sat 2026-12-05); a stop at the printer's screen is echoed with a `sequence_id
 it `not_stopped` at once with `refused` `{"result", "reason", "at"}` in the record, the line
 `print_stop_refused` (`result`, `reason`) and the stop withdrawn from the print's end; the
 page shows `delivery.printer_refused_stop`, "The printer refused to stop the print." and "The
-print can be stopped at the printer's screen.", with the printer's `result` and `reason` in
+print can be stopped on the printer's screen.", with the printer's `result` and `reason` in
 `detail`, and offers Stop print again. A `SUCCESS` writes `accepted_at` and the line
 `print_stop_accepted`; the print's end decides the rest, and a refusal read after it (the
 success having left the connector's last five answers) changes nothing. An answer repeated
@@ -3134,8 +3177,8 @@ and works once started again, with no pairing again.
   after a replacement of the relay's secret key while the connector was off for more than a
   week (see [Replacing the relay's secret key](#replacing-the-relays-secret-key)).
 - While the connector is silent the printer's `state` is `offline` (the printer-status icon
-  shows Offline), the printer details say how long it has not been heard from
-  (`silent_for_s`, see [How long a printer has been silent](#how-long-a-printer-has-been-silent)),
+  shows Offline), the printer details say how long there has been no news from the printer
+  connector (`silent_for_s`, see [How long a printer has been silent](#how-long-a-printer-has-been-silent)),
   and a send is refused `delivery.connector_silent`; the connector's first sync puts all three
   back.
 - A print running when the computer went off goes on at the printer; the note of the
@@ -3494,7 +3537,7 @@ day again.
 Implements [How long a printer has been silent](README.md#how-long-a-printer-has-been-silent)
 and `silent_for_s` and `silent_at_least` of
 [`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status).
-The printer details say "Not heard from for 7 minutes." When a connector this process has
+The printer details say "The printer connector has been offline for 7 minutes." When a connector this process has
 heard sync goes offline (no sync within 2 minutes), the relay's round (`tick`,
 `_note_silences`) writes the time of the connector's last sync to the group's paired-printer
 record as `silent_since`, one write at that moment and not one a minute, with a
@@ -3593,9 +3636,8 @@ connector is known to use.
   ([the front server's details](../front/README-details.md#running-the-relay-from-phase-5)).
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a connector of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
-  screen: "PenguinSlicer no longer accepts the printer connector's token (its secret key was
-  replaced while the printer connector was off). Unpair the printer in PenguinSlicer, then type the new
-  pairing code there:", with the code.
+  screen: "PenguinSlicer no longer accepts this printer connector's pairing. Unpair the
+  printer in PenguinSlicer, then type the new pairing code there:", with the code.
 
 **The procedure.** A planned replacement, which interrupts no connector that syncs within a
 week:
@@ -4438,8 +4480,9 @@ before the connector's rename, the list `NOT_THE_CONNECTORS_WORDS` of
 program", "PenguinSlicer's printer program", "computer beside", "beside the printer",
 "beside it"),
 nor name a kind of network ("shop network"): the connector is "the printer connector" and
-its computer "the computer the printer connector runs on" in a sentence a user reads, a
-printer is "on its network", and the service is "PenguinSlicer". The relay, in a
+its computer "the computer running the printer connector" in a sentence a user reads, a
+printer is "connected to the same network as the computer running the printer connector",
+and the service is "PenguinSlicer". The relay, in a
 sentence of the connector an administrator reads (its screen, its `--help`, its failure reasons
 and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
 relay": `tests/test_words.py`'s `test_no_sentence_of_the_connector_names_the_relay` reads every

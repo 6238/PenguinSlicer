@@ -1,7 +1,7 @@
 {
   "code": "delivery.print_stop_unavailable",
-  "message": "This printer connector cannot stop a print from here.",
-  "remedy": "Stop the print at the printer's screen. Starting the printer connector again brings it up to date, so that later prints can be stopped from here.",
+  "message": "This printer connector is out of date and cannot stop a print from PenguinSlicer.",
+  "remedy": "Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer.",
   "retryable": false,
   "detail": "print stop of delivery job j5b20e7c4 asked; connector d3f8a61c09b27e450 did not list print_stop in its last sync"
 }

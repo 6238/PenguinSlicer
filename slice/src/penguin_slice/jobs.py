@@ -54,7 +54,8 @@ One structured log line (a dict passed to `log`) per job transition: the job id,
 state, the plate configuration's description (profiles, overrides, parts, instances), the outcome, the
 error code and Orca's reason, Orca's peak memory (with the worker's memory_note when a
 delivered slice's peak passed the ceiling, and its stop_note when a stop reached Orca after
-its sliced file was complete) and the wall time; a final line also carries how long the
+its sliced file was complete) and the wall time; the line that accepts a job (`queued`)
+carries how many jobs were running or waiting before it (`ahead`), a final line how long the
 job waited before it ran (`waited_s`), and a slice that came near its memory ceiling or its
 time limit writes a line marked as a warning (`slice_near_limit`). The log sink is called
 through SafeLog: a sink that raises is counted (log_failures) and never changes what a job
@@ -568,6 +569,9 @@ class JobPool:
         report = record["report"]
         if record["started"] is not None:
             entry["wall_s"] = round((record["finished"] or self._clock()) - record["started"], 3)
+        if state == "queued":
+            # How many slice jobs were running or waiting before it when it was accepted.
+            entry["ahead"] = report.get("ahead")
         if state in FINAL:
             # How long it waited before it ran; for one ended while waiting, until it ended.
             ran = record["started"] if record["started"] is not None else record["finished"]

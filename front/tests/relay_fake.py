@@ -184,6 +184,8 @@ class PlateNeeds:
     material: str | None
     nozzle_diameter_mm: float | None
     nozzle_flow: str | None
+    filament_id: str | None = None
+    filament_profile: str | None = None
 
 
 @dataclass(frozen=True)

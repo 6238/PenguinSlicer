@@ -254,7 +254,8 @@ Any other exception is a fault of the relay, which the front server answers `500
 ```python
 SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, description: str,
            needs: PlateNeeds | None)
-PlateNeeds(material: str | None, nozzle_diameter_mm: float | None, nozzle_flow: str | None)
+PlateNeeds(material: str | None, nozzle_diameter_mm: float | None, nozzle_flow: str | None,
+           filament_id: str | None = None, filament_profile: str | None = None)
 ```
 
 the slice job's id; the user key under which the front server keeps the sliced file (the
@@ -263,14 +264,16 @@ in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal
 which the connector checks its fetch against; and the one-line description of the plate, at
 most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)); and what the plate
-needs of the printer, the three fields of the sliced file's summary
+needs of the printer, the five fields of the sliced file's summary
 ([the sliced file](sliced-file.md#summary)),
-`nozzle_flow` being `"standard"`, `"high_flow"` or `None`, or `None` for a sliced file whose
-summary carries none of the three. The front server passes a field of the wrong type (a
-material that is not a text of at most 16 characters, a diameter that is not a positive
-number, a flow that is neither word) as `None`, with a line `plate_needs_unreadable`. For
-`printer` with `slice`, a sliced file whose summary carries none of the three is passed as a
-`PlateNeeds` of three `None`s, so that the verdict is given; a `slice` not found, not the
+`nozzle_flow` being `"standard"`, `"high_flow"` or `None`, `filament_id` and
+`filament_profile` `None` for a sliced file stored before they were written, or `None` for a
+sliced file whose summary carries none of the five. The front server passes a field of the
+wrong type (a material or a filament id that is not a text of at most 16 characters, a
+diameter that is not a positive number, a flow that is neither word, a filament profile that
+is not a text of at most 64 characters) as `None`, with a line `plate_needs_unreadable`. For
+`printer` with `slice`, a sliced file whose summary carries none of the five is passed as a
+`PlateNeeds` of `None`s, so that the verdict is given; a `slice` not found, not the
 asker's, of another group, not finished or past its keeping is passed as no `plate` at all.
 `print_from` reaches `send` only in one of its two forms: the front server answers any
 other, `null` included, `400` `front.bad_request` before it calls the relay. The front server

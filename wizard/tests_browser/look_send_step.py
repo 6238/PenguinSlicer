@@ -108,9 +108,9 @@ def sources(only_external=False):
     if only_external:
         p = body["printer"]
         p["filament_sources"] = [p["filament_sources"][0]]
-        p["filament_sources"][0].update(material="PETG", name=None)
+        p["filament_sources"][0].update(material=None, name=None)
         p["for_plate"].update(print_from={"kind": "external"}, warnings=[
-            {"place": {"kind": "external"}, "message": "The printer has not identified this spool; the plate was sliced for PETG."}])
+            {"place": {"kind": "external"}, "message": "The printer reports no material for this spool. The plate was sliced for PLA. Set the spool's material on the printer's screen."}])
     return body
 
 
@@ -263,7 +263,7 @@ def pictures(browser, server, width):
                                    "printer_stage": None, "printer_stage_label": None, "printer_stages_seen": None, "printer_fault": None,
                                    "error": {"code": "delivery.upload_failed", "retryable": True, "detail": "upload failed",
                                              "message": "The file could not be sent to the printer.",
-                                             "remedy": "Check that the printer is switched on and on its network, then send again."}}),
+                                             "remedy": "Check that the printer is on and connected to the same network as the computer running the printer connector, and that its storage has room, then send the print again."}}),
     ]
     for i, (name, final) in enumerate(endings):
         delivery = send()

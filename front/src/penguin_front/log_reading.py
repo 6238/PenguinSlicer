@@ -17,10 +17,17 @@ PT`). It picks out lines by `--component`, `--group`, `--user` (the user key), `
 `--job` (a slice job or a delivery job) and `--event`, over `--since` and `--until` (a date
 `2026-12-05`, read in Pacific time, an RFC 3339 time, or `7d`, `12h` or `30m` ago; by default
 the last day). Without `--report` it prints each line; `--json` prints each as JSON with
-`time_pacific` added. The reports:
+`time_pacific` added, and with `--report errors` or `--report slicing` prints the report's
+figures as one JSON object. The reports:
 
-- `errors`: the errors shown to users, counted by code (each `error` line of the front
-  server's, and each line carrying an `error_code` or an `error` with a `code`);
+- `errors`: the errors users met, grouped by component, event and code (each `error` line
+  of the front server's, each line carrying an `error_code` or an `error` with a `code`, and
+  each failure report of the page's by its `what`), each group with its count, its distinct
+  user keys, its first and last time and a representative sentence; the loop guard's trips
+  first (`error_groups`);
+- `slicing`: whether slicing queued: the slice jobs accepted and how many had another
+  ahead, the refusals of a full queue, how many ran and how they ended, the longest wait
+  before starting and the longest slice (`slicing_figures`);
 - `active`: for each Pacific day, the users and the groups that did anything;
 - `groups`: for each group, its slices (`slice_ended` by state) and prints (`delivery_ended`
   by how they ended);
@@ -55,7 +62,7 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel")
+REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel", "slicing")
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
 #: A file holds what was gathered up to about a minute before its name's moment, and a
@@ -175,32 +182,175 @@ def shown(moment, line):
 
 # The reports: each takes [(moment, line)] and gives the lines to print.
 
+#: The most characters of an error group's representative sentence.
+SENTENCE_CHARS = 160
+
+
+def _first_line(texts):
+    """The first line of the first non-blank text among `texts`, cut to SENTENCE_CHARS, or
+    None."""
+    text = next((t for t in texts if isinstance(t, str) and t.strip()), None)
+    if text is None:
+        return None
+    text = text.strip().splitlines()[0]
+    return text[:SENTENCE_CHARS - 3] + "..." if len(text) > SENTENCE_CHARS else text
+
+
+def _error_of(line):
+    """(code, sentence, detail) of a line that is an error users met, or None. The code is an
+    `error` line's `code`, an `error_code`, an `error` object's `code`, or a page's failure
+    report's `what` (a loop guard's trip is counted apart); the sentence the error's own
+    sentence for a user (a `message`, of the line or of its `error` object), which the text
+    report prints; the detail the first line of its `detail`, `error_detail` or the `error`
+    object's `detail`, which can name a part or a file and so reaches only `--json`."""
+    error = line.get("error") if isinstance(line.get("error"), dict) else {}
+    if line.get("event") == "error" and isinstance(line.get("code"), str):
+        # a pick still being read is no failure: the page asks again by itself
+        code = None if line["code"] == "onshape.still_reading" else line["code"]
+    elif isinstance(line.get("error_code"), str):
+        code = line["error_code"]
+    elif isinstance(error.get("code"), str):
+        code = error["code"]
+    elif line.get("event") == "failure_report" and isinstance(line.get("what"), str) \
+            and not _is_trip(line):
+        code = line["what"]
+    else:
+        code = None
+    if code is None:
+        return None
+    return (code, _first_line((line.get("message"), error.get("message"))),
+            _first_line((line.get("detail"), line.get("error_detail"), error.get("detail"))))
+
+
+def _utc_text(moment):
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def error_groups(lines):
+    """The errors users met, grouped so that one fault met many times is one group: for each
+    (component, event, code), the count, how many distinct user keys met it, its first and
+    last moment and the sentence of its first line; most met first."""
+    groups = {}
+    for moment, line in lines:
+        found = _error_of(line)
+        if found is None:
+            continue
+        code, sentence, detail = found
+        key = (str(line.get("component", "?")), str(line.get("event", "?")), code)
+        group = groups.setdefault(key, {"count": 0, "users": set(), "first": moment,
+                                        "last": moment, "sentence": sentence, "detail": detail})
+        group["count"] += 1
+        if isinstance(line.get("user_key"), str):
+            group["users"].add(line["user_key"])
+        group["first"], group["last"] = min(group["first"], moment), max(group["last"], moment)
+        group["sentence"] = group["sentence"] or sentence
+        group["detail"] = group["detail"] or detail
+    return [{"component": component, "event": event, "code": code, "count": group["count"],
+             "users": len(group["users"]), "first": pacific(group["first"]),
+             "last": pacific(group["last"]), "first_utc": _utc_text(group["first"]),
+             "last_utc": _utc_text(group["last"]), "sentence": group["sentence"],
+             "detail": group["detail"]}
+            for (component, event, code), group in
+            sorted(groups.items(), key=lambda item: (-item[1]["count"], item[0]))]
+
+
+def errors_figures(lines):
+    """The report `errors` as data: the loop guard's trips, the pages that flooded their
+    log and the error groups."""
+    return {"loop_guard_trips": sum(1 for _m, line in lines if _is_trip(line)),
+            "flooding_pages": _flooding_pages(lines), "groups": error_groups(lines)}
+
+
 def report_errors(lines):
-    codes = Counter()
-    for _moment, line in lines:
-        error = line.get("error")
-        if line.get("event") == "error" and isinstance(line.get("code"), str):
-            # a pick still being read is no failure: the page asks again by itself
-            if line["code"] != "onshape.still_reading":
-                codes[line["code"]] += 1
-        elif isinstance(line.get("error_code"), str):
-            codes[line["error_code"]] += 1
-        elif isinstance(error, dict) and isinstance(error.get("code"), str):
-            codes[error["code"]] += 1
-    flooding = _flooding_pages(lines)
-    trips = sum(1 for _m, line in lines if _is_trip(line))
-    if not codes and not flooding and not trips:
+    figures = errors_figures(lines)
+    trips, flooding, groups = (figures["loop_guard_trips"], figures["flooding_pages"],
+                               figures["groups"])
+    if not groups and not flooding and not trips:
         return ["No error in this time."]
     out = []
     if trips:
         out.append(f"{trips:7d}  LOOP GUARD TRIPPED: something repeated without bound and was "
                    "stopped (--event loop_guard_tripped, and failure reports of "
                    "loop_guard_tripped)")
-    out += [f"{count:7d}  {code}" for code, count in
-            sorted(codes.items(), key=lambda item: (-item[1], item[0]))]
+    for group in groups:
+        out.append(f"{group['count']:7d}  {group['component']} {group['event']} "
+                   f"{group['code']}  {group['users']} {_plural(group['users'], 'user')}  "
+                   f"{group['first']} to {group['last']}")
+        if group["sentence"]:
+            out.append(f"           {group['sentence']}")
     if flooding:
         out.append(f"{flooding:7d}  {_plural(flooding, 'page')} that dropped over "
                    f"{PAGE_DROPPED_MANY:,} of their own lines")
+    return out
+
+
+#: A slice job's final states, as the slice service's `slice_job` lines give them.
+SLICE_ENDS = ("done", "failed", "cancelled")
+
+
+def slicing_figures(lines):
+    """Whether slicing queued, from the slice service's `slice_job` lines: the slice jobs
+    accepted (`queued`) and how many of them had another ahead (`ahead`), those refused
+    because every place was taken (`slice.busy`), those that ran (a final line with
+    `wall_s`) and how each ended, the longest wait before starting (`waited_s`) and the
+    longest slice (`wall_s`) of a final line, and the most waiting at once from the once-a-
+    minute `slice_service_load`."""
+    figures = {"accepted": 0, "behind_another": 0, "most_ahead": 0, "no_count_ahead": 0,
+               "refused_busy": 0, "ran": 0, "ended": {}, "longest_wait": None,
+               "longest_slice": None, "most_waiting": None}
+    ended = Counter()
+    for moment, line in lines:
+        if line.get("component") != "slice":
+            continue
+        if line.get("event") == "slice_service_load" and _number(line.get("waiting")):
+            figures["most_waiting"] = max(figures["most_waiting"] or 0, line["waiting"])
+        if line.get("event") != "slice_job":
+            continue
+        state = line.get("state")
+        if state == "queued":
+            figures["accepted"] += 1
+            ahead = line.get("ahead")
+            if not _number(ahead):
+                figures["no_count_ahead"] += 1
+            elif ahead > 0:
+                figures["behind_another"] += 1
+                figures["most_ahead"] = max(figures["most_ahead"], ahead)
+        elif state == "refused" and line.get("error_code") == "slice.busy":
+            figures["refused_busy"] += 1
+        elif state in SLICE_ENDS:
+            ended[state] += 1
+            for field, name in (("waited_s", "longest_wait"), ("wall_s", "longest_slice")):
+                value = line.get(field)
+                if _number(value) and (figures[name] is None
+                                       or value > figures[name]["seconds"]):
+                    figures[name] = {"seconds": value, "job": line.get("job"),
+                                     "ended": pacific(moment)}
+            if _number(line.get("wall_s")):
+                figures["ran"] += 1
+    figures["ended"] = {state: ended[state] for state in SLICE_ENDS if ended[state]}
+    return figures
+
+
+def report_slicing(lines):
+    f = slicing_figures(lines)
+    if not f["accepted"] and not f["ended"] and not f["refused_busy"]:
+        return ["No slice job in this time."]
+    first = (f"{f['accepted']} slice jobs accepted, {f['behind_another']} of them behind "
+             f"another (at most {f['most_ahead']} ahead)")
+    if f["no_count_ahead"]:
+        first += f"; {f['no_count_ahead']} accepted with no count ahead in its line"
+    ran = ", ".join(f"{state} {f['ended'][state]}" for state in ("done", "failed")
+                    if state in f["ended"]) or "none"
+    out = [first, f"{f['refused_busy']} refused because every place was taken",
+           f"{f['ran']} ran: {ran}; cancelled {f['ended'].get('cancelled', 0)}"]
+    for name, said in (("longest_wait", "longest wait before starting"),
+                       ("longest_slice", "longest slice")):
+        if f[name] is not None:
+            out.append(f"{said}: {f[name]['seconds']:.1f} s, {f[name]['job']}, ended "
+                       f"{f[name]['ended']}")
+    if f["most_waiting"] is not None:
+        out.append(f"most waiting at once, from the slice service's line each minute: "
+                   f"{f['most_waiting']}")
     return out
 
 
@@ -515,6 +665,10 @@ def oldest_held(bucket):
     return None
 
 
+#: The reports `--json` prints as one JSON object of their figures; the others ignore it.
+AS_JSON = {"errors": errors_figures, "slicing": slicing_figures}
+
+
 def main(argv, *, environ, stdout, stderr, clock):
     try:
         args = parser().parse_args(argv)
@@ -545,6 +699,13 @@ def main(argv, *, environ, stdout, stderr, clock):
                       file=stdout)
             else:
                 print(shown(moment, line), file=stdout)
+    elif args.json and args.report in AS_JSON:
+        walked = 0
+        if args.report in WHO_USES:
+            lines, walked = without_test_identity(lines)
+        figures = {"report": args.report, "since": pacific(since), "until": pacific(until),
+                   "test_identity_lines_left_out": walked, **AS_JSON[args.report](lines)}
+        print(json.dumps(figures, ensure_ascii=False), file=stdout)
     else:
         print(f"{args.report}: {pacific(since)} to {pacific(until)}", file=stdout)
         if args.report in WHO_USES:
@@ -554,7 +715,7 @@ def main(argv, *, environ, stdout, stderr, clock):
                       "left out)", file=stdout)
         made = {"errors": report_errors, "active": report_active, "groups": report_groups,
                 "hours": report_hours, "near-limit": report_near_limit,
-                "panel": report_panel}
+                "panel": report_panel, "slicing": report_slicing}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
             else made[args.report](lines)
         for text in result:

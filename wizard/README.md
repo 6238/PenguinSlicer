@@ -135,7 +135,7 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
   its print. The **connector** is printer delivery's half that runs on a computer that
   reaches the printer over the network, the connector's computer, which may be anywhere; the
   wizard never talks to it, and the panel calls it "the printer connector" and its computer
-  "the computer the printer connector runs on". The **relay** is printer delivery's other half,
+  "the computer running the printer connector". The **relay** is printer delivery's other half,
   which runs inside the front server, hands delivery jobs to the connector and holds the
   printer's last status.
 
@@ -866,14 +866,17 @@ and open it from a Part Studio or an Assembly in Onshape."
 chosen, and binary STL only: an STL file can be written as text or as binary, and no
 other kind of file, a text STL and a 3MF included, is taken. An STL file carries no
 units, so a switch beside the upload area says how the next files are read: "Read STL
-files in: inches / millimetres". It starts at the configuration's value and the user's
-choice is kept in the browser's storage. The switch is there because no user can edit a
-configuration until its edit screens exist, and most STL files from other CAD programs
-are in millimetres; whether it stays is decided again when those screens are designed. A
-file read in the wrong units arrives 25.4 times too large or too small. The slice
-service checks each part with its units when it is added, so a file that is too large is
-usually refused on this step; one that passes fails the height or plate checks on the
-Layout step. A row has no switch of its own: a part read in the wrong units is removed
+files in: inches / millimetres". It starts at the configuration's value, which is
+millimetres in the built-in default, since most STL files are written in millimetres, and
+the user's choice is kept in the browser's storage: a user who once chose keeps that
+choice, and a part already added keeps the units it was read in. The switch is there
+because no user can edit a configuration until its edit screens exist; whether it stays
+is decided again when those screens are designed. A file read in the wrong units arrives
+25.4 times too large or too small. The slice service checks each part with its units
+when it is added: a file in millimetres read as inches is usually refused as too large on
+this step, and one that passes fails the height or plate checks on the Layout step; a
+file in inches read as millimetres arrives small, and when every side is under 5 mm the
+slice service warns that it may be a file in inches. A row has no switch of its own: a part read in the wrong units is removed
 and added again.
 
 **Remove all parts.** A **Remove all parts** button on this step, under the list while the
@@ -934,7 +937,7 @@ failure of the same part replaces its notification.
 | Onshape cannot export the part (phase 4) | The Onshape integration's | That Onshape could not export the part, so it was not added ("Onshape could not export Shooter Hood Rib, so it was not added."), and what to check in Onshape: that it is one closed solid, not a surface and not several bodies, and that the Part Studio rebuilds with no red features | Next stays as it was. There is no Try again: the part is broken until it is mended in Onshape |
 | The file cannot be read as a part: it is empty, cut off or padded, or is not an STL at all (a picture, a zip or a 3MF saved under that name) | The slice service's | That the file could not be read as a part, naming it, and to export it again | The same |
 | The file is a text STL | The slice service's | That a binary STL is needed, naming the file: an STL file can be written as text or as binary, and the slice service reads only the binary kind, whose length it can check exactly. The remedy is to export the part again as a binary STL | The same |
-| The slice service's check refuses the part: too small or flat, nothing to print, or too large for the printer | The slice service's | Which part and what is wrong with it. For an uploaded file refused as too large, the notification is followed by the wizard's own reminder of how the file was read ("STL files are being read in inches."), since a file in millimetres read as inches is the likeliest cause, and the switch is beside the upload area | The same |
+| The slice service's check refuses the part: too small or flat, nothing to print, or too large for the printer | The slice service's | Which part and what is wrong with it. For an uploaded file read in inches and refused as too large, the notification is followed by the wizard's own reminder of how the file was read ("STL files are being read in inches."), since a file in millimetres read as inches is the likeliest cause, and the switch is beside the upload area. A file read in millimetres and refused as too large has no reminder: a file in inches read as millimetres is too small, never too large | The same |
 | The part is over the size limit | The wizard's, since the page checks before sending | See [The limits on a plate](#the-limits-on-a-plate) | The same |
 | The browser cannot read the chosen file at all: it was moved, deleted or locked after it was chosen | The wizard's, since nothing was sent | That the file could not be read, naming it as it was chosen, so it was not added, and to check that the file is still there and add it again. The other files dropped or chosen with it are added as usual | The same |
 
@@ -949,7 +952,7 @@ The page also reads each file itself, to draw it. A file the page cannot read is
 almost every case, one the slice service refuses, and the slice service's notification is
 the one shown. If the slice service accepts a part that the page cannot draw, that is a
 defect in the wizard. The part is not added, the wizard's own notification says "PenguinSlicer
-could not show this part, so it cannot be imported.", with the remedy "Export the part again
+could not read this part's shape and did not add it.", with the remedy "Export the part again
 as a binary STL and add it again.", and the failure reaches the server's log
 ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)).
 
@@ -1241,6 +1244,19 @@ selects every instance and Escape clears the selection. Those four keys are the
 mockup's, and no keyboard support is designed for this step beyond them: an instance is
 moved, turned and laid down with a pointer ([Accessibility](#accessibility)).
 
+**Looking around turns the view about what the user looks at,** in this view and in the
+Preview step's layer preview alike, as Onshape does. When a drag that looks around begins
+over a part, the sliced model or the plate, the view turns about that very point, and the
+point stays still on the screen through the whole drag; nothing jumps when the drag begins.
+A drag that begins over nothing turns about the surface at the centre of the view, or, when
+there is none there either, about the centre of what is on the plate. The point is chosen
+once, when the drag begins, so the frame rate while turning is not affected. Zooming and
+sliding the view are unaffected, and since every turn chooses its point afresh, no mix of
+zooms, slides and turns can leave the view turning about a point floating in empty space.
+In the layer preview the sliced model is found by the box round each part, cut at the layer
+shown, rather than by its many thousands of toolpaths, which keeps the choice instant on the
+largest plates; the point may then lie a little in front of a part that is not box-shaped.
+
 **The rotation handle** is a round handle beside the selection that turns it about the
 vertical. The user turns the part itself, never a box drawn round it. The handle is
 attached to the part: it sits just outside the part's own outline, at a spot fixed to the
@@ -1410,7 +1426,7 @@ plate's straight edges exactly where the shadow does.
 | Two instances too close | "L Bracket #1 and Gusset Plate #2 are 6.2 mm apart; instances need 12 mm between them with supports on. Drag one away, or press Arrange." | Arrange |
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | An instance across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
-| An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
+| An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | An instance too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -1555,8 +1571,8 @@ repeat; a repeat that carries the same value is answered with the first attempt'
 ([the front server's guide](../front/README.md#a-plate-configuration-submitted-twice)).
 
 **No room to wait.** When a sixth slice arrives it is refused, and the step shows an
-amber message in place of the slicing card, with the slice service's sentence ("The slicer is busy, try again in a
-minute."), the wizard's own line "Your plate is unchanged.", and **Slice again**. The
+amber message in place of the slicing card, with the slice service's sentence ("The slicer is busy with other
+plates."), the wizard's own line "Your plate is unchanged.", and **Slice again**. The
 page does not try again by itself, since a silent queue outside the slice service's own
 would hide how busy it is from the person waiting. The message is amber and not red
 because nothing is wrong with the plate.
@@ -1650,7 +1666,9 @@ When the slice is done the step shows:
 The right mouse button therefore means different things in the two 3D views: on the
 Layout step a right-drag looks around, as in Onshape, because a left-drag there moves an
 instance; on the Preview step nothing can be moved, so a left-drag turns the view and a
-right-drag slides it. Both are as the mockup has them, and the difference is kept.
+right-drag slides it. Both are as the mockup has them, and the difference is kept. In both,
+a turn of the view pivots about the point under the pointer when the drag begins
+([Moving, turning and looking](#moving-turning-and-looking)).
 
 Next goes to the Send step once the plate is sliced.
 
@@ -1760,10 +1778,23 @@ sources: one line for each, the external spool and each slot of the AMS, with th
 colour, its material and its name, and "empty" for a slot that holds no spool. One is chosen
 already, the one printer delivery preselects: the spool in the nozzle if it is the plate's
 material, else the first slot of the AMS that is, else the external spool if it is; when none
-is, Send waits for the user to choose. Choosing a spool of another material, or one the printer
-has not identified, shows a warning naming both materials, a message under the card above the
-plate-clear line, and Send stays on, since many spools
-carry nothing a printer can read. An empty slot cannot be chosen, nor can a spool in a unit the
+is, Send waits for the user to choose. Choosing a spool the printer reports as another
+material, or with no material, shows printer delivery's warning, saying what the plate was
+sliced for and what the printer reports, then what to do, a message under the card above the
+plate-clear line, and Send stays on. A spool whose material a person set on the printer's
+screen counts as known, as one read from a tag does, so a spool without a tag of the plate's
+material shows no warning. Such a spool is marked, though: under its line a quiet grey note,
+"Not read from the spool", and on pointing at it the fuller sentence "The printer could not
+read this spool. Its material and colour are what was set on the printer's screen, or the
+printer's own default." The page cannot tell which: the printer fills a spool without a tag
+as PLA by itself before anyone sets it, and at the first AMS four untagged spools were all
+reported as PETG of colours they were not. A spool read from its tag carries no note. Where
+PenguinSlicer knows the name of the filament profile the printer reports for a spool, the
+line shows that name in the material's place ("AMS 1, slot 2 PolyLite PETG"); otherwise the
+material. The profile never warns: a spool of the plate's material is a match whatever its
+profile, and the default choice prefers a spool of the plate's own profile, then any of its
+material. No warning ever turns Send off: the user may know a slot's label or colour is wrong
+and print from it anyway. An empty slot cannot be chosen, nor can a spool in a unit the
 printer connector cannot start a print from; such a line says why. The plate-clear line then
 leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
 the printer reports no filament sources, the step is as above, and the print is from the
@@ -1858,7 +1889,7 @@ same words over an empty bar.
 | State | What the user sees and can do |
 |---|---|
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
-| From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it at the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped at the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
+| From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it on the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped on the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or, when the printer's table holds no sentence for it or an empty one, the code with the page's own words that the printer gives no description of it, never a blank line; under the printer's sentence, on a line of its own in grey and marked "PenguinSlicer's note:", a hint of PenguinSlicer's own when printer delivery has one for that code (for the H2S's dirty toolhead camera: that this can also mean something is still on the plate); then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
 | Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print "Print not started" with printer delivery's own sentences under it; what was printed; when it ended, in the browser's time, how long it took from the send (not for a print that never started), the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |
@@ -1890,9 +1921,9 @@ estimate".
 | Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish (a figure the printer has not given for this print left out, and the time left "not known yet", once, since the page has no slice of that plate to estimate from), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
 | Busy with the user's own other plate, sent from another tab or browser | The same print card, "…, sent by you", and the same line. Send is off and this sliced plate stays ready. A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never shown as another plate: Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of what it is and who sent it, with what the printer itself reports, no Cancel sending, and Stop print once the printer connector is watching that print, asking "Stop the print that was started at the printer? This cannot be undone.". The same line about nothing queuing |
-| Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
-| Out of the connector's reach | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
-| A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
+| Offline | An amber message: "The printer connector has been offline for 7 minutes, so you cannot send yet. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.", with Download. The silence is the printer connector's, so the message names it, not the printer. It gives one check that is true whatever the cause, and no guess at the cause |
+| Out of the connector's reach | An amber message: "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download |
+| A state not understood | An amber message: "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and a few seconds after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
 
@@ -1963,7 +1994,7 @@ header and not on the Send step alone.
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
 | Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
-| A grey dot and "?" | The printer reports a state PenguinSlicer does not understand yet, so nobody can tell whether it is free |
+| A grey dot and "?" | PenguinSlicer does not recognise the status the printer is reporting, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
 
@@ -1995,10 +2026,10 @@ They hold basic information only, under the printer's name:
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
-| Offline, with no print followed | "Not heard from for 7 minutes." If the front server has restarted since it last heard from the printer, it can only say "Not heard from for at least 3 minutes." |
-| Out of the connector's reach | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
-| A state not understood | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The printer connector has not finished pairing." |
+| Offline, with no print followed | "The printer connector has been offline for 7 minutes. Check that the computer running the printer connector is on and online." If the front server has restarted since it last heard from the printer connector, it can only say "The printer connector has been offline for at least 3 minutes.", with the same check |
+| Out of the connector's reach | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| A state not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Two lines may stand under any row. After a print that is no longer followed, until the next
@@ -2028,7 +2059,7 @@ The **pairing form** is in one place only, the printer details, so that a printe
 paired from any step and before anything is sliced. The form is one field, "Pairing
 code", a **Pair** button, and a link, "How to pair a printer", to
 [the page of that name](../docs/guides/how-to-pair-a-printer.md), which says what a person
-does at the printer, at the computer the printer connector runs on and in PenguinSlicer, and which steps only
+does at the printer, at the computer running the printer connector and in PenguinSlicer, and which steps only
 the session at the real printer can confirm. Nothing serves that page; the link opens it on
 GitHub, in a new tab. The field takes the code in capitals or small letters, with
 or without its hyphen.
@@ -2619,7 +2650,7 @@ to.
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
 | Who sent a print, a one-line description of the plate, when the last print ended and who sent it, the layer of a failure | Printer delivery, phase 5 | The printer details, the print card of another user's print, the last-print note |
 | The signed-in user's own running print and last print | Printer delivery, phase 5 | A page coming back |
-| The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "Not heard from for 7 minutes." |
+| The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "No news from the printer connector for 7 minutes." |
 | A print started at the printer reported as a print with no sender | Printer delivery, phase 5 | The print card of a print started at the printer |
 
 ## How well it must do it
@@ -3626,8 +3657,8 @@ showing the sentence.
   ([Unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)).
 - **Pairing again.** A group that types a code while it has a printer is refused with
   printer delivery's sentence (the group already has a printer, unpair it first), and
-  until a pairing's connector finishes it the printer details say that the printer
-  connector has not finished pairing; a pairing not
+  until a pairing's connector finishes it the printer details say that pairing is not
+  finished; a pairing not
   finished within fifteen minutes is removed. Those are printer delivery's
   recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).

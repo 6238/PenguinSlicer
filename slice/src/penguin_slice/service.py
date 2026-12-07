@@ -77,7 +77,8 @@ PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow")
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
+                  "filament_profile")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
 ID_RE = PART_KEY_RE                                          # a plate_id or a submission_id: the same form
@@ -103,7 +104,7 @@ UPLOAD_SOURCE = "upload"
 # slice; and its report carries no action. errors.CODES keeps the slice's remedies for the same
 # codes; a failure of the service keeps the service's words (errors.SERVICE_CODES).
 UPLOAD_REMEDIES = {
-    "slice.part_too_detailed": "Export the part with a coarser tessellation, or simplify it, and add it again.",
+    "slice.part_too_detailed": "Export the part again at a coarser resolution, or simplify it, and add it again.",
     "slice.part_unreadable": "Export the part again as an STL and add it again.",
     "slice.part_not_binary": "Export the part again as a binary STL and add it again.",
     "slice.part_too_small": "Check the part's units and size, and add it again.",

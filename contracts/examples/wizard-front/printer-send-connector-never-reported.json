@@ -1,7 +1,7 @@
 {
   "code": "delivery.connector_never_reported",
-  "message": "The computer the printer connector runs on has not checked in yet.",
-  "remedy": "Ask an administrator to check that the computer the printer connector runs on is switched on and online.",
+  "message": "The printer connector has not connected to PenguinSlicer yet.",
+  "remedy": "Check that the printer connector is running and that its computer is on and online.",
   "retryable": true,
   "detail": "connector d3f8a61c09b27e450 has not synced since the front server started at 2026-11-28T18:40:02Z"
 }

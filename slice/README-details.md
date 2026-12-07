@@ -1291,10 +1291,15 @@ flattening script writes `nozzle_volume_type` and `curr_bed_type` into every pri
 profile itself; without them Orca's command line falls back to the Standard nozzle and
 the smooth plate, silently.
 
-**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's three
+**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's five
 fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#summary)) from
 the profiles the plate was sliced with: `material` is the filament profile's
-`filament_type[0]` as written; `nozzle_diameter_mm` the printer profile's
+`filament_type[0]` as written; `filament_id` its `filament_id` (`GFG99`), a non-blank text;
+`filament_profile` its `name` cut before ` @` (`PROFILE_PRINTER_PART`: `Generic PETG @BBL
+H2S` is `Generic PETG`; printer delivery compares materials only, so
+`test_every_filled_petg_profile_reports_a_material_other_than_petg` holds that every carbon-
+or glass-filled PETG of the catalog names a material of its own: Bambu PETG-CF and Generic
+PETG-CF say `PETG-CF`, and the catalog holds no glass-filled PETG); `nozzle_diameter_mm` the printer profile's
 `nozzle_diameter[0]`, a number or a text wholly a positive finite number, as a number;
 `nozzle_flow` the printer profile's `nozzle_volume_type[0]` through `NOZZLE_FLOWS`
 (`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key
@@ -1318,6 +1323,7 @@ Orca upgrade (`make upgrade-orca` does it):
 ```
 uv run --project slice python slice/scripts/flatten_orca_profiles.py
 uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-only   # resolved values and their sources
+uv run --project slice python slice/scripts/write_filament_profile_names.py   # the contract's table of filament profile names
 ```
 
 **The configurations' profiles against the catalog.** The front server checks a
@@ -2713,6 +2719,10 @@ payload, path of the caller or environment variable is logged.
 **The log's lines for sizing.** Built in phase 3 ([The log](README.md#the-log)). [D188,
 D190, D308, D309]
 
+- **The line that accepts a slice job** (`queued`) carries how many slice jobs were
+  running or waiting before it (`ahead`, the count its first progress report gives), so
+  that the log shows whether a slice job queued behind another; with `waited_s` below it is
+  what the front server's log report `slicing` reads.
 - **The line that ends a slice job** (`done`, `failed`, `cancelled`) also carries how long
   it waited before it ran (`waited_s`; for one ended while waiting, until it ended), the
   bytes of each part (`parts.<key>.bytes`), the number of parts and of instances
@@ -2742,7 +2752,7 @@ D190, D308, D309]
   progress stream is written, for one) becomes `http_server_message` with its `traceback`
   (`__main__._ToTheLog`).
 
-Tests: `tests/test_jobs.py` `TestTheLogsNewLines` (the wait, the sliced file's bytes, a
+Tests: `tests/test_jobs.py` `TestTheLogsNewLines` (the count ahead at acceptance, the wait, the sliced file's bytes, a
 peak over 80 percent of a ceiling the test sets, at the share and over the ceiling none, a
 time past 80 percent of the limit on a failure, the once-a-minute line on the test's
 ticks, a reading that fails), `tests/test_web.py`
@@ -2814,8 +2824,8 @@ together over every user key: nothing limits
 the slice jobs of one user key. A slice job holds a place from its acceptance until it ends
 or is asked to end early; one being stopped holds none, though its Orca may run on for the
 moment it takes to stop (it still counts in `ahead`). A plate configuration that finds every
-place taken is refused `slice.busy` (HTTP 503, retryable, "The slicer is busy, try again in a
-minute.").
+place taken is refused `slice.busy` (HTTP 503, retryable, "The slicer is busy with other
+plates.", remedy "Wait a minute and slice again.").
 
 **The order.** `POST /slices` handles a plate configuration in this order:
 

@@ -236,6 +236,29 @@ def test_reset_view_puts_the_camera_back_after_a_turn(page, front_server):
     assert changed(w, "first", "reset") == 0
 
 
+def test_a_turn_pivots_about_the_point_under_the_pointer_which_stays_still_on_the_screen(page, front_server):
+    # What no Node test can show: that three.js's real OrbitControls, driven by a real mouse, call
+    # the entry points the orbit centre takes over (src/orbit.js), so the picked point stays put.
+    w, opened = open_view(page, front_server, "spacer-1")
+    assert opened["answer"]["ok"] is True
+    look(w, "first")
+    box = page.locator("#test-preview canvas").bounding_box()
+    x0, y0 = box["width"] * 0.35, box["height"] * 0.7
+    page.mouse.move(box["x"] + x0, box["y"] + y0)
+    page.mouse.down()
+    page.mouse.move(box["x"] + x0 + 60, box["y"] + y0 - 25, steps=4)
+    where = "const c = window.__preview.orbitCentre(); return c && window.__preview.toScreen(c);"
+    during = w.run(where)
+    page.mouse.move(box["x"] + x0 + 140, box["y"] + y0 + 30, steps=4)
+    page.mouse.up()
+    after = w.run(where)
+    look(w, "turned")
+    assert changed(w, "first", "turned") >= CHANGED, "the view turned"
+    for seen in (during, after):
+        assert seen is not None, "a point was picked under the pointer"
+        assert abs(seen[0] - x0) < 1.5 and abs(seen[1] - y0) < 1.5, (seen, (x0, y0))
+
+
 def test_dragging_the_bar_goes_through_the_layers_with_the_look_while_moving(page, front_server):
     w, opened = open_view(page, front_server, "pair-supports")
     assert opened["answer"]["ok"] is True

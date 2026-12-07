@@ -681,8 +681,8 @@ team", and on the printer connector's old names: those of the contracts'
 without "printer" before it. "Beside it" is left out because an instance waits "beside it",
 beside the plate; a computer beside anything is caught by "computer beside". It checks that every one
 of the thirteen codes of the contract's table "The wizard's own" is made, the service's in
-exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "The printer
-connector has not finished pairing.", "beside the plate" and "your CAD program" are not; and
+exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "Pairing is
+not finished. The printer connector has not connected yet.", "beside the plate" and "your CAD program" are not; and
 it reads [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
 paragraph by paragraph, each paragraph's lines joined so that a name wrapped across a line
 break is read whole, outside its code, fenced and inline, for the same words
@@ -1395,7 +1395,8 @@ no phase yet. What the wizard takes from it:
 - **`printer`**: the Orca printer profile whose plate the Layout step draws. Its
   `printable_area` and `printable_height` come from the table of settings' `catalog.printers`
   entry of that name.
-- **`upload_units`**: where the Parts step's switch starts.
+- **`upload_units`**: where the Parts step's switch starts (`"mm"` in the built-in default;
+  `parts.units()` falls back to `'mm'` before a configuration is read).
 - Each profile's `printer`, `filament`, `process` and `overrides`, which go into the plate
   configuration ([Submitting a plate](#submitting-a-plate)).
 
@@ -1437,7 +1438,7 @@ mockup, under "Parts" in `css/panel.css`.
 
 | Screen or state | What the user sees and does | Mockup |
 |---|---|---|
-| Outside Onshape (phase 2) | An upload area for STL files, dropped or chosen, binary STL only ("Drop STL files here, or click to choose"). Beside it the switch "Read STL files in: inches / millimetres", which says how the next files are read; it starts at the configuration's `upload_units`, and the user's choice is kept in the browser's storage (record `uploadUnits`). A row has no switch of its own: a part read in the wrong units is removed and added again | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), departed from |
+| Outside Onshape (phase 2) | An upload area for STL files, dropped or chosen, binary STL only ("Drop STL files here, or click to choose"). Beside it the switch "Read STL files in: inches / millimetres", which says how the next files are read; it starts at the configuration's `upload_units` (millimetres in the built-in default), and the user's choice is kept in the browser's storage (record `uploadUnits`, written only when the user turns the switch, so a stored choice outlives a change of the default; a stored part keeps its own `units`). A row has no switch of its own: a part read in the wrong units is removed and added again | [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6), departed from |
 | Inside Onshape (phase 4) | A prompt above the list, "Click a part in Onshape." (`CLICK_A_PART`, the Onshape integration's), in `#parts-onshape` `#select-status`, that never changes; `#parts-upload` hidden. A click on a part adds it with quantity 1; a click on one already listed raises its quantity by one and flashes its row (`.part-item.flash`). In an Assembly a click on an instance, in Onshape's list or graphics area, adds its part. No button adds every part. The moment a pick is heard, a row "Arriving from Onshape…" (`ARRIVING`) with no name, no picture and no remove button (`parts.pickHeard`), in memory only, counted as arriving, tracked so that `parts.idle()` and the Preview step wait for it; on the part, `parts.pickEnded(n, partSet)` drops it and adds the part set as any; on a refusal, `parts.pickEnded(n)` and the report's sentences as a notification (key `pick:<n>`). Opened without a usable document: `NO_DOCUMENT`'s two sentences in place of the prompt, and no selection asked for | [decision 14](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1), [decision 21](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
 | **Remove all parts** | A button on this step, under the line that counts the plate, shown while the plate holds parts, that empties the plate: the parts, the layout and the slice go, with a new `plate_id`; the filament, the profile and the changes stay. It asks first, in a confirmation in the same words: "Remove all parts?", with Cancel (first and focused) and Remove all (`REMOVE_ALL_PARTS`, `REMOVE_ALL_QUESTION`, `REMOVE_ALL`, `CANCEL`). No "plate" in the button or the confirmation (phase 2 review, item 1). A plate that is printing goes on printing and is then shown as a print, in the printer-status icon and the printer details, and no longer as this tab's plate. No count of plates is kept or shown | None: designed in the guide |
 | A row | The part's picture, name, size in its own units, quantity and a remove button; no refresh button (a part changed in Onshape is removed and added again). The quantity cannot be typed or clicked past 150 | [decision 18](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) |
@@ -1524,7 +1525,7 @@ its notification. Next stays as it was, and there is no Try again
 | Onshape cannot export the part (phase 4) | The Onshape integration's, named in phase 4 | The Onshape integration's sentences, of this kind: "Onshape could not export Shooter Hood Rib, so it was not added.", and what to check in Onshape: that it is one closed solid, not a surface and not several bodies, and that the Part Studio rebuilds with no red features |
 | The file cannot be read as a part: empty, cut off or padded, or not an STL at all | `slice.part_unreadable` | The slice service's: that the file could not be read as a part, naming it, and to export it again |
 | A text STL | `slice.part_not_binary` | The slice service's: that a binary STL is needed; to export it again as a binary STL |
-| Too small or flat, nothing to print, too large for the printer | `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` | The slice service's. For an uploaded file refused as too large, followed by the wizard's own reminder of how the file was read ("STL files are being read in inches." or "…in millimetres."), since a file in millimetres read as inches is the likeliest cause |
+| Too small or flat, nothing to print, too large for the printer | `slice.part_too_small`, `slice.part_no_volume`, `slice.part_too_large` | The slice service's. For an uploaded file read in inches and refused as too large, followed by the wizard's own reminder of how the file was read ("STL files are being read in inches.", `READ_IN_REMINDER`), since a file in millimetres read as inches is the likeliest cause; none for a file read in millimetres, since a file in inches read so is too small, never too large |
 | Over the size limit | The page's own check; `slice.part_too_detailed` should the slice service refuse all the same | See [The limits on a plate](#the-limits-on-a-plate) |
 | The browser cannot read the chosen file at all | `wizard.file_unreadable`, the page's own: nothing was sent | The wizard's: that the file, named as the user chose it, could not be read, so it was not added; to check that the file is still there and add it again ([Adding a part](#adding-a-part), step 1) |
 
@@ -1534,8 +1535,8 @@ the part; the row it stands on does. The warnings expected are `slice.part_not_w
 
 **A part the slice service accepts and the page cannot draw** is a defect in the wizard. The
 part is not added; the wizard's own notification, `wizard.part_not_drawable` of
-`wizard/src/geometry/errors.js`, says "PenguinSlicer could not show this part, so it cannot be
-imported." and "Export the part again as a binary STL and add it again."; the page sends a
+`wizard/src/geometry/errors.js`, says "PenguinSlicer could not read this part's shape and did
+not add it." and "Export the part again as a binary STL and add it again."; the page sends a
 `POST /api/reports/failure` with `what` `part_not_drawable`, the part's hash and the worker's
 reason in `detail`. A worker that has failed as a whole answers `wizard.layout_failed`, shown
 the same way with its own sentences and reported once as `layout_failed` by the worker's
@@ -1928,6 +1929,56 @@ degree), taking effect at once when pressed or let go mid-drag; in a selection t
 instance snaps and the others turn by the same angle. The handle is drawn over everything.
 When a drag ends each instance's angle is stored and the placement check runs on it.
 
+### The orbit centre
+
+Both 3D views, the Layout view and the layer preview, turn about what the user looks at, as
+Onshape does. The point a turn of the view pivots about is its **orbit centre**, picked once when
+the turn begins (a press of whichever button or finger turns that view, as below), never on a
+frame:
+
+1. the surface under the pointer: in the Layout view the nearest instance (the meshes' own
+   triangles, the same ray test as a hover) or else the plate (the printer's rectangle at height
+   0); in the layer preview the nearest of the instances' boxes, each cut at the height of the
+   layer shown, or else the plate;
+2. else the same at the centre of the view;
+3. else the centre of the plate's contents: in the Layout view the centre of the instances' box,
+   half their height up, or the plate's centre with no instance; in the layer preview the centre
+   of the sliced plate's box, half way up to the layer shown.
+
+When it is picked the camera's target moves along the view's axis to the orbit centre's depth,
+which changes nothing on the screen; the view then turns rigidly about the orbit centre (about
+the vertical for a sideways drag, about the camera's horizontal axis for an up-and-down drag,
+the polar angle kept within the view's limit of 0.49π), so the orbit centre keeps its place on
+the screen through the whole drag and nothing jumps when it begins. Panning and zooming do not
+use the orbit centre: the Layout view's wheel zooms toward the plate under the pointer, the layer preview's
+toward the target. Since every turn picks its orbit centre afresh and the target sits at its depth,
+no sequence of zooms, pans and turns leaves the pivot floating away from every surface. Which
+drags turn the view is unchanged: on the Layout step a right-drag, or a left-drag that begins on
+no instance; on the Preview step a left-drag; one finger on a touch screen in both.
+
+The sliced model in the layer preview is picked by its instances' boxes, not its toolpaths: a
+file can hold millions of segments, and a box test of each instance at the drag's start costs
+nothing that shows. A point picked on a box can lie a little in front of the toolpaths where a
+part is not box-shaped; the view still turns about a point on the part. A sliced file shown with
+no plate (no ghost) has no boxes, so only the plate is picked.
+
+**As built.** `wizard/src/orbit.js`, pure geometry on plain arrays: `alongView` (the target moved
+along the view, null for a point behind the camera or nearer than `MIN_DEPTH_MM`, 1 mm),
+`orbitAbout(camera, centre, yaw, pitch, {minPolar, maxPolar})` (a polar angle already outside the
+limits is never pushed further nor pulled back with a jump), `chooseOrbitCentre`, and the picks
+`rayHitsBox`, `rayHitsPlate` and `rayHitsBoxesOrPlate`; and `orbitAboutWhatIsSeen(controls,
+element, pick)`, which each view calls once on its OrbitControls. It takes over the controls'
+`_handleMouseDownRotate` and `_handleTouchStartRotate` (to pick the orbit centre after the controls'
+own start) and `_rotateLeft`, `_rotateUp` and `update` (to apply the turn about the orbit centre
+before the controls' own update, which then finds nothing to turn): private methods of three.js
+release 170's `OrbitControls.js`, so a new release of three.js must be checked against them. Tests:
+`tests/orbit.test.js` (the orbit centre keeps its screen position when picked and through every
+step of a turn, the polar limits, the order of the picks, the box and plate picks, and the wiring
+on a stand-in for the controls: one pick a turn, after zooms and pans the target at the new
+centre's depth); in Chromium, `test_a_turn_pivots_about_the_point_under_the_pointer_which_stays_still_on_the_screen`
+(`tests_browser/test_layer_preview.py`), which shows the real controls call those methods. Not
+seen with a person's hand on a real screen: how a turn feels on a trackpad and a touch screen.
+
 ### The selection's colour
 
 One selection colour, on the owner's order (feedback item 29; a departure from the mockup,
@@ -2122,7 +2173,7 @@ Next is off while any rule is broken.
 | Two instances too close | "L Bracket #1 and Gusset Plate #2 are 6.2 mm apart; instances need 12 mm between them with supports on. Drag one away, or press Arrange." | Arrange |
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | Across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
-| Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
+| Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | Too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -2689,7 +2740,7 @@ by which the worker's client reports it: [What the wizard reports about itself](
 
 | Code | When | `message`; `remedy` |
 |---|---|---|
-| `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not show this part, so it cannot be imported."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
+| `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not read this part's shape and did not add it."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
 | `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | A failure of the service, in the service's words: "Something went wrong inside PenguinSlicer."; "Tell the PenguinSlicer team what you were doing when it happened." Retryable (reloading the page may mend it and loses nothing, since the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps)); `detail` names the fault |
 
 Tests (`wizard/tests/geometry/`, on Node's runner): on the eight real exported parts kept in the
@@ -2814,8 +2865,8 @@ and starts the 300 seconds afresh.
 ### No room to wait
 
 A submission answered `503` `slice.busy` (one slice running and four waiting): an amber message in
-place of the slicing card, with the slice service's sentence ("The slicer is busy, try again in a
-minute."), the wizard's own line "Your plate is unchanged.", and **Slice again**, which submits
+place of the slicing card, with the slice service's sentence ("The slicer is busy with other
+plates."), the wizard's own line "Your plate is unchanged.", and **Slice again**, which submits
 with a new `submission_id`. The page does not try again by itself, since a silent queue outside
 the slice service's own would hide how busy it is from the person waiting. The message is amber,
 since nothing is wrong with the plate.
@@ -3279,7 +3330,11 @@ until the next `beginUse`; `destroy()` stops everything and removes the canvas a
 the measurements it also has `look({ghost})` (the pixels of the full look, read on the frame that
 puts it on the screen), `untilRest()`, `setView(name)` with the fixed angles of `views`,
 `showMoving()` and `stillAgain()`, `drive(kind, steps)` (the first trial's paths, `turn` and
-`layers`, a step a frame), `state()`, `decimate()` and `groups()`.
+`layers`, a step a frame), `state()`, `decimate()`, `groups()`, `orbitCentre()` (the centre the
+last turn of the view picked) and `toScreen([x, y, z])` (where a point is on the canvas, in CSS
+pixels). A turn of the view pivots about its orbit centre, as
+[The orbit centre](#the-orbit-centre) says; the sliced model is picked there by its instances'
+boxes (the ghost's `bounds`), each cut at the layer shown, never by its toolpaths.
 
 **As built, the reading.** A worker of its own for each sliced file (`wizard/src/preview.worker.js`,
 started through the seam and stopped once it has answered, which gives back its memory; its one
@@ -3550,8 +3605,17 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   "Print from", one `label.source` each: a radio
   button (`name="print-from"`, off for a source that cannot be chosen), the colour's swatch
   (striped for none), where it is in bold ("External spool", "AMS 1, slot 3", "AMS HT 1",
-  *proposed*), then the material and the name ("not reported" for no material; "empty" alone for
-  an empty slot), and for any other source that cannot be chosen the relay's `reason` under it.
+  *proposed*), then the source's `profile` where the relay gives it, else its material ("not
+  reported" for neither), then the spool's name unless it is the same words ("empty" alone for
+  an empty slot; the words from `send-step.js`'s `sourceWords`; a `profile` absent, from a front
+  server of before it, is read as `null` by `printer-model.js`), the mark "Not read from the
+  spool" (`NOT_READ_FROM_SPOOL`, a `span.not-read` on its own line, 12 px in the muted colour,
+  the mockup's `.hint`, its `title` `NOT_READ_FROM_SPOOL_TIP`, "The printer could not read this
+  spool. Its material and colour are what was set on the printer's screen, or the printer's own
+  default.", taken by the panel's tooltip) under a source whose `notReadFromSpool` is true
+  (`sending.js`'s `notReadFromSpool`: not `identified`, not empty, a material reported), and
+  for any other source that cannot be chosen the relay's `reason` under it. The relay's
+  warnings are shown as they come; none turns Send off.
   The warning of the source chosen is an amber message in `#send-printer`'s `.source-warning`,
   under the card and above the plate-clear line; Send stays on. The
   plate-clear line drops the filament ("Check that the plate is clear. Send starts the print at
@@ -3865,9 +3929,9 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | Where the busy card stood (PR-10), the **print card** of that print, drawn from `current` at each status answer (`currentCard` in `printing.js`, drawn by `panel/print-card.js` into `#send-live`): its head and track as the sender's, "8 instances of Gusset Plate, sent by Alex Chen", the same figures ("not known yet" for one withheld), the wait in the printer's own words, the quiet line and Stop following once it has gone quiet, **Cancel sending** while `current.state` is `sending` (`POST /api/printer/deliveries/<current.delivery>/cancel`, then the status asked; its refusals as on the sender's card), and **Stop print** after, when `current.stop_offered` (PR-11, its question "Stop Alex Chen's print of …? This cannot be undone."); under it the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready. When `current` becomes null the card goes and Send is offered; this user sees no line of how it ended | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 | Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The same print card, "…, sent by you"; the line; Send off | None: designed here (batch printer-fixes-wizard) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of the plate's words, no sender, no Cancel sending, and Stop print once the connector names its watch (`current.print`), asking "Stop the print that was started at the printer? This cannot be undone."; the same line | None: designed in the guide |
-| `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
-| `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
+| `offline`, no print followed | An amber message: "The printer connector has been offline for 7 minutes, so you cannot send yet. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.", the minutes from `silent_for_s`, with Download. One check that is true whatever the cause, and no guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from: the silence is the printer connector's, and the message gives one check; and "so you cannot send yet" in place of the mockup's "Send waits", here and in the two rows below, by the plain-speech rule of [the error report](../contracts/error-report.md#rules) (the owner, Mon 2026-12-07) |
+| `unreachable`, no print followed | An amber message: "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download | None: designed in the guide |
+| `not_understood`, no print followed | An amber message: "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, a few seconds after pairing) | None: designed in the guide |
 | `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 
@@ -4074,10 +4138,10 @@ screen reader hears one sentence ("Shop H2S is free").
 | Waiting for a person | Who sent it, percent done, and in amber the printer's own sentence for its fault quoted with its code (PR-9), then what to do at the printer |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Offline |
-| Offline, no print followed | "Not heard from for 7 minutes."; with `silent_at_least` true, "Not heard from for at least 3 minutes." |
-| `unreachable`, no print followed | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
-| `not_understood`, no print followed | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "The printer connector has not finished pairing." |
+| Offline, no print followed | "The printer connector has been offline for 7 minutes. Check that the computer running the printer connector is on and online."; with `silent_at_least` true, "The printer connector has been offline for at least 3 minutes.", with the same check |
+| `unreachable`, no print followed | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| `not_understood`, no print followed | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Under any row, until the next print, the line of a print no longer followed
@@ -4109,9 +4173,10 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
   "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
-  failed", "Shop H2S has not been heard from for 2 minutes" ("for at least 3 minutes" with
-  `silent_at_least` true, as the details say), "Shop H2S does not answer the computer
-  the printer connector runs on", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
+  failed", "Shop H2S. The printer connector has been offline for 2 minutes" ("for at least 3
+  minutes" with `silent_at_least` true, as the details say), "Cannot reach Shop H2S. The
+  printer connector is running, but the printer is not responding to it", "PenguinSlicer does
+  not recognise the status Shop H2S is reporting", "No printer is
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
 - **The details' figures** are the mockup's labels (Sending, Sent by, Done, Time left, Expected
@@ -4122,8 +4187,8 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   before the printer does. Time
   left is the mockup's "1 h 35 min"; Expected finish is the answer's moment plus `remaining_min`
   (for a print gone quiet, the moment of the last news, `stale_age_s` before the answer); times of
-  day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "Not heard from for 7
-  minutes." counts on from the answer on the page's clock. Waiting for a person (PR-9) gives in
+  day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "The printer connector has
+  been offline for 7 minutes." counts on from the answer on the page's clock. Waiting for a person (PR-9) gives in
   amber the printer's sentence for `printer_fault` quoted with its code (or the code alone), then
   `at_the_printer`, each ending in a full stop; the icon's sentence is "Shop H2S is waiting for a
   person", never joined to a stage. A figure that is `null` (withheld until it is this print's) is
@@ -4950,7 +5015,7 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 
 | Folder | What it holds |
 |---|---|
-| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The current group](#the-current-group)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
+| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The current group](#the-current-group)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `orbit.js`, shared by the two 3D views ([The orbit centre](#the-orbit-centre)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
 | `wizard/src/seams/` | The seams: the only modules that may read the time or reach the network, or touch what a test replaces with a fake. `clock.js` (`now`, `after`, `cancel`), `transport.js` (`send`), `browser-storage.js` (IndexedDB's records and the tab's `sessionStorage`), `locks.js` (the Web Locks), `worker.js` (the worker's port), `preview-worker.js` (a layer preview worker of its own for each sliced file) and `frames.js` (animation frames, for the 3D views) |
 | `wizard/vendor/` | Third-party code kept as files, each with its release, licence and SHA-256 in [wizard/vendor/README.md](vendor/README.md) |
 | `wizard/tests/` | The tests without a browser window on Node's runner (`*.test.js`), with their fakes in `wizard/tests/fakes/`: `clock.js`, the fake clock (`advance(ms)` fires each timer at its moment and lets the page's promises settle between); `front_server.js`, the fake front server (each request answered, held, dropped or answered without the version, in the order the test sets; its default answers the contract's examples, whole, which `tests/fake_front_server.test.js` checks); `storage.js`, the fakes of the browser's storage, a tab's `sessionStorage` and the browser's locks; and `worker.js`, the worker run in the test's own thread |
@@ -5496,7 +5561,7 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
 ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words, every sentence the wizard and the page "How to pair a printer" show saying "the
-printer connector" and "the computer the printer connector runs on", never the connector's
+printer connector" and "the computer running the printer connector", never the connector's
 names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed in
 [the contract](../contracts/wizard-front-server.md), with their examples, and every item below
 is built, the fakes reading the contract's examples as built:
@@ -5568,7 +5633,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | Fake 13 | The view of every setting shows a sample of 99 settings | Every parameter setting of Orca's, from the table of settings, with Orca's own labels, groups and explanations ([Advanced settings](#advanced-settings)) |
 | [decision 17](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | After 20 seconds of failed retries, a notification that the part was not added, to be clicked or uploaded again | Quiet retries; from 20 seconds the panel line with its countdown, and Try now and Stop while the wait is longer than 15 seconds; up to 300 seconds, then "The server could not be reached." with Try again; nothing dropped, the part keeps its row ([Retrying](#retrying)) |
 | [decision 22](../docs/mockups/print-wizard/DECISIONS.md#parts-step-step-1) | Quantities clamp at 150 | One part's quantity clamps at 150; parts that together pass 150 get a red message and Next is off; at most 25 different parts ([The limits on a plate](#the-limits-on-a-plate)) |
-| [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value and kept in the browser's storage ([The Parts step](#the-parts-step)) |
+| [decision 51](../docs/mockups/print-wizard/DECISIONS.md#units-version-6) | Uploads read in inches unless the configuration says millimetres, with a line of text and no control; a 3MF states its own units | Binary STL only; a switch beside the upload area, "Read STL files in: inches / millimetres", starting at the configuration's value (millimetres in the built-in default) and kept in the browser's storage ([The Parts step](#the-parts-step)) |
 | [decision 37](../docs/mockups/print-wizard/DECISIONS.md#send-step); fake 11 | A plate is numbered ("Plate 1, 16 instances, on Shop H2S"; "Downloaded the sliced file of Plate 1") | No plate is numbered and no count of plates is kept; the plate is named by what it holds ("16 instances, on Shop H2S"); a Remove all parts button starts afresh ([The Parts step](#the-parts-step), [After Send](#after-send)) |
 | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 31](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | The slicing card has Cancel slice, disabled while the server cannot be reached; a cancelled slice has its message | No Cancel slice and no "cancelled by the user"; a slice ends without a result only when the same plate's later slice replaces it or the slice service is asked to stop ([The slicing card](#the-slicing-card)) |
 | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) | A timeout suggests a profile with thicker layers | Every failure's sentences are the slice service's, shown as they are (for a timeout: try again, or slice fewer instances at once); Orca's sentence under Details on the two empty-layers failures, as the mockup has it, comes from the error report's `orca_sentence` ([When a slice fails](#when-a-slice-fails)) |

@@ -115,6 +115,54 @@ What changed from it:
 | PenguinSlicer's hint beside `0500-8086` | "This can also mean that something is still on the plate." (`faults.HINTS`) | **seen** that day |
 | A fault whose sentence is empty | The page shows the code with its own words that the printer gave no description | **seen**: `0500-0200-0003-000A` |
 
+## An AMS 2 Pro, read on Sun 2026-12-06
+
+An AMS was fitted to the H2S on the afternoon of Sun 2026-12-06. The printer's messages from
+13:26 to 14:15 Pacific, when the connector lost the printer, show it attached and four spools
+without RFID tags put in and set; the connector reconnected at 22:10 Pacific and the idle
+reports from then on show the same AMS. Read from the hosted log (the connector's lines, 4,092
+status messages of the earlier stretch and 15 printer messages after the reconnection, to
+22:20), key paths and values only. No print from the AMS had happened by 22:20.
+
+| What | Seen |
+|---|---|
+| The unit | `print.ams.ams[0]`: `id` `"0"`, `info` an eight-digit hexadecimal text whose low four bits are 3 (an AMS 2 Pro by Orca's kinds), `humidity` `"4"`, `humidity_raw` `"9"`, `temp` `"64.5"` while drying, and drying fields (`dry_time` counting down a minute at a time, `dry_setting`, `dry_sf_reason`) |
+| The AMS's own fields | `ams_exist_bits` `"1"`, `tray_exist_bits` hexadecimal text, `tray_is_bbl_bits` `"f"` though no spool has a tag, `tray_read_done_bits` `"f"`, `tray_now`, `tray_pre`, `tray_tar` text, `version` 785, `insert_flag` true |
+| Slots filling | `tray_exist_bits` `"0"`, `"2"`, `"3"`, `"7"`, `"f"` as spools went into slots 1, 0, 2 and 3: bit `slot` of unit 0 |
+| An empty slot | only `id` and `state` 0 |
+| A spool going in | `state` 1, 17, 21, 5 while the AMS feeds it to check it (`snow` and `tray_now` naming the slot for a few seconds), then 11 when settled; 27 and 25 for a second when it is selected; then the printer fills it by itself as `PLA` with `tray_info_idx` `GFL99` and a colour, before anyone sets it. One spool (slot 3) stayed at `state` 9 with no material until set |
+| Setting a slot | an `ams_filament_setting` command echoed (`tray_type`, `tray_info_idx`, `tray_color` lower case, temperatures), then the slot's fields changed; each slot was set to `PETG`, `GFG60`, keeping the colour it had |
+| A spool without a tag | `tag_uid` 16 zeros, `tray_uuid` 32 zeros, `tray_sub_brands` `""`, `tray_id_name` `""`, `remain` -1 (0 for the external spool), `tray_weight` `"0"`, `ctype` 2 |
+| Colours | `tray_color` and `cols[0]` the same RRGGBBAA text: slot 0 `F72323FF`, slot 1 `FFFFFFFF`, slot 2 `FFF144FF`, slot 3 `C1C1C1FF`, the external spool `161616FF` (unchanged since the morning). Slots 0 to 2 had theirs when the printer filled them as `PLA`; slot 3's came with its setting. No `00000000` and no empty colour was seen |
+| Materials | `tray_type` `PETG`, `tray_info_idx` `GFG60` in all five sources; no field differs between them |
+| The loaded source | `snow` 0xFF00 beside `tray_now` `"0"` while the external spool was loaded with the AMS fitted (13:27 to 13:31); then `snow` 0xFFFF and `tray_now` `"255"`, nothing loaded, after an unload |
+| The external spool | `vir_slot`, one entry with `id` `"255"`, beside the AMS; no `vt_tray` |
+
+What the relay makes of it (`printer_reading.sources` run over every status message of both
+stretches, and no `printer_report_unread` line in the relay's log of the evening):
+
+| Reading | Result | Mark |
+|---|---|---|
+| The unit's kind | `ams_2_pro`, four slots, unit 0 | **seen** |
+| A slot's presence | from `tray_exist_bits` bit `slot` | **seen** |
+| An empty slot, a spool not yet set | both empty | **seen** |
+| The loaded source | from `snow` in every report; `tray_now` alone would have named slot 0 while the external spool was loaded | **seen** |
+| Material and colour | `PETG` and `#F72323`, `#FFFFFF`, `#FFF144`, `#C1C1C1`, `#161616`, exactly the printer's values without alpha | **seen** |
+| Identified | false for all five | **seen** for spools without a tag; a tagged spool **believed** |
+| Starting a print from a slot, a filament change in a print, a slot run out, a tagged spool, an AMS HT, a second unit, `tray_now` 254 | not yet in the log | **believed** |
+
+The unit's `info` text took four values in the stretch, its low four bits 3 in every one.
+
+The colours the Send step showed are the printer's own values: nothing in the report says
+whether a person chose a colour or the printer gave the slot one, and neither the material nor
+any other field marks a filled filament. A spool's colour and material are only what the
+printer was told. The printer's screen that evening drew slot 4 white and the external spool
+with no colour, beside the report's `C1C1C1FF` and `161616FF`: the report holds no other
+colour field for a spool (`tray_color` and `cols[0]` agree; `ctype` is 2 everywhere) and no
+alpha other than `FF`, so how the screen draws those two values is not in the messages and
+the page's swatches are the values as sent. A slot set by hand (the screen's pencil) shows in
+the report only as a tag of all zeros, the same as any spool without a tag.
+
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
 **The log held no printer message.** The log folder of the running copy,

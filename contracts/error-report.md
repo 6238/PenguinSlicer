@@ -83,8 +83,10 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
 - the name of a component, a route, a setting of the service, or a function;
 - the words of before the printer connector's rename: its old name, "the PenguinSlicer
   program", "PenguinSlicer's printer program", or that the computer it runs on is beside
-  the printer. A sentence says "the printer connector" and "the computer the printer
-  connector runs on".
+  the printer. A sentence says "the printer connector" and "the computer running the
+  printer connector", never "the computer the printer connector runs on";
+- asking an administrator ("Ask an administrator to …"): an administrator is every user of
+  a group, so the reader is told directly what to do ("Restart the printer connector").
 
 A sentence may still say "the slicer" for what slices a plate and "the server" for
 PenguinSlicer's end of the connection, as in a busy slicer or a server being slow, where
@@ -188,7 +190,7 @@ sentences are in
 ### Printer delivery's
 
 Every `delivery.*` code is one the user can act on, since each is about the printer, the
-computer the printer connector runs on or the user's print, except `delivery.request_too_large`, a failure of
+printer connector or the user's print, except `delivery.request_too_large`, a failure of
 the service. Their sentences are in
 [printer delivery's details](../delivery/README-details.md#error-reports). Six of them are
 never sent to a page: the codes of the connection check, `delivery.check_unreachable`,
@@ -275,6 +277,39 @@ itself, by these codes, so each is never renamed once released
 
 - `message` and `remedy` are complete sentences and never blame the user.
 - `remedy` never proposes an action that cannot help.
+- **What happened comes first, with a clear subject.** A `message` opens with what failed or
+  what is being waited for, and its subject is a thing the user knows: the printer, the part,
+  the plate, the sign-in ("Cannot reach the printer", not "X does not answer Y"). The printer
+  connector is the subject when it acts; its computer is named only where something must be
+  checked on it, as "the computer running the printer connector".
+- **A sentence says what the code knows, and nothing more.** A silence is said of the
+  component that went silent (the printer connector, not the printer). A cause is given only
+  when the code that writes the sentence knows it; a likely cause it does not know is
+  written as one thing to check that is true whatever the cause ("Check that the computer
+  running the printer connector is on and online"), never as what happened.
+- **A remedy is a thing to do that can help, and says where.** "Look at the printer's
+  screen", not "Check the printer". The same check is worded the same way in every
+  component ("Check that the printer is on and connected to the same network as the
+  computer running the printer connector"). A remedy that only repeats the message, and a
+  message that is only a remedy, are faults. The reader is told what to do, never to ask
+  an administrator ([What a user never reads](#what-a-user-never-reads)); "someone at the
+  printer" stays, for a thing done at the printer, which may be elsewhere.
+- **A first meeting with a term explains it.** A sentence a user may read before ever
+  setting up a printer connector says what one is, or sits beside a link that does ("How to
+  pair a printer").
+- **Short, and plain.** A `message` is one sentence of at most about 25 words; a `remedy` is
+  one sentence, or two where the second is a condition or a later step ("Send the print
+  again. If it fails twice, …"). Neither holds a contraction: "Cannot", "is not", never
+  "Can't", "isn't".
+- **Said as a support engineer would say it aloud** to someone at the printer: the actor is
+  named and does a plain thing, in the words people use (offline, online, connect, rejected,
+  turned off, restart, network, access code). No passive that hides the actor, no thing given
+  a will, no description of the mechanism, and no colon, semicolon or "so" gluing two clauses
+  where two short sentences do. "No news from the printer connector for 7 minutes" becomes
+  "The printer connector has been offline for 7 minutes."; "Cannot reach the printer: the
+  printer connector is running, but…" becomes "Cannot reach the printer. The printer
+  connector is running, but…"; "…went silent for 7 minutes, so the print was given up" becomes
+  "…went offline for 7 minutes. The print was cancelled before it started."
 - `message` and `remedy` hold nothing listed under [What a user never reads](#what-a-user-never-reads);
   a failure of the service holds exactly [the service's words](#the-services-words).
 - `detail` is captured before any cleanup removes its source.
@@ -311,9 +346,15 @@ itself, by these codes, so each is never renamed once released
   [What a user never reads](#what-a-user-never-reads), or when any example's `message` or
   `remedy`, of either kind, holds a word of before the connector's rename (the script's
   `NOT_THE_CONNECTORS_WORDS`: the connector's old name, "the PenguinSlicer program",
-  "PenguinSlicer's printer program", or that the computer is beside the printer).
+  "PenguinSlicer's printer program", or that the computer is beside the printer), when any
+  example's `message`, `remedy` or hint holds a retired phrase (the script's
+  `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator)
+  or a contraction, and when the code that writes a user's sentences (the script's
+  `SENTENCE_SOURCES`) holds a retired phrase. Contractions are checked in the examples only,
+  since Orca's and the printers' own words, quoted in the code, hold them.
   Printer delivery's fast suite runs the script's check over the repository's examples,
-  and over a copy with one such word planted.
+  and over a copy with one such word planted; the front server's runs its `--self-test`,
+  which plants each retired phrase and a contraction and checks that each is refused.
 
 ## Examples
 

@@ -263,7 +263,7 @@ def wizard_pictures(browser, server, width):
     w.page.close()
 
     # no room to wait
-    busy = error_report("slice.busy", message="The slicer is busy, try again in a minute.", remedy="Wait a minute and slice again.", retryable=True)
+    busy = error_report("slice.busy", message="The slicer is busy with other plates.", remedy="Wait a minute and slice again.", retryable=True)
     server.script("POST", "/api/slices", (503, busy))
     w = wizard_page(browser, server, width)
     to_preview(w, "busy")

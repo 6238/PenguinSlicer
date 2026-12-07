@@ -1,6 +1,7 @@
 """print_config.py: the profile choice against the catalog, and the overrides written over
 the process profile. No Orca run."""
 import json
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -12,6 +13,10 @@ from penguin_slice.print_config import (CHOOSE_PROFILES_MESSAGE, UNKNOWN_PRINTER
                                         choose_profiles, default_names, load_catalog, plate_needs, printer_profile,
                                         validate_overrides, write_process_with_overrides)
 from penguin_slice.slicer import DEFAULT_PROFILES, SliceProfiles
+
+#: The contract's table of filament profile names, which the catalog fills.
+FILAMENT_PROFILE_NAMES = (Path(__file__).resolve().parents[2] / "contracts" / "examples"
+                          / "filament-profile-names.json")
 
 P4 = "Bambu Lab H2S 0.4 nozzle"
 PLA = "Bambu PLA Basic @BBL H2S"
@@ -147,11 +152,23 @@ _GONE = object()
 class TestPlateNeeds:
     def test_the_default_profiles(self):
         assert plate_needs(DEFAULT_PROFILES) == {"material": "PETG", "nozzle_diameter_mm": 0.6,
-                                                 "nozzle_flow": "high_flow"}
+                                                 "nozzle_flow": "high_flow", "filament_id": "GFG99",
+                                                 "filament_profile": "Generic PETG"}
 
     def test_the_0_4_mm_printer(self, catalog):
         assert plate_needs(choose_profiles(P4, PLA, STANDARD, catalog)) == \
-            {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow"}
+            {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
+             "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+
+    @pytest.mark.parametrize("value", [_GONE, "", "  ", None, ["GFG99"], 60])
+    def test_an_unreadable_filament_id_reads_null(self, tmp_path, value):
+        assert plate_needs(_profiles_with(tmp_path, filament={"filament_id": value}))["filament_id"] is None
+
+    @pytest.mark.parametrize("value, short", [("Generic PETG @BBL H2S 0.4 nozzle", "Generic PETG"),
+                                              ("My PETG", "My PETG"), (" @BBL H2S", None), ("", None),
+                                              (_GONE, None), (["Generic PETG"], None)])
+    def test_the_filament_profile_is_its_name_without_the_printer(self, tmp_path, value, short):
+        assert plate_needs(_profiles_with(tmp_path, filament={"name": value}))["filament_profile"] == short
 
     def test_standard_reads_standard(self, tmp_path):
         profiles = _profiles_with(tmp_path, printer={"nozzle_volume_type": ["Standard"]})
@@ -178,7 +195,33 @@ class TestPlateNeeds:
         (tmp_path / "printer.json").write_text("[1, 2")
         (tmp_path / "filament.json").write_text("[]")
         profiles = SliceProfiles(tmp_path / "printer.json", tmp_path / "filament.json", DEFAULT_PROFILES.process)
-        assert plate_needs(profiles) == {"material": None, "nozzle_diameter_mm": None, "nozzle_flow": None}
+        assert plate_needs(profiles) == {"material": None, "nozzle_diameter_mm": None, "nozzle_flow": None,
+                                         "filament_id": None, "filament_profile": None}
+
+    def test_the_contracts_table_of_filament_profile_names_is_the_catalogs(self):
+        """The table the relay names a printer's spool by (contracts/sliced-file.md, "Filament
+        profile names") is this catalog's ids and short names; written by
+        scripts/write_filament_profile_names.py when the catalog changes."""
+        written = json.loads(FILAMENT_PROFILE_NAMES.read_text())
+        assert written == print_config.filament_profile_names(), \
+            "run: uv run --project slice python slice/scripts/write_filament_profile_names.py"
+        assert written["GFG99"] == "Generic PETG"
+
+    def test_every_filled_petg_profile_reports_a_material_other_than_petg(self, catalog):
+        """The relay compares materials only (a spool of the plate's material and another
+        profile is a match), so a carbon- or glass-filled PETG must not say plain `PETG`."""
+        filled = {}
+        for name in catalog.filament_names():
+            if "PETG" in name.upper() and any(f in name.upper() for f in ("-CF", "-GF", " CF", " GF")):
+                filled[name] = json.loads(catalog.profile_path("filament", name).read_text())["filament_type"][0]
+        assert filled == {"Bambu PETG-CF @BBL H2S": "PETG-CF", "Generic PETG-CF @BBL H2S": "PETG-CF"}
+
+    def test_one_id_with_two_names_is_refused(self, tmp_path):
+        (tmp_path / "filament").mkdir()
+        for i, name in enumerate(["A PETG @BBL H2S", "B PETG @BBL H2S"]):
+            (tmp_path / "filament" / f"{i}.json").write_text(json.dumps({"filament_id": "GFX01", "name": name}))
+        with pytest.raises(ValueError):
+            print_config.filament_profile_names(tmp_path)
 
     def test_every_catalog_printer_has_a_nozzle_diameter_and_a_volume_type_and_every_filament_a_type(self, catalog):
         for name in catalog.printer_names():

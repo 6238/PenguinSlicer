@@ -402,13 +402,13 @@ test('a second failure of the same part replaces its notification', async () => 
   assert.deepEqual(page.panel.notices.map((n) => n.what), ['twice: Second.']);
 });
 
-test('a file refused as too large is followed by the reminder of the units it was read in', async () => {
+test('a file read in millimetres and refused as too large has no reminder: a file in inches read so is too small, not too large', async () => {
   const page = await openPage(browser(), { uploadUnits: 'in' });
   page.parts.setUnits('mm');
   page.server.script('POST', '/api/parts', steps.report(errorReport('slice.part_too_large')));
   await page.parts.addFiles([file('big.stl')]);
   await page.parts.idle();
-  assert.ok(page.panel.notices[0].todo.endsWith(' STL files are being read in millimetres.'));
+  assert.equal(page.panel.notices[0].todo, errorReport('slice.part_too_large').remedy);
 });
 
 test('the reminder says how the file was read even when the switch is turned during its upload', async () => {
@@ -584,7 +584,7 @@ test('a part the front server accepts and the page cannot draw is not added: the
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
     kind: 'error',
-    what: 'broken: PenguinSlicer could not show this part, so it cannot be imported.',
+    what: 'broken: PenguinSlicer could not read this part\'s shape and did not add it.',
     todo: 'Export the part again as a binary STL and add it again.',
   }]);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['part_not_drawable', hex(bytes)]]);
@@ -780,6 +780,14 @@ test('the switch starts at the configuration\'s upload_units, and the user\'s ch
 test('a switch never chosen follows the configuration as it is read', async () => {
   const page = await openPage(browser(), { uploadUnits: 'in' });
   page.store.set({ configuration: { ...page.store.get().configuration, upload_units: 'mm' } });
+  assert.equal(page.parts.units(), 'mm');
+});
+
+test('with the built-in default, or before any configuration is read, files are read in millimetres', async () => {
+  const page = await openPage(browser(), { uploadUnits: 'in' });
+  page.store.set({ configuration: example('configuration-default.json') });
+  assert.equal(page.parts.units(), 'mm');
+  page.store.set({ configuration: null });
   assert.equal(page.parts.units(), 'mm');
 });
 

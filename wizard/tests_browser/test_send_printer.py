@@ -332,11 +332,13 @@ def offline_exact():
 
 
 MESSAGES = [
-    (offline_exact, "Shop H2S has not been heard from for 7 minutes, so Send waits.",
-     "Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file."),
-    (lambda: other("unreachable"), "Shop H2S does not answer the computer the printer connector runs on, so Send waits.",
-     "Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file."),
-    (lambda: other("not_understood"), "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.",
+    (offline_exact, "The printer connector has been offline for 7 minutes, so you cannot send yet.",
+     "Check that the computer running the printer connector is on and online. Your sliced plate stays ready, "
+     "and Send comes back when the printer connector is online again. Or download the file."),
+    (lambda: other("unreachable"), "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.",
+     "Check that the printer is on and connected to the same network as the computer running the printer connector. "
+     "Your sliced plate stays ready, or download the file."),
+    (lambda: other("not_understood"), "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.",
      "Look at the printer's screen; your sliced plate stays ready. Or download the file."),
 ]
 
@@ -357,7 +359,7 @@ def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_downloa
 
 def test_offline_since_before_a_restart_says_at_least(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-offline-at-least.json"))
-    assert "has not been heard from for at least" in text_of(w, "#send-printer .msg.warn .what")
+    assert "The printer connector has been offline for at least" in text_of(w, "#send-printer .msg.warn .what")
 
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):
@@ -508,12 +510,21 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     lines = group.locator("label.source")
     assert lines.count() == 5
     assert [lines.nth(i).inner_text().replace("\n", " ").strip() for i in range(5)] == [
-        "External spool PLA · Generic PLA",
-        "AMS 1, slot 1 PLA · <img src=x onerror=alert(1)>",
-        "AMS 1, slot 2 PETG · Bambu PETG HF",
-        "AMS 1, slot 3 PLA · Bambu PLA Basic",
+        "External spool PolyLite PLA Not read from the spool",
+        "AMS 1, slot 1 Bambu PLA Basic · <img src=x onerror=alert(1)>",
+        "AMS 1, slot 2 Bambu PETG HF",
+        "AMS 1, slot 3 Bambu PLA Basic",
         "AMS 1, slot 4 empty",
     ]
+    # Only a browser lays out: the mark of a spool whose tag was not read is a quiet line of its
+    # own, under the source's words, in the muted colour, its fuller sentence the panel's tooltip
+    # (which source gets it, and the words, are the Node suite's).
+    mark = group.locator(".not-read")
+    assert mark.count() == 1
+    assert mark.get_attribute("data-tip").startswith("The printer could not read this spool.")
+    assert mark.bounding_box()["y"] > lines.nth(0).locator(".where").bounding_box()["y"]
+    assert mark.evaluate("(m) => getComputedStyle(m).color") != \
+        lines.nth(0).locator(".where").evaluate("(m) => getComputedStyle(m).color")
     assert group.locator("img").count() == 0, "a name is its characters, never markup"
     # the colours: #RRGGBB reaches the swatch; any other form never reaches a style
     swatches = group.locator(".swatch")
@@ -528,7 +539,7 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert w.page.locator("#send-printer .source-warning .msg").count() == 0
     # a source with a warning: shown under the card, above the plate-clear line, Send stays on
     lines.nth(2).click()
-    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "This spool is PETG; the plate was sliced for PLA."
+    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
     warning = w.page.locator("#send-printer .source-warning").bounding_box()
     assert warning["y"] > w.page.locator("#send-summary .card").bounding_box()["y"]
     assert warning["y"] < w.page.locator("#send-printer .plate-clear-line").bounding_box()["y"]
@@ -551,7 +562,7 @@ def test_print_from_with_nothing_preselected_waits_for_a_choice_and_moves_by_the
     unnamable = "The printer connector cannot start a print from this unit."
     body["printer"]["filament_sources"].append({
         "place": {"kind": "ams", "unit": 128, "slot": 0}, "material": "PLA", "colour": "#00AA00", "name": None,
-        "identified": False, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
+        "identified": True, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
     w = open_send_for_plate(page, printer_server, body)
     group = w.page.locator("#send-summary fieldset.print-from")
     assert group.locator("input:checked").count() == 0
@@ -597,6 +608,8 @@ def test_after_the_print_has_ended_the_choice_stands_above_the_send_button(page,
     w.until("return document.querySelector('#send-summary .print-from') !== null;")
     group = w.page.locator("#send-summary .print-from")
     assert group.locator("input:checked").get_attribute("value") == "ams:0:0"
+    # (the step scrolls above the footer: brought into view, the whole list sits above Send)
+    group.scroll_into_view_if_needed()
     assert group.bounding_box()["y"] + group.bounding_box()["height"] <= w.page.locator("#btn-do").bounding_box()["y"]
     assert not w.page.locator("#btn-do").is_disabled()
     assert no_sideways_scroll(w.page) == []

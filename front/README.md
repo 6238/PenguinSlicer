@@ -1011,7 +1011,8 @@ Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
 anything up. For PETG it offers four profiles, one for each kind of part a robot is made
 of: load-bearing parts such as bearing blocks, pulleys and gears, camera and electronics
 mounts, and a quick draft to check a shape with the least filament; for PLA it offers one
-everyday profile. Every profile in it slices with supports on
+everyday profile. Every profile in it slices with supports on, and it reads uploaded
+files in millimetres, the units most STL files are written in
 ([the research behind the PETG profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md)).
 A group whose saved document is invalid (damaged, or of a format the front
 server does not know) gets the built-in default in its place as well. The saved file is
@@ -1665,11 +1666,22 @@ owner's decision: the token an agent reads with could also write to and empty ev
 of the account and change the domain's records, a cost the owner accepted. It shows every time in
 Pacific time, with its weekday and date, and picks out the lines of one component, one
 group, one user, one connector or one job over the time asked (the last day unless told).
-It gives the reports the architecture asks for: the errors users were shown, counted by
-kind; the users and groups active each day; the slices and prints of each group; the
-busiest hours of the day; the slices that came near a limit; and the year's calls to
+It gives the reports the architecture asks for: the errors users met, grouped so that one
+fault met fifty times reads as one entry, each with how often it happened, how many
+different users met it (counted, never named), when it was first and last seen and one
+sentence that describes it, with any runaway repetition the service stopped listed before
+them all; whether slicing queued: how many slices were asked for, how many had to wait
+behind another and the most that were ahead of one, how many were turned away because the
+queue was full, how they ended, and the longest wait before a slice started and the
+longest slice; the users and groups active each day; the slices and prints of each group;
+the busiest hours of the day; the slices that came near a limit; and the year's calls to
 Onshape. The log bucket keeps ninety days, so that last count starts at the oldest day it
-still holds, and the report says which day that is. The same command reads the folder that
+still holds, and the report says which day that is. The errors and the slicing figures are
+what an agent reads in a regular look at the errors users meet: about once a day while the
+owner works, an agent offers to run it, judges each group a fault of the service, a
+mistake of a user that clearer words could have prevented, or expected, and records what
+was done about each in a ledger kept in the repository, with nothing in it that names a
+person, a document or a machine. The same command reads the folder that
 stands for the log bucket on one machine, which is how it is tested. The form of a line is
 in [the architecture](../docs/architecture.md#reading-what-happened).
 

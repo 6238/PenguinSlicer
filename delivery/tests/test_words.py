@@ -4,7 +4,7 @@ plan name them the user and the administrator, and the users who share a printer
 Nor does one say the words of before the connector's rename (the contracts' list
 NOT_THE_CONNECTORS_WORDS: "daemon", "the PenguinSlicer program", "PenguinSlicer's printer
 program", or that the computer is beside the printer); it says "the printer connector" and
-"the computer the printer connector runs on".
+"the computer running the printer connector".
 
 Held three ways: every error code's sentence and remedy and every stage's label; every
 string written in printer delivery's code (each line the connector prints, its screen and its
@@ -110,8 +110,10 @@ def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tm
                  "PenguinSlicer's printer program 1.0", 'Keep the router beside it.',
                  'Two daemons'):
         assert OLD_WORDS.search(text), text
-    for text in ('Shop H2S does not answer the computer the printer connector runs on.',
-                 'The printer connector has not finished pairing.',
+    for text in ('Cannot reach Shop H2S. The printer connector is running, but the printer is '
+                 'not responding to it.',
+                 'Check that the computer running the printer connector is on and online.',
+                 'Pairing is not finished. The printer connector has not connected yet.',
                  'Put the part beside its twin.', 'beside the plate'):
         assert not OLD_WORDS.search(text), text
     # Python's thread flag is code, not a string: the scan never reads it.
@@ -190,7 +192,7 @@ def test_no_code_sentence_remedy_or_stage_label_says_the_old_words():
 
 #: "shop network" and any other kind of network go: a sentence says "its network" (or "the
 #: network of ...").
-KIND_OF_NETWORK = re.compile(r'\b(?!(?:its|the|a)\b)\w+ network\b', re.IGNORECASE)
+KIND_OF_NETWORK = re.compile(r'\b(?!(?:its|the|a|same)\b)\w+ network\b', re.IGNORECASE)
 
 
 def test_no_code_sentence_or_remedy_names_a_kind_of_network():
@@ -200,7 +202,7 @@ def test_no_code_sentence_or_remedy_names_a_kind_of_network():
     assert KIND_OF_NETWORK.search('on the shop network')
     assert KIND_OF_NETWORK.search('the school network')
     assert not KIND_OF_NETWORK.search('switched on and on its network')
-    assert not KIND_OF_NETWORK.search('check the network of the computer')
+    assert not KIND_OF_NETWORK.search('connected to the same network as the computer')
 
 
 CONTRACTS = os.path.normpath(os.path.join(DELIVERY, '..', 'contracts'))

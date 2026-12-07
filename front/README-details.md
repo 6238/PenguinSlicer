@@ -1344,7 +1344,7 @@ limits) and, when the page dropped more than `PAGE_DROPPED_MANY` (1,000) of its 
 plain warning that it was probably repeating something, then its lines of both components in the order of `time`, the
 page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
-out). The report `errors` counts, below the error codes, the pages that dropped more than
+out). The report `errors` counts, below the error groups, the pages that dropped more than
 `PAGE_DROPPED_MANY` of their own lines. `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
@@ -2515,7 +2515,8 @@ server never gives the wizard a configuration it cannot use:**
 
 - A group with no saved document gets the **built-in default**,
   [examples/configuration-default.json](../contracts/examples/configuration-default.json),
-  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, offers four PETG profiles
+  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded files in
+  millimetres (`upload_units` `"mm"`), offers four PETG profiles
   for kinds of part (Structural, Pulley, Mount, Draft) and one PLA profile, and turns
   supports on in every profile (`enable_support` `"1"` in each profile's `overrides`, held by
   the slice service's `tests/test_configuration_profiles.py`).
@@ -3026,15 +3027,41 @@ day by default), reading only the day folders of that time and the files named i
 five minutes past, `FILE_REACH`, for lines gathered late), and skipping, counted on standard
 error, a line that is not a JSON object with a time and a file not of the log's own form.
 Without `--report` it prints each line (`--json`: each as JSON with `time_pacific`); the
-reports (`--report`): `errors` (each `error` line's `code`, each `error_code`, each `error`
-object's `code`, counted), `active` (the user keys and groups of each Pacific day),
+reports (`--report`): `errors` (the errors users met, grouped, `log_reading.error_groups`:
+each `error` line's `code` but `onshape.still_reading`, each `error_code`, each `error`
+object's `code`, and each `failure_report`'s `what` but `loop_guard_tripped`, grouped by
+`component`, `event` and that code, so that one fault met fifty times is one group; per
+group a line of the count, the component, event and code, the distinct user keys
+(counted, never named), the first and last time in Pacific time, then, where the line has
+one, the error's own sentence for a user (a `message` of the line or of its `error`
+object), cut to `SENTENCE_CHARS` (160); never a `detail`, `error_detail` or `error`
+object's `detail`, which can name a part or a file: the first line of one of those is the
+group's `detail` in `--json` only; most met first; the loop guard's
+trips before every group and the pages that flooded their log after),
+`slicing` (whether slicing queued, `log_reading.slicing_figures`, from the slice service's
+`slice_job` lines: the slice jobs accepted, `queued`, and how many had another ahead,
+`ahead` more than 0, with the most ahead and a count of `queued` lines carrying no `ahead`
+(written before the slice service gave it); the `refused` lines of `slice.busy`; how many
+ran, a final line with `wall_s`, and how many ended `done`, `failed` and `cancelled`; the
+longest `waited_s` and the longest `wall_s` of a final line, each with its slice job and
+the Pacific time it ended; and the most `waiting` of a `slice_service_load` line; the test
+identity's slice jobs are counted, since they take the slicer's places as any other),
+`active` (the user keys and groups of each Pacific day),
 `groups` (each group's `slice_ended` by `state` and `delivery_ended` by how it ended),
 `hours` (lines with a user key by Pacific hour, busiest first), `near-limit` (a line marked
 `level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
 whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
 passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
 them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
-naming the oldest moment the log holds, since it keeps ninety days). Statuses: 0, 1 the
+naming the oldest moment the log holds, since it keeps ninety days). With `--report errors`
+or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
+`since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
+`flooding_pages` and `groups`, each group's `first` and `last` in Pacific time beside
+`first_utc` and `last_utc`; or `accepted`, `behind_another`, `most_ahead`,
+`no_count_ahead`, `refused_busy`, `ran`, `ended`, `longest_wait`, `longest_slice` and
+`most_waiting`); the other reports ignore it. These two reports are what
+[the regular look for errors](../.claude/commands/error-look.md) reads
+(`tests/test_log_reading.py`). Statuses: 0, 1 the
 bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`
 and `hours` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
@@ -3977,18 +4004,21 @@ and then printer delivery's real one):
   `front.bad_request` and reaches no relay. The ranges of `unit` and `slot` are the relay's
   to judge.
 - **What the plate needs** (`printer.plate_needs`), PR-13: read from the summary kept whole in
-  the `stored` record, its `material`, `nozzle_diameter_mm` and `nozzle_flow` as the relay's
-  `PlateNeeds`; a summary holding none of the three gives `needs` None (a sliced file of
-  before PR-13). A field missing or `null` is None; one of the wrong type (a material that
+  the `stored` record, its `material`, `nozzle_diameter_mm`, `nozzle_flow`, `filament_id` and
+  `filament_profile` (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a summary holding none of
+  them gives `needs` None (a sliced file of before PR-13), and one of before the filament
+  profile was recorded gives its last two None, which the relay compares by material alone.
+  A field missing or `null` is None; one of the wrong type (a material or a filament id that
   is not a text of at most 16 characters, a diameter that is not a finite positive number,
-  a flow that is neither `standard` nor `high_flow`) is None with the line
+  a flow that is neither `standard` nor `high_flow`, a filament profile that is not a text of
+  at most 64 characters) is None with the line
   `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure.
   `GET /api/printer?slice=<id>` (`printer._plate_for_status`) finds the sliced file as a send
   does, without storing it afresh or writing anything: an id of another form, no record, a
   record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
   as without `slice`, never a refusal; a state bucket that fails is the same, with the line
-  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without the three
-  giving a `PlateNeeds` of three Nones so that the relay still gives its verdict.
+  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without any of them
+  giving a `PlateNeeds` of Nones so that the relay still gives its verdict.
 - **The sliced files** (`penguin_front.relaying.SlicedFiles`): `open` reads the record and
   the file through the bucket interface, in pieces of at most `CHUNK_BYTES` (1 MB), and
   refuses with `SlicedFileGone` only a record missing or not `stored` (an `expired` one, or

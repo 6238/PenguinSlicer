@@ -7,7 +7,7 @@ If you came here from PenguinSlicer's **Send** step, where it says "Sliced file 
 sent directly to printer.", your group has no printer paired yet. You can still press
 **Download the sliced file** there and print the file another way; this page is how to pair
 the printer so that the next plate can be sent straight to it. The pairing itself is done in
-two places: first at the computer the printer connector runs on, then in PenguinSlicer, in
+two places: first at the computer running the printer connector, then in PenguinSlicer, in
 the **printer details**, which open from the printer's status at the top right of the panel
 on every step.
 
@@ -37,7 +37,7 @@ therefore unconfirmed; they are marked, and listed at the end under
    in a moment, the address and serial number only if the printer connector cannot find the
    printer by itself.
 
-## At the computer the printer connector runs on
+## At the computer running the printer connector
 
 1. **Install uv.** The printer connector runs with uv, a small free program that runs
    Python programs and fetches what they need; it brings its own Python, so nothing else is
@@ -163,12 +163,12 @@ While a print sent from PenguinSlicer is going on, the link is switched off and 
 unpair the printer once the print has ended. After an unpairing, the printer connector says
 on its screen that it has been unpaired and how to pair it again.
 
-To pair again after an unpairing, start again from **Start the pairing** at the computer the
-printer connector runs on, and type the new code in PenguinSlicer.
+To pair again after an unpairing, start again from **Start the pairing** at the computer
+running the printer connector, and type the new code in PenguinSlicer.
 
 Starting the pairing on a printer connector that is already paired changes nothing: it says
 that it is already paired and names the printer. To pair it afresh on purpose, first unpair
-the printer in PenguinSlicer, then type at the computer the printer connector runs on
+the printer in PenguinSlicer, then type at the computer running the printer connector
 `uv run connector.py pair --fresh` on Windows, or `./connector.py pair --fresh` on macOS and
 Linux. It shows a new code; type it in PenguinSlicer.
 
@@ -204,11 +204,12 @@ needs both.
   command, which runs the same check and says what it sees (each step, and whether
   PenguinSlicer hears it) without disturbing it: `uv run connector.py status` on Windows,
   or `./connector.py status` on macOS and Linux.
-- **The printer's status reads Offline and the details say the printer does not answer the
-  computer the printer connector runs on.** The printer connector is running but cannot
-  reach the printer, and its screen says since when. Check that the printer is switched on
-  and on its network, and that its address has not changed: an address that changes needs
-  the pairing started again, with the new address.
+- **The printer's status reads Offline and the details say PenguinSlicer cannot reach the
+  printer.** The printer connector is running, but the printer is not responding to it, and
+  the printer connector's screen says since when. Check that the printer is on and connected
+  to the same network as the computer running the printer connector, and that its address
+  has not changed: an address that changes needs the pairing started again, with the new
+  address.
 
 ## What has not been tried at a real printer
 

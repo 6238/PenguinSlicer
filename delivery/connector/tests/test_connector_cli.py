@@ -890,7 +890,7 @@ class TestRun(RunTestCase):
 
         self.assertEqual(self.run_run(sleep=fix_it_after_two_waits), 0)
         text = self.out.getvalue()
-        self.assertIn('run `uv run connector.py pair` first', text)
+        self.assertIn('Run `uv run connector.py pair` first', text)
         self.assertNotIn('sudo', text)
         self.assertEqual(len(self.clock.slept), 2)
         self.assertEqual(self.clock.slept, [5.0, 5.0])
@@ -904,7 +904,7 @@ class TestRun(RunTestCase):
                 pairing.save_code(self.code_path, '7K3MQ9XW')
 
         self.run_run(sleep=fix_it_after_a_while)
-        self.assertEqual(self.out.getvalue().count('no pairing code'), 1)
+        self.assertEqual(self.out.getvalue().count('is not paired. Run'), 1)
 
     def test_the_waiting_message_is_logged_every_ten_minutes_as_the_run_loop_says_it(self):
         """The same state, the same rhythm: the run loop says a connector with no code is not
@@ -918,7 +918,7 @@ class TestRun(RunTestCase):
                 pairing.save_code(self.code_path, '7K3MQ9XW')
 
         self.run_run(sleep=fix_it_after_twenty_one_minutes)
-        shown, logged = self._screen_and_log_file('no pairing code')
+        shown, logged = self._screen_and_log_file('is not paired. Run')
         self.assertEqual((len(shown), len(logged)), (1, 3))
 
     def write_config_as_built(self, token=''):
@@ -1013,9 +1013,11 @@ class TestRun(RunTestCase):
     def test_a_run_waiting_for_a_pairing_says_so_once_on_the_screen(self):
         self.write_config(token='', pairing_code='')
         self.assertEqual(self.run_run(sleep=self._held_until(25 * 60)), 0)
-        shown, logged = self._screen_and_log_file('holds no token')
+        shown, logged = self._screen_and_log_file('The printer connector is not paired. Run')
         self.assertEqual(len(shown), 1)
         self.assertNotIn('waited', shown[0])
+        self.assertNotIn('token', shown[0])
+        self.assertIn('holds no token', logged[-1])
         self.assertEqual(len(logged), 3)        # at the start, after ten and twenty minutes
 
     def test_a_missing_config_file_is_waited_for(self):

@@ -196,9 +196,10 @@ class TestSlicedFile:
             assert isinstance(example[key], float) and example[key] > 0, key
         assert isinstance(example["layer_count"], int) and example["layer_count"] > 0
         assert isinstance(example["warnings"], list)
-        needs = ("material", "nozzle_diameter_mm", "nozzle_flow")
+        needs = ("material", "nozzle_diameter_mm", "nozzle_flow", "filament_id", "filament_profile")
         assert {k: example[k] for k in needs} == {k: sliced.summary[k] for k in needs} == \
-            {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow"}
+            {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
+             "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
 
     def test_contents_are_the_entries_the_code_reads(self, sliced):
         entries = names(SLICED_FILE_DOC, "## Contents")

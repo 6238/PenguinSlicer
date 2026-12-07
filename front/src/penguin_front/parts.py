@@ -48,8 +48,8 @@ def over_size(length):
         "message": "This part is too detailed to print here: it is larger than "
                    f"{size_text(MAX_PART_BYTES)}.",
         "where": {"stage": "checking"},
-        "remedy": "Export the part with a coarser tessellation, or simplify it, and add it "
-                  "again.",
+        "remedy": "Export the part again at a coarser resolution, or simplify it, and add "
+                  "it again.",
         "retryable": False,
         "detail": f"upload Content-Length {length:,} bytes, cap {MAX_PART_BYTES:,}",
     }

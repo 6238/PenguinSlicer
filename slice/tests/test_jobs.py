@@ -1502,6 +1502,14 @@ class TestTheLogsNewLines:
         assert done["job"] == job_id and done["waited_s"] == 7.25
         assert all("waited_s" not in line for line in logs if line["state"] in ("queued", "running"))
 
+    def test_the_line_that_accepts_a_slice_job_says_how_many_were_ahead_of_it(self):
+        pool, logs = make_pool(executor=HeldExecutor())
+        pool.submit()
+        pool.submit()
+        accepted = [line["ahead"] for line in logs if line["state"] == "queued"]
+        assert accepted == [0, 1]
+        assert all("ahead" not in line for line in logs if line["state"] != "queued")
+
     def test_a_slice_job_ended_while_waiting_waited_until_it_ended(self):
         clock = FakeClock()
         pool, logs = make_pool(executor=HeldExecutor(), clock=clock)

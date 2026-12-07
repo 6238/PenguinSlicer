@@ -373,7 +373,7 @@ EXPECTED = {
         "printer 'Nope' is not in the catalog"),
     "slice.profiles_not_offered": Expected(
         lambda s: s.read(plate_configuration(filament="Bambu PLA Basic @BBL H2S")),
-        "Choose a filament and print settings from the list.", "checking", False, "choose_profiles",
+        "This plate's filament or print settings cannot be used with this printer.", "checking", False, "choose_profiles",
         "Choose a filament and print settings from the lists and slice again.",
         "filament 'Bambu PLA Basic @BBL H2S' or process None is not offered with the default set"),
     "slice.bad_overrides": Expected(
@@ -403,7 +403,7 @@ EXPECTED = {
         "checking", False, None, "Export the part again as a binary STL and add it again.", "bytes of ASCII STL"),
     "slice.part_too_detailed": Expected(
         oversize, "This part is too detailed to print here: it is larger than 7.5 MB.",
-        "checking", False, None, "Export the part with a coarser tessellation, or simplify it, and add it again.",
+        "checking", False, None, "Export the part again at a coarser resolution, or simplify it, and add it again.",
         "upload Content-Length 7,864,321 bytes, cap 7,864,320"),
     "slice.part_too_small": Expected(
         lambda s: stl(s, box_stl(0.05, 0.05, 0.05)), "This part is too small to print (0.05 x 0.05 x 0.05 mm).",
@@ -430,7 +430,7 @@ EXPECTED = {
         lambda s: s.read(plate_configuration(instances=TWO)), "Box #1 and Box #2 are closer than 5 mm.", "checking", False,
         "arrange", TOO_CLOSE_REMEDY, "Box #1 and Box #2 are closer than 5 mm."),
     "slice.busy": Expected(
-        busy, "The slicer is busy, try again in a minute.", "queued", True, None, "Wait a minute and slice again.",
+        busy, "The slicer is busy with other plates.", "queued", True, None, "Wait a minute and slice again.",
         "the job queue is full"),
     "slice.stopping": Expected(
         stopping, "The slicer is restarting.", "queued", True, None,
@@ -1095,9 +1095,9 @@ UPLOAD_ANSWERS = {
     "no_content_length": ("slice.bad_request", upload_without_a_length, SERVICE_REMEDY),
     "cut_off": ("slice.bad_request", cut_off_upload, SERVICE_REMEDY),
     "content_length_over_cap": ("slice.part_too_detailed", oversize,
-                                "Export the part with a coarser tessellation, or simplify it, and add it again."),
+                                "Export the part again at a coarser resolution, or simplify it, and add it again."),
     "triangles_over_cap": ("slice.part_too_detailed", over_the_triangle_cap,
-                           "Export the part with a coarser tessellation, or simplify it, and add it again."),
+                           "Export the part again at a coarser resolution, or simplify it, and add it again."),
     "empty": ("slice.part_unreadable", web_upload(b""), "Export the part again as an STL and add it again."),
     "text_stl": ("slice.part_not_binary", web_upload(ASCII_BOX),
                  "Export the part again as a binary STL and add it again."),
@@ -1153,7 +1153,7 @@ def test_the_upload_detail_for_unreadable_profiles_is_about_the_part(tmp_path, m
 SLICE_PART_REMEDIES = {
     "slice.part_unreadable": ("refresh_parts", "Export the part again and send a new slice."),
     "slice.part_not_binary": (None, "Export the part again as a binary STL and send a new slice."),
-    "slice.part_too_detailed": (None, "Export the part with a coarser tessellation, or simplify it, and slice again."),
+    "slice.part_too_detailed": (None, "Export the part again at a coarser resolution, or simplify it, and slice again."),
     "slice.part_too_small": (None, "Check the part's units and size, then slice again."),
     "slice.part_no_volume": (None, "Make the part a closed solid in CAD, export it again and send a new slice."),
     "slice.part_too_large": (None, "Check the part's units, or split the part in CAD so each piece fits, and "
