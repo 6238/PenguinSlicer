@@ -1417,7 +1417,9 @@ of line.*
 The owner runs the service alone and cannot look at a user's screen, so the log has
 to answer what went wrong and whether the service is the right size. The slice service
 writes one line for every change of a slice job's state, and one for a plate refused
-before any slice job exists. The line that ends a slice job carries the figures for
+before any slice job exists. The line that accepts a slice job says how many slice jobs
+were running or waiting before it, so that the log shows whether slicing queued. The line
+that ends a slice job carries the figures for
 sizing: how long it waited, how long Orca ran, Orca's peak memory beside the memory
 ceiling and beside the estimate, the estimated and actual time with Orca's processor time,
 the sizes of the parts and of the sliced file in bytes, and the number of parts and of

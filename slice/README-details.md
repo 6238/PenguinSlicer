@@ -2713,6 +2713,10 @@ payload, path of the caller or environment variable is logged.
 **The log's lines for sizing.** Built in phase 3 ([The log](README.md#the-log)). [D188,
 D190, D308, D309]
 
+- **The line that accepts a slice job** (`queued`) carries how many slice jobs were
+  running or waiting before it (`ahead`, the count its first progress report gives), so
+  that the log shows whether a slice job queued behind another; with `waited_s` below it is
+  what the front server's log report `slicing` reads.
 - **The line that ends a slice job** (`done`, `failed`, `cancelled`) also carries how long
   it waited before it ran (`waited_s`; for one ended while waiting, until it ended), the
   bytes of each part (`parts.<key>.bytes`), the number of parts and of instances
@@ -2742,7 +2746,7 @@ D190, D308, D309]
   progress stream is written, for one) becomes `http_server_message` with its `traceback`
   (`__main__._ToTheLog`).
 
-Tests: `tests/test_jobs.py` `TestTheLogsNewLines` (the wait, the sliced file's bytes, a
+Tests: `tests/test_jobs.py` `TestTheLogsNewLines` (the count ahead at acceptance, the wait, the sliced file's bytes, a
 peak over 80 percent of a ceiling the test sets, at the share and over the ceiling none, a
 time past 80 percent of the limit on a failure, the once-a-minute line on the test's
 ticks, a reading that fails), `tests/test_web.py`
