@@ -24,7 +24,7 @@ from .settings_table import OverrideError, TableUnreadable
 from .slicer import UNSTARTABLE_MESSAGE, SliceCancelled, SliceError
 
 # The queue's refusal had no sentence of its own; this is the original route's.
-BUSY_MESSAGE = "The slicer is busy, try again in a minute."
+BUSY_MESSAGE = "The slicer is busy with other plates."
 # A submission while the slice service stops (contracts/examples/slice-http/stopping.json).
 STOPPING_MESSAGE = "The slicer is restarting."
 REEXPORT_REMEDY = "Export the part again and send a new slice."
@@ -64,7 +64,7 @@ CODES = {
     "slice.part_not_binary": ("checking", False, None,
                               "Export the part again as a binary STL and send a new slice."),
     "slice.part_too_detailed": ("checking", False, None,
-                                "Export the part with a coarser tessellation, or simplify it, and slice again."),
+                                "Export the part again at a coarser resolution, or simplify it, and slice again."),
     "slice.part_too_small": ("checking", False, None,
                              "Check the part's units and size, then slice again."),
     "slice.part_no_volume": ("checking", False, None,

@@ -20,7 +20,7 @@ PKG = Path(__file__).resolve().parent      # the penguin_slice package directory
 CATALOG_DIR = PKG / 'profiles' / 'catalog'
 
 UNKNOWN_PRINTER_MESSAGE = "The printer '{name}' is not one the slicer knows."
-CHOOSE_PROFILES_MESSAGE = "Choose a filament and print settings from the list."
+CHOOSE_PROFILES_MESSAGE = "This plate's filament or print settings cannot be used with this printer."
 
 SHOWN_CHARS = 120     # a value a caller sent, as a sentence or a detail shows it, at most
 

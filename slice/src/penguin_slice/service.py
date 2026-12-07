@@ -103,7 +103,7 @@ UPLOAD_SOURCE = "upload"
 # slice; and its report carries no action. errors.CODES keeps the slice's remedies for the same
 # codes; a failure of the service keeps the service's words (errors.SERVICE_CODES).
 UPLOAD_REMEDIES = {
-    "slice.part_too_detailed": "Export the part with a coarser tessellation, or simplify it, and add it again.",
+    "slice.part_too_detailed": "Export the part again at a coarser resolution, or simplify it, and add it again.",
     "slice.part_unreadable": "Export the part again as an STL and add it again.",
     "slice.part_not_binary": "Export the part again as a binary STL and add it again.",
     "slice.part_too_small": "Check the part's units and size, and add it again.",

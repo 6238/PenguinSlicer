@@ -2818,8 +2818,8 @@ together over every user key: nothing limits
 the slice jobs of one user key. A slice job holds a place from its acceptance until it ends
 or is asked to end early; one being stopped holds none, though its Orca may run on for the
 moment it takes to stop (it still counts in `ahead`). A plate configuration that finds every
-place taken is refused `slice.busy` (HTTP 503, retryable, "The slicer is busy, try again in a
-minute.").
+place taken is refused `slice.busy` (HTTP 503, retryable, "The slicer is busy with other
+plates.", remedy "Wait a minute and slice again.").
 
 **The order.** `POST /slices` handles a plate configuration in this order:
 
