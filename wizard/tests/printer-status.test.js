@@ -374,7 +374,7 @@ test('the screen reader hears one sentence, naming the printer', () => {
   assert.equal(iconOf(printerOf('printer-no-printer.json')).sentence, 'No printer is paired');
   // the wait is never joined to a stage's name: the fault is in the details, in the printer's words
   assert.equal(iconOf(printerOf('printer-waiting-for-person.json')).sentence, 'Shop H2S is waiting for a person');
-  assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'Shop H2S: no news from the printer connector for 2 minutes');
+  assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'Shop H2S. The printer connector has been offline for 2 minutes');
 });
 
 // ---- the details
@@ -526,13 +526,13 @@ test('a print gone quiet: its last figures, its finish counted from the last new
 test('offline with no print followed: the minutes not heard from, counted on from the answer', () => {
   const offline = { ...printerOf('printer-gone-quiet.json'), current: null, silent_for_s: 420 };
   const check = 'Check that the computer running the printer connector is on and online.';
-  assert.deepEqual(text(details(offline)), [`No news from the printer connector for 7 minutes. ${check}`]);
-  assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), [`No news from the printer connector for 8 minutes. ${check}`]);
+  assert.deepEqual(text(details(offline)), [`The printer connector has been offline for 7 minutes. ${check}`]);
+  assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), [`The printer connector has been offline for 8 minutes. ${check}`]);
 });
 
 test('offline since before a restart: "at least"', () => {
   assert.deepEqual(text(details(printerOf('printer-offline-at-least.json'))),
-    ['No news from the printer connector for at least 3 minutes. Check that the computer running the printer connector is on and online.']);
+    ['The printer connector has been offline for at least 3 minutes. Check that the computer running the printer connector is on and online.']);
 });
 
 test('the connector out of the printer\'s reach, and a state not understood, with no print followed', () => {
@@ -540,12 +540,12 @@ test('the connector out of the printer\'s reach, and a state not understood, wit
   assert.deepEqual(text(details({ ...free, state: 'unreachable', last_print: null })),
     ['Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector.']);
   assert.deepEqual(text(details({ ...free, state: 'not_understood', last_print: null })),
-    ['Shop H2S is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer\'s screen.']);
+    ['PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer\'s screen.']);
 });
 
 test('not heard from yet, and just after a code was typed', () => {
   const paired = printerOf('printer-paired.json');
-  assert.deepEqual(text(details(paired)), ['Pairing is not finished: the printer connector has not answered yet. Check that it is still running.']);
+  assert.deepEqual(text(details(paired)), ['Pairing is not finished. The printer connector has not connected yet. Check that it is still running.']);
   assert.deepEqual(text(details({ ...paired, pairing: 'complete' })), ['Waiting to hear from Shop H2S.']);
 });
 
@@ -557,7 +557,7 @@ test('after a restart a followed print with no figures yet keeps its rows, under
 
 test('the line of a print no longer followed, under any row until the next print, "your" for the user\'s own', () => {
   const notFollowed = printerOf('printer-not-followed.json');
-  assert.deepEqual(text(details(notFollowed)), ['No news from the printer connector for 21 minutes. Check that the computer running the printer connector is on and online.', 'Stopped following your print at 6:58 pm. How it ended is not known.']);
+  assert.deepEqual(text(details(notFollowed)), ['The printer connector has been offline for 21 minutes. Check that the computer running the printer connector is on and online.', 'Stopped following your print at 6:58 pm. How it ended is not known.']);
   const samGaveUp = { ...notFollowed, state: 'free', silent_for_s: null, silent_at_least: null,
     last_print: { ...notFollowed.last_print, ended: 'given_up', sender: { name: 'Sam Rivera', you: false } } };
   assert.deepEqual(text(details(samGaveUp)), ['Nothing is printing.', 'Gave up following Sam Rivera\'s print after 24 hours without news. How it ended is not known.']);
@@ -620,7 +620,7 @@ test('an answer outside the contract that the page cannot show is the grey dot a
 });
 
 test('the screen reader hears "at least" for an offline time that is a lower bound, as the details say', () => {
-  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'Shop H2S: no news from the printer connector for at least 3 minutes');
+  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'Shop H2S. The printer connector has been offline for at least 3 minutes');
 });
 
 test('no answer yet, or a status not known: the line that the state is not known yet', () => {

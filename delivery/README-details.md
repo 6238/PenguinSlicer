@@ -1699,9 +1699,9 @@ that the status's verdict and the send's refusal are the same answer.
   only in the spool's name, is believed (the simulated printer's scenarios assume it). A
   material set on the printer's screen counts as a tag's: `identified` plays no part in the
   choice or the warnings. A choosable source gets a warning, what is wrong and then what to
-  do, only when its material is not the plate's ("The printer reports this spool as PLA;
-  the plate was sliced for PETG. Load PETG, or correct the material on the printer's
-  screen.") or none is reported ("The printer reports no material for this spool; the plate
+  do, only when its material is not the plate's ("The printer reports this spool as PLA,
+  but the plate was sliced for PETG. Load PETG, or correct the material on the printer's
+  screen.") or none is reported ("The printer reports no material for this spool. The plate
   was sliced for PETG. Set the spool's material on the printer's screen."); the same for the
   external spool and an AMS slot, with a tag or without. A source of the plate's material is
   a match whatever its filament profile (the owner, Mon 2026-12-07: profiles of one material
@@ -3537,7 +3537,7 @@ day again.
 Implements [How long a printer has been silent](README.md#how-long-a-printer-has-been-silent)
 and `silent_for_s` and `silent_at_least` of
 [`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status).
-The printer details say "No news from the printer connector for 7 minutes." When a connector this process has
+The printer details say "The printer connector has been offline for 7 minutes." When a connector this process has
 heard sync goes offline (no sync within 2 minutes), the relay's round (`tick`,
 `_note_silences`) writes the time of the connector's last sync to the group's paired-printer
 record as `silent_since`, one write at that moment and not one a minute, with a

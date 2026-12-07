@@ -34,7 +34,7 @@ SLOT_0 = {'kind': 'ams', 'unit': 0, 'slot': 0}
 SLOT_1 = {'kind': 'ams', 'unit': 0, 'slot': 1}
 SLOT_2 = {'kind': 'ams', 'unit': 0, 'slot': 2}
 UUID = '0123456789ABCDEF0123456789ABCDEF'
-PLA_NOT_PETG = ("The printer reports this spool as PLA; the plate was sliced for PETG. "
+PLA_NOT_PETG = ("The printer reports this spool as PLA, but the plate was sliced for PETG. "
                 "Load PETG, or correct the material on the printer's screen.")
 
 

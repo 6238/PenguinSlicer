@@ -1,6 +1,6 @@
 {
   "code": "delivery.start_not_shown_yet",
-  "message": "The printer has not yet shown whether this print started, so PenguinSlicer is still following it.",
+  "message": "The printer has not shown yet whether this print started. PenguinSlicer is still waiting to see.",
   "remedy": "Wait for the printer to show the print, or look at the printer's screen.",
   "retryable": false,
   "detail": "delivery job j5b20e7c4 is at start_not_shown; the printer answered 6 s ago",

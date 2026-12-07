@@ -431,8 +431,7 @@ def wait_for_paired_config(path, *, code_path=None, log=print, sleep=time.sleep,
                 code_path is not None and pairing.load_code(code_path) is not None):
             return config
         now = clock()
-        said = ("The printer connector is not paired and has no pairing code to offer: run "
-                f"{commands.say('pair')} first.")
+        said = f"The printer connector is not paired. Run {commands.say('pair')} first."
         if last_log is None:
             log(said)
             last_log = now

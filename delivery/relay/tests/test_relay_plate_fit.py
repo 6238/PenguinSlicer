@@ -191,9 +191,9 @@ def test_with_no_material_in_the_plate_nothing_is_preselected_or_warned_of():
     assert plate_fit.choices(None, [spool(slot(0, 0))], can_choose=True).print_from is None
 
 
-DIFFERS = ("The printer reports this spool as PLA; the plate was sliced for PETG. Load PETG, "
-           "or correct the material on the printer's screen.")
-NO_MATERIAL = ('The printer reports no material for this spool; the plate was sliced for PETG. '
+DIFFERS = ("The printer reports this spool as PLA, but the plate was sliced for PETG. Load "
+           "PETG, or correct the material on the printer's screen.")
+NO_MATERIAL = ('The printer reports no material for this spool. The plate was sliced for PETG. '
                "Set the spool's material on the printer's screen.")
 
 
@@ -291,8 +291,8 @@ def test_a_source_that_cannot_be_chosen_carries_no_warning():
 def test_the_plates_material_is_named_as_the_sliced_file_gives_it():
     needs = PlateNeeds(' petg ', None, None)
     warning = plate_fit.choices(needs, [spool(slot(0, 0), 'PLA')], can_choose=True).warnings
-    assert warning[0]['message'] == ("The printer reports this spool as PLA; the plate was "
-                                     "sliced for petg. Load petg, or correct the material on "
+    assert warning[0]['message'] == ("The printer reports this spool as PLA, but the plate "
+                                     "was sliced for petg. Load petg, or correct the material on "
                                      "the printer's screen.")
 
 

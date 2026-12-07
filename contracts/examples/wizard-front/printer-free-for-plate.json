@@ -90,7 +90,7 @@
       "warnings": [
         {
           "place": {"kind": "ams", "unit": 0, "slot": 1},
-          "message": "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
+          "message": "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
         }
       ]
     }

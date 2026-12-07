@@ -1,6 +1,6 @@
 {
   "code": "delivery.printer_unreachable",
-  "message": "Cannot reach the printer: the printer connector is running, but the printer is not responding to it.",
+  "message": "Cannot reach the printer. The printer connector is running, but the printer is not responding to it.",
   "remedy": "Check that the printer is on and connected to the same network as the computer running the printer connector, then send the print again.",
   "retryable": true,
   "detail": "connector d3f8a61c09b27e450 reports the printer unreachable at its last sync"

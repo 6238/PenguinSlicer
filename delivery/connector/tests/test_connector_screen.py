@@ -161,23 +161,23 @@ class TestADeliveryJob(ScreenTestCase):
         def busy():
             self.printer.set(running('someone_elses-part.gcode.3mf'))
 
-        for prepare, words in ((fetch, 'the file could not be fetched'),
-                               (upload, 'the printer did not take the file'),
-                               (busy, 'the printer was busy')):
+        for prepare, words in ((fetch, 'This computer could not download the file.'),
+                               (upload, 'The printer did not take the file.'),
+                               (busy, 'The printer was busy.')):
             with self.subTest(words=words):
                 self.setUp()
                 prepare()
                 self.run_job()
                 self.assertEqual(self.shown(), [
                     'A print arrived from PenguinSlicer.',
-                    f'The print could not be sent to the printer: {words}.'])
+                    f'The print could not be sent to the printer. {words}'])
 
     def test_a_delivery_job_whose_filament_source_was_empty_says_so(self):
         loop = self.make()
         loop._ack('j8f3a2c1', False, 'the slot holds no spool',
                   code='delivery.filament_source_empty_at_start')
         self.assertEqual(self.shown(), [
-            'The print could not be sent to the printer: the filament source was empty.'])
+            'The print could not be sent to the printer. The filament source was empty.'])
 
     def test_a_delivery_job_acknowledged_twice_says_its_failure_once(self):
         loop = self.make()
@@ -185,7 +185,7 @@ class TestADeliveryJob(ScreenTestCase):
         loop._ack('j8f3a2c1', False, 'busy', code='delivery.printer_busy_at_start')
         loop._ack('j8f3a2c1', False, 'busy', code='delivery.printer_busy_at_start')
         self.assertEqual(self.shown(), [
-            'The print could not be sent to the printer: the printer was busy.'])
+            'The print could not be sent to the printer. The printer was busy.'])
 
     def test_each_try_and_each_step_of_a_delivery_job_is_in_the_log_file(self):
         self.relay.download_errors = [RelayError('the download answered 500'), None]

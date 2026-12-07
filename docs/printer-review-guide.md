@@ -192,7 +192,7 @@ driving Chromium with the real Orca, walking once and picturing each step at 320
 printer paired to a finished print:
 
 1. Pair the printer as in 1.1. Look at the printer details before and after: the pairing
-   form, then, with the grey dot, "Pairing is not finished: the printer connector has not answered yet. Check that it is
+   form, then, with the grey dot, "Pairing is not finished. The printer connector has not connected yet. Check that it is
    still running.", then
    Free.
 2. On the Parts step add two real parts from
@@ -224,7 +224,7 @@ seen over the real processes but by hand:
   ended is not known. After two minutes the icon says Offline (no joined test waits that
   long). Start `run` again: the connector needs no new pairing.
 - **The printer switched off.** Stop the simulated printer (Ctrl-C) while idle: the icon turns
-  Offline and Send waits with "Cannot reach Bambu Lab printer, so Send waits. The printer
+  Offline and Send is off with "Cannot reach Bambu Lab printer, so you cannot send yet. The printer
   connector is running, but the printer is not responding to it."
   Start it again on the same ports. Only the front server's refusal of a send to it is joined;
   the icon and the Send step's sentence are not joined.

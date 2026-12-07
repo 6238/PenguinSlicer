@@ -1401,8 +1401,8 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
     assert {key: final['error'][key] for key in ('code', 'message', 'remedy', 'retryable',
                                                  'where')} == {
         'code': 'delivery.upload_failed',
-        'message': "The file could not be sent to the printer; the printer's storage may be "
-                   'full.',
+        'message': "The printer connector could not send the file to the printer. The "
+                   "printer's storage may be full.",
         'remedy': 'Check that the printer is on and connected to the same network as the '
                   'computer running the printer connector, and that its storage has room, '
                   'then send the print again.',

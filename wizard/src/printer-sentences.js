@@ -24,9 +24,9 @@ export const HEARD = {
   printing: (name) => `${name} is printing`,
   waiting: (name) => `${name} is waiting for a person`,
   failed: (name) => `The last print on ${name} failed`,
-  offline: (name, minutes, atLeast) => `${name}: no news from the printer connector for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}`,
-  unreachable: (name) => `Cannot reach ${name}: the printer connector is running, but the printer is not responding to it`,
-  notUnderstood: (name) => `${name} is in a state PenguinSlicer does not recognise`,
+  offline: (name, minutes, atLeast) => `${name}. The printer connector has been offline for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}`,
+  unreachable: (name) => `Cannot reach ${name}. The printer connector is running, but the printer is not responding to it`,
+  notUnderstood: (name) => `PenguinSlicer does not recognise the status ${name} is reporting`,
   noPrinter: () => 'No printer is paired',
   notHeardFrom: (name) => `Waiting to hear from ${name}`,
   unknown: () => 'The printer\'s status is not known yet',
@@ -53,11 +53,11 @@ export const NO_NEWS_SINCE = (time) => `No news since ${time}.`;
 export const CHECK_CONNECTOR_COMPUTER = 'Check that the computer running the printer connector is on and online.';
 // The check for a printer the printer connector cannot reach.
 export const CHECK_PRINTER_NETWORK = 'Check that the printer is on and connected to the same network as the computer running the printer connector.';
-export const NOT_HEARD_FOR = (minutes, atLeast) => `No news from the printer connector for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}. ${CHECK_CONNECTOR_COMPUTER}`;
+export const NOT_HEARD_FOR = (minutes, atLeast) => `The printer connector has been offline for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}. ${CHECK_CONNECTOR_COMPUTER}`;
 export const UNREACHABLE = (name) => `Cannot reach ${name}. The printer connector is running, but the printer is not responding to it. ${CHECK_PRINTER_NETWORK}`;
-export const NOT_UNDERSTOOD = (name) => `${name} is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer's screen.`;
+export const NOT_UNDERSTOOD = (name) => `PenguinSlicer does not recognise the status ${name} is reporting, so you cannot send yet. Look at the printer's screen.`;
 export const WAITING_TO_HEAR = (name) => `Waiting to hear from ${name}.`;
-export const NOT_FINISHED_PAIRING = 'Pairing is not finished: the printer connector has not answered yet. Check that it is still running.';
+export const NOT_FINISHED_PAIRING = 'Pairing is not finished. The printer connector has not connected yet. Check that it is still running.';
 export const STATUS_NOT_KNOWN = 'Waiting to hear from the printer.';
 export const STOPPED_FOLLOWING = (whose, time) => `Stopped following ${whose} print at ${time}. How it ended is not known.`;
 export const GAVE_UP = (whose) => `Gave up following ${whose} print after 24 hours without news. How it ended is not known.`;
@@ -116,11 +116,11 @@ export const NOTHING_QUEUES = 'Send comes back when the printer is free; nothing
 export const LAYER_OF = (layer, total) => `${layer} of ${total}`;
 // Offline's sentence names the printer connector, which is what went quiet, not the printer
 // (`name` is kept for the callers).
-export const OFFLINE_WHAT = (name, minutes, atLeast) => `No news from the printer connector for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so Send waits.`;
-export const OFFLINE_TODO = `${CHECK_CONNECTOR_COMPUTER} Your sliced plate stays ready, and Send comes back once the printer connector is heard from. Or download the file.`;
-export const UNREACHABLE_WHAT = (name) => `Cannot reach ${name}, so Send waits. The printer connector is running, but the printer is not responding to it.`;
+export const OFFLINE_WHAT = (name, minutes, atLeast) => `The printer connector has been offline for ${atLeast ? 'at least ' : ''}${minutesText(minutes)}, so you cannot send yet.`;
+export const OFFLINE_TODO = `${CHECK_CONNECTOR_COMPUTER} Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.`;
+export const UNREACHABLE_WHAT = (name) => `Cannot reach ${name}, so you cannot send yet. The printer connector is running, but the printer is not responding to it.`;
 export const UNREACHABLE_TODO = `${CHECK_PRINTER_NETWORK} Your sliced plate stays ready, or download the file.`;
-export const NOT_UNDERSTOOD_WHAT = (name) => `${name} is in a state PenguinSlicer does not recognise, so Send waits.`;
+export const NOT_UNDERSTOOD_WHAT = (name) => `PenguinSlicer does not recognise the status ${name} is reporting, so you cannot send yet.`;
 export const NOT_UNDERSTOOD_TODO = 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.';
 // No printer paired: the owner's heading and one sentence, the whole sentence a link to the page
 // of instructions on GitHub, opened in a new tab (phase 2 review, item 17). Download stays.

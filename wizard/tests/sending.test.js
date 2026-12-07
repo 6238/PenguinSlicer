@@ -165,12 +165,12 @@ test('offline with no print followed: the amber message with the minutes, "at le
   assert.equal(v.kind, 'offline');
   assert.equal(v.sendOff, true);
   const minutes = Math.floor((p.silent_for_s + 60) / 60);
-  assert.equal(v.message.what, `No news from the printer connector for at least ${minutes} minutes, so Send waits.`);
-  assert.equal(v.message.todo, 'Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back once the printer connector is heard from. Or download the file.');
+  assert.equal(v.message.what, `The printer connector has been offline for at least ${minutes} minutes, so you cannot send yet.`);
+  assert.equal(v.message.todo, 'Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.');
   assert.equal(v.message.download, true);
   const exact = { ...at, printer: { ...p, silent_for_s: 420, silent_at_least: false } };
   v = view(exact);
-  assert.equal(v.message.what, 'No news from the printer connector for 7 minutes, so Send waits.');
+  assert.equal(v.message.what, 'The printer connector has been offline for 7 minutes, so you cannot send yet.');
 });
 
 test('out of the connector\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
@@ -178,12 +178,12 @@ test('out of the connector\'s reach, and a state not understood: their amber mes
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
   assert.equal(v.sendOff, true);
-  assert.equal(v.message.what, 'Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it.');
+  assert.equal(v.message.what, 'Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.');
   assert.equal(v.message.todo, 'Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.');
   assert.equal(v.message.download, true);
   v = view({ offered: true, printer: { ...base, state: 'not_understood' }, answeredAt: 0 });
   assert.equal(v.kind, 'not_understood');
-  assert.equal(v.message.what, 'Shop H2S is in a state PenguinSlicer does not recognise, so Send waits.');
+  assert.equal(v.message.what, 'PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.');
   assert.equal(v.message.todo, 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.');
 });
 
@@ -644,7 +644,7 @@ const PLATE = {
 };
 // The relay's warning for the example's slot of PETG; its external spool, PLA set at the
 // printer's screen with no tag, is the plate's material and carries none.
-const PETG_NOT_PLA = "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen.";
+const PETG_NOT_PLA = "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen.";
 const plate = (name, change = (p) => p) => {
   const body = structuredClone(PLATE[name]);
   change(body.printer);

@@ -110,7 +110,7 @@ def sources(only_external=False):
         p["filament_sources"] = [p["filament_sources"][0]]
         p["filament_sources"][0].update(material=None, name=None)
         p["for_plate"].update(print_from={"kind": "external"}, warnings=[
-            {"place": {"kind": "external"}, "message": "The printer reports no material for this spool; the plate was sliced for PLA. Set the spool's material on the printer's screen."}])
+            {"place": {"kind": "external"}, "message": "The printer reports no material for this spool. The plate was sliced for PLA. Set the spool's material on the printer's screen."}])
     return body
 
 

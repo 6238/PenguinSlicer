@@ -113,7 +113,7 @@ def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tm
     for text in ('Cannot reach Shop H2S. The printer connector is running, but the printer is '
                  'not responding to it.',
                  'Check that the computer running the printer connector is on and online.',
-                 'Pairing is not finished: the printer connector has not answered yet.',
+                 'Pairing is not finished. The printer connector has not connected yet.',
                  'Put the part beside its twin.', 'beside the plate'):
         assert not OLD_WORDS.search(text), text
     # Python's thread flag is code, not a string: the scan never reads it.

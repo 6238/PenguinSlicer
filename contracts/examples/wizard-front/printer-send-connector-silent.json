@@ -1,6 +1,6 @@
 {
   "code": "delivery.connector_silent",
-  "message": "No news from the printer connector for 7 minutes.",
+  "message": "The printer connector has been offline for 7 minutes.",
   "remedy": "Check that the computer running the printer connector is on and online, then send the print again.",
   "retryable": true,
   "detail": "connector d3f8a61c09b27e450 last synced at 2026-11-28T18:05:12Z, 452 s ago"

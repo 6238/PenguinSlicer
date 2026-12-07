@@ -398,7 +398,7 @@ def test_a_part_the_page_cannot_draw_is_not_added_with_the_wizards_notification_
     data = b"\x00" * 84
     choose(w, ("broken.stl", data))
     w.page.wait_for_selector("#notices .notice.error")
-    assert w.page.locator("#notices .n-what").inner_text() == "broken: PenguinSlicer could not read this part's shape, so it was not added."
+    assert w.page.locator("#notices .n-what").inner_text() == "broken: PenguinSlicer could not read this part's shape and did not add it."
     assert w.page.locator("#notices .n-todo").inner_text() == "Export the part again as a binary STL and add it again."
     w.until("return wizard.parts.rows().length === 0;")
     sent = reports(w.server)

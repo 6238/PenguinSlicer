@@ -839,8 +839,8 @@ class TestStartGateAndCancel:
         report = shop.cancel(job_id).body
         assert report['code'] == 'delivery.start_being_sent'
         assert 'may already have told the printer' in report['message']
-        assert 'if this print starts' in report['remedy']
-        assert 'if it does not' in report['remedy']
+        assert 'If this print starts' in report['remedy']
+        assert 'If it does not' in report['remedy']
 
     def test_a_restarted_connector_is_told_the_gates_age_and_the_previous_start(self, shop):
         """Review 4, defects 2 and 4: the relay knows when the start gate was passed. A
@@ -932,8 +932,8 @@ class TestStartGateAndCancel:
         report = shop.report(job_id)
         assert report['error']['code'] == 'delivery.job_not_confirmed'
         assert report['error']['message'] == (
-            'The printer connector picked up the print and then went silent for 15 minutes, '
-            'so the print was given up before it started.')
+            'The printer connector picked up the print and then went offline for 15 minutes. '
+            'The print was cancelled before it started.')
         assert shop.start(job_id).status_code == 404          # the gate is shut for good
 
     def test_a_job_past_the_gate_is_never_ended_by_the_deadline(self, shop):

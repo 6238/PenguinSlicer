@@ -111,7 +111,7 @@ def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
 
 
 @pytest.mark.parametrize("text", [
-    "Pairing is not finished: the printer connector has not answered yet.",
+    "Pairing is not finished. The printer connector has not connected yet.",
     "Check the computer running the printer connector.", "Put it beside the plate."])
 def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
     assert_readable("front.planted", text, "Try again.")

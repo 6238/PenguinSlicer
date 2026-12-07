@@ -208,7 +208,7 @@ test('the check finds the printer connector\'s old names, planted, and lets its 
     'Wait beside the printer.', 'Stand beside a printer.', 'Two daemons run.', 'Both connectors are paired.',
   ]) assert.notDeepEqual(forbidden(planted), [], planted);
   for (const allowed of [
-    'Pairing is not finished: the printer connector has not answered yet.', 'beside the plate', 'your CAD program',
+    'Pairing is not finished. The printer connector has not connected yet.', 'beside the plate', 'your CAD program',
     'Check that the printer is on and connected to the same network as the computer running the printer connector.',
     'Slab #2 no longer fits on the plate and waits beside it.', '90 instances on the plate, 10 beside it.',
   ]) assert.deepEqual(forbidden(allowed), [], allowed);

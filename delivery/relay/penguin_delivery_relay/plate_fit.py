@@ -31,9 +31,9 @@ EMPTY_SLOT = 'This slot is empty.'
 #: The warnings on a choosable source (a warning never refuses a send): what is wrong, then
 #: what to do. A material set on the printer's screen counts as a tag's: whether the tag was
 #: read plays no part.
-MATERIAL_DIFFERS = ('The printer reports this spool as {spool}; the plate was sliced for '
+MATERIAL_DIFFERS = ('The printer reports this spool as {spool}, but the plate was sliced for '
                     "{plate}. Load {plate}, or correct the material on the printer's screen.")
-NO_MATERIAL = ('The printer reports no material for this spool; the plate was sliced for '
+NO_MATERIAL = ('The printer reports no material for this spool. The plate was sliced for '
                "{plate}. Set the spool's material on the printer's screen.")
 #: The contract's table of filament profile names (contracts/sliced-file.md, "Filament profile
 #: names"), the slice service's catalog's ids with their profiles' short names; this copy is

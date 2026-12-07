@@ -320,34 +320,35 @@ class _Lines:
 
 
 #: The screen's words for a delivery job that ended before it printed, by the code of its
-#: acknowledgement: the connector's own few words for the step that failed (README-details.md,
-#: "The connector's screen while it runs"). A code not here gets the line without words.
+#: acknowledgement: the connector's own short sentence for the step that failed, after the line
+#: that the print could not be sent (README-details.md, "The connector's screen while it
+#: runs"). A code not here gets that line alone.
 FAILED_STEP_WORDS = {
-    'delivery.download_failed': 'the file could not be fetched',
-    'delivery.download_corrupt': 'the file could not be fetched',
-    'delivery.upload_failed': 'the printer did not take the file',
-    'delivery.printer_busy_at_start': 'the printer was busy',
-    'delivery.earlier_start_unsettled': 'the printer was busy',
-    'delivery.filament_source_empty_at_start': 'the filament source was empty',
-    'delivery.filament_source_unnamable': 'the filament source cannot be used',
-    'delivery.printer_unreachable_at_start': 'the printer did not answer',
-    'delivery.printer_state_unrecognised_at_start': 'the printer did not start the print',
-    'delivery.start_not_recorded': 'this computer could not save a file',
-    'delivery.start_refused': 'the printer did not start the print',
-    'delivery.start_timeout': 'the printer did not start the print',
-    'delivery.start_other_file': 'the printer did not start the print',
-    'delivery.printer_error_at_start': 'the printer did not start the print',
-    'delivery.cancelled': 'it was cancelled in PenguinSlicer',
-    'delivery.job_failed': 'something went wrong on this computer',
+    'delivery.download_failed': 'This computer could not download the file.',
+    'delivery.download_corrupt': 'This computer could not download the file.',
+    'delivery.upload_failed': 'The printer did not take the file.',
+    'delivery.printer_busy_at_start': 'The printer was busy.',
+    'delivery.earlier_start_unsettled': 'The printer was busy.',
+    'delivery.filament_source_empty_at_start': 'The filament source was empty.',
+    'delivery.filament_source_unnamable': 'The filament source cannot be used.',
+    'delivery.printer_unreachable_at_start': 'The printer did not respond.',
+    'delivery.printer_state_unrecognised_at_start': 'The printer did not start the print.',
+    'delivery.start_not_recorded': 'This computer could not save a file.',
+    'delivery.start_refused': 'The printer did not start the print.',
+    'delivery.start_timeout': 'The printer did not start the print.',
+    'delivery.start_other_file': 'The printer did not start the print.',
+    'delivery.printer_error_at_start': 'The printer did not start the print.',
+    'delivery.cancelled': 'Someone cancelled it in PenguinSlicer.',
+    'delivery.job_failed': 'Something went wrong on this computer.',
 }
 #: The screen's lines of a delivery job.
 ARRIVED = 'A print arrived from PenguinSlicer.'
-NOT_SENT = 'The print could not be sent to the printer'
+NOT_SENT = 'The print could not be sent to the printer.'
 
 
 def not_sent_line(code):
     words = FAILED_STEP_WORDS.get(code)
-    return f'{NOT_SENT}: {words}.' if words else f'{NOT_SENT}.'
+    return f'{NOT_SENT} {words}' if words else NOT_SENT
 
 
 class RunLoop:

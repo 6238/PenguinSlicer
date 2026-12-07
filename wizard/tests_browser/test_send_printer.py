@@ -332,13 +332,13 @@ def offline_exact():
 
 
 MESSAGES = [
-    (offline_exact, "No news from the printer connector for 7 minutes, so Send waits.",
+    (offline_exact, "The printer connector has been offline for 7 minutes, so you cannot send yet.",
      "Check that the computer running the printer connector is on and online. Your sliced plate stays ready, "
-     "and Send comes back once the printer connector is heard from. Or download the file."),
-    (lambda: other("unreachable"), "Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it.",
+     "and Send comes back when the printer connector is online again. Or download the file."),
+    (lambda: other("unreachable"), "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.",
      "Check that the printer is on and connected to the same network as the computer running the printer connector. "
      "Your sliced plate stays ready, or download the file."),
-    (lambda: other("not_understood"), "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits.",
+    (lambda: other("not_understood"), "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.",
      "Look at the printer's screen; your sliced plate stays ready. Or download the file."),
 ]
 
@@ -359,7 +359,7 @@ def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_downloa
 
 def test_offline_since_before_a_restart_says_at_least(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-offline-at-least.json"))
-    assert "No news from the printer connector for at least" in text_of(w, "#send-printer .msg.warn .what")
+    assert "The printer connector has been offline for at least" in text_of(w, "#send-printer .msg.warn .what")
 
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):
@@ -539,7 +539,7 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert w.page.locator("#send-printer .source-warning .msg").count() == 0
     # a source with a warning: shown under the card, above the plate-clear line, Send stays on
     lines.nth(2).click()
-    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "The printer reports this spool as PETG; the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
+    assert w.page.locator("#send-printer .source-warning .msg.warn .what").inner_text() == "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
     warning = w.page.locator("#send-printer .source-warning").bounding_box()
     assert warning["y"] > w.page.locator("#send-summary .card").bounding_box()["y"]
     assert warning["y"] < w.page.locator("#send-printer .plate-clear-line").bounding_box()["y"]

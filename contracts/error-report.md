@@ -301,6 +301,15 @@ itself, by these codes, so each is never renamed once released
   one sentence, or two where the second is a condition or a later step ("Send the print
   again. If it fails twice, …"). Neither holds a contraction: "Cannot", "is not", never
   "Can't", "isn't".
+- **Said as a support engineer would say it aloud** to someone at the printer: the actor is
+  named and does a plain thing, in the words people use (offline, online, connect, rejected,
+  turned off, restart, network, access code). No passive that hides the actor, no thing given
+  a will, no description of the mechanism, and no colon, semicolon or "so" gluing two clauses
+  where two short sentences do. "No news from the printer connector for 7 minutes" becomes
+  "The printer connector has been offline for 7 minutes."; "Cannot reach the printer: the
+  printer connector is running, but…" becomes "Cannot reach the printer. The printer
+  connector is running, but…"; "…went silent for 7 minutes, so the print was given up" becomes
+  "…went offline for 7 minutes. The print was cancelled before it started."
 - `message` and `remedy` hold nothing listed under [What a user never reads](#what-a-user-never-reads);
   a failure of the service holds exactly [the service's words](#the-services-words).
 - `detail` is captured before any cleanup removes its source.

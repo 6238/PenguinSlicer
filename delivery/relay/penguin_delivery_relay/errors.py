@@ -50,14 +50,14 @@ CODES = {
         'No printer is paired with this group yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
     'delivery.connector_never_reported': Code(
-        'The printer connector has not checked in with PenguinSlicer yet.',
+        'The printer connector has not connected to PenguinSlicer yet.',
         'Check that the printer connector is running and that its computer is on and '
         'online.', True, 'send'),
     'delivery.no_printer_status': Code(
         'The printer has not reported its status yet.',
         'Wait a moment, then send the print again.', True, 'send'),
     'delivery.connector_silent': Code(
-        'No news from the printer connector[ for {minutes} minutes| for a while].',
+        'The printer connector has been offline[ for {minutes} minutes| for a while].',
         'Check that the computer running the printer connector is on and online, then send '
         'the print again.', True, 'send'),
     'delivery.printer_busy': Code(
@@ -68,13 +68,13 @@ CODES = {
         'Ask someone at the printer to resume or cancel the paused print, then send this '
         'one.', True, 'send'),
     'delivery.printer_unreachable': Code(
-        'Cannot reach the printer: the printer connector is running, but the printer is not '
+        'Cannot reach the printer. The printer connector is running, but the printer is not '
         'responding to it.',
         'Check that the printer is on and connected to the same network as the computer '
         'running the printer connector, then send the print again.', True, 'send'),
     'delivery.printer_state_unrecognised': Code(
-        'The printer is in a state PenguinSlicer does not recognise, so it cannot tell '
-        'whether the printer is free.',
+        'PenguinSlicer does not recognise the status the printer is reporting. It cannot '
+        'tell whether the printer is free.',
         'Look at the printer\'s screen, then send the print again in a moment.', True,
         'send'),
     'delivery.job_in_flight': Code(
@@ -105,14 +105,14 @@ CODES = {
         'Press Stop print, or stop the print on the printer\'s screen, if it should not go '
         'on.', False, 'starting'),
     'delivery.start_being_sent': Code(
-        'The printer connector may already have told the printer to start this print, so it '
-        'can no longer be cancelled from here.',
-        'Look at the printer: if this print starts, press Stop print or stop it on the '
-        'printer\'s screen; if it does not, send it again once PenguinSlicer shows how this '
+        'The printer connector may already have told the printer to start this print. You '
+        'can no longer cancel it here.',
+        'Look at the printer. If this print starts, press Stop print or stop it on the '
+        'printer\'s screen. If it does not, send it again once PenguinSlicer shows how this '
         'print ended.', False, 'starting'),
     'delivery.start_not_shown_yet': Code(
-        'The printer has not yet shown whether this print started, so PenguinSlicer is '
-        'still following it.',
+        'The printer has not shown yet whether this print started. PenguinSlicer is still '
+        'waiting to see.',
         'Wait for the printer to show the print, or look at the printer\'s screen.', False,
         'starting'),
     'delivery.already_finished': Code(
@@ -145,7 +145,7 @@ CODES = {
         'This print has not been started on the printer yet, so it can still be cancelled.',
         'Cancel the print instead if it should not go ahead.', False, None, 'cancel'),
     'delivery.start_without_instance': Code(
-        'This printer connector is out of date, so PenguinSlicer did not let it start the '
+        'This printer connector is out of date. PenguinSlicer did not let it start the '
         'print.',
         'Restart the printer connector to update it, then send the print again.',
         False, 'starting'),
@@ -168,16 +168,16 @@ CODES = {
         'Check that the printer connector is running and that its computer is on and online, '
         'then send the print again.', True, 'waiting_for_connector'),
     'delivery.job_not_confirmed': Code(
-        'The printer connector picked up the print and then went silent [for {minutes} '
-        'minutes|for too long], so the print was given up before it started.',
+        'The printer connector picked up the print and then went offline [for {minutes} '
+        'minutes|for too long]. The print was cancelled before it started.',
         'Check that the printer connector is running and that its computer is on and online, '
         'then send the print again.', True),
     'delivery.cancelled': Code(
         'The print was cancelled before it started.',
         'Send the print again when you are ready.', True),
     'delivery.printer_unreachable_at_start': Code(
-        'The printer did not respond to the printer connector[ for {minutes} minutes], so '
-        'the print was not started.',
+        'The printer did not respond to the printer connector[ for {minutes} minutes]. The '
+        'printer connector did not start the print.',
         'Check that the printer is on and connected to the same network as the computer '
         'running the printer connector, then send the print again.', True,
         'waiting_for_printer'),
@@ -186,18 +186,19 @@ CODES = {
         'arrived.',
         'Wait for that print to finish, then send this one.', True, 'waiting_for_printer'),
     'delivery.printer_state_unrecognised_at_start': Code(
-        'When the print arrived, the printer was in a state PenguinSlicer does not '
-        'recognise, so the print was not started.',
+        'When the print arrived, PenguinSlicer did not recognise the status the printer was '
+        'reporting. The printer connector did not start the print.',
         'Look at the printer\'s screen, then send the print again.', True,
         'waiting_for_printer'),
     'delivery.earlier_start_unsettled': Code(
         'An earlier print sent to this printer may have started, and the printer has not '
-        'shown[ within {minutes} minutes] whether it did, so this print was not started.',
+        'shown[ within {minutes} minutes] whether it did. PenguinSlicer did not start this '
+        'print.',
         'Look at the printer, then send this print again.', True,
         'waiting_for_earlier_print'),
     'delivery.start_not_recorded': Code(
-        'The printer connector could not save a file on its computer, so it did not start '
-        'the print.',
+        'The printer connector could not save a file on its computer. It did not start the '
+        'print.',
         'Check that the computer running the printer connector has free space and lets the '
         'printer connector save its files, then send the print again.', True, 'starting'),
     'delivery.printer_error_at_start': Code(
@@ -215,11 +216,12 @@ CODES = {
         'Send the print again. If it fails twice, check that the computer running the '
         'printer connector is online.', True, 'downloading'),
     'delivery.download_corrupt': Code(
-        'The sliced file arrived damaged at the printer connector.',
+        'The sliced file was damaged when the printer connector downloaded it.',
         'Send the print again. If it fails twice, check that the computer running the '
         'printer connector is online.', True, 'downloading'),
     'delivery.upload_failed': Code(
-        'The file could not be sent to the printer; the printer\'s storage may be full.',
+        'The printer connector could not send the file to the printer. The printer\'s storage '
+        'may be full.',
         'Check that the printer is on and connected to the same network as the computer '
         'running the printer connector, and that its storage has room, then send the print '
         'again.', True, 'uploading'),
@@ -237,7 +239,7 @@ CODES = {
         'Look at the printer: stop the other print if nobody meant to start it, then send '
         'this one again.', False, 'starting'),
     'delivery.job_failed': Code(
-        'The printer connector could not pass the print on to the printer.',
+        'The printer connector could not send the print to the printer.',
         'Send the print again. If it fails twice, check the computer running the printer '
         'connector.', True),
     # -- a print that started -----------------------------------------------------------
