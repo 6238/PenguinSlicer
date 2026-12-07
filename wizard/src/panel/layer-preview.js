@@ -18,6 +18,7 @@ import { OrbitControls } from '../../vendor/three/examples/jsm/controls/OrbitCon
 
 import { drawingRatio, watchPixelRatio } from '../environment.js';
 import { createHoldMeter } from '../hold-meter.js';
+import { chooseOrbitCentre, orbitAboutWhatIsSeen, rayHitsBoxesOrPlate } from '../orbit.js';
 import { createDrawing } from '../preview/drawing.js';
 import { createFrameStats } from '../preview/frame-stats.js';
 import { barFraction, clampLayer, layerAtFraction, layerForKey, thumbLabel, valueText } from '../preview/layer-bar.js';
@@ -80,6 +81,22 @@ export function createLayerPreview(element, {
   // the Preview step's mouse: left turns, right slides, the wheel zooms
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  // A turn of the view pivots about what is under the pointer when it begins (orbit.js). The
+  // sliced model is picked by its instances' boxes, each cut at the layer shown, never by its
+  // toolpaths: one test of a few boxes at the drag's start, however many segments the file holds.
+  const raycaster = new THREE.Raycaster();
+  function surfaceAt(at) {
+    if (!data) return null;
+    raycaster.setFromCamera(new THREE.Vector2(at[0], at[1]), camera);
+    const { origin, direction } = raycaster.ray;
+    return rayHitsBoxesOrPlate(origin.toArray(), direction.toArray(), data.ghost.bounds, printer, data.layerZ[k]);
+  }
+  function contentsCentre() {
+    if (!data) return null;
+    const box = bounds();
+    return [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, Math.min(box[5], data.layerZ[k] ?? box[5]) / 2];
+  }
+  const orbit = orbitAboutWhatIsSeen(controls, canvas, (at) => chooseOrbitCentre(surfaceAt, at, contentsCentre));
 
   let width = 1, height = 1;
   let data = null;          // the prepared sliced file, kept for drawing again after a lost context
@@ -485,6 +502,14 @@ export function createLayerPreview(element, {
       });
     },
     decimate: () => (drawing ? drawing.decimate : null),
+    // The centre the last turn of the view picked ([x, y, z] or null), and where a point of the
+    // plate is on the screen now, in CSS pixels from the canvas's top left.
+    orbitCentre: () => orbit.lastCentre(),
+    toScreen([x, y, z]) {
+      camera.updateMatrixWorld();
+      const p = new THREE.Vector3(x, y, z).project(camera), r = canvas.getBoundingClientRect();
+      return [((p.x + 1) / 2) * r.width, ((1 - p.y) / 2) * r.height];
+    },
     // What the frame loop is doing, for a test that finds it stuck.
     state: () => ({ complete, segments, moving, dirty, more, scheduled: frame !== null, lost, drawing: Boolean(drawing), driving: Boolean(driver), watchers: watchers.size }),
     groups: () => (data ? [...data.groups] : null),

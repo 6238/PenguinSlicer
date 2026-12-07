@@ -1241,6 +1241,19 @@ selects every instance and Escape clears the selection. Those four keys are the
 mockup's, and no keyboard support is designed for this step beyond them: an instance is
 moved, turned and laid down with a pointer ([Accessibility](#accessibility)).
 
+**Looking around turns the view about what the user looks at,** in this view and in the
+Preview step's layer preview alike, as Onshape does. When a drag that looks around begins
+over a part, the sliced model or the plate, the view turns about that very point, and the
+point stays still on the screen through the whole drag; nothing jumps when the drag begins.
+A drag that begins over nothing turns about the surface at the centre of the view, or, when
+there is none there either, about the centre of what is on the plate. The point is chosen
+once, when the drag begins, so the frame rate while turning is not affected. Zooming and
+sliding the view are unaffected, and since every turn chooses its point afresh, no mix of
+zooms, slides and turns can leave the view turning about a point floating in empty space.
+In the layer preview the sliced model is found by the box round each part, cut at the layer
+shown, rather than by its many thousands of toolpaths, which keeps the choice instant on the
+largest plates; the point may then lie a little in front of a part that is not box-shaped.
+
 **The rotation handle** is a round handle beside the selection that turns it about the
 vertical. The user turns the part itself, never a box drawn round it. The handle is
 attached to the part: it sits just outside the part's own outline, at a spot fixed to the
@@ -1650,7 +1663,9 @@ When the slice is done the step shows:
 The right mouse button therefore means different things in the two 3D views: on the
 Layout step a right-drag looks around, as in Onshape, because a left-drag there moves an
 instance; on the Preview step nothing can be moved, so a left-drag turns the view and a
-right-drag slides it. Both are as the mockup has them, and the difference is kept.
+right-drag slides it. Both are as the mockup has them, and the difference is kept. In both,
+a turn of the view pivots about the point under the pointer when the drag begins
+([Moving, turning and looking](#moving-turning-and-looking)).
 
 Next goes to the Send step once the plate is sliced.
 
