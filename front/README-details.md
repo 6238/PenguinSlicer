@@ -1344,7 +1344,7 @@ limits) and, when the page dropped more than `PAGE_DROPPED_MANY` (1,000) of its 
 plain warning that it was probably repeating something, then its lines of both components in the order of `time`, the
 page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
-out). The report `errors` counts, below the error codes, the pages that dropped more than
+out). The report `errors` counts, below the error groups, the pages that dropped more than
 `PAGE_DROPPED_MANY` of their own lines. `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
@@ -3026,15 +3026,39 @@ day by default), reading only the day folders of that time and the files named i
 five minutes past, `FILE_REACH`, for lines gathered late), and skipping, counted on standard
 error, a line that is not a JSON object with a time and a file not of the log's own form.
 Without `--report` it prints each line (`--json`: each as JSON with `time_pacific`); the
-reports (`--report`): `errors` (each `error` line's `code`, each `error_code`, each `error`
-object's `code`, counted), `active` (the user keys and groups of each Pacific day),
+reports (`--report`): `errors` (the errors users met, grouped, `log_reading.error_groups`:
+each `error` line's `code` but `onshape.still_reading`, each `error_code`, each `error`
+object's `code`, and each `failure_report`'s `what` but `loop_guard_tripped`, grouped by
+`component`, `event` and that code, so that one fault met fifty times is one group; per
+group two lines, the count, the component, event and code, the distinct user keys
+(counted, never named), the first and last time in Pacific time, then a representative
+sentence, the first line of the group's first `detail`, `error_detail` or `error` object's
+`detail` or `message`, cut to `SENTENCE_CHARS` (160); most met first; the loop guard's
+trips before every group and the pages that flooded their log after),
+`slicing` (whether slicing queued, `log_reading.slicing_figures`, from the slice service's
+`slice_job` lines: the slice jobs accepted, `queued`, and how many had another ahead,
+`ahead` more than 0, with the most ahead and a count of `queued` lines carrying no `ahead`
+(written before the slice service gave it); the `refused` lines of `slice.busy`; how many
+ran, a final line with `wall_s`, and how many ended `done`, `failed` and `cancelled`; the
+longest `waited_s` and the longest `wall_s` of a final line, each with its slice job and
+the Pacific time it ended; and the most `waiting` of a `slice_service_load` line; the test
+identity's slice jobs are counted, since they take the slicer's places as any other),
+`active` (the user keys and groups of each Pacific day),
 `groups` (each group's `slice_ended` by `state` and `delivery_ended` by how it ended),
 `hours` (lines with a user key by Pacific hour, busiest first), `near-limit` (a line marked
 `level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
 whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
 passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
 them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
-naming the oldest moment the log holds, since it keeps ninety days). Statuses: 0, 1 the
+naming the oldest moment the log holds, since it keeps ninety days). With `--report errors`
+or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
+`since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
+`flooding_pages` and `groups`, each group's `first` and `last` in Pacific time beside
+`first_utc` and `last_utc`; or `accepted`, `behind_another`, `most_ahead`,
+`no_count_ahead`, `refused_busy`, `ran`, `ended`, `longest_wait`, `longest_slice` and
+`most_waiting`); the other reports ignore it. These two reports are what
+[the regular look for errors](../.claude/commands/error-look.md) reads
+(`tests/test_log_reading.py`). Statuses: 0, 1 the
 bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`
 and `hours` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,

@@ -33,7 +33,7 @@ def test_the_reports_of_who_uses_the_service_leave_the_test_identity_out(tmp_pat
     _status, out, _err = run(folder, "--report", "active")
     assert out[2:] == ["Sat 2026-12-05  1 users, 1 groups", "    users: u1", "    groups: g1"]
     _status, out, _err = run(folder, "--report", "errors")
-    assert out[2:] == ["      1  front.slice_unknown"]
+    assert out[2].startswith("      1  front error front.slice_unknown  1 user  ")
 
 
 def test_every_line_is_still_printed_without_a_report_and_found_by_user(tmp_path):
