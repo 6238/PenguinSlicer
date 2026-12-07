@@ -367,9 +367,9 @@ the connector is started again it reconnects and works, with no pairing again.
   printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
   a week, with and without a restart of the front server meanwhile.
 - **While the connector is silent** the printer-status icon shows Offline, the printer
-  details say how long the printer has not been heard from
+  details say how long there has been no news from the printer connector
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
-  is disabled with a message that Send comes back when the printer answers. The connector's
+  is disabled with a message that Send comes back once the printer connector is heard from. The connector's
   first sync (its regular request to the relay, described below) puts all three back.
   Built: the relay already counts a connector not heard for two minutes as silent and
   refuses a send, saying for how many minutes.
@@ -742,8 +742,9 @@ minutes after the connector collected the delivery job.
 
 From the moment the relay says yes, a cancel is refused, and the refusal is exact about
 what is known. Until the connector reports that the start command went, the user is told
-that the connector may already have sent it: stop the print, from PenguinSlicer or at the printer's
-screen, if it starts, otherwise wait for the delivery job to end before sending again. After that, the
+that the printer connector may already have told the printer to start it: stop the print, from
+PenguinSlicer or on the printer's screen, if it starts, otherwise send it again once PenguinSlicer
+shows how the print ended. After that, the
 user is told that the start command has already been sent to the printer, so it can no
 longer be cancelled from here. Neither sentence claims that the print started.
 
@@ -1198,7 +1199,7 @@ reads of the store for each request in those two minutes, and none after.
 
 ### How long a printer has been silent
 
-Built, and tested on fake clocks. The printer details say of an offline printer "Not heard from for 7 minutes", and
+Built, and tested on fake clocks. The printer details say of an offline printer "No news from the printer connector for 7 minutes", and
 must still be able to say so after a restart of the front server, when the relay's memory
 is empty. The rule has three parts.
 
@@ -1206,7 +1207,7 @@ is empty. The rule has three parts.
    connector's last sync to the paired-printer record: one write at that moment, not one a
    minute while the connector is healthy, and no further write however long it stays off.
 2. A recorded time survives a restart of the front server and is used as it is: the
-   wizard says how long the printer has not been heard from, counted from that time.
+   wizard says how long there has been no news from the printer connector, counted from that time.
 3. After a restart of the front server, a paired connector not heard from within 2 minutes
    whose record holds no time (it was healthy, or silent for less than 2 minutes, when
    the front server restarted) is shown as silent "for at least" the time since the
@@ -2200,7 +2201,7 @@ heard from for 3 weeks" of a connector heard a minute before the restart.
   connector's following syncs until it succeeds.
 - **Never clear it, and trust a recorded time only if the relay wrote it since it
   started.** No second write. After a restart every silent printer reads "for at least"
-  the time since the restart, so the exact "Not heard from for 3 weeks" is lost at every
+  the time since the restart, so the exact "No news from the printer connector for 3 weeks" is lost at every
   deploy, which defeats the purpose of recording it.
 
 Recommendation: clear on the connector's return, and try a failed clearing again on the
@@ -2264,7 +2265,7 @@ anyone meaning to.
    or remove a record whose token was not collected within the code's fifteen minutes,
    so that the group reads "No printer" again and the pairing form returns to the
    printer details. Recommendation: remove it after the fifteen minutes, and have the
-   wizard say until then that the printer connector has not finished pairing.
+   wizard say until then that pairing is not finished.
 
 What is built is the recommendation of each case: the relay refuses a second code with
 that sentence; pair says the connector is already paired and changes nothing unless asked to

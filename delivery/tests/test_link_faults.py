@@ -196,8 +196,8 @@ def test_the_connectors_failure_sentences_carry_their_figures(tmp_path):
     assert shop.drive(1200, lambda: shop.final(job_id))
     error = shop.report(job_id)['error']
     assert error['code'] == 'delivery.printer_unreachable_at_start'
-    assert error['message'] == ('The computer the printer connector runs on could not reach '
-                                'the printer for 10 minutes.')
+    assert error['message'] == ('The printer did not respond to the printer connector for '
+                                '10 minutes, so the print was not started.')
 
 
 def test_a_start_the_printer_ignores_has_its_seconds_in_the_sentence(tmp_path):

@@ -570,7 +570,7 @@ def test_a_send_to_a_connector_silent_two_minutes_names_the_minutes(bench):
     bench2.clock.advance(121)
     answer = bench2.relay.send(ALEX, sliced_file())
     assert answer.body['code'] == 'delivery.connector_silent'
-    assert '2 minutes ago' in answer.body['message']
+    assert 'for 2 minutes' in answer.body['message']
 
 
 @pytest.mark.parametrize('snapshot, code', [
@@ -1403,8 +1403,9 @@ def test_an_upload_that_failed_says_the_printers_storage_may_be_full(bench):
         'code': 'delivery.upload_failed',
         'message': "The file could not be sent to the printer; the printer's storage may be "
                    'full.',
-        'remedy': 'Check that the printer is switched on and on its network and that its '
-                  'storage has room, then send the print again.',
+        'remedy': 'Check that the printer is on and connected to the same network as the '
+                  'computer running the printer connector, and that its storage has room, '
+                  'then send the print again.',
         'retryable': True, 'where': {'stage': 'uploading'}}
     assert final['printer_fault'] is None
 

@@ -1013,9 +1013,11 @@ class TestRun(RunTestCase):
     def test_a_run_waiting_for_a_pairing_says_so_once_on_the_screen(self):
         self.write_config(token='', pairing_code='')
         self.assertEqual(self.run_run(sleep=self._held_until(25 * 60)), 0)
-        shown, logged = self._screen_and_log_file('holds no token')
+        shown, logged = self._screen_and_log_file('not paired and has no pairing code')
         self.assertEqual(len(shown), 1)
         self.assertNotIn('waited', shown[0])
+        self.assertNotIn('token', shown[0])
+        self.assertIn('holds no token', logged[-1])
         self.assertEqual(len(logged), 3)        # at the start, after ten and twenty minutes
 
     def test_a_missing_config_file_is_waited_for(self):

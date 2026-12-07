@@ -341,7 +341,7 @@ def test_reach_only_stops_after_the_system_before_anything_needs_the_serial(cloc
 ROW_WORDS = {
     'ports': ['cannot reach the printer at that address', 'the printer is off',
               'the address is wrong or has changed'],
-    'tls': ['secure connection failed'],
+    'tls': ['secure connection to the printer failed'],
     'login': ['refused the access code'],
     'first_message': ['accepted the access code and sent nothing under this serial number',
                       'check the serial number', 'LAN-only mode with Developer Mode on'],

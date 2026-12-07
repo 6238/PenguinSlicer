@@ -28,7 +28,7 @@ ACCESS_CODE = '40917253'
 FIRST_MESSAGE_WAIT_S = 30.0
 SENTENCES = {
     'ports': 'This computer cannot reach the printer at that address',
-    'tls': 'The secure connection failed',
+    'tls': 'The secure connection to the printer failed',
     'login': 'The printer refused the access code.',
     'first_message': 'The printer accepted the access code and sent nothing under this serial '
                      'number',

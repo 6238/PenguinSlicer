@@ -332,7 +332,7 @@ FAILED_STEP_WORDS = {
     'delivery.filament_source_unnamable': 'the filament source cannot be used',
     'delivery.printer_unreachable_at_start': 'the printer did not answer',
     'delivery.printer_state_unrecognised_at_start': 'the printer did not start the print',
-    'delivery.start_not_recorded': 'the printer did not start the print',
+    'delivery.start_not_recorded': 'this computer could not save a file',
     'delivery.start_refused': 'the printer did not start the print',
     'delivery.start_timeout': 'the printer did not start the print',
     'delivery.start_other_file': 'the printer did not start the print',
@@ -950,8 +950,7 @@ class RunLoop:
                     return
                 code = self._make_new_code()
                 self._forget_token()
-            self._say("PenguinSlicer no longer accepts the printer connector's token (its "
-                      "secret key was replaced while the printer connector was off). Unpair "
+            self._say("PenguinSlicer no longer accepts this printer connector's pairing. Unpair "
                       "the printer in PenguinSlicer, then type the new pairing code there.")
             self._show_code(code)
             return

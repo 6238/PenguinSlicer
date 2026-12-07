@@ -716,7 +716,7 @@ def test_a_connector_dead_between_the_gate_and_the_command_is_never_said_to_have
         tmp_path):
     """The reviewer's sequence (review 5, defect 4): the connector dies after the gate and
     before the start command. Cancels at 20 s and 90 s both answer
-    `delivery.start_being_sent` ("may already have sent"), never
+    `delivery.start_being_sent` ("may already have told the printer"), never
     `delivery.cancel_too_late`; the job ends `delivery.start_timeout`; nothing was sent."""
     shop = Shop(tmp_path)
     PrinterModel(shop, show_after=0)
@@ -736,7 +736,7 @@ def test_a_connector_dead_between_the_gate_and_the_command_is_never_said_to_have
     assert drive_with_deaths(shop, 900, lambda: shop.final(first))
     assert seen['cancel_20'][:2] == (409, 'delivery.start_being_sent')
     assert seen['cancel_90'][:2] == (409, 'delivery.start_being_sent')
-    assert 'may already have sent' in seen['cancel_90'][2]
+    assert 'may already have told the printer' in seen['cancel_90'][2]
     assert seen['stage_90'] == 'start_not_shown'
     assert shop.report(first)['error']['code'] == 'delivery.start_timeout'
     assert shop.printer.started == []

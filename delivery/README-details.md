@@ -323,7 +323,7 @@ slices and prints together. **Built meanwhile:**
 [Progress streams through Cloudflare and Railway](README.md#progress-streams-through-cloudflare-and-railway):
 streams, and asking `GET /api/printer/deliveries/<delivery>` every two seconds counted apart
 from the status requests, should the hosts hold events back. The connector opens no port and only calls out to the relay, so nothing on the internet can call
-the computer the printer connector runs on ([the architecture](../docs/architecture.md)). An
+the computer running the printer connector ([the architecture](../docs/architecture.md)). An
 installed connector, which may be much older than the relay, keeps working: a change to the
 relay may add to what it sends a connector, and may not remove or change what an installed
 connector relies on ([the architecture](../docs/architecture.md)).
@@ -673,7 +673,7 @@ check stops at the first that fails and marks the rest `not_reached`:
 |---|---|---|---|
 | `ports` | Opens the printer's two ports, 8883 and 990, each within `PORT_LIMIT_S` (5 s) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
 | `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.py`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
-| `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection failed: <what failed>." |
+| `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection to the printer failed: <what failed>." |
 | `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Check it against the one on the printer's screen, and type it again when you run `<pair>`." Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<pair>` again; if it goes on, turn the printer off and on." |
 | `first_message` | Subscribes under the serial and asks for a whole report; one message must come within `FIRST_MESSAGE_WAIT_S` (10 s) | `delivery.check_no_message` | "The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on." |
 | `file_port` | The secure connection and the same login on the file port, and one listing | `delivery.check_file_port` | "The printer's file port refused the same login: a send would fail at the upload (<what failed>)." |
@@ -1121,9 +1121,9 @@ as cancelled at the 15-minute deadline (`JOB_HANDED_OUT_TIMEOUT_SECONDS`).
 
 Every wait of the connector comes before the gate, so a job that waits for the printer can
 always be cancelled. From the gate on, a cancel is refused: with
-`delivery.start_being_sent` ("may already have sent the start command", and what to do:
-press Stop print or stop it at the printer's screen if it starts, otherwise wait for the job's report
-to end before sending again) until the connector says the command went, with
+`delivery.start_being_sent` ("may already have told the printer to start this print", and
+what to do: press Stop print or stop it on the printer's screen if it starts, otherwise send it
+again once PenguinSlicer shows how this print ended) until the connector says the command went, with
 `delivery.cancel_too_late` ("has already been sent to the printer") after; neither says
 the print started. The connector sends the command right after the gate, with no wait in
 between, so the first refusal is seen in that instant, when the connector's word was lost on
@@ -3143,8 +3143,8 @@ and works once started again, with no pairing again.
   after a replacement of the relay's secret key while the connector was off for more than a
   week (see [Replacing the relay's secret key](#replacing-the-relays-secret-key)).
 - While the connector is silent the printer's `state` is `offline` (the printer-status icon
-  shows Offline), the printer details say how long it has not been heard from
-  (`silent_for_s`, see [How long a printer has been silent](#how-long-a-printer-has-been-silent)),
+  shows Offline), the printer details say how long there has been no news from the printer
+  connector (`silent_for_s`, see [How long a printer has been silent](#how-long-a-printer-has-been-silent)),
   and a send is refused `delivery.connector_silent`; the connector's first sync puts all three
   back.
 - A print running when the computer went off goes on at the printer; the note of the
@@ -3503,7 +3503,7 @@ day again.
 Implements [How long a printer has been silent](README.md#how-long-a-printer-has-been-silent)
 and `silent_for_s` and `silent_at_least` of
 [`GET /api/printer`](../contracts/wizard-front-server.md#get-apiprinter--the-printers-status).
-The printer details say "Not heard from for 7 minutes." When a connector this process has
+The printer details say "No news from the printer connector for 7 minutes." When a connector this process has
 heard sync goes offline (no sync within 2 minutes), the relay's round (`tick`,
 `_note_silences`) writes the time of the connector's last sync to the group's paired-printer
 record as `silent_since`, one write at that moment and not one a minute, with a
@@ -3602,9 +3602,8 @@ connector is known to use.
   ([the front server's details](../front/README-details.md#running-the-relay-from-phase-5)).
 - **A token under a removed key** is `401 {"error": "repair"}`, on which a connector of phase
   5, whose pairing code was used once, blanks its token, makes a new code and says on its
-  screen: "PenguinSlicer no longer accepts the printer connector's token (its secret key was
-  replaced while the printer connector was off). Unpair the printer in PenguinSlicer, then type the new
-  pairing code there:", with the code.
+  screen: "PenguinSlicer no longer accepts this printer connector's pairing. Unpair the
+  printer in PenguinSlicer, then type the new pairing code there:", with the code.
 
 **The procedure.** A planned replacement, which interrupts no connector that syncs within a
 week:
@@ -4447,8 +4446,9 @@ before the connector's rename, the list `NOT_THE_CONNECTORS_WORDS` of
 program", "PenguinSlicer's printer program", "computer beside", "beside the printer",
 "beside it"),
 nor name a kind of network ("shop network"): the connector is "the printer connector" and
-its computer "the computer the printer connector runs on" in a sentence a user reads, a
-printer is "on its network", and the service is "PenguinSlicer". The relay, in a
+its computer "the computer running the printer connector" in a sentence a user reads, a
+printer is "connected to the same network as the computer running the printer connector",
+and the service is "PenguinSlicer". The relay, in a
 sentence of the connector an administrator reads (its screen, its `--help`, its failure reasons
 and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
 relay": `tests/test_words.py`'s `test_no_sentence_of_the_connector_names_the_relay` reads every

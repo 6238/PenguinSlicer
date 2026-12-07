@@ -103,8 +103,7 @@ def test_connector_silent_names_the_minutes():
     bench.clock.advance(7 * 60)
     report = refused_send(bench)
     assert report['code'] == 'delivery.connector_silent'
-    assert report['message'] == ('The computer the printer connector runs on was last heard '
-                                 'from 7 minutes ago.')
+    assert report['message'] == 'No news from the printer connector for 7 minutes.'
     assert_contract_shape(report)
 
 
@@ -179,10 +178,9 @@ def test_printer_state_unrecognised_keeps_the_raw_value_in_the_detail():
     bench = online(dict(IDLE, state='unrecognised', unrecognised="gcode_state 'SLICING'"))
     report = refused_send(bench)
     assert report['code'] == 'delivery.printer_state_unrecognised'
-    assert report['message'] == ('The printer reported something this version of '
-                                 'PenguinSlicer does not know, so it cannot tell whether the '
-                                 'printer is free.')
-    assert report['remedy'] == 'Check the printer, then try again in a moment.'
+    assert report['message'] == ('The printer is in a state PenguinSlicer does not recognise, '
+                                 'so it cannot tell whether the printer is free.')
+    assert report['remedy'] == "Look at the printer's screen, then send the print again in a moment."
     assert report['retryable'] is True
     assert report['detail'] == "Printer state not recognised: gcode_state 'SLICING'"
     assert_contract_shape(report)
@@ -377,8 +375,8 @@ CONNECTOR_SENTENCES = [
     ('delivery.start_timeout', {'seconds': 60},
      'The printer did not show the print as started within 60 seconds.'),
     ('delivery.printer_unreachable_at_start', {'minutes': 10},
-     'The computer the printer connector runs on could not reach the printer for 10 '
-     'minutes.'),
+     'The printer did not respond to the printer connector for 10 minutes, so the print '
+     'was not started.'),
     # The name the printer gives a print it was not sent from here is not shown (T9.4).
     ('delivery.printer_busy_at_start', {'name': 'bracket.gcode.3mf', 'percent': 42},
      'The printer was busy with another print, 42 percent done, when this one arrived.'),

@@ -602,9 +602,10 @@ def test_nothing_printing_and_already_finished_and_unavailable_are_each_refused_
     assert answer.status == 409
     assert {key: answer.body[key] for key in ('code', 'message', 'remedy', 'retryable')} == {
         'code': 'delivery.print_stop_unavailable',
-        'message': 'This printer connector cannot stop a print from here.',
-        'remedy': "Stop the print at the printer's screen. Starting the printer connector "
-                  'again brings it up to date, so that later prints can be stopped from here.',
+        'message': 'This printer connector is out of date and cannot stop a print from '
+                   'PenguinSlicer.',
+        'remedy': "Stop the print on the printer's screen. Restart the printer connector to "
+                  'update it, so that later prints can be stopped from PenguinSlicer.',
         'retryable': False}
     assert 'print_stop' not in bench.paired_record()
 

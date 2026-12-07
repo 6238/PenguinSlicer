@@ -241,7 +241,7 @@ def sentence(step, finding, commands):
     elif step.name == 'system':
         text = finding.sentence if finding is not None else detail
     elif step.name == 'tls':
-        text = f"The secure connection failed: {detail}."
+        text = f"The secure connection to the printer failed: {detail}."
     elif step.name == 'login' and step.reason == 'access_code':
         text = ("The printer refused the access code. Check it against the one on the "
                 f"printer's screen, and type it again when you run {commands.say('pair')}.")
