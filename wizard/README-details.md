@@ -3605,13 +3605,17 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   "Print from", one `label.source` each: a radio
   button (`name="print-from"`, off for a source that cannot be chosen), the colour's swatch
   (striped for none), where it is in bold ("External spool", "AMS 1, slot 3", "AMS HT 1",
-  *proposed*), then the material and the name ("not reported" for no material; "empty" alone for
-  an empty slot; the words from `send-step.js`'s `sourceWords`), the mark "Set on the printer's
-  screen" (`SET_ON_PRINTER`, a `span.set-on-printer` on its own line, 12 px in the muted colour,
-  the mockup's `.hint`) under a source whose `setOnPrinter` is true (`sending.js`'s
-  `setOnPrinter`: not `identified`, not empty, a material reported), and for any other source
-  that cannot be chosen the relay's `reason` under it. The relay's warnings, the milder one of
-  another filament profile among them, are shown as they come; none turns Send off.
+  *proposed*), then the source's `profile` where the relay gives it, else its material ("not
+  reported" for neither), then the spool's name unless it is the same words ("empty" alone for
+  an empty slot; the words from `send-step.js`'s `sourceWords`; a `profile` absent, from a front
+  server of before it, is read as `null` by `printer-model.js`), the mark "Not read from the
+  spool" (`NOT_READ_FROM_SPOOL`, a `span.not-read` on its own line, 12 px in the muted colour,
+  the mockup's `.hint`, its `title` `NOT_READ_FROM_SPOOL_TIP`, "The printer could not read this
+  spool. Its material and colour are what was set on the printer's screen, or the printer's own
+  default.", taken by the panel's tooltip) under a source whose `notReadFromSpool` is true
+  (`sending.js`'s `notReadFromSpool`: not `identified`, not empty, a material reported), and
+  for any other source that cannot be chosen the relay's `reason` under it. The relay's
+  warnings are shown as they come; none turns Send off.
   The warning of the source chosen is an amber message in `#send-printer`'s `.source-warning`,
   under the card and above the plate-clear line; Send stays on. The
   plate-clear line drops the filament ("Check that the plate is clear. Send starts the print at

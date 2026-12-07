@@ -16,15 +16,18 @@ import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
 
-// sourceWords(source): the words of one line of "Print from", {where, said, mark}: where it is,
-// what the printer says of its spool (its material and name, "empty" for a slot with no spool,
-// "not reported" for a material not reported), and the quiet mark under a source whose material and
-// colour were set on the printer's screen (sending.js's `setOnPrinter`), or null.
+// sourceWords(source): the words of one line of "Print from", {where, said, mark, tip}: where it
+// is, what the printer says of its spool (its filament profile's name where the relay knows it,
+// else its material, "not reported" for neither; then the spool's name unless it says the same;
+// "empty" alone for a slot with no spool), and the quiet mark under a source whose spool's tag was
+// not read (sending.js's `notReadFromSpool`) with its tooltip, or null.
 export function sourceWords(s) {
+  const what = s.profile ?? s.material ?? T.NOT_REPORTED;
   return {
     where: T.PLACE_OF(s.place),
-    said: s.empty ? T.EMPTY_SLOT : [s.material ?? T.NOT_REPORTED, s.name].filter(Boolean).join(' · '),
-    mark: s.setOnPrinter ? T.SET_ON_PRINTER : null,
+    said: s.empty ? T.EMPTY_SLOT : [what, s.name !== what ? s.name : null].filter(Boolean).join(' · '),
+    mark: s.notReadFromSpool ? T.NOT_READ_FROM_SPOOL : null,
+    tip: s.notReadFromSpool ? T.NOT_READ_FROM_SPOOL_TIP : null,
   };
 }
 
@@ -179,7 +182,11 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const words = sourceWords(s);
       text.append(el('span', 'where', words.where));
       text.append(doc.createTextNode(` ${words.said}`));
-      if (words.mark) text.append(el('span', 'set-on-printer', words.mark));
+      if (words.mark) {
+        const mark = el('span', 'not-read', words.mark);
+        mark.title = words.tip;
+        text.append(mark);
+      }
       if (!s.choosable && !s.empty && s.reason) text.append(el('span', 'why', s.reason));
       line.append(input, swatch, text);
       box.append(line);

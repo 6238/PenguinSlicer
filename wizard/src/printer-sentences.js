@@ -100,9 +100,11 @@ export const PLACE_OF = (place) => {
   return `AMS ${place.unit + 1}, slot ${place.slot + 1}`;
 };
 export const EMPTY_SLOT = 'empty';
-// The quiet mark under a source whose spool has no tag the printer read: its material and colour
-// were typed by a person at the printer, and may be wrong (Sun 2026-12-06, the first AMS).
-export const SET_ON_PRINTER = 'Set on the printer\'s screen';
+// The quiet mark under a source whose spool has no tag the printer read, and its tooltip: the page
+// knows only that no tag was read; the printer fills such a spool as PLA by itself before anyone
+// sets it (Sun 2026-12-06, the first AMS), so its material and colour may be wrong.
+export const NOT_READ_FROM_SPOOL = 'Not read from the spool';
+export const NOT_READ_FROM_SPOOL_TIP = 'The printer could not read this spool. Its material and colour are what was set on the printer\'s screen, or the printer\'s own default.';
 export const NOT_REPORTED = 'not reported';
 export const MINE_BUTTON = {
   sending: 'Sending…',

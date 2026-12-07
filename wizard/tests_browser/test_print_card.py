@@ -488,11 +488,11 @@ def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page,
 def test_a_print_stop_that_lapsed_shows_the_relays_sentences_in_amber_and_stop_print_comes_back(page, printer_server):
     lapsed = {"state": "lapsed", "by": {"name": "Alex Chen", "you": True}, "asked_at": "2026-11-28T18:40:02Z",
               "error": {"code": "delivery.print_stop_lapsed", "message": "The print could not be stopped from here.",
-                        "remedy": "Stop it at the printer's screen.", "retryable": True, "detail": "lapsed"}}
+                        "remedy": "Stop it on the printer's screen.", "retryable": True, "detail": "lapsed"}}
     w = printing_with_stop(page, printer_server, print_stop=lapsed)
     w.until("return document.querySelector('#send-live .msg.warn') !== null;")
     assert card(w).locator(".msg.warn .what").inner_text() == "The print could not be stopped from here."
-    assert card(w).locator(".msg.warn .todo").inner_text() == "Stop it at the printer's screen."
+    assert card(w).locator(".msg.warn .todo").inner_text() == "Stop it on the printer's screen."
     assert card(w).locator(".pc-halt").inner_text() == "Stop print"
     assert not card(w).locator(".pc-halt").is_disabled()
     assert w.problems == []

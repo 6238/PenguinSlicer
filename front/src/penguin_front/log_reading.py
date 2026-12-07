@@ -186,11 +186,23 @@ def shown(moment, line):
 SENTENCE_CHARS = 160
 
 
+def _first_line(texts):
+    """The first line of the first non-blank text among `texts`, cut to SENTENCE_CHARS, or
+    None."""
+    text = next((t for t in texts if isinstance(t, str) and t.strip()), None)
+    if text is None:
+        return None
+    text = text.strip().splitlines()[0]
+    return text[:SENTENCE_CHARS - 3] + "..." if len(text) > SENTENCE_CHARS else text
+
+
 def _error_of(line):
-    """(code, sentence) of a line that is an error users met, or None. The code is an
+    """(code, sentence, detail) of a line that is an error users met, or None. The code is an
     `error` line's `code`, an `error_code`, an `error` object's `code`, or a page's failure
-    report's `what` (a loop guard's trip is counted apart); the sentence the first line of
-    its `detail`, `error_detail`, or the `error` object's `detail` or `message`."""
+    report's `what` (a loop guard's trip is counted apart); the sentence the error's own
+    sentence for a user (a `message`, of the line or of its `error` object), which the text
+    report prints; the detail the first line of its `detail`, `error_detail` or the `error`
+    object's `detail`, which can name a part or a file and so reaches only `--json`."""
     error = line.get("error") if isinstance(line.get("error"), dict) else {}
     if line.get("event") == "error" and isinstance(line.get("code"), str):
         # a pick still being read is no failure: the page asks again by itself
@@ -206,14 +218,8 @@ def _error_of(line):
         code = None
     if code is None:
         return None
-    sentence = next((text for text in (line.get("detail"), line.get("error_detail"),
-                                       error.get("detail"), error.get("message"))
-                     if isinstance(text, str) and text.strip()), None)
-    if sentence is not None:
-        sentence = sentence.strip().splitlines()[0]
-        if len(sentence) > SENTENCE_CHARS:
-            sentence = sentence[:SENTENCE_CHARS - 3] + "..."
-    return code, sentence
+    return (code, _first_line((line.get("message"), error.get("message"))),
+            _first_line((line.get("detail"), line.get("error_detail"), error.get("detail"))))
 
 
 def _utc_text(moment):
@@ -229,19 +235,21 @@ def error_groups(lines):
         found = _error_of(line)
         if found is None:
             continue
-        code, sentence = found
+        code, sentence, detail = found
         key = (str(line.get("component", "?")), str(line.get("event", "?")), code)
         group = groups.setdefault(key, {"count": 0, "users": set(), "first": moment,
-                                        "last": moment, "sentence": sentence})
+                                        "last": moment, "sentence": sentence, "detail": detail})
         group["count"] += 1
         if isinstance(line.get("user_key"), str):
             group["users"].add(line["user_key"])
         group["first"], group["last"] = min(group["first"], moment), max(group["last"], moment)
         group["sentence"] = group["sentence"] or sentence
+        group["detail"] = group["detail"] or detail
     return [{"component": component, "event": event, "code": code, "count": group["count"],
              "users": len(group["users"]), "first": pacific(group["first"]),
              "last": pacific(group["last"]), "first_utc": _utc_text(group["first"]),
-             "last_utc": _utc_text(group["last"]), "sentence": group["sentence"]}
+             "last_utc": _utc_text(group["last"]), "sentence": group["sentence"],
+             "detail": group["detail"]}
             for (component, event, code), group in
             sorted(groups.items(), key=lambda item: (-item[1]["count"], item[0]))]
 

@@ -202,7 +202,7 @@ def wizard_pictures(browser, server, width):
     status("waiting_for_person", printer_fault=FAULT, at_the_printer=THERE, print=delivery, stop_offered=True,
            print_stop={"state": "lapsed", "by": {"name": "Alex Chen", "you": True}, "asked_at": "2026-11-28T18:40:02Z",
                        "error": {"code": "delivery.print_stop_lapsed", "message": "The print could not be stopped from here.",
-                                 "remedy": "Stop it at the printer's screen.", "retryable": True, "detail": "lapsed"}})
+                                 "remedy": "Stop it on the printer's screen.", "retryable": True, "detail": "lapsed"}})
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stop print';")
     w.page.mouse.move(1, 1)
     shoot(w.page, f"{width}-stop-lapsed-wizard.png")

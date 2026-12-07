@@ -18,10 +18,11 @@ const SEND = '/api/printer/deliveries';
 const MINE = '/api/printer/mine';
 const AGAIN_FROM_PREVIEW = new Set(['front.slice_unknown', 'front.sliced_file_expired']);
 
-// Whether a source's material and colour were set by a person on the printer's screen: a spool in
-// it, a material reported, and no tag read (`identified` false). The page marks such a source
-// quietly; the relay's rules treat it as a tagged one.
-export const setOnPrinter = (s) => !s.identified && !s.empty && s.material !== null;
+// Whether a source's material and colour were not read from its spool: a spool in it, a material
+// reported, and no tag read (`identified` false). They were set on the printer's screen, or are the
+// printer's own default; the page cannot tell which, and marks such a source quietly. The relay's
+// rules treat it as a tagged one.
+export const notReadFromSpool = (s) => !s.identified && !s.empty && s.material !== null;
 
 const NONE = Object.freeze({
   kind: 'none', name: null, caret: false, sendOff: false, label: DOWNLOAD,
@@ -53,7 +54,7 @@ function mineLabel(state) {
 // read only from a status asked with that slice. A printer that would take a plate gives 'nozzle'
 // when the verdict refuses it (Send off, the relay's sentence in amber), and, when it reports
 // filament sources, `sources` (each with its `warning`, the relay's sentence for it, and
-// `setOnPrinter`, whether its material and colour were typed at the printer's screen) and
+// `notReadFromSpool`, whether its material and colour were not read from the spool's tag) and
 // `preselected` (the key of the relay's preselection, or null) for "Print from". With no verdict
 // or no sources the step is as before them.
 export function sendView(status, { now, filament, elsewhere = () => false, slice = null } = {}) {
@@ -84,7 +85,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
         return view('ready', {
           sendOff: false,
           clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES },
-          sources: sources.map((s) => ({ ...s, warning: warningOf(s.key), setOnPrinter: setOnPrinter(s) })),
+          sources: sources.map((s) => ({ ...s, warning: warningOf(s.key), notReadFromSpool: notReadFromSpool(s) })),
           preselected: plate.print_from ? placeKey(plate.print_from) : null,
         });
       }

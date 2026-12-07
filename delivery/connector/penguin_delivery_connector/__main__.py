@@ -168,7 +168,7 @@ def _ask_until_answered(prompt, text):
 
 
 def _choose_printer(prompt, say, reach=lambda ip: True):
-    """Ask the administrator which printer to pair with. Returns (ip, serial, model, name),
+    """Ask which printer to pair with (the administrator at the console answers). Returns (ip, serial, model, name),
     or None when `reach(ip)` says a typed address cannot be reached (it has said why)."""
     try:
         found = discover(timeout=DISCOVERY_SECONDS)

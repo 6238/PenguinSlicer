@@ -510,16 +510,18 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     lines = group.locator("label.source")
     assert lines.count() == 5
     assert [lines.nth(i).inner_text().replace("\n", " ").strip() for i in range(5)] == [
-        "External spool PLA · Generic PLA Set on the printer's screen",
-        "AMS 1, slot 1 PLA · <img src=x onerror=alert(1)>",
-        "AMS 1, slot 2 PETG · Bambu PETG HF",
-        "AMS 1, slot 3 PLA · Bambu PLA Basic",
+        "External spool PolyLite PLA Not read from the spool",
+        "AMS 1, slot 1 Bambu PLA Basic · <img src=x onerror=alert(1)>",
+        "AMS 1, slot 2 Bambu PETG HF",
+        "AMS 1, slot 3 Bambu PLA Basic",
         "AMS 1, slot 4 empty",
     ]
-    # Only a browser lays out: the mark of a spool with no tag is a quiet line of its own, under
-    # the source's words, in the muted colour (which source gets it is the Node suite's).
-    mark = group.locator(".set-on-printer")
+    # Only a browser lays out: the mark of a spool whose tag was not read is a quiet line of its
+    # own, under the source's words, in the muted colour, its fuller sentence the panel's tooltip
+    # (which source gets it, and the words, are the Node suite's).
+    mark = group.locator(".not-read")
     assert mark.count() == 1
+    assert mark.get_attribute("data-tip").startswith("The printer could not read this spool.")
     assert mark.bounding_box()["y"] > lines.nth(0).locator(".where").bounding_box()["y"]
     assert mark.evaluate("(m) => getComputedStyle(m).color") != \
         lines.nth(0).locator(".where").evaluate("(m) => getComputedStyle(m).color")

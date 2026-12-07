@@ -152,7 +152,7 @@ def test_the_printer_did_not_stop_at_thirty_seconds_after_sent(bench):
     error = shown['print_stop']['error']
     assert (error['code'], error['message'], error['remedy'], error['retryable']) == (
         'delivery.printer_did_not_stop', 'The printer did not stop.',
-        "Stop the print at the printer's screen.", True)
+        "Stop the print on the printer's screen.", True)
     assert stop_id in error['detail']
     # Stop print is offered again, and pressing it makes a new print stop.
     assert bench.relay.stop_print(ALEX, job).status == 202
@@ -186,7 +186,7 @@ def test_a_refusal_by_the_printer_ends_the_print_stop_at_once_with_its_reason(be
     error = shown['error']
     assert (error['code'], error['message'], error['remedy'], error['retryable']) == (
         'delivery.printer_refused_stop', 'The printer refused to stop the print.',
-        "The print can be stopped at the printer's screen.", True)
+        "The print can be stopped on the printer's screen.", True)
     assert "'ERROR COMMAND'" in error['detail']
     # The contract's example, but for its ids and times.
     told = example('wizard-front/printer-print-stop-refused.json')['printer']['current']
@@ -322,7 +322,7 @@ def test_it_lapses_at_sixty_seconds_and_not_at_fifty_nine(bench):
     error = current(bench, SAM)['print_stop']['error']
     assert (error['code'], error['message'], error['remedy'], error['retryable']) == (
         'delivery.print_stop_lapsed', 'The print could not be stopped from here.',
-        "Stop it at the printer's screen.", True)
+        "Stop it on the printer's screen.", True)
     assert stop_id in error['detail']
     assert len(bench.log.events('print_stop_lapsed')) == 1
     # The print goes on; the print stop is gone with it when it ends.

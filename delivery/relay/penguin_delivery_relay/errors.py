@@ -102,7 +102,7 @@ CODES = {
     'delivery.cancel_too_late': Code(
         'The start command for this print has already been sent to the printer, so it can '
         'no longer be cancelled from here.',
-        'Press Stop print, or stop the print at the printer\'s screen, if it should not go '
+        'Press Stop print, or stop the print on the printer\'s screen, if it should not go '
         'on.', False, 'starting'),
     'delivery.start_being_sent': Code(
         'The printer connector may already have told the printer to start this print, so it '
@@ -129,13 +129,13 @@ CODES = {
         'it, so that later prints can be stopped from PenguinSlicer.', False),
     'delivery.print_stop_lapsed': Code(
         'The print could not be stopped from here.',
-        'Stop it at the printer\'s screen.', True),
+        'Stop it on the printer\'s screen.', True),
     'delivery.printer_did_not_stop': Code(
         'The printer did not stop.',
-        'Stop the print at the printer\'s screen.', True),
+        'Stop the print on the printer\'s screen.', True),
     'delivery.printer_refused_stop': Code(
         'The printer refused to stop the print.',
-        'The print can be stopped at the printer\'s screen.', True),
+        'The print can be stopped on the printer\'s screen.', True),
     'delivery.still_reporting': Code(
         'The printer is still reporting this print, so it is running and can only be '
         'stopped at the printer.',

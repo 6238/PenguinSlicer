@@ -1784,16 +1784,17 @@ sliced for and what the printer reports, then what to do, a message under the ca
 plate-clear line, and Send stays on. A spool whose material a person set on the printer's
 screen counts as known, as one read from a tag does, so a spool without a tag of the plate's
 material shows no warning. Such a spool is marked, though: under its line a quiet grey note,
-"Set on the printer's screen", says that a person typed its material and colour there, since
-the printer cannot tell a mistyped spool from a right one (at the first AMS, four untagged
-spools were all reported as PETG of colours they were not). A spool read from its tag carries
-no note. A spool of the plate's material set to another filament profile than the plate was
-sliced for (the printer reports a profile with each spool, such as PolyLite PETG against the
-plate's Generic PETG) carries a milder warning naming both, or naming only the material when
-PenguinSlicer does not know a profile's name; a plate sliced before its profile was recorded
-is compared by material alone. No warning ever turns Send off: the user may know a slot's
-label or colour is wrong and print from it anyway, and the default choice still prefers a
-spool that matches the plate. An empty slot cannot be chosen, nor can a spool in a unit the
+"Not read from the spool", and on pointing at it the fuller sentence "The printer could not
+read this spool. Its material and colour are what was set on the printer's screen, or the
+printer's own default." The page cannot tell which: the printer fills a spool without a tag
+as PLA by itself before anyone sets it, and at the first AMS four untagged spools were all
+reported as PETG of colours they were not. A spool read from its tag carries no note. Where
+PenguinSlicer knows the name of the filament profile the printer reports for a spool, the
+line shows that name in the material's place ("AMS 1, slot 2 PolyLite PETG"); otherwise the
+material. The profile never warns: a spool of the plate's material is a match whatever its
+profile, and the default choice prefers a spool of the plate's own profile, then any of its
+material. No warning ever turns Send off: the user may know a slot's label or colour is wrong
+and print from it anyway. An empty slot cannot be chosen, nor can a spool in a unit the
 printer connector cannot start a print from; such a line says why. The plate-clear line then
 leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
 the printer reports no filament sources, the step is as above, and the print is from the
@@ -1888,7 +1889,7 @@ same words over an empty bar.
 | State | What the user sees and can do |
 |---|---|
 | On its way, until printer delivery allows the print to start | **Cancel sending** is offered. Cancelling leaves a notification: "Sending cancelled. Nothing reached Shop H2S and nothing will print. Your sliced plate is still here." It goes when the plate is sent again. From the moment the relay has allowed the start, a cancel is refused and Cancel sending is no longer offered. A cancel that arrives just after that moment is answered with printer delivery's sentence, shown on the card: that the start command may already have been sent, or has been sent, so the plate can no longer be cancelled from here. Neither says that the print started; the card goes on following the plate |
-| From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it at the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped at the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
+| From the moment printer delivery allows the print to start until it ends | The figures, and **Stop print** in Cancel sending's place, so that the card offers exactly one of the two at any moment. Stop print asks first: "Stop your print of 8 instances of Gusset Plate? This cannot be undone.", with Stop print and Keep printing, which changes nothing. While the stop is on its way the button reads "Stopping…" and cannot be pressed again, also after the front server restarts. If the printer connector could not pass the stop on within a minute, the printer refused it, or the printer still prints thirty seconds after it was told, the card says so in amber in printer delivery's words ("The print could not be stopped from here. Stop it on the printer's screen."; for a refusal, at once, "The printer refused to stop the print. The print can be stopped on the printer's screen.") and Stop print comes back. A printer connector too old to stop a print offers no Stop print. Pausing and resuming are done at the printer's screen |
 | Waiting for a person | The card's head says "Waiting for a person", and an amber message quotes what the printer says, marked as the printer's, with the fault's code: The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061), or, when the printer's table holds no sentence for it or an empty one, the code with the page's own words that the printer gives no description of it, never a blank line; under the printer's sentence, on a line of its own in grey and marked "PenguinSlicer's note:", a hint of PenguinSlicer's own when printer delivery has one for that code (for the H2S's dirty toolhead camera: that this can also mean something is still on the plate); then what to do at the printer. No expected finish is shown while it waits, and the line under the stages says the printer is waiting without naming a stage. It is a stage, never an end |
 | Ended, other than finished | The print card goes, and the **card of the last print** takes the top of the step, with no red box: a mark and a head saying how it ended, "Print failed", "Print ended while the printer waited", "Stopped at the printer", "Stopped by Alex Chen" or "Stopped by you", or for a send that failed before the print "Print not started" with printer delivery's own sentences under it; what was printed; when it ended, in the browser's time, how long it took from the send (not for a print that never started), the layer reached and when it was sent; the printer's own sentence for its fault, in amber, as while it waited; folded under Details, the stages the printer was seen in and the fault's code. A print that was stopped never says "Sending cancelled" |
 | Finished | The card of the last print, with a green tick, "Print finished", a full green bar, when it finished, how long it took and when it was sent ([The user's last print](#the-users-last-print)) |

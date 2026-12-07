@@ -765,7 +765,7 @@ printer did not answer), the page says the print could not be stopped from here 
 it at the printer's screen. The printer answers the message that asks it to stop, and the
 connector passes that answer on to the relay at once, judging nothing itself: if the
 printer refuses, the page says so straight away, with the printer's reason kept in the log,
-and that the print can be stopped at the printer's screen. If the printer neither refuses
+and that the print can be stopped on the printer's screen. If the printer neither refuses
 nor stops, and is still printing thirty seconds after it was told, the page says the
 printer did not stop. Either way the user may ask again. A print
 that ends after the printer was told ends as stopped by the user who asked, and the printer
@@ -2110,14 +2110,15 @@ tag, for the external spool and the AMS alike, so a spool without a tag set to t
 material carries no warning. Materials are compared by name, ignoring case and nothing
 else: PETG and PETG-CF are different materials. The printer also reports, for each spool, the
 filament profile it was set to, and the sliced file says which profile the plate was sliced
-for. A spool of the plate's material and another profile carries a milder warning, naming
-both profiles where PenguinSlicer knows their names from the slice service's table of them
-(for example the printer's PolyLite PETG against the plate's Generic PETG), else only the
-material, and asking the user to check that the spool suits the plate; it asks nothing at
-the printer, since a person who knows the slot's label is wrong may print from it on
-purpose. When either side gives no profile (a plate sliced before the profile was recorded),
-the material alone is compared. The preselected source is one of the plate's own profile
-where there is one. No warning stops a send.
+for. The profile never warns: profiles of one material are taken as interchangeable (the
+owner's decision; the real H2S reports its spools set to PETG as PolyLite PETG, while the
+built-in default slices for Generic PETG, so a warning would show on every send). Filled
+materials stay apart, since every carbon- or glass-filled PETG profile names its own
+material (PETG-CF). The profile serves twice: the preselected source is one of the plate's
+own profile where there is one, then any of its material; and the printer's status names
+each spool's profile where the slice service's table of profile names knows it, so the page
+can show "PolyLite PETG" rather than "PETG". No warning stops a send, since a person who
+knows a slot's label is wrong may print from it on purpose.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
 

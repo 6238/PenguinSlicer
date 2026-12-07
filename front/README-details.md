@@ -3031,10 +3031,12 @@ reports (`--report`): `errors` (the errors users met, grouped, `log_reading.erro
 each `error` line's `code` but `onshape.still_reading`, each `error_code`, each `error`
 object's `code`, and each `failure_report`'s `what` but `loop_guard_tripped`, grouped by
 `component`, `event` and that code, so that one fault met fifty times is one group; per
-group two lines, the count, the component, event and code, the distinct user keys
-(counted, never named), the first and last time in Pacific time, then a representative
-sentence, the first line of the group's first `detail`, `error_detail` or `error` object's
-`detail` or `message`, cut to `SENTENCE_CHARS` (160); most met first; the loop guard's
+group a line of the count, the component, event and code, the distinct user keys
+(counted, never named), the first and last time in Pacific time, then, where the line has
+one, the error's own sentence for a user (a `message` of the line or of its `error`
+object), cut to `SENTENCE_CHARS` (160); never a `detail`, `error_detail` or `error`
+object's `detail`, which can name a part or a file: the first line of one of those is the
+group's `detail` in `--json` only; most met first; the loop guard's
 trips before every group and the pages that flooded their log after),
 `slicing` (whether slicing queued, `log_reading.slicing_figures`, from the slice service's
 `slice_job` lines: the slice jobs accepted, `queued`, and how many had another ahead,

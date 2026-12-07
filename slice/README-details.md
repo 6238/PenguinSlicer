@@ -1296,7 +1296,10 @@ fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#su
 the profiles the plate was sliced with: `material` is the filament profile's
 `filament_type[0]` as written; `filament_id` its `filament_id` (`GFG99`), a non-blank text;
 `filament_profile` its `name` cut before ` @` (`PROFILE_PRINTER_PART`: `Generic PETG @BBL
-H2S` is `Generic PETG`); `nozzle_diameter_mm` the printer profile's
+H2S` is `Generic PETG`; printer delivery compares materials only, so
+`test_every_filled_petg_profile_reports_a_material_other_than_petg` holds that every carbon-
+or glass-filled PETG of the catalog names a material of its own: Bambu PETG-CF and Generic
+PETG-CF say `PETG-CF`, and the catalog holds no glass-filled PETG); `nozzle_diameter_mm` the printer profile's
 `nozzle_diameter[0]`, a number or a text wholly a positive finite number, as a number;
 `nozzle_flow` the printer profile's `nozzle_volume_type[0]` through `NOZZLE_FLOWS`
 (`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key

@@ -19,7 +19,7 @@ This script checks, with nothing but the standard library:
    (NOT_THE_CONNECTORS_WORDS below);
 4. no printer's fault among the examples whose PenguinSlicer `hint` holds a word of 2 or 3;
 5. no such message, remedy or hint holds a retired phrase (RETIRED_PHRASES: "the computer
-   the printer connector runs on", asking an administrator) or a contraction ("can't",
+   the printer connector runs on", asking an, your or the administrator) or a contraction ("can't",
    "isn't", "it's"), and no Python or JavaScript file of the code that writes a user's
    sentences (SENTENCE_SOURCES) holds a retired phrase.
 
@@ -62,8 +62,12 @@ RETIRED_PHRASES = [
     "the computer the printer connector runs on",
     "ask an administrator",
     "ask your administrator",
+    "ask the administrator",
 ]
-_JOIN = r"(?:\s|['\"]\s*\+?\s*['\"]?|\+)+"
+# The joins between two words of a phrase: space, or the end of one string and the start of the
+# next, which may carry Python's prefix (`'Ask an ' f'administrator'`): the prefix only where a
+# quote follows it, so that no word of the phrase is taken for one.
+_JOIN = r"(?:\s|['\"]\s*\+?\s*(?:[rfbuRFBU]{0,2}['\"])?|\+)+"
 RETIRED_PHRASES_RE = re.compile(
     r"\b(?:" + "|".join(_JOIN.join(map(re.escape, p.split())) for p in RETIRED_PHRASES) + r")\b",
     re.IGNORECASE)
@@ -213,25 +217,47 @@ def retired_in_sources(root):
     return faults
 
 
-#: The self-test's plantings: (name, the example's message, its remedy, a source file's
-#: text or None, whether a fault is wanted).
+#: Where a planted source file goes: the front server's, the relay's and the connector's
+#: folders of SENTENCE_SOURCES.
+_FRONT = "front/src/penguin_front/planted.py"
+_RELAY = "delivery/relay/penguin_delivery_relay/planted.py"
+_CONNECTOR = "delivery/connector/penguin_delivery_connector/planted.py"
+#: A sentence that passes every rule, for a case that plants its fault elsewhere.
+_FINE = ("Cannot reach the printer.", "Look at the printer's screen.")
+#: The self-test's plantings: (name, the example's message, its remedy, a source file
+#: (its path, its text) or None, a printer fault's hint or None, whether a fault is wanted).
 _CASES = [
     ("a retired name of the computer", "The printer connector could not save a file.",
-     "Check the computer the printer connector runs on.", None, True),
+     "Check the computer the printer connector runs on.", None, None, True),
     ("asking an administrator", "The printer connector is out of date.",
-     "Ask an administrator to restart it.", None, True),
-    ("a contraction", "Can't reach the printer.", "Look at the printer's screen.", None, True),
+     "Ask an administrator to restart it.", None, None, True),
+    ("asking your administrator", "The printer connector is out of date.",
+     "Ask your administrator to restart it.", None, None, True),
+    ("asking the administrator", "The printer connector is out of date.",
+     "Ask the administrator of your group.", None, None, True),
+    ("a contraction", "Can't reach the printer.", "Look at the printer's screen.", None, None,
+     True),
     ("a contraction with a curly apostrophe", "It’s not responding.",
-     "Look at the printer.", None, True),
-    ("a retired phrase split over two strings in the code", "Cannot reach the printer.",
-     "Look at the printer's screen.",
-     "MESSAGE = ('Check that the computer the printer connector runs '\n           "
-     "'on is on and online.')\n", True),
+     "Look at the printer.", None, None, True),
+    ("a negative contraction with a curly apostrophe", "Can’t reach the printer.",
+     "Look at the printer.", None, None, True),
+    ("a retired phrase split over two strings in the code", *_FINE,
+     (_FRONT, "MESSAGE = ('Check that the computer the printer connector runs '\n           "
+              "'on is on and online.')\n"), None, True),
+    ("a retired phrase split before an f-string", *_FINE,
+     (_FRONT, "MESSAGE = ('Ask an ' f'administrator to look at {name}.')\n"), None, True),
+    ("a retired phrase in the relay's code", *_FINE,
+     (_RELAY, "REMEDY = 'Ask an administrator.'\n"), None, True),
+    ("a retired phrase in the connector's code", *_FINE,
+     (_CONNECTOR, "REMEDY = 'Ask your administrator.'\n"), None, True),
+    ("a retired phrase in a printer fault's hint", *_FINE, None,
+     "Ask an administrator to clear the fault.", True),
     ("the sentences in the standard's words", "Cannot reach the printer: the printer "
      "connector is running, but the printer is not responding to it.",
      "Check that the computer running the printer connector is on and online, and look at "
-     "the printer's screen.", "TEXT = 'The administrator of the group pairs the printer.'\n",
-     False),
+     "the printer's screen.",
+     (_FRONT, "TEXT = 'The administrator of the group pairs the printer.'\n"
+              "MORE = ('Every user is an ' f'administrator of {group}.')\n"), None, False),
 ]
 
 
@@ -242,7 +268,7 @@ def self_test():
     import tempfile
     here = Path(__file__).resolve().parent.parent.parent
     wrong = []
-    for name, message, remedy, source, wanted in _CASES:
+    for name, message, remedy, source, hint, wanted in _CASES:
         with tempfile.TemporaryDirectory() as folder:
             copy = Path(folder)
             shutil.copytree(here / "contracts", copy / "contracts")
@@ -252,9 +278,14 @@ def self_test():
             report["message"], report["remedy"] = message, remedy
             planted.write_text(json.dumps(report), encoding="utf-8")
             if source is not None:
-                code = copy / "front" / "src" / "penguin_front" / "planted.py"
+                code = copy / source[0]
                 code.parent.mkdir(parents=True)
-                code.write_text(source, encoding="utf-8")
+                code.write_text(source[1], encoding="utf-8")
+            if hint is not None:
+                waiting = copy / "contracts" / "examples" / "wizard-front" / "printer-waiting-with-hint.json"
+                document = json.loads(waiting.read_text(encoding="utf-8"))
+                document["printer"]["current"]["printer_fault"]["hint"] = hint
+                waiting.write_text(json.dumps(document), encoding="utf-8")
             faults = check(copy)
         if wanted and not faults:
             wrong.append(f"{name} was not refused")

@@ -175,6 +175,34 @@ test('the controls\' turn begins with one pick at the pointer and turns about it
   assert.equal(controls.updates, 5);
 });
 
+test('the controls\' turns keep their own direction: a turn left is clockwise seen from above, a turn up lowers the polar angle', () => {
+  // three.js's OrbitControls take `_rotateLeft(angle)` as theta -= angle and `_rotateUp(angle)`
+  // as phi -= angle; the turn about the orbit centre goes the same way, so a drag turns the view
+  // as it did before the centre was picked.
+  const controls = fakeControls(CAMERA);
+  orbitAboutWhatIsSeen(controls, ELEMENT, () => CENTRE);
+  controls._handleMouseDownRotate({ clientX: 160, clientY: 45 });
+  const start = stateOf(controls);
+  controls._rotateLeft(0.4);
+  controls.update();
+  close(stateOf(controls).position, orbitAbout(start, CENTRE, -0.4, 0).position);
+  const before = polar(stateOf(controls));
+  controls._rotateUp(0.1);
+  controls.update();
+  assert.ok(Math.abs(polar(stateOf(controls)) - (before - 0.1)) < 1e-9);
+});
+
+test('when a turn ends its centre is forgotten: a turn with no press of its own (the keys) turns about the target', () => {
+  const controls = fakeControls(CAMERA);
+  orbitAboutWhatIsSeen(controls, ELEMENT, () => CENTRE);
+  controls._handleMouseDownRotate({ clientX: 160, clientY: 45 });
+  controls._rotateLeft(0.3); controls.update();
+  controls.emit('end');
+  const target = controls.target.toArray();
+  controls._rotateLeft(0.3); controls.update();
+  close(controls.target.toArray(), target);
+});
+
 test('a turn with nothing picked turns about the target, and a pan or zoom is left to the controls', () => {
   const controls = fakeControls(CAMERA);
   orbitAboutWhatIsSeen(controls, ELEMENT, () => null);

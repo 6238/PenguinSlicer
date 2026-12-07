@@ -14,7 +14,7 @@ import { createPrinterStatus } from '../src/printer.js';
 import { PAIRING_GUIDE } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
 import { sourceWords } from '../src/panel/send-step.js';
-import { createSending, sendView, setOnPrinter } from '../src/sending.js';
+import { createSending, notReadFromSpool, sendView } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
@@ -727,25 +727,36 @@ test('"Print from": every source the printer reports, the relay\'s preselection 
   assert.deepEqual(m.view.sources.map((s) => s.warning), [null, null, PETG_NOT_PLA, null, null]);
 });
 
-test('a source with no tag read is marked as set on the printer\'s screen; a tagged one and an empty slot are not', async () => {
-  // The example's external spool is PLA set at the printer's screen; its AMS spools were read from
-  // their tags; slot 3 is empty.
+test('each source shows its profile\'s name where the relay gives it; one whose tag was not read is marked, a tagged one and an empty slot are not', async () => {
+  // The example's external spool is PLA with no tag read, PolyLite PLA by its profile; its AMS
+  // spools were read from their tags; slot 3 is empty.
   const { sending } = await setUp({ printer: plate('for_plate') });
   const shown = sending.model().view.sources;
-  assert.deepEqual(shown.map((s) => s.setOnPrinter), [true, false, false, false, false]);
+  assert.deepEqual(shown.map((s) => s.notReadFromSpool), [true, false, false, false, false]);
+  const tip = "The printer could not read this spool. Its material and colour are what was set on the printer's screen, or the printer's own default.";
   assert.deepEqual(shown.map((s) => sourceWords(s)), [
-    { where: 'External spool', said: 'PLA · Generic PLA', mark: "Set on the printer's screen" },
-    { where: 'AMS 1, slot 1', said: 'PLA · Bambu PLA Basic', mark: null },
-    { where: 'AMS 1, slot 2', said: 'PETG · Bambu PETG HF', mark: null },
-    { where: 'AMS 1, slot 3', said: 'PLA · Bambu PLA Basic', mark: null },
-    { where: 'AMS 1, slot 4', said: 'empty', mark: null },
+    { where: 'External spool', said: 'PolyLite PLA', mark: 'Not read from the spool', tip },
+    { where: 'AMS 1, slot 1', said: 'Bambu PLA Basic', mark: null, tip: null },
+    { where: 'AMS 1, slot 2', said: 'Bambu PETG HF', mark: null, tip: null },
+    { where: 'AMS 1, slot 3', said: 'Bambu PLA Basic', mark: null, tip: null },
+    { where: 'AMS 1, slot 4', said: 'empty', mark: null, tip: null },
   ]);
 });
 
+test('without a profile\'s name a source shows its material and its spool\'s name, as before', async () => {
+  // (a front server of before `profile`, or an id the table does not hold)
+  const { sending } = await setUp({ printer: plate('for_plate', (p) => {
+    for (const s of p.filament_sources) delete s.profile;
+    p.filament_sources[1].profile = null;
+  }) });
+  assert.deepEqual(sending.model().view.sources.slice(0, 3).map((s) => sourceWords(s).said),
+    ['PLA', 'PLA · Bambu PLA Basic', 'PETG · Bambu PETG HF']);
+});
+
 test('a source with no tag and no material reported carries no mark: nothing was set', () => {
-  const s = { place: { kind: 'external' }, material: null, name: null, identified: false, empty: false };
-  assert.equal(setOnPrinter(s), false);
-  assert.deepEqual(sourceWords({ ...s, setOnPrinter: setOnPrinter(s) }), { where: 'External spool', said: 'not reported', mark: null });
+  const s = { place: { kind: 'external' }, material: null, profile: null, name: null, identified: false, empty: false };
+  assert.equal(notReadFromSpool(s), false);
+  assert.deepEqual(sourceWords({ ...s, notReadFromSpool: notReadFromSpool(s) }), { where: 'External spool', said: 'not reported', mark: null, tip: null });
 });
 
 test('with nothing preselected Send is off until a source is chosen', async () => {

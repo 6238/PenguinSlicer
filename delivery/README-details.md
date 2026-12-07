@@ -1648,15 +1648,15 @@ below says which rows the H2S has since shown; the calibration run with an AMS 2
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
 | `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), but whether a start can name its slots, still believed |
 | `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254, the AMS HT's values and a print's own loading still believed |
-| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sat 2026-12-05 for the external spool (`vir_slot[0]`) and Sun 2026-12-06 for AMS slots, spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A material set at the screen is read as a tag's is: `identified` only says whether a tag was read. A tagged spool, its name and a colour of "none" still believed |
+| `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sat 2026-12-05 for the external spool (`vir_slot[0]`) and Sun 2026-12-06 for AMS slots, spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A material set on the screen is read as a tag's is: `identified` only says whether a tag was read. A tagged spool, its name and a colour of "none" still believed |
 | `PROFILE_ID_FIELD` | a slot's `tray_info_idx`, the id of the filament profile the printer reports for the spool | Seen Sun 2026-12-06 for spools without a tag: `GFG60` once PETG was set on the screen, `GFL99` for PLA the printer filled by itself, `GFA05` for a slot set earlier. A tagged spool's believed to be its own profile's |
 
 An AMS slot that sends only its `id` and `state` (an empty slot, `state` 0 and its presence bit
 clear; or a spool in whose material is not yet set, `state` 9 and its bit set) is read as
 empty: seen Sun 2026-12-06. The colour of a spool without a tag is the printer's colour for
 its slot or one set on the printer's screen, and the report holds nothing that tells the two
-apart; the page marks the material and colour of a spool not `identified` as set on the
-printer's screen. `tray_info_idx` (`PROFILE_ID_FIELD`), the id of the filament profile the
+apart, nor from the PLA the printer fills by itself; the page marks a spool not
+`identified` as not read from the spool. `tray_info_idx` (`PROFILE_ID_FIELD`), the id of the filament profile the
 printer reports for the spool, is read as `Source.profile_id`, cut to 16 characters: seen
 `GFG60` for the spools set to PETG on the screen (PolyLite PETG in the table of filament
 profile names; Generic PETG is `GFG99`), `GFL99` where the printer filled PLA by itself. A
@@ -1697,30 +1697,31 @@ that the status's verdict and the send's refusal are the same answer.
   so `PETG` matches `petg` but not `PETG-CF` (a type of its own in the profiles). Bambu's
   PETG HF profile says `PETG`; that the printer's `tray_type` for it is `PETG` too, the "HF"
   only in the spool's name, is believed (the simulated printer's scenarios assume it). A
-  material set at the printer's screen counts as a tag's: `identified` plays no part in the
+  material set on the printer's screen counts as a tag's: `identified` plays no part in the
   choice or the warnings. A choosable source gets a warning, what is wrong and then what to
   do, only when its material is not the plate's ("The printer reports this spool as PLA;
   the plate was sliced for PETG. Load PETG, or correct the material on the printer's
   screen.") or none is reported ("The printer reports no material for this spool; the plate
   was sliced for PETG. Set the spool's material on the printer's screen."); the same for the
-  external spool and an AMS slot, with a tag or without. A source of the plate's material
-  whose filament profile differs from the plate's (`_profile_differs`: the plate's
-  `PlateNeeds.filament_id` and the source's `profile_id` both given, and unequal after
-  trimming and upper-casing) gets the milder `PROFILE_DIFFERS`, naming both profiles ("The
-  printer reports this spool as PolyLite PETG; the plate was sliced for Generic PETG. Check
-  that the spool suits the plate before you send it.") when the plate's `filament_profile`
-  is given and `PROFILE_NAMES` holds the source's id, else `PROFILE_DIFFERS_UNNAMED` ("The
-  printer reports this spool as a different PETG from the one the plate was sliced for.
-  Check that the spool suits the plate before you send it."). Either side without an id (a
-  plate sliced before the id was recorded, a spool with no `tray_info_idx`) is compared by
-  material alone. The preselection takes its order first among the sources of the plate's
-  material whose profile does not differ, then among the rest of that material.
+  external spool and an AMS slot, with a tag or without. A source of the plate's material is
+  a match whatever its filament profile (the owner, Mon 2026-12-07: profiles of one material
+  are interchangeable here; the H2S's spools set to PETG report PolyLite PETG, `GFG60`, beside
+  the default's Generic PETG, `GFG99`). The material comparison still tells a filled PETG
+  from a plain one: every carbon- or glass-filled PETG profile of the catalog reports a
+  material of its own (`PETG-CF` for Bambu PETG-CF and Generic PETG-CF; the catalog holds no
+  glass-filled PETG), held by the slice service's
+  `test_every_filled_petg_profile_reports_a_material_other_than_petg`. The profile only
+  orders the preselection (`_same_profile`: the plate's `PlateNeeds.filament_id` equal to the
+  source's `profile_id` after trimming and upper-casing): the order above is taken first among
+  the sources of the plate's own profile, then among every source of its material. Each
+  source object's `profile` is `profile_name(source)`, the source's id looked up in
+  `PROFILE_NAMES`, `null` for an empty slot or an id the table does not hold.
   `PROFILE_NAMES` is read from `filament_profile_names.json` beside `plate_fit.py`, a copy
   of the contract's
   [table of filament profile names](../contracts/sliced-file.md#filament-profile-names)
   that `test_the_relays_table_of_profile_names_is_the_contracts` holds to it; copy the
   contract's file over it when the slice service rewrites it. A warning never refuses and
-  the page never turns Send off for one. A source
+  the page never turns Send off for one: a user may know a slot's label or colour is wrong. A source
   can be chosen when it is not empty and its unit's kind is one a start can name; with a
   connector that does not list `filament_sources`, only the external spool can be, every
   other source's `reason` being "The printer connector cannot start a print from this unit.".
@@ -1980,7 +1981,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.filament_source_empty_at_start` | The connector's acknowledgement at the stage `starting`: the chosen slot held no spool at its one look after the start gate, so it started nothing and removed the file (PR-14) | yes |
 | `delivery.rate_limited` | Over one of the page's limits (`429`, with `Retry-After`) | yes |
 | `delivery.cancel_too_late` | Cancel after the connector said the start command went to the printer, or after the printer showed the print | no |
-| `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print at the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
+| `delivery.start_being_sent` | Cancel after the start gate passed and before the connector said the command went: it may already have gone (also for as long as a connector restarted in between cannot know whether it did). The remedy says to press Stop print or stop the print on the printer's screen if it starts, else to wait for the job's report to end before sending again | no |
 | `delivery.already_finished` | Cancel, stop-following or a print stop after a final state ("…nothing to cancel, stop or stop following.") | no |
 | `delivery.nothing_printing` | A print stop (`stop_print`) naming a watch's id while the relay holds no watch of the printer, or another watch (`409`) | no |
 | `delivery.print_stop_unavailable` | A print stop while the paired connector did not list `print_stop` in its last request (`409`) | no |
@@ -2010,7 +2011,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |
 | `delivery.job_failed` | Anything unexpected on the connector, the gate unreachable for ten minutes (`GATE_WAIT_SECONDS`), or an unknown code | yes |
-| `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped at the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
+| `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped on the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
 | `delivery.print_failed` | "The print failed.": the printer's own report says the print ended (`FAILED`) with no cancelling code, and it was not waiting for a person with a fault; its codes in `detail`, the fault in the final report's `printer_fault` (null when none). An error code while the print is paused or running is not this: it is the stage `waiting_for_person` | yes |
 | `delivery.print_ended_while_waiting` | "The print ended while the printer was waiting for someone.": the print ended while it waited for a person with a fault, and with no cancelling code (`where.stage` `waiting_for_person`); the fault in `printer_fault`. A print that ends with a cancelling code is no failure: it ends `cancelled` with `stopped_by` `{"kind": "printer"}` ([How a print ended](#how-a-print-ended)) | yes |
 | `delivery.print_vanished` | For two minutes (`PRINT_VANISH_SECONDS`) the printer's reports showed the print not under way (another file, none, or idle with ours named) without a finish; five (`RESTORED_VANISH_SECONDS`) for a print taken up from its record after a restart until it is seen under way | no |
@@ -2177,7 +2178,7 @@ on Sat 2026-12-05); a stop at the printer's screen is echoed with a `sequence_id
 it `not_stopped` at once with `refused` `{"result", "reason", "at"}` in the record, the line
 `print_stop_refused` (`result`, `reason`) and the stop withdrawn from the print's end; the
 page shows `delivery.printer_refused_stop`, "The printer refused to stop the print." and "The
-print can be stopped at the printer's screen.", with the printer's `result` and `reason` in
+print can be stopped on the printer's screen.", with the printer's `result` and `reason` in
 `detail`, and offers Stop print again. A `SUCCESS` writes `accepted_at` and the line
 `print_stop_accepted`; the print's end decides the rest, and a refusal read after it (the
 success having left the connector's last five answers) changes nothing. An answer repeated

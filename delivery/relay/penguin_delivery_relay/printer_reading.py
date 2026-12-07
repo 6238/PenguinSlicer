@@ -694,7 +694,7 @@ SNOW_EXTERNAL_UNITS = frozenset({254, 255})
 #: `tray_sub_brands` "", `tag_uid` 16 zeros and `tray_uuid` 32 zeros (while
 #: `ams.tray_is_bbl_bits` said "f": not a sign of a tag). A colour of a spool without a tag is
 #: the printer's colour for that slot or one set on its screen; nothing in the report tells
-#: the two apart. A tag read, and a spool's name, are believed. A material set at the screen
+#: the two apart. A tag read, and a spool's name, are believed. A material set on the screen
 #: is read as a tag's is: `identified` only says whether a tag was read.
 MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tray_sub_brands'
 IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')

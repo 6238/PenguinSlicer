@@ -20,7 +20,7 @@
         "error": {
           "code": "delivery.print_stop_lapsed",
           "message": "The print could not be stopped from here.",
-          "remedy": "Stop it at the printer's screen.",
+          "remedy": "Stop it on the printer's screen.",
           "retryable": true,
           "detail": "print stop s4e0b9c27d1f6a385 of delivery job j5b20e7c4 was given at 2026-11-28T18:40:03Z and not sent to the printer by 2026-11-28T18:41:02Z: the connector restarted in between and its watch w91c3e07a5b2d84f6 ended"
         }

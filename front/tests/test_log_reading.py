@@ -156,23 +156,33 @@ def test_errors_are_grouped_by_component_and_code_with_users_and_first_and_last_
           line("2026-12-06T01:00:20Z", "slice", "slice_job", error_code="slice.out_of_memory",
                user_key="u1", error_detail="Orca passed its memory ceiling"),
           line("2026-12-06T01:00:30Z", "wizard", "failure",
-               error={"code": "front.unexpected", "detail": "d" * 300}),
+               error={"code": "front.unexpected", "detail": "d" * 300, "message": "m" * 300}),
           line("2026-12-06T01:00:40Z", "wizard", "failure_report", what="webgl_lost",
                user_key="u1", detail="the drawing context was lost"),
+          line("2026-12-06T01:00:50Z", "slice", "slice_job", error_code="slice.part_missing",
+               user_key="u1", error_detail="the part Secret Bracket.stl was not found"),
           name_part="11111111")
     status, out, _err = run(folder, "--report", "errors")
     assert status == 0 and out[0].startswith("errors: Fri 12-04 17:03:00.000 PT to Sat")
-    assert out[1:5] == [
+    # Only the code and the error's own sentence for a user: a `detail` can name a part or a
+    # file, and never reaches the text report.
+    assert out[1:4] == [
         "      3  front error front.slice_unreachable  2 users  "
         "Sat 12-05 16:59:30.000 PT to Sat 12-05 17:00:15.000 PT",
-        "           the slice service did not answer",
         "      1  slice slice_job slice.out_of_memory  1 user  "
         "Sat 12-05 17:00:20.000 PT to Sat 12-05 17:00:20.000 PT",
-        "           Orca passed its memory ceiling"]
-    assert out[5].startswith("      1  wizard failure front.unexpected  0 users  ")
-    assert out[6] == "           " + "d" * 157 + "..."
-    assert out[7].startswith("      1  wizard failure_report webgl_lost  1 user  ")
-    assert out[8] == "           the drawing context was lost"
+        "      1  slice slice_job slice.part_missing  1 user  "
+        "Sat 12-05 17:00:50.000 PT to Sat 12-05 17:00:50.000 PT"]
+    assert out[4].startswith("      1  wizard failure front.unexpected  0 users  ")
+    assert out[5] == "           " + "m" * 157 + "..."
+    assert out[6].startswith("      1  wizard failure_report webgl_lost  1 user  ")
+    assert not any("Secret" in text or "Orca passed" in text or "drawing context" in text
+                   for text in out)
+    status, out, _err = run(folder, "--report", "errors", "--json")
+    [report] = [json.loads(text) for text in out]
+    details = {g["code"]: g["detail"] for g in report["groups"]}
+    assert details["slice.part_missing"] == "the part Secret Bracket.stl was not found"
+    assert details["front.slice_unreachable"] == "the slice service did not answer"
 
 
 def test_the_grouped_errors_as_json(folder):
@@ -189,7 +199,7 @@ def test_the_grouped_errors_as_json(folder):
         "component": "front", "event": "error", "code": "front.slice_unreachable", "count": 1,
         "users": 1, "first": "Sat 12-05 16:59:30.000 PT", "last": "Sat 12-05 16:59:30.000 PT",
         "first_utc": "2026-12-06T00:59:30Z", "last_utc": "2026-12-06T00:59:30Z",
-        "sentence": None}]
+        "sentence": None, "detail": None}]
 
 
 def slice_line(time, state, job, **fields):

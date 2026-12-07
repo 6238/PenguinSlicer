@@ -20,7 +20,7 @@
         "error": {
           "code": "delivery.printer_did_not_stop",
           "message": "The printer did not stop.",
-          "remedy": "Stop the print at the printer's screen.",
+          "remedy": "Stop the print on the printer's screen.",
           "retryable": true,
           "detail": "print stop s7a1d5e3c90b2f648 of watch w2b7e40c9d1a85f36 was sent to the printer at 2026-11-28T19:21:42Z and the printer still showed the print RUNNING at 2026-11-28T19:22:12Z"
         }

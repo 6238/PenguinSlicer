@@ -207,6 +207,15 @@ class TestPlateNeeds:
             "run: uv run --project slice python slice/scripts/write_filament_profile_names.py"
         assert written["GFG99"] == "Generic PETG"
 
+    def test_every_filled_petg_profile_reports_a_material_other_than_petg(self, catalog):
+        """The relay compares materials only (a spool of the plate's material and another
+        profile is a match), so a carbon- or glass-filled PETG must not say plain `PETG`."""
+        filled = {}
+        for name in catalog.filament_names():
+            if "PETG" in name.upper() and any(f in name.upper() for f in ("-CF", "-GF", " CF", " GF")):
+                filled[name] = json.loads(catalog.profile_path("filament", name).read_text())["filament_type"][0]
+        assert filled == {"Bambu PETG-CF @BBL H2S": "PETG-CF", "Generic PETG-CF @BBL H2S": "PETG-CF"}
+
     def test_one_id_with_two_names_is_refused(self, tmp_path):
         (tmp_path / "filament").mkdir()
         for i, name in enumerate(["A PETG @BBL H2S", "B PETG @BBL H2S"]):
