@@ -106,7 +106,7 @@ export function TOO_LONG(name, way, length, units, takes, onPlate, turns) {
   const first = onPlate
     ? `${name} is not fully on the plate: it is ${against(length, units)} ${across} as it is turned; the plate takes ${mm(takes)}.`
     : `${name} is ${against(length, units)} ${across} as it is turned; the plate takes ${mm(takes)}.`;
-  return { what: first, todo: turns ? 'Turn it to fit turns it and arranges the plate again.' : 'Lay it down another way.' };
+  return { what: first, todo: turns ? 'Press Turn it to fit to turn it and arrange the plate again.' : 'Lay it down another way.' };
 }
 export const TOO_TALL = (name, height, units, limit) => ({
   what: `${name} stands ${against(height, units)} tall; the printer prints up to ${mm(limit)}.`,

@@ -332,11 +332,13 @@ def offline_exact():
 
 
 MESSAGES = [
-    (offline_exact, "Shop H2S has not been heard from for 7 minutes, so Send waits.",
-     "Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file."),
-    (lambda: other("unreachable"), "Shop H2S does not answer the computer the printer connector runs on, so Send waits.",
-     "Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file."),
-    (lambda: other("not_understood"), "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.",
+    (offline_exact, "No news from the printer connector for 7 minutes, so Send waits.",
+     "Check that the computer running the printer connector is on and online. Your sliced plate stays ready, "
+     "and Send comes back once the printer connector is heard from. Or download the file."),
+    (lambda: other("unreachable"), "Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it.",
+     "Check that the printer is on and connected to the same network as the computer running the printer connector. "
+     "Your sliced plate stays ready, or download the file."),
+    (lambda: other("not_understood"), "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits.",
      "Look at the printer's screen; your sliced plate stays ready. Or download the file."),
 ]
 
@@ -357,7 +359,7 @@ def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_downloa
 
 def test_offline_since_before_a_restart_says_at_least(page, printer_server):
     w = open_send_with(page, printer_server, example("printer-offline-at-least.json"))
-    assert "has not been heard from for at least" in text_of(w, "#send-printer .msg.warn .what")
+    assert "No news from the printer connector for at least" in text_of(w, "#send-printer .msg.warn .what")
 
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):

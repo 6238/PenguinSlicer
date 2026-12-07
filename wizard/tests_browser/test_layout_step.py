@@ -520,5 +520,5 @@ def test_a_malformed_stl_of_the_largest_size_ends_in_a_notification_without_hold
     w.run("wizard.holdMeter.start(); wizard.parts.addFiles([window.__bad]);")
     w.page.wait_for_selector("#notices .notice.error")
     held = w.run("return wizard.holdMeter.stop();")
-    assert w.page.locator("#notices .n-what").inner_text() == "bad: PenguinSlicer could not show this part, so it cannot be imported."
+    assert w.page.locator("#notices .n-what").inner_text() == "bad: PenguinSlicer could not read this part's shape, so it was not added."
     over_target("the main thread's longest hold", held, MAIN_THREAD_HOLD_MS)

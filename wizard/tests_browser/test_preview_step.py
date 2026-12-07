@@ -150,12 +150,12 @@ def test_a_quantity_changed_after_slicing_holds_the_send_tab_and_the_preview_tab
 
 
 def test_no_room_to_wait_is_an_amber_message_with_slice_again(page, front_server):
-    busy = error_report("slice.busy", message="The slicer is busy, try again in a minute.", remedy="Wait a minute and slice again.", retryable=True)
+    busy = error_report("slice.busy", message="The slicer is busy with other plates.", remedy="Wait a minute and slice again.", retryable=True)
     front_server.script("POST", "/api/slices", (503, busy))
     w = open_preview(page, front_server)
     w.until("return wizard.slicing.model().kind === 'busy';")
     box = w.page.locator("#preview-errors .msg.warn")
-    assert box.locator(".what").inner_text() == "The slicer is busy, try again in a minute."
+    assert box.locator(".what").inner_text() == "The slicer is busy with other plates."
     assert box.locator(".todo").inner_text() == "Wait a minute and slice again. Your plate is unchanged."
     assert box.locator("button").all_inner_texts() == ["Slice again"]
     box.locator("button").click()

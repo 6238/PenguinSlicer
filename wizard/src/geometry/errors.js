@@ -14,7 +14,7 @@ export const LAYOUT_FAILED = 'wizard.layout_failed';
 
 const SENTENCES = {
   [PART_NOT_DRAWABLE]: {
-    message: 'PenguinSlicer could not show this part, so it cannot be imported.',
+    message: 'PenguinSlicer could not read this part\'s shape, so it was not added.',
     remedy: 'Export the part again as a binary STL and add it again.',
     retryable: false,
   },

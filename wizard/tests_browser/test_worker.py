@@ -83,7 +83,7 @@ def test_a_malformed_stl_ends_in_the_worker_report_without_holding_the_page(page
     w = Wizard(page, front_server, fake_clock=False)
     result = w.run(DRAW, {"name": "bad.stl", "picture": assets(w, "part-picture")})
     assert result["read"]["code"] == "wizard.part_not_drawable"
-    assert result["read"]["message"] == "PenguinSlicer could not show this part, so it cannot be imported."
+    assert result["read"]["message"] == "PenguinSlicer could not read this part's shape, so it was not added."
     assert result["picture"] is None
     over_target("the main thread's longest hold", result["held"], MAIN_THREAD_HOLD_MS)
     assert w.problems == []

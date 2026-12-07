@@ -1311,7 +1311,7 @@ test('a part that arrives too long for the plate as it lies is turned to fit bef
   await settleAll(page);
   const [problem] = page.layout.model().problems;
   assert.equal(problem.what, 'Rib #1 is not fully on the plate: it is 353 mm from left to right as it is turned; the plate takes 334 mm.');
-  assert.equal(problem.todo, 'Turn it to fit turns it and arranges the plate again.');
+  assert.equal(problem.todo, 'Press Turn it to fit to turn it and arrange the plate again.');
   assert.equal(problem.action.label, 'Turn it to fit');
   await problem.action.run();
   await settleAll(page);

@@ -263,7 +263,7 @@ def pictures(browser, server, width):
                                    "printer_stage": None, "printer_stage_label": None, "printer_stages_seen": None, "printer_fault": None,
                                    "error": {"code": "delivery.upload_failed", "retryable": True, "detail": "upload failed",
                                              "message": "The file could not be sent to the printer.",
-                                             "remedy": "Check that the printer is switched on and on its network, then send again."}}),
+                                             "remedy": "Check that the printer is on and connected to the same network as the computer running the printer connector, and that its storage has room, then send the print again."}}),
     ]
     for i, (name, final) in enumerate(endings):
         delivery = send()

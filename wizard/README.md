@@ -135,7 +135,7 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
   its print. The **connector** is printer delivery's half that runs on a computer that
   reaches the printer over the network, the connector's computer, which may be anywhere; the
   wizard never talks to it, and the panel calls it "the printer connector" and its computer
-  "the computer the printer connector runs on". The **relay** is printer delivery's other half,
+  "the computer running the printer connector". The **relay** is printer delivery's other half,
   which runs inside the front server, hands delivery jobs to the connector and holds the
   printer's last status.
 
@@ -952,7 +952,7 @@ The page also reads each file itself, to draw it. A file the page cannot read is
 almost every case, one the slice service refuses, and the slice service's notification is
 the one shown. If the slice service accepts a part that the page cannot draw, that is a
 defect in the wizard. The part is not added, the wizard's own notification says "PenguinSlicer
-could not show this part, so it cannot be imported.", with the remedy "Export the part again
+could not read this part's shape, so it was not added.", with the remedy "Export the part again
 as a binary STL and add it again.", and the failure reaches the server's log
 ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)).
 
@@ -1426,7 +1426,7 @@ plate's straight edges exactly where the shadow does.
 | Two instances too close | "L Bracket #1 and Gusset Plate #2 are 6.2 mm apart; instances need 12 mm between them with supports on. Drag one away, or press Arrange." | Arrange |
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | An instance across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
-| An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
+| An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | An instance too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -1571,8 +1571,8 @@ repeat; a repeat that carries the same value is answered with the first attempt'
 ([the front server's guide](../front/README.md#a-plate-configuration-submitted-twice)).
 
 **No room to wait.** When a sixth slice arrives it is refused, and the step shows an
-amber message in place of the slicing card, with the slice service's sentence ("The slicer is busy, try again in a
-minute."), the wizard's own line "Your plate is unchanged.", and **Slice again**. The
+amber message in place of the slicing card, with the slice service's sentence ("The slicer is busy with other
+plates."), the wizard's own line "Your plate is unchanged.", and **Slice again**. The
 page does not try again by itself, since a silent queue outside the slice service's own
 would hide how busy it is from the person waiting. The message is amber and not red
 because nothing is wrong with the plate.
@@ -1910,9 +1910,9 @@ estimate".
 | Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish (a figure the printer has not given for this print left out, and the time left "not known yet", once, since the page has no slice of that plate to estimate from), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
 | Busy with the user's own other plate, sent from another tab or browser | The same print card, "…, sent by you", and the same line. Send is off and this sliced plate stays ready. A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never shown as another plate: Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of what it is and who sent it, with what the printer itself reports, no Cancel sending, and Stop print once the printer connector is watching that print, asking "Stop the print that was started at the printer? This cannot be undone.". The same line about nothing queuing |
-| Offline | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", with Download. No guess at the cause |
-| Out of the connector's reach | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download |
-| A state not understood | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
+| Offline | An amber message: "No news from the printer connector for 7 minutes, so Send waits. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back once the printer connector is heard from. Or download the file.", with Download. The silence is the printer connector's, so the message names it, not the printer. It gives one check that is true whatever the cause, and no guess at the cause |
+| Out of the connector's reach | An amber message: "Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download |
+| A state not understood | An amber message: "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and a few seconds after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
 
@@ -1983,7 +1983,7 @@ header and not on the Send step alone.
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
 | Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
-| A grey dot and "?" | The printer reports a state PenguinSlicer does not understand yet, so nobody can tell whether it is free |
+| A grey dot and "?" | The printer is in a state PenguinSlicer does not recognise, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
 
@@ -2015,10 +2015,10 @@ They hold basic information only, under the printer's name:
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
-| Offline, with no print followed | "Not heard from for 7 minutes." If the front server has restarted since it last heard from the printer, it can only say "Not heard from for at least 3 minutes." |
-| Out of the connector's reach | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
-| A state not understood | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "The printer connector has not finished pairing." |
+| Offline, with no print followed | "No news from the printer connector for 7 minutes. Check that the computer running the printer connector is on and online." If the front server has restarted since it last heard from the printer connector, it can only say "No news from the printer connector for at least 3 minutes.", with the same check |
+| Out of the connector's reach | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| A state not understood | "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "Pairing is not finished: the printer connector has not answered yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Two lines may stand under any row. After a print that is no longer followed, until the next
@@ -2048,7 +2048,7 @@ The **pairing form** is in one place only, the printer details, so that a printe
 paired from any step and before anything is sliced. The form is one field, "Pairing
 code", a **Pair** button, and a link, "How to pair a printer", to
 [the page of that name](../docs/guides/how-to-pair-a-printer.md), which says what a person
-does at the printer, at the computer the printer connector runs on and in PenguinSlicer, and which steps only
+does at the printer, at the computer running the printer connector and in PenguinSlicer, and which steps only
 the session at the real printer can confirm. Nothing serves that page; the link opens it on
 GitHub, in a new tab. The field takes the code in capitals or small letters, with
 or without its hyphen.
@@ -2639,7 +2639,7 @@ to.
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
 | Who sent a print, a one-line description of the plate, when the last print ended and who sent it, the layer of a failure | Printer delivery, phase 5 | The printer details, the print card of another user's print, the last-print note |
 | The signed-in user's own running print and last print | Printer delivery, phase 5 | A page coming back |
-| The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "Not heard from for 7 minutes." |
+| The time a connector went silent, kept across a restart of the front server | Printer delivery, phase 5 | "No news from the printer connector for 7 minutes." |
 | A print started at the printer reported as a print with no sender | Printer delivery, phase 5 | The print card of a print started at the printer |
 
 ## How well it must do it
@@ -3646,8 +3646,8 @@ showing the sentence.
   ([Unpairing while a delivery job has not ended](../delivery/README.md#unpairing-while-a-delivery-job-has-not-ended)).
 - **Pairing again.** A group that types a code while it has a printer is refused with
   printer delivery's sentence (the group already has a printer, unpair it first), and
-  until a pairing's connector finishes it the printer details say that the printer
-  connector has not finished pairing; a pairing not
+  until a pairing's connector finishes it the printer details say that pairing is not
+  finished; a pairing not
   finished within fifteen minutes is removed. Those are printer delivery's
   recommendations, and what is built
   ([Pairing again: three cases](../delivery/README.md#pairing-again-three-cases)).

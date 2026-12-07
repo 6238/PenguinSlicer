@@ -584,7 +584,7 @@ test('a part the front server accepts and the page cannot draw is not added: the
   assert.deepEqual(page.parts.rows(), []);
   assert.deepEqual(page.panel.notices.map(({ kind, what, todo }) => ({ kind, what, todo })), [{
     kind: 'error',
-    what: 'broken: PenguinSlicer could not show this part, so it cannot be imported.',
+    what: 'broken: PenguinSlicer could not read this part\'s shape, so it was not added.',
     todo: 'Export the part again as a binary STL and add it again.',
   }]);
   assert.deepEqual(page.reports.map((r) => [r.what, r.part_sha256]), [['part_not_drawable', hex(bytes)]]);

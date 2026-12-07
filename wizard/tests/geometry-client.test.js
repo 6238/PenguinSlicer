@@ -74,7 +74,7 @@ test('a malformed STL is answered with the worker\'s report, wizard.part_not_dra
   const read = await geometry.read('bad', buffer, 'mm');
   assert.equal(read.ok, false);
   assert.equal(read.error.code, 'wizard.part_not_drawable');
-  assert.equal(read.error.message, 'PenguinSlicer could not show this part, so it cannot be imported.');
+  assert.equal(read.error.message, 'PenguinSlicer could not read this part\'s shape, so it was not added.');
 });
 
 test('a worker that fails as a whole answers every question waiting with wizard.layout_failed, and every later one', async () => {

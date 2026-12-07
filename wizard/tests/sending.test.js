@@ -97,7 +97,7 @@ test('the page the Send step links to is in the repository and tells a user from
   const page = readFileSync(new URL('../../docs/guides/how-to-pair-a-printer.md', import.meta.url), 'utf8');
   assert.ok(PAIRING_GUIDE.endsWith('/blob/main/docs/guides/how-to-pair-a-printer.md'));
   assert.ok(page.replace(/\s+/g, ' ').includes(`"${T.NO_PRINTER_WHAT}"`), 'the page names the message that leads to it');
-  for (const heading of ['## What you need', '## At the computer the printer connector runs on', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
+  for (const heading of ['## What you need', '## At the computer running the printer connector', '## In PenguinSlicer', '## Unpairing, and pairing again']) {
     assert.ok(page.includes(`\n${heading}\n`), heading);
   }
   assert.match(page, /printer details/);
@@ -164,12 +164,12 @@ test('offline with no print followed: the amber message with the minutes, "at le
   assert.equal(v.kind, 'offline');
   assert.equal(v.sendOff, true);
   const minutes = Math.floor((p.silent_for_s + 60) / 60);
-  assert.equal(v.message.what, `Shop H2S has not been heard from for at least ${minutes} minutes, so Send waits.`);
-  assert.equal(v.message.todo, 'Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.');
+  assert.equal(v.message.what, `No news from the printer connector for at least ${minutes} minutes, so Send waits.`);
+  assert.equal(v.message.todo, 'Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back once the printer connector is heard from. Or download the file.');
   assert.equal(v.message.download, true);
   const exact = { ...at, printer: { ...p, silent_for_s: 420, silent_at_least: false } };
   v = view(exact);
-  assert.equal(v.message.what, 'Shop H2S has not been heard from for 7 minutes, so Send waits.');
+  assert.equal(v.message.what, 'No news from the printer connector for 7 minutes, so Send waits.');
 });
 
 test('out of the connector\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
@@ -177,12 +177,12 @@ test('out of the connector\'s reach, and a state not understood: their amber mes
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
   assert.equal(v.sendOff, true);
-  assert.equal(v.message.what, 'Shop H2S does not answer the computer the printer connector runs on, so Send waits.');
-  assert.equal(v.message.todo, 'Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.');
+  assert.equal(v.message.what, 'Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it.');
+  assert.equal(v.message.todo, 'Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.');
   assert.equal(v.message.download, true);
   v = view({ offered: true, printer: { ...base, state: 'not_understood' }, answeredAt: 0 });
   assert.equal(v.kind, 'not_understood');
-  assert.equal(v.message.what, 'Shop H2S reports something PenguinSlicer does not understand yet, so Send waits.');
+  assert.equal(v.message.what, 'Shop H2S is in a state PenguinSlicer does not recognise, so Send waits.');
   assert.equal(v.message.todo, 'Look at the printer\'s screen; your sliced plate stays ready. Or download the file.');
 });
 

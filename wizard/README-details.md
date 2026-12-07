@@ -681,8 +681,8 @@ team", and on the printer connector's old names: those of the contracts'
 without "printer" before it. "Beside it" is left out because an instance waits "beside it",
 beside the plate; a computer beside anything is caught by "computer beside". It checks that every one
 of the thirteen codes of the contract's table "The wizard's own" is made, the service's in
-exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "The printer
-connector has not finished pairing.", "beside the plate" and "your CAD program" are not; and
+exactly `SERVICE_WORDS`; that a planted word of each kind is caught, and that "Pairing is
+not finished: the printer connector has not answered yet.", "beside the plate" and "your CAD program" are not; and
 it reads [the page "How to pair a printer"](../docs/guides/how-to-pair-a-printer.md)
 paragraph by paragraph, each paragraph's lines joined so that a name wrapped across a line
 break is read whole, outside its code, fenced and inline, for the same words
@@ -1535,8 +1535,8 @@ the part; the row it stands on does. The warnings expected are `slice.part_not_w
 
 **A part the slice service accepts and the page cannot draw** is a defect in the wizard. The
 part is not added; the wizard's own notification, `wizard.part_not_drawable` of
-`wizard/src/geometry/errors.js`, says "PenguinSlicer could not show this part, so it cannot be
-imported." and "Export the part again as a binary STL and add it again."; the page sends a
+`wizard/src/geometry/errors.js`, says "PenguinSlicer could not read this part's shape, so it was
+not added." and "Export the part again as a binary STL and add it again."; the page sends a
 `POST /api/reports/failure` with `what` `part_not_drawable`, the part's hash and the worker's
 reason in `detail`. A worker that has failed as a whole answers `wizard.layout_failed`, shown
 the same way with its own sentences and reported once as `layout_failed` by the worker's
@@ -2173,7 +2173,7 @@ Next is off while any rule is broken.
 | Two instances too close | "L Bracket #1 and Gusset Plate #2 are 6.2 mm apart; instances need 12 mm between them with supports on. Drag one away, or press Arrange." | Arrange |
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | Across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
-| Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Turn it to fit turns it and arranges the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
+| Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | Too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -2740,7 +2740,7 @@ by which the worker's client reports it: [What the wizard reports about itself](
 
 | Code | When | `message`; `remedy` |
 |---|---|---|
-| `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not show this part, so it cannot be imported."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
+| `wizard.part_not_drawable` | A file the reader cannot read (shorter than the header, cut off or padded, no triangles, over `MAX_PART_BYTES` or `MAX_PART_TRIANGLES`, a coordinate not a number), or a part with no hull (flat, a line, a point) | "PenguinSlicer could not read this part's shape, so it was not added."; "Export the part again as a binary STL and add it again." Not retryable; `detail` says what was wrong |
 | `wizard.layout_failed` | A message about a part never read, a message the worker does not know, an `arrange` or `check` with an instance the slice service would refuse as `slice.bad_plate_configuration` (`x` or `y` not a finite number, `angle` not a whole number from 0 to 359, both or neither of `orientation` and `rotation`, an orientation not one of the six, a `rotation` not four finite numbers of length 1 within 1e-6, a `ref` naming no part of the plate configuration or a part missing from the message's `geometry`), or the geometry's own code failing | A failure of the service, in the service's words: "Something went wrong inside PenguinSlicer."; "Tell the PenguinSlicer team what you were doing when it happened." Retryable (reloading the page may mend it and loses nothing, since the page keeps the plate in the browser's storage, [What the browser keeps](#what-the-browser-keeps)); `detail` names the fault |
 
 Tests (`wizard/tests/geometry/`, on Node's runner): on the eight real exported parts kept in the
@@ -2865,8 +2865,8 @@ and starts the 300 seconds afresh.
 ### No room to wait
 
 A submission answered `503` `slice.busy` (one slice running and four waiting): an amber message in
-place of the slicing card, with the slice service's sentence ("The slicer is busy, try again in a
-minute."), the wizard's own line "Your plate is unchanged.", and **Slice again**, which submits
+place of the slicing card, with the slice service's sentence ("The slicer is busy with other
+plates."), the wizard's own line "Your plate is unchanged.", and **Slice again**, which submits
 with a new `submission_id`. The page does not try again by itself, since a silent queue outside
 the slice service's own would hide how busy it is from the person waiting. The message is amber,
 since nothing is wrong with the plate.
@@ -3920,9 +3920,9 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | Where the busy card stood (PR-10), the **print card** of that print, drawn from `current` at each status answer (`currentCard` in `printing.js`, drawn by `panel/print-card.js` into `#send-live`): its head and track as the sender's, "8 instances of Gusset Plate, sent by Alex Chen", the same figures ("not known yet" for one withheld), the wait in the printer's own words, the quiet line and Stop following once it has gone quiet, **Cancel sending** while `current.state` is `sending` (`POST /api/printer/deliveries/<current.delivery>/cancel`, then the status asked; its refusals as on the sender's card), and **Stop print** after, when `current.stop_offered` (PR-11, its question "Stop Alex Chen's print of …? This cannot be undone."); under it the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready. When `current` becomes null the card goes and Send is offered; this user sees no line of how it ended | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 | Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The same print card, "…, sent by you"; the line; Send off | None: designed here (batch printer-fixes-wizard) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of the plate's words, no sender, no Cancel sending, and Stop print once the connector names its watch (`current.print`), asking "Stop the print that was started at the printer? This cannot be undone."; the same line | None: designed in the guide |
-| `offline`, no print followed | An amber message: "Shop H2S has not been heard from for 7 minutes, so Send waits. Your sliced plate stays ready, and Send comes back as soon as the printer answers. Or download the file.", the minutes from `silent_for_s`, with Download. No guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| `unreachable`, no print followed | An amber message: "Shop H2S does not answer the computer the printer connector runs on, so Send waits. Check that the printer is switched on and on its network; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
-| `not_understood`, no print followed | An amber message: "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
+| `offline`, no print followed | An amber message: "No news from the printer connector for 7 minutes, so Send waits. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back once the printer connector is heard from. Or download the file.", the minutes from `silent_for_s`, with Download. One check that is true whatever the cause, and no guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from: the silence is the printer connector's, and the message gives one check |
+| `unreachable`, no print followed | An amber message: "Cannot reach Shop H2S, so Send waits. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download | None: designed in the guide |
+| `not_understood`, no print followed | An amber message: "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, a few seconds after pairing) | None: designed in the guide |
 | `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 
@@ -4129,10 +4129,10 @@ screen reader hears one sentence ("Shop H2S is free").
 | Waiting for a person | Who sent it, percent done, and in amber the printer's own sentence for its fault quoted with its code (PR-9), then what to do at the printer |
 | Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Offline |
-| Offline, no print followed | "Not heard from for 7 minutes."; with `silent_at_least` true, "Not heard from for at least 3 minutes." |
-| `unreachable`, no print followed | "Shop H2S does not answer the computer the printer connector runs on. Check that the printer is switched on and on its network." |
-| `not_understood`, no print followed | "Shop H2S reports something PenguinSlicer does not understand yet, so Send waits. Look at the printer's screen." |
-| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "The printer connector has not finished pairing." |
+| Offline, no print followed | "No news from the printer connector for 7 minutes. Check that the computer running the printer connector is on and online."; with `silent_at_least` true, "No news from the printer connector for at least 3 minutes.", with the same check |
+| `unreachable`, no print followed | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| `not_understood`, no print followed | "Shop H2S is in a state PenguinSlicer does not recognise, so Send waits. Look at the printer's screen." |
+| Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "Pairing is not finished: the printer connector has not answered yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Under any row, until the next print, the line of a print no longer followed
@@ -4164,9 +4164,10 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
   "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
-  failed", "Shop H2S has not been heard from for 2 minutes" ("for at least 3 minutes" with
-  `silent_at_least` true, as the details say), "Shop H2S does not answer the computer
-  the printer connector runs on", "Shop H2S reports something PenguinSlicer does not understand yet", "No printer is
+  failed", "Shop H2S: no news from the printer connector for 2 minutes" ("for at least 3
+  minutes" with `silent_at_least` true, as the details say), "Cannot reach Shop H2S: the
+  printer connector is running, but the printer is not responding to it", "Shop H2S is in a
+  state PenguinSlicer does not recognise", "No printer is
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
 - **The details' figures** are the mockup's labels (Sending, Sent by, Done, Time left, Expected
@@ -4177,8 +4178,8 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   before the printer does. Time
   left is the mockup's "1 h 35 min"; Expected finish is the answer's moment plus `remaining_min`
   (for a print gone quiet, the moment of the last news, `stale_age_s` before the answer); times of
-  day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "Not heard from for 7
-  minutes." counts on from the answer on the page's clock. Waiting for a person (PR-9) gives in
+  day are the mockup's "11:25 am" in the browser's time zone (`timeOfDay`). "No news from the printer
+  connector for 7 minutes." counts on from the answer on the page's clock. Waiting for a person (PR-9) gives in
   amber the printer's sentence for `printer_fault` quoted with its code (or the code alone), then
   `at_the_printer`, each ending in a full stop; the icon's sentence is "Shop H2S is waiting for a
   person", never joined to a stage. A figure that is `null` (withheld until it is this print's) is
@@ -5551,7 +5552,7 @@ its tests and, where it draws something, its pictures beside the mockup's at eac
 ([the design](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
 [its implementation plan](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)). Built:
 the words, every sentence the wizard and the page "How to pair a printer" show saying "the
-printer connector" and "the computer the printer connector runs on", never the connector's
+printer connector" and "the computer running the printer connector", never the connector's
 names of before its rename (PR-2, `tests/user-words.test.js`). Their shapes are fixed in
 [the contract](../contracts/wizard-front-server.md), with their examples, and every item below
 is built, the fakes reading the contract's examples as built:
