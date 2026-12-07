@@ -174,6 +174,7 @@ def wizard_page(browser, server, width):
     page.clock.install(time=START)
     page.goto(server.url)
     page.wait_for_selector('html[data-opened="true"]', state="attached")
+    page.check("#upload-units input[value=in]")       # the mockup's uploads are read in inches
     page.clock.pause_at(START + datetime.timedelta(minutes=10))
     return page
 

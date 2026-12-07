@@ -121,7 +121,7 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
   function units() {
     if (chosenUnits) return chosenUnits;
     const configured = store.get().configuration?.upload_units;
-    return UNITS.includes(configured) ? configured : 'in';
+    return UNITS.includes(configured) ? configured : 'mm';
   }
 
   function publish() {
@@ -158,8 +158,10 @@ export function createParts({ api, storage, geometry, store, panel, report, hash
     const todo = [
       rows.length ? OTHER_PARTS_FINE : null,
       failure.remedy,
-      // how this file was read, which the switch may since have changed
-      failure.code === 'slice.part_too_large' && row.source === 'file' ? READ_IN_REMINDER(row.units) : null,
+      // how this file was read, which the switch may since have changed: only for inches, since a
+      // file in millimetres read as inches is 25.4 times too large, while one in inches read as
+      // millimetres is too small, never too large
+      failure.code === 'slice.part_too_large' && row.source === 'file' && row.units === 'in' ? READ_IN_REMINDER(row.units) : null,
     ].filter(Boolean).join(' ');
     panel.notify({ kind: 'error', what: NAMED(row.name, failure.message), todo, key: `part:${row.key}` });
   }

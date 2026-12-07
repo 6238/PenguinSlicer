@@ -122,7 +122,7 @@ A group with no document, or with an invalid one, gets the built-in default:
 [examples/configuration-default.json](examples/configuration-default.json). It is the
 front server's own copy, and the front server's tests check that the copy it serves is
 this file. It names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded
-files in inches, and offers two filaments. PETG has four profiles, one for each kind of
+files in millimetres, the units most STL files are written in, and offers two filaments. PETG has four profiles, one for each kind of
 robot part, chosen from
 [the research for the owner's request of Sat 2026-12-05](../docs/research/2026-12-05-print-profiles-for-robot-parts.md);
 PLA has one. Every profile uses the filament profile `Generic PETG @BBL H2S` or
@@ -230,8 +230,9 @@ Field by field:
   ([slice/src/penguin_slice/profiles/catalog/index.json](../slice/src/penguin_slice/profiles/catalog/index.json),
   or the [table of settings](settings-table.md#the-profile-catalogs-names)). A wrong printer
   is not caught: the group then sees a plate of that printer's size.
-- `upload_units`: `"in"` or `"mm"`, how the group's STL files are usually written. A user
-  can still switch on the Parts step.
+- `upload_units`: `"in"` or `"mm"`, how the group's STL files are usually written. The
+  built-in default says `"mm"`; this group writes its files in inches, so its document says
+  `"in"`. A user can still switch on the Parts step.
 - `filaments`: one entry for each spool the group wants to choose between. Two entries may
   name the same Orca filament profile, as Black PETG and Orange PETG do; only `name` and
   `colour` tell them apart.

@@ -124,7 +124,8 @@ export const REMOVE_ALL = 'Remove all';
 export const CANCEL = 'Cancel';
 
 // What the wizard adds to a refusal's sentences: that the other parts are fine (only while the
-// list holds other parts), and, for a file refused as too large, how STL files are being read.
+// list holds other parts), and, for a file read in inches and refused as too large, how STL files
+// are being read.
 export const OTHER_PARTS_FINE = 'Your other parts are fine.';
 export const READ_IN_REMINDER = (units) => `STL files are being read in ${UNIT_WORDS[units]}.`;
 // A part's notification names it: the part's name before the sentence of the component that

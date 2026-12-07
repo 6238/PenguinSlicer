@@ -2515,7 +2515,8 @@ server never gives the wizard a configuration it cannot use:**
 
 - A group with no saved document gets the **built-in default**,
   [examples/configuration-default.json](../contracts/examples/configuration-default.json),
-  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, offers four PETG profiles
+  which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded files in
+  millimetres (`upload_units` `"mm"`), offers four PETG profiles
   for kinds of part (Structural, Pulley, Mount, Draft) and one PLA profile, and turns
   supports on in every profile (`enable_support` `"1"` in each profile's `overrides`, held by
   the slice service's `tests/test_configuration_profiles.py`).
