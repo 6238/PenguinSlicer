@@ -88,6 +88,10 @@ def test_the_check_of_the_old_name_fails_on_each_name_it_plants():
     assert NO_OLD_NAME.self_test() == []
 
 
+def test_the_check_of_the_words_fails_on_each_retired_phrase_and_contraction_it_plants():
+    assert WORDS.self_test() == []
+
+
 def assert_readable(code, message, remedy):
     for field, text in (("message", message), ("remedy", remedy)):
         hit = WORDS.NEVER_READ_RE.search(text)
@@ -107,8 +111,8 @@ def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
 
 
 @pytest.mark.parametrize("text", [
-    "The printer connector has not finished pairing.",
-    "Ask at the computer the printer connector runs on.", "Put it beside the plate."])
+    "Pairing is not finished: the printer connector has not answered yet.",
+    "Check the computer running the printer connector.", "Put it beside the plate."])
 def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
     assert_readable("front.planted", text, "Try again.")
 
