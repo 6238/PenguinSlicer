@@ -13,7 +13,9 @@ and the refusals of a send naming one, all from the relay's reading of the print
 of the kinds of unit a start can name (`UNIT_KINDS`).
 """
 
+import json
 import math
+import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -33,6 +35,20 @@ MATERIAL_DIFFERS = ('The printer reports this spool as {spool}; the plate was sl
                     "{plate}. Load {plate}, or correct the material on the printer's screen.")
 NO_MATERIAL = ('The printer reports no material for this spool; the plate was sliced for '
                "{plate}. Set the spool's material on the printer's screen.")
+#: The milder warning on a spool of the plate's material and another filament profile, naming
+#: both profiles where their names are known, else the material alone. A person at the printer
+#: may know the slot's label is wrong, so it never asks to change anything there.
+PROFILE_DIFFERS = ('The printer reports this spool as {spool}; the plate was sliced for '
+                   '{plate}. Check that the spool suits the plate before you send it.')
+PROFILE_DIFFERS_UNNAMED = ('The printer reports this spool as a different {material} from the '
+                           'one the plate was sliced for. Check that the spool suits the plate '
+                           'before you send it.')
+#: The contract's table of filament profile names (contracts/sliced-file.md, "Filament profile
+#: names"), the slice service's catalog's ids with their profiles' short names; this copy is
+#: held to the contract's by a test.
+with open(os.path.join(os.path.dirname(__file__), 'filament_profile_names.json'),
+          encoding='utf-8') as _fh:
+    PROFILE_NAMES = json.load(_fh)
 
 
 def _rounded(value):
@@ -110,34 +126,63 @@ def _same_material(one, other):
             and one.strip().upper() == other.strip().upper() and bool(one.strip()))
 
 
-def _warning(source, material):
-    """The relay's sentence for a choosable source against the plate's material, or None:
-    none when the printer reports the plate's material, whether a tag or a person at the
-    printer's screen set it; otherwise the material that differs, or that none is reported."""
+def _profile_id(value):
+    return value.strip().upper() if isinstance(value, str) and value.strip() else None
+
+
+def _profile_differs(source, needs):
+    """True when both the plate and the printer give a filament profile id for the spool and
+    the two differ; a sliced plate of before the id was recorded, or a spool the printer gives
+    none for, is compared by its material alone."""
+    plate, spool = _profile_id(getattr(needs, 'filament_id', None)), _profile_id(source.profile_id)
+    return plate is not None and spool is not None and plate != spool
+
+
+def _profile_name(value):
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _warning(source, needs, material):
+    """The relay's sentence for a choosable source against the plate, or None: none when the
+    printer reports the plate's material and filament profile (or no profile on either side),
+    whether a tag or a person at the printer's screen set it; otherwise the material that
+    differs, that none is reported, or, milder, that the profile differs."""
     if source.material is None:
         return NO_MATERIAL.format(plate=material)
     if not _same_material(source.material, material):
         return MATERIAL_DIFFERS.format(spool=source.material, plate=material)
+    if _profile_differs(source, needs):
+        spool = PROFILE_NAMES.get(_profile_id(source.profile_id))
+        plate = _profile_name(getattr(needs, 'filament_profile', None))
+        if spool and plate and spool != plate:
+            return PROFILE_DIFFERS.format(spool=spool, plate=plate)
+        return PROFILE_DIFFERS_UNNAMED.format(material=material)
     return None
 
 
+def _first_in_order(sources):
+    """The loaded source, else the first AMS slot, else the external spool, else None."""
+    ams = [s for s in sources if s.place.get('kind') == 'ams']
+    external = [s for s in sources if s.place.get('kind') == 'external']
+    return ([s for s in sources if s.loaded] or ams or external or [None])[0]
+
+
 def choices(needs: Optional[PlateNeeds], sources, *, can_choose: bool) -> Choices:
-    """Among the choosable sources only: the loaded source if its material is the plate's;
-    else the first AMS slot whose material is; else the external spool if its material is;
-    else None. With no material for the plate, or no sources, nothing is preselected and
-    nothing warned of."""
+    """Among the choosable sources only, first those of the plate's material whose filament
+    profile does not differ from the plate's, then those of its material alone, each in the
+    order: the loaded source, the first AMS slot, the external spool; else None. With no
+    material for the plate, or no sources, nothing is preselected and nothing warned of."""
     material = needs.material if needs is not None else None
     if not isinstance(material, str) or not material.strip() or not sources:
         return Choices(None, [])
     material = material.strip()
     choosable = [s for s in sources if _why_not(s, can_choose) is None]
     matching = [s for s in choosable if _same_material(s.material, material)]
-    ams = [s for s in matching if s.place.get('kind') == 'ams']
-    external = [s for s in matching if s.place.get('kind') == 'external']
-    picked = ([s for s in matching if s.loaded] or ams or external or [None])[0]
+    picked = (_first_in_order([s for s in matching if not _profile_differs(s, needs)])
+              or _first_in_order(matching))
     warnings = []
     for source in choosable:
-        message = _warning(source, material)
+        message = _warning(source, needs, material)
         if message is not None:
             warnings.append({'place': dict(source.place), 'message': message})
     return Choices(dict(picked.place) if picked is not None else None, warnings)

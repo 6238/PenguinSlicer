@@ -2108,7 +2108,16 @@ material, or correct or set the material on the printer's screen), and never sto
 A material a person set on the printer's screen counts as much as one read from a spool's
 tag, for the external spool and the AMS alike, so a spool without a tag set to the plate's
 material carries no warning. Materials are compared by name, ignoring case and nothing
-else: PETG and PETG-CF are different materials.
+else: PETG and PETG-CF are different materials. The printer also reports, for each spool, the
+filament profile it was set to, and the sliced file says which profile the plate was sliced
+for. A spool of the plate's material and another profile carries a milder warning, naming
+both profiles where PenguinSlicer knows their names from the slice service's table of them
+(for example the printer's PolyLite PETG against the plate's Generic PETG), else only the
+material, and asking the user to check that the spool suits the plate; it asks nothing at
+the printer, since a person who knows the slot's label is wrong may print from it on
+purpose. When either side gives no profile (a plate sliced before the profile was recorded),
+the material alone is compared. The preselected source is one of the plate's own profile
+where there is one. No warning stops a send.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
 

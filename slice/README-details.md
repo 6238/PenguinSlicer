@@ -1291,10 +1291,12 @@ flattening script writes `nozzle_volume_type` and `curr_bed_type` into every pri
 profile itself; without them Orca's command line falls back to the Standard nozzle and
 the smooth plate, silently.
 
-**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's three
+**What the plate needs.** `print_config.plate_needs(profiles)` reads the summary's five
 fields of what the plate needs ([the sliced file](../contracts/sliced-file.md#summary)) from
 the profiles the plate was sliced with: `material` is the filament profile's
-`filament_type[0]` as written; `nozzle_diameter_mm` the printer profile's
+`filament_type[0]` as written; `filament_id` its `filament_id` (`GFG99`), a non-blank text;
+`filament_profile` its `name` cut before ` @` (`PROFILE_PRINTER_PART`: `Generic PETG @BBL
+H2S` is `Generic PETG`); `nozzle_diameter_mm` the printer profile's
 `nozzle_diameter[0]`, a number or a text wholly a positive finite number, as a number;
 `nozzle_flow` the printer profile's `nozzle_volume_type[0]` through `NOZZLE_FLOWS`
 (`Standard` is `standard`, `High Flow` is `high_flow`). A file that does not read, a key
@@ -1318,6 +1320,7 @@ Orca upgrade (`make upgrade-orca` does it):
 ```
 uv run --project slice python slice/scripts/flatten_orca_profiles.py
 uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-only   # resolved values and their sources
+uv run --project slice python slice/scripts/write_filament_profile_names.py   # the contract's table of filament profile names
 ```
 
 **The configurations' profiles against the catalog.** The front server checks a

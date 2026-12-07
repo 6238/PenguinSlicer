@@ -155,16 +155,61 @@ def _diameter(value):
     return number if math.isfinite(number) and number > 0 else None
 
 
+#: Where a filament profile's name turns to the printer it is for: "Generic PETG @BBL H2S 0.4
+#: nozzle" is "Generic PETG" in the summary's `filament_profile` and in the contract's table of
+#: filament profile names (contracts/sliced-file.md, "Filament profile names").
+PROFILE_PRINTER_PART = ' @'
+
+
+def _profile(path):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            profile = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return profile if isinstance(profile, dict) else {}
+
+
+def short_profile_name(name):
+    """A filament profile's name without the printer it is for; None for anything but a
+    non-empty text."""
+    if not isinstance(name, str):
+        return None
+    return name.split(PROFILE_PRINTER_PART, 1)[0].strip() or None
+
+
+def _profile_id(value):
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def filament_profile_names(directory=CATALOG_DIR):
+    """Each filament profile id of the catalog (Orca's `filament_id`, the id a printer reports
+    for a spool) with its profile's short name, sorted by id. Raises ValueError when one id
+    has two names."""
+    names = {}
+    for path in sorted((Path(directory) / 'filament').glob('*.json')):
+        profile = _profile(path)
+        key, name = _profile_id(profile.get('filament_id')), short_profile_name(profile.get('name'))
+        if key is None or name is None:
+            continue
+        if names.setdefault(key, name) != name:
+            raise ValueError(f'filament id {key} names both {names[key]!r} and {name!r}')
+    return dict(sorted(names.items()))
+
+
 def plate_needs(profiles):
     """What the plate needs of the printer, for the sliced file's summary: the filament
-    profile's material, and the printer profile's nozzle diameter and flow, each as the
-    profile's own first value gives it. Each is None when missing or unreadable, never a
-    failure: the sliced file is still good."""
+    profile's material, id and short name, and the printer profile's nozzle diameter and
+    flow, each as the profile's own value gives it. Each is None when missing or unreadable,
+    never a failure: the sliced file is still good."""
     material = _first(profiles.filament, 'filament_type')
     flow = _first(profiles.printer, 'nozzle_volume_type')
+    filament = _profile(profiles.filament)
     return {'material': material if isinstance(material, str) and material else None,
             'nozzle_diameter_mm': _diameter(_first(profiles.printer, 'nozzle_diameter')),
-            'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None}
+            'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None,
+            'filament_id': _profile_id(filament.get('filament_id')),
+            'filament_profile': short_profile_name(filament.get('name'))}
 
 
 def supports_on(profiles, overrides):

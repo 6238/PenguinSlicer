@@ -840,6 +840,16 @@ def test_the_idle_h2s_with_four_spools_set_on_its_screen_seen(lines):
     assert lines == []
 
 
+def test_each_spools_filament_profile_id_is_read_seen(lines):
+    """`tray_info_idx`: GFG60 where PETG was set on the screen, GFL99 where the printer filled
+    PLA by itself; absent, empty or not a text, none."""
+    report = seen_report([seen_slot(0, 'FFFFFFFF'), seen_slot(1, 'FFFFFFFF', 'PLA', 'GFL99'),
+                          seen_slot(2, 'FFFFFFFF', info_idx=''),
+                          seen_slot(3, 'FFFFFFFF', info_idx=60)])
+    assert [s.profile_id for s in pr.sources(report, lines)] == [
+        'GFG60', 'GFG60', 'GFL99', None, None]
+
+
 def test_the_external_spool_loaded_beside_an_ams_is_read_from_snow_not_tray_now_seen(lines):
     """13:27 PT: the AMS just fitted, its slots empty, the external spool still loaded:
     `tray_now` "0" beside `snow` 0xFF00."""

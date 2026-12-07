@@ -4002,18 +4002,21 @@ and then printer delivery's real one):
   `front.bad_request` and reaches no relay. The ranges of `unit` and `slot` are the relay's
   to judge.
 - **What the plate needs** (`printer.plate_needs`), PR-13: read from the summary kept whole in
-  the `stored` record, its `material`, `nozzle_diameter_mm` and `nozzle_flow` as the relay's
-  `PlateNeeds`; a summary holding none of the three gives `needs` None (a sliced file of
-  before PR-13). A field missing or `null` is None; one of the wrong type (a material that
+  the `stored` record, its `material`, `nozzle_diameter_mm`, `nozzle_flow`, `filament_id` and
+  `filament_profile` (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a summary holding none of
+  them gives `needs` None (a sliced file of before PR-13), and one of before the filament
+  profile was recorded gives its last two None, which the relay compares by material alone.
+  A field missing or `null` is None; one of the wrong type (a material or a filament id that
   is not a text of at most 16 characters, a diameter that is not a finite positive number,
-  a flow that is neither `standard` nor `high_flow`) is None with the line
+  a flow that is neither `standard` nor `high_flow`, a filament profile that is not a text of
+  at most 64 characters) is None with the line
   `plate_needs_unreadable` (`field`, `why`, `user_key`, `group`, `slice`), never a failure.
   `GET /api/printer?slice=<id>` (`printer._plate_for_status`) finds the sliced file as a send
   does, without storing it afresh or writing anything: an id of another form, no record, a
   record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
   as without `slice`, never a refusal; a state bucket that fails is the same, with the line
-  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without the three
-  giving a `PlateNeeds` of three Nones so that the relay still gives its verdict.
+  `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without any of them
+  giving a `PlateNeeds` of Nones so that the relay still gives its verdict.
 - **The sliced files** (`penguin_front.relaying.SlicedFiles`): `open` reads the record and
   the file through the bucket interface, in pieces of at most `CHUNK_BYTES` (1 MB), and
   refuses with `SlicedFileGone` only a record missing or not `stored` (an `expired` one, or

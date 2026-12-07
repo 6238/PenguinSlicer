@@ -16,6 +16,18 @@ import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
 import { el, message } from './telling.js';
 
+// sourceWords(source): the words of one line of "Print from", {where, said, mark}: where it is,
+// what the printer says of its spool (its material and name, "empty" for a slot with no spool,
+// "not reported" for a material not reported), and the quiet mark under a source whose material and
+// colour were set on the printer's screen (sending.js's `setOnPrinter`), or null.
+export function sourceWords(s) {
+  return {
+    where: T.PLACE_OF(s.place),
+    said: s.empty ? T.EMPTY_SLOT : [s.material ?? T.NOT_REPORTED, s.name].filter(Boolean).join(' · '),
+    mark: s.setOnPrinter ? T.SET_ON_PRINTER : null,
+  };
+}
+
 // createSendStep(section, {slicing, result, store, root, sending}): `root` is the panel, which holds
 // the footer's button; `sending` is sending.js's (none: the step as phase 2 built it).
 export function createSendStep(section, { slicing, result, store, root, sending = null }) {
@@ -141,7 +153,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
 
   // "Print from" (PR-14): a radio group of the printer's filament sources, one line each: a colour
   // swatch (only a #RRGGBB colour reaches its style), where it is, its material and name as text,
-  // "empty" for a slot with no spool, and the relay's reason for any other that cannot be chosen.
+  // "empty" for a slot with no spool, the quiet mark of a material and colour set on the printer's
+  // screen, and the relay's reason for any other that cannot be chosen.
   // The warning of the source chosen is a message under the card, in `warningBox`.
   let fromRadios = null;        // Map key → input, while Print from is in the card
   let warningBox = null;        // the place of the chosen source's warning, while the printer's part holds one
@@ -163,9 +176,10 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       const swatch = el('span', 'swatch');
       if (s.colour) swatch.style.background = s.colour; else swatch.classList.add('none');
       const text = el('span', 'what');
-      text.append(el('span', 'where', T.PLACE_OF(s.place)));
-      const said = s.empty ? T.EMPTY_SLOT : [s.material ?? T.NOT_REPORTED, s.name].filter(Boolean).join(' · ');
-      text.append(doc.createTextNode(` ${said}`));
+      const words = sourceWords(s);
+      text.append(el('span', 'where', words.where));
+      text.append(doc.createTextNode(` ${words.said}`));
+      if (words.mark) text.append(el('span', 'set-on-printer', words.mark));
       if (!s.choosable && !s.empty && s.reason) text.append(el('span', 'why', s.reason));
       line.append(input, swatch, text);
       box.append(line);

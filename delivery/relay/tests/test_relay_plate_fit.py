@@ -135,12 +135,13 @@ def slot(unit, number):
 
 
 def spool(place, material='PETG', *, loaded=False, empty=False, identified=True,
-          unit_kind='ams'):
+          unit_kind='ams', profile_id=None):
     """A source at `place` (EXTERNAL or `slot(u, s)`)."""
     external = place['kind'] == 'external'
     return Source(place=dict(place), material=None if empty else material, colour=None,
                   name=None, identified=identified and not empty, loaded=loaded,
-                  empty=empty and not external, unit_kind=None if external else unit_kind)
+                  empty=empty and not external, unit_kind=None if external else unit_kind,
+                  profile_id=None if empty else profile_id)
 
 
 PETG = PlateNeeds(material='PETG', nozzle_diameter_mm=None, nozzle_flow=None)
@@ -218,6 +219,78 @@ def test_a_spool_set_on_the_printers_screen_counts_as_known(place):
         assert plate_fit.choices(PETG, [spool(place, None, identified=identified)],
                                  can_choose=True).warnings == [
             {'place': place, 'message': NO_MATERIAL}]
+
+
+# -- the filament profile: the plate's against the spool's ----------------------------------
+
+GENERIC_PETG = PlateNeeds('PETG', None, None, filament_id='GFG99', filament_profile='Generic PETG')
+OTHER_PROFILE = ('The printer reports this spool as PolyLite PETG; the plate was sliced for '
+                 'Generic PETG. Check that the spool suits the plate before you send it.')
+OTHER_PETG = ('The printer reports this spool as a different PETG from the one the plate was '
+              'sliced for. Check that the spool suits the plate before you send it.')
+
+
+def warnings(needs, *sources):
+    return [w['message'] for w in plate_fit.choices(needs, list(sources),
+                                                    can_choose=True).warnings]
+
+
+def test_the_same_profile_id_is_a_match_with_no_warning():
+    assert warnings(GENERIC_PETG, spool(slot(0, 0), profile_id='GFG99')) == []
+
+
+def test_the_same_material_of_another_profile_is_warned_of_naming_both():
+    """The H2S's spools set on its screen report GFG60, which the table names PolyLite PETG."""
+    assert warnings(GENERIC_PETG, spool(slot(0, 0), profile_id='GFG60')) == [OTHER_PROFILE]
+
+
+@pytest.mark.parametrize('needs, profile_id', [
+    (GENERIC_PETG, 'GFX42'),                                          # the spool's not in the table
+    (PlateNeeds('PETG', None, None, filament_id='GFG99'), 'GFG60'),   # the plate's name not given
+])
+def test_a_profile_without_a_known_name_is_warned_of_by_its_material_only(needs, profile_id):
+    assert warnings(needs, spool(slot(0, 0), profile_id=profile_id)) == [OTHER_PETG]
+
+
+@pytest.mark.parametrize('needs, profile_id', [
+    (PETG, 'GFG60'),            # a sliced plate of before the profile was recorded
+    (GENERIC_PETG, None),       # a printer reporting no profile for the spool
+])
+def test_without_both_ids_the_material_alone_is_compared(needs, profile_id):
+    assert warnings(needs, spool(slot(0, 0), profile_id=profile_id)) == []
+
+
+def test_another_material_and_no_material_keep_their_warnings_whatever_the_profile():
+    assert warnings(GENERIC_PETG, spool(EXTERNAL, 'PLA', profile_id='GFL99'),
+                    spool(slot(0, 0), None, profile_id='GFG99')) == [DIFFERS, NO_MATERIAL]
+
+
+def test_the_profile_ids_compare_after_trimming_and_upper_casing():
+    assert warnings(GENERIC_PETG, spool(slot(0, 0), profile_id=' gfg99 ')) == []
+
+
+def test_a_source_of_the_plates_profile_is_preselected_before_one_of_its_material_only():
+    """The loaded slot and the first slot are PETG of another profile; the external spool is
+    the plate's own: it wins. With none of the plate's profile, the order of the material
+    stands, a spool with no profile reported counting as the plate's."""
+    other, own = 'GFG60', 'GFG99'
+    assert chosen([spool(slot(0, 0), profile_id=other, loaded=True),
+                   spool(slot(0, 1), profile_id=other), spool(EXTERNAL, profile_id=own)],
+                  GENERIC_PETG) == EXTERNAL
+    assert chosen([spool(slot(0, 0), profile_id=other),
+                   spool(slot(0, 1), profile_id=other, loaded=True)], GENERIC_PETG) == slot(0, 1)
+    assert chosen([spool(slot(0, 0), profile_id=other), spool(slot(0, 1))],
+                  GENERIC_PETG) == slot(0, 1)
+
+
+def test_the_relays_table_of_profile_names_is_the_contracts():
+    import json
+    import os
+    path = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',
+                        'filament-profile-names.json')
+    with open(path, encoding='utf-8') as fh:
+        assert plate_fit.PROFILE_NAMES == json.load(fh)
+    assert plate_fit.PROFILE_NAMES['GFG60'] == 'PolyLite PETG'
 
 
 def test_a_source_that_cannot_be_chosen_carries_no_warning():

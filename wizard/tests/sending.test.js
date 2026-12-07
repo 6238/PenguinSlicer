@@ -13,7 +13,8 @@ import { createApi } from '../src/api.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { PAIRING_GUIDE } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
-import { createSending, sendView } from '../src/sending.js';
+import { sourceWords } from '../src/panel/send-step.js';
+import { createSending, sendView, setOnPrinter } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
@@ -724,6 +725,27 @@ test('"Print from": every source the printer reports, the relay\'s preselection 
   assert.deepEqual(m.view.clearLine, { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES });
   assert.equal(`${T.CLEAR_PLATE}${T.CLEAR_PLATE_REST_SOURCES}`, 'Check that the plate is clear. Send starts the print at once.');
   assert.deepEqual(m.view.sources.map((s) => s.warning), [null, null, PETG_NOT_PLA, null, null]);
+});
+
+test('a source with no tag read is marked as set on the printer\'s screen; a tagged one and an empty slot are not', async () => {
+  // The example's external spool is PLA set at the printer's screen; its AMS spools were read from
+  // their tags; slot 3 is empty.
+  const { sending } = await setUp({ printer: plate('for_plate') });
+  const shown = sending.model().view.sources;
+  assert.deepEqual(shown.map((s) => s.setOnPrinter), [true, false, false, false, false]);
+  assert.deepEqual(shown.map((s) => sourceWords(s)), [
+    { where: 'External spool', said: 'PLA · Generic PLA', mark: "Set on the printer's screen" },
+    { where: 'AMS 1, slot 1', said: 'PLA · Bambu PLA Basic', mark: null },
+    { where: 'AMS 1, slot 2', said: 'PETG · Bambu PETG HF', mark: null },
+    { where: 'AMS 1, slot 3', said: 'PLA · Bambu PLA Basic', mark: null },
+    { where: 'AMS 1, slot 4', said: 'empty', mark: null },
+  ]);
+});
+
+test('a source with no tag and no material reported carries no mark: nothing was set', () => {
+  const s = { place: { kind: 'external' }, material: null, name: null, identified: false, empty: false };
+  assert.equal(setOnPrinter(s), false);
+  assert.deepEqual(sourceWords({ ...s, setOnPrinter: setOnPrinter(s) }), { where: 'External spool', said: 'not reported', mark: null });
 });
 
 test('with nothing preselected Send is off until a source is chosen', async () => {

@@ -1649,15 +1649,20 @@ below says which rows the H2S has since shown; the calibration run with an AMS 2
 | `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), but whether a start can name its slots, still believed |
 | `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254, the AMS HT's values and a print's own loading still believed |
 | `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sat 2026-12-05 for the external spool (`vir_slot[0]`) and Sun 2026-12-06 for AMS slots, spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A material set at the screen is read as a tag's is: `identified` only says whether a tag was read. A tagged spool, its name and a colour of "none" still believed |
+| `PROFILE_ID_FIELD` | a slot's `tray_info_idx`, the id of the filament profile the printer reports for the spool | Seen Sun 2026-12-06 for spools without a tag: `GFG60` once PETG was set on the screen, `GFL99` for PLA the printer filled by itself, `GFA05` for a slot set earlier. A tagged spool's believed to be its own profile's |
 
 An AMS slot that sends only its `id` and `state` (an empty slot, `state` 0 and its presence bit
 clear; or a spool in whose material is not yet set, `state` 9 and its bit set) is read as
 empty: seen Sun 2026-12-06. The colour of a spool without a tag is the printer's colour for
 its slot or one set on the printer's screen, and the report holds nothing that tells the two
-apart; the page draws it as it draws any colour. A spool's other fields the reading does not
-take (`tray_info_idx`, the printer's filament preset id, `GFG60` for its Generic PETG;
-`tray_id_name`; `remain`, -1 without a tag; `state`; the unit's `humidity`, `humidity_raw`,
-`temp` and its drying fields) are recorded in the same place.
+apart; the page marks the material and colour of a spool not `identified` as set on the
+printer's screen. `tray_info_idx` (`PROFILE_ID_FIELD`), the id of the filament profile the
+printer reports for the spool, is read as `Source.profile_id`, cut to 16 characters: seen
+`GFG60` for the spools set to PETG on the screen (PolyLite PETG in the table of filament
+profile names; Generic PETG is `GFG99`), `GFL99` where the printer filled PLA by itself. A
+spool's other fields the reading does not take (`tray_id_name`; `remain`, -1 without a tag;
+`state`; the unit's `humidity`, `humidity_raw`, `temp` and its drying fields) are recorded in
+the same place.
 
 The diameter is read from a number or a text that is wholly a number, rounded to 0.01 mm
 (`0.6000000238418579` is 0.6); `"0.6mm"` is not read. The external spool comes from
@@ -1698,7 +1703,24 @@ that the status's verdict and the send's refusal are the same answer.
   the plate was sliced for PETG. Load PETG, or correct the material on the printer's
   screen.") or none is reported ("The printer reports no material for this spool; the plate
   was sliced for PETG. Set the spool's material on the printer's screen."); the same for the
-  external spool and an AMS slot, with a tag or without. A source
+  external spool and an AMS slot, with a tag or without. A source of the plate's material
+  whose filament profile differs from the plate's (`_profile_differs`: the plate's
+  `PlateNeeds.filament_id` and the source's `profile_id` both given, and unequal after
+  trimming and upper-casing) gets the milder `PROFILE_DIFFERS`, naming both profiles ("The
+  printer reports this spool as PolyLite PETG; the plate was sliced for Generic PETG. Check
+  that the spool suits the plate before you send it.") when the plate's `filament_profile`
+  is given and `PROFILE_NAMES` holds the source's id, else `PROFILE_DIFFERS_UNNAMED` ("The
+  printer reports this spool as a different PETG from the one the plate was sliced for.
+  Check that the spool suits the plate before you send it."). Either side without an id (a
+  plate sliced before the id was recorded, a spool with no `tray_info_idx`) is compared by
+  material alone. The preselection takes its order first among the sources of the plate's
+  material whose profile does not differ, then among the rest of that material.
+  `PROFILE_NAMES` is read from `filament_profile_names.json` beside `plate_fit.py`, a copy
+  of the contract's
+  [table of filament profile names](../contracts/sliced-file.md#filament-profile-names)
+  that `test_the_relays_table_of_profile_names_is_the_contracts` holds to it; copy the
+  contract's file over it when the slice service rewrites it. A warning never refuses and
+  the page never turns Send off for one. A source
   can be chosen when it is not empty and its unit's kind is one a start can name; with a
   connector that does not list `filament_sources`, only the external spool can be, every
   other source's `reason` being "The printer connector cannot start a print from this unit.".

@@ -1783,7 +1783,17 @@ material, or with no material, shows printer delivery's warning, saying what the
 sliced for and what the printer reports, then what to do, a message under the card above the
 plate-clear line, and Send stays on. A spool whose material a person set on the printer's
 screen counts as known, as one read from a tag does, so a spool without a tag of the plate's
-material shows no warning. An empty slot cannot be chosen, nor can a spool in a unit the
+material shows no warning. Such a spool is marked, though: under its line a quiet grey note,
+"Set on the printer's screen", says that a person typed its material and colour there, since
+the printer cannot tell a mistyped spool from a right one (at the first AMS, four untagged
+spools were all reported as PETG of colours they were not). A spool read from its tag carries
+no note. A spool of the plate's material set to another filament profile than the plate was
+sliced for (the printer reports a profile with each spool, such as PolyLite PETG against the
+plate's Generic PETG) carries a milder warning naming both, or naming only the material when
+PenguinSlicer does not know a profile's name; a plate sliced before its profile was recorded
+is compared by material alone. No warning ever turns Send off: the user may know a slot's
+label or colour is wrong and print from it anyway, and the default choice still prefers a
+spool that matches the plate. An empty slot cannot be chosen, nor can a spool in a unit the
 printer connector cannot start a print from; such a line says why. The plate-clear line then
 leaves the filament out: "Check that the plate is clear. Send starts the print at once." When
 the printer reports no filament sources, the step is as above, and the print is from the

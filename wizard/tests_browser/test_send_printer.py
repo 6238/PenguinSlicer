@@ -510,12 +510,19 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     lines = group.locator("label.source")
     assert lines.count() == 5
     assert [lines.nth(i).inner_text().replace("\n", " ").strip() for i in range(5)] == [
-        "External spool PLA · Generic PLA",
+        "External spool PLA · Generic PLA Set on the printer's screen",
         "AMS 1, slot 1 PLA · <img src=x onerror=alert(1)>",
         "AMS 1, slot 2 PETG · Bambu PETG HF",
         "AMS 1, slot 3 PLA · Bambu PLA Basic",
         "AMS 1, slot 4 empty",
     ]
+    # Only a browser lays out: the mark of a spool with no tag is a quiet line of its own, under
+    # the source's words, in the muted colour (which source gets it is the Node suite's).
+    mark = group.locator(".set-on-printer")
+    assert mark.count() == 1
+    assert mark.bounding_box()["y"] > lines.nth(0).locator(".where").bounding_box()["y"]
+    assert mark.evaluate("(m) => getComputedStyle(m).color") != \
+        lines.nth(0).locator(".where").evaluate("(m) => getComputedStyle(m).color")
     assert group.locator("img").count() == 0, "a name is its characters, never markup"
     # the colours: #RRGGBB reaches the swatch; any other form never reaches a style
     swatches = group.locator(".swatch")
@@ -553,7 +560,7 @@ def test_print_from_with_nothing_preselected_waits_for_a_choice_and_moves_by_the
     unnamable = "The printer connector cannot start a print from this unit."
     body["printer"]["filament_sources"].append({
         "place": {"kind": "ams", "unit": 128, "slot": 0}, "material": "PLA", "colour": "#00AA00", "name": None,
-        "identified": False, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
+        "identified": True, "loaded": False, "empty": False, "choosable": False, "reason": unnamable})
     w = open_send_for_plate(page, printer_server, body)
     group = w.page.locator("#send-summary fieldset.print-from")
     assert group.locator("input:checked").count() == 0
@@ -599,6 +606,8 @@ def test_after_the_print_has_ended_the_choice_stands_above_the_send_button(page,
     w.until("return document.querySelector('#send-summary .print-from') !== null;")
     group = w.page.locator("#send-summary .print-from")
     assert group.locator("input:checked").get_attribute("value") == "ams:0:0"
+    # (the step scrolls above the footer: brought into view, the whole list sits above Send)
+    group.scroll_into_view_if_needed()
     assert group.bounding_box()["y"] + group.bounding_box()["height"] <= w.page.locator("#btn-do").bounding_box()["y"]
     assert not w.page.locator("#btn-do").is_disabled()
     assert no_sideways_scroll(w.page) == []

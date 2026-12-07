@@ -266,6 +266,10 @@ body { background: #f6f8fa; }
 #wizard .print-from .what { min-width: 0; overflow-wrap: anywhere; }
 #wizard .print-from .where { font-weight: 600; }
 #wizard .print-from .why { display: block; font-size: 12px; }
+/* A source whose material and colour were set on the printer's screen (no tag read): a quiet note
+   on its own line under the source, the mockup's hint (muted, 12 px), so that a user knows a
+   person typed them. */
+#wizard .print-from .set-on-printer { display: block; font-size: 12px; color: var(--muted); }
 #wizard .print-from + div .msg { margin-bottom: 12px; }
 
 /* ==== The Send step as the owner asked after his testing (Sat 2026-12-05), departing from the

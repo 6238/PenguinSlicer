@@ -323,7 +323,8 @@ class TestSubmit:
         assert summary.get_json() == {"file": "Box-20261009-1432.gcode.3mf", "instances": 1, "print_time_s": 600.0,
                                       "filament_m": 1.5, "filament_g": 4.5, "layer_count": 42, "warnings": [],
                                       "part_warnings": [], "material": "PETG", "nozzle_diameter_mm": 0.6,
-                                      "nozzle_flow": "high_flow"}
+                                      "nozzle_flow": "high_flow", "filament_id": "GFG99",
+                                      "filament_profile": "Generic PETG"}
         from penguin_slice.service import SUMMARY_FIELDS
         assert list(json.loads(summary.data)) == list(SUMMARY_FIELDS)              # the contract's order
         assert [e["state"] for e in logs] == ["queued", "running", "done"]

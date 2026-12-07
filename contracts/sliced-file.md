@@ -59,10 +59,24 @@ nozzle's diameter and flow, it reads from the summary.
 | `material` | string or null | What the plate needs: the filament profile's `filament_type[0]`, as written (`PETG`). |
 | `nozzle_diameter_mm` | number or null | What the plate needs: the printer profile's `nozzle_diameter[0]` as a number (`0.6`), read from a number or a text that is wholly a positive number. |
 | `nozzle_flow` | `"standard"`, `"high_flow"` or null | What the plate needs: from the printer profile's own `nozzle_volume_type[0]`, `Standard` is `"standard"` and `High Flow` is `"high_flow"`; any other value is null. |
+| `filament_id` | string or null | The filament profile the plate was sliced for: its `filament_id` (`GFG99`), the id a Bambu printer reports for a spool set to that profile (its `tray_info_idx`). |
+| `filament_profile` | string or null | That filament profile's `name` without the printer it is for, from ` @` on (`Generic PETG @BBL H2S` is `Generic PETG`). |
 
 A number Orca did not report is `null` rather than a failure: the sliced file is still
-good. The three fields of what the plate needs are read from the profiles the plate was
+good. The fields of what the plate needs are read from the profiles the plate was
 sliced with; a value missing or unreadable is `null`, never a failure, for the same reason.
+A summary of a sliced file stored before `filament_id` and `filament_profile` were written
+lacks the two fields; a reader takes a field missing as `null`.
+
+## Filament profile names
+
+[examples/filament-profile-names.json](examples/filament-profile-names.json) holds each
+`filament_id` of the slice service's profile catalog with its profile's name, shortened as
+`filament_profile` is (`"GFG60": "PolyLite PETG"`): the data of Orca's profiles, taken by
+the catalog. Printer delivery's relay names a spool's profile by it; an id the table does not
+hold is named by its material alone. The slice service writes it from its catalog
+(`slice/scripts/write_filament_profile_names.py`) and its fast suite fails while the two
+disagree; the relay holds a copy that its fast suite holds to this one.
 
 ## Rules
 
@@ -104,10 +118,11 @@ gave for the first three instances of
 [examples/plate-configuration-phase-2.json](examples/plate-configuration-phase-2.json): the
 plate of [examples/plate-configuration-before-phase-2.json](examples/plate-configuration-before-phase-2.json),
 the same plate in the form before phase 2, from which this example was made. Sliced for the
-H2S with a 0.4 mm nozzle and PLA Basic, it needs `"PLA"`, `0.4` and `"high_flow"`.
+H2S with a 0.4 mm nozzle and PLA Basic, it needs `"PLA"`, `0.4` and `"high_flow"`, and its
+filament profile is `"GFA00"`, `"Bambu PLA Basic"`.
 
 **What the plate needs, at the relay.** The front server passes the summary to the page
-unchanged, so the page's answers that carry it carry the three fields too
+unchanged, so the page's answers that carry it carry the five fields too
 ([wizard-front/slice-done.json](examples/wizard-front/slice-done.json),
 [slice-summary.json](examples/wizard-front/slice-summary.json) and
 [slice-events.txt](examples/wizard-front/slice-events.txt)). It keeps the summary with the

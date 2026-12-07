@@ -57,7 +57,9 @@ def test_an_accepted_send_stores_the_file_afresh_and_hands_the_relay_its_sliced_
         sha256=hashlib.sha256(FILE).hexdigest(), description="3 instances of Bracket",
         needs=relay_fake.PlateNeeds(material=SUMMARY["material"],
                                     nozzle_diameter_mm=SUMMARY["nozzle_diameter_mm"],
-                                    nozzle_flow=SUMMARY["nozzle_flow"]))
+                                    nozzle_flow=SUMMARY["nozzle_flow"],
+                                    filament_id=SUMMARY["filament_id"],
+                                    filament_profile=SUMMARY["filament_profile"]))
     [line] = log.events("sliced_file_sent")
     assert (line["repeat"], line["stored_afresh"]) == (False, True)
 

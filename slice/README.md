@@ -40,9 +40,12 @@ it, and whatever sends it to a printer never opens it. With it comes a **summary
 file's name, the number of instances, Orca's predicted print time, the filament used in
 metres and in grams, the number of layers, Orca's warnings about the plate, the slice
 service's own warnings about the parts, and what the plate needs of the printer: the
-filament's material, and the nozzle's diameter and flow (standard or high flow), each as
-the chosen profiles give it, so that printer delivery can tell whether the printer is set up
-for this plate. A number Orca did not report, or a need the profiles do not state in a form
+filament's material and the filament profile it was sliced for (its id, the one a Bambu
+printer reports for a spool set to that profile, and its name, such as Generic PETG), and the
+nozzle's diameter and flow (standard or high flow), each as the chosen profiles give it, so
+that printer delivery can tell whether the printer is set up for this plate. The slice
+service also keeps, beside the contracts, a table of every filament profile id of its
+catalog with the profile's name, which printer delivery uses to name a printer's spool. A number Orca did not report, or a need the profiles do not state in a form
 the slice service reads, is left empty and the sliced file is still good. The wizard's Preview step draws its layers from the sliced file itself; the slice
 service produces nothing else for it.
 

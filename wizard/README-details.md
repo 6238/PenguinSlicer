@@ -3606,7 +3606,12 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   button (`name="print-from"`, off for a source that cannot be chosen), the colour's swatch
   (striped for none), where it is in bold ("External spool", "AMS 1, slot 3", "AMS HT 1",
   *proposed*), then the material and the name ("not reported" for no material; "empty" alone for
-  an empty slot), and for any other source that cannot be chosen the relay's `reason` under it.
+  an empty slot; the words from `send-step.js`'s `sourceWords`), the mark "Set on the printer's
+  screen" (`SET_ON_PRINTER`, a `span.set-on-printer` on its own line, 12 px in the muted colour,
+  the mockup's `.hint`) under a source whose `setOnPrinter` is true (`sending.js`'s
+  `setOnPrinter`: not `identified`, not empty, a material reported), and for any other source
+  that cannot be chosen the relay's `reason` under it. The relay's warnings, the milder one of
+  another filament profile among them, are shown as they come; none turns Send off.
   The warning of the source chosen is an amber message in `#send-printer`'s `.source-warning`,
   under the card and above the plate-clear line; Send stays on. The
   plate-clear line drops the filament ("Check that the plate is clear. Send starts the print at

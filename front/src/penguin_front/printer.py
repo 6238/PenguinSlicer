@@ -158,10 +158,14 @@ def _print_from(body):
 
 # What the plate needs (contracts/relay-caller.md, `send`; contracts/sliced-file.md).
 
-#: The three fields of a sliced file's summary that say what the plate needs.
-NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow")
-#: The most characters of a material the relay is given.
-MATERIAL_CHARS = 16
+#: The fields of a sliced file's summary that say what the plate needs: the three of the
+#: material and the nozzle, and the filament profile's id and short name (absent from a sliced
+#: file of before they were written, which the relay then compares by material alone).
+NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
+                "filament_profile")
+#: The most characters of a material, of a filament profile's id and of its name the relay is
+#: given.
+MATERIAL_CHARS, FILAMENT_ID_CHARS, FILAMENT_PROFILE_CHARS = 16, 16, 64
 #: The flows a plate may need.
 FLOWS = ("standard", "high_flow")
 
@@ -169,6 +173,10 @@ FLOWS = ("standard", "high_flow")
 def _readable(field, value):
     if field == "material":
         return isinstance(value, str) and len(value) <= MATERIAL_CHARS
+    if field == "filament_id":
+        return isinstance(value, str) and len(value) <= FILAMENT_ID_CHARS
+    if field == "filament_profile":
+        return isinstance(value, str) and len(value) <= FILAMENT_PROFILE_CHARS
     if field == "nozzle_diameter_mm":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and \
             math.isfinite(value) and value > 0
@@ -177,7 +185,7 @@ def _readable(field, value):
 
 def plate_needs(summary, log, **where):
     """The relay's `PlateNeeds` from a sliced file's summary, or None when the summary holds
-    none of the three fields (a sliced file of before they were written). A field missing or
+    none of its fields (a sliced file of before they were written). A field missing or
     `null` is None; one of the wrong type is None too, with a line `plate_needs_unreadable`
     naming the field, never a failure: the sliced file is still good."""
     if not isinstance(summary, dict) or not any(f in summary for f in NEEDS_FIELDS):

@@ -77,7 +77,8 @@ PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow")
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
+                  "filament_profile")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
 ID_RE = PART_KEY_RE                                          # a plate_id or a submission_id: the same form

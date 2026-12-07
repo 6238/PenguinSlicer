@@ -100,6 +100,9 @@ export const PLACE_OF = (place) => {
   return `AMS ${place.unit + 1}, slot ${place.slot + 1}`;
 };
 export const EMPTY_SLOT = 'empty';
+// The quiet mark under a source whose spool has no tag the printer read: its material and colour
+// were typed by a person at the printer, and may be wrong (Sun 2026-12-06, the first AMS).
+export const SET_ON_PRINTER = 'Set on the printer\'s screen';
 export const NOT_REPORTED = 'not reported';
 export const MINE_BUTTON = {
   sending: 'Sending…',

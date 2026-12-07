@@ -333,7 +333,9 @@ class Source:
     `{"kind": "ams", "unit", "slot"}`), the spool's material, colour and name as the printer
     reports them, whether the printer identified the spool, whether it is the one loaded in
     the nozzle, whether the slot holds no spool, and the kind of its unit (a key of
-    UNIT_KINDS; None for the external spool and for a unit of a kind not listed)."""
+    UNIT_KINDS; None for the external spool and for a unit of a kind not listed), and the
+    id of the filament profile the printer reports for the spool (`GFG60`), None when it
+    reports none."""
     place: dict
     material: Optional[str]
     colour: Optional[str]
@@ -342,6 +344,7 @@ class Source:
     loaded: bool
     empty: bool
     unit_kind: Optional[str]
+    profile_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -695,9 +698,15 @@ SNOW_EXTERNAL_UNITS = frozenset({254, 255})
 #: is read as a tag's is: `identified` only says whether a tag was read.
 MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tray_sub_brands'
 IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')
-#: The most characters kept of a material and of a spool's name, and the most units and
-#: slots read.
-MAX_MATERIAL_CHARS, MAX_SPOOL_NAME_CHARS = 16, 40
+#: The id of the filament profile the printer reports for a spool. Seen Sun 2026-12-06 for
+#: spools without a tag: `GFG60` once PETG was set on the printer's screen, `GFL99` where the
+#: printer filled PLA by itself, `GFA05` for a slot set earlier; a tagged spool's believed
+#: (Orca's source) to be its own profile's. Named by the contract's table of filament profile
+#: names (plate_fit.PROFILE_NAMES).
+PROFILE_ID_FIELD = 'tray_info_idx'
+#: The most characters kept of a material, of a spool's name and of a filament profile's id,
+#: and the most units and slots read.
+MAX_MATERIAL_CHARS, MAX_SPOOL_NAME_CHARS, MAX_PROFILE_ID_CHARS = 16, 40, 16
 MAX_UNITS, MAX_SLOTS = 16, 16
 _HEX_COLOUR = re.compile(r'[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?')
 _HEX = re.compile(r'[0-9A-Fa-f]{1,16}')
@@ -742,7 +751,8 @@ def _source(place, slot, empty, kind):
         colour=('#' + colour[:6].upper()) if isinstance(colour, str)
         and _HEX_COLOUR.fullmatch(colour) else None,
         name=_text(slot.get(SPOOL_NAME_FIELD), MAX_SPOOL_NAME_CHARS),
-        identified=_identified(slot), loaded=False, empty=empty, unit_kind=kind)
+        identified=_identified(slot), loaded=False, empty=empty, unit_kind=kind,
+        profile_id=_text(slot.get(PROFILE_ID_FIELD), MAX_PROFILE_ID_CHARS))
 
 
 def _unit_kind(number, info, log):
