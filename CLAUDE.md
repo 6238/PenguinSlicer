@@ -172,6 +172,12 @@ at hand.
   bucket, which runs a minute or two behind; for what happened in the last minutes read the
   service's own log at Railway (`railway logs -p <project id> -e production -s
   penguinslicer-front --since 5m --json`, the project id in `deploy/settings.toml`).
+- **The regular look for errors.** At the start of a session, read the newest entry of
+  [the ledger of looks](docs/error-looks.md): when its span ended more than a day ago (or
+  there is none), say so to the owner in one line and offer to run
+  [the regular look for errors](.claude/commands/error-look.md) (`/error-look`). Never start
+  it unasked. It reads `--report errors` (the errors users met, grouped) and
+  `--report slicing` (whether slicing queued) for the span since the last look.
 - **A page in Onshape's panel** is read by its story:
   `make -C front log ARGS="--report panel --since 2h"` (or `--folder <log folder>` for a
   folder on this machine) prints, for each page id, its lines of the front server's and of
