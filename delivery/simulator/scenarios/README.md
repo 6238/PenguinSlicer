@@ -1,7 +1,7 @@
 # Scenarios for the simulated printer
 
 Each file scripts one run of the simulated printer (`../printer.py`). Every sequence here
-but `first_print_at_the_h2s` (below) is **invented**: only one real status document of the H2S was recorded when they were
+but `first_print_at_the_h2s` and `ams_spools_set_at_the_h2s` (below) is **invented**: only one real status document of the H2S was recorded when they were
 written (its fields are in `connector/tests/fixtures/h2s_status.json`,
 `running_as_reported_by_h2s`), and the rest follows the first hardware test's notes and what
 the printer library reads. Since the H2S's first real print of Sat 2026-12-05, the ordinary
@@ -11,7 +11,7 @@ then the layers, then `FINISH` with no stage), and `left_over_finish.json` pairs
 with no stage, `-1`; their numbers are still invented
 ([what the H2S sends](../../../docs/orchestration/printer/h2s-messages.md#the-first-real-print-read-on-sat-2026-12-05)).
 
-One scenario is cut from the log, every message seen: `first_print_at_the_h2s`, the first
+Two scenarios are cut from the log, every message seen. The first is `first_print_at_the_h2s`, the first
 real print at the H2S on Sat 2026-12-05, sent from PenguinSlicer (1,187 messages over 22
 minutes, about 11 MB). Before the start, 17 messages of the print before it, `FINISH` with
 stage -1. After the start: the printer's echo of the start and of its own instructions, a
@@ -21,6 +21,17 @@ at 18 frozen until the last two, then the layers at stage 0, 74 of them over abo
 minutes, then `FINISH` with stage -1 for the last minute. The light control's answers are in it too, one
 of them a refusal for a light this printer does not have. A test plays it to its end with
 no real wait.
+
+The second is `ams_spools_set_at_the_h2s`: an AMS attached to the H2S and its spools put in
+and set by hand, cut from the hosted log of Sun 2026-12-06 (156
+messages over about ten minutes, about 1.2 MB, all before any start, the printer at
+`FINISH` from the print before it throughout). One AMS unit, id 0, its slots filling one
+by one (`tray_exist_bits` from `2` to `f`), each spool read and set to PLA or PETG with its
+colour, with no RFID tag (every `tag_uid` and `tray_uuid` zeros); the printer's echo of
+its own instructions for each (`ams_filament_setting`, `ams_select_slot`,
+`extrusion_cali_get` and `extrusion_cali_sel`, some `gcode_line`), one start of drying for
+PETG (`ams_filament_drying`, the unit's `dry_setting` and `dry_time` following), the
+external spool under `vir_slot`, and the light control's answers.
 
 Each description says what in it was **seen** (and where: on the printer's screen, or in the
 hardware walk of Thu 2026-12-03) and what is **believed**, as the spec's table "What is not
