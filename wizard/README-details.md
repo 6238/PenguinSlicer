@@ -1928,6 +1928,56 @@ degree), taking effect at once when pressed or let go mid-drag; in a selection t
 instance snaps and the others turn by the same angle. The handle is drawn over everything.
 When a drag ends each instance's angle is stored and the placement check runs on it.
 
+### The orbit centre
+
+Both 3D views, the Layout view and the layer preview, turn about what the user looks at, as
+Onshape does. The point a turn of the view pivots about is its **orbit centre**, picked once when
+the turn begins (a press of whichever button or finger turns that view, as below), never on a
+frame:
+
+1. the surface under the pointer: in the Layout view the nearest instance (the meshes' own
+   triangles, the same ray test as a hover) or else the plate (the printer's rectangle at height
+   0); in the layer preview the nearest of the instances' boxes, each cut at the height of the
+   layer shown, or else the plate;
+2. else the same at the centre of the view;
+3. else the centre of the plate's contents: in the Layout view the centre of the instances' box,
+   half their height up, or the plate's centre with no instance; in the layer preview the centre
+   of the sliced plate's box, half way up to the layer shown.
+
+When it is picked the camera's target moves along the view's axis to the orbit centre's depth,
+which changes nothing on the screen; the view then turns rigidly about the orbit centre (about
+the vertical for a sideways drag, about the camera's horizontal axis for an up-and-down drag,
+the polar angle kept within the view's limit of 0.49π), so the orbit centre keeps its place on
+the screen through the whole drag and nothing jumps when it begins. Panning and zooming do not
+use the orbit centre: the Layout view's wheel zooms toward the plate under the pointer, the layer preview's
+toward the target. Since every turn picks its orbit centre afresh and the target sits at its depth,
+no sequence of zooms, pans and turns leaves the pivot floating away from every surface. Which
+drags turn the view is unchanged: on the Layout step a right-drag, or a left-drag that begins on
+no instance; on the Preview step a left-drag; one finger on a touch screen in both.
+
+The sliced model in the layer preview is picked by its instances' boxes, not its toolpaths: a
+file can hold millions of segments, and a box test of each instance at the drag's start costs
+nothing that shows. A point picked on a box can lie a little in front of the toolpaths where a
+part is not box-shaped; the view still turns about a point on the part. A sliced file shown with
+no plate (no ghost) has no boxes, so only the plate is picked.
+
+**As built.** `wizard/src/orbit.js`, pure geometry on plain arrays: `alongView` (the target moved
+along the view, null for a point behind the camera or nearer than `MIN_DEPTH_MM`, 1 mm),
+`orbitAbout(camera, centre, yaw, pitch, {minPolar, maxPolar})` (a polar angle already outside the
+limits is never pushed further nor pulled back with a jump), `chooseOrbitCentre`, and the picks
+`rayHitsBox`, `rayHitsPlate` and `rayHitsBoxesOrPlate`; and `orbitAboutWhatIsSeen(controls,
+element, pick)`, which each view calls once on its OrbitControls. It takes over the controls'
+`_handleMouseDownRotate` and `_handleTouchStartRotate` (to pick the orbit centre after the controls'
+own start) and `_rotateLeft`, `_rotateUp` and `update` (to apply the turn about the orbit centre
+before the controls' own update, which then finds nothing to turn): private methods of three.js
+release 170's `OrbitControls.js`, so a new release of three.js must be checked against them. Tests:
+`tests/orbit.test.js` (the orbit centre keeps its screen position when picked and through every
+step of a turn, the polar limits, the order of the picks, the box and plate picks, and the wiring
+on a stand-in for the controls: one pick a turn, after zooms and pans the target at the new
+centre's depth); in Chromium, `test_a_turn_pivots_about_the_point_under_the_pointer_which_stays_still_on_the_screen`
+(`tests_browser/test_layer_preview.py`), which shows the real controls call those methods. Not
+seen with a person's hand on a real screen: how a turn feels on a trackpad and a touch screen.
+
 ### The selection's colour
 
 One selection colour, on the owner's order (feedback item 29; a departure from the mockup,
@@ -3279,7 +3329,11 @@ until the next `beginUse`; `destroy()` stops everything and removes the canvas a
 the measurements it also has `look({ghost})` (the pixels of the full look, read on the frame that
 puts it on the screen), `untilRest()`, `setView(name)` with the fixed angles of `views`,
 `showMoving()` and `stillAgain()`, `drive(kind, steps)` (the first trial's paths, `turn` and
-`layers`, a step a frame), `state()`, `decimate()` and `groups()`.
+`layers`, a step a frame), `state()`, `decimate()`, `groups()`, `orbitCentre()` (the centre the
+last turn of the view picked) and `toScreen([x, y, z])` (where a point is on the canvas, in CSS
+pixels). A turn of the view pivots about its orbit centre, as
+[The orbit centre](#the-orbit-centre) says; the sliced model is picked there by its instances'
+boxes (the ghost's `bounds`), each cut at the layer shown, never by its toolpaths.
 
 **As built, the reading.** A worker of its own for each sliced file (`wizard/src/preview.worker.js`,
 started through the seam and stopped once it has answered, which gives back its memory; its one
@@ -4950,7 +5004,7 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 
 | Folder | What it holds |
 |---|---|
-| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The current group](#the-current-group)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
+| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The current group](#the-current-group)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `orbit.js`, shared by the two 3D views ([The orbit centre](#the-orbit-centre)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
 | `wizard/src/seams/` | The seams: the only modules that may read the time or reach the network, or touch what a test replaces with a fake. `clock.js` (`now`, `after`, `cancel`), `transport.js` (`send`), `browser-storage.js` (IndexedDB's records and the tab's `sessionStorage`), `locks.js` (the Web Locks), `worker.js` (the worker's port), `preview-worker.js` (a layer preview worker of its own for each sliced file) and `frames.js` (animation frames, for the 3D views) |
 | `wizard/vendor/` | Third-party code kept as files, each with its release, licence and SHA-256 in [wizard/vendor/README.md](vendor/README.md) |
 | `wizard/tests/` | The tests without a browser window on Node's runner (`*.test.js`), with their fakes in `wizard/tests/fakes/`: `clock.js`, the fake clock (`advance(ms)` fires each timer at its moment and lets the page's promises settle between); `front_server.js`, the fake front server (each request answered, held, dropped or answered without the version, in the order the test sets; its default answers the contract's examples, whole, which `tests/fake_front_server.test.js` checks); `storage.js`, the fakes of the browser's storage, a tab's `sessionStorage` and the browser's locks; and `worker.js`, the worker run in the test's own thread |
