@@ -24,6 +24,8 @@ export const KEYS = ['access_code', 'address'];
 // A result after which the connector will not try the value again by itself.
 const FINAL = new Set(['applied', 'rejected', 'address_silent', 'address_other_serial', 'not_this_printer']);
 const ENDED = new Set(['done', 'not_collected', 'forgotten', 'too_old']);
+// The route's refusals whose sentences fit a change sent again unasked.
+const RESEND_REFUSALS = new Set(['delivery.rate_limited', 'delivery.printer_unknown', 'delivery.connection_change_unavailable']);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const changeOf = (printer) => (isObject(printer) && isObject(printer.connection_change) && typeof printer.connection_change.id === 'string' ? printer.connection_change : null);
@@ -179,20 +181,22 @@ export function createConnectionChange({ api, clock, store, printerStatus, offse
       tell();
       return { ok: true };
     }
-    const { report } = answer;
-    if (report) {
-      refusals[key] = report;
-      if (report.code === 'delivery.rate_limited') {
-        const s = answer.retryAfterS > 0 ? answer.retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
-        offUntil = clock.now() + s * 1000;
-        if (offTimer !== null) clock.cancel(offTimer);
-        offTimer = clock.after(s * 1000, () => { offTimer = null; offUntil = null; refusals[key] = null; tell(); });
-      }
-      // the printer was unpaired, or paired again, in another tab: the details show the group as it is
-      if (report.code === 'delivery.printer_unknown') printerStatus.refresh();
-    }
+    if (answer.report) refused(key, answer.report, answer.retryAfterS);
     tell();
     return { ok: false };
+  }
+
+  // A refusal of a change of `key`: its two sentences under the field.
+  function refused(key, report, retryAfterS) {
+    refusals[key] = report;
+    if (report.code === 'delivery.rate_limited') {
+      const s = retryAfterS > 0 ? retryAfterS : PAIRING_RATE_LIMIT_FALLBACK_S;
+      offUntil = clock.now() + s * 1000;
+      if (offTimer !== null) clock.cancel(offTimer);
+      offTimer = clock.after(s * 1000, () => { offTimer = null; offUntil = null; refusals[key] = null; tell(); });
+    }
+    // the printer was unpaired, or paired again, in another tab: the details show the group as it is
+    if (report.code === 'delivery.printer_unknown') printerStatus.refresh();
   }
 
   // Each answer of GET /api/printer, read against this tab's change while it holds its value.
@@ -226,6 +230,11 @@ export function createConnectionChange({ api, clock, store, printerStatus, offse
       const change2 = changeOf(answer.body.printer);
       if (mine && change2 && change2.id !== mine.id) mine.replacedBy = change2.id;
       accepted(answer.body.printer);
+    } else if (!answer.ok) {
+      // refused or failed: the route's own refusal says why; any other answer (a front server
+      // without the route, no answer at all) leaves a change the printer connector never had
+      const report = answer.report && RESEND_REFUSALS.has(answer.report.code) ? answer.report : { code: null, message: O.DID_NOT_TRY };
+      refused(key, report, answer.retryAfterS);
     }
     tell();
   }

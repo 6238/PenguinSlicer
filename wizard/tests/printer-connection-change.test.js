@@ -198,6 +198,52 @@ test('sends again after a deploy: two answers in a row without the change, the c
   assert.equal(posts(t.server).length, 2);
 });
 
+// The change sent again after a deploy, and that request refused: the line under the field says
+// so, never nothing.
+async function resendRefused(script) {
+  const t = await setUp();
+  await t.cc.save('access_code', CODE);
+  script(t.server);
+  t.server.setPrinter({ printer: { ...OFFLINE, connection_change: null } });
+  await t.printerStatus.refresh();
+  await t.printerStatus.refresh();
+  await t.clock.advance(0);
+  assert.equal(posts(t.server).length, 2, 'sent again once');
+  assert.equal(t.cc.holdsValue(), false);
+  return t;
+}
+
+test('a change sent again and refused: the refusal\'s two sentences under the field', async () => {
+  for (const [code, text] of [
+    ['delivery.printer_unknown', 'This printer is no longer paired with this group. Close the printer details and open them again.'],
+    ['delivery.connection_change_unavailable', 'This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again.'],
+  ]) {
+    const t = await resendRefused((server) => server.refuseChange(code));
+    assert.equal(lineText(t.cc), text, code);
+    assert.equal(t.cc.model().fields.access_code.line.error, true);
+  }
+});
+
+test('a change sent again meets the user\'s limit of changes: its sentence, and Save off for the Retry-After', async () => {
+  const t = await resendRefused((server) => server.script('POST', CONNECTION_CHANGE, {
+    kind: 'answer', status: 429, headers: { 'Retry-After': '20' },
+    body: JSON.stringify({ code: 'delivery.rate_limited', message: 'Too many changes to the printer.', remedy: 'Wait 20 seconds, then try again.', retryable: true }),
+  }));
+  assert.equal(lineText(t.cc), 'Too many changes to the printer. Wait 20 seconds, then try again.');
+  assert.equal(t.cc.model().fields.access_code.off, true);
+  await t.clock.advance(20_000);
+  assert.equal(t.cc.model().fields.access_code.off, false);
+});
+
+test('a change sent again to a front server without the route: the line for a change the printer connector did not try', async () => {
+  const t = await resendRefused((server) => server.script('POST', CONNECTION_CHANGE, {
+    kind: 'answer', status: 404,
+    body: JSON.stringify({ code: 'front.no_such_request', message: 'Something went wrong.', remedy: 'Try again.', retryable: false }),
+  }));
+  assert.equal(lineText(t.cc), 'The printer connector did not try this change. Enter it again.');
+  assert.equal(t.cc.model().fields.access_code.line.error, true);
+});
+
 test('a front server of before answers without the key at all: also sent again after two answers', async () => {
   const t = await setUp();
   await t.cc.save('address', '192.168.1.57');

@@ -4326,7 +4326,10 @@ models read.
   printer object with another `id`. `address`, the IP address the user entered, stays for the line.
 - **Sent again**: two answers in a row whose `connection_change` is `null` or absent, while `value` is
   held, send `{printer, values, id, entered_age_s}` once, `entered_age_s` the whole seconds since
-  Save, at most 600. **Replaced**: an answer, or a resend's `202`, whose change has another `id`
+  Save, at most 600. A resend refused with `delivery.rate_limited`, `delivery.printer_unknown` or
+  `delivery.connection_change_unavailable` puts that refusal under the field as Save's refusal
+  does (Save off for a `429`); any other failure (a front server without the route, no answer)
+  puts "The printer connector did not try this change. Enter it again." there, red. **Replaced**: an answer, or a resend's `202`, whose change has another `id`
   forgets `value` and sets `replacedBy`; the line is then "Alex Chen entered a new access code at
   2:20 pm, after yours. Yours was not sent." until that change has a final result for any value, and
   that change's own line after.
