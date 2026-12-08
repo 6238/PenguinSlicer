@@ -29,11 +29,11 @@ const FAILED_ENDING = NEWS_FAILED.last_ending;
 
 // The three surfaces as text: the icon's word, class, badge and sentence; the details' rows; the
 // Send step's messages before a send (a printer notice's lines, the plate-clear line), and Send.
-function surfaces(printer, { now = null, answeredAt = answeredAtOf(printer), seen = () => false, newsWindowMs = NEWS_WINDOW_MS } = {}) {
+function surfaces(printer, { now = null, answeredAt = answeredAtOf(printer), seen = () => false, newsWindowMs = NEWS_WINDOW_MS, cardTells } = {}) {
   const at = { now: now ?? answeredAt, answeredAt, offsetMin: PACIFIC, newsWindowMs };
   const icon = iconOf(printer, { ...at, seen });
   const details = detailsOf(printer, at);
-  const view = sendView({ offered: true, printer, answeredAt }, { ...at, filament: 'PETG' });
+  const view = sendView({ offered: true, printer, answeredAt }, { ...at, filament: 'PETG', cardTells });
   const send = [];
   if (view.notice) send.push(view.notice.what, view.notice.todo, ...view.notice.more);
   if (view.clearLine) {
@@ -73,12 +73,22 @@ test('each case on the icon, the details and the Send step', () => {
       send: ['A print someone started on the printer\'s screen failed at 3:12 pm. Check that the plate is clear and PETG is loaded.', 'Send starts the print at once.'],
     },
     {
-      // the Send step's card of the last print is printing.js's (tests/printing.test.js): the
-      // plate-clear line comes after it without the ending
-      name: 'Free, news, the user\'s own print', printer: fixture('printer-free-news-finished-yours.json'),
+      // the Send step's card of the last print is printing.js's (tests/printing.test.js): while
+      // it tells this ending, the plate-clear line comes after it without the ending
+      name: 'Free, news, the user\'s own print, its card drawn', printer: fixture('printer-free-news-finished-yours.json'),
+      cardTells: (delivery) => delivery === fixture('printer-free-news-finished-yours.json').last_ending.delivery,
       icon: ['Free', 'idle', 'done', 'Shop H2S is free. Your print finished at 3:12 pm.'],
       details: ['Nothing is printing.', 'Your print of 8 instances of Gusset Plate finished at 3:12 pm.', 'Check the plate before the next print.'],
       send: PLATE_CLEAR,
+    },
+    {
+      // no card tells it (a print no longer followed, then seen to end; the page's own print not
+      // yet read; a card of another print): the plate-clear line is led by the ending
+      name: 'Free, news, the user\'s own print, no card of it', printer: fixture('printer-free-news-finished-yours.json'),
+      cardTells: (delivery) => delivery === 'j00000099',
+      icon: ['Free', 'idle', 'done', 'Shop H2S is free. Your print finished at 3:12 pm.'],
+      details: ['Nothing is printing.', 'Your print of 8 instances of Gusset Plate finished at 3:12 pm.', 'Check the plate before the next print.'],
+      send: ['Your print finished at 3:12 pm. Check that the plate is clear and PETG is loaded.', 'Send starts the print at once.'],
     },
     {
       name: 'Free, in the window and seen by this user', printer: NEWS_FAILED, seen: (id) => id === 'j7c41a9e2',
@@ -144,7 +154,7 @@ test('each case on the icon, the details and the Send step', () => {
     },
   ];
   for (const row of rows) {
-    const s = surfaces(row.printer, { now: row.now, seen: row.seen });
+    const s = surfaces(row.printer, { now: row.now, seen: row.seen, cardTells: row.cardTells });
     assert.deepEqual([s.word, s.key, s.badge, s.heard], row.icon, `${row.name}: the icon`);
     assert.deepEqual(s.details, row.details, `${row.name}: the details`);
     assert.deepEqual(s.send, row.send, `${row.name}: the Send step`);

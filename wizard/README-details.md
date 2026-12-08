@@ -4256,7 +4256,11 @@ connected to), decides news (`newsOf`), and gives each surface its part: `badgeO
 `printer-model.js`'s `iconOf` adds `badge` and the ending's sentence to what a screen reader hears;
 `detailsOf` adds the rows `{ending}` (`.pp-ending`, ink) and `{amber}` (`.pp-amber`) and `shown`;
 `sending.js`'s `sendView` adds `notice` (an amber `message` above the plate-clear line, class
-`printer-notice`, Send on), `clearLine.lead` and `shown`. `wizard/src/seen-endings.js` keeps "seen"
+`printer-notice`, Send on), `clearLine.lead` and `shown`. The user's own print has no
+`clearLine.lead` only while `printing.cardTells(delivery)` says the card of the last print tells
+that delivery job's ending (the option `cardTells` of `sendView` and `sendLead`, by default none);
+with no such card the lead is the ending's sentence, "Your print failed at 3:12 pm.", so that the
+step never reports as shown an ending it does not tell. `wizard/src/seen-endings.js` keeps "seen"
 (`createSeenEndings`) and watches for it (`watchSeen`). The sentences are `printer-sentences.js`'s
 `ENDING`, `ENDING_AT_PRINTER`, `PRINT_OF`, `CHECK_PLATE`, `NO_REASON`, `LAST_PRINT_ENDED`,
 `STARTED_ON_SCREEN`, `PRINTER_WORD_FAILED`, `PRINTER_WORD_STOPPED`, `STOPPED_FOLLOWING`, `GAVE_UP`,
@@ -4309,8 +4313,8 @@ the glyph, drawn by `panel/printer-icon.js`, styled in `css/wizard.css` (`b-fail
 and for a change of `step` in the store, which sees what the step left showed; each only while
 `document.visibilityState` is `visible`. What is on the screen (`onScreen` in `main.js`) is, in
 order, the ending the open details show (`printerIcon.endingShown()`), the one the Send step tells
-(`sendStep.endingShown()`: the plate-clear line's lead, or the user's own print, whose card the
-step shows), and the user's own while the last-print note shows. Opening the details sees the
+(`sendStep.endingShown()`: the plate-clear line's lead, or the user's own print while its card
+tells it), and the user's own while the last-print note of that print shows. Opening the details sees the
 ending they show at once (`seen.acted`). `createSeenEndings` keeps entries `{id, group, printer,
 badge_ms, seen_ms}` (`printer` the printer object's `id`, else its `name`) in the storage record
 `seen_endings` (`{format: 1, entries}`, [What the browser keeps](#what-the-browser-keeps)), read

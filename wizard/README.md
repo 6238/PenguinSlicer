@@ -2101,7 +2101,7 @@ storage keeps "seen" for the tab only.
 |---|---|---|---|
 | No last ending | Free | "Nothing is printing." | The plate-clear line |
 | News, another user's print or one started on the printer's screen | Free, with the badge | "Nothing is printing.", the ending's sentence with the plate ("Alex Chen's print of 8 instances of Gusset Plate failed at 3:12 pm, at layer 51 of 74."), what failed in amber for a failure, then "Check the plate before the next print." | The plate-clear line led by the ending: "Alex Chen's print failed at 3:12 pm. Check that the plate is clear and PETG is loaded." |
-| News, the user's own print | Free, with the badge | As above, "Your print…" | The card of the last print first, then the plate-clear line without the ending |
+| News, the user's own print | Free, with the badge | As above, "Your print…" | The card of the last print first, then the plate-clear line without the ending. When no card of that print is drawn (a print no longer followed and then seen to end, or the page's own print not read yet), the plate-clear line is led by the ending instead: "Your print failed at 3:12 pm. Check that the plate is clear and PETG is loaded." |
 | In the window and seen | Free | As for news | As for news |
 | Past the window, or a span or a bound | Free | One grey line: "Last print failed Sat 3:12 pm (Alex Chen).", "(you)" or "(started on the printer's screen)", with what failed under it in grey | The plate-clear line; the sender, within the window, the card of the last print with the span |
 | Known only from what the printer still reports | Free | A grey line that the printer reports its last print did not finish, or was stopped, and that PenguinSlicer does not know when | The plate-clear line |

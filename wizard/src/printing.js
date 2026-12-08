@@ -1230,6 +1230,12 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
         button: live ? buttonLabel(job.report, job.printerAt) : null,
       };
     },
+    // cardTells(delivery): whether the card of the user's last print (the model's `outcome`, and the
+    // note on another step) tells how the delivery job `delivery` ended; the Send step then leaves
+    // the ending's sentence out of its plate-clear line (last-ending.js, sendLead)
+    cardTells(delivery) {
+      return latest !== null && latest.delivery === delivery && note() !== null;
+    },
     follow: followDelivery,
     sent(slice, delivery) {
       if (latest) { dismissed.add(latest.delivery); latest = null; noteEnd(); }

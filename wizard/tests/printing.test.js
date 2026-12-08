@@ -1349,6 +1349,24 @@ test('the sender\'s card and note take the last ending\'s time: a bound, and an 
   assert.deepEqual(u.printing.model().outcome.cells[0], ['Sat 7:59 pm', 'finished at']);
 });
 
+test('the Send step leaves the ending to the card only while the card tells it: the user\'s own print no longer followed, then seen to fail, leads the plate-clear line', async () => {
+  // with the card: no lead, and the step names the ending (for "seen")
+  let t = await shownOwn({ endedAfterMs: 20_000, kind: 'failed' });
+  assert.equal(t.printing.cardTells(ID), true);
+  let v = t.sending.model().view;
+  assert.equal(v.clearLine.lead, undefined);
+  assert.deepEqual(v.shown, { id: ID, ended: 'failed' });
+  // last_print says the page stopped following it: no card, so the line says the ending
+  t = await setUp({ start: false });
+  const p = ownEnding(t, { endedAfterMs: 20_000, kind: 'failed' }).printer;
+  t.printerStatus.show({ ...p, last_print: { ...p.last_print, ended: 'stopped_following' } });
+  assert.equal(t.printing.model().outcome, null);
+  assert.equal(t.printing.cardTells(ID), false);
+  v = t.sending.model().view;
+  assert.equal(v.clearLine.lead, 'Your print failed at 7:59 pm.');
+  assert.deepEqual(v.shown, { id: ID, ended: 'failed' });
+});
+
 test('the sender\'s card and note: a news window set by a test is the one figure', async () => {
   const t = await setUp({ start: false });
   const clock = t.clock;

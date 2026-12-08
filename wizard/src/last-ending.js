@@ -191,13 +191,16 @@ export function badgeOf(printer, { now, answeredAt = now, offsetMin, newsWindowM
 
 // sendLead(printer, options): the ending's sentence that leads the Send step's plate-clear line, and
 // the ending it shows ({sentence, shown}), while the last ending is in the news window and no print
-// is going; else null. The user's own print has no sentence here (`sentence` null): the step shows
-// its card of the last print first, which tells the same ending.
+// is going; else null. The user's own print has no sentence here (`sentence` null) only while the
+// step's card of the last print tells the same ending (`cardTells(delivery)`, printing.js's); with
+// no such card (a print no longer followed, then seen to end; the page's own print not yet read)
+// the sentence leads the line, so that the step always tells the ending it reports as shown.
 export function sendLead(printer, options) {
   const n = newsOf(printer, options);
   if (!n || !n.news) return null;
   const e = n.ending;
   const shown = isText(e.id) ? { id: e.id, ended: e.ended } : null;
-  if (e.from_penguinslicer === true && e.sender.you === true) return { sentence: null, shown };
+  const cardTells = typeof options.cardTells === 'function' ? options.cardTells : () => false;
+  if (e.from_penguinslicer === true && e.sender.you === true && isText(e.delivery) && cardTells(e.delivery)) return { sentence: null, shown };
   return { sentence: endingSentence(e, n.when, options), shown };
 }

@@ -69,9 +69,10 @@ function mineLabel(state) {
 // The last ending and a printer notice (the design of Mon 2026-12-07): while the printer is free,
 // `notice` is a printer notice's amber message, above the plate-clear line, with Send on; the
 // plate-clear line is led by the last ending's sentence (`clearLine.lead`) while the ending is in
-// the news window and is not the user's own print (whose card of the last print printing.js shows
-// first); `shown` is the ending the step tells ({id, ended}, for "seen"), or null.
-export function sendView(status, { now, filament, elsewhere = () => false, slice = null, expiresAt = null, offsetMin, newsWindowMs = NEWS_WINDOW_MS } = {}) {
+// the news window, unless it is the user's own print and the card of the last print printing.js
+// shows first tells it (`cardTells(delivery)`); `shown` is the ending the step tells ({id, ended},
+// for "seen"), or null.
+export function sendView(status, { now, filament, elsewhere = () => false, slice = null, expiresAt = null, offsetMin, newsWindowMs = NEWS_WINDOW_MS, cardTells = () => false } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -97,7 +98,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
       const free = { ...p, state: 'free' };
       const n = noticeOf(free);
       const notice = n ? { kind: 'warn', what: n.first, todo: n.says, hint: n.hint, more: [n.todo] } : null;
-      const lead = sendLead(free, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt: status.unpairedAt ?? null });
+      const lead = sendLead(free, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt: status.unpairedAt ?? null, cardTells });
       const ending = { notice, shown: lead ? lead.shown : null };
       const leadOf = (line) => (lead && lead.sentence ? { ...line, lead: lead.sentence } : line);
       const sources = plate ? filamentSourcesOf(p) : null;
@@ -170,6 +171,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       // (a send of this page's just accepted is never another plate's, also before it is
       // followed: printing.js's `elsewhere` holds that rule)
       elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
+      cardTells: printing && printing.cardTells ? (delivery) => printing.cardTells(delivery) : undefined,
     });
   };
 

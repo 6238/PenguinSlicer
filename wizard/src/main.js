@@ -338,7 +338,7 @@ watchSeen({
 function ownEndingShown() {
   const status = store.get().printerStatus;
   if (!status || !status.printer) return null;
-  const lead = sendLead(status.printer, { now: realClock.now(), answeredAt: status.answeredAt, unpairedAt: status.unpairedAt ?? null });
+  const lead = sendLead(status.printer, { now: realClock.now(), answeredAt: status.answeredAt, unpairedAt: status.unpairedAt ?? null, cardTells: (delivery) => printing.cardTells(delivery) });
   return lead && lead.sentence === null ? lead.shown : null;
 }
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again; a
