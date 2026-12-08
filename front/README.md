@@ -1224,6 +1224,31 @@ the front server's part is small, and deliberately so.
   written to the log with the page's other reports about itself, so that support can see
   which texts users read.
 
+### The last print's ending and the printer's state
+
+Built on Tuesday 8 December 2026, against a stand-in for the relay; not yet met at the real
+printer ([the design](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)). The
+printer-status icon no longer reads Failed for an idle printer that works: the printer's
+state says only what it can do now, and how its last print ended is told apart, with a small
+badge on the icon while the ending is news to a user. The relay reads how the last print ended
+and keeps it with the paired printer, and it notices a serious message standing on the
+printer's own screen
+([printer delivery's guide](../delivery/README.md#what-the-printer-can-do-now-how-its-last-print-ended-and-a-message-on-its-screen)).
+The page decides what is news and what a user has seen, and keeps that in the browser. The
+front server's part is small:
+
+- **The printer's status** gains the last ending (how the last print ended, whose it was,
+  what failed, and when, exactly or as a span or a bound) and the printer notice. The front
+  server passes them on as the relay gives them and keeps nothing of them itself, so a
+  restart, or two front servers at once during a deploy, shows what the relay keeps. It holds
+  no news and no "seen": a deploy cannot bring a badge back.
+- **The page's two notes about an ending**, written to the log with its other reports about
+  itself: when it first draws an ending's badge, and when the user has seen the ending.
+  Each names the ending and how it ended, so the log shows how long users take to come back
+  to a print, and whether one user meets the same ending in two browsers. The front server
+  refuses either note without them. These notes are no errors: the report of the errors users
+  met leaves them out.
+
 ## Restarts and deploys
 
 PenguinSlicer is deployed continuously: a change goes out when it is ready, at any

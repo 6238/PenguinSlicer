@@ -820,6 +820,59 @@ or a printer that seems down and then recovers gives a stale progress report and
 delivery job still in progress, which goes on from the first status document that comes
 back. The single exception is in [Stop following](#stop-following).
 
+### What the printer can do now, how its last print ended, and a message on its screen
+
+Built on Tuesday 8 December 2026 from
+[the design of the last print and the printer's state](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),
+against fakes and the simulated printer, not yet seen at the H2S.
+
+**The printer's state says only what the printer can do now.** With no print going, the
+printer is free, however its last print ended. There is no longer a "failed" state for an
+idle printer. The reason is what the H2S was seen to do in the hosted log of Saturday 5 to
+Sunday 6 December 2026: after a print stopped from the page, the printer reported "failed" for
+about 18 hours and 44 minutes, until the next print, which it took straight from that state;
+a user took the red word to mean the printer could not be used. After a print that finished,
+"finished" stood the same way.
+
+**How the last print ended is kept apart, as the last ending**, the same for every user of
+the group, whoever started the print. The relay takes it from the latest of three sources:
+a delivery job of PenguinSlicer's that ended as a print (finished, failed, stopped, or no
+longer followed; a cancel before the start, and a send that failed before the print, are no
+print); a print someone started on the printer's screen, which the relay saw going and saw
+end, read by the same rules as a delivery job's, a print no longer followed keeping its
+sender; and, when the relay knows neither, the printer's word alone: a "failed" state with a
+cancelling code is a stop, with another code a failure with that fault, with none a failure
+with no reason. A "finished" state alone tells nothing. The cancelling code and the fault are
+looked for in two of the printer's fields, the error of the print and then the reason it
+failed, because the first clears after the end while the second keeps the code until the next
+print; so a stop is told as a stop even when it is read late or after a restart.
+
+The last ending is written into the record of the paired printer, once for each print, so it
+survives a restart of the server and two servers at once during a deploy write it once.
+Unpairing removes it. A record written before this change has none: the printer details then
+show nothing of the last print until the next one ends, or the printer's word alone.
+
+**When it ended.** The printer reports no time for a print's end. The relay keeps two
+moments: when it first read the end, and the last moment it heard the print still going.
+When the two are at most 40 seconds apart the time is exact; further apart it is a span;
+with the second not known (the relay restarted while the printer was silent) it is a bound,
+"before" a time. The second moment is kept in the relay's memory only, so a restart makes an
+ending quieter, never louder: only an exact time can be news to a user, which the page decides.
+
+**A message on the printer's screen.** A serious health report (level 1 or 2) that has stood
+for at least 30 seconds while no print is going is a printer notice: the page shows it as a
+caution, and Send stays on. The 30 seconds hide short prompts, such as one seen for 10 seconds
+during a filament change on Sunday 6 December. A less serious report never counts: one of
+level 3 stood all day on the real printer while it printed normally. Nothing of a notice is
+written down; after a restart its 30 seconds count again.
+
+**What the log keeps.** A line for each ending written, with how it was read and everything
+the printer reported at that moment, and a line when a notice comes and when it goes. So what
+a user was shown can be read from the log, and the readings still believed are settled there:
+a print that fails by itself has never been seen at the real printer, and every reading of a
+notice is believed. Four scenarios of the simulated printer play these cases; two are written
+by hand from the hosted log's values and are to be cut from the log at its next reading.
+
 ## How a start is decided, so that a print is never started twice
 
 Starting a print is the one thing printer delivery does that cannot be undone, and the
@@ -2313,6 +2366,14 @@ them: the table of steps completed from the sources, the loaded spool read from 
 extruder's own field (the H2S with no AMS reported the AMS's first slot in the older one),
 an AMS HT slot's presence read from the field Orca reads, and a printer paired by its
 address named by its model.
+
+**Built: the last print's ending and the printer's state (Tue 2026-12-08).** The relay's
+part, against fakes and four scenarios of the simulated printer: an idle printer is free
+whatever its last print did; the last ending, from a delivery job, a print seen at the
+printer or the printer's word alone, kept in the record of the paired printer with its two
+moments; the printer notice; and their lines in the log
+([its section](#what-the-printer-can-do-now-how-its-last-print-ended-and-a-message-on-its-screen)).
+Not yet seen at the H2S.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the
