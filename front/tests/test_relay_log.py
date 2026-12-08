@@ -193,6 +193,21 @@ def test_a_connection_changes_result_under_the_name_access_code_is_written_and_a
     assert "Zq81kLw0" not in stdout.getvalue()
 
 
+def test_only_a_result_word_under_results_is_written_under_the_name_access_code(
+        tmp_path, clock, stdout):
+    """A list or an object under `results.access_code` is withheld and the line still written;
+    a result word under `access_code` anywhere but in `results` is withheld."""
+    log = a_log(tmp_path, clock, stdout)
+    relay_log(log)("relay", "connection_change", {"results": {"access_code": ["Zq81kLw0"]}})
+    relay_log(log)("relay", "connection_change", {"results": {"access_code": {"a": "Zq81kLw0"}}})
+    relay_log(log)("relay", "sync", {"access_code": "applied"})
+    first, second, third = written(stdout)
+    assert first["results"]["access_code"] == WITHHELD
+    assert second["results"]["access_code"] == WITHHELD
+    assert third["access_code"] == WITHHELD
+    assert "Zq81kLw0" not in stdout.getvalue()
+
+
 def test_a_field_only_a_secret_fills_is_withheld_at_any_depth(tmp_path, clock, stdout):
     log = a_log(tmp_path, clock, stdout)
     relay_log(log)("relay", "sync", {"request": {"headers": {"Authorization": "Bearer x9y8z7w6"}},

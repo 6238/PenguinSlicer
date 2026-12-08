@@ -3853,11 +3853,13 @@ and then printer delivery's real one):
   the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
   `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
   `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
-  the front server>"), but for a value under `access_code` that is one of a connection
+  the front server>"), but for a value under `access_code` in an object named `results` that
+  is a text and one of a connection
   change's result words (`RESULT_WORDS`: `applied`, `rejected`, `pending`, `address_silent`,
   `address_other_serial`, `not_this_printer`, `taken`) or `null`, which the relay's
   `connection_change` lines name each value by (`results.access_code`) and which is written
-  as it is (`test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not`);
+  as it is (`test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not`,
+  `test_only_a_result_word_under_results_is_written_under_the_name_access_code`);
   and the line's `withheld` lists where, as dotted paths (`event`,
   `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
   field by its name as written; a line with nothing withheld has no such field. A field's

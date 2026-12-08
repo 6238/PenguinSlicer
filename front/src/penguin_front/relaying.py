@@ -199,8 +199,10 @@ def _withhold(value, forms, where, withheld, names=WITHHELD_NAMES):
         path = f"{where}.{name}" if where else name
         if name != key:
             withheld.append(path)
+        # A connection change's result word, under `results` only.
         result = (names is WITHHELD_NAMES and name.lower() == "access_code"
-                  and (item is None or item in RESULT_WORDS))
+                  and where.rsplit(".", 1)[-1] == "results"
+                  and (item is None or (isinstance(item, str) and item in RESULT_WORDS)))
         if name.lower() in names and not result:
             out[name] = WITHHELD
             withheld.append(path)
