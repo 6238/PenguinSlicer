@@ -166,11 +166,13 @@ def _code(ending):
     return (ending.get('printer_fault') or {}).get('code')
 
 
-def replaces(current, new) -> bool:
-    """Does `new` take the record's place of `current` (the record's, or None)? The latest
-    ending wins whichever rule gave it, each written once: one of the same id is the same
-    ending; the printer's word replaces only no ending, one it contradicts, or its own word
-    of another ending or fault; an ending that ended before the one held does not."""
+def replaces(current, new, now) -> bool:
+    """Does `new` take the record's place of `current` (the record's, or None), at `now`
+    (seconds since the epoch)? The latest ending wins whichever rule gave it, each written
+    once: one of the same id is the same ending; the printer's word replaces only no ending,
+    one it contradicts, or its own word of another ending or fault; an ending that ended
+    before the one held does not, unless the one held lies after `now` (a clock stepped back
+    or a damaged record), which would otherwise hold back every later ending."""
     current = readable(current)
     if current is None:
         return True
@@ -181,7 +183,9 @@ def replaces(current, new) -> bool:
     if current['id'] is not None and current['id'] == new['id']:
         return False
     held, given = rec.seconds_of(current['ended_at']), rec.seconds_of(new['ended_at'])
-    return not (held is not None and given is not None and given < held)
+    if held is None or given is None or held > now:
+        return True
+    return given >= held
 
 
 def for_page(ending, user_key, now):

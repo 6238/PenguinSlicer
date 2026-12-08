@@ -414,6 +414,23 @@ def test_a_relay_of_before_keeps_the_ending(bench):
     assert ending(later)['id'] == job
 
 
+def test_an_ending_held_in_the_future_is_replaced(bench):
+    # A record whose ending lies ahead of the clock (a clock stepped back, a damaged record)
+    # does not hold back the next ending.
+    job = bench.printing()
+    bench.finish(job)
+    name = rec.paired_name(GROUP)
+    record = json.loads(bench.store.records[name])
+    ahead = dict(record['last_ending'], ended_at=stamp(bench, -10 ** 8), ended_after=None)
+    bench.store.put(name, rec.encode(dict(record, last_ending=ahead)))
+    later = bench.restarted()
+    report(later, 'IDLE')
+    job = later.printing()
+    later.finish(job)
+    shown = ending(later)
+    assert (shown['id'], shown['ended_at'], shown['ended_age_s']) == (job, stamp(later), 0)
+
+
 def test_unpairing_removes_the_ending(bench):
     job = bench.printing()
     bench.finish(job)

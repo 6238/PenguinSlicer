@@ -2206,7 +2206,7 @@ class Relay:
         def change(record):
             made.clear()
             if record.get('connector') != connector \
-                    or not en.replaces(record.get('last_ending'), ending):
+                    or not en.replaces(record.get('last_ending'), ending, self.clock.now()):
                 return None
             record['last_ending'] = dict(ending)
             made.append(True)
@@ -2441,7 +2441,7 @@ class Relay:
         with self._lock:
             group = self._groups.get(group_id)
             current = (group.paired or {}).get('last_ending') if group is not None else None
-        if en.replaces(current, ending):
+        if en.replaces(current, ending, self.clock.now()):
             self._write_ending(group_id, connector, ending, reading)
 
     def _notice_step(self, printer, now, stand=None):

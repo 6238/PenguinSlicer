@@ -2319,7 +2319,9 @@ stood about 18 h 44 min after a print stopped from the page, `FINISH` stood unti
 connection was lost, and the printer took the next print straight from `FAILED`.
 
 **Where the last ending is taken from**, the latest winning whichever rule gave it
-(`endings.replaces`):
+(`endings.replaces`; an ending held whose `ended_at` lies after the relay's clock, from a
+clock stepped back or a damaged record, is replaced by the next, so that it cannot hold back
+every later one):
 
 | Rule (`rule`) | When | Read by |
 |---|---|---|
