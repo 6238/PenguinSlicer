@@ -536,6 +536,57 @@ test('a printer object with fields it does not know: a page of before reads the 
   }
 });
 
+// The last ending (the design of Mon 2026-12-07): its copies of the contract's examples not yet
+// built, in tests/fakes/last-ending/.
+const lastEndingFixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'last-ending', name), 'utf8'));
+
+test('a front server of before the last ending: failed read as free, no last_ending, no badge', () => {
+  // a page of now and a front server of before: `failed`, `last_print` as before, neither new field
+  const failed = printerOf('printer-failed.json');
+  assert.ok(!('last_ending' in failed) && !('printer_notice' in failed));
+  const icon = iconOf(failed, { now: Date.parse(failed.last_print.ended_at) + 60_000 });
+  assert.deepEqual([icon.key, icon.text, icon.badge], ['idle', 'Free', null]);
+  assert.deepEqual(text(details(failed)), ['Nothing is printing.']);
+  // and a page of before reading the new fields of a front server of now ignores them: the icon of
+  // the states it knows and the lines it drew are those of an answer without them
+  const news = lastEndingFixture('printer-free-news-failed.json').printer;
+  const withoutNew = { ...news };
+  delete withoutNew.last_ending;
+  delete withoutNew.printer_notice;
+  assert.equal(iconOf(withoutNew).text, iconOf(news).text);
+});
+
+test('an answer without last_ending between two with one', async () => {
+  // two front servers during a deploy, one of before: the badge does not flicker; two answers in a
+  // row without the key end it
+  const { clock, server, store, status } = setUp();
+  const news = lastEndingFixture('printer-free-news-failed.json');
+  const before = JSON.parse(JSON.stringify(news));
+  delete before.printer.last_ending;
+  delete before.printer.printer_notice;
+  server.setPrinter(news);
+  status.start();
+  await clock.advance(0);
+  const badgeNow = () => {
+    const s = store.get().printerStatus;
+    return iconOf(s.printer, { now: clock.now(), answeredAt: s.answeredAt }).badge;
+  };
+  assert.equal(badgeNow().kind, 'failed');
+  server.setPrinter(before);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow().kind, 'failed', 'kept through one answer without the key');
+  // its age counted on from the answer it came in, so the end stays where it was
+  assert.equal(store.get().printerStatus.printer.last_ending.ended_age_s, news.printer.last_ending.ended_age_s + PRINTER_POLL_S);
+  server.setPrinter(news);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  server.setPrinter(before);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow().kind, 'failed');
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow(), null, 'two answers in a row without it');
+  assert.ok(!('last_ending' in store.get().printerStatus.printer));
+});
+
 test('offline with no print followed, from a front server of before: when PenguinSlicer last heard from the printer connector', () => {
   const offline = { ...ofBefore(printerOf('printer-gone-quiet.json')), current: null, silent_for_s: 420 };
   const said = ['The printer connector is offline. PenguinSlicer last heard from it at 6:53 pm.', WHAT_IT_IS, WITHIN_1];

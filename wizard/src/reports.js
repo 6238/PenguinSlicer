@@ -112,7 +112,7 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
     },
 
     // endingLine(what, {ending_id, ended}): last_ending_badge_shown or last_ending_seen, once a page
-    // load for each ending, and never again once the front server has refused one; within the
+    // load for each ending, and never again once one was not taken; within the
     // reports a minute, as every report. Resolves to whether it was taken. An id or an ending the
     // contract does not allow is never sent.
     async endingLine(what, { ending_id: id, ended } = {}) {
@@ -128,9 +128,10 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
         software_3d: Boolean(environment.software_3d()),
         ending_id: id, ended,
       };
-      const answer = await api.post('/api/reports/failure', { json: body, once: true });
-      if (answer.ok === true) return true;
-      if (!answer.stopped && answer.report) endingLinesRefused = true;
+      // (a report is sent once: the page cannot tell a refusal from a lost answer, so either ends
+      // the lines for this page load)
+      if (await send('/api/reports/failure', body)) return true;
+      endingLinesRefused = true;
       return false;
     },
 

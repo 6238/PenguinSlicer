@@ -1292,6 +1292,73 @@ test('at the opening, the user\'s last print that finished is the note on whiche
   assert.equal(t.printing.model().outcome.head, 'Print finished');
 });
 
+// ---- the last ending's honest time on the sender's card and note (the design of Mon 2026-12-07)
+
+// The user's own print as the status gives it after the last ending: `last_print` and the same
+// delivery job's `last_ending`, ended a minute ago with `ended_after` as given.
+function ownEnding(t, { endedAfterMs, kind = 'done' }) {
+  const free = file('printer-free.json').printer;
+  const now = t.clock.now();
+  const endedAt = new Date(now - 60_000).toISOString();
+  const sender = { name: 'Alex Chen', you: true };
+  return {
+    printer: {
+      ...free,
+      last_print: { ...free.last_print, sender, delivery: ID, ended: kind, ended_at: endedAt, stopped_by: null, printer_fault: null },
+      last_ending: {
+        id: ID, ended: kind, from_penguinslicer: true, sender, description: '8 instances of Gusset Plate', delivery: ID,
+        stopped_by: null, printer_fault: null, layer: 74, total_layers: 74, ended_at: endedAt,
+        ended_after: endedAfterMs === null ? null : new Date(now - 60_000 - endedAfterMs).toISOString(), ended_age_s: 60,
+      },
+      printer_notice: null,
+    },
+  };
+}
+
+// The status shown once, not asked again: the fake front server's answers do not age, as the
+// front server's `ended_age_s` does.
+async function shownOwn(options) {
+  const t = await setUp({ start: false });
+  t.printerStatus.show(ownEnding(t, options).printer);
+  return t;
+}
+
+test('the sender\'s card and note take the last ending\'s time: a span, and the news window counted from ended_after', async () => {
+  const t = await shownOwn({ endedAfterMs: 3 * 3_600_000 });
+  assert.equal(t.printing.model().note, 'Your print finished between 4:59 pm and 7:59 pm.');
+  const o = t.printing.model().outcome;
+  assert.deepEqual(o.cells[0], ['between 4:59 pm and 7:59 pm', 'finished']);
+  assert.ok(!o.cells.some(([, label]) => label === 'took'), 'no time it took for a span');
+  // the window from ended_after: 12 hours after 4:59 pm
+  await t.clock.advance(9 * 3_600_000 - 60_000 - 1);
+  assert.notEqual(t.printing.model().note, null);
+  await t.clock.advance(1);
+  assert.equal(t.printing.model().note, null);
+  assert.equal(t.printing.model().outcome, null);
+});
+
+test('the sender\'s card and note take the last ending\'s time: a bound, and an exact time on another day names its day', async () => {
+  const t = await shownOwn({ endedAfterMs: null });
+  assert.equal(t.printing.model().note, 'Your print finished before 7:59 pm.');
+  assert.deepEqual(t.printing.model().outcome.cells[0], ['before 7:59 pm', 'finished']);
+  // exact, read after midnight: "on Sat"
+  const u = await shownOwn({ endedAfterMs: 20_000 });
+  assert.equal(u.printing.model().note, 'Your print finished at 7:59 pm.');
+  await u.clock.advance(5 * 3_600_000);
+  assert.equal(u.printing.model().note, 'Your print finished on Sat 7:59 pm.');
+  assert.deepEqual(u.printing.model().outcome.cells[0], ['Sat 7:59 pm', 'finished at']);
+});
+
+test('the sender\'s card and note: a news window set by a test is the one figure', async () => {
+  const t = await setUp({ start: false });
+  const clock = t.clock;
+  const printing = createPrinting({ api: t.api, clock, store: t.store, slicing: t.slicing, printerStatus: t.printerStatus, panel: t.panel, offsetMin: UTC, newsWindowMs: 120_000 });
+  t.printerStatus.show(ownEnding(t, { endedAfterMs: 20_000 }).printer);
+  assert.equal(printing.model().note, 'Your print finished at 7:59 pm.');
+  await clock.advance(60_000);
+  assert.equal(printing.model().note, null);
+});
+
 // ---- the Send step's card of the user's last print (the owner's testing, Sat 2026-12-05)
 
 test('the card of the last print, from the followed delivery job: how it ended as its head, what was printed, when, how long from the send, and sent at; a full bar for a finish', async () => {
