@@ -6,7 +6,8 @@ connector finds a printer whose IP address changed and reconnects by itself. A u
 the access code or the IP address from the page, without going to the computer running the
 printer connector.
 
-This file holds what the owner decides and every word a user reads.
+This file holds the cases, every word a user reads, and how a change made on the page
+reaches the printer.
 [The reference](2026-12-07-printer-unreachable-reference.md) holds what a builder needs: the
 mechanisms, what travels, the tests, and the three tables the cases rest on (which values
 exist when, what can be observed, what can have happened in the world).
@@ -45,10 +46,19 @@ Serial number ending in 4F2A · IP address 192.168.1.40
   paired. Its last 4 characters are shown.
 - **The IP address** is the one the connector uses now.
 
-The model and the name are kept in the paired-printer record, so the name does not fall back
-to "Bambu Lab printer" after a restart of the front server
-([owner's choice 5](#owners-choice-5-how-a-printer-is-named)). A line of the heading is left
-out when its value does not exist.
+The connector asks the printer for its model at each connection and keeps the name from any
+announcement it hears. The relay writes both to the paired-printer record. Today the relay
+works the model out again after every restart of the front server, and until the connector's
+next sync the same printer reads "Bambu Lab printer". With the record, the name stays put.
+
+Two things are not known: whether the H2S tells its model when asked, and whether its own name
+(the H2S of the first setup has one on its screen) can be read without the announcement. Until
+the model is learned from the printer, the relay's table from the serial number's first 3
+characters stands in, as today. A name that a user types on the page is not part of this
+design; it belongs to
+[Several printers for a group](../plans/penguin-slicer-plan.md#known-future-work).
+
+A line of the heading is left out when its value does not exist.
 
 **Where things are on the printer's screen.** Every step that sends a user to the screen says
 where. The places and their sources:
@@ -79,8 +89,8 @@ holds decides.
 | `not_known` | Anything else, or a connector of an earlier version | | Everything | |
 
 A printer that restarted and got a new IP address on the computer's network is not a case for
-long: the search finds it by its serial number and the connector reconnects
-([owner's choice 3](#owners-choice-3-whether-the-connector-searches-its-network)).
+long: the connector finds it by its serial number and reconnects
+([A printer whose IP address changed](#a-printer-whose-ip-address-changed)).
 
 A case exists only where it sends the user somewhere different:
 
@@ -140,8 +150,18 @@ set it up does not know which computer that is. So those cases show:
 
 > The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.
 
-The first sentence is left out when the computer's system is not known
-([owner's choice 6](#owners-choice-6-what-every-user-of-the-group-sees-of-the-computer-and-the-network)).
+The first sentence is left out when the computer's system is not known.
+
+**What every user of the group sees of the computer and the network.** The printer details show
+the printer's IP address, the IP address of the computer running the connector, that computer's
+system (Windows, macOS or Linux) and who paired the printer. Without them a user is told to go
+to "the computer running the printer connector" with no hint of which one, and the texts about
+IP addresses have no figures. Every user of the group can already pair and unpair the printer,
+so these facts give a user no new power. The cost is that private IP addresses and one
+person's name are visible to the whole group. Three things stay on the computer and are never
+sent: its name, which often holds a person's name, its Wi-Fi network's name, and every
+hardware address. An IP address that is not a private one is shown as "a public IP address".
+
 Where a step starts or restarts the printer connector, it does not say how. How the printer
 connector is started differs from one computer to the next (a terminal window on one, a script
 that runs at logon on another) and is due to change. The step says what to do and links to a
@@ -322,8 +342,11 @@ The steps are those of `no_answer`.
 
 ### The printer-status icon
 
-The icon reads "Not connected" with the grey dot in all nine cases
-([owner's choice 4](#owners-choice-4-the-icons-word)). A screen reader hears "PenguinSlicer is
+The icon reads "Not connected" with the grey dot in all nine cases. Today's word, "Offline",
+is false in three of them: a printer that rejected the access code, accepted a login or
+answers pings is not offline. "Not connected" is true in all nine. It is longer, and it departs
+from the mockup's word, so the build checks that it fits the header at 320 px beside the badge.
+A screen reader hears "PenguinSlicer is
 not connected to Bambu Lab H2S." and the case's first sentence. When an ending is news, the
 sister design's badge and sentence follow.
 
@@ -357,7 +380,30 @@ failed", "the name was not found on the network", "the connection failed".
 
 ### A printer whose IP address changed
 
-Not an outage. For 24 hours after the connector reconnected at a new IP address:
+A router often gives a printer a new IP address when the printer restarts. Today the connector
+keeps trying the old one for ever. In this design it looks for the printer in two ways during
+an outage:
+
+- **It listens** for the printer's announcement on the network. This sends nothing, but many
+  networks do not pass the announcement on. The incident's network did not when the printer
+  was paired, and the announcement has not yet been heard from the H2S.
+- **It searches** the network its own computer is on. It tries the printer's status port at
+  each address and, where one opens, reads the certificate and compares the serial number. It
+  sends no login and no access code.
+
+"Found" means the status port opened and the certificate holds the paired serial number. A
+printer that is still starting has its port closed, so one search at the start of the outage
+would miss it. The connector searches 1, 2, 5 and 10 minutes into the outage, then every 30
+minutes, and reconnects at the first search after the printer has finished starting. Nobody
+has to act.
+
+The trade-off: a search is a burst of up to 1,022 connection attempts, and a school's or a
+company's network monitoring may flag the computer for it. The search runs only during an
+outage and only on the computer's own network. A printer that moved to a network the computer
+is not on is not found; the user reads its IP address on its screen and enters it on the page.
+Not known: how long the H2S takes to start, and how a managed network reacts to the burst.
+
+After the connector reconnects at a new IP address, the printer details show for 24 hours:
 
 > The printer's IP address changed from 192.168.1.40 to 192.168.1.57 at 2:16 pm. PenguinSlicer
 > found the printer by its serial number and reconnected.
@@ -469,6 +515,16 @@ A new access code is tried at once when the printer responds, whether or not the
 connected. A new IP address is kept only when the paired printer is found there. A wrong value
 never replaces one that works. One line under the field says what happened.
 
+**Where a change waits.** The relay holds an entered value in its memory only, for up to 10
+minutes, until the connector collects it. Nothing is written to the state bucket, so a stolen
+bucket holds no access code. Memory does not survive a deploy, so the page's tab keeps the
+value too and sends it again if the relay lost it; a user with the tab open does not notice a
+deploy. Once the connector has the value, the connector keeps it until the printer responds.
+That covers the incident, where the printer was away for eight hours. The limit of this: a
+connector that stays offline for more than 10 minutes never gets the value, and the user
+enters it again. How often a connector is offline at the moment an access code changes is not
+known.
+
 **After a new access code:**
 
 | What happened | The line |
@@ -480,7 +536,6 @@ never replaces one that works. One line under the field says what happened.
 | The printer rejected it | "The printer rejected that access code. Read the access code on the printer's screen again and enter it." |
 | The printer does not respond | "PenguinSlicer cannot connect to the printer right now. It will try the new access code as soon as the printer responds." |
 | The connector restarted first | "The printer connector restarted before it could try the new access code. Enter the access code again." |
-| This user had 5 rejected within the hour | "The printer rejected 5 access codes from you in the last hour. PenguinSlicer will take another at 3:40 pm." |
 
 **After a new IP address:**
 
@@ -507,11 +562,22 @@ has the whole):
 - Every user of the group may make a change, as every user may pair and unpair.
 - The access code is never stored on the server, never logged and never sent back to a
   browser. It exists outside the connector only on its way there, for at most 10 minutes.
-- The serial check keeps the access code from a device that is not the paired printer
-  ([owner's choice 1](#owners-choice-1-what-the-serial-check-demands)).
-- What is new: the page now says whether an access code is right. A limit of 5 rejected
-  access codes an hour for each user answers that
-  ([owner's choice 7](#owners-choice-7-the-limit-on-rejected-access-codes)).
+- **The serial check.** Today the connector sends the access code to whatever answers at the
+  IP address. In this design it first reads the serial number in the device's certificate,
+  and sends the access code, or moves to a new IP address, only when that is the paired
+  printer's. This stops every accident: a second printer, a reused IP address. It does not
+  stop a person on the same network who forges a certificate with the right serial number,
+  but that person can already take over the IP address today. The check can never lock a
+  real printer out, which a check of the certificate's issuer or key could: the H2S's issuer
+  is not known, and nobody knows whether its key survives a restart, a firmware update or a
+  change of the access code. So the connector logs the issuer and a digest of the key at
+  every connection. A stricter check can be designed from that record.
+- **No limit on rejected access codes.** The page now says whether an access code is right,
+  and PenguinSlicer leaves the limiting of access-code tries to the printer. The log records
+  each try (who entered it, when, for which printer, and whether the printer accepted or
+  rejected it, never the access code), so a run of rejections is still seen. The limits every
+  printer request already has, and the loop guard, apply as they do elsewhere. Whether the
+  printer itself slows repeated wrong logins is not known.
 
 ## How the messages are written
 
@@ -551,146 +617,6 @@ Examples of the rules:
 | "If its window was closed, start it again." | "Check that the printer connector is running on this computer. If it is not, start it." with the link "How to check and start the printer connector" |
 | "Turn the printer off and on." | "If the printer is not printing and not updating, turn it off, wait 10 seconds and turn it on again." |
 
-## Owner's choice 1: what the serial check demands
-
-**What it is.** How the connector decides that a device is the paired printer before it sends
-the access code or moves to a new IP address.
-
-**What the code does today.** Nothing is checked. The connector accepts any certificate and
-sends the access code to whatever answers at the IP address.
-
-| Option | What a user sees | Security and cost |
-|---|---|---|
-| A. The serial number in the certificate | `other_device` only when another printer or device is at the IP address | Stops every accident. Does not stop a person on the same network who forges a certificate with the right serial number; that person can already take over the IP address today |
-| B. A, and the certificate must come from one of Bambu Lab's issuers shipped with the connector | The same, and a real printer is refused when its issuer is not in the shipped list | Stops a forger. The issuers differ by model or firmware. The H2S's is not known, and no public copy of the newer one was found |
-| C. A, and the public key must be the one recorded at the first connection | The same, and the real printer is refused if its key ever changes, cured only by pairing again at the computer | Stops a forger after the first connection |
-
-**Recommendation: A now,** with the issuer and the key logged at every connection. It removes
-the accidents users meet and can never lock a real printer out. B or C follows once the log
-shows the H2S's issuer and whether its key is stable.
-
-**Not known:** the H2S's issuer; whether the key survives a restart, a firmware update and a
-change of the access code.
-
-## Owner's choice 2: where a change waits
-
-**What it is.** Where an entered access code waits until the connector collects it.
-
-**What the code does today.** Both values change only by pairing again at the computer running
-the connector.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| The relay's memory for 10 minutes, sent again by the page's tab after a deploy | A deploy is not noticed while the tab is open. A connector offline for longer never gets it, and the user enters it again | Nothing stored |
-| The relay's memory alone | A deploy during the wait drops it; the user enters it again | Nothing stored |
-| The paired-printer record, for up to a day | A connector offline for hours still collects it | The access code rests in the state bucket, protected by a key kept in the same service |
-
-**Recommendation: the first.** Once the connector has the change, the connector keeps it until
-the printer responds, so the incident's eight hours are covered with nothing stored on the
-server.
-
-**Not known:** how often a connector is offline at the moment an access code changes.
-
-## Owner's choice 3: whether the connector searches its network
-
-**What it is.** How the connector finds a printer whose IP address changed.
-
-**What the code does today.** Pairing listens 5 seconds for the printer's announcement. After
-that the connector tries the IP address it was given, for ever.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| Listen for the announcement only | A changed IP address is followed only on networks that pass the announcement. The incident's network did not when the printer was paired | Nothing sent |
-| Listen, and search the computer's own network | A printer with a new IP address on that network is reconnected with no one acting, at the first search after the printer has finished starting: 1, 2, 5 and 10 minutes into the outage, then every 30 minutes | Up to 1,022 connection attempts in a burst at each search. A school's or a company's network monitoring may flag the computer |
-| Neither | The user reads the new IP address on the printer's screen and enters it on the page | Nothing |
-
-"Found" means that the printer's status port opened and its certificate holds the paired
-serial number. A printer that is still starting is not found until then, which is why the
-early searches repeat.
-
-**Recommendation: listen and search.** Only the search meets the requirement on the one network
-known. It runs only during an outage, on the computer's own network, and sends no access code.
-
-**Not known:** whether the H2S's announcement reaches the connector on any network; how long
-the H2S takes to start; how a managed network reacts to the burst.
-
-## Owner's choice 4: the icon's word
-
-**What it is.** The word on the printer-status icon while PenguinSlicer cannot connect to the
-printer.
-
-**What the code does today.** "Offline" with a grey dot, both when the connector is silent and
-when the connector cannot connect to the printer.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| "Offline" in every case | The word of today | The word is false in three cases: a printer that rejected the access code, accepted a login or answers pings is not offline. A screen reader would hear "…is offline. The printer rejected the access code." |
-| "Not connected" in every case | A word that is true in all nine | A longer word to fit the header at 320 px; a departure from the mockup's word |
-| "Offline" for `connector_offline` and `no_answer`, "Not connected" for the rest | The word matches the case | Two words for a difference the details already explain; the same fit to check |
-| A word of its own for `access_code_rejected` | The one case fixed from the page stands out | One more icon state |
-
-**Recommendation: "Not connected" in every case,** with the grey dot.
-
-**Not known:** whether "Not connected" fits the header at 320 px beside the badge; whether users
-open the printer details from the icon.
-
-## Owner's choice 5: how a printer is named
-
-**What it is.** The name in the heading of the printer details and on the Send button.
-
-**What the code does today.** The name the printer announced when it was paired. A printer
-paired by a typed IP address has none: it is "Bambu Lab printer" until the connector's first
-sync names a model the relay knows from the serial number, and again after every restart of
-the front server. The H2S of the first setup has a name of its own on its screen, which
-PenguinSlicer has never shown.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| As today | "Bambu Lab printer" at times, for the printer that is "Bambu Lab H2S" at others | Nothing |
-| Learn from the printer, and keep it | "Bambu Lab H2S" always; the printer's own name once an announcement is heard | One question to the printer at each connection; two fields in the record |
-| The same, and a user may name the printer on the page | A name the group chose | A field and a route; needed in any case once a group has several printers |
-
-**Recommendation: learn and keep.** A name a user gives belongs to
-[Several printers for a group](../plans/penguin-slicer-plan.md#known-future-work).
-
-**Not known:** whether the H2S tells its model when asked; whether its own name can be read
-without the announcement.
-
-## Owner's choice 6: what every user of the group sees of the computer and the network
-
-**What it is.** Which facts about the computer running the connector and its network the
-printer details show to every user of the group.
-
-**What the code does today.** None. The log holds the computer's system and the printer's IP
-address; the page shows neither.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| Nothing | "the computer running the printer connector", with no hint of which one. The cases about the computer and the IP address lose their figures | Nothing shown |
-| The printer's IP address, the computer's IP address, the computer's system and who paired | "The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.", and the IP addresses in the texts above | Private IP addresses and one person's name are shown to the group. Each user of the group can already pair and unpair the printer |
-| The same, and the computer's name | "…runs on SHOP-LAPTOP" | A computer's name often holds a person's name. The connector does not send it today |
-
-**Recommendation: the second.** A public IP address is shown as "a public IP address". The
-computer's name, its Wi-Fi network's name and every hardware address stay on the computer.
-
-**Not known:** whether a group wants the person who paired named to everyone.
-
-## Owner's choice 7: the limit on rejected access codes
-
-**What it is.** How many wrong access codes the page accepts before it makes a user wait.
-
-**What the code does today.** No access code is entered on the page.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| 5 an hour for each printer | After 5 wrong entries by anyone, nobody can enter the right one until the hour passes | The tightest against guessing; one user locks out the group |
-| 5 an hour for each user | A user who mistypes 5 times waits; another user can still enter the right one | A group of many users has more guesses, still far too few to find an 8-character code |
-| No limit | No waiting | The page becomes a way to try access codes without end |
-
-**Recommendation: 5 an hour for each user.** Only a rejection counts.
-
-**Not known:** whether the printer itself slows or blocks repeated wrong logins.
-
 ## Differences from the code as built
 
 In brief; [the reference](2026-12-07-printer-unreachable-reference.md#differences-from-the-code-as-built)
@@ -704,7 +630,7 @@ lists each document and contract.
 - **The page** replaces two sentences ("…does not answer the computer the printer connector
   runs on…", "Not heard from for 12 minutes.") with the texts above, and gains the heading's
   second line, the two fields and the troubleshooting details.
-- **The icon's word** changes from "Offline" if choice 4 is taken as recommended.
+- **The icon's word** changes from "Offline" to "Not connected".
 - **Three contracts** gain shapes under "To be built".
 - **The session at the H2S** gains what is marked believed here: the WLAN page, a firmware
   update's screen, LAN Only Mode and Developer Mode switched off, a guest network, a restart,

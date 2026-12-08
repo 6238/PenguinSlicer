@@ -2,7 +2,7 @@
 
 The builder's half of
 [the design](2026-12-07-printer-unreachable-design.md). That file holds the cases, every word
-a user reads and the owner's choices. This one holds the mechanisms, what travels, the tests,
+a user reads. This one holds the mechanisms, what travels, the tests,
 and the three tables the cases rest on:
 [which values exist](#appendix-a-which-values-exist-and-from-when),
 [what can be observed](#appendix-b-what-can-be-observed) and
@@ -104,6 +104,10 @@ code, on the status port and the file port, before the login.
   the socket's factory.
 - On the file port, the check stands in a wrapper of the library's file-transfer class.
 
+The check demands the serial number and nothing more, so it can never refuse a real printer.
+It stops accidents, not a forger on the same network. Whether to also demand a known issuer or
+an unchanged key waits on what the log shows.
+
 Each working connection notes `printer_certificate` in the log: the serial number's last 4
 characters, the issuer's name and a digest of the public key. Issuers named by users are
 "BBL CA" and, on an H2C,
@@ -154,11 +158,11 @@ never in the browser's storage, until a result.
 - A change applied twice changes nothing. A result for an `id` the relay does not hold is
   logged and dropped.
 
-**The limit.** The relay counts rejected access codes for each user and printer: 5 in an hour
-(*proposed*). Only a `rejected` result counts, so a deploy, a resend or an offline connector
-uses none up. Past it the route answers `delivery.connection_change_limited` with the time the
-next is taken. A wrong shape is `front.bad_request`; a printer not the group's or not paired,
-the existing codes.
+**Refusals, and no limit of its own.** A wrong shape is `front.bad_request`; a printer not
+the group's or not paired gets the existing codes. The route is counted with the other changes
+a user makes to the printer, as every printer request is. The relay keeps no count of rejected
+access codes and refuses no change because earlier ones were rejected: limiting tries is the
+printer's job.
 
 **Later: adding a printer from the page.** That feature would send the serial number, the
 address and the access code as the connection values of a printer the connector does not hold
@@ -171,8 +175,12 @@ several printers, and the name a printer has before it ever connected
 - **Who may.** Every user of the group, as for pairing and unpairing. The route follows the
   rules of every printer request: signed in, the current group, the wizard's mark, which
   refuses a page of another site.
-- **What is new.** The page now says whether an access code is right; the limit above answers
-  it. Five an hour for each user is far from enough to guess an 8-character code.
+- **What is new.** The page now says whether an access code is right. PenguinSlicer leaves the
+  limiting of access-code tries to the printer and sets none of its own. The relay's
+  `connection_change` line records each try: the user, the time, the printer, the value's name
+  and the result, never the access code. A run of rejections is therefore visible in the log.
+  The ordinary limits of every printer request and the loop guard still apply. Whether the
+  printer slows repeated wrong logins is not known.
 - **Where the access code is.** Outside the connector, only in flight: the tab's memory, the
   request, the relay's memory for at most 10 minutes, the sync answers. It is never written to
   the state bucket, the log, telemetry or a page, and never sent back to a browser. A stolen
@@ -244,7 +252,7 @@ So that a case nobody foresaw is understood from the server alone:
   result.
 - **The relay** writes `printer_outage` when an outage begins, `printer_case` at each change
   of case, `printer_connected` when it ends, and `connection_change` at each change of its
-  state with the user and the value's name.
+  state with the user, the value's name and the result.
 - **The page** writes one of its lines when it first shows a case's text, with the case.
 - **No line holds an access code.** A hardware address is logged as a digest, enough to see
   that it changed. The existing lines `printer_connecting`, `printer_connect_failed` and
@@ -269,7 +277,7 @@ At the lowest level; no joined test, since nothing here needs real processes tog
 |---|---|
 | The connector (fake clock, the link's faults, recorded tool output for each system) | Each case from its observations, "not read" included; the order of the cases; the incident's lines replayed give `access_code_rejected`, then `no_answer` with the earlier rejection; the probe's and the search's rhythm; no access code sent before the serial check; following; each result of a connection change, with the printer connected and not; the secret guard on every access code, tried or kept |
 | The simulated printer | A rejected login, closed ports, a status port that opens late, a certificate with another serial number, a new access code accepted, a second address |
-| The relay (fake clock, the bench's restart and overlap) | The record's fields; the time of loss for each kind of connector; a connection change's life, its limit for each user and its absence from store and log; each pairing of old and new |
+| The relay (fake clock, the bench's restart and overlap) | The record's fields; the time of loss for each kind of connector; a connection change's life, its log line for each try with no value in it, and its absence from the store; each pairing of old and new |
 | The front server, the contracts | No access code in a line or an error report; the examples under "To be built"; the words check |
 | The wizard, on Node (fake clock) | Every text and step of every case, with each value present and absent; the tab's resend, and its forgetting when another `id` appears; the design's worked examples as fixtures |
 
@@ -284,7 +292,7 @@ and until then every row of appendix B that names a tool stays believed.
   [What is logged](#what-is-logged), a sync made due by a change of case, `found_by` gaining
   `entered` and `searched`.
 - **The relay:** the key `outage` kept and passed on, the record's new fields, the time of
-  loss, the connection change with its limit, the lines.
+  loss, the connection change, the lines.
 - **The contracts, under "To be built":**
   [the connector and the relay](../../contracts/connector-relay.md) (the snapshot's keys, the
   answer's `connection_change`, three abilities, a fifth cause that answers a held sync, the
@@ -324,7 +332,7 @@ stand-in otherwise.
 | The time of the last connection | In memory (`PrinterLink._document_at`); sent as `report_age_s`. Lost when the connector restarts. In this design also in the file of the last connection | The printer's first message in the running connector; with this design, pairing | The third last-connected sentence |
 | The time the access code was first rejected | The try's reason `access_code`, in memory | The first rejected try of the outage | The line is left out |
 | The computer's IP address and network, now and at the last connection | Not read today | The first working connection of a connector of this version | `connector_computer_moved` does not hold |
-| The computer's system | Telemetry's `os`; in this design also in the snapshot and the record | The connector's first report | The sentence is left out, and both commands are shown |
+| The computer's system | Telemetry's `os`; in this design also in the snapshot and the record | The connector's first report | The sentence is left out |
 | Who paired, and when | The record's `paired_by` and `paired_at` | The moment the pairing code was typed on the page | None needed |
 | Another serial number at the address | Not read today. In this design: the certificate | A try or a search in which a device completed the secure connection | The second form of `other_device` |
 | The time the connector was last heard | The relay's memory; `silent_since` in the record once offline | The connector's first sync | "for at least" (built: `silent_at_least`) |
