@@ -227,6 +227,13 @@ class Delivery:
         #: PRINT_VANISH_SECONDS, or RESTORED_VANISH_SECONDS for a print taken up from its
         #: record after a restart until this process has seen it under way.
         self.vanish_after_s = PRINT_VANISH_SECONDS
+        #: When the printer's report last showed this print going (`running` or `paused`), in
+        #: this process: the last end's `ended_after`; None until it has (after a restart, an
+        #: ending learned in a silence is a bound).
+        self.going_at = None
+        #: When the printer's report first showed this print ended (finished or failed), the
+        #: start of an end's hold: the last ending's `ended_at`; None until it has.
+        self.end_read_at = None
         self.finished_at = None
         self.stale_age = None
         self.cancel_requested = False
@@ -458,7 +465,7 @@ class Delivery:
                 # It was shown ended: a cancelling code now is still the sign of its stop
                 # (a printer that names no file once a print is over), else the held end
                 # stands and settles in its time.
-                if reading is not None and is_stop_sign(reading.fault):
+                if reading is not None and is_stop_sign(reading.end_fault):
                     extras = self.held_end[2]
                     self.held_end = None
                     self._ended(now, Ending(CANCELLED, stopped_by={'kind': 'printer'}), extras)
@@ -485,6 +492,10 @@ class Delivery:
         self.not_seen_since = None
         self.last_shown_at = now
         self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
+        if state in _GOING:
+            self.going_at = now
+        elif self.end_read_at is None:
+            self.end_read_at = now
         if reading is not None:
             self.seen.take(reading)
             given = self.seen.figures_given
@@ -518,7 +529,12 @@ class Delivery:
             under_way = 'printing'          # no stage to tell the preparation by
         if state in ('finished', 'error'):
             # An end is no wait: what the wait showed goes, and the rule decides how it ended.
+            # Its code is looked for in `print_error`, then in `fail_reason`, which keeps the
+            # last code after `print_error` clears (printer_reading.END_FAULT_FIELDS); else
+            # the fault as read, a health report.
             was_waiting = self.stage == 'waiting_for_person'
+            if reading is not None and reading.end_fault is not None:
+                fault = reading.end_fault
             end = ending(state == 'finished', fault, was_waiting, self.print_stop_by)
             if end.state != FAILED:
                 self.held_end = None

@@ -16,7 +16,7 @@ import pytest
 from penguin_delivery_relay import UnknownDelivery
 from penguin_delivery_relay.contract import RelaySettings
 
-from service_fakes import ALEX, CODE, GROUP, Bench, sliced_file
+from service_fakes import ALEX, CODE, GROUP, Bench, running, sliced_file
 
 #: The relay's default overlap after its start.
 OVERLAP_S = RelaySettings().overlap_s
@@ -335,3 +335,27 @@ def test_a_send_through_the_new_relay_is_not_taken_twice_while_it_is_written(old
     store.put = real_put
     assert new.log.events('record_found') == []
     assert new.relay.delivery(ALEX, job).status == 200
+
+
+def test_two_relays_write_one_ending(old):
+    """The connector's syncs reach both front servers during a deploy: each reads the end of
+    the print, and the paired-printer record takes one ending, written once, with one line."""
+    old.paired()
+    job = old.printing()
+    new = old.restarted()
+    new.relay.printer(ALEX)                        # the new relay holds the delivery job too
+    new.sync(running(f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'))
+    old.finish(job)
+    new.finish(job)
+    endings = old.log.events('printer_ending') + new.log.events('printer_ending')
+    assert [line['ending_id'] for line in endings] == [job]
+    assert new.relay.printer(ALEX).body['printer']['last_ending']['id'] == job
+    # A print started on the printer's screen, seen by both: one id, one ending.
+    for bench in (old, new):
+        bench.sync(running('Bracket.gcode.3mf'))
+    for bench in (old, new):
+        bench.sync(dict(running('Bracket.gcode.3mf'), state='finished'))
+    endings = old.log.events('printer_ending') + new.log.events('printer_ending')
+    assert len(endings) == 2 and endings[-1]['rule'] == 'seen_at_printer'
+    assert (old.relay.printer(ALEX).body['printer']['last_ending']
+            == new.relay.printer(ALEX).body['printer']['last_ending'])

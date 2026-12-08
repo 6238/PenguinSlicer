@@ -48,7 +48,10 @@ def test_every_line_is_a_component_an_event_and_plain_json_fields(bench):
         assert isinstance(event, str) and event
         assert isinstance(fields, dict) and plain_json(fields), (event, fields)
         assert not CALLERS & set(fields), (event, fields)
-        assert None not in fields.values(), (event, fields)
+        if event != 'printer_ending':
+            # `printer_ending` names every field of the contract's line, null where the
+            # ending or the printer's report has none (relay-caller.md, "The log").
+            assert None not in fields.values(), (event, fields)
 
 
 def test_the_relay_writes_no_file_no_output_and_no_log_of_its_own(bench, monkeypatch,

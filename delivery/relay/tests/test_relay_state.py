@@ -7,10 +7,14 @@ entry point applies the key."""
 import re
 import unittest
 
+import pytest
+
 from penguin_delivery_relay import relay as relay_module
 from penguin_delivery_relay.relay import PrinterRelay
 
 from relay_fakes import IDLE, FakeClock, running
+from service_fakes import ALEX, H2S_SERIAL, Bench
+from service_fakes import IDLE as SERVICE_IDLE
 
 
 class TestAlphabet(unittest.TestCase):
@@ -487,3 +491,57 @@ class TestStripJobSuffix(unittest.TestCase):
 
     def test_a_non_string_passes_through(self):
         self.assertIsNone(relay_module.strip_job_suffix(None))
+
+
+# -- the printer object's `state`: what the printer can do now (contracts/wizard-front-server.md,
+# "To be built: state without failed") ------------------------------------------------------
+
+#: 0500-0200-0003-000A, level 3, which stood all day on Sun 2026-12-06 on a printer that
+#: printed normally; and a level 1 report.
+LEVEL_3 = {'attr': 83886592, 'code': 196618}
+LEVEL_1 = {'attr': 0x03000100, 'code': 0x00010001}
+
+
+def _printer_report(main, **fields):
+    return dict({'gcode_state': main, 'stg_cur': -1, 'print_error': 0, 'fail_reason': '0',
+                 'hms': []}, **fields)
+
+
+def _sync(bench, state, main, file='', **fields):
+    snapshot = dict(SERVICE_IDLE, state=state, file=file, job_name=file,
+                    printer=dict(SERVICE_IDLE['printer'], serial=H2S_SERIAL),
+                    printer_report=_printer_report(main, subtask_name=file, **fields),
+                    printer_report_cut=False)
+    assert bench.sync(snapshot).status_code == 200
+
+
+@pytest.mark.parametrize('state, main, fields', [
+    ('error', 'FAILED', {'fail_reason': '50348044'}),
+    ('error', 'FAILED', {'print_error': 0x03004001}),
+    ('error', 'FAILED', {}),
+    ('finished', 'FINISH', {}),
+    ('idle', 'IDLE', {'hms': [LEVEL_1]}),
+])
+def test_free_whatever_the_last_print_did(state, main, fields):
+    """The relay never sends `failed`: with no print going the printer is free, whatever its
+    main state and however its last print ended, and a send is taken."""
+    bench = Bench().paired()
+    _sync(bench, state, main, **fields)
+    assert bench.relay.printer(ALEX).body['printer']['state'] == 'free'
+    bench.send()
+
+
+def test_a_level_3_report_on_a_usable_printer_raises_nothing():
+    bench = Bench().paired()
+    for _ in range(3):
+        _sync(bench, 'finished', 'FINISH', hms=[LEVEL_3])
+        bench.clock.advance(60)
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['printer_notice']) == ('free', None)
+    job = bench.printing()
+    _sync(bench, 'running', 'RUNNING', file=f'Part-{job}.gcode.3mf', stg_cur=0, layer_num=4,
+          hms=[LEVEL_3])
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert printer['state'] == 'printing'
+    assert printer['current']['printer_fault'] is None
+    assert printer['printer_notice'] is None

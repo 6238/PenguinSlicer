@@ -1,0 +1,14 @@
+{
+  "source": "invented",
+  "idle": {"gcode_state": "FINISH", "stg_cur": -1, "mc_percent": 100, "mc_remaining_time": 0, "layer_num": 74, "total_layer_num": 74, "gcode_file": "", "subtask_name": "", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]},
+  "upload": {},
+  "start": "accept",
+  "description": "A print that fails by itself partway, nobody stopping it. INVENTED: a print that fails by itself has never been seen at the real printer. Believed from what a stop showed on Sat 2026-12-05: the print goes FAILED at layer 51 of 74 with print_error 0 and its code in fail_reason alone, in decimal ('50348038', 0x03004006, 'The nozzle is clogged.' in Orca's table for the H2S, an invented choice of code), which then stands; the level-3 health report 0500-0200-0003-000A stands throughout, as it stood all day on Sun 2026-12-06.",
+  "believed": ["the whole sequence: a print that fails by itself has never been seen at the real printer", "the code reaching fail_reason with print_error 0, as after a stop"],
+  "messages_after_start": [
+    {"after_s": 1.0, "message": {"print": {"command": "push_status", "gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 50, "mc_remaining_time": 20, "layer_num": 40, "total_layer_num": 74, "gcode_file": "/data/Metadata/plate_1.gcode", "subtask_name": "{subtask}", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 60.0, "message": {"print": {"command": "push_status", "gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 69, "mc_remaining_time": 12, "layer_num": 51, "total_layer_num": 74, "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 9.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348038", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 5.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348038", "hms": [{"attr": 83886592, "code": 196618}]}}}
+  ]
+}

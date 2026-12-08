@@ -1,0 +1,23 @@
+{
+  "source": "invented",
+  "idle": {"gcode_state": "FINISH", "stg_cur": -1, "mc_percent": 100, "mc_remaining_time": 0, "layer_num": 74, "total_layer_num": 74, "gcode_file": "", "subtask_name": "", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]},
+  "upload": {},
+  "start": "accept",
+  "stop": "obey",
+  "description": "A print stopped from PenguinSlicer, then the printer idle under FAILED until the next print. Written by hand from the values the hosted log of Sat 2026-12-05 22:28 to Sun 2026-12-06 21:59 (Pacific) recorded and the design of Mon 2026-12-07 quotes, not cut from that log, which this build could not reach: the print goes RUNNING through its layers; a stop from PenguinSlicer in Orca's form is taken and echoed; the print goes FAILED with print_error 0x0300400C ('The task was canceled.') and fail_reason 0, fail_reason following print_error one message later as '50348044' (0x0300400C in decimal), print_error then clearing to 0 while fail_reason keeps the code. FAILED, print_error 0 and fail_reason '50348044' then stand: the log showed them for about 18 h 44 min, until the next print, which the printer took straight from FAILED; here they stand for four whole status messages a few hours apart. The health report 0500-0200-0003-000A (level 3) stands throughout, as it stood all day on a printer that printed normally. SEEN in that log: FAILED standing after a stop from the page, fail_reason keeping 0300-400C after print_error cleared, the level-3 report standing, and a print accepted straight from FAILED; the exact moments of each message and the figures of the layers are invented.",
+  "believed": ["the moments of each message and the figures of the layers: written by hand, to be cut from the log at its next reading"],
+  "messages_after_start": [
+    {"after_s": 1.0, "message": {"print": {"command": "push_status", "gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 10, "mc_remaining_time": 40, "layer_num": 6, "total_layer_num": 74, "gcode_file": "/data/Metadata/plate_1.gcode", "subtask_name": "{subtask}", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 60.0, "message": {"print": {"command": "push_status", "gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 14, "mc_remaining_time": 37, "layer_num": 9, "total_layer_num": 74, "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 60.0, "message": {"print": {"command": "push_status", "gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 18, "mc_remaining_time": 34, "layer_num": 12, "total_layer_num": 74, "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}}
+  ],
+  "stopped": [
+    {"after_s": 0.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 50348044, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 1.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 50348044, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 5.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 3600.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 21600.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 21600.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 21600.0, "message": {"print": {"command": "push_status", "gcode_state": "FAILED", "stg_cur": -1, "print_error": 0, "fail_reason": "50348044", "hms": [{"attr": 83886592, "code": 196618}]}}}
+  ]
+}

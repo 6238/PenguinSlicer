@@ -256,6 +256,10 @@ def make_connector_app(relay):
         relay.print_stop_answered(printer, body)
         reading = relay.read_report(printer, body)
         job = relay.engine.store_status(printer, body, progress, reading=reading)
+        # The print going at the printer, the end of one seen there, the printer's word alone
+        # and the printer notice (README-details.md, "The last print's ending"), before the
+        # print stop's step can drop a stop sent for the print that ended.
+        relay.printer_seen(printer, body, reading)
         # A print going from another source than the one its send named: one line.
         relay.source_used(printer, reading)
         relay.clear_silence(connector, group)

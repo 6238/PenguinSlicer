@@ -198,9 +198,29 @@ PAUSED_MAIN_STATES = frozenset({'PAUSE'})
 #: place, so that the log can correct it. `print_error` was seen 0 all through the first real
 #: print, and at its end (Sat 2026-12-05); a value other than 0 is believed from Orca.
 FAULT_FIELDS = ('print_error',)
+#: The fields an ending's code is looked for in, in order, read only to read how a print
+#: ended (its cancelling code or its fault), never for a print's fault while it goes and never
+#: for a printer notice: the field, its form, and its mark. `fail_reason` is a text of decimal
+#: digits ("0" for none); it follows `print_error` one message later and keeps the last code
+#: after `print_error` clears, until the next print's first RUNNING, so in the next print's
+#: PREPARE it still holds the previous print's code.
+END_FAULT_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ('print_error', 'integer',
+     f'{_SEEN_FIRST_PRINT}: 0 all through; a value other than 0 believed from Orca; '
+     'seen Sat 2026-12-05 to clear to 0 after the end of a stopped print'),
+    ('fail_reason', 'decimal text',
+     'seen Sat 2026-12-05 for a stop ("50348044", 0300-400C, standing after print_error '
+     'cleared until the next print, about 18 h 44 min); believed for a failure, which has '
+     'never been seen at the real printer'),
+)
 #: The levels of a health report that make a fault serious (1 fatal, 2 serious): the one
-#: table that says which levels count.
+#: table that says which levels count. While no print is going, one that stands is a printer
+#: notice (believed; seen once, 07FF-2000-0002-0004 for 10 s on Sun 2026-12-06); a level 3
+#: report is never one (seen: 0500-0200-0003-000A stood all day Sun 2026-12-06, idle and
+#: printing, on a printer that printed normally).
 SERIOUS_LEVELS = frozenset({1, 2})
+#: The most characters of `fail_reason` taken: a 32-bit code is at most ten digits.
+MAX_FAIL_REASON_CHARS = 10
 
 #: The figures: the reading's name, the report's key, the largest value taken (the least is
 #: 0), and its mark. Each a whole number, as Orca reads it. The percent and minutes are the
@@ -364,6 +384,14 @@ class Reading:
     name: Optional[str] = None
     nozzle: Optional[Nozzle] = None
     sources: Optional[tuple] = None
+    #: The code a print ended with, read from END_FAULT_FIELDS in order (an error of the
+    #: print), or None: read only for an ending.
+    end_fault: Optional[Fault] = None
+    #: Every health report standing, as Faults with their levels, in the printer's order.
+    health: tuple = ()
+    #: What the report gave, for the log's `printer_ending`: `gcode_state`, `print_error` and
+    #: `fail_reason` as given (None when absent; a text cut to MAX_FAIL_REASON_CHARS * 4).
+    given: Optional[dict] = field(default=None, compare=False)
 
 
 NOTHING = Reading()
@@ -412,7 +440,77 @@ def read(printer_report, serial, log: Callable[[str, object], None]) -> Reading:
         fault=fault, serious=serious, all_codes=codes,
         name=name[:MAX_NAME_CHARS] if isinstance(name, str) and name else None,
         nozzle=nozzle(printer_report, log),
-        sources=tuple(found) if found is not None else None, **values)
+        sources=tuple(found) if found is not None else None,
+        end_fault=end_fault(printer_report, serial, log),
+        health=_health(printer_report, serial),
+        given=_given(printer_report), **values)
+
+
+def _given(report):
+    """`gcode_state`, `print_error` and `fail_reason` as the report gave them, for the log: a
+    text cut short, a value of another kind as None."""
+    kept = {}
+    for name, key in (('main_state', 'gcode_state'), ('print_error', 'print_error'),
+                      ('fail_reason', 'fail_reason')):
+        value = report.get(key)
+        if isinstance(value, str):
+            value = value[:MAX_FAIL_REASON_CHARS * 4]
+        elif not (_int(value) and abs(value) < 2 ** 32):
+            value = None
+        kept[name] = value
+    return kept
+
+
+def fail_reason_key(value):
+    """The key of a `fail_reason` (decimal digits, "0" for none, as a text or a whole number)
+    as eight capital hexadecimal digits, as `print_error`'s; None for none and for any other
+    form."""
+    if isinstance(value, str) and value.isascii() and value.isdigit() \
+            and len(value) <= MAX_FAIL_REASON_CHARS:
+        value = int(value)
+    if not _int(value) or not 0 <= value < 2 ** 32:
+        return None
+    return faults.print_error_key(value)
+
+
+def end_fault(report, serial, log: Callable[[str, object], None] = lambda path, value: None) \
+        -> Optional[Fault]:
+    """The code a print ended with, from END_FAULT_FIELDS in order: `print_error`, then
+    `fail_reason`; an error of the print, or None when neither holds one. A value of another
+    form is a line (`print_error`'s is written by the reading of its fault), and read as
+    none."""
+    if not isinstance(report, dict):
+        return None
+    for key_name, form, _mark in END_FAULT_FIELDS:
+        value = report.get(key_name)
+        if value is None:
+            continue
+        if form == 'integer':
+            key = faults.print_error_key(value)
+        else:
+            key = fail_reason_key(value)
+            if key is None and value not in ('0', 0):
+                log(f'print.{key_name}', value)
+        if key is not None:
+            return Fault(key, 'print_error', faults.shown(key), faults.message(serial, key))
+    return None
+
+
+def _health(report, serial):
+    """Every readable health report of the report, as Faults with their levels."""
+    entries = report.get('hms')
+    found = []
+    for entry in entries if isinstance(entries, list) else ():
+        if not isinstance(entry, dict):
+            continue
+        key = faults.health_key(entry.get('attr'), entry.get('code'))
+        if key is None:
+            continue
+        fault = Fault(key, 'health', faults.shown(key), faults.message(serial, key),
+                      faults.level(entry['code']))
+        if fault not in found:
+            found.append(fault)
+    return tuple(found)
 
 
 def _faults(report, serial, log):

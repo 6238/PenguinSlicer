@@ -885,6 +885,8 @@ class PrinterRelay:
                 'cancel_requested': delivery.cancel_requested or bool(
                     job is not None and job['cancel_requested']),
                 'finished_at': delivery.finished_at,
+                'going_at': delivery.going_at,
+                'end_read_at': delivery.end_read_at,
                 'sequence': delivery.sequence,
                 'report': copy.deepcopy(delivery.report),
                 'marks': delivery.seen.as_record(),
