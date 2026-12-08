@@ -129,7 +129,10 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   const lc = last ? [last.sentence] : [];
   const view = { case: o.case, first: null, paragraphs: [], computer: null, steps: [], works: O.WITHIN_2_MINUTES, open: null, trouble: [] };
   const unknownFirst = () => { view.first = O.CANNOT_CONNECT; view.paragraphs.push([O.CANNOT_CONNECT, ...lc].join(' ')); };
-  const noAnswerSteps = () => (address ? O.NO_ANSWER_STEPS(address) : O.NO_ANSWER_STEPS('').filter((_, i) => i !== 2)).map((s) => step(s));
+  // A step compares the printer's screen with the IP address in use: never with "a public IP
+  // address", whose steps take the form without an IP address.
+  const stepAddress = printer.address === 'public' ? null : address;
+  const noAnswerSteps = () => (stepAddress ? O.NO_ANSWER_STEPS(stepAddress) : O.NO_ANSWER_STEPS('').filter((_, i) => i !== 2)).map((s) => step(s));
   switch (o.case) {
     case 'connector_offline': {
       view.first = O.OFFLINE_FIRST;
@@ -180,7 +183,7 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
         view.first = O.OTHER_DEVICE_FIRST(address);
         const tail = last && last.form === 'last' ? [O.LAST_CONNECTED_THERE(last.m.at)] : lc;
         view.paragraphs.push([view.first, ...tail].join(' '));
-        view.steps = O.OTHER_DEVICE_STEPS(address).map((s) => step(s));
+        view.steps = stepAddress ? O.OTHER_DEVICE_STEPS(stepAddress).map((s) => step(s)) : noAnswerSteps();
       } else {
         unknownFirst();
         view.steps = noAnswerSteps();
@@ -196,7 +199,7 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
       if (address) {
         view.first = o.device === 'printer' ? O.NOT_ACCEPTING_PRINTER(address) : O.NOT_ACCEPTING_DEVICE(address);
         view.paragraphs.push([view.first, ...lc].join(' '));
-        view.steps = O.NOT_ACCEPTING_STEPS(address).map((s) => step(s));
+        view.steps = O.NOT_ACCEPTING_STEPS(stepAddress ?? '').filter((_, i) => stepAddress || i !== 3).map((s) => step(s));
       } else {
         unknownFirst();
         view.steps = noAnswerSteps();

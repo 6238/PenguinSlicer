@@ -363,6 +363,13 @@ test('a public IP address is shown as "a public IP address", and a sentence neve
   assert.ok(!JSON.stringify(v).match(/\bpublic\b(?! IP address)/));
 });
 
+test('no step compares with a public IP address: the steps take their form without an IP address', () => {
+  for (const name of Object.keys(EACH_CASE)) {
+    const steps = view({ ...EACH_CASE[name].printer, address: 'public' }).steps.map((s) => s.text);
+    assert.ok(!steps.some((s) => s.includes('a public IP address')), `${name}: ${steps.join(' | ')}`);
+  }
+});
+
 // ---- the design's worked examples
 
 test('the worked examples: example 1, the incident at 2:20 pm, line for line', () => {

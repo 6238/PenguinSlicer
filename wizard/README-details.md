@@ -4286,6 +4286,9 @@ models read.
   with the first last-connected sentence; otherwise the case's own last-connected sentence follows.
   A `public` address reads "a public IP address" everywhere, the heading's second line without "IP
   address" before it.
+- **A public IP address in the steps**: with `address` `public`, the steps take the form they
+  have without an IP address (no step compares the printer's screen with "a public IP
+  address"); the paragraphs still name it so.
 - **The search's line** only in the four cases that search and for a search of at least 1
   address, "The printer was not found." only
   when `found` is false; the timeout's seconds are `last_try_took_s` when it is above 0, else 5;
