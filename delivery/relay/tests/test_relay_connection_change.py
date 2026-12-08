@@ -194,6 +194,10 @@ def test_each_state_of_a_change(bench, state):
     bench, change_id = to_state(bench, state)
     held = shown(bench)
     assert (held['id'], held['state']) == (change_id, state)
+    # The values are in memory only while the change waits to be collected.
+    # (Read as a bool, so that a failure prints no value.)
+    forgotten = bench.relay._changes[GROUP].values is None
+    assert forgotten is (state != 'sending')
     [last] = [line for line in lines(bench) if line.get('change_id') == change_id][-1:]
     assert last['state'] == state
     assert last['values'] == ['access_code'] and last['user_key'] == ALEX.user_key
