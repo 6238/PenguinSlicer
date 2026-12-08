@@ -454,7 +454,7 @@ Sun 2026-12-06:
   [the build plan's list](2026-12-08-last-print-ending-plan.md#what-stays-believed-after-the-build),
   and [the session at the H2S](../guides/session-at-the-h2s.md#the-last-prints-ending-and-the-printers-state)
   turns those a person can provoke into cases to make at the printer. The icon's and the
-  details' new screens in the pictures beside the mockup are not drawn yet. Next is the
+  details' new screens are drawn in the pictures beside the mockup. Next is the
   owner's: a deploy, and those cases.
 
 - **A first round of work on quality and serviceability was built on Mon 2026-12-07,** after

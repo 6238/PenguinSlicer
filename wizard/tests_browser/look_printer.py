@@ -57,7 +57,30 @@ BUILT_ONLY = [
     ("not-understood", "A state not understood"),
     ("not-followed", "Offline, after the user stopped following a print"),
     ("outdated", "Free, with the connector out of date"),
+    # the last print's ending (the design of Mon 2026-12-07), each with an id of its own, so that
+    # one seen while its details are open leaves the next one's badge
+    ("ending-finished-yours", "Free, news: the user's own print finished (the green tick)"),
+    ("ending-stopped", "Free, news: a print stopped from the page (the grey square)"),
+    ("ending-at-printer", "Free, news: a print started on the printer's screen failed"),
+    ("ending-past", "Free, an ending past the news window: one grey line"),
+    ("ending-span", "Free, an ending told as a span"),
+    ("ending-printer-word", "Free, the printer's word alone"),
+    ("ending-not-followed", "Free, after PenguinSlicer stopped following a print"),
+    ("notice", "Free, with a printer notice (amber), Send on"),
 ]
+#: The examples of the last print's ending, and the id each is given here.
+ENDING_STATES = {
+    "ending-finished-yours": ("printer-free-news-finished-yours.json", "j0000a001"),
+    "ending-stopped": ("printer-free-stopped-from-page.json", "j0000a002"),
+    "ending-at-printer": ("printer-free-at-printer-news.json", "e0000000000000a03"),
+    "ending-past": ("printer-free-news-failed.json", "j0000a004"),
+    "ending-span": ("printer-free-span.json", None),
+    "ending-printer-word": ("printer-free-printer-word.json", None),
+    "ending-not-followed": ("printer-free-not-followed.json", None),
+    "notice": ("printer-free-notice.json", None),
+}
+#: Past the news window of 12 hours: 13 hours old.
+PAST_WINDOW_S = 13 * 3600
 
 
 def example(name):
@@ -200,6 +223,15 @@ def body_of(kind, words, now):
     if kind == "outdated":
         free["printer"]["connector"] = {"version": "1.0.3", "outdated": True}
         return free
+    if kind in ENDING_STATES:
+        name, ending_id = ENDING_STATES[kind]
+        body = example(name)
+        ending = body["printer"].get("last_ending")
+        if ending_id is not None:
+            ending["id"] = ending_id
+        if kind == "ending-past":
+            ending["ended_age_s"] = PAST_WINDOW_S
+        return body
     raise ValueError(kind)
 
 
@@ -220,8 +252,10 @@ def wizard_pictures(browser, server, width, words):
     heights = {}
     for kind, _ in MOCKUP_STATES + BUILT_ONLY:
         server.set_printer(body_of(kind, words, now))
-        # the status marked as asked for, then asked afresh: the answer replaces the marked one
-        run(page, "wizard.store.set({printerStatus: {...wizard.store.get().printerStatus, asked: true}}); wizard.printerStatus.refresh();")
+        # the status marked as asked for, then asked afresh: the answer replaces the marked one;
+        # each state shown as if alone, never after the state "unpaired" (on the paused clock an
+        # ending would otherwise belong to the pairing before)
+        run(page, "wizard.store.set({printerStatus: {...wizard.store.get().printerStatus, asked: true, unpairedAt: null}}); wizard.printerStatus.refresh();")
         for _ in range(500):
             if run(page, "return !wizard.store.get().printerStatus.asked;"):
                 break
