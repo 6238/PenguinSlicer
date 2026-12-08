@@ -4326,7 +4326,9 @@ storage refused, seen holds in the tab's memory.
 
 **The page's lines**: `reports.js`'s `endingLine` sends `last_ending_badge_shown` when this browser
 first draws an ending's badge (an entry without `badge_ms` or `seen_ms`) and `last_ending_seen` when
-it is seen, with `ending_id` and `ended`, once a page load for each, within `REPORTS_PER_MIN`; any
+it is seen, with `ending_id` and `ended`, once a page load for each, within `REPORTS_PER_MIN`, a
+line over the limit held until the limit lets it go (never dropped, since the lines are the log's
+count of badges shown and endings seen); any
 answer that does not take one (a front server of before answers `400` `front.bad_request`, and a
 report is sent once, so a refusal and a lost answer look alike) ends both for the page load.
 

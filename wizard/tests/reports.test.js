@@ -66,6 +66,21 @@ test('last ending lines once an ending: each line once for each ending, with the
   await assert.rejects(reports.endingLine('page_failed', fields));
 });
 
+test('last ending lines once an ending: a line over the reports a minute waits for the limit, never lost', async () => {
+  const { server, reports, clock } = setUp({ step: () => 'send' });
+  for (let i = 0; i < REPORTS_PER_MIN; i += 1) assert.equal(await reports.failure('page_failed', { detail: `x${i}` }), true);
+  let taken = null;
+  reports.endingLine('last_ending_badge_shown', { ending_id: 'j7c41a9e2', ended: 'failed' }).then((v) => { taken = v; });
+  await clock.advance(59_999);
+  assert.equal(taken, null);
+  assert.equal(sent(server).length, REPORTS_PER_MIN);
+  await clock.advance(1);
+  assert.equal(taken, true);
+  assert.equal(sent(server).at(-1).what, 'last_ending_badge_shown');
+  // still once an ending
+  assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'j7c41a9e2', ended: 'failed' }), false);
+});
+
 test('last ending lines once an ending: a front server of before refuses the line, and the page sends none again', async () => {
   const { server, reports, clock } = setUp();
   server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));

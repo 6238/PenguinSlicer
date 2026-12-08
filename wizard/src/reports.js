@@ -113,14 +113,21 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
 
     // endingLine(what, {ending_id, ended}): last_ending_badge_shown or last_ending_seen, once a page
     // load for each ending, and never again once one was not taken; within the
-    // reports a minute, as every report. Resolves to whether it was taken. An id or an ending the
+    // reports a minute, as every report, a line over it held until the limit lets it go. Resolves
+    // to whether it was taken. An id or an ending the
     // contract does not allow is never sent.
     async endingLine(what, { ending_id: id, ended } = {}) {
       if (!ENDING_LINES.has(what)) throw new Error(`${JSON.stringify(what)} is not an ending line`);
       const key = `${what} ${id}`;
       if (endingLinesRefused || endingLinesSent.has(key) || typeof id !== 'string' || !ENDING_ID.test(id) || !ENDED.has(ended)) return false;
       endingLinesSent.add(key);
-      if (!signedIn() || !take()) return false;
+      // (over the reports a minute, the line waits for the limit to let it go rather than being
+      // lost: it is the log's count of badges shown and endings seen, and comes at most twice an
+      // ending)
+      while (signedIn() && !endingLinesRefused && !take()) {
+        await new Promise((resolve) => { clock.after(Math.max(0, sentAt[0] + 60_000 - clock.now()), resolve); });
+      }
+      if (!signedIn() || endingLinesRefused) return false;
       const body = {
         page, what, step: step(),
         browser: text(environment.browser, BROWSER_CHARS),
