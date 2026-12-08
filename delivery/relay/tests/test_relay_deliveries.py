@@ -1362,13 +1362,12 @@ class TestOnlyThisPrintsFigures:
         assert shop.printer()['state'] == 'free'
         assert shop.send_answer().status == 202
 
-    def test_an_idle_printer_with_a_level_1_health_report_shows_as_it_does_today(self, shop):
-        """As the connector's levels 1 and 2 did before PR-9: failed, and a send allowed."""
+    def test_an_idle_printer_with_a_level_1_health_report_takes_a_send(self, shop):
+        """A send is allowed whatever stands on the printer's screen; that the printer reads
+        free is test_relay_state.py's."""
         shop.sync(shop.reported(file='', state='idle', stg_cur=255,
                                 hms=[{'attr': BED_ATTR, 'code': LEVEL_1}]))
-        assert shop.printer()['state'] == 'failed'
         shop.sync(shop.reported(file='', state='idle', print_error=PLATE))
-        assert shop.printer()['state'] == 'failed'
         assert shop.send_answer().status == 202
 
     def test_a_connector_without_the_ability_is_shown_as_it_reports(self, shop):

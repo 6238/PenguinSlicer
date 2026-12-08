@@ -50,6 +50,17 @@ second print of Sat 2026-12-05, every step seen that day: `paused_while_preparin
 0x05008086 while homing, a resume at the screen, a second pause on 0x0500808C, a stop at the
 screen, `FAILED`, then 0x0300400C) and `stop_refused` (the answer `FAIL` to a stop; seen for
 the plain form, believed for Orca's).
+Four scenarios hold the last print's ending, each played into the relay by its suite. Written
+by hand from the values the hosted log of Sat 2026-12-05 22:28 to Sun 2026-12-06 21:59 (Pacific)
+recorded, because that log is in the log bucket, which their build could not reach; each is to
+be cut from the log at its next reading (steps 1 to 4 below), the moments around the seen
+values being invented: `stopped_then_idle` (a stop from PenguinSlicer, `FAILED` with
+`print_error` 0x0300400C, `fail_reason` following as `"50348044"` and keeping it after
+`print_error` clears, standing for hours beside a level-3 health report) and `idle_prompt`
+(the level 2 report 07FF-2000-0002-0004 for 10 s while idle, as seen at 13:31 on Sun
+2026-12-06). Invented: `failed_by_itself` (a print that fails by itself, never seen at the
+real printer: `FAILED` with `print_error` 0 and 0x03004006 in `fail_reason` alone) and
+`failed_before_pairing` (the first report already `FAILED`, with no code).
 The nozzle and the filament sources are believed in every form, from Orca's source, since
 the log held no printer message when they were written: `nozzle_plain_fields` (the two
 plain fields, the flow in `flag3`, the AMS under `ams` and the external spool under

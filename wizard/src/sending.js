@@ -8,8 +8,9 @@
 // (printer-sentences.js); a refusal of a send is printer delivery's (or the front server's) error
 // report, shown as it is. Nothing queues: a send to a printer that cannot take it is refused, never
 // held, and the page never sends again by itself.
+import { noticeOf, sendLead } from './last-ending.js';
 import { caseView, sendLines } from './outage-model.js';
-import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
+import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
 import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
@@ -28,6 +29,7 @@ export const notReadFromSpool = (s) => !s.identified && !s.empty && s.material !
 const NONE = Object.freeze({
   kind: 'none', name: null, caret: false, sendOff: false, label: DOWNLOAD,
   clearLine: null, message: null, line: null, sources: null, preselected: null, case: null,
+  notice: null, shown: null,
 });
 
 // The words of the button while the user's own plate is on its way or printing (decision 37).
@@ -63,7 +65,14 @@ function mineLabel(state) {
 // case shown and the message is the design's four lines: `what`, `todo`, `more` (how long the
 // sliced plate is kept, from `expiresAt`, the moment of its deletion on the page's clock, and that
 // it can be downloaded now) and `openDetails`, a link that opens the printer details.
-export function sendView(status, { now, filament, elsewhere = () => false, slice = null, expiresAt = null, offsetMin } = {}) {
+//
+// The last ending and a printer notice (the design of Mon 2026-12-07): while the printer is free,
+// `notice` is a printer notice's amber message, above the plate-clear line, with Send on; the
+// plate-clear line is led by the last ending's sentence (`clearLine.lead`) while the ending is in
+// the news window, unless it is the user's own print and the card of the last print printing.js
+// shows first tells it (`cardTells(delivery)`); `shown` is the ending the step tells ({id, ended},
+// for "seen"), or null.
+export function sendView(status, { now, filament, elsewhere = () => false, slice = null, expiresAt = null, offsetMin, newsWindowMs = NEWS_WINDOW_MS, cardTells = () => false } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -79,23 +88,30 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
   if (c) return view('busy', { line: T.NOTHING_QUEUES });
   const amber = (what, todo) => ({ kind: 'warn', what, todo, link: null, download: true });
   switch (p.state) {
+    // (`failed` only from a front server of before the last ending, read as free)
     case 'free':
     case 'failed': {
       const plate = slice && status.slice === slice ? forPlateOf(p) : null;
       if (plate && plate.refusal) {
         return view('nozzle', { message: { kind: 'warn', what: plate.refusal.message, todo: plate.refusal.remedy, link: null, download: false } });
       }
+      const free = { ...p, state: 'free' };
+      const n = noticeOf(free);
+      const notice = n ? { kind: 'warn', what: n.first, todo: n.says, hint: n.hint, more: [n.todo] } : null;
+      const lead = sendLead(free, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt: status.unpairedAt ?? null, cardTells });
+      const ending = { notice, shown: lead ? lead.shown : null };
+      const leadOf = (line) => (lead && lead.sentence ? { ...line, lead: lead.sentence } : line);
       const sources = plate ? filamentSourcesOf(p) : null;
       if (sources) {
         const warningOf = (key) => plate.warnings.find((w) => placeKey(w.place) === key)?.message ?? null;
         return view('ready', {
-          sendOff: false,
-          clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES },
+          sendOff: false, ...ending,
+          clearLine: leadOf({ strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST_SOURCES }),
           sources: sources.map((s) => ({ ...s, warning: warningOf(s.key), notReadFromSpool: notReadFromSpool(s) })),
           preselected: plate.print_from ? placeKey(plate.print_from) : null,
         });
       }
-      return view('ready', { sendOff: false, clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST(filament) } });
+      return view('ready', { sendOff: false, ...ending, clearLine: leadOf({ strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST(filament) }) });
     }
     case 'not_heard_from': return view('waiting', { line: T.WAITING_TO_HEAR(p.name) });
     // a printer that cannot be connected to, in each of its nine cases: the case's first sentence,
@@ -130,7 +146,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
 //   `printing` (printing.js, phase 5 item 6): told each accepted send, which it follows on the print
 //   card; while the delivery job it follows has not ended, the button follows its stage
 //   (`following` true). None: an accepted send shows only "Sending…" until the status answers.
-export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null }) {
+export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS }) {
   const listeners = new Set();
   let action = 'send';
   let busy = false;
@@ -150,11 +166,12 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     const state = store.get();
     const m = slicing.model();
     return sendView(state.printerStatus, {
-      now: clock.now(), filament: state.plate.filament, offsetMin, slice: doneSlice(),
+      now: clock.now(), filament: state.plate.filament, offsetMin, slice: doneSlice(), newsWindowMs,
       expiresAt: m.kind === 'done' && Number.isFinite(m.expiresAt) ? m.expiresAt : null,
       // (a send of this page's just accepted is never another plate's, also before it is
       // followed: printing.js's `elsewhere` holds that rule)
       elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
+      cardTells: printing && printing.cardTells ? (delivery) => printing.cardTells(delivery) : undefined,
     });
   };
 

@@ -186,6 +186,42 @@ case's text; note what they said.
       Settings, then LAN Only, as every sentence says; and what the screen shows during a
       firmware update.
 
+## The last print's ending and the printer's state
+
+Built on Tue 2026-12-08 and tried only against fakes and the simulated printer
+([the design](../specs/2026-12-07-last-print-and-printer-state-design.md)). The printer-status
+icon now says only whether the printer can be used: after any ending it reads Free. How the
+last print ended shows as a small badge on the icon for 12 hours, until you have seen it, and
+in the printer details. A message on the printer's own screen that stays for 30 seconds shows
+as a caution in amber, and Send stays on. An agent reads each case below from the log folder:
+the relay's lines `printer_ending` (how an ending was read, with everything the printer
+reported then) and `printer_notice` (when a caution came and went), and the page's lines
+`last_ending_badge_shown` and `last_ending_seen`.
+
+- [ ] **A print that fails by itself**, not stopped by anyone. It has never been seen at the
+      real printer, and the way PenguinSlicer reads it is believed: that the printer clears
+      its error code at the end and keeps the code in a second field until the next print,
+      as it does after a stop. Watch what the icon and the details say for the next minute;
+      an agent reads the `printer_ending` line, which must say `failed` with the printer's
+      code. Note also whether the printer's message stays on its screen after the print, and
+      whether the caution in amber appeared within a minute of the end.
+- [ ] **A stop from PenguinSlicer while the printer prepares**, and **while it waits for a
+      person**: the details say who stopped the print, never that it failed.
+- [ ] **A message on the printer's screen while it is idle** (a prompt about the filament, or
+      the door): after about 30 seconds the details and the Send step show it in amber, with
+      Send on. Then try to send a print with the message still there, and note whether the
+      printer refuses to start. A message that clears within a few seconds shows nothing.
+- [ ] **The badge across two browsers**: after a print ends, open PenguinSlicer in two
+      browsers as the same user. Opening the printer details in one removes the badge there
+      only; the other keeps it until it is opened there too, or until 12 hours have passed.
+- [ ] **Coming back the next morning** after an evening print: note how long after the end
+      you first opened PenguinSlicer. The badge is meant to still be there at breakfast and
+      gone the day after.
+- [ ] **A printer report cut for size**, if the printer connector ever reports one: whether
+      the ending was still read as a stop or a failure.
+
+Nothing reports what is on the plate, so the plate-clear line stays a reminder to look.
+
 ## On the Windows computer, over Tailscale
 
 The next system to try; not a condition of done.

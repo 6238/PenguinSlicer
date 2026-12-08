@@ -1,0 +1,59 @@
+{
+  "printer": {
+    "state": "free",
+    "name": "Shop H2S",
+    "pairing": "complete",
+    "silent_for_s": null,
+    "silent_at_least": null,
+    "current": null,
+    "last_print": {
+      "sender": {"name": "Alex Chen", "you": false},
+      "description": "8 instances of Gusset Plate",
+      "delivery": "j7c41a9e2",
+      "sent_at": "2026-12-07T17:01:05Z",
+      "ended_at": "2026-12-07T19:40:02Z",
+      "ended": "stopped_following",
+      "stopped_by": null,
+      "error": {
+        "code": "delivery.outcome_unknown",
+        "message": "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started.",
+        "remedy": "Check the printer to see whether the part printed, and send it again only if it did not.",
+        "retryable": false,
+        "detail": "a user of the group stopped following it; last stage printing; no fresh word for 14 s",
+        "where": {"stage": "printing"}
+      },
+      "printer_fault": null,
+      "layer": 33,
+      "total_layers": 74
+    },
+    "connector": {"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false},
+    "nozzle": null,
+    "filament_sources": null,
+    "for_plate": null,
+    "id": "p2179899153f1b1a3",
+    "serial_end": "0001",
+    "address": null,
+    "address_source": null,
+    "connector_os": null,
+    "paired": {"by": {"name": "Alex Chen", "you": false}, "at": "2026-11-28T18:12:30Z"},
+    "outage": null,
+    "followed": null,
+    "connection_change": null,
+    "last_ending": {
+      "id": "j7c41a9e2",
+      "ended": "stopped_following",
+      "from_penguinslicer": true,
+      "sender": {"name": "Alex Chen", "you": false},
+      "description": "8 instances of Gusset Plate",
+      "delivery": "j7c41a9e2",
+      "stopped_by": null,
+      "printer_fault": null,
+      "layer": 33,
+      "total_layers": 74,
+      "ended_at": "2026-12-07T19:40:02Z",
+      "ended_after": "2026-12-07T19:39:48Z",
+      "ended_age_s": 1200
+    },
+    "printer_notice": null
+  }
+}

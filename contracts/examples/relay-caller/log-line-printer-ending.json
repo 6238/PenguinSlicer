@@ -1,0 +1,41 @@
+{
+  "component": "relay",
+  "event": "printer_ending",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "ending_id": null,
+    "rule": "printer_word",
+    "ended": "stopped",
+    "from_penguinslicer": null,
+    "delivery": null,
+    "stopped_by": null,
+    "printer_fault": null,
+    "ended_at": null,
+    "ended_after": null,
+    "main_state": "FAILED",
+    "print_error": 0,
+    "fail_reason": "50348044",
+    "health": [{"code": "0500-0200-0003-000A", "level": 3}]
+  },
+  "line": {
+    "time": "2026-12-06T17:05:12.310Z",
+    "component": "relay",
+    "event": "printer_ending",
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "ending_id": null,
+    "rule": "printer_word",
+    "ended": "stopped",
+    "from_penguinslicer": null,
+    "delivery": null,
+    "stopped_by": null,
+    "printer_fault": null,
+    "ended_at": null,
+    "ended_after": null,
+    "main_state": "FAILED",
+    "print_error": 0,
+    "fail_reason": "50348044",
+    "health": [{"code": "0500-0200-0003-000A", "level": 3}]
+  }
+}

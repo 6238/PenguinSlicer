@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "connector": "d3f8a61c09b27e450",
+  "printer_name": "Shop H2S",
+  "printer_model": "H2S",
+  "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "paired_at": "2026-11-28T18:12:30Z",
+  "code_hash": null,
+  "token_collected_at": "2026-11-28T18:12:49Z",
+  "token_key": "0123456789abcdef",
+  "silent_since": null,
+  "printer_serial": "09300A000000001",
+  "last_ending": {
+    "id": "j7c41a9e2",
+    "rule": "delivery_job",
+    "ended": "failed",
+    "from_penguinslicer": true,
+    "sender": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+    "description": "8 instances of Gusset Plate",
+    "delivery": "j7c41a9e2",
+    "stopped_by": null,
+    "printer_fault": {"code": "0300-4001", "message": null, "kind": "print_error"},
+    "layer": 51,
+    "total_layers": 74,
+    "ended_at": "2026-12-07T23:12:40Z",
+    "ended_after": "2026-12-07T23:12:21Z"
+  }
+}

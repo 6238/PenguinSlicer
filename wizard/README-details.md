@@ -39,7 +39,9 @@ servers (the print card's ticks, "not known yet" and the wait in the printer's w
 for a user who did not send the print; one line for how a print ended; Stop print; the nozzle
 turning Send off; "Print from"), in the sections named there. Of a printer that cannot be connected to, items 17 to
 22 are built against the fake front servers, in
-[A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to). What waits for the real printer is in "What waits for the real printer" under
+[A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to). Of the last print's
+ending, item 23 is built against the fake front servers, in
+[The last print's ending](#the-last-prints-ending). What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
 Of phase 3, everything its item in [By phase](#by-phase) lists is built against the fake front
 servers, each as its "As built, phase 3" paragraph says: the page's home, a trip that failed and the
@@ -209,7 +211,7 @@ retrying and of a part's picture (`PANEL_MIN_PX` to `PANEL_LINE_PASSING_S`, `ROW
 streams (`STREAM_REOPEN_FAIL_S`, `STREAM_SILENT_S`, `POLL_S`) and of submitting a plate
 (`MAX_PLATE_CONFIGURATION_BYTES`, `PART_MISSING_TRIES`, `SLICED_FILE_KEEP_S`,
 `RECONNECTED_LINE_S`), of reloading (`RELOAD_IDLE_S`) and of the printer (`PRINTER_POLL_S`,
-`DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`, `LAST_PRINT_NOTE_H`, `PAIRING_RATE_LIMIT_FALLBACK_S`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
+`DETAILS_OPEN_MS`, `DETAILS_CLOSE_MS`, `NEWS_WINDOW_H`, `EXACT_WITHIN_S`, `PAIRING_RATE_LIMIT_FALLBACK_S`) are in `wizard/src/page-constants.js`; `MAX_PART_BYTES`, `MAX_PART_TRIANGLES`, `MAX_PARTS` and
 `MAX_INSTANCES` in `wizard/src/geometry/constants.js`; `PLATE_UNUSED_H` is in `wizard/src/storage.js`, `REPORTS_PER_MIN`
 in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and the geometry's in
 `wizard/src/geometry/constants.js` and, for the picture, `wizard/src/geometry/picture.js`.
@@ -243,7 +245,8 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `RELOAD_IDLE_S` | 120 | Time since the user last interacted before a reload for a new version | The guide; the contract |
 | `PLATE_UNUSED_H` | 12 | A stored plate no tab holds, unused this long, is dropped; a new tab takes up only a plate used more recently | The guide |
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
-| `LAST_PRINT_NOTE_H` | 12 | The last-print note and "Last print finished…" go | [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
+| `NEWS_WINDOW_H` | 12 | The news window: the badge, the ending at the head of the plate-clear line, the sender's card of the last print and the last-print note; each module takes it as the setting `newsWindowMs` | [The design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md), "News"; [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
+| `EXACT_WITHIN_S` | 40 | A last ending's time is exact when the print was last heard going at most this long before its end was read | The contract's "When it ended" |
 | `PAIRING_RATE_LIMIT_FALLBACK_S` | 60 | The pairing form, or Send, off after a `429` `delivery.rate_limited` whose `Retry-After` is missing or cannot be read: the longest the contract names (1 to 60) | This file |
 | `CONNECTION_CHANGE_KEEP_S` | 600 | The longest the tab keeps the value of a change of the access code or the IP address it sent, and sends it again ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | The contract's "What the tab does", the relay's 10 minutes |
 | `STALE_S`, `OFFLINE_S` | 40, 120 | A print gone quiet; a printer Not connected. The page shows what `GET /api/printer` and the delivery job's reports say (`stale`, `offline`) and does not time these itself | Printer delivery's figures |
@@ -3974,11 +3977,12 @@ of this: Cancel sending is still offered.
 After a print is no longer followed, built on the guide's recommendation until the owner rules
 ([After a print is no longer followed](README.md#after-a-print-is-no-longer-followed)): never shown as
 Failed. The icon shows the printer's `state`, which printer delivery never makes `failed` for such an
-ending; the printer details carry one line from `last_print`, until the next print, when its `ended`
-is `stopped_following` ("Stopped following Alex Chen's print at 11:40 am. How it ended is not
-known.") or `given_up` ("Gave up following Alex Chen's print after 24 hours without news. How it
-ended is not known."), "your" for the user's own, the time from `ended_at`
-([its example](../contracts/examples/wizard-front/printer-not-followed.json)).
+ending; the printer details carry one line from `last_ending` (`endingRows`), until the next
+print, when its `ended` is `stopped_following` ("PenguinSlicer stopped following Alex Chen's
+print at 11:40 am. PenguinSlicer does not know how it ended.", `STOPPED_FOLLOWING`) or
+`given_up` ("PenguinSlicer stopped following Alex Chen's print after 24 hours without news.
+PenguinSlicer does not know how it ended.", `GAVE_UP`), "your print" for the user's own, the time
+from `ended_at` ([its example](../contracts/examples/wizard-front/printer-free-not-followed.json)).
 
 Tests (fake clock; the fake front server standing in for the relay): a report `stale` greys the
 card with the line and a fresh one clears it; `state` `offline` with a stale print keeps the card
@@ -4111,11 +4115,10 @@ On every step at the right of the header: a printer, a dot and a word
 
 | The icon says | `state` |
 |---|---|
-| Free (green) | `free`. A printer is Free as soon as a print finishes; there is no "Finished" |
+| Free (green) | `free` (and an older front server's `failed`, read as `free` by `stateOf`). A printer is Free as soon as a print ends, whatever the last print did; there is no "Finished" and no "Failed". The badge of a last ending that is news sits on its glyph ([The last print's ending](#the-last-prints-ending)) |
 | Sending 40% (blue, pulsing) | `sending` |
 | Preparing, or Printing 61% (blue, pulsing) | `starting`, `preparing` (and an older front server's `heating`, read as `preparing` by `stateOf`), `printing` |
 | Waiting (amber) | `waiting_for_person` |
-| Failed (red) | `failed`: a print ended on a fault someone at the printer has to see to |
 | Not connected (grey, the class `s-offline`) | `offline`, `unreachable` (until the design of Mon 2026-12-07, "Offline") |
 | A grey dot and "?" | `not_understood` |
 | No printer (grey) | `no_printer` |
@@ -4135,19 +4138,18 @@ screen reader hears one sentence ("Shop H2S is free").
 
 | State | The details say, under the printer's name |
 |---|---|
-| Free | "Nothing is printing.", and after a print that finished (`last_print`, `ended` `done`), "Last print finished 11:25 am (Alex Chen)", "(you)" for the user's own, or after one that was stopped (`ended` `stopped`, PR-10) "Last print stopped 11:25 am (Alex Chen)"; the line goes when the user sends another plate or 12 hours after the print ended |
+| Free | "Nothing is printing.", a printer notice in amber (`printer_notice`), and the last ending's lines (`last_ending`, [The last print's ending](#the-last-prints-ending)); nothing of `last_print` |
 | Sending | The plate's description, who sent it, percent sent (`current.sent_percent`) and a bar; time left and expected finish once the printer reports `remaining_min` |
 | Printing or preparing | Who sent it ("(you)" for the user), percent done ("preparing" while `preparing`, `T.DONE_PREPARING`), time left and expected finish. A print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and in amber the printer's own sentence for its fault quoted with its code (PR-9), then what to do at the printer |
-| Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Not connected |
-| `offline` or `unreachable`, no print followed | The case's text, "What to do", the two fields and the troubleshooting details ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) |
+| `offline` or `unreachable`, no print followed | The case's text, "What to do", the two fields and the troubleshooting details ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)), then the last ending's lines |
 | `not_understood`, no print followed | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
 | Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
-Under any row, until the next print, the line of a print no longer followed
-([A print that has gone quiet](#a-print-that-has-gone-quiet)); and, when `connector.outdated` is true,
+Under any row, until the next print, the line of a print no longer followed (`last_ending.ended`
+`stopped_following` or `given_up`, [The last print's ending](#the-last-prints-ending)); and, when `connector.outdated` is true,
 "The printer connector for Shop H2S is out of date." with the link "How to update it" to the
 page on how to pair a printer (built on printer delivery's recommendation,
 [Connector versions](../delivery/README.md#connector-versions)).
@@ -4158,8 +4160,8 @@ either.
 
 Tests: each `state` gives its icon and details; the details open at 150 ms of rest and close 300 ms
 after leaving, on the fake clock; a click pins them; `silent_at_least` gives "at least"; Stop
-following shows only with `sender.you`; the last-print line goes on the user's next send and at 12
-hours.
+following shows only with `sender.you`; the last ending's tests are
+[The last print's ending](#the-last-prints-ending)'s.
 
 **As built.** `iconOf` and `detailsOf` in `wizard/src/printer-model.js` turn the printer object
 into the icon's class, word and sentence and the details' rows; `wizard/src/panel/printer-icon.js`
@@ -4174,8 +4176,9 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   both grey by the style sheet's default dot. The percent is rounded down.
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
-  "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
-  failed", in the states `offline` and `unreachable` "PenguinSlicer is not connected to Shop H2S."
+  "Shop H2S is waiting for a person: Paused: the filament ran out", with a badge the ending's
+  short sentence after the icon's ("Shop H2S is free. Alex Chen's print failed at 3:12 pm."), in
+  the states `offline` and `unreachable` "PenguinSlicer is not connected to Shop H2S."
   and the case's first sentence ("PenguinSlicer is not connected to Shop H2S. The printer
   connector is offline."), "PenguinSlicer does
   not recognise the status Shop H2S is reporting", "No printer is
@@ -4194,17 +4197,14 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   amber the printer's sentence for `printer_fault` quoted with its code (or the code alone), then
   `at_the_printer`, each ending in a full stop; the icon's sentence is "Shop H2S is waiting for a
   person", never joined to a stage. A figure that is `null` (withheld until it is this print's) is
-  left out of the details. Free after a stopped print (`last_print.ended` `stopped`) says "Last
-  print stopped 8:50 pm (Alex Chen)" (`T.LAST_STOPPED`), for 12 hours as "Last print finished…";
-  Stop following is offered to every user of the group the delivery job is named to.
+  left out of the details. Stop following is offered to every user of the group the delivery job
+  is named to.
 - **A print followed while the printer is not heard from** (`current` set beside `state`
   `not_heard_from`, after a restart) shows the print's rows with what is known and then "Waiting to
   hear from Shop H2S."; beside `offline`, `unreachable` or `not_understood` the print's rows win,
   with "No news since …" when the print has gone quiet.
-- **`failed` with no failed `last_print`** (a print started at the printer that ended badly) says
-  "The last print ended on a fault at the printer.", naming nobody.
 - **The line of a print no longer followed** stands while `current` is `null`, "until the next
-  print".
+  print", from `last_ending` (a front server of before it gives none).
 - **"How to pair a printer" and "How to update it"** lead to
   [the page on how to pair a printer](../docs/guides/how-to-pair-a-printer.md) on GitHub
   (`PAIRING_GUIDE`), the second at its section "Bringing the printer connector up to date" (`UPDATE_GUIDE`),
@@ -4229,9 +4229,7 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 
 The pairing form and Unpair this printer (item 4) are built, as
 [Pairing a printer](#pairing-a-printer) says, and so is Stop following (item 7), as
-[A print that has gone quiet](#a-print-that-has-gone-quiet) says. The last-print line goes at the
-user's own next send by the contract's own rule: from the send the status shows the user's print
-(`current`), not Free, and once that print ends `last_print` is the new one. Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
+[A print that has gone quiet](#a-print-that-has-gone-quiet) says. Tests: `tests/printer-status.test.js` (the asking, every `state`'s icon,
 every example's details and the lines under them, on the fake clock with times read in UTC) and
 `tests_browser/test_printer_icon.py` in Chromium (every state drawn, the details of each example,
 150 and 300 ms on the page's fake clock, a touch pointer's rest opening nothing, pinning and each
@@ -4240,6 +4238,114 @@ icon and inside a 320 px panel, the asking every 10 s, advanced settings, a host
 front server of phase 2). `make -C wizard look-printer` writes the icon and the details beside the
 mockup's, in its eight printer states and the ten it never drew, at 320, 480, 520 and 680 px, with
 the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/`.
+
+### The last print's ending
+
+Built Tue 2026-12-08 against the fake front servers (item 23 of [By phase](#by-phase)), from
+[the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
+and the contract's section [The last print's ending and the printer's state](../contracts/wizard-front-server.md#the-last-prints-ending-and-the-printers-state);
+joined with the real front server and relay against the simulated printer (the joined walk ends
+on a finished print's badge and the printer details' sentence), not yet seen at the H2S. The guide's section is
+[The last print's ending](README.md#the-last-prints-ending).
+
+**The code.** `wizard/src/last-ending.js` reads `last_ending` (`lastEndingOf`: a malformed one, or
+none from a front server of before, is `null` and shows nothing), places its times on the page's
+clock (`whenOf`: `exact`, `span`, `bound`, or `unknown` for the printer's word alone), writes them
+(`whenWords`, through `moment` of `outage-model.js`, the times of a printer that cannot be
+connected to), decides news (`newsOf`), and gives each surface its part: `badgeOf` (the icon),
+`endingRows` (the details), `sendLead` (the Send step) and `noticeOf` (a printer notice).
+`printer-model.js`'s `iconOf` adds `badge` and the ending's sentence to what a screen reader hears;
+`detailsOf` adds the rows `{ending}` (`.pp-ending`, ink) and `{amber}` (`.pp-amber`) and `shown`;
+`sending.js`'s `sendView` adds `notice` (an amber `message` above the plate-clear line, class
+`printer-notice`, Send on), `clearLine.lead` and `shown`. The user's own print has no
+`clearLine.lead` only while `printing.cardTells(delivery)` says the card of the last print tells
+that delivery job's ending (the option `cardTells` of `sendView` and `sendLead`, by default none);
+with no such card the lead is the ending's sentence, "Your print failed at 3:12 pm.", so that the
+step never reports as shown an ending it does not tell. `wizard/src/seen-endings.js` keeps "seen"
+(`createSeenEndings`) and watches for it (`watchSeen`). The sentences are `printer-sentences.js`'s
+`ENDING`, `ENDING_AT_PRINTER`, `PRINT_OF`, `CHECK_PLATE`, `NO_REASON`, `LAST_PRINT_ENDED`,
+`STARTED_ON_SCREEN`, `PRINTER_WORD_FAILED`, `PRINTER_WORD_STOPPED`, `STOPPED_FOLLOWING`, `GAVE_UP`,
+`NOTICE_FIRST` and `NOTICE_TODO`; `ICON.failed`, `HEARD.failed`, `FAILED_AT_PRINTER`,
+`LAST_FINISHED`, `LAST_STOPPED` and `WHOSE` are gone. The badge is `.pbadge` in `#pstat`, after
+the glyph, drawn by `panel/printer-icon.js`, styled in `css/wizard.css` (`b-failed`, `b-done`,
+`b-stopped`); `css/panel.css` stays the mockup's.
+
+**The figures.** `NEWS_WINDOW_H` (12, in `page-constants.js`, with `NEWS_WINDOW_MS`) replaces
+`LAST_PRINT_NOTE_H`; every module that reads it (`createPrinting`, `createSending`,
+`createPrinterIcon`, `detailsOf`, `iconOf`, `createSeenEndings`) takes it as the setting
+`newsWindowMs`, which a test sets. `EXACT_WITHIN_S` (40) is the contract's limit of an exact time.
+
+**Rules, as built** (each *proposed* where the design is silent):
+
+- **The end on the page's clock** is the answer's moment less `ended_age_s`; `ended_after` the
+  same distance before it as the front server's two times are apart. Exact when at most 40 s
+  apart, a span when more, a bound when `ended_after` is `null`.
+- **News**: `done`, `failed` or `stopped`, exact, less than the news window since the end, no
+  `current` and no state of a print going. The badge also needs an `id` and not seen. A last
+  ending that ended at or before `unpairedAt` belongs to an earlier pairing and is left out.
+- **The ending's sentence** without the plate and the layer on the icon and the Send step ("Alex
+  Chen's print failed at 3:12 pm.", as the design's plate-clear line and screen reader have it);
+  with them in the details ("…of 8 instances of Gusset Plate failed at 3:12 pm, at layer 51 of
+  74."). An exact time on another day than the reader's is "on Sat 3:12 pm" (`moment`'s `at`), and
+  bare in the grey line ("Last print failed Sat 3:12 pm (Alex Chen).").
+- **Stops** the design gives no sentence for are the plan's ("Someone stopped Alex Chen's print at
+  3:12 pm.", "Sam Rivera stopped a print at 3:12 pm. Someone had started it on the printer's
+  screen.", "Someone stopped a print on the printer's screen at 3:12 pm."), and this build's for a
+  print started on the printer's screen and stopped by someone not named: "Someone stopped a print
+  at 3:12 pm. Someone had started it on the printer's screen."; "You stopped your print…" and "Sam
+  Rivera stopped your print…" for the user's own.
+- **What failed** is amber under a sentence in the window and grey under the grey line or the
+  printer's word alone; PenguinSlicer's note under it is grey. The printer's word alone of a finish
+  shows nothing, as the design's rule 3 has no ending for `FINISH` alone.
+- **A printer notice** only while `free` with no `current`: in the details "Nothing is printing."
+  first, then its three lines in amber, then the last ending's lines; on the Send step the amber
+  message above the plate-clear line.
+- **The sender's card and note** (`printing.js`) take the time of the status's `last_ending` of
+  the same delivery job (`latest.when`): its form on the note and the card's first cell ("between …
+  and …" or "before …" under "finished" or "ended", `ENDED_CELL.finishedWhen` and `endedWhen`), no
+  "took" for a span or a bound, and the window counted from `ended_after` of a span. Without a
+  `last_ending` (a front server of before) they are as built before. `T.ENDED`'s sentences take the
+  time with its preposition.
+- **No flicker during a deploy** (`printer.js`, `steadyEnding`): an answer without the key
+  `last_ending` keeps the last one given, its `ended_age_s` counted on by the seconds between the
+  two answers, until two answers in a row lack it.
+
+**Seen.** `watchSeen` listens for `click` and `keydown` on the document in the capture phase,
+and for a change of `step` in the store, which sees what the step left showed; each only while
+`document.visibilityState` is `visible`. What is on the screen (`onScreen` in `main.js`) is, in
+order, the ending the open details show (`printerIcon.endingShown()`), the one the Send step tells
+(`sendStep.endingShown()`: the plate-clear line's lead, or the user's own print while its card
+tells it), and the user's own while the last-print note of that print shows. Opening the details sees the
+ending they show at once (`seen.acted`). `createSeenEndings` keeps entries `{id, group, printer,
+badge_ms, seen_ms}` (`printer` the printer object's `id`, else its `name`) in the storage record
+`seen_endings` (`{format: 1, entries}`, [What the browser keeps](#what-the-browser-keeps)), read
+again at each answer of the printer's status (`refresh`), merged with what another tab wrote before
+each write, and pruned when older than the news window. No badge is drawn until the record has
+been read once (`known()`), so a reloaded page never flashes the badge of an ending seen. With the
+storage refused, seen holds in the tab's memory.
+
+**The page's lines**: `reports.js`'s `endingLine` sends `last_ending_badge_shown` when this browser
+first draws an ending's badge (an entry without `badge_ms` or `seen_ms`) and `last_ending_seen` when
+it is seen, with `ending_id` and `ended`, once a page load for each, within `REPORTS_PER_MIN`, a
+line over the limit held until the limit lets it go (never dropped, since the lines are the log's
+count of badges shown and endings seen); any
+answer that does not take one (a front server of before answers `400` `front.bad_request`, and a
+report is sent once, so a refusal and a lost answer look alike) ends both for the page load.
+
+**Tests.** `tests/printer-last-ending.test.js`: each case of the design's table on the icon, the
+details and the Send step at once, from copies of the contract's examples not yet built
+(`tests/fakes/last-ending/`, read in Pacific time), with a print going and Not connected; the icon
+never reads Failed; Send stays on; every ending's sentence and stop; exact, span and bound; what
+failed; the notice; a print no longer followed; an earlier pairing's ending; a malformed one.
+`tests/printer-news.test.js`: news ends at 12 hours and at a window a test sets; a span or a bound
+is never news; a newer print ends news; a wrong browser clock changes nothing; seen only when
+visible and acted on, by a step change too; seen in one tab clears the badge in the others; for
+this user and printer only, and pruned after the window; storage refused; storage cleared and a
+second browser. `tests/reports.test.js`: the lines once an ending and none after a refusal.
+`tests/printer-status.test.js`: a front server of before and an answer without `last_ending`
+between two with one. `tests/printing.test.js`: the sender's card and note with a span, a bound,
+another day and a window a test sets. In Chromium, `tests_browser/test_printer_icon.py`: the badge
+at 320 px beside each word, and gone once seen, across a reload.
 
 ### A printer that cannot be connected to
 
@@ -4510,11 +4616,12 @@ When the user's own print ends, the **card of the last print** stands at the top
 step, above the Send of the same plate or of a new one (the owner's testing of Sat 2026-12-05,
 departing from decision 60's line there), and, when the user comes back on another step, the
 **last-print note**, "Your print finished at 11:25 am.", one line on whichever step opens, until the
-user leaves that step. Both go,
-with the printer details' "Last print finished…" line, when the user sends another plate or
-`LAST_PRINT_NOTE_H` (12 hours) after the print finished, whichever comes first
+user leaves that step. Both go when the user sends another plate or `NEWS_WINDOW_H` (12 hours,
+the news window) after the print ended, whichever comes first
 ([decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7)); the
-finish time is `last_print.ended_at`. From PR-10 every ending of the user's print is the card and
+finish time is `last_print.ended_at`, or, once the status gives the same delivery job's
+`last_ending`, its honest time, with the window counted from `ended_after` of a span
+([The last print's ending](#the-last-prints-ending)). From PR-10 every ending of the user's print is the card and
 the line (a print that failed, stopped or ended while the printer waited, below); the
 returning page opens on the Send step for it while its sliced file is kept. The first row applies only to a print
 `GET /api/printer/mine` names, which is never one sent under an earlier pairing nor any while no
@@ -4551,7 +4658,7 @@ and `noteShown`. Settled while building (each *proposed*):
   under folded Details, and Slice again when the error's `action` is `slice_again`. A real cancel
   and a print no longer followed or given up have no line and take an earlier one away. The line
   is the sender's only: a user who did not send the print sees the card go and Send come back.
-- **When it goes.** `LAST_PRINT_NOTE_H` after it finished, on the fake clock, at the moment itself;
+- **When it goes.** The news window (`newsWindowMs`) after it ended, on the fake clock, at the moment itself;
   when the page's send is accepted (the delivery job is then never shown again); and, hidden, while a
   print of the user's own goes on (the followed delivery job, the status's `current.sender.you`, or a
   `live` named by the opening's `GET /api/printer/mine` until the status first answers).
@@ -4585,9 +4692,9 @@ and `noteShown`. Settled while building (each *proposed*):
   drops the latest print, and `printer.js` keeps `unpairedAt` in `printerStatus` (the answer's
   moment, renewed by each such answer, kept by the answers after it, forgotten with the group).
   A print that ended at or before it is never the note, and `detailsOf(printer, {unpairedAt})`
-  leaves out every line of such a `last_print`: "Last print finished…", the line of a print no
-  longer followed, and a failed print's sender and layer (the state `failed` then says only
-  `FAILED_AT_PRINTER`). A page opened only after a new pairing never sees the earlier print:
+  and `iconOf` leave out every line and the badge of a `last_ending` that ended at or before it
+  (`newsOf`): the ending's sentence, the grey line "Last print failed…" and the line of a print no
+  longer followed. A page opened only after a new pairing never sees the earlier print:
   the contract's `last_print`, in `GET /api/printer` and `GET /api/printer/mine`, names only a
   delivery job sent under the pairing that holds now (batch printer-closing-leftovers).
 
@@ -4778,6 +4885,7 @@ added in one tab never appears in another, and one tab never writes over another
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
 | `currentGroup` | For a user in several groups outside Onshape, the current group | The same |
+| `seen_endings` | `{format: 1, entries}`: for each last ending of the printer's whose badge this browser drew or which the user saw, `{id, group, printer, badge_ms, seen_ms}` ([The last print's ending](#the-last-prints-ending)) | The news window after its newest moment, pruned at each write; cleared with the user's work |
 | `owner` | The `user.id` the stored work belongs to, written at the first opening | A different user signs in |
 | `signInTrip` (`penguinslicer.sign_in_trip` in the tab's `sessionStorage`) | That a sign-in trip is the page's own, and its moment | The front server's next answer to a signed-in request, or the tab's closing |
 
@@ -4819,7 +4927,7 @@ release's page wrote, is left alone. A plate
 is also dropped when the user confirms Remove all parts in its tab or changes the current group (its records
 deleted while the tab still holds its lock, which is let go only then, so no tab opening meanwhile
 takes up a plate half deleted), and every
-stored plate, with `uploadUnits` and `currentGroup`, is cleared when `/api/me` names a different user
+stored plate, with `uploadUnits`, `currentGroup` and `seen_endings`, is cleared when `/api/me` names a different user
 from `owner`: the plates other open tabs hold are cleared too, since they are the previous user's
 work, which a page for the new user never shows.
 
@@ -5030,7 +5138,9 @@ the worker does not know, a part never read, a malformed instance), it is report
 and the worker tells the two apart by the `fault` its failed answer carries beside the error report; `step` (`parts`, `settings`, `advanced`, `layout`, `preview`, `send` or `none`);
 `browser`, `browser_version`; `software_3d`; `part_sha256` when a part is concerned; `detail`, the
 error's message and where it arose, at most 1,000 characters, never a part's name, bytes or geometry,
-or anything from the storage.
+or anything from the storage. Two lines go the same way, with `ending_id` and `ended` and no
+`detail`: `last_ending_badge_shown` and `last_ending_seen` (`reports.endingLine`,
+[The last print's ending](#the-last-prints-ending)).
 
 **How it draws,** `POST /api/reports/drawing`: one summary for each use of the Layout view and of the
 Preview step, sent when the user leaves the view, never frame by frame: `view`; `fps_typical`,
@@ -5293,7 +5403,7 @@ refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
 | `measure-layout` | After `build`: the Layout view's frame rate while dragging and turning at 150 instances, in Chromium on this machine, into `docs/orchestration/phase-2/look/wizard-5b/frame-rate.json` (`wizard/tests_browser/measure_layout.py`) |
 | `look-preview-step` | After `build`: the mockup's slicing card and failures beside the built ones, the whole panel, at 320, 480, 520 and 680 px, in each state the mockup shows and in those it never drew (waiting behind others, the slicer restarting, the slicer restarted, no room to wait, resting on an edge), into `docs/orchestration/phase-2/look/wizard-6/` with an `index.html` of the pairs (`wizard/tests_browser/look_preview_step.py`) |
 | `look-result-send` | After `build`: the mockup's result and Send step beside the built ones, the whole panel, at 320, 480, 520 and 680 px: the result with the layer preview at rest, the colour key open, the "?" open, the Send step (beside the mockup's with a printer paired and with none), after Download, and in states the mockup never drew (the expired message on both steps, warnings, a file the preview cannot read), the built page drawing the committed `pair-supports` sliced file of the same two real parts, into `docs/orchestration/phase-2/look/wizard-8/` with an `index.html` of the pairs (`wizard/tests_browser/look_result_send.py`) |
-| `look-printer` | After `build`: the printer-status icon and the printer details beside the mockup's, the header alone and with the details open, at 320, 480, 520 and 680 px, in the mockup's eight printer states (its Printer menu) and in ten it never drew, the built page given the same states through the fake front server's printer requests with the mockup's names and figures, with the header's height of each in `header.json`, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/` with an `index.html` of the pairs (`wizard/tests_browser/look_printer.py`) |
+| `look-printer` | After `build`: the printer-status icon and the printer details beside the mockup's, the header alone and with the details open, at 320, 480, 520 and 680 px, in the mockup's eight printer states (its Printer menu) and in eighteen it never drew (eight of them the last print's ending: the green tick and the grey square, a print started on the printer's screen, an ending past the news window, a span, the printer's word alone, a print no longer followed, and a printer notice), each shown as if alone, the built page given the same states through the fake front server's printer requests with the mockup's names and figures, with the header's height of each in `header.json`, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/` with an `index.html` of the pairs (`wizard/tests_browser/look_printer.py`) |
 | `look-pairing-send` | After `build`: the Send step with a printer and pairing and unpairing beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p2-pairing-send/` with an `index.html` of the pairs (`wizard/tests_browser/look_pairing_send.py`) |
 | `look-print-card` | After `build`: the Send step after Send beside the mockup's (the print card sending, starting, heating, printing, waiting for a person, failed, and the last-print note after a finished print, the mockup's own print run on its fake clock with its armed errors), and the screens it never drew (the file halfway uploaded, a print gone quiet with Stop following and its confirmation, Stop print's question, "Stopping…" and a print stop that lapsed, a cancel too late, Stop following in the printer details, a returning page's print, another user's print's card and a print stopped at the printer's screen), the built page's delivery job fed report by report through the Python fake, at 320, 480, 520 and 680 px, into `docs/orchestration/printer/look/wizard-p3-after-send-quiet-last-print-whole/` with an `index.html` of the pairs (`wizard/tests_browser/look_print_card.py`) |
 | `look-final-fixes` | After `build`: the screens the final review's fixes changed beside the mockup's nearest (the wait after the upload, the card just after a restart of the front server, the Send step while the user's other plate prints, after Unpair, and a new pairing with a long printer name, with its details), at 320 and 680 px, into `docs/orchestration/printer/look/final-fixes/` with an `index.html` of the pairs (`wizard/tests_browser/look_final_fixes.py`) |
@@ -5743,6 +5853,18 @@ fake front servers fed the contract's shapes to be built, before the front serve
     another user's change replaces it. Built.
 22. **The page's line** when it first shows a case, and no flicker during a deploy. Built.
 
+**The last print's ending**
+([the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),
+[its build plan](../docs/plans/2026-12-08-last-print-ending-plan.md), unit B). Built Tue
+2026-12-08 against the fake front servers fed the contract's shapes, and joined with the real
+front server and relay against the simulated printer ([The last print's ending](#the-last-prints-ending)):
+
+23. **The icon without Failed and the badge**, the printer details' lines of the last ending, the
+    plate-clear line led by a fresh ending, the printer notice with Send on, news on the page's
+    clock for the news window, seen across the tabs of one browser, the honest time forms on
+    every surface and on the sender's card and note, the page's two lines, a front server of
+    before and no flicker of the badge during a deploy. Built.
+
 **The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
 keeps its last figures through a restart of the front server ([After Send](#after-send), "As
 built"); the wait after the upload keeps the bar full; the Send step of a plate while the user's
@@ -5797,6 +5919,8 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [decision 48](../docs/mockups/print-wizard/DECISIONS.md#coming-back-to-running-work); M18 | After two hours away a finished unsent slice is gone, and the page opens on an empty Parts step | A sliced file is kept two hours after its slice or its last print ended, whichever is later; a returning page whose sliced file has expired keeps the plate and shows the expired message with Slice again ([When a user comes back](#when-a-user-comes-back)) |
 | Fake 16 | Cancel sending always works at once | Cancel sending until the relay allows the start; a cancel just after is answered with printer delivery's sentence and the card goes on following ([After Send](#after-send)) |
 | Fake 9 | A "plate too large" error against a cap on a plate's volume | No such error; a plate too heavy ends as out of memory or too slow ([When a slice fails](#when-a-slice-fails)) |
+| [decision 43](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon), "Failed (red)" | The icon reads Failed in red after a print that failed | No Failed: the word and the dot say only what the printer can do now (Free after any ending); the last ending is a badge on the glyph while it is news (red "!", green tick, grey square), and lines in the printer details and on the Send step ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md), [The last print's ending](#the-last-prints-ending)) |
+| [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) | The last-print note for 12 hours after the print finished, at its time of day | The news window's 12 hours, one figure for every surface, counted from the start of a span; the time in its honest form, "at", "between … and …" or "before …", with the day when it is not today ([The last print's ending](#the-last-prints-ending)) |
 
 **Where what is built still differs from the mockup, the guide unchanged** (phase 5, against the
 contract as it stands; each is in its build record's "Targets missed"):
@@ -5876,6 +6000,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | A part the slice service accepts and the page cannot draw | [A part that cannot be used](README.md#a-part-that-cannot-be-used) | [A part that cannot be used](#a-part-that-cannot-be-used) |
 | A part the browser refuses to store | [What the browser keeps](README.md#what-the-browser-keeps-and-why-it-is-the-record) | [What the browser keeps](#what-the-browser-keeps) |
 | The Send step in one column with one style of message, the card of the last print, and the estimate of a print's time left | [The Send step](README.md#the-send-step), [After Send](README.md#after-send) | [The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print) |
+| The last ending's badge, its lines in the printer details, the plate-clear line led by it, and a message on the printer's screen | [The last print's ending](README.md#the-last-prints-ending) | [The last print's ending](#the-last-prints-ending) |
 | Still open: the icon and the printer details after a print is no longer followed | [After a print is no longer followed](README.md#after-a-print-is-no-longer-followed) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 
 ## Open items

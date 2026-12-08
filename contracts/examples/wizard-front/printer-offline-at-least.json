@@ -25,6 +25,8 @@
       "other_serial_end": null, "search": null
     },
     "followed": null,
-    "connection_change": null
+    "connection_change": null,
+    "last_ending": null,
+    "printer_notice": null
   }
 }

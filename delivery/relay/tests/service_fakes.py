@@ -60,6 +60,23 @@ def example(name):
         return json.load(handle)
 
 
+def with_ending(printer, ended, *, you=False, layer=None, total_layers=None, fault=None,
+                stopped_by=None, ended_at=None, ended_after=None, age=0, delivery=None):
+    """`printer` (a printer object of an example) with the `last_ending` of its `last_print`,
+    a delivery job's, as the relay gives it."""
+    last = printer['last_print']
+    job = delivery or last['delivery']
+    printer = dict(printer)
+    printer['last_ending'] = {
+        'id': job, 'ended': ended, 'from_penguinslicer': True,
+        'sender': {'name': last['sender']['name'], 'you': you},
+        'description': last['description'], 'delivery': job, 'stopped_by': stopped_by,
+        'printer_fault': fault, 'layer': layer, 'total_layers': total_layers,
+        'ended_at': ended_at or last['ended_at'], 'ended_after': ended_after,
+        'ended_age_s': age}
+    return printer
+
+
 def running(file, percent=38, *, layer=76, layers=200, remaining=33, stage='printing'):
     return dict(IDLE, state='running', file=file, job_name=file, percent=percent,
                 remaining_min=remaining, layer=layer, layers=layers, stage=stage,

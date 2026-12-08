@@ -211,6 +211,30 @@ def test_a_layer_count_of_0_is_not_known(lines):
     assert read({'total_layer_num': 0}, lines).total_layers is None
 
 
+def test_the_fail_reason_row_is_marked_and_read(lines):
+    rows = {name: (form, mark) for name, form, mark in pr.END_FAULT_FIELDS}
+    # print_error first, then fail_reason: the order the ending's code is looked for in.
+    assert [name for name, _form, _mark in pr.END_FAULT_FIELDS] == ['print_error', 'fail_reason']
+    form, mark = rows['fail_reason']
+    assert form == 'decimal text'
+    assert mark.startswith('seen Sat 2026-12-05 for a stop') and 'believed for a failure' in mark
+    # Decimal digits, "0" none; print_error wins when it holds a code.
+    assert read({'fail_reason': '50348044'}, lines).end_fault.code_shown == '0300-400C'
+    assert read({'fail_reason': '0'}, lines).end_fault is None
+    assert read({'print_error': 0x03004001, 'fail_reason': '50348044'},
+                lines).end_fault.code_shown == '0300-4001'
+    assert read({'print_error': 0, 'fail_reason': '50348044'},
+                lines).end_fault.code_shown == '0300-400C'
+    assert lines == []
+    # Read only for an ending: never the print's fault.
+    reading = read({'print_error': 0, 'fail_reason': '50348044', 'hms': []}, lines)
+    assert (reading.fault, reading.serious) == (None, False)
+    # Any other form reads as none, with a line.
+    for value in ('0x0300400C', '-1', '12345678901', [], 'ABC'):
+        assert read({'fail_reason': value}, lines).end_fault is None
+    assert [path for path, _value in lines] == ['print.fail_reason'] * 5
+
+
 @pytest.mark.parametrize('level_code, serious', [
     (BED_CODE, True), (0x00020001, True), (NOTICE_CODE, False), (INFO_CODE, False)])
 def test_serious_is_a_health_report_of_level_1_or_2(lines, level_code, serious):

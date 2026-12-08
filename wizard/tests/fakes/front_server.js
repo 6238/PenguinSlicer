@@ -19,6 +19,22 @@ export function example(name) {
   return JSON.parse(readFileSync(join(EXAMPLES, name), 'utf8'));
 }
 
+// An answer of a front server of before, whose example the contract no longer holds (the state
+// `failed`, retired with the last print's ending), kept in tests/fakes/before/ so that the page's
+// reading of an old front server stays tested.
+export function ofBefore(name) {
+  return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'before', name), 'utf8'));
+}
+
+// The answers of tests/fakes/before/, by name, beside the contract's printer examples.
+export const BEFORE = new Set(['printer-failed.json']);
+
+// A printer example by its file name: the contract's (examples/wizard-front/), or for a name of
+// BEFORE the answer of a front server of before.
+export function printerExample(name) {
+  return BEFORE.has(name) ? ofBefore(name) : example(`wizard-front/${name}`);
+}
+
 // The front server's own error reports, with each one's status and `retryable` as the
 // contract's table "The front server's error reports" gives them.
 export const FRONT_CODES = {

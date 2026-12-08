@@ -214,7 +214,7 @@ def wizard_pictures(browser, server, width):
                               "message": "The print failed.", "remedy": "Look at the printer and clear its screen, then send the print again."}},
          "return document.querySelector('#send-live .print-card') === null && !document.getElementById('last-print').hidden "
          "&& !document.getElementById('btn-do').disabled;",
-         body=example("printer-failed.json"))
+         body=example("printer-free-news-failed.json"))
     w.page.click("#last-print details summary")
     w.page.mouse.move(1, 1)
     shoot(w.page, f"{width}-failed-wizard.png")

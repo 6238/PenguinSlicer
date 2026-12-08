@@ -253,6 +253,11 @@ list gathers them.
   first thing on the step and sending again is below it, secondary; and while the printer gives
   no time left, the card estimates it from the slice's own print time
   ([The Send step](#the-send-step), [After Send](#after-send)).
+- **The icon never reads Failed** ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)).
+  The mockup's red "Failed" after a failed print is gone: the icon's word and dot say only
+  what the printer can do now, and how the last print ended is a small badge on the printer
+  glyph while it is news, with lines in the printer details and on the Send step
+  ([The last print's ending](#the-last-prints-ending)).
 
 ## Where to look first
 
@@ -1974,9 +1979,8 @@ start needs none of this: Cancel sending is still offered.
 
 After Stop following, or after the relay gives a print up, the printer details carry one
 line until the next print, saying that how the print ended is not known, and never that it
-failed: the icon's "Failed" means a fault at the printer that someone has to see to, and
-here nothing is known to have failed. That is the recommendation of an item still open to
-the owner, and what is built
+failed: here nothing is known to have failed. That is the recommendation of an item still
+open to the owner, and what is built
 ([After a print is no longer followed](#after-a-print-is-no-longer-followed)).
 
 ## The printer-status icon
@@ -1987,15 +1991,23 @@ header and not on the Send step alone.
 
 | The icon says | When |
 |---|---|
-| Free (green) | Nothing is printing. A printer is Free as soon as a print finishes: there is no "Finished", because the printer cannot tell whether the plate has been cleared |
+| Free (green) | Nothing is printing, whatever the last print did. A printer is Free as soon as a print ends: there is no "Finished", because the printer cannot tell whether the plate has been cleared, and no "Failed", because a printer whose last print failed or was stopped takes the next one |
 | Sending 40% (blue, pulsing) | A plate is on its way to the printer |
 | Preparing, or Printing 61% (blue, pulsing) | A print is going on, whoever started it: Preparing while the printer prepares it, Printing once it prints its layers |
 | Waiting (amber) | The print waits for a person at the printer |
-| Failed (red) | A print ended on a fault someone at the printer has to see to |
 | Not connected (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot connect to the printer. The word was "Offline" until the design of a printer that cannot be connected to, which found it false in three of its nine cases (a printer that rejected the access code, accepted a login or answers pings is not offline). It is longer than the mockup's word and fits the header at the narrowest width, 320 pixels. A screen reader hears "PenguinSlicer is not connected to Bambu Lab H2S." and the case's first sentence |
 | A grey dot and "?" | PenguinSlicer does not recognise the status the printer is reporting, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
+
+The word and the dot say only what the printer can do now. How the printer's last print
+ended is told apart from them, by a **badge**: a small sign on the printer glyph, never on
+the word, while the ending is news to this user ([The last print's ending](#the-last-prints-ending)).
+It is a red "!" for a print that failed, a green tick for one that finished and a grey
+square for one that was stopped. It sits on the glyph so that red is never read as the
+printer's state, and it adds no width to the header, so it fits beside every word at the
+narrowest width, 320 pixels, "Not connected" included. A screen reader hears the ending
+after the icon's sentence: "Shop H2S is free. Alex Chen's print failed at 3:12 pm."
 
 A printer not yet heard from shows the grey dot and "…", with "Waiting to hear from Shop
 H2S." on the Send step, so that a user sees a state and not a hole; a print card that
@@ -2019,22 +2031,21 @@ They hold basic information only, under the printer's name:
 
 | State | The details say |
 |---|---|
-| Free | "Nothing is printing.", and after a print that finished, "Last print finished 11:25 am (Alex Chen)", with "(you)" for the user's own |
+| Free | "Nothing is printing.", then a message on the printer's screen in amber, and the last print's ending ([The last print's ending](#the-last-prints-ending)) |
 | Sending | The plate's description, who sent it, the percent sent and a bar. The time left and the expected finish come once the printer reports them: nothing knows them while the file is on its way |
 | Printing or preparing | Who sent it (with "(you)" for the user), percent done ("preparing" while the printer prepares), time left and expected finish. For a print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
-| Failed | Who sent it, and when it stopped and at which layer |
 | A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Not connected |
-| Not connected, with no print followed | What was observed, when the printer was last connected and what to do, with the two fields for a change and the grey troubleshooting details: [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
+| Not connected, with no print followed | What was observed, when the printer was last connected and what to do, with the two fields for a change and the grey troubleshooting details: [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to); then the last print's ending |
 | A state not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
 | Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
 
 Two lines may stand under any row. After a print that is no longer followed, until the next
-print: "Stopped following Alex Chen's print at 11:40 am. How it ended is not known.", or, when
-printer delivery gave the print up after a day without news, "Gave up following Alex Chen's
-print after 24 hours without news. How it ended is not known." (with "your" for the user's
-own), which is the recommendation of
+print: "PenguinSlicer stopped following Alex Chen's print at 11:40 am. PenguinSlicer does not
+know how it ended.", or, when printer delivery gave the print up after a day without news,
+"PenguinSlicer stopped following Alex Chen's print after 24 hours without news. PenguinSlicer
+does not know how it ended." (with "your" for the user's own), which is the recommendation of
 [After a print is no longer followed](#after-a-print-is-no-longer-followed) and what is
 built until the owner rules. And when the connector cannot do something PenguinSlicer can
 (it was started before PenguinSlicer was last updated): "The
@@ -2049,6 +2060,73 @@ printing. Nobody outside the group sees either.
 Under the printer's name, in every state but no printer paired, a second line tells this
 printer from another: "Serial number ending in 4F2A · IP address 192.168.1.40", each part
 left out when it is not known.
+
+### The last print's ending
+
+Built from [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),
+which holds every sentence. The printer reports a failed or stopped print until the next
+print starts, for hours (18 h 44 min after a stop on Sat 2026-12-05), and a user took the
+icon's red "Failed" of before to mean the printer could not be used. So the icon now says
+only what the printer can do now, and how its last print ended (the **last ending**, the same
+for every user of the group, whoever started the print) is told apart from it.
+
+**News.** An ending is news to a user while no print is going, its time is exact, it ended
+less than the **news window** ago, and it finished, failed or was stopped. The news window is
+12 hours, one figure for the badge, the ending at the head of the plate-clear line, the
+sender's card of the last print and the last-print note: an ending in the evening still
+carries the badge at breakfast, and nothing from the day before does. The browser decides
+news, on its own clock, from how long ago the front server says the print ended, so a wrong
+clock in the browser changes nothing.
+
+**Honest times.** The printer reports no time for a print's end, so the time is what
+PenguinSlicer saw: exact when it heard the print going at most 40 seconds before it read the
+end ("at 3:12 pm"), else a span ("between Sat 6:30 pm and 9:00 am") or, when it does not
+know when it last heard the print going, a bound ("before 9:00 am"). A span or a bound is
+never news. Times are in the browser's time zone, in the US form the printer details already
+use for a printer that cannot be connected to: "3:12 pm" for the day the user reads it,
+"Sat 3:12 pm" for the six days before, "Nov 28, 3:12 pm" for anything older.
+
+**Seen.** A user has seen an ending when its sentence is on the screen while the page is
+visible and the user then does something on the page: a click, a key, a step change, or
+opening the printer details. Seeing it takes the badge away and nothing else: the Send step
+and the printer details keep naming the ending for the rest of the window, because there it
+tells the user something about the plate. The browser keeps the endings seen, for this user
+and this printer, for the news window, so the badge goes in every tab of that browser within
+one ask of the printer's status. Nothing is stored on a server, so a deploy cannot bring a
+badge back; the trade-off is that another computer or browser, or this one after its storage
+was cleared, shows the badge until the window ends. A browser that refuses the page its
+storage keeps "seen" for the tab only.
+
+| Case | The icon | The printer details | The Send step, before a send |
+|---|---|---|---|
+| No last ending | Free | "Nothing is printing." | The plate-clear line |
+| News, another user's print or one started on the printer's screen | Free, with the badge | "Nothing is printing.", the ending's sentence with the plate ("Alex Chen's print of 8 instances of Gusset Plate failed at 3:12 pm, at layer 51 of 74."), what failed in amber for a failure, then "Check the plate before the next print." | The plate-clear line led by the ending: "Alex Chen's print failed at 3:12 pm. Check that the plate is clear and PETG is loaded." |
+| News, the user's own print | Free, with the badge | As above, "Your print…" | The card of the last print first, then the plate-clear line without the ending. When no card of that print is drawn (a print no longer followed and then seen to end, or the page's own print not read yet), the plate-clear line is led by the ending instead: "Your print failed at 3:12 pm. Check that the plate is clear and PETG is loaded." |
+| In the window and seen | Free | As for news | As for news |
+| Past the window, or a span or a bound | Free | One grey line: "Last print failed Sat 3:12 pm (Alex Chen).", "(you)" or "(started on the printer's screen)", with what failed under it in grey | The plate-clear line; the sender, within the window, the card of the last print with the span |
+| Known only from what the printer still reports | Free | A grey line that the printer reports its last print did not finish, or was stopped, and that PenguinSlicer does not know when | The plate-clear line |
+| A message on the printer's screen | Free | Its three sentences in amber, above any line of the last ending | The same in amber above the plate-clear line, and Send stays on |
+| A print going | Its word, no badge | The print's rows | The print card |
+| Not connected | Not connected, with the badge when news | That design's text, then the ending's lines | That design's text |
+| A print no longer followed | Its word, no badge | Its line, until the next print | The plate-clear line |
+
+**A message on the printer's screen** (a printer notice: a serious health report standing
+for 30 seconds while no print is going) is a caution and nothing more: the icon stays Free
+and Send stays on, since every reading of a notice is still believed and a wrong one must
+not stop a group from printing. If the printer refuses the start, the print card says so in
+the printer's words.
+
+**Old and new together.** A front server of before this change sends none of the new
+fields: the page shows no badge and no ending's line, reads the old "failed" as Free, and
+the sender's card and note are as before. While two front servers answer during a deploy,
+one of before, the page keeps the last ending it was given until two answers in a row lack
+it, so the badge does not flicker. A page of before is never sent "failed" again.
+
+**What is recorded.** The page writes one line to the front server's log when this browser
+first draws an ending's badge and one when the user has seen it, each naming the ending, so
+the log shows whether 12 hours fits how long users take to come back and how often one user
+meets the same ending in two browsers. A front server of before refuses the lines; the page
+then sends none again and shows nothing.
 
 ### A printer that cannot be connected to
 
@@ -2289,9 +2367,12 @@ last print**, the first thing on the step, above the Send of the same plate or o
 ([After Send](#after-send)), since how the print went is what a user coming back to the step
 looks for first. When the user comes back to the wizard on another step, one line says it on
 whichever step opens, until the user leaves that step: "Your print finished at 11:25 am.", the
-**last-print note**. Both go, with the
-printer details' "Last print finished…" line, when the user sends another plate or 12
-hours after the print finished, whichever comes first. They also go when the page sees the
+**last-print note**. Both go when the user sends another plate or when the news window, 12
+hours, has passed since the print ended, whichever comes first
+([The last print's ending](#the-last-prints-ending)). Both say the end in its honest form:
+"at 11:25 am" when PenguinSlicer saw the end as it came, "between Sat 6:30 pm and 9:00 am"
+or "before 9:00 am" when it learned of it after a silence; for a span the 12 hours are
+counted from its start. They also go when the page sees the
 printer unpaired: a print belongs to the pairing it was made under, so after a new pairing
 neither the card, the note nor the printer details describe a print of the earlier one. The page that
 saw the unpairing drops them at once; for a page opened only after a new pairing, printer
@@ -2299,8 +2380,8 @@ delivery leaves the earlier pairing's print out of what it reports, and does so 
 paired too. A print that ended in any other way, failed, stopped, or ended while the printer
 waited, is the same card, or the same one line, saying how it ended, as [After Send](#after-send) shows,
 with the same twelve hours; the returning page opens on the Send step for it while the pairing it
-was sent under holds. The printer details say "Last print stopped" after a stopped print, as they
-say "Last print finished" after a finished one.
+was sent under holds. The printer details tell every user of the group the same ending, as
+[The last print's ending](#the-last-prints-ending) says.
 
 ## What the browser keeps, and why it is the record
 
@@ -2324,7 +2405,11 @@ storage, up to a full plate for each tab, and it is accepted. What a stored plat
 | The group the plate was made in, and the user it belongs to | The same |
 
 Beside the plates the storage keeps two small choices of the user's: how STL files are
-read, and, for a user in several groups outside Onshape, the current group.
+read, and, for a user in several groups outside Onshape, the current group. It also keeps,
+for the news window (12 hours), the printer's endings whose badge this browser has drawn and
+those the user has seen, each for its group and printer, so that seeing an ending in one tab
+takes its badge away in every tab ([The last print's ending](#the-last-prints-ending)); a
+different user signing in clears them with the plates.
 
 **Which plate a tab shows.** A tab keeps its plate through a refresh and through the
 page reloading itself. A newly opened tab, or a panel opened again, shows the user's most
@@ -2839,6 +2924,12 @@ whether 3D is drawn in software, and the hash of the part concerned. The hash le
 part be found in the slice service's own lines without its geometry ever leaving the
 browser by this path. A report never holds a part's bytes or geometry, and never the
 contents of the storage.
+
+**What a user was shown of the last print's ending.** The page writes one line when this
+browser first draws an ending's badge and one when the user has seen the ending, each with
+the ending's id and how it ended, once for each ending
+([The last print's ending](#the-last-prints-ending)). A front server of before them refuses
+them, and the page then sends neither again.
 
 Both kinds go by the same means and under the same limit: at most a few reports a minute
 from one page, and a report that cannot be sent is dropped, never retried into a loop.
@@ -3628,7 +3719,7 @@ the printer's own state is not known either.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| A state of its own: the icon shows what the connector reports once it is heard from (Not connected until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
+| A state of its own: the icon shows what the connector reports once it is heard from (Not connected until then), and the printer details carry one line until the next print, "PenguinSlicer stopped following Alex Chen's print at 11:40 am. PenguinSlicer does not know how it ended." or "PenguinSlicer stopped following Alex Chen's print after 24 hours without news. PenguinSlicer does not know how it ended." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
 | Shown as Failed | A red icon and "failed" for a print that may have finished well | Nothing to build. It sends someone to the printer to look for a fault |
 | Nothing is shown | The print vanishes from the panel; the sender, coming back, finds no trace of it | Nothing |
 
@@ -3636,7 +3727,10 @@ the printer's own state is not known either.
 reported apart from a failure at the printer
 ([its pointer](../delivery/README.md#what-the-wizards-guide-asks-of-printer-delivery)).
 What is built is the first, on both sides, with the two lines given under
-[the printer details](#the-printer-status-icon); the owner may overrule it.
+[the printer details](#the-printer-status-icon), in the words of the design of Mon 2026-12-07
+("PenguinSlicer stopped following Alex Chen's print at 11:40 am. PenguinSlicer does not know
+how it ended."); the owner may overrule it. Since that design the icon has no Failed at all
+([The last print's ending](#the-last-prints-ending)), so the second option no longer exists.
 
 #### Saying that a part will need supports
 

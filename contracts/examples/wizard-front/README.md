@@ -72,7 +72,6 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-printing-anothers.json](printer-printing-anothers.json) | The `200` answer to `GET /api/printer`: another user's print, as every user of the group sees it | 5 |
 | [printer-gone-quiet.json](printer-gone-quiet.json) | The `200` answer to `GET /api/printer`: offline, with the user's followed print gone quiet | 5 |
 | [printer-offline-at-least.json](printer-offline-at-least.json) | The `200` answer to `GET /api/printer`: offline since before a restart of the front server | 5 |
-| [printer-failed.json](printer-failed.json) | The `200` answer to `GET /api/printer`: the user's last print failed at layer 51, with the printer's fault | 5 |
 | [printer-free-after-stop.json](printer-free-after-stop.json) | The `200` answer to `GET /api/printer`: free, after another user's print was stopped at the printer's screen | 5 |
 | [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
 | [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, and to a `POST /api/printer/deliveries` that repeats a live send, counted with them, sent with `Retry-After: 12` | 5 |
@@ -152,6 +151,17 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-connection-change-access-code-invalid.json](printer-connection-change-access-code-invalid.json) | The `422` answer to `POST /api/printer/connection-change` for an access code that cannot be one (`delivery.access_code_invalid`) | 5 |
 | [printer-connection-change-address-invalid.json](printer-connection-change-address-invalid.json) | The `422` answer to `POST /api/printer/connection-change` for an address that is not an IP address or a host name (`delivery.address_invalid`) | 5 |
 | [report-failure-printer-case.json](report-failure-printer-case.json) | The body of `POST /api/reports/failure` when the page first shows a case (`printer_case_shown`) | 5 |
+| [printer-free-news-failed.json](printer-free-news-failed.json) | The `200` answer to `GET /api/printer`: free; Alex Chen's print failed at 3:12 pm, at layer 51 of 74, as another user of the group sees it ten minutes later: news, exact | 5 |
+| [printer-free-news-finished-yours.json](printer-free-news-finished-yours.json) | The `200` answer to `GET /api/printer`: free; the user's own print finished ten minutes ago: news, exact | 5 |
+| [printer-free-stopped-from-page.json](printer-free-stopped-from-page.json) | The `200` answer to `GET /api/printer`: free; Sam Rivera stopped Alex Chen's print from the page, its stop read from `fail_reason` after a restart of the front server | 5 |
+| [printer-free-at-printer-news.json](printer-free-at-printer-news.json) | The `200` answer to `GET /api/printer`: free; a print someone started on the printer's screen failed, the relay having seen its end: news, exact | 5 |
+| [printer-free-span.json](printer-free-span.json) | The `200` answer to `GET /api/printer`: free; a print started on the printer's screen failed while the printer connector was silent: a span, never news | 5 |
+| [printer-free-bound.json](printer-free-bound.json) | The `200` answer to `GET /api/printer`: free; Alex Chen's print finished, learned after a restart of the front server in a silence: a bound, never news | 5 |
+| [printer-free-printer-word.json](printer-free-printer-word.json) | The `200` answer to `GET /api/printer`: free; the printer's word alone, `FAILED` with a cancelling code and nothing known under this pairing | 5 |
+| [printer-free-notice.json](printer-free-notice.json) | The `200` answer to `GET /api/printer`: free with a printer notice (`07FF-2000-0002-0004`), no last ending | 5 |
+| [printer-free-not-followed.json](printer-free-not-followed.json) | The `200` answer to `GET /api/printer`: free; the last ending a delivery job whose following a user stopped | 5 |
+| [report-failure-last-ending-badge.json](report-failure-last-ending-badge.json) | The body of `POST /api/reports/failure` when the page first draws an ending's badge (`last_ending_badge_shown`) | 5 |
+| [report-failure-last-ending-seen.json](report-failure-last-ending-seen.json) | The body of `POST /api/reports/failure` when the user has seen an ending (`last_ending_seen`) | 5 |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no
@@ -160,6 +170,12 @@ connector's first sync), `outage` with the case `connector_offline` in the state
 and `null` for the rest. The files of that build show them filled, with the design's example
 values: the printer whose serial number ends in 4F2A at 192.168.1.40, the computer at
 192.168.1.23, the id `p7c21e0b94a5d3f86`.
+
+The printer objects written before the last print's ending was built carry its two fields as
+the relay gives them for a paired-printer record of before, which holds no last ending:
+`last_ending` and `printer_notice` both `null`. A `last_print` they show is the user's own
+delivery job, as before, and no longer the last ending. No file carries the state `failed`,
+which a front server of now never sends.
 
 The printer's files break no rule of the contract. They are moments of one group, 6238
 (Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a

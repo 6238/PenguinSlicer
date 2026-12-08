@@ -102,10 +102,19 @@ def test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note(
     finally:
         stored.close()
     assert data == sliced
-    # The details after the print: nothing printing, and the last print with "(you)".
+    # The last ending as the real relay made it reaches the real page: the icon Free with the
+    # finish's badge, the user not having seen it yet; the details tell the ending in the
+    # design's words, and opening them counts as seeing it, so the badge goes.
+    w.until("const b = document.querySelector('#pstat .pbadge');"
+            " return !!b && !b.hidden && b.classList.contains('b-done');",
+            what="the finish's badge on the icon")
     open_details(w)
     text = w.page.locator("#pstat-pop").inner_text()
-    assert "Nothing is printing." in text and "(you)" in text, text
+    assert "Nothing is printing." in text, text
+    assert "Your print of " in text and " finished at " in text, text
+    assert "Check the plate before the next print." in text, text
+    w.until("const b = document.querySelector('#pstat .pbadge'); return !!b && b.hidden;",
+            what="the badge gone once seen")
     assert w.problems == []
 
 

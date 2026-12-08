@@ -254,6 +254,21 @@ def test_a_print_stop_passes_a_watchs_id_as_the_page_sent_it(client, relay):
     assert calls(relay, "stop_print") == [{"asker": ASKER, "print_id": "w2b7e40c9d1a85f36"}]
 
 
+def test_the_last_ending_passes_through(client, relay):
+    """The printer object's `last_ending` and `printer_notice` (contracts/wizard-front-server.md,
+    "The last print's ending and the printer's state") reach the page as the relay gives
+    them: the front server reads neither. The body is the free printer's example with the
+    `last_ending` of `printer-free-news-failed.json` and the `printer_notice` of
+    `printer-free-notice.json`."""
+    body = example("printer-free.json")
+    body["printer"]["last_ending"] = example("printer-free-news-failed.json")["printer"]["last_ending"]
+    body["printer"]["printer_notice"] = example("printer-free-notice.json")["printer"]["printer_notice"]
+    assert body["printer"]["last_ending"] and body["printer"]["printer_notice"]
+    relay.answer_with("printer", relay_fake.Answer(200, body, {}))
+    answer = ask(client, "printer")
+    assert (answer.status_code, answer.get_json()) == (200, body)
+
+
 def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):
     answer = ask(client, "pair", data=json.dumps({"kode": "b6mq dn77"}))
     assert (answer.status_code, answer.get_json()) == \

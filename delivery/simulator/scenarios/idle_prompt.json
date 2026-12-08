@@ -1,0 +1,13 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "idle": {"gcode_state": "FINISH", "stg_cur": -1, "mc_percent": 100, "mc_remaining_time": 0, "layer_num": 74, "total_layer_num": 74, "gcode_file": "", "subtask_name": "", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]},
+  "description": "A short prompt on the printer's screen while it is idle. Written by hand from the values the hosted log of Sun 2026-12-06 recorded and the design of Mon 2026-12-07 quotes, not cut from that log, which this build could not reach: the printer idle at FINISH with the health report 0500-0200-0003-000A (level 3) standing, as it stood all day on a printer that printed normally; at 13:31 (Pacific) a level 2 report 07FF-2000-0002-0004 ('Please pull the external filament from the extruder.' in Orca's table for the H2S) comes beside it and goes 10 s later. SEEN in that log: the level-3 report standing, and the level-2 report standing for 10 s while idle; the moments around them are invented. Then the ordinary print of whole_print.",
+  "believed": ["the moments around the prompt: written by hand, to be cut from the log at its next reading", "a level 1 or 2 report while idle is a message for a person on the printer's screen"],
+  "messages_before_start": [
+    {"after_s": 30.0, "message": {"print": {"command": "push_status", "gcode_state": "FINISH", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 30.0, "message": {"print": {"command": "push_status", "gcode_state": "FINISH", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}, {"attr": 134160384, "code": 131076}]}}},
+    {"after_s": 10.0, "message": {"print": {"command": "push_status", "gcode_state": "FINISH", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}},
+    {"after_s": 60.0, "message": {"print": {"command": "push_status", "gcode_state": "FINISH", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]}}}
+  ]
+}

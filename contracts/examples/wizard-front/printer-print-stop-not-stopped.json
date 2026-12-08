@@ -49,6 +49,8 @@
     "paired": {"by": {"name": "Alex Chen", "you": true}, "at": "2026-11-28T18:12:30Z"},
     "outage": null,
     "followed": null,
-    "connection_change": null
+    "connection_change": null,
+    "last_ending": null,
+    "printer_notice": null
   }
 }

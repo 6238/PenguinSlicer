@@ -37,6 +37,7 @@ from itsdangerous import URLSafeSerializer
 from . import abilities
 from . import connection_change as cc
 from . import deliveries as dl
+from . import endings as en
 from . import errors
 from . import outage as og
 from . import plate_fit
@@ -97,8 +98,9 @@ STAGE_STATES = {
 }
 #: A delivery job record's marks of what has been seen of its print (printer_reading.Seen).
 MARKS = ('printer_stages_seen', 'figures_first', 'figures_given')
-#: The printer's own states that say no print is going on and the last one did not fail.
-FREE_STATES = frozenset({'idle', 'finished'})
+#: The printer's own states that say no print is going on: the printer is free in each,
+#: however its last print ended (the state `failed` is retired).
+FREE_STATES = frozenset({'idle', 'finished', 'error'})
 #: The ways a delivery job ended, as `last_print.ended` and a record's `ended` say.
 ENDINGS = frozenset({'done', 'failed', 'cancelled', 'stopped_following', 'given_up'})
 
@@ -358,6 +360,20 @@ class _Heard:
     #: The run in which the relay last saw the printer connected (a sync in a state other
     #: than `unreachable`), for the time of loss of a connector that sends no `outage`.
     connected_boot: Optional[str] = None
+    #: The print last seen going at the printer (README-details.md, "The last print's
+    #: ending"): `at` the last sync that showed it going, `name`, `at_printer` (no delivery
+    #: job going names it), `id` its ending's id, `layer` and `total_layers`; None once its end
+    #: is read. In memory only: after a restart, a print that ended in a silence was never seen
+    #: going by this process.
+    going: Optional[dict] = None
+    #: A print seen going at the printer and shown ended, while the relay waits for a
+    #: cancelling code (`end_settle_s`): `first_at`, `going`, `fault`; None otherwise.
+    end_held: Optional[dict] = None
+    #: Each health report of level 1 or 2 standing in the current stretch with no print going:
+    #: its key -> (when first read, its Fault); and the keys whose `printer_notice` `came` line
+    #: was written. In memory only: after a restart the 30 seconds count again.
+    standing: dict = field(default_factory=dict)
+    notices_came: set = field(default_factory=set)
 
 
 @dataclass
@@ -475,8 +491,13 @@ class Relay:
         #: (a delivery job published for it, its group unpaired, the relay stopping).
         self._holds = {}
         #: The printers (`(group, connector)`) whose print ended after the connector told the
-        #: printer to stop it, until the printer shows a print again: they read free.
-        self._stopped_here = set()
+        #: printer to stop it, until the printer shows a print again, and who asked
+        #: (`{"kind": "user", "user_key", "name"}`): a print seen at the printer ends stopped by
+        #: that user.
+        self._stopped_here = {}
+        #: group -> (connector, ending, reading) of a last ending the store did not take,
+        #: written again at the next round.
+        self._endings_due = {}
         #: group -> the connection change the relay holds for its paired printer
         #: (connection_change.Change), in memory only (README-details.md, "A connection
         #: change").
@@ -674,6 +695,7 @@ class Relay:
             self.log('record_removed', group=delivery.group, delivery=delivery.id,
                      why='a day after its delivery job ended')
         self._note_silences(groups, now)
+        self._ending_round()
         for group_id, group in groups:
             # A connection change's ten minutes and its hour after it ended (in memory only:
             # a relay stood down does this too, through its calls and syncs).
@@ -857,6 +879,12 @@ class Relay:
             return False
         if self.change_waiting(printer):            # a connection change to give at once
             return False
+        with self._lock:
+            heard = self._heard.get(printer)
+            if heard is not None and heard.end_held is not None:
+                # An end at the printer waits for a cancelling code, as a delivery job's held
+                # end keeps it live: the next report comes within a second.
+                return False
         if (snapshot or {}).get('state') in ('running', 'paused'):
             return False
         return not self.live_of_connector(printer)
@@ -1139,8 +1167,13 @@ class Relay:
     def _remove_paired(self, group_id, paired):
         self.store.delete(rec.paired_name(group_id))
         with self._lock:
-            # The printer's connection change goes with its pairing, in any state.
+            # The printer's connection change goes with its pairing, in any state, and so
+            # do the last ending (in the record) and what is held in memory toward one.
             self._changes.pop(group_id, None)
+            self._endings_due.pop(group_id, None)
+            heard = self._heard.get((group_id, paired['connector']))
+            if heard is not None:
+                heard.going, heard.end_held = None, None
             group = self._groups.get(group_id)
             if group is not None:
                 group.paired, group.paired_marker = None, None
@@ -1331,6 +1364,9 @@ class Relay:
                      to_printer_s=None if start is None else int(round(start - sent)),
                      printed_s=None if start is None else int(round(end - start)),
                      size_bytes=record.get('size_bytes'))
+            # Rule `delivery_job`: the last ending, once in this process; another relay
+            # that wrote it first leaves its id in the record, which this write then keeps.
+            self._delivery_ending(delivery, facts)
         return outcome
 
     def _tell(self, delivery, facts):
@@ -1538,6 +1574,16 @@ class Relay:
             paired = copy.deepcopy(group.paired)
         printer = self._printer_object_as_built(asker, group, paired)
         printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
+        printer['last_ending'] = None
+        printer['printer_notice'] = None
+        if paired is not None:
+            now = self.clock.now()
+            # The record's last ending, the same for every user of the group, in every state
+            # but no_printer; a record of before has none.
+            printer['last_ending'] = en.for_page(paired.get('last_ending'), asker.user_key, now)
+            notice = self._notice_step((asker.group, paired['connector']), now)
+            if printer['state'] == 'free' and notice is not None:
+                printer['printer_notice'] = notice.as_object()
         return printer
 
     def _printer_object_as_built(self, asker, group, paired):
@@ -1624,19 +1670,12 @@ class Relay:
             else:
                 printer['state'] = 'printing'
             printer['current'] = current
-        elif main in ('error', 'idle') and (
-                (asker.group, connector) in self._stopped_here or dl.is_stop_sign(
-                    reading.fault if reading is not None
-                    else pr.fault_from_text(snapshot.get('error')))):
-            # After a stop, at the printer's screen or from PenguinSlicer, the printer is
-            # free, as after a print that finished: a cancelling code is the sign of the
-            # stop, not a fault.
-            printer['state'] = 'free'
-        elif main == 'error' or (main == 'idle' and reading is not None and reading.serious):
-            # A connector that passes on the printer's report says idle whatever stands on
-            # the printer's screen; the relay says failed when a fault of it is serious.
-            printer['state'] = 'failed'
         elif main in FREE_STATES:
+            # No print going: the printer is free, whatever its main state (IDLE, FINISH or
+            # FAILED) and whatever its last print did. How that print ended is the last
+            # ending; a serious message standing on its screen is the printer notice. Seen:
+            # FAILED stood about 18 h 44 min after a print stopped from the page, and the
+            # printer took the next print straight from it.
             printer['state'] = 'free'
         else:
             printer['state'] = 'not_understood'
@@ -1911,7 +1950,7 @@ class Relay:
             if verdict[0] == 'drop':
                 if verdict[2]:
                     with self._lock:
-                        self._stopped_here.add((group_id, connector))
+                        self._stopped_here[(group_id, connector)] = _stop_user(stop)
                 self._stop_line('print_stop_dropped', group_id, connector, stop,
                                 why=verdict[1], state=stop.get('state'))
             else:
@@ -1939,7 +1978,7 @@ class Relay:
             heard = self._heard.setdefault(printer, _Heard())
             heard.watching = watching
             if body.get('state') in ('running', 'paused'):
-                self._stopped_here.discard(printer)
+                self._stopped_here.pop(printer, None)
         sent = read_sent_ids(body.get('print_stops_sent'))
         group_id, connector = printer
         try:
@@ -2153,6 +2192,315 @@ class Relay:
         if stopped_by.get('kind') == 'printer':
             return {'kind': 'printer'}
         return None
+
+    # -- the last print's ending and the printer notice (README-details.md) ----------------
+
+    def _write_ending(self, group_id, connector, ending, reading):
+        """Write `ending` into the group's paired-printer record when it takes the place of the
+        one the record holds (endings.replaces), by a conditional write, and its
+        `printer_ending` line once, by the process that wrote it. A record of another
+        connector, or none, takes nothing. A store that refuses it is a `record_write_failed`
+        line, and the next round writes it again. True when this process wrote it."""
+        made = []
+
+        def change(record):
+            made.clear()
+            if record.get('connector') != connector \
+                    or not en.replaces(record.get('last_ending'), ending, self.clock.now()):
+                return None
+            record['last_ending'] = dict(ending)
+            made.append(True)
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return False
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='last_ending', error=str(error))
+            with self._lock:
+                self._endings_due[group_id] = (connector, ending, reading)
+            return False
+        with self._lock:
+            due = self._endings_due.get(group_id)
+            if due is not None and due[1] is ending:
+                del self._endings_due[group_id]
+        if made:
+            self.log_fields('printer_ending', en.log_fields(
+                group_id, connector, ending, reading.given if reading is not None else None,
+                reading.health if reading is not None else ()))
+        return bool(made)
+
+    def _write_endings_due(self):
+        """A round writes again each last ending the store refused."""
+        with self._lock:
+            due = list(self._endings_due.items())
+        for group_id, (connector, ending, reading) in due:
+            with self._lock:
+                if self._endings_due.get(group_id, (None, None))[1] is not ending:
+                    continue
+                del self._endings_due[group_id]
+            self._write_ending(group_id, connector, ending, reading)
+
+    def _under_current_pairing(self, delivery):
+        """Is the delivery job one of its group's pairing that holds now?"""
+        with self._lock:
+            group = self._groups.get(delivery.group)
+            paired = group.paired if group is not None else None
+        if paired is None or paired.get('connector') != delivery.connector:
+            return False
+        return rec.seconds_of(delivery.record['sent_at']) >= rec.seconds_of(paired['paired_at'])
+
+    def _delivery_ending(self, delivery, facts):
+        """Rule `delivery_job`: a delivery job of the pairing that holds now ended; its ending
+        is written when it was a print (endings.from_delivery)."""
+        record = delivery.record
+        ended = record.get('ended') or self._ending(delivery, facts)
+        final = record.get('final_report') or facts['report']
+        if record.get('stopped_by') is None and isinstance((final or {}).get('stopped_by'), dict):
+            record = dict(record, stopped_by=final['stopped_by'])
+        if record.get('start_sent_at') is None and facts['start_sent']:
+            record = dict(record, start_sent_at=rec.stamp(self.clock.now()))
+        ending = en.from_delivery(record, ended, final, end_read_at=facts.get('end_read_at'),
+                                  going_at=facts.get('going_at'),
+                                  finished_at=facts['finished_at'] or self.clock.now())
+        if ending is None or not self._under_current_pairing(delivery):
+            return
+        reading, _seen = self.engine.printer_reading(delivery.printer)
+        self._write_ending(delivery.group, delivery.connector, ending, reading)
+
+    def _print_name(self, snapshot, reading):
+        """The name the printer gives the print going: the connector's file or job name, else
+        the printer's report's."""
+        named = snapshot.get('file') or snapshot.get('job_name')
+        if isinstance(named, str) and named:
+            return named[:pr.MAX_NAME_CHARS]
+        return reading.name if reading is not None else None
+
+    def _jobs_named(self, group_id, name):
+        """The group's delivery jobs whose id the print's name carries."""
+        if not isinstance(name, str):
+            return []
+        with self._lock:
+            return [self._deliveries[i] for i in set(DELIVERY_ID_RE.findall(name))
+                    if i in self._deliveries and self._deliveries[i].group == group_id]
+
+    def printer_seen(self, printer, snapshot, reading):
+        """A sync's snapshot, after the engine took it: the print going at the printer noted,
+        an end of a print seen at the printer read (rule `seen_at_printer`), the printer's
+        word alone (rule `printer_word`), and the printer notice's stretches. A store that
+        fails is a line; the next sync or round tries again."""
+        if not isinstance(snapshot, dict):
+            return
+        now = self.clock.now()
+        state = snapshot.get('state')
+        group_id, connector = printer
+        try:
+            if state in ('running', 'paused'):
+                self._going_seen(printer, snapshot, reading, now)
+            elif state in FREE_STATES:
+                with self._lock:
+                    heard = self._heard.setdefault(printer, _Heard())
+                    going = heard.going
+                    if going is not None and not going['at_printer']:
+                        heard.going = None          # a delivery job's: rule 1 reads its end
+                    elif going is not None and heard.end_held is None:
+                        heard.end_held = {'first_at': now, 'going': going, 'fault': None,
+                                          'stopped_by': None}
+                        heard.going = None
+                if heard.end_held is not None:
+                    self._end_at_printer(printer, snapshot, reading, now)
+                elif state == 'error':
+                    self._printer_word(printer, snapshot, reading)
+        except StoreUnavailable as error:
+            self.log('records_unread', group=group_id, connector=connector, error=str(error),
+                     why='reading the last ending; the next sync tries again')
+        if state in ('running', 'paused'):
+            self._notice_step(printer, now, stand={})
+        elif state in FREE_STATES and reading is not None:
+            self._notice_step(printer, now, stand={
+                fault.key: fault for fault in reading.health
+                if fault.level in pr.SERIOUS_LEVELS})
+
+    def _going_seen(self, printer, snapshot, reading, now):
+        """A print going: the delivery job's when a live one of the group is named by it,
+        else one at the printer, whose ending's id is fixed when it is first seen."""
+        group_id, connector = printer
+        name = self._print_name(snapshot, reading)
+        at_printer = not any(d.ended is None for d in self._jobs_named(group_id, name))
+        _reading, seen = self.engine.printer_reading(printer)
+        given = seen is not None and seen.figures_given and reading is not None
+        with self._lock:
+            heard = self._heard.setdefault(printer, _Heard())
+            going = heard.going
+            heard.end_held = None
+        if going is None or going['name'] != name or going['at_printer'] != at_printer:
+            group = self._group(group_id)
+            with self._lock:
+                paired = group.paired or {}
+            previous = en.readable(paired.get('last_ending'))
+            going = {'name': name, 'at_printer': at_printer,
+                     'id': en.new_id(group_id, connector, paired.get('paired_at'), name,
+                                     previous['id'] if previous else None),
+                     'layer': None, 'total_layers': None}
+        going = dict(going, at=now)
+        if given:
+            going['layer'], going['total_layers'] = reading.layer, reading.total_layers
+        with self._lock:
+            heard.going = going
+
+    def _stop_user_for(self, printer):
+        """The user of a print stop sent for the print going at the printer, held in the
+        paired-printer record or in memory once dropped, or None."""
+        group_id, _connector = printer
+        with self._lock:
+            group = self._groups.get(group_id)
+            stop = (group.paired or {}).get('print_stop') if group is not None else None
+            heard = self._heard.get(printer)
+            watching = heard.watching if heard is not None else None
+            kept = self._stopped_here.get(printer)
+        if (isinstance(stop, dict) and stop.get('state') == 'sent' and watching is not None
+                and watching['id'] in (stop.get('watch'), stop.get('print'))):
+            return _stop_user(stop)
+        return kept
+
+    def _end_at_printer(self, printer, snapshot, reading, now):
+        """Rule `seen_at_printer`: a print seen going at the printer, shown ended, read by a
+        delivery job's rules. FINISH is `done`; a print stop sent for it, or a cancelling code
+        (in `print_error`, then `fail_reason`), is `stopped`; FAILED with neither is held for
+        `end_settle_s` from when it was first shown, then `failed` with the fault that says
+        most. A printer back at IDLE with neither ends nothing (believed: not seen)."""
+        group_id, connector = printer
+        state = snapshot.get('state') if snapshot is not None else None
+        with self._lock:
+            heard = self._heard.get(printer)
+            held = heard.end_held if heard is not None else None
+        if held is None:
+            return
+        if reading is not None:
+            fault = reading.end_fault or reading.fault
+        else:
+            fault = pr.fault_from_text((snapshot or {}).get('error'))
+        stopper = held['stopped_by'] or self._stop_user_for(printer)
+        if stopper is not None:
+            held['stopped_by'] = stopper
+        if dl._says_more(fault, held['fault']):
+            held['fault'] = fault
+        going = held['going']
+        ended, stopped_by = None, None
+        if state == 'finished':
+            ended = 'done'
+        elif stopper is not None:
+            ended, stopped_by = 'stopped', stopper
+        elif dl.is_stop_sign(fault):
+            ended, stopped_by = 'stopped', {'kind': 'printer'}
+        elif state == 'error' and now - held['first_at'] >= self.settings.end_settle_s:
+            ended = 'failed'
+        elif state == 'idle' and now - held['first_at'] >= self.settings.end_settle_s:
+            with self._lock:
+                if heard.end_held is held:
+                    heard.end_held = None
+            return
+        if ended is None:
+            return
+        with self._lock:
+            if heard.end_held is not held:
+                return
+            heard.end_held = None
+        job = next((d.record for d in self._jobs_named(group_id, going['name'])
+                    if d.ended in ('stopped_following', 'given_up')), None)
+        layer, total = going['layer'], going['total_layers']
+        if ended == 'done' and reading is not None and reading.layer is not None:
+            layer, total = reading.layer, reading.total_layers or total
+        ending = en.seen_at_printer(
+            going['id'], ended, stopped_by=stopped_by,
+            fault=held['fault'].as_object() if held['fault'] is not None else None,
+            layer=layer, total_layers=total, ended_at=held['first_at'],
+            ended_after=going['at'], job=job)
+        if reading is None:
+            reading, _seen = self.engine.printer_reading(printer)
+        self._write_ending(group_id, connector, ending, reading)
+
+    def _printer_word(self, printer, snapshot, reading):
+        """Rule `printer_word`: the printer reports FAILED with no delivery job going and no
+        print of its own seen ending; written when the record knows no ending, or one the
+        printer contradicts."""
+        group_id, connector = printer
+        if self._live(group_id) is not None:
+            return
+        if reading is not None:
+            fault = reading.end_fault
+        else:
+            fault = pr.fault_from_text((snapshot or {}).get('error'))
+            fault = fault if fault is not None and fault.kind == 'print_error' else None
+        if dl.is_stop_sign(fault):
+            ending = en.printer_word('stopped', None)
+        else:
+            ending = en.printer_word('failed', fault.as_object() if fault is not None else None)
+        with self._lock:
+            group = self._groups.get(group_id)
+            current = (group.paired or {}).get('last_ending') if group is not None else None
+        if en.replaces(current, ending, self.clock.now()):
+            self._write_ending(group_id, connector, ending, reading)
+
+    def _notice_step(self, printer, now, stand=None):
+        """The printer notice of this printer now, a Fault or None, and its lines: with
+        `stand` (key -> Fault, the health reports of level 1 or 2 a sync's report holds, `{}`
+        while a print goes), each stretch begun, kept or ended; then each report that has stood
+        `printer_notice_after_s` comes (`printer_notice` `came`), and each gone goes (`went`).
+        The most serious is the notice: the lowest level, the first read of equals."""
+        group_id, connector = printer
+        lines = []
+        with self._lock:
+            heard = self._heard.get(printer)
+            if heard is None:
+                return None
+            if stand is not None:
+                for key in list(heard.standing):
+                    if key not in stand:
+                        first, fault = heard.standing.pop(key)
+                        if key in heard.notices_came:
+                            heard.notices_came.discard(key)
+                            lines.append(('went', fault, now - first))
+                for key, fault in stand.items():
+                    heard.standing.setdefault(key, (now, fault))
+            shown = []
+            for key, (first, fault) in heard.standing.items():
+                if now - first < self.settings.printer_notice_after_s:
+                    continue
+                shown.append((fault.level, first, fault))
+                if key not in heard.notices_came:
+                    heard.notices_came.add(key)
+                    lines.append(('came', fault, now - first))
+        for notice, fault, stood in lines:
+            self.log('printer_notice', group=group_id, connector=connector, notice=notice,
+                     code=fault.code_shown, level=fault.level, stood_s=int(stood))
+        if not shown:
+            return None
+        return min(shown, key=lambda item: (item[0], item[1]))[2]
+
+    def _ending_round(self):
+        """A round's work for the last ending and the notice: each held end of a print at
+        the printer whose wait is over decided on the last reading, each notice's 30 seconds
+        counted, each ending the store refused written again."""
+        now = self.clock.now()
+        with self._lock:
+            printers = list(self._heard)
+        for printer in printers:
+            with self._lock:
+                held = self._heard[printer].end_held
+            if held is not None:
+                snapshot, _received = self.engine.printer_status(printer)
+                reading, _seen = self.engine.printer_reading(printer)
+                try:
+                    self._end_at_printer(printer, snapshot, reading, now)
+                except StoreUnavailable as error:
+                    self.log('records_unread', group=printer[0], connector=printer[1],
+                             error=str(error), why='reading the last ending; the next round '
+                                                   'tries again')
+            self._notice_step(printer, now)
+        self._write_endings_due()
 
     # -- a printer that cannot be connected to (README-details.md) -------------------------
 

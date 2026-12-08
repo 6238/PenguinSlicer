@@ -95,6 +95,21 @@ body { background: #f6f8fa; }
   #wizard .layer-row .btn.icon { min-width: 24px; padding-left: 6px; padding-right: 6px; }
   #wizard .layer-row:has(#layer-readout[aria-busy="true"]) .btn.icon { display: none; }
 }
+/* The badge of a last ending that is news (the design of Mon 2026-12-07): on the glyph's top-right
+   corner, apart from the word and the dot, which say only what the printer can do now. Placed
+   over the icon, so it adds no width to the header at 320 px. Red "!" for a failure, green tick for
+   a finish, grey square for a stop. */
+#wizard .pstat { position: relative; }
+#wizard .pstat .pbadge { position: absolute; top: 0; left: 15px; width: 10px; height: 10px; box-sizing: border-box;
+                         border-radius: 50%; border: 1px solid var(--panel); color: #fff; font-size: 8px; font-weight: 700;
+                         line-height: 8px; text-align: center; pointer-events: none; }
+#wizard .pstat .pbadge[hidden] { display: none; }
+#wizard .pstat .pbadge.b-failed { background: var(--danger); }
+#wizard .pstat .pbadge.b-done { background: var(--ok); }
+#wizard .pstat .pbadge.b-stopped { background: #8c959f; border-radius: 2px; width: 9px; height: 9px; }
+/* The last ending's sentence in ink; what failed and a printer notice in amber. */
+.pstat-pop .pp-ending { color: var(--ink); }
+.pstat-pop .pp-amber { color: var(--warn); }
 /* The printer details' rows are drawn afresh inside a box that adds nothing to the layout; the
    pairing form and Unpair this printer below them are kept. */
 .pstat-pop .pp-main { display: contents; }

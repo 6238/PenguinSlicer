@@ -52,7 +52,8 @@ handed out with no sign-in, packed from the checkout at start, and run joined wi
 machine's `uv`; and items 14 to 17: the printer object's new fields, the print stop, what the
 plate needs passed to the relay with each send and each status asked with `slice`, and the
 send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
-and item 19, [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half).
+and item 19, [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half);
+and item 20, [the last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state-the-front-servers-half).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 Of [Phase 3](#phase-3-hosted), built: [the R2 form of the bucket interface](#the-bucket-interface)
@@ -4134,6 +4135,33 @@ printer is `printer-connection-change-bad-request.json`. The watch for secrets n
 the real relay, collected, rejected and shown, with no access code in any line) and
 `tests/test_printer_case_report.py`.
 
+### The last print's ending and the printer's state: the front server's half
+
+Built Tue 2026-12-08 from [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
+([the contract's section](../contracts/wizard-front-server.md#the-last-prints-ending-and-the-printers-state)).
+The relay makes the printer object's `last_ending` and `printer_notice` and never sends the
+state `failed`
+([printer delivery's details](../delivery/README-details.md#the-last-prints-ending-and-the-printer-notice));
+the front server passes the object on as the relay gives it, as every printer request's
+answer, and holds neither news nor "seen", which are the page's.
+
+**The page's lines for an ending** (`reports.py`): `POST /api/reports/failure` takes the
+`what`s `last_ending_badge_shown` and `last_ending_seen` (`ENDING_LINES`), each with the
+fields `ending_id` (`j` and eight, or `e` and sixteen, lowercase hexadecimal digits,
+`ENDING_ID`) and `ended` (`done`, `failed` or `stopped`, `NEWS_ENDED`), required with either
+`what` (`400` `front.bad_request` without them) and dropped with any other; the line is the
+`failure_report` of every other `what`, counted toward the page's reports a minute. A front
+server of before answers `400` to either `what`; the page sends each line once and never again
+after a refusal. The log's report `errors` leaves both out (`log_reading.NOT_ERRORS`): they
+record what a user was shown, not an error met.
+
+*Tests:* `tests/test_reports.py::test_the_last_ending_lines`,
+`::test_a_last_ending_line_without_its_fields`,
+`::test_an_endings_fields_beside_another_what_are_dropped`;
+`tests/test_printer_requests.py::test_the_last_ending_passes_through` (the stand-in relay
+answering with a body that holds both fields, `relay_fake.Relay.answer_with`);
+`tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
+
 ### Guide pages
 
 Built (`penguin_front.guides`; contract:
@@ -5718,6 +5746,11 @@ is built:
     object's new fields passed on from the relay, `POST /api/printer/connection-change` with
     its checks, and the page's report `printer_case_shown`
     ([A printer that cannot be connected to: the front server's half](#a-printer-that-cannot-be-connected-to-the-front-servers-half)).
+20. **Built: the last print's ending and the printer's state**
+    ([the design](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)): the
+    printer object's `last_ending` and `printer_notice` passed on from the relay, and the
+    page's lines `last_ending_badge_shown` and `last_ending_seen`
+    ([The last print's ending and the printer's state: the front server's half](#the-last-prints-ending-and-the-printers-state-the-front-servers-half)).
 
 ### In no phase
 

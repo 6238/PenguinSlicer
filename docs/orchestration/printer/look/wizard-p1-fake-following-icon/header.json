@@ -19,7 +19,15 @@
       "unreachable": 98.390625,
       "not-understood": 98.390625,
       "not-followed": 98.390625,
-      "outdated": 98.390625
+      "outdated": 98.390625,
+      "ending-finished-yours": 98.390625,
+      "ending-stopped": 98.390625,
+      "ending-at-printer": 98.390625,
+      "ending-past": 98.390625,
+      "ending-span": 98.390625,
+      "ending-printer-word": 98.390625,
+      "ending-not-followed": 98.390625,
+      "notice": 98.390625
     }
   },
   "480": {
@@ -42,7 +50,15 @@
       "unreachable": 97.78125,
       "not-understood": 97.78125,
       "not-followed": 97.78125,
-      "outdated": 97.78125
+      "outdated": 97.78125,
+      "ending-finished-yours": 97.78125,
+      "ending-stopped": 97.78125,
+      "ending-at-printer": 97.78125,
+      "ending-past": 97.78125,
+      "ending-span": 97.78125,
+      "ending-printer-word": 97.78125,
+      "ending-not-followed": 97.78125,
+      "notice": 97.78125
     }
   },
   "520": {
@@ -65,7 +81,15 @@
       "unreachable": 97.78125,
       "not-understood": 97.78125,
       "not-followed": 97.78125,
-      "outdated": 97.78125
+      "outdated": 97.78125,
+      "ending-finished-yours": 97.78125,
+      "ending-stopped": 97.78125,
+      "ending-at-printer": 97.78125,
+      "ending-past": 97.78125,
+      "ending-span": 97.78125,
+      "ending-printer-word": 97.78125,
+      "ending-not-followed": 97.78125,
+      "notice": 97.78125
     }
   },
   "680": {
@@ -88,7 +112,15 @@
       "unreachable": 97.78125,
       "not-understood": 97.78125,
       "not-followed": 97.78125,
-      "outdated": 97.78125
+      "outdated": 97.78125,
+      "ending-finished-yours": 97.78125,
+      "ending-stopped": 97.78125,
+      "ending-at-printer": 97.78125,
+      "ending-past": 97.78125,
+      "ending-span": 97.78125,
+      "ending-printer-word": 97.78125,
+      "ending-not-followed": 97.78125,
+      "notice": 97.78125
     }
   }
 }

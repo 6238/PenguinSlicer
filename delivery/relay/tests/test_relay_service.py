@@ -1105,18 +1105,24 @@ def test_a_followed_print_gone_quiet_reads_offline_and_stale(bench):
     assert printer['current']['stale_age_s'] == 154
 
 
-def test_a_failed_last_print_reads_failed_with_its_layer(bench):
+def test_a_failed_last_print_reads_free_with_its_ending_and_layer(bench):
+    # The state `failed` is retired: the printer is free, and how its print ended is the
+    # last ending, beside `last_print` as built.
     bench.paired()
     job = bench.printing(sliced=sliced_file(description='6 instances of Motor Mount'))
     file = f'Gusset_Plate-20261128-1205-{job}.gcode.3mf'
     bench.sync(dict(running(file, 38, layer=51, layers=134), state='error',
                     error='PRINT_ERROR_03004002', stage_code=0))
     printer = bench.relay.printer(ALEX).body['printer']
-    same_shape(printer, example('wizard-front/printer-failed.json')['printer'])
-    assert printer['state'] == 'failed'
+    same_shape(printer, example('wizard-front/printer-free.json')['printer'])
+    assert printer['state'] == 'free'
     assert printer['last_print']['ended'] == 'failed'
     assert printer['last_print']['error']['code'] == 'delivery.print_failed'
     assert (printer['last_print']['layer'], printer['last_print']['total_layers']) == (51, 134)
+    ending = printer['last_ending']
+    assert (ending['id'], ending['ended'], ending['layer'], ending['total_layers']) == (
+        job, 'failed', 51, 134)
+    assert ending['printer_fault']['code'] == '0300-4002'
 
 
 def test_a_plate_on_its_way_reads_the_share_uploaded_to_every_user_of_the_group(bench):

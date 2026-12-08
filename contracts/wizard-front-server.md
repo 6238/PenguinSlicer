@@ -46,6 +46,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The front server's error reports](#the-front-servers-error-reports)
 - [Left open by the guides](#left-open-by-the-guides)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
+- [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)
 
 ## The requests at a glance
 
@@ -1267,7 +1268,7 @@ the answer.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `state` | string | One of the twelve states below |
+| `state` | string | One of the eleven states below |
 | `name` | string or null | The printer's name as the printer itself reports it, sent by the connector when it offered its pairing code and kept in the paired-printer record; at most 64 characters; never empty (a printer that reports no name is named by its model, such as "Bambu Lab H2S"; a printer paired by its address, whose record names no model, is named "Bambu Lab printer" until a sync names a model the relay's tables know, by the model id, the model's name or the first three characters of the serial number, and then by that model in every state, offline included; the relay keeps the sync in memory only, so after a restart of the front server the name is "Bambu Lab printer" again until the connector's first sync). `null` only with `no_printer` |
 | `pairing` | string or null | `awaiting_connector` from the moment the code is typed until the connector has collected its token, then `complete`. `null` only with `no_printer` |
 | `silent_for_s` | integer or null | With `offline` only: the seconds since the connector's last sync, or, with `silent_at_least` true, since the front server started. `null` in every other state |
@@ -1277,6 +1278,7 @@ the answer.
 | `connector` | object or null | `{"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false}`: the code id and build time the connector named in its last request ([the connector and the relay](connector-relay.md#every-request)), each `null` when not known, kept for support and deciding nothing; the page shows neither. Its `version`, which no page read, is retired on Sat 2026-12-05 and no longer sent. Then whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 | `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
 | `id`, `serial_end`, `address`, `address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change` | (below) | [The printer object gains](#the-printer-object-gains), for a printer that cannot be connected to |
+| `last_ending`, `printer_notice` | object or null | How the printer's last print ended, and a health report standing on an idle printer: [The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state) |
 
 **`state`.** The rules are tried in order; the first that holds decides.
 
@@ -1290,8 +1292,12 @@ the answer.
 | 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Not connected |
 | 7 | `not_understood` | The connector reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
 | 8 | `preparing`, `printing` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `preparing` until the printer says it prints, by the rule of [the delivery job's stage `preparing`](#a-delivery-jobs-progress-report), `printing` after | Preparing, Printing or Waiting |
-| 9 | `failed` | The printer reports that its last print ended badly and nothing has started since. A print that was stopped, from PenguinSlicer or at the printer's screen, does not hold here: after it the state is `free`, as after a print that finished | Failed |
-| 10 | `free` | The printer reports no print, or that its last print finished | Free |
+| 9 | `free` | The printer reports no print going, whatever its main state (`IDLE`, `FINISH` or `FAILED`) and whatever its last print did | Free |
+
+The state `failed`, once rule 9, is retired: a front server of now never sends it, and a page
+of now reads it from a front server of before as `free`. How the last print ended is
+`last_ending`; a health report standing while no print is going never moves `state`: it is a
+printer notice or nothing ([The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state)).
 
 A delivery job's stage gives the state of rule 5:
 
@@ -1313,11 +1319,11 @@ know and shows the grey dot until it reloads for the new version ([Old and new v
 together](../docs/architecture.md#old-and-new-versions-together)); a page of this version
 against a front server of before shows Preparing where that one said `heating`.
 
-A printer whose state is `failed` is free for a send: the printer cannot tell whether a person
-has cleared the plate, and the Send step's reminder asks the user to look. A delivery job that
-ends by Stop following, or that the relay gives up after a day without word, never makes the
-state `failed`: the state is then whatever the connector next reports (rules 3, 4 and 6 to 10),
-and how the print ended is in `last_print.ended`.
+A printer is free for a send after any ending: the printer cannot tell whether a person has
+cleared the plate, and the Send step's reminder asks the user to look. A delivery job that
+ends by Stop following, or that the relay gives up after a day without word, leaves the state
+to whatever the connector next reports (rules 3, 4 and 6 to 9), and how the print ended is in
+`last_print.ended`.
 
 **`current`**, the print going on now, is not `null` in the states of rules 5 and 8, and in
 the states of rules 3, 4, 6 and 7 when a delivery job of the group has not ended (a followed
@@ -1462,8 +1468,8 @@ not yet this print's),
 followed print gone quiet),
 [printer-offline-at-least.json](examples/wizard-front/printer-offline-at-least.json) (offline
 since before a restart of the front server),
-[printer-failed.json](examples/wizard-front/printer-failed.json) (the last print failed at
-layer 51, with the printer's fault),
+[printer-free-news-failed.json](examples/wizard-front/printer-free-news-failed.json) (free,
+another user's print having failed at layer 51 ten minutes before, with the printer's fault),
 [printer-free-after-stop.json](examples/wizard-front/printer-free-after-stop.json) (free,
 after a print was stopped at the printer's screen),
 [printer-print-stop-lapsed.json](examples/wizard-front/printer-print-stop-lapsed.json) (a
@@ -2450,3 +2456,112 @@ them for a printer connector that names no address and no system.
 | A page of now, a front server of before | No `outage` key: the page shows `not_known` without a time ("PenguinSlicer cannot connect to the printer." and the steps of `no_answer`), and offers no connection change, since the printer object has no `id` |
 | Two front servers during a deploy, one of before | The page keeps the last `outage` it was given until two answers in a row lack one, so the text does not flicker; a change is sent again by the tab's rule above |
 | A printer connector of before | `not_known` with the time of loss by the relay's rule; the fields answer "This printer connector is too old…", by `delivery.connection_change_unavailable` or the state `too_old` |
+
+## The last print's ending and the printer's state
+
+Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
+and built by [its build plan](../docs/plans/2026-12-08-last-print-ending-plan.md).
+[The printer object](#the-printer-object)'s `state` says only what the printer can do now, and
+two fields carry how the last print ended and a printer notice. Two lines of the page's tell
+the log when an ending's badge was shown and when the ending was seen. The relay makes both
+fields ([the relay and its caller](relay-caller.md#the-last-prints-ending)); the front
+server passes them on as it is given them.
+
+Which sentence is shown for which values, and where, is the design's (its section "What each
+surface shows"), word for word; this section fixes only the names and shapes the page reads.
+
+### `state` never `failed`
+
+A front server never sends `failed` (rule 9 of the table of `state`): `free` when the printer
+reports no print going, whatever its main state and whatever its last print did. A health
+report standing while no print is going never moves `state`: it is a printer notice (below) or
+nothing. The icon has no word Failed. A page reads `failed` from a front server of before as
+`free`.
+
+### The two fields
+
+Each field is always present, as every field of the printer object is, and `null` with
+`no_printer`. A page of before ignores them.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `last_ending` | object or null | How the printer's last print ended, whoever started it, the same for every user of the group; `null` when nothing is known under the current pairing. Given in every state but `no_printer`, a print going included (the page shows nothing of it then) |
+| `printer_notice` | object or null | With `state` `free` only: a health report of level 1 or 2 that has stood for at least 30 seconds while no print is going, as [a fault](#a-fault) with `kind` `"health"` (and `hint` when the relay has one). Of several, the most serious. `null` in every other state and otherwise |
+
+**`last_ending`.** Every key is always present.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string or null | Names the ending for "seen": the delivery job's id (`j` and eight lowercase hexadecimal digits) for an ending read from a delivery job; for every other ending the relay saw, an id it makes, `e` and sixteen lowercase hexadecimal digits, a new one for each ending. `null` for the printer's word alone, which is never news. Opaque to the page |
+| `ended` | string | `done`, `failed` or `stopped`, the only three that can be news; or, for a delivery job no longer followed, `stopped_following` or `given_up`, as `last_print.ended` says them, until a later ending replaces it |
+| `from_penguinslicer` | boolean or null | `true` for a print PenguinSlicer sent; `false` for one started on the printer's screen; `null` for the printer's word alone |
+| `sender` | object or null | `{"name", "you"}` as in `current`, `you` decided by user key for each answer; `null` unless `from_penguinslicer` is `true` |
+| `description` | string or null | The one-line description of the plate; `null` unless `from_penguinslicer` is `true` |
+| `delivery` | string or null | The delivery job's id; `null` unless `from_penguinslicer` is `true` |
+| `stopped_by` | object or null | With `stopped`: `{"kind": "user", "name", "you"}` for a print stop from PenguinSlicer, `{"kind": "printer"}` for a stop on the printer's screen, as `last_print.stopped_by`; `null` with `stopped` when the printer does not say who stopped it, and `null` with every other `ended` |
+| `printer_fault` | object or null | With `failed`, the fault the print ended with ([a fault](#a-fault)); `null` when the printer gave none, and with every other `ended` (a cancelling code is the sign of a stop, never a fault) |
+| `layer`, `total_layers` | integer or null | The last layer the printer reported for this print, and the layers in all; `null` when not reported, and for the printer's word alone |
+| `ended_at` | string or null | When the relay first read the end (not when its 15 seconds' wait for a cancelling code ran out). `null` only for the printer's word alone: a page tells that ending by this `null` and by nothing else |
+| `ended_after` | string or null | The last moment the relay heard the print still going; `null` when it is not known (the relay restarted while the printer was silent, or it never saw the print going) and for the printer's word alone |
+| `ended_age_s` | integer or null | Whole seconds since `ended_at`, as of this answer; `null` when `ended_at` is |
+
+**When it ended,** as the page reads it. The page places the end on its own clock as the
+moment of the answer less `ended_age_s`, and `ended_after` the same distance before it as the
+two times are apart, so that a wrong clock in the browser changes nothing. The time is
+**exact** when `ended_after` is not `null` and the two times are at most 40 seconds apart (the
+limit at which a print goes quiet, `stale` of `current`); a **span** when they are further
+apart; a **bound** when `ended_after` is `null`. Only an exact time can be news. The 40 seconds
+are this contract's figure, held by the page as a constant; the relay's setting for a quiet
+print moves the relay's tests only.
+
+**News, seen and the news window** are the page's alone: the front server holds neither, and
+nothing about them travels in this contract but the page's lines below. The news window is 12
+hours, a figure of the page's.
+
+### The page's lines for an ending
+
+`POST /api/reports/failure` gains two `what`s and two fields. The page sends
+`last_ending_badge_shown` once for each ending, when it first draws that ending's badge in this
+browser, and `last_ending_seen` once for each ending, when the user has seen it (the design's
+rule: its sentence on the screen while the page is visible, then an action on the page).
+
+| Field | Required | Meaning |
+|---|---|---|
+| `ending_id` | with either `what` | The ending's `id`, as `last_ending.id` gives it: `j` and eight, or `e` and sixteen, lowercase hexadecimal digits |
+| `ended` | with either `what` | `done`, `failed` or `stopped` |
+
+`step` is the step the page is on; `detail` is left out. Examples:
+[report-failure-last-ending-badge.json](examples/wizard-front/report-failure-last-ending-badge.json),
+[report-failure-last-ending-seen.json](examples/wizard-front/report-failure-last-ending-seen.json).
+Each counts toward the page's reports a minute, as every report does. A front server of before
+refuses a `what` it does not know with `400` `front.bad_request`; the page sends either line
+once and never again after any refusal, and shows nothing.
+
+### Old and new versions together, for the last print's ending
+
+| Pairing | What a user sees |
+|---|---|
+| A page of before, a front server of now | The page ignores both fields. It never meets `failed`, so its icon reads Free after any ending; its grey last-print line and the sender's card are as before |
+| A page of now, a front server of before | No `last_ending` key: no badge and no ending's line, and the sender's card of the last print and the last-print note as built, from the user's own delivery job. `failed` is read as `free` |
+| Two front servers during a deploy, one of before | The page keeps the last `last_ending` it was given until two answers in a row lack the key, so the badge does not flicker; an ending the browser holds as seen stays seen |
+| A paired-printer record of before | No last ending until the next print ends: `last_ending` `null`, or the printer's word alone when the printer reports `FAILED` |
+
+### The examples, for the last print's ending
+
+Every printer example of [examples/wizard-front/](examples/wizard-front/README.md) carries the
+two fields; those written before this section was built give them as the relay gives them for
+a paired-printer record of before, both `null`. No example carries the state `failed`. Each
+example below is answered at the time its `ended_age_s` gives.
+
+| File | What it is |
+|---|---|
+| [printer-free-news-failed.json](examples/wizard-front/printer-free-news-failed.json) | Free; Alex Chen's print failed at 3:12 pm, at layer 51 of 74, as another user of the group sees it ten minutes later: news, exact |
+| [printer-free-news-finished-yours.json](examples/wizard-front/printer-free-news-finished-yours.json) | Free; the user's own print finished, ten minutes ago: news, exact |
+| [printer-free-stopped-from-page.json](examples/wizard-front/printer-free-stopped-from-page.json) | Free; Sam Rivera stopped Alex Chen's print from the page, its stop read from `fail_reason` after a restart of the front server |
+| [printer-free-at-printer-news.json](examples/wizard-front/printer-free-at-printer-news.json) | Free; a print someone started on the printer's screen failed, the relay having seen its end: news, exact |
+| [printer-free-span.json](examples/wizard-front/printer-free-span.json) | Free; a print started on the printer's screen failed while the printer connector was silent: a span, never news |
+| [printer-free-bound.json](examples/wizard-front/printer-free-bound.json) | Free; Alex Chen's print finished, learned after a restart of the front server in a silence: a bound, never news |
+| [printer-free-printer-word.json](examples/wizard-front/printer-free-printer-word.json) | Free; the printer's word alone: `FAILED` with a cancelling code, nothing known under this pairing (the case reported) |
+| [printer-free-notice.json](examples/wizard-front/printer-free-notice.json) | Free with a printer notice (`07FF-2000-0002-0004`), no last ending |
+| [printer-free-not-followed.json](examples/wizard-front/printer-free-not-followed.json) | Free; the last ending is a delivery job whose following a user stopped |
+| [report-failure-last-ending-badge.json](examples/wizard-front/report-failure-last-ending-badge.json), [report-failure-last-ending-seen.json](examples/wizard-front/report-failure-last-ending-seen.json) | The page's two lines |

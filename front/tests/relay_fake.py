@@ -359,6 +359,13 @@ class Relay:
         with self._lock:
             self._scripts[call] = file
 
+    def answer_with(self, call, answer):
+        """Answer `call` with `answer` (an Answer), for a shape whose example is not yet built
+        (contracts/README.md, "Shapes not yet built")."""
+        assert isinstance(answer, Answer)
+        with self._lock:
+            self._scripts[call] = answer
+
     def fail(self, call, exception):
         if isinstance(exception, UnknownDelivery):
             assert call in NAMING_A_DELIVERY, f"{call} never raises UnknownDelivery"

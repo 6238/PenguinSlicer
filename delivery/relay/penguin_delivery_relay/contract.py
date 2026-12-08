@@ -160,6 +160,11 @@ class RelaySettings:
     #: for a cancelling code that comes after the end (deliveries.END_SETTLE_SECONDS). Shorter
     #: only for a joined run.
     end_settle_s: float = END_SETTLE_SECONDS
+    #: A health report of level 1 or 2 that has stood this long while no print is going is the
+    #: printer notice (README-details.md, "The printer notice"): short prompts, such as one
+    #: during a filament change, are hidden. The front server does not set it; the relay's
+    #: suite moves the fake clock past it.
+    printer_notice_after_s: float = 30.0
     #: A print stop the connector has not said it sent lapses this long after it was asked;
     #: one it sent is not_stopped when the print still goes this long after the sending
     #: (README-details.md, "The print stop"). Shorter only for a joined run.

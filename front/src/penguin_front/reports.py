@@ -46,7 +46,14 @@ MAX_REPORT_BYTES = 16_384
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
-        "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown")
+        "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
+        "last_ending_badge_shown", "last_ending_seen")
+#: The page's lines for an ending (contracts/wizard-front-server.md, "The page's lines for an
+#: ending"): when it first draws an ending's badge, and when the user has seen the ending;
+#: each with the ending's id and how it ended, one of the three that can be news.
+ENDING_LINES = ("last_ending_badge_shown", "last_ending_seen")
+ENDING_ID = re.compile(r"j[0-9a-f]{8}|e[0-9a-f]{16}")
+NEWS_ENDED = ("done", "failed", "stopped")
 #: The page's line when it first shows a case's text (contracts/wizard-front-server.md, "The
 #: page's line when it shows a case"), and the nine cases it may name.
 CASE_SHOWN = "printer_case_shown"
@@ -99,11 +106,16 @@ def _hash(value):
     return value if isinstance(value, str) and _SHA256.fullmatch(value) else _Bad
 
 
+def _ending_id(value):
+    return value if isinstance(value, str) and ENDING_ID.fullmatch(value) else _Bad
+
+
 class _Bad:
     """A value of the wrong kind, or off its list."""
 
 
 REQUIRED, OPTIONAL, PREVIEW, CASE = "required", "optional", "with preview", "with a case"
+ENDING = "with an ending"
 
 #: Each kind's fields, in the contract's order: (name, check, when).
 FIELDS = {
@@ -113,6 +125,7 @@ FIELDS = {
         ("browser_version", _text(40), REQUIRED), ("software_3d", _flag, REQUIRED),
         ("part_sha256", _hash, OPTIONAL), ("detail", _text(1000), OPTIONAL),
         ("printer_case", _one_of(PRINTER_CASES), CASE),
+        ("ending_id", _ending_id, ENDING), ("ended", _one_of(NEWS_ENDED), ENDING),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),
@@ -183,12 +196,15 @@ def _fields(kind, body):
     the first required field missing, of the wrong kind or off its list."""
     preview = body.get("view") == "preview"
     case_shown = kind == "failure" and body.get("what") == CASE_SHOWN
+    ending_line = kind == "failure" and body.get("what") in ENDING_LINES
     fields = {}
     for name, check, when in FIELDS[kind]:
         if when == PREVIEW and not preview:
             continue
         if when == CASE and not case_shown:
             continue            # a case only with `printer_case_shown`; dropped otherwise
+        if when == ENDING and not ending_line:
+            continue            # an ending's fields only with its two lines; dropped otherwise
         value = check(body[name]) if name in body else _Bad
         if value is _Bad:
             if when == OPTIONAL:

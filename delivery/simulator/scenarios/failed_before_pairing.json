@@ -1,0 +1,7 @@
+{
+  "base": "whole_print",
+  "source": "invented",
+  "idle": {"gcode_state": "FAILED", "stg_cur": -1, "mc_percent": 34, "mc_remaining_time": 0, "layer_num": 20, "total_layer_num": 59, "gcode_file": "", "subtask_name": "", "print_error": 0, "fail_reason": "0", "hms": [{"attr": 83886592, "code": 196618}]},
+  "description": "A printer whose first report, before any print PenguinSlicer sent or saw, is already FAILED from a print that ended before the pairing, with no code in print_error or fail_reason: the printer's word alone, no time known. INVENTED: the main state FAILED standing until the next print was seen on Sat 2026-12-05 after a stop, and the level-3 health report 0500-0200-0003-000A standing on a usable printer on Sun 2026-12-06; a FAILED with no code at all, and the previous print's figures, are believed. Then the ordinary print of whole_print, which the printer takes straight from FAILED.",
+  "believed": ["FAILED with no code in print_error or fail_reason", "the previous print's figures left in the report"]
+}

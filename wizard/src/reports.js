@@ -13,6 +13,12 @@ export const REPORTS_PER_MIN = 4;
 
 // The failures the contract lists.
 const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped', 'printer_case_shown']);
+// The page's lines for an ending (contracts/wizard-front-server.md, "The last print's ending and
+// the printer's state", "The page's lines for an ending"), each with `ending_id` and
+// `ended`.
+const ENDING_LINES = new Set(['last_ending_badge_shown', 'last_ending_seen']);
+const ENDING_ID = /^(?:j[0-9a-f]{8}|e[0-9a-f]{16})$/;
+const ENDED = new Set(['done', 'failed', 'stopped']);
 // The cases of a printer that cannot be connected to, the field `printer_case` of the line
 // printer_case_shown (contracts/wizard-front-server.md, "The page's line when it shows a case").
 const PRINTER_CASES = new Set([
@@ -74,6 +80,10 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
 
   // the cases already reported by this page load
   const casesShown = new Set();
+  // the ending lines already sent by this page load, by line and ending; and whether the front
+  // server refused one (a front server of before the last ending answers 400): none is sent again
+  const endingLinesSent = new Set();
+  let endingLinesRefused = false;
 
   const self = {
     async failure(what, { part_sha256: sha256, detail, printer_case: printerCase } = {}) {
@@ -99,6 +109,37 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       if (!PRINTER_CASES.has(name) || casesShown.has(name)) return;
       casesShown.add(name);
       self.failure('printer_case_shown', { printer_case: name }).catch(() => {});
+    },
+
+    // endingLine(what, {ending_id, ended}): last_ending_badge_shown or last_ending_seen, once a page
+    // load for each ending, and never again once one was not taken; within the
+    // reports a minute, as every report, a line over it held until the limit lets it go. Resolves
+    // to whether it was taken. An id or an ending the
+    // contract does not allow is never sent.
+    async endingLine(what, { ending_id: id, ended } = {}) {
+      if (!ENDING_LINES.has(what)) throw new Error(`${JSON.stringify(what)} is not an ending line`);
+      const key = `${what} ${id}`;
+      if (endingLinesRefused || endingLinesSent.has(key) || typeof id !== 'string' || !ENDING_ID.test(id) || !ENDED.has(ended)) return false;
+      endingLinesSent.add(key);
+      // (over the reports a minute, the line waits for the limit to let it go rather than being
+      // lost: it is the log's count of badges shown and endings seen, and comes at most twice an
+      // ending)
+      while (signedIn() && !endingLinesRefused && !take()) {
+        await new Promise((resolve) => { clock.after(Math.max(0, sentAt[0] + 60_000 - clock.now()), resolve); });
+      }
+      if (!signedIn() || endingLinesRefused) return false;
+      const body = {
+        page, what, step: step(),
+        browser: text(environment.browser, BROWSER_CHARS),
+        browser_version: text(environment.browser_version, BROWSER_CHARS),
+        software_3d: Boolean(environment.software_3d()),
+        ending_id: id, ended,
+      };
+      // (a report is sent once: the page cannot tell a refusal from a lost answer, so either ends
+      // the lines for this page load)
+      if (await send('/api/reports/failure', body)) return true;
+      endingLinesRefused = true;
+      return false;
     },
 
     async drawing(summary) {
