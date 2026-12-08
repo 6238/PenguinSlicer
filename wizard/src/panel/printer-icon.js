@@ -72,10 +72,10 @@ export function createPrinterIcon(root, {
     const toggle = el('button', 'linkish pp-change-toggle', O.CHANGE[key]);
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'false');
-    const form = el('form', 'pp-pair pp-change-form');
+    const form = el('form', 'pp-change-form');
     form.noValidate = true;
     form.hidden = true;
-    const label = el('label', 'pp-pair-label', O.NEW_VALUE[key]);
+    const label = el('label', 'pp-change-label', O.NEW_VALUE[key]);
     const input = el('input');
     input.type = 'text';
     input.id = `pp-change-${key}`;
@@ -86,7 +86,7 @@ export function createPrinterIcon(root, {
     label.htmlFor = input.id;
     const save = el('button', 'btn small primary', O.SAVE);
     save.type = 'submit';
-    const row = el('div', 'pp-pair-row');
+    const row = el('div', 'pp-change-row');
     row.append(input, save);
     const where = el('div', 'pp-change-where', O.WHERE_ON_SCREEN[key]);
     form.append(label, row, where);
@@ -145,7 +145,7 @@ export function createPrinterIcon(root, {
         }
       }
       f.line.hidden = !said;
-      f.line.classList.toggle('pp-error', Boolean(said && said.error));
+      f.line.classList.toggle('pp-change-refused', Boolean(said && said.error));
     }
   }
   if (connectionChange) connectionChange.subscribe(() => { if (!pop.hidden) drawChange(); });

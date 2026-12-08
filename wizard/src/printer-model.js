@@ -8,6 +8,7 @@ import { caseView, followedNotice, headingLine, heardOf } from './outage-model.j
 import * as O from './outage-sentences.js';
 import { LAST_PRINT_NOTE_H } from './page-constants.js';
 import * as T from './printer-sentences.js';
+import { timeOfDay } from './time-words.js';
 
 // The contract's states: its twelve, and `heating`, which only a front server of before
 // `preparing` sends and the page shows as `preparing`.
@@ -128,13 +129,8 @@ export function stopFollowingOf(printer) {
   return typeof c.delivery === 'string' && c.delivery ? c.delivery : null;
 }
 
-// A time of day as anyone reads a clock ("11:25 am"), at `offsetMin` minutes behind UTC (the
-// browser's own, `Date.getTimezoneOffset()`, unless a test gives one).
-export function timeOfDay(ms, offsetMin = new Date(ms).getTimezoneOffset()) {
-  const d = new Date(ms - offsetMin * 60_000);
-  const h = d.getUTCHours();
-  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`;
-}
+// A time of day as anyone reads a clock ("11:25 am"): time-words.js's.
+export { timeOfDay };
 
 // A length of time in minutes, as the mockup writes one ("33 min", "1 h 35 min").
 export function hoursMinutes(minutes) {

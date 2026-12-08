@@ -9,8 +9,8 @@
 // relay never sends, but a front server of before or a damaged answer might) is shown with
 // not_known's first sentence and its own steps. An age (`*_age_s`) is counted from the moment the
 // answer arrived; a time (`lost_at`, `paired.at`, `asked_at`) is the front server's.
-import { timeOfDay } from './printer-model.js';
 import * as O from './outage-sentences.js';
+import { timeOfDay } from './time-words.js';
 
 // The nine cases (the design's table), in its order.
 export const CASES = [
