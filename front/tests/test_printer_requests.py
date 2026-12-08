@@ -56,7 +56,10 @@ def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offer
     assert ("POST", "/api/printer/print-stop") in phase_5
     assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
         ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
-    assert offered(app) == BUILT | phase_5
+    # And the requests of the contract's sections "To be built" the front server answers
+    # already (the integration moves them into the contract's table).
+    to_be_built = set().union(*relay_fake.TO_BE_BUILT_REQUESTS.values())
+    assert offered(app) == BUILT | phase_5 | to_be_built
 
 
 def test_without_a_relay_no_printer_request_is_offered(tmp_path, clock):

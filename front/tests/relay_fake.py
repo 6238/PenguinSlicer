@@ -60,6 +60,14 @@ REQUESTS = {
     "subscribe": {("GET", "/api/printer/deliveries/<delivery>/events")},
     "stop_print": {("POST", "/api/printer/print-stop")},
 }
+#: The calls of the contract's sections "To be built" that the front server already makes, and
+#: their requests: kept apart from REQUESTS, which holds the contract's table as built, until
+#: the integration moves them into it. Each answers an `Answer` from tests/to_be_built/, copies
+#: of the contract's examples still to be built, or one a test scripts with `answer_with`.
+TO_BE_BUILT_REQUESTS = {
+    "connection_change": {("POST", "/api/printer/connection-change")},
+}
+TO_BE_BUILT = Path(__file__).resolve().parent / "to_be_built"
 #: The calls that name a delivery job (or, for `stop_print`, a print), the only ones that
 #: raise `UnknownDelivery`.
 NAMING_A_DELIVERY = {"delivery", "cancel", "stop_following", "subscribe", "stop_print"}
@@ -322,6 +330,8 @@ class Relay:
         #: holds the buckets.
         self.stood_down = False
         self._scripts = {call: _default(call) for call in REQUESTS}
+        self._scripts["connection_change"] = Answer(202, json.loads(
+            (TO_BE_BUILT / "printer-connection-change-accepted.json").read_text()))
         self.uses = {}
         self.firsts = {}
         #: delivery id -> reports (None among them: the relay stopping) handed to a new
@@ -357,6 +367,13 @@ class Relay:
                                  else f"{file} is not an example of a relay call's answer")
         with self._lock:
             self._scripts[call] = file
+
+    def answer_with(self, call, answer):
+        """A call of TO_BE_BUILT_REQUESTS answers `answer`, an `Answer`, until scripted
+        again: its examples are not yet the contract's as built."""
+        assert call in TO_BE_BUILT_REQUESTS, f"{call} answers the contract's examples"
+        with self._lock:
+            self._scripts[call] = answer
 
     def fail(self, call, exception):
         if isinstance(exception, UnknownDelivery):
@@ -413,6 +430,14 @@ class Relay:
 
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})
+
+    def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
+        # An access code is a secret: in no line and no answer of the front server.
+        if isinstance(values, dict) and isinstance(values.get("access_code"), str):
+            secret_watch.current.secret(values["access_code"])
+        return self._answer("connection_change", {
+            "asker": asker, "printer": printer, "values": values, "change": change,
+            "entered_age_s": entered_age_s})
 
     def subscribe(self, asker, delivery_id, listener):
         self._run("subscribe", {"asker": asker, "delivery_id": delivery_id,
