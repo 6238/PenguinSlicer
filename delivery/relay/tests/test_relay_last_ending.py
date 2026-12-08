@@ -318,6 +318,23 @@ def test_exact_span_and_bound(bench):
     assert (shown['ended_at'], shown['ended_after']) == (stamp(later), None)
 
 
+def test_an_end_shown_then_going_again_is_no_end(bench):
+    # A delivery job's print shown FAILED once, going again five seconds later, finished two
+    # hours after: its time is the finish's, never the moment of the flicker.
+    job = bench.printing()
+    printed(bench, job)
+    report(bench, 'FAILED', file=file_of(job), print_error=0x03004001)
+    bench.clock.advance(5)
+    printed(bench, job, layer=21)
+    bench.clock.advance(7200)
+    printed(bench, job, layer=73)
+    bench.clock.advance(3)
+    report(bench, 'FINISH', file=file_of(job), layer=74)
+    shown = ending(bench)
+    assert (shown['ended'], shown['ended_at'], shown['ended_after']) == (
+        'done', stamp(bench), stamp(bench, 3))
+
+
 def test_a_restart_in_a_silence_gives_a_bound(bench):
     job = bench.printing()
     printed(bench, job)

@@ -493,7 +493,9 @@ class Delivery:
         self.last_shown_at = now
         self.vanish_after_s = PRINT_VANISH_SECONDS          # seen: the usual rule from here
         if state in _GOING:
+            # Going again: an end shown before is no end, and its moment goes with it.
             self.going_at = now
+            self.end_read_at = None
         elif self.end_read_at is None:
             self.end_read_at = now
         if reading is not None:
