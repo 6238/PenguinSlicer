@@ -3977,11 +3977,12 @@ of this: Cancel sending is still offered.
 After a print is no longer followed, built on the guide's recommendation until the owner rules
 ([After a print is no longer followed](README.md#after-a-print-is-no-longer-followed)): never shown as
 Failed. The icon shows the printer's `state`, which printer delivery never makes `failed` for such an
-ending; the printer details carry one line from `last_print`, until the next print, when its `ended`
-is `stopped_following` ("Stopped following Alex Chen's print at 11:40 am. How it ended is not
-known.") or `given_up` ("Gave up following Alex Chen's print after 24 hours without news. How it
-ended is not known."), "your" for the user's own, the time from `ended_at`
-([its example](../contracts/examples/wizard-front/printer-not-followed.json)).
+ending; the printer details carry one line from `last_ending` (`endingRows`), until the next
+print, when its `ended` is `stopped_following` ("PenguinSlicer stopped following Alex Chen's
+print at 11:40 am. PenguinSlicer does not know how it ended.", `STOPPED_FOLLOWING`) or
+`given_up` ("PenguinSlicer stopped following Alex Chen's print after 24 hours without news.
+PenguinSlicer does not know how it ended.", `GAVE_UP`), "your print" for the user's own, the time
+from `ended_at` ([its example](../contracts/examples/wizard-front/printer-free-not-followed.json)).
 
 Tests (fake clock; the fake front server standing in for the relay): a report `stale` greys the
 card with the line and a fresh one clears it; `state` `offline` with a stale print keeps the card
@@ -4689,9 +4690,9 @@ and `noteShown`. Settled while building (each *proposed*):
   drops the latest print, and `printer.js` keeps `unpairedAt` in `printerStatus` (the answer's
   moment, renewed by each such answer, kept by the answers after it, forgotten with the group).
   A print that ended at or before it is never the note, and `detailsOf(printer, {unpairedAt})`
-  leaves out every line of such a `last_print`: "Last print finished…", the line of a print no
-  longer followed, and a failed print's sender and layer (the state `failed` then says only
-  `FAILED_AT_PRINTER`). A page opened only after a new pairing never sees the earlier print:
+  and `iconOf` leave out every line and the badge of a `last_ending` that ended at or before it
+  (`newsOf`): the ending's sentence, the grey line "Last print failed…" and the line of a print no
+  longer followed. A page opened only after a new pairing never sees the earlier print:
   the contract's `last_print`, in `GET /api/printer` and `GET /api/printer/mine`, names only a
   delivery job sent under the pairing that holds now (batch printer-closing-leftovers).
 

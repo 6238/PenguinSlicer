@@ -3719,7 +3719,7 @@ the printer's own state is not known either.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| A state of its own: the icon shows what the connector reports once it is heard from (Not connected until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
+| A state of its own: the icon shows what the connector reports once it is heard from (Not connected until then), and the printer details carry one line until the next print, "PenguinSlicer stopped following Alex Chen's print at 11:40 am. PenguinSlicer does not know how it ended." or "PenguinSlicer stopped following Alex Chen's print after 24 hours without news. PenguinSlicer does not know how it ended." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
 | Shown as Failed | A red icon and "failed" for a print that may have finished well | Nothing to build. It sends someone to the printer to look for a fault |
 | Nothing is shown | The print vanishes from the panel; the sender, coming back, finds no trace of it | Nothing |
 
