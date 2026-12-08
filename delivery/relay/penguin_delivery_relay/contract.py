@@ -165,6 +165,12 @@ class RelaySettings:
     #: (README-details.md, "The print stop"). Shorter only for a joined run.
     print_stop_lapse_s: float = 60.0
     printer_not_stopped_s: float = 30.0
+    #: A connection change is held in memory for the connector this long after it was
+    #: entered, then ends `not_collected`; an ended one is kept, without its values, this long
+    #: after it ended (README-details.md, "A connection change"). The front server sets
+    #: neither; the relay's suite sets them near zero.
+    connection_change_hold_s: float = 600.0
+    connection_change_kept_s: float = 3600.0
     #: Connector telemetry's limits (README-details.md, "Connector telemetry"). A paired connector:
     #: requests a minute (`429` past them), reports kept a minute (the rest sent later) and
     #: reports kept a day (the rest dropped, with one line).

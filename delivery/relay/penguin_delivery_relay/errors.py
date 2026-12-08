@@ -160,6 +160,23 @@ CODES = {
         '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
         'cannot be unpaired now.',
         'Unpair it when the print has ended.', True),
+    # -- a connection change from the page (README-details.md, "A connection change") ------
+    # The sentences are the design's (docs/specs/2026-12-07-printer-unreachable-design.md,
+    # "How the messages are written"). No detail names the value or its length.
+    'delivery.printer_unknown': Code(
+        'This printer is no longer paired with this group.',
+        'Close the printer details and open them again.', False),
+    'delivery.connection_change_unavailable': Code(
+        'This printer connector is too old to take changes from this page.',
+        'Restart it on its computer, then enter the change again.', False),
+    'delivery.access_code_invalid': Code(
+        'That is not an access code.',
+        'Read the access code on the printer\'s screen under Settings, then LAN Only, and '
+        'enter it again.', False),
+    'delivery.address_invalid': Code(
+        'That is not an IP address.',
+        'Read the IP address on the printer\'s screen under Settings, then LAN Only, and '
+        'enter it again.', False),
     # A failure of the service: the service's words (contracts/error-report.md).
     'delivery.request_too_large': Code(SERVICE_MESSAGE, SERVICE_REMEDY, False),
     # -- a delivery job that ended before the print started -----------------------------

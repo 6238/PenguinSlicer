@@ -481,6 +481,13 @@ class Intake:
             self._day_counts[key] = self._day_counts.get(key, 0) + 1
         return False
 
+    def boot_of(self, group, connector):
+        """The `boot` of this paired connector's latest telemetry request whose token verified,
+        or None: the run of a connector of before, whose sync names none."""
+        with self._lock:
+            key = self._verified.get((group, connector))
+            return key.boot if key is not None else None
+
     # -- keys -------------------------------------------------------------------------------
 
     def _key(self, verified, connector, boot, address, now, group=None):
