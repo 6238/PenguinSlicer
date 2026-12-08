@@ -163,6 +163,12 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
     began = clock()
     try:
         tls(address, mqtt_port, PORT_LIMIT_S)
+    except certificate.OtherSerial as error:
+        # The serial check: the device at the address is not the printer named.
+        steps.append(Step('tls', FAILED, 'serial', ms(began),
+                          detail=(f'its serial number ends in {error.serial_end}'
+                                  if error.serial_end else 'its certificate cannot be read')))
+        return rest()
     except (OSError, ssl.SSLError) as error:
         failed('tls', began, error, reason='tls' if isinstance(error, ssl.SSLError) else None)
         return rest()
@@ -243,6 +249,10 @@ def sentence(step, finding, commands):
                 f"than the printer's ({detail}).")
     elif step.name == 'system':
         text = finding.sentence if finding is not None else detail
+    elif step.name == 'tls' and step.reason == 'serial':
+        text = (f"The device at that address is not the printer with that serial number: "
+                f"{detail}. Check the serial number on the printer's screen, under Settings, "
+                "then Device and Serial Number.")
     elif step.name == 'tls':
         text = f"The secure connection to the printer failed: {detail}."
     elif step.name == 'login' and step.reason == 'access_code':

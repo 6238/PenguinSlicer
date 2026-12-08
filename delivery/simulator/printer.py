@@ -63,10 +63,13 @@ def scenario_names():
     return sorted(name[:-5] for name in os.listdir(SCENARIOS) if name.endswith('.json'))
 
 
-def _make_certificate(folder):
+def _make_certificate(folder, common_name):
+    """A throwaway self-signed certificate whose common name is `common_name`: the printer's
+    serial number, as a real printer's certificate holds it (seen once, at the first setup at
+    the H2S; the connector's serial check reads it), its issuer the H2S's "BBL CA"."""
     key, cert = os.path.join(folder, 'key.pem'), os.path.join(folder, 'cert.pem')
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout',
-                    key, '-out', cert, '-days', '1', '-subj', '/CN=simulated-printer'],
+                    key, '-out', cert, '-days', '1', '-subj', f'/CN={common_name}'],
                    check=True, capture_output=True, timeout=60)
     return cert, key
 
@@ -267,7 +270,17 @@ class SimulatedPrinter:
     """Start with `start()`, stop with `stop()`; or use it as a context manager."""
 
     def __init__(self, scenario, *, serial='0930SIM00000001', access_code='12345678',
-                 upload_bytes_per_second=None, clock=None, wait=None):
+                 upload_bytes_per_second=None, clock=None, wait=None,
+                 certificate_serial=None, host='127.0.0.1', status_port_late=False):
+        """`certificate_serial`: the serial number its certificate names, when it is not its
+        own (another printer at the paired printer's address, or a replaced main board);
+        `host`: the loopback address it listens on (127.0.0.2 stands for a second address
+        on the network); `status_port_late`: its status port refuses until
+        `open_status_port()`, as a printer that is still starting."""
+        self.certificate_serial = certificate_serial or serial
+        self.host = host
+        self.status_port_late = status_port_late
+        self._held = None
         # The serial begins `093` as an H2S's does: the fault tables are chosen by the first
         # three characters.
         self.scenario = load_scenario(scenario) if isinstance(scenario, str) else scenario
@@ -334,7 +347,7 @@ class SimulatedPrinter:
     def start(self, *, mqtt_port=0, ftps_port=0):
         """Listen on 127.0.0.1; a port of 0 is one the system picks (the suites use that)."""
         self._folder = tempfile.mkdtemp(prefix='simulated-printer-')
-        cert, key = _make_certificate(self._folder)
+        cert, key = _make_certificate(self._folder, self.certificate_serial)
         self._tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self._tls.load_cert_chain(cert, key)
         if self.scenario.get('tls') == 'fail':
@@ -350,11 +363,59 @@ class SimulatedPrinter:
             self._tls.minimum_version = ssl.TLSVersion.TLSv1_3
         else:
             self._tls.maximum_version = ssl.TLSVersion.TLSv1_2
-        self.mqtt_port = self._listen(self._serve_mqtt, mqtt_port,
-                                      listening=self.listen in ('both', 'status_only'))
+        self._listen_both(mqtt_port, ftps_port)
+        return self
+
+    def _listen_both(self, mqtt_port, ftps_port):
+        self._held = None
+        status = self.listen in ('both', 'status_only') and not self.status_port_late
+        self.mqtt_port = self._listen(self._serve_mqtt, mqtt_port, listening=status)
+        if not status and self.listen in ('both', 'status_only'):
+            self._held = self._sockets[-1]          # opened later: open_status_port()
         self.ftps_port = self._listen(self._serve_ftps, ftps_port,
                                       listening=self.listen in ('both', 'files_only'))
-        return self
+
+    def open_status_port(self):
+        """The status port of a printer that has finished starting: it listens from now on."""
+        held, self._held = self._held, None
+        if held is None:
+            return
+        self._serve_on(held, self._serve_mqtt)
+
+    def move_to(self, host, *, status_port_late=False):
+        """The printer restarts at another address (`127.0.0.2`), on the same ports: every
+        connection of the old address is cut, and nothing listens there any more. With
+        `status_port_late`, its status port refuses there until `open_status_port()`."""
+        self.drop_mqtt()
+        for sock in list(self._sockets):
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except (OSError, ValueError):
+                pass
+            try:
+                sock.close()
+            except OSError:
+                pass
+        self._sockets = []
+        self.host = host
+        self.status_port_late = status_port_late
+        self._listen_both(self.mqtt_port, self.ftps_port)
+
+    def set_access_code(self, access_code):
+        """The access code changed on the printer's screen: every login from now on is held
+        to the new one."""
+        self.access_code = access_code
+
+    def announce(self, port, *, to='127.0.0.1'):
+        """The printer's announcement, sent once to UDP `port` at `to`, in the form `discover`
+        reads (PROVISIONAL, as the connector's reader is): its serial number, model and
+        name, from its own address."""
+        text = (f'NOTIFY * HTTP/1.1\r\nHost: 239.255.255.250:1990\r\n'
+                f'Location: {self.host}\r\nUSN: {self.serial}\r\n'
+                f'DevModel.bambu.com: H2S\r\nDevName.bambu.com: Simulated H2S\r\n\r\n')
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind((self.host, 0))
+            sock.sendto(text.encode(), (to, port))
 
     def stop(self):
         self._stopping.set()
@@ -408,14 +469,19 @@ class SimulatedPrinter:
             return self.changed.wait_for(predicate, timeout)
 
     def _listen(self, handler, port=0, *, listening=True):
-        """Bind a port on 127.0.0.1. Not `listening`, it is held bound and never listens, so
-        that every connection to it is refused and no other program takes it meanwhile."""
+        """Bind a port on the printer's host (127.0.0.1 unless it was given another). Not
+        `listening`, it is held bound and never listens, so that every connection to it is
+        refused and no other program takes it meanwhile."""
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind(('127.0.0.1', port))
+        server.bind((self.host, port))
         self._sockets.append(server)
         if not listening:
             return server.getsockname()[1]
+        self._serve_on(server, handler)
+        return server.getsockname()[1]
+
+    def _serve_on(self, server, handler):
         server.listen(8)
 
         def accept():
