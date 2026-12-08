@@ -642,7 +642,7 @@ The relay, in this order:
 3. `422` `delivery.access_code_invalid` when `values` holds an access code that is not 4 to 32
    characters, each printable ASCII other than the space (`!` to `~`); then `422`
    `delivery.address_invalid` when it holds an address that is neither an IPv4 address in
-   dotted form, nor an IPv6 address, nor a host name of 1 to 253 characters of letters,
+   dotted form, nor an IPv6 address without a zone (`%`), nor a host name of 1 to 253 characters of letters,
    digits, dots and hyphens. Neither report's `detail` holds the value or its length: it names
    the rule the value broke.
 4. `409` `delivery.connection_change_unavailable` when the group's connector has been heard

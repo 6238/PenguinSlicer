@@ -116,7 +116,9 @@ def test_each_refusal():
         # The detail names the rule the value broke, the same words whatever the value: it
         # holds neither the value nor its length.
         assert answer.body['detail'] == cc.access_code_refusal('ab')
-    for bad in ('192.168.1.400', '192.168.1', 'shop h2s', 'h2s_shop', 'a' * 254, ''):
+    # An IPv6 address with a zone is refused: the connector reads no zone.
+    for bad in ('192.168.1.400', '192.168.1', 'shop h2s', 'h2s_shop', 'a' * 254, '',
+                'fe80::1%eth0'):
         answer = change(bench, {'address': bad})
         assert (answer.status, answer.body['code']) == (422, 'delivery.address_invalid')
         assert answer.body['message'] == 'That is not an IP address.'

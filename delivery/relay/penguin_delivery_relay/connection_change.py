@@ -62,7 +62,7 @@ def address_refusal(value):
     host name."""
     if not isinstance(value, str):
         return 'the IP address is not a text'
-    if og.ip_of(value) is not None:
+    if og.ip_of(value) is not None and '%' not in value:     # the connector reads no zone
         return None
     if HOST_NAME_RE.fullmatch(value) and not DIGITS_AND_DOTS_RE.fullmatch(value):
         return None
