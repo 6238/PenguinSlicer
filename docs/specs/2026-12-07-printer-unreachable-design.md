@@ -617,6 +617,16 @@ Examples of the rules:
 | "If its window was closed, start it again." | "Check that the printer connector is running on this computer. If it is not, start it." with the link "How to check and start the printer connector" |
 | "Turn the printer off and on." | "If the printer is not printing and not updating, turn it off, wait 10 seconds and turn it on again." |
 
+**Sentences added at the build.** The contracts' shapes needed lines the sections above do not
+give. Each follows these rules and is shown under the field it concerns:
+
+| What happened | The line |
+|---|---|
+| The value typed cannot be an access code (not 4 to 32 characters, or a space in it) | "That is not an access code." and "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." |
+| The value typed is not an IP address or a host name | "That is not an IP address." and "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." |
+| The page's printer was unpaired, or paired again, in another tab | "This printer is no longer paired with this group." and "Close the printer details and open them again." |
+| The printer connector holds another printer than the one the change names | "The printer connector did not try this change. Enter it again." |
+
 ## Differences from the code as built
 
 In brief; [the reference](2026-12-07-printer-unreachable-reference.md#differences-from-the-code-as-built)
