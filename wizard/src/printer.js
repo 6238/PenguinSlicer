@@ -56,11 +56,32 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
   const shown = (printer, answeredAt, slice = null) => {
     const before = store.get().printerStatus;
     const unpairedAt = printer && printer.state === 'no_printer' ? answeredAt : (before && before.unpairedAt) ?? null;
-    return { offered: true, printer, answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
+    return { offered: true, printer: steady(printer, before), answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
 
-  // the moment the asking every PAIRED_POLL_S ends, while it goes on
+  // No flicker during a deploy (contracts/wizard-front-server.md, "To be built: a printer that
+  // cannot be connected to", "Old and new versions together"): while two front servers answer, one
+  // of before, an answer in the state offline or unreachable without an `outage` keeps the last
+  // outage shown, and the other fields of a printer that cannot be connected to that it lacks,
+  // until two answers in a row lack one. (Its ages are then read from the newer answer, a few
+  // seconds late at most.)
+  let lacking = 0;
+  const UNREACHABLE_FIELDS = ['id', 'serial_end', 'address', 'address_source', 'connector_os', 'paired', 'followed'];
+  function steady(printer, before) {
+    const outage = (p) => p && (p.state === 'offline' || p.state === 'unreachable') && p.outage !== null && typeof p.outage === 'object';
+    if (!printer || (printer.state !== 'offline' && printer.state !== 'unreachable') || outage(printer)) { lacking = 0; return printer; }
+    lacking += 1;
+    const last = before && before.printer;
+    if (lacking >= 2 || !outage(last) || last.state !== printer.state) return printer;
+    const kept = { ...printer, outage: last.outage };
+    for (const field of UNREACHABLE_FIELDS) if (!(field in printer)) kept[field] = last[field];
+    return kept;
+  }
+
+  // the moment the asking every PAIRED_POLL_S ends, while it goes on, and while what it waits for
+  // (`quickWhile(printer)`) is not yet shown
   let quickUntil = null;
+  let quickWhile = (printer) => printer.state === 'not_heard_from';
   const quick = () => {
     if (quickUntil !== null && clock.now() >= quickUntil) quickUntil = null;
     return quickUntil !== null;
@@ -105,7 +126,7 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
         return;
       }
       const printer = answer.ok && answer.body && isPrinter(answer.body.printer) ? answer.body.printer : null;
-      if (printer && printer.state !== 'not_heard_from') quickUntil = null;
+      if (printer && !quickWhile(printer)) quickUntil = null;
       store.set({ printerStatus: shown(printer, answeredAt, slice) });
       tell(waitingThis.splice(0));
     } else unanswered();
@@ -146,9 +167,11 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     // quickly(): this tab has just paired: the status is asked every PAIRED_POLL_S until its state
     // is no longer not_heard_from, for PAIRED_POLL_FOR_S at most; a regular ask waiting is brought
     // forward. Nothing before the page has opened or against a front server without the printer's
-    // requests.
-    quickly() {
+    // requests. `until(printer)`, given, says instead what the quicker asking waits for (a
+    // connection change that has left `sending` and `collected`: connection-change.js).
+    quickly(until = null) {
       if (!started || !offered) return;
+      quickWhile = until ? (printer) => !until(printer) : (printer) => printer.state === 'not_heard_from';
       quickUntil = clock.now() + PAIRED_POLL_FOR_S * 1000;
       if (timer !== null) schedule();
     },

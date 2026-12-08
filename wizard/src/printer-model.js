@@ -4,6 +4,8 @@
 // (panel/printer-icon.js), so that every state is tested without a browser. Every field of the
 // printer object is present, null where it does not apply; a time is counted on the page's clock
 // from the moment the answer arrived.
+import { caseView, followedNotice, headingLine, heardOf } from './outage-model.js';
+import * as O from './outage-sentences.js';
 import { LAST_PRINT_NOTE_H } from './page-constants.js';
 import * as T from './printer-sentences.js';
 
@@ -163,10 +165,12 @@ function waitLine(c) {
   return parts.length ? parts.map(sentence).join(' ') : null;
 }
 
-// iconOf(printer): {key, text, sentence}: the mockup's class (`s-<key>`), the word on the icon
-// and the one sentence a screen reader hears. `printer` null: no answer yet, or none the page can
-// show (a sign-in that could not be made among them): the grey dot and "…".
-export function iconOf(printer) {
+// iconOf(printer, {now, answeredAt, offsetMin}): {key, text, sentence}: the mockup's class
+// (`s-<key>`), the word on the icon and the one sentence a screen reader hears. `printer` null: no
+// answer yet, or none the page can show (a sign-in that could not be made among them): the grey
+// dot and "…". The clock's figures only read the case's first sentence of a printer that cannot be
+// connected to.
+export function iconOf(printer, { now = 0, answeredAt = now, offsetMin } = {}) {
   if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
   const { name, current } = printer;
   const state = stateOf(printer);
@@ -183,25 +187,30 @@ export function iconOf(printer) {
     case 'waiting_for_person':
       return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name) };
     case 'failed': return { key: 'failed', text: T.ICON.failed, sentence: T.HEARD.failed(name) };
+    // "Not connected" in all nine cases of a printer that cannot be connected to, and a screen
+    // reader hears the case's first sentence after it (outage-model.js)
     case 'offline':
-      return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.offline(name, Math.floor((printer.silent_for_s ?? 0) / 60), printer.silent_at_least === true) };
-    case 'unreachable': return { key: 'offline', text: T.ICON.offline, sentence: T.HEARD.unreachable(name) };
+    case 'unreachable':
+      return { key: 'offline', text: O.NOT_CONNECTED, sentence: heardOf(printer, caseView(printer, { now, answeredAt, offsetMin })) };
     case 'not_understood': return { key: 'unknown', text: T.ICON.unknown, sentence: T.HEARD.notUnderstood(name) };
     case 'no_printer': return { key: 'none', text: T.ICON.none, sentence: T.HEARD.noPrinter() };
     default: return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.notHeardFrom(name) };
   }
 }
 
-// detailsOf(printer, {now, answeredAt, offsetMin}): {title, rows}, the printer details under the
-// printer's name. Each row is one of {note, link?} (a grey line, with a link after it), {late}
-// (the amber line of what to do at the printer) , {grid: [[label, value], …]} (the figures) and
-// {bar} (the share sent, `current.sent_percent`, 0 to 1).
+// detailsOf(printer, {now, answeredAt, offsetMin}): {title, sub, rows, case, trouble, open}, the
+// printer details under the printer's name and the heading's second line (`sub`). Each row is one
+// of {note, link?} (a grey line, with a link after it), {late} (the amber line of what to do at
+// the printer), {grid: [[label, value], …]} (the figures), {bar} (the share sent,
+// `current.sent_percent`, 0 to 1), {heading} ("What to do") and {steps: [{text, link}]} (its
+// numbered list). In the states offline and unreachable with no print followed, `case` is the case
+// shown, `trouble` the grey "Troubleshooting details" ({title, lines}, null with no line) drawn
+// under the two fields of a change, and `open` the field open from the start (outage-model.js).
 // `unpairedAt`: the moment the page last saw the group with no printer paired (printer.js); a
 // `last_print` that ended before it belongs to an earlier pairing and is left out.
 export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedAt = null } = {}) {
   if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
-  const sinceAnswerS = Math.max(0, (now - answeredAt) / 1000);
   const { state, name, current, connector } = printer;
   const earlier = (p) => p && isNumber(unpairedAt) && Date.parse(p.ended_at) <= unpairedAt;
   const last = earlier(printer.last_print) ? null : printer.last_print;
@@ -209,6 +218,10 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
     return { title: T.NO_PRINTER_TITLE, rows: [{ note: T.NEEDS_PAIRING, link: { text: T.HOW_TO_PAIR, href: PAIRING_GUIDE } }] };
   }
   const rows = [];
+  let view = null;
+  // a printer followed to a new IP address, in any state, for 24 hours
+  const followed = followedNotice(printer, { now, answeredAt, offsetMin });
+  if (followed) rows.push({ note: followed });
   if (current) rows.push(...printRows(printer, { time, answeredAt }));
   else if (state === 'free') {
     rows.push({ note: T.NOTHING_PRINTING });
@@ -221,11 +234,13 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
       rows.push({ grid: [[T.LABEL.sentBy, T.WHO(last.sender.name, last.sender.you)],
         [T.LABEL.stopped, T.STOPPED_AT(time(Date.parse(last.ended_at)), last.layer, last.total_layers)]] });
     } else rows.push({ note: T.FAILED_AT_PRINTER });
-  } else if (state === 'offline') {
-    const minutes = Math.floor(((printer.silent_for_s ?? 0) + sinceAnswerS) / 60);
-    rows.push({ note: T.NOT_HEARD_FOR(minutes, printer.silent_at_least === true) });
-  } else if (state === 'unreachable') rows.push({ note: T.UNREACHABLE(name) });
-  else if (state === 'not_understood') rows.push({ note: T.NOT_UNDERSTOOD(name) });
+  } else if (state === 'offline' || state === 'unreachable') {
+    // the case's text: what was observed, when the printer was last connected, what to do
+    view = caseView(printer, { now, answeredAt, offsetMin });
+    for (const p of view.paragraphs) rows.push({ note: p });
+    if (view.computer) rows.push({ note: view.computer });
+    rows.push({ heading: O.WHAT_TO_DO }, { steps: view.steps }, { note: view.works });
+  } else if (state === 'not_understood') rows.push({ note: T.NOT_UNDERSTOOD(name) });
   if (state === 'not_heard_from') {
     rows.push({ note: printer.pairing === 'awaiting_connector' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });
   }
@@ -235,7 +250,11 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
     rows.push({ note: last.ended === 'given_up' ? T.GAVE_UP(whose) : T.STOPPED_FOLLOWING(whose, time(Date.parse(last.ended_at))) });
   }
   if (connector && connector.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: UPDATE_GUIDE } });
-  return { title: name, rows };
+  return {
+    title: name, sub: headingLine(printer), rows, case: view ? view.case : null,
+    trouble: view && view.trouble.length ? { title: O.TROUBLESHOOTING, lines: view.trouble } : null,
+    open: view ? view.open : null,
+  };
 }
 
 // The rows of the print going on now: sending, preparing or printing, waiting for a person, or a

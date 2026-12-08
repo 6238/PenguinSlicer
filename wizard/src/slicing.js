@@ -163,6 +163,7 @@ export function createSlicing({
   let run = 0;                  // moves on each time the page decides to slice; older work stops
   let current = null;           // {id, submissionId, fingerprint, submittedMs, body}
   let expiry = null;            // the timer of the sliced plate's expiry
+  let expiresAt = null;         // its moment on the page's clock, while it is counted
   let view = { kind: 'idle' };
   let card = null;
   let follower = null;
@@ -244,6 +245,14 @@ export function createSlicing({
   // ---- a sliced plate and its expiry
   function endExpiry() {
     if (expiry !== null) { clock.cancel(expiry); expiry = null; }
+    expiresAt = null;
+  }
+  // The expiry counted from `seconds` on: its timer, and its moment on the page's clock, which the
+  // Send step names ("Your sliced plate is kept until 4:15 pm.").
+  function expireIn(seconds) {
+    const s = Math.max(0, seconds);
+    expiresAt = clock.now() + s * 1000;
+    expiry = clock.after(s * 1000, () => { expiry = null; expiresAt = null; expire(null); });
   }
   // The sliced file's details, from the done report, the summary or a later answer: the moment of
   // expiry counted on the page's own clock from now, never from expires_at; none while it is null.
@@ -252,9 +261,7 @@ export function createSlicing({
     view = { ...view, details };
     endExpiry();
     const s = details.expires_in_s;
-    if (typeof s === 'number' && Number.isFinite(s)) {
-      expiry = clock.after(Math.max(0, s) * 1000, () => { expiry = null; expire(null); });
-    }
+    if (typeof s === 'number' && Number.isFinite(s)) expireIn(s);
     tell();
   }
   // The sliced plate has expired: the wizard's sentence at the moment of expiry (report null), or
@@ -841,7 +848,7 @@ export function createSlicing({
       // downloaded or sent until the plate is sliced again
       if (view.kind === 'done') {
         if (!stands()) return { kind: 'changed' };
-        return { kind: 'done', report: view.report, details: view.details, slice: view.slice, body: view.body };
+        return { kind: 'done', report: view.report, details: view.details, slice: view.slice, body: view.body, expiresAt };
       }
       if (view.kind === 'expired') {
         return {
@@ -901,7 +908,7 @@ export function createSlicing({
       if (keeping === null) { expire(null); return; }
       if (keeping && typeof keeping.expires_in_s === 'number' && Number.isFinite(keeping.expires_in_s)) {
         endExpiry();
-        expiry = clock.after(Math.max(0, keeping.expires_in_s) * 1000, () => { expiry = null; expire(null); });
+        expireIn(keeping.expires_in_s);
       }
     },
     // Resolves once coming back has decided where the page opens (at once with nothing to come back to).

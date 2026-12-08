@@ -1,0 +1,7 @@
+{
+  "code": "delivery.address_invalid",
+  "message": "That is not an IP address.",
+  "remedy": "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again.",
+  "retryable": false,
+  "detail": "the address entered is not an IPv4 address, an IPv6 address or a host name of letters, digits, dots and hyphens"
+}
