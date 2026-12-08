@@ -51,7 +51,8 @@ messages off, and
 handed out with no sign-in, packed from the checkout at start, and run joined with this
 machine's `uv`; and items 14 to 17: the printer object's new fields, the print stop, what the
 plate needs passed to the relay with each send and each status asked with `slice`, and the
-send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5)).
+send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
+and item 19, [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half).
 What needs the real printer is the hardware session's: phase 5 is built against the simulated
 printer only.
 Of [Phase 3](#phase-3-hosted), built: [the R2 form of the bucket interface](#the-bucket-interface)
@@ -4079,6 +4080,55 @@ fix it):
 - [a connector through Cloudflare](README.md#a-connector-through-cloudflare): no exception at
   Cloudflare.
 
+### A printer that cannot be connected to: the front server's half
+
+Built (item 19 of [Phase 5](#phase-5-the-printer)), against the stand-in relay and once
+through printer delivery's real relay. Guide:
+[A printer that cannot be connected to](README.md#a-printer-that-cannot-be-connected-to).
+Contracts: the sections "To be built: a printer that cannot be connected to" of
+[the wizard and the front server](../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to)
+and [the relay and its caller](../contracts/relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to);
+the relay's half is [printer delivery's](../delivery/README-details.md#a-printer-that-cannot-be-connected-to-the-relays-half).
+The relay makes every field of the printer object it gains (`id`, `serial_end`, `address`,
+`address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change`); the
+front server passes the object on as it is given, and keeps nothing of an outage itself.
+
+**`POST /api/printer/connection-change`** (`printer.connection_change`, acting for a group,
+with the wizard's mark, as every printer request): the body read by
+`_connection_change_body`, then the relay's `connection_change(asker, printer, values,
+change, entered_age_s)`, its `Answer` passed on as every printer request's is. `400`
+`front.bad_request`, never reaching the relay, for a body that is not a JSON object, a
+`printer` that is not a string, `values` that is not an object holding `access_code`,
+`address` or both and nothing else, a value that is not a string of at most 256 characters
+(`CONNECTION_VALUE_CHARS`), an `id` that is not `c` and 16 lowercase hexadecimal digits, an
+`entered_age_s` missing beside `id` or not a whole number from 0 to 600
+(`ENTERED_AGE_MAX_S`), or an `entered_age_s` without `id`. Without `id` the call is given
+`None` and 0. Every `detail` names the fault, never a value. The relay judges the values
+themselves (`404` `delivery.printer_unknown`, `409` `delivery.connection_change_unavailable`,
+`422` `delivery.access_code_invalid` and `delivery.address_invalid`) and counts the request
+with the user's other changes; the front server applies no limit of its own and keeps no
+count of rejected access codes. An access code is in no line the front server writes, no
+error report and no answer to a page: the request's body is never logged, and the relay's own
+lines, written through the front server's log, name only which values a change held.
+
+**The page's line when it shows a case** (`reports.py`): `POST /api/reports/failure` takes
+the `what` `printer_case_shown` with the field `printer_case`, one of the nine cases
+(`PRINTER_CASES`), required with that `what` and dropped with any other; the line is the
+`failure_report` of every other `what`.
+
+**Until the integration** moves the contract's sections "To be built" into their bodies, the
+stand-in relay answers the call from `tests/to_be_built/` (copies of the contract's examples
+still to be built) or an `Answer` a test scripts with `answer_with`, and the request is listed
+apart from the contract's table as built (`relay_fake.TO_BE_BUILT_REQUESTS`, which
+`test_printer_requests.py` and `test_groups.py` add to the requests offered and acting for a
+group). The watch for secrets notes each access code handed to the real relay's
+`connection_change` (`conftest._watch_the_real_relay`) as it does a pairing code.
+
+*Tests:* `tests/test_printer_connection_change.py` (`test_the_route_reaches_the_relay`,
+`test_each_bad_body`, `test_the_access_code_is_in_no_line_and_no_answer`, and a change through
+the real relay, collected, rejected and shown, with no access code in any line) and
+`tests/test_printer_case_report.py`.
+
 ### Guide pages
 
 Built (`penguin_front.guides`; contract:
@@ -5655,6 +5705,11 @@ is built:
     `printer-preparing-yours.json` are held by `tests/test_printer_examples.py` as every
     other. What a page of before shows against it, and the reverse, is the contract's
     ([the stage `preparing`](../contracts/wizard-front-server.md#a-delivery-jobs-progress-report)).
+19. **Built: a printer that cannot be connected to**
+    ([the design](../docs/specs/2026-12-07-printer-unreachable-design.md)): the printer
+    object's new fields passed on from the relay, `POST /api/printer/connection-change` with
+    its checks, and the page's report `printer_case_shown`
+    ([A printer that cannot be connected to: the front server's half](#a-printer-that-cannot-be-connected-to-the-front-servers-half)).
 
 ### In no phase
 
