@@ -71,7 +71,7 @@ holds decides.
 | `connector_offline` | The relay has heard nothing from the connector for 2 minutes | The computer is off, asleep or without internet. The connector is not running | Anything about the printer | seen |
 | `access_code_rejected` | The paired printer answered the login with "not authorized" | The access code changed, on the screen or by itself after a restart or an update. A wrong one was entered | A printer that rejects logins briefly while it starts | seen (the incident) |
 | `connected_no_status` | The printer accepted the login and sent no status in 10 seconds | LAN Only Mode or Developer Mode is off. The printer is still starting | Which of the two | believed |
-| `computer_network_changed` | No login with the paired printer, and the computer's own IP address is in another network than at the last connection, or its router is another | The computer was taken elsewhere or changed Wi-Fi. A VPN is on. The router was replaced | Whether the printer is also off | believed |
+| `connector_computer_moved` | No login with the paired printer, and the computer's own IP address is in another network than at the last connection, or its router is another | The computer was taken elsewhere or changed Wi-Fi. A VPN is on. The router was replaced | Whether the printer is also off | believed |
 | `other_device` | The computer's network is unchanged, and a device at the IP address has another serial number in its certificate, or another hardware address than the printer's | Another printer or device was given the IP address | Where the paired printer is, unless the search finds it | believed |
 | `blocked_on_computer` | macOS only: the try fails at once with "no route", while the system's own tool opens the same port | macOS's Local Network permission is off for the terminal app | Nothing known | seen (the first setup) |
 | `printer_not_accepting` | The IP address answers a ping, or the printer's own hardware address answers, or a port refuses; and the printer's status port does not open, or opens and the login gets no answer | The printer is starting or updating. LAN Only Mode is off. A guest network or a firewall passes pings and blocks the ports | Without the printer's hardware address: that the device is another | believed |
@@ -89,12 +89,23 @@ A case exists only where it sends the user somewhere different:
 | `connector_offline` | To the computer running the connector |
 | `access_code_rejected` | To the printer's screen for the access code, then the field on the page |
 | `connected_no_status` | To two switches on the printer's screen |
-| `computer_network_changed` | To that computer's Wi-Fi or VPN |
+| `connector_computer_moved` | To the computer running the connector, for its own Wi-Fi or VPN. This case is about that computer only, never about the printer |
 | `other_device` | To the printer with the right serial number, for its IP address |
 | `blocked_on_computer` | To macOS's settings on that computer |
 | `printer_not_accepting` | To wait, then to the printer's Wi-Fi and switches |
 | `no_answer` | To the printer's power, then its Wi-Fi, then its IP address |
 | `not_known` | The same as `no_answer` |
+
+**The printer changing networks is `no_answer`, not `connector_computer_moved`.** In the
+incident of Sun 2026-12-06 the printer restarted and joined the router's guest network. Its IP
+address stayed the same, but the router passes nothing between the main network and the guest
+network, so nothing answered. The computer running the connector had not moved, and the
+connector cannot see which network the printer is on: it sees only that nothing answers. That
+is `no_answer` (or `printer_not_accepting`, where a guest network lets pings through), and its
+steps send the user to the printer, to check its power and then to change its Wi-Fi network on
+its screen, which is what fixed the incident. `connector_computer_moved` holds only when the
+connector reads that its own computer's IP address or router is different from the last time
+the printer was connected, for example a laptop taken to another building.
 
 "The printer was turned off" and "the printer joined a guest network" give the same
 observations. They are one case, whose steps start with the more likely. "The printer never
@@ -183,7 +194,7 @@ The field for the access code is open.
 >
 > When it works, the printer's status appears here within 2 minutes.
 
-**`computer_network_changed`**
+**`connector_computer_moved`**
 
 > The computer running the printer connector changed networks. Its IP address was
 > 192.168.1.23 when the printer was last connected at 2:15 pm. Its IP address is now

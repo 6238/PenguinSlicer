@@ -30,14 +30,14 @@ The design defines the connector, an outage, a case and the serial check. Furthe
 The connector decides the case from its last try and its last probe, never from an earlier
 one: a printer that rejected the access code and then stopped responding is `no_answer`, with
 the rejection kept as a fact (`rejected_age_s`). The order is the design's table:
-`access_code_rejected`, `connected_no_status`, `computer_network_changed`, `other_device`,
+`access_code_rejected`, `connected_no_status`, `connector_computer_moved`, `other_device`,
 `blocked_on_computer`, `printer_not_accepting`, `no_answer`, `not_known`. A case whose
 definition needs an observation that is not read does not hold. `connector_offline` is the
 relay's and holds whenever the state is `offline`.
 
 `access_code_rejected` and `connected_no_status` come first because both mean the serial check
 passed and the paired printer answered: the computer's network is then beside the point.
-`computer_network_changed` comes before `other_device` so that a computer taken to a network
+`connector_computer_moved` comes before `other_device` so that a computer taken to a network
 where another printer has the same address is told about the network, not about the other
 printer.
 
@@ -59,7 +59,7 @@ when the printer answers it, marked as written by `pair`. The cases compare with
 ### The search
 
 While the case is `no_answer`, `other_device`, `printer_not_accepting` or
-`computer_network_changed`, the connector opens the status port at each address of the network
+`connector_computer_moved`, the connector opens the status port at each address of the network
 the computer is on now, 50 at a time, 1 second each. Where the port opens it makes the secure
 connection, reads the certificate and runs the serial check. It sends nothing else: no login,
 no access code. A network of 254 addresses takes about 6 seconds. A network of more than 1,022
@@ -323,7 +323,7 @@ stand-in otherwise.
 | The time the printer answered `pair` | Not kept today. In this design `pair` writes it to the file of the last connection | Pairing with a connector of this version | The third last-connected sentence |
 | The time of the last connection | In memory (`PrinterLink._document_at`); sent as `report_age_s`. Lost when the connector restarts. In this design also in the file of the last connection | The printer's first message in the running connector; with this design, pairing | The third last-connected sentence |
 | The time the access code was first rejected | The try's reason `access_code`, in memory | The first rejected try of the outage | The line is left out |
-| The computer's IP address and network, now and at the last connection | Not read today | The first working connection of a connector of this version | `computer_network_changed` does not hold |
+| The computer's IP address and network, now and at the last connection | Not read today | The first working connection of a connector of this version | `connector_computer_moved` does not hold |
 | The computer's system | Telemetry's `os`; in this design also in the snapshot and the record | The connector's first report | The sentence is left out, and both commands are shown |
 | Who paired, and when | The record's `paired_by` and `paired_at` | The moment the pairing code was typed on the page | None needed |
 | Another serial number at the address | Not read today. In this design: the certificate | A try or a search in which a device completed the secure connection | The second form of `other_device` |
@@ -390,9 +390,9 @@ address answers.
 | Another printer now has the address | Its certificate holds another serial number | `other_device` | believed |
 | Another device that is not a printer now has the address | Another hardware address; ports refused or silent | `other_device`; without the printer's hardware address, `printer_not_accepting` in its second form | believed |
 | Two printers of the same model | Nothing: every comparison is by serial number | None; the heading's serial number tells them apart | |
-| The computer moved to another network that has internet | Its own IP address is in another network, or its router differs | `computer_network_changed`, also when another printer has the same address there | believed |
+| The computer moved to another network that has internet | Its own IP address is in another network, or its router differs | `connector_computer_moved`, also when another printer has the same address there | believed |
 | The same, where both networks use one address range and the router is not read | Silent | `no_answer`; step 4 | believed |
-| The computer turned on a VPN | Its own IP address toward the printer changes; if not, silent | `computer_network_changed`; else `no_answer`, step 4 | believed |
+| The computer turned on a VPN | Its own IP address toward the printer changes; if not, silent | `connector_computer_moved`; else `no_answer`, step 4 | believed |
 | The computer is asleep, off, without internet, or the connector is not running | The relay hears nothing | `connector_offline` | seen |
 | macOS's Local Network permission blocks the connector | "No route" at once; the system's tool connects | `blocked_on_computer` | seen |
 | A firewall on the computer, or between it and the printer, drops the connections | Silent, or a ping answered and ports silent | `no_answer` or `printer_not_accepting` | believed |
