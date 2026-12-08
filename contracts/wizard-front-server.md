@@ -45,6 +45,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)
 - [The front server's error reports](#the-front-servers-error-reports)
 - [Left open by the guides](#left-open-by-the-guides)
+- [To be built: a printer that cannot be connected to](#to-be-built-a-printer-that-cannot-be-connected-to)
 
 ## The requests at a glance
 
@@ -2246,3 +2247,209 @@ either answer fits.
   versions and the rate limits of phase 5. [The printer, from phase 5](#the-printer-from-phase-5)
   builds each guide's recommendation; a ruling against one changes that section
   ([printer delivery's undecided items](../delivery/README.md#what-is-undecided-or-unmeasured)).
+
+## To be built: a printer that cannot be connected to
+
+Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and not yet
+built ([shapes not yet built](README.md#shapes-not-yet-built)). The front server's half is
+built by unit B of [the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md), the
+page's by unit C, the guide page by unit D; the integration moves the text into the sections
+above and each example over the as-built one of its path. Until then the sections above hold,
+and no component's test reads these examples, which are under
+[examples/to-be-built/wizard-front/](examples/to-be-built/README.md). The relay makes every
+field below ([the relay and its caller](relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to));
+the front server passes it on as it is given.
+
+Every sentence the page shows for these fields is the design's, word for word: its sections
+"What a user reads" and "Changing the access code or the IP address from the page", and the
+sentences added at the build under "How the messages are written". Which sentence and which
+steps are shown for which values is the design's and the wizard's guide's; this section fixes
+only the names and shapes the page reads them from.
+
+### The printer object gains
+
+Each field is always present, as every field of the printer object is, and `null` where it
+does not apply; each is `null` with `no_printer`. A page of before ignores them.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string or null | The printer's id, `p` and sixteen lowercase hexadecimal digits, which a connection change names. Opaque to the page; a new pairing gives a new one. Nothing assumes one printer for each printer connector |
+| `serial_end` | string or null | The last 4 characters of the printer's serial number, for the heading's second line; `null` until the connector's first sync names one |
+| `address` | string or null | The IP address or host name the connector uses for the printer now, or the word `public` for an IP address that is not private (shown "a public IP address"); `null` until the connector names one |
+| `address_source` | object or null | How the connector came to `address`, for the troubleshooting line "How the IP address is known": `{"found_by": "typed", "discovered", "entered" or "searched", "age_s": <whole seconds since, for entered and searched, else null>, "by": {"name", "you"} for entered, else null}`. `null` when `address` is |
+| `connector_os` | string or null | The system of the computer running the printer connector (`Windows`, `macOS`, `Linux` or the system's own name), from the paired-printer record, so it stays across a restart of the front server; `null` until the connector names one. The page shows "a Windows computer", "a Mac", "a Linux computer", and leaves the sentence out for any other value |
+| `paired` | object or null | `{"by": {"name": "Alex Chen", "you": false}, "at": <time>}`: who typed the pairing code, and when |
+| `outage` | object or null | In the states `offline` and `unreachable`: the outage, below. `null` in every other state |
+| `followed` | object or null | `{"from", "to", "age_s"}` for 24 hours after the connector followed the printer to a new address, in any state: the address before, the address now (each as `address` is written) and the whole seconds since, as of the answer; else `null` |
+| `connection_change` | object or null | The connection change the relay holds for this printer, below; `null` when it holds none |
+
+**`name`**, from the build: the name the printer announced (`printer_name` of the record, when
+not empty); else "Bambu Lab" and the model (the model the printer gave, else the relay's table
+from the serial number's first 3 characters); else "Bambu Lab printer". The model and the name
+are kept in the paired-printer record, so the name no longer falls back to "Bambu Lab printer"
+after a restart of the front server.
+
+**The icon's word.** In the states `offline` and `unreachable` the printer-status icon reads
+"Not connected" with the grey dot, in place of "Offline"; a screen reader hears "PenguinSlicer
+is not connected to <name>." and the case's first sentence.
+
+**`outage`.** Every key is present; `null` stands for a value not known or not read. With
+`offline`, `case` is `connector_offline` and every other key is `null` but `lost_at` and
+`lost_at_least` when the record holds them; the time of the last sync is `silent_for_s` and
+`silent_at_least`, as built.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `case` | string | `connector_offline` with `offline`; with `unreachable` the connector's case (`access_code_rejected`, `connected_no_status`, `connector_computer_moved`, `other_device`, `blocked_on_computer`, `printer_not_accepting`, `no_answer`), or `not_known` for a connector that sent none |
+| `case_age_s` | integer or null | Whole seconds since the case began to hold |
+| `lost_at` | string or null | The time of the last connection: the moment the last message from the printer reached the connector, or, with `lost_at_least`, the moment the relay first learned of the outage |
+| `lost_at_least` | boolean or null | `true` when `lost_at` is only when the relay learned of the outage: the third last-connected sentence ("…disconnected since at least…") |
+| `last_message_from` | string or null | `run` or `file`: a message from the printer reached the running connector (the first sentence, "…last connected at…"); `pair`: the printer answered when it was paired and has not been connected since (the second, "…since it was paired at…") |
+| `tries`, `last_try_age_s`, `last_try_took_s`, `last_reason` | integer, integer, integer, string; each or null | The failed tries of the outage, the last one's age and length, its reason (`timeout` "no response after 5 seconds", `refused` "connection refused", `no_route` "no route to that address", `access_code` "the printer rejected the access code", `tls` "the secure connection failed", `name` "the name was not found on the network", `other` "the connection failed") |
+| `rejected_age_s` | integer or null | Whole seconds since the printer last rejected the access code in this outage. With `no_answer` it is the earlier rejection's sentence ("Just before it stopped responding, at 2:16 pm, …") |
+| `ports` | object or null | `{"status_port", "file_port"}`, each `open`, `refused`, `silent` (shown "no response"), `no_route` or `not_read` (its part of the line left out) |
+| `ping`, `ping_ms` | string, integer; each or null | `answered` with `ping_ms`, `silent`, or `not_read` (the line left out) |
+| `device` | string or null | `printer` ("the printer"), `other` ("another device"), `none` ("none") or `not_read` (the line left out) |
+| `computer` | object or null | `{"address_now", "address_then", "same_network", "same_router"}`, each as the connector sent it |
+| `other_serial_end` | string or null | The other serial number's last 4 characters, for the first form of `other_device` |
+| `search` | object or null | `{"age_s", "addresses", "found"}` of the outage's last search. The page shows its line only while the case is one that searches (`no_answer`, `other_device`, `printer_not_accepting`, `connector_computer_moved`) |
+
+**`connection_change`.**
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string | The change's id, `c` and sixteen lowercase hexadecimal digits |
+| `state` | string | `sending`, `collected`, `done`, `not_collected`, `forgotten` or `too_old` ([the relay's memory of a change](relay-caller.md#a-connection-change-in-the-relays-memory)) |
+| `results` | object | A key for each value the change held, `access_code` and `address`, each `null` until its result: `applied`, `rejected`, `pending`, `address_silent`, `address_other_serial` or `not_this_printer` |
+| `by` | object | `{"name", "you"}`: who entered it, `you` decided by user key |
+| `asked_at` | string | When it was first entered |
+| `other_serial_end` | string or null | With `address_other_serial`, the last 4 characters of the serial number found at the address |
+
+Never a value: no access code and no address a user entered is in the printer object, in any
+answer, to any user. The page shows the line under the field from these keys and the printer's
+state: `sending` with the state `offline` is "The printer connector is offline. PenguinSlicer
+will keep trying…", `sending` otherwise "Sending the new …", `not_collected` "…stayed
+offline…", `forgotten` "…restarted before it could try…", `too_old` "This printer connector is
+too old…", and each result its own line. A change whose `by.you` is false is shown in the
+form "Alex Chen entered a new access code at 2:20 pm." and its outcome.
+
+### `POST /api/printer/connection-change` — change the access code or the IP address
+
+**For:** the two fields "Change the access code" and "Change the IP address" in the printer
+details, offered for every paired printer.
+
+**Request** ([printer-connection-change-request.json](examples/to-be-built/wizard-front/printer-connection-change-request.json),
+sent again: [printer-connection-change-again-request.json](examples/to-be-built/wizard-front/printer-connection-change-again-request.json)):
+
+| Field | Required | Meaning |
+|---|---|---|
+| `printer` | yes | The printer object's `id` |
+| `values` | yes | `{"access_code": <text>}`, `{"address": <text>}` or both, as the user typed them, spaces at either end removed by the page |
+| `id` | no | Only when the tab sends its change again: the `id` the first answer gave |
+| `entered_age_s` | with `id` | Whole seconds since the user pressed Save, 0 to 600 |
+
+A body that is not a JSON object, a `printer` that is not a string, `values` that is not an
+object holding one or both of the two keys and nothing else, each a string of at most 256
+characters, an `id` not of its form, or an `entered_age_s` missing beside `id` or not a whole
+number from 0 to 600, is `400` `front.bad_request`, and never reaches the relay. The front
+server writes no part of `values` in any line, and its `detail` names the fault without the
+value.
+
+**Answers.**
+
+| Status | When | Body | Example |
+|---|---|---|---|
+| `202` | The relay holds a change for the printer: this one, or another user's that replaced it | `{"printer": <the printer object>}`, its `connection_change` the change held | `printer-connection-change-accepted.json` |
+| `400` | A body of another shape | `front.bad_request` | |
+| `404` | `printer` is not the group's paired printer's `id` | `delivery.printer_unknown`, `retryable` false | `printer-connection-change-printer-unknown.json` |
+| `409` | The printer connector, heard since the front server started, cannot take this change | `delivery.connection_change_unavailable`, `retryable` false | `printer-connection-change-unavailable.json` |
+| `422` | An access code that cannot be one | `delivery.access_code_invalid`, `retryable` false | `printer-connection-change-access-code-invalid.json` |
+| `422` | An address that is not an IP address or a host name | `delivery.address_invalid`, `retryable` false | `printer-connection-change-address-invalid.json` |
+| `429` | The user's limit of changes | `delivery.rate_limited`, with `Retry-After`, as [printer-change-rate-limited.json](examples/wizard-front/printer-change-rate-limited.json) | |
+
+**Mark:** yes. **Group:** yes. **Limit:** counted with sends that are not repeats, cancels,
+stop-followings, print stops and unpairings, 10 a minute for each user. No other limit: the
+relay keeps no count of rejected access codes and refuses no change because earlier ones were
+rejected. **Repeat:** a change sent again with its `id` changes nothing that was applied.
+
+**What the tab does.** The tab that sent a change keeps its values and its `id` in its own
+memory, never in the browser's storage, until the change's first result or 10 minutes after
+the user pressed Save, whichever is first; then it forgets the values.
+
+- When two status answers in a row carry `connection_change` `null`, or none at all (a front
+  server of before, or a relay that restarted), within those 10 minutes, the tab sends its
+  change again, once, with `id` and `entered_age_s`, unasked.
+- When a status answer, or the `202`, carries a `connection_change` with another `id`, another
+  user's change replaced this one: the tab forgets its values at once, sends nothing, and shows
+  "Alex Chen entered a new access code at 2:20 pm, after yours. Yours was not sent." from that
+  change's `by` and `asked_at`.
+- While a change it sent is `sending` or `collected`, the tab asks `GET /api/printer` as it
+  does after a pairing: every second for up to thirty seconds, then every 10 seconds.
+
+### The page's line when it shows a case
+
+`POST /api/reports/failure` gains the `what` `printer_case_shown` and one field: the page
+sends it once a page load, for each case, when it first shows that case's text (in the printer
+details or on the Send step).
+
+| Field | Required | Meaning |
+|---|---|---|
+| `printer_case` | with `printer_case_shown` | The case shown, one of the nine names of `outage.case` |
+
+`step` is the step the page is on; `detail` is left out. Example:
+[report-failure-printer-case.json](examples/to-be-built/wizard-front/report-failure-printer-case.json).
+A front server of before drops a `what` it does not know with its line, as it does any field
+it does not list.
+
+### The guide page the steps link to
+
+`GET /guides/printer-connector`, made from `docs/guides/printer-connector.md` ("The printer
+connector: starting it, restarting it and checking that it is running"). The page links to two
+places on it, whose anchors the guide's headings must give:
+
+| The link's words | Address |
+|---|---|
+| "How to check and start the printer connector" | `https://penguinslicer.popcornpenguins.com/guides/printer-connector#check-that-it-is-running` |
+| "How to restart the printer connector" | `https://penguinslicer.popcornpenguins.com/guides/printer-connector#restart-it` |
+
+### The codes
+
+| Code | Status | On | `retryable` | The page | Example |
+|---|---|---|---|---|---|
+| `delivery.printer_unknown` | `404` | connection change | false | The sentence under the field; asks `GET /api/printer` at once | `printer-connection-change-printer-unknown.json` |
+| `delivery.connection_change_unavailable` | `409` | connection change | false | The sentence under the field, with the link "How to restart the printer connector" | `printer-connection-change-unavailable.json` |
+| `delivery.access_code_invalid` | `422` | connection change | false | The sentence under the access code's field; the field keeps what was typed | `printer-connection-change-access-code-invalid.json` |
+| `delivery.address_invalid` | `422` | connection change | false | The sentence under the IP address's field; the field keeps what was typed | `printer-connection-change-address-invalid.json` |
+
+Each is a code a user can act on ([the error report](error-report.md#to-be-built-a-printer-that-cannot-be-connected-to)).
+
+### The examples
+
+| File | What it is |
+|---|---|
+| `printer-unreachable-no-answer.json` | The design's worked example 1: the incident of Sun 2026-12-06 at 2:20 pm, `no_answer` after the printer rejected the access code |
+| `printer-unreachable-access-code-rejected.json` | The design's worked example 2: the printer back on its network, rejecting the access code |
+| `printer-unreachable-not-known.json` | A printer connector of before: `unreachable` with no outage of its own, its time "at least" |
+| `printer-offline-outage.json` | `connector_offline`, with the computer's system and who paired |
+| `printer-followed.json` | Free, after the connector followed the printer to a new IP address, an access code entered by another user accepted earlier |
+| `printer-connection-change-request.json`, `printer-connection-change-again-request.json` | A new access code; the same change sent again by its tab |
+| `printer-connection-change-accepted.json` | The `202` to it, the printer connector offline |
+| `printer-connection-change-printer-unknown.json`, `printer-connection-change-unavailable.json`, `printer-connection-change-access-code-invalid.json`, `printer-connection-change-address-invalid.json` | The refusals |
+| `report-failure-printer-case.json` | The page's line when it first shows a case |
+
+### The examples' keys
+
+| Example | Keys |
+|---|---|
+| `wizard-front/printer-unreachable-no-answer.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.id`, `printer.serial_end`, `printer.address`, `printer.address_source`, `printer.connector_os`, `printer.paired`, `printer.outage`, `printer.followed`, `printer.connection_change`, `printer.outage.case`, `printer.outage.case_age_s`, `printer.outage.lost_at`, `printer.outage.lost_at_least`, `printer.outage.last_message_from`, `printer.outage.tries`, `printer.outage.last_try_age_s`, `printer.outage.last_try_took_s`, `printer.outage.last_reason`, `printer.outage.rejected_age_s`, `printer.outage.ports`, `printer.outage.ping`, `printer.outage.ping_ms`, `printer.outage.device`, `printer.outage.computer`, `printer.outage.other_serial_end`, `printer.outage.search` |
+| `wizard-front/printer-followed.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.id`, `printer.serial_end`, `printer.address`, `printer.address_source`, `printer.connector_os`, `printer.paired`, `printer.outage`, `printer.followed`, `printer.connection_change`, `printer.connection_change.id`, `printer.connection_change.state`, `printer.connection_change.results`, `printer.connection_change.by`, `printer.connection_change.asked_at`, `printer.connection_change.other_serial_end` |
+
+### Old and new versions together, for this section
+
+| Pairing | What a user sees |
+|---|---|
+| A page of before, a front server of now | The page ignores the new fields and shows what it shows today |
+| A page of now, a front server of before | No `outage` key: the page shows `not_known` without a time ("PenguinSlicer cannot connect to the printer." and the steps of `no_answer`), and offers no connection change, since the printer object has no `id` |
+| Two front servers during a deploy, one of before | The page keeps the last `outage` it was given until two answers in a row lack one, so the text does not flicker; a change is sent again by the tab's rule above |
+| A printer connector of before | `not_known` with the time of loss by the relay's rule; the fields answer "This printer connector is too old…", by `delivery.connection_change_unavailable` or the state `too_old` |

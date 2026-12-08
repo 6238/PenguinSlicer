@@ -377,3 +377,24 @@ the instance's name and the detail is what its code gives.
 service as the slice service reports it, `slice.orca_killed`: the service's words, and what
 went wrong only in the `detail`; the slice service's suite asserts that its report for that
 failure equals the file but for the evidence after the detail's first line.
+
+## To be built: a printer that cannot be connected to
+
+Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
+and not yet built ([shapes not yet built](README.md#shapes-not-yet-built)). Four codes of
+printer delivery's, each answered to `POST /api/printer/connection-change`
+([the page's contract](wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to)),
+each a failure the user can act on, built by unit B of
+[the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md). The integration moves
+each row into [Printer delivery's](#printer-deliverys) codes and its sentences into printer
+delivery's details.
+
+| Code | Kind | `message` | `remedy` | Example |
+|---|---|---|---|---|
+| `delivery.printer_unknown` | Can act on | "This printer is no longer paired with this group." | "Close the printer details and open them again." | `printer-connection-change-printer-unknown.json` |
+| `delivery.connection_change_unavailable` | Can act on | "This printer connector is too old to take changes from this page." | "Restart it on its computer, then enter the change again." | `printer-connection-change-unavailable.json` |
+| `delivery.access_code_invalid` | Can act on | "That is not an access code." | "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." | `printer-connection-change-access-code-invalid.json` |
+| `delivery.address_invalid` | Can act on | "That is not an IP address." | "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." | `printer-connection-change-address-invalid.json` |
+
+No field of these four, the `detail` included, ever holds the access code or the address a
+user entered, or the access code's length: the `detail` names the rule the value broke.

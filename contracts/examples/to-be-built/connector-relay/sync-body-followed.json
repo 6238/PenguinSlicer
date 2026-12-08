@@ -1,0 +1,28 @@
+{
+  "state": "idle",
+  "unrecognised": null,
+  "file": "",
+  "job_name": "",
+  "stage_code": 255,
+  "percent": 0,
+  "remaining_min": 0,
+  "layer": 0,
+  "layers": 0,
+  "whole": true,
+  "printer": {"model": "H2S", "name": null, "serial": "01P00A00004F2A",
+              "address": "192.168.1.57", "found_by": "searched", "found_age_s": 254},
+  "report_age_s": 0,
+  "watching": null,
+  "print_stops_sent": [],
+  "print_stop_answers": null,
+  "removed": [],
+  "boot": "b71c0e2a",
+  "os": "Windows",
+  "outage": null,
+  "followed": {"from": "192.168.1.40", "to": "192.168.1.57", "age_s": 254},
+  "connection_change": {
+    "id": "c4e1a9b07d2f3c681",
+    "results": {"access_code": "applied"},
+    "other_serial_end": null
+  }
+}
