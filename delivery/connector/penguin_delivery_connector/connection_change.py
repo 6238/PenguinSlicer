@@ -1,5 +1,5 @@
 """A connection change, the connector's half (README-details.md, "A connection change";
-contracts/connector-relay.md, "To be built: a printer that cannot be connected to").
+contracts/connector-relay.md, "A printer that cannot be connected to").
 
 A user enters a new access code or a new IP address for the paired printer on the page; the
 relay carries it in the sync answer's `connection_change` (`{"id", "printer", "values"}`).

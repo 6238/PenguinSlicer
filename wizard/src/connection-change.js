@@ -1,6 +1,6 @@
 // Changing the access code or the IP address from the page (wizard/README-details.md, "Changing
-// the access code or the IP address"; contracts/wizard-front-server.md, "To be built: a printer
-// that cannot be connected to", POST /api/printer/connection-change and "What the tab does"), apart
+// the access code or the IP address"; contracts/wizard-front-server.md, "A printer that cannot
+// be connected to", POST /api/printer/connection-change and "What the tab does"), apart
 // from its drawing (panel/printer-icon.js): Save's request and each of its answers, the tab's
 // memory of the change it sent, and the line under each field.
 //

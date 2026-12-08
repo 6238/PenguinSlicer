@@ -713,8 +713,12 @@ id from the same record; a new pairing gives a new one. No record holds it.
 
 ### The log
 
-Every line names the `group` and the `connector`, as every relay line does. No line holds an
-access code, in any field, under any name
+Every line names the `group` and the `connector`, as every relay line does. A value is named
+by its name, so `results` holds `{"access_code": "rejected"}`: the caller's log, which
+withholds the value of any field named `access_code`, writes a value there that is a result
+word (`applied`, `rejected`, `pending`, `address_silent`, `address_other_serial`,
+`not_this_printer`, `taken`) or `null` as it is, so that each try's result reaches the log.
+No line holds an access code, in any field, under any name
 ([log-line-connection-change.json](examples/relay-caller/log-line-connection-change.json),
 [log-line-printer-case.json](examples/relay-caller/log-line-printer-case.json)).
 

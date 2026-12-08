@@ -1,6 +1,6 @@
 """An outage, as the connector sees it: the case, and what travels in the sync's `outage`
 (README-details.md, "A printer that cannot be connected to"; contracts/connector-relay.md,
-"To be built: a printer that cannot be connected to").
+"A printer that cannot be connected to").
 
 An **outage** is a stretch in which the running connector has no connection to the printer:
 it begins when the connection closes, or at the first failed try when there was none, and

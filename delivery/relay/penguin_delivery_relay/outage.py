@@ -1,6 +1,6 @@
 """A printer that cannot be connected to, the relay's reading (README-details.md, "A printer
 that cannot be connected to"; contracts/connector-relay.md and contracts/relay-caller.md,
-"To be built: a printer that cannot be connected to").
+"A printer that cannot be connected to").
 
 What a connector's sync says of an outage is kept only in the forms the contract fixes: each
 name from its list, each count a plain whole number, each address a private IP address, a host

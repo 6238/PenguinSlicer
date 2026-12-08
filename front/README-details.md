@@ -3853,7 +3853,12 @@ and then printer delivery's real one):
   the value of a field whose name is, in any case, one of `WITHHELD_NAMES` (`token`,
   `access_code`, `pairing_code`, `secret_key`, `download`, `authorization`, `cookie`,
   `password`), at any depth of objects and lists, are written as `WITHHELD` ("<withheld by
-  the front server>"), and the line's `withheld` lists where, as dotted paths (`event`,
+  the front server>"), but for a value under `access_code` that is one of a connection
+  change's result words (`RESULT_WORDS`: `applied`, `rejected`, `pending`, `address_silent`,
+  `address_other_serial`, `not_this_printer`, `taken`) or `null`, which the relay's
+  `connection_change` lines name each value by (`results.access_code`) and which is written
+  as it is (`test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not`);
+  and the line's `withheld` lists where, as dotted paths (`event`,
   `component_named`, `request.headers.Authorization`, `tries.0.token`), a path naming a
   field by its name as written; a line with nothing withheld has no such field. A field's
   name that withholding changes into the name of another field of the same object takes
@@ -4085,9 +4090,9 @@ fix it):
 Built (item 19 of [Phase 5](#phase-5-the-printer)), against the stand-in relay and once
 through printer delivery's real relay. Guide:
 [A printer that cannot be connected to](README.md#a-printer-that-cannot-be-connected-to).
-Contracts: the sections "To be built: a printer that cannot be connected to" of
-[the wizard and the front server](../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to)
-and [the relay and its caller](../contracts/relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to);
+Contracts: the sections "A printer that cannot be connected to" of
+[the wizard and the front server](../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to)
+and [the relay and its caller](../contracts/relay-caller.md#a-printer-that-cannot-be-connected-to);
 the relay's half is [printer delivery's](../delivery/README-details.md#a-printer-that-cannot-be-connected-to-the-relays-half).
 The relay makes every field of the printer object it gains (`id`, `serial_end`, `address`,
 `address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change`); the
@@ -4116,12 +4121,10 @@ the `what` `printer_case_shown` with the field `printer_case`, one of the nine c
 (`PRINTER_CASES`), required with that `what` and dropped with any other; the line is the
 `failure_report` of every other `what`.
 
-**Until the integration** moves the contract's sections "To be built" into their bodies, the
-stand-in relay answers the call from `tests/to_be_built/` (copies of the contract's examples
-still to be built) or an `Answer` a test scripts with `answer_with`, and the request is listed
-apart from the contract's table as built (`relay_fake.TO_BE_BUILT_REQUESTS`, which
-`test_printer_requests.py` and `test_groups.py` add to the requests offered and acting for a
-group). The watch for secrets notes each access code handed to the real relay's
+The stand-in relay answers the call (`relay_fake.REQUESTS["connection_change"]`) with the
+contract's examples, as every call: by default the `202` of
+`printer-connection-change-accepted.json`, and each refusal on demand; a body without a
+printer is `printer-connection-change-bad-request.json`. The watch for secrets notes each access code handed to the real relay's
 `connection_change` (`conftest._watch_the_real_relay`) as it does a pairing code.
 
 *Tests:* `tests/test_printer_connection_change.py` (`test_the_route_reaches_the_relay`,

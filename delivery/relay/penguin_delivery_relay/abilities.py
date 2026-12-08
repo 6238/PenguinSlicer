@@ -17,7 +17,7 @@ RELAYS: tuple[str, ...] = ('connection_change', 'connection_value_access_code',
                            'print_stop', 'printer_messages', 'remove_files')
 
 #: The ability a connection change needs, and the ability of each connection value
-#: (contracts/connector-relay.md, "To be built: a printer that cannot be connected to").
+#: (contracts/connector-relay.md, "A printer that cannot be connected to").
 CONNECTION_CHANGE = 'connection_change'
 CONNECTION_VALUES = {'access_code': 'connection_value_access_code',
                      'address': 'connection_value_address'}

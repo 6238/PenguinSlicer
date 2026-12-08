@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of fourteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of fifteen tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -43,6 +43,7 @@ second's holds and polls) it took 43.5 s, the slowest tests 13.7, 12.0 and 6.9 s
 | `test_printer.py`, the connector's story | the real connector's telemetry reaches the real front server's log folder through the real relay, with the printer's messages, and no secret of any of them is written there; and the name the connector wrote on the printer travels back through the relay to the real printer library's delete, removing the printed file from the simulated printer |
 | `test_browser_printer.py`, the walk | from no printer to pairing, Send, the share sent, every stage of the print card and the icon, to the card of the last print, with the printer receiving the bytes of the sliced file the front server stored |
 | `test_browser_printer.py`, a restart during a print | the relay answers the held syncs at the stop, is restored at the start, and the page's stream comes back with the card's figures kept |
+| `test_browser_printer_unreachable.py`, a printer whose access code changed | the real printer connector, logging in with the real printer library, meets the simulated printer started again with another access code (its `--access-code`), and its case reaches the real page through the real relay; the access code typed into the page's field reaches the real printer connector through the front server and a held sync, is tried at the printer and taken, and the icon turns Free; no line of the front server's log folder and none of the connector's screen holds it. Its first run found the front server's log withholding every result of a change, the relay's lines naming each value by its name (`access_code`): the log now writes a result word there as it is. Its one real wait is the printer library's own first reconnection after the printer's restart, a second at most |
 | `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` reaches the simulated printer and `run` pairs, from the fetched code (the fast tests run the connector from its source folder, and `uv` over a toy package) |
 
 A test is added here only for something no faster test can show; name what it shows before

@@ -310,7 +310,7 @@ another site.
 | `POST /api/printer/deliveries/<delivery>/cancel` | Cancel sending | [After Send](#after-send) | 5 |
 | `POST /api/printer/deliveries/<delivery>/stop-following` | Stop following, by the sender | [A print that has gone quiet](#a-print-that-has-gone-quiet) | 5 |
 | `GET /api/printer/mine` | The user's live delivery job and last print, for a returning page | [When a user comes back](#when-a-user-comes-back) | 5 |
-| `POST /api/printer/connection-change` | A new access code or IP address for the paired printer (to be built in the contract) | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) | 5 |
+| `POST /api/printer/connection-change` | A new access code or IP address for the paired printer | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) | 5 |
 
 There is no request to cancel a slice job, none to read a user's groups again, and none to
 write the configuration that the wizard uses: `PUT /api/configuration` exists for the
@@ -4243,10 +4243,11 @@ the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-follow
 
 ### A printer that cannot be connected to
 
-Built against the fake front servers (items 17 to 22 of [By phase](#by-phase)), from
+Built against the fake front servers (items 17 to 22 of [By phase](#by-phase)) and joined with
+the real front server and relay against the simulated printer, from
 [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md), its
 [reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) and the contract's shapes
-under [To be built: a printer that cannot be connected to](../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to).
+under [A printer that cannot be connected to](../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to).
 Every sentence is the design's, word for word, in `wizard/src/outage-sentences.js`, walked by
 `tests/user-words.test.js`; the tests copy the expected sentences from the design, never from that
 file.
@@ -4353,11 +4354,16 @@ and result under each field, this user's and another's, Save and each refusal, t
 sent again after a deploy, replaced, ten minutes, the access code in nothing the page keeps or
 sends but the change), `tests/sending.test.js` ("Send is off in every case, with the four lines"),
 `tests/reports.test.js` ("printer_case_shown once a case"), `tests/printer-status.test.js` (a front
-server of before), `tests_browser/test_printer_icon.py` (`test_not_connected_fits_at_320_px_beside_the_badge`,
+server of before, and "a printer object with fields it does not know": a page of before meeting
+the new fields), `tests_browser/test_printer_icon.py` (`test_not_connected_fits_at_320_px_beside_the_badge`,
 and a case drawn at 320 px with its list, grey block and form) and `tests_browser/test_send_printer.py`
 (the four lines drawn, the link opening the details). The Node fake answers the route
-(`tests/fakes/printer.js`, `connectionChange`, `refuseChange`) from the contract's examples copied
-into `tests/fixtures/unreachable/`; the Python fake does not, since no browser test sends a change.
+(`tests/fakes/printer.js`, `connectionChange`, `refuseChange`) from the contract's examples, with
+each code of `printer-codes.json` on demand (`refuse('connection_change', code)`); the Python fake
+answers only those refusals, a body without a printer and a printer it does not know, and
+otherwise the `202` with the printer as it stands, since no browser test sends a change. The
+joined suite's `tests/test_browser_printer_unreachable.py` shows a case and a change through the
+real front server, relay and printer connector.
 
 ### Pairing a printer
 

@@ -2089,9 +2089,9 @@ that is not a private one is never sent to the page; it reads "a public IP addre
 
 **Where a step starts or restarts the printer connector,** it does not say how, which differs
 from one computer to the next: it links to the guide page "The printer connector: starting it,
-restarting it and checking that it is running", served at
-`https://penguinslicer.popcornpenguins.com/guides/printer-connector`, at its place for checking
-and starting it or its place for restarting it. The guide page is kept up to date when the way
+restarting it and checking that it is running" ([its text](../docs/guides/printer-connector.md)),
+served by the front server open to anyone, at its place for checking and starting it or its
+place for restarting it. The guide page is kept up to date when the way
 the printer connector is started changes, and the steps then need no change.
 
 **A printer whose IP address changed** is found by the printer connector and reconnected by

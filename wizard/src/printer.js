@@ -59,8 +59,8 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     return { offered: true, printer: steady(printer, before), answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
 
-  // No flicker during a deploy (contracts/wizard-front-server.md, "To be built: a printer that
-  // cannot be connected to", "Old and new versions together"): while two front servers answer, one
+  // No flicker during a deploy (contracts/wizard-front-server.md, "A printer that cannot be
+  // connected to", "Old and new versions together"): while two front servers answer, one
   // of before, an answer in the state offline or unreachable without an `outage` keeps the last
   // outage shown, and the other fields of a printer that cannot be connected to that it lacks,
   // until two answers in a row lack one. (Its ages are then read from the newer answer, a few

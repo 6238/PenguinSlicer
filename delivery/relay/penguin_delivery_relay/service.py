@@ -1523,8 +1523,8 @@ class Relay:
     # -- the printer object --------------------------------------------------------------
 
     #: The printer object's fields of a printer that cannot be connected to
-    #: (contracts/wizard-front-server.md, "To be built: a printer that cannot be connected
-    #: to"), each null with `no_printer`.
+    #: (contracts/wizard-front-server.md, "A printer that cannot be connected to"), each null
+    #: with `no_printer`.
     UNREACHABLE_FIELDS = ('id', 'serial_end', 'address', 'address_source', 'connector_os',
                           'paired', 'outage', 'followed', 'connection_change')
 

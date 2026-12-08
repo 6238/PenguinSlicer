@@ -66,8 +66,16 @@ def file_lines(path):
 
 # The contract's two examples, line for line.
 
+#: The moments of a printer that cannot be connected to's two examples
+#: (2026-12-06T22:31:04.512Z and 22:18:12.040Z).
+CONNECTION_CHANGE_AT = 1_796_596_264.512 + 0.0005
+PRINTER_CASE_AT = 1_796_595_492.040 + 0.0005
+
+
 @pytest.mark.parametrize("name, at", [("log-line-telemetry.json", TELEMETRY_AT),
-                                      ("log-line-delivery-ended.json", DELIVERY_ENDED_AT)])
+                                      ("log-line-delivery-ended.json", DELIVERY_ENDED_AT),
+                                      ("log-line-connection-change.json", CONNECTION_CHANGE_AT),
+                                      ("log-line-printer-case.json", PRINTER_CASE_AT)])
 def test_the_line_written_is_the_contracts_example_field_for_field_in_its_order(
         tmp_path, stdout, name, at):
     given = example(name)
@@ -165,6 +173,24 @@ def test_a_field_only_a_secret_fills_is_withheld_and_named(tmp_path, clock, stdo
     [line] = written(stdout)
     assert line[name] == WITHHELD and line["withheld"] == [name]
     assert "s3cr3t-value-42" not in stdout.getvalue()
+
+
+def test_a_connection_changes_result_under_the_name_access_code_is_written_and_a_value_is_not(
+        tmp_path, clock, stdout):
+    """The relay's `connection_change` lines name each value of a change by its name, so
+    `results.access_code` holds a result word, which is written; any other value under that
+    name, an access code above all, is withheld as before."""
+    log = a_log(tmp_path, clock, stdout)
+    for word in ("applied", "rejected", "pending", "not_this_printer", None):
+        relay_log(log)("relay", "connection_change", {"results": {"access_code": word}})
+    relay_log(log)("relay", "connection_change", {"results": {"access_code": "Zq81kLw0"}})
+    *words, other = written(stdout)
+    assert [line["results"]["access_code"] for line in words] == \
+        ["applied", "rejected", "pending", "not_this_printer", None]
+    assert all("withheld" not in line for line in words)
+    assert other["results"]["access_code"] == WITHHELD
+    assert other["withheld"] == ["results.access_code"]
+    assert "Zq81kLw0" not in stdout.getvalue()
 
 
 def test_a_field_only_a_secret_fills_is_withheld_at_any_depth(tmp_path, clock, stdout):

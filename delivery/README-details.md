@@ -424,6 +424,15 @@ Everything in this section is not code yet.
   owner's calibration run at the H2S turns each into seen, in data, not code. Nothing of
   the design is left under "To be built" in the contracts.
 
+  A printer that cannot be connected to
+  ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md),
+  [its build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)) is built too:
+  [the relay's half](#a-printer-that-cannot-be-connected-to-the-relays-half) and
+  [the connector's half](#a-printer-that-cannot-be-connected-to-the-connectors-half), joined
+  in the fast suite; every reading of a system's tools, of the printer's certificate and of
+  its model answer is believed until the session at the H2S and a calibration run on each
+  system.
+
   The joined test of a connector of the previous version, with its `PreviousConnector`,
   was retired with the rename, since the names on the wire changed with no old form kept.
   A connector that lists no abilities stands for an older connector, across the two
@@ -1956,15 +1965,14 @@ cut scenario through the simulated printer's own player).
 
 Built from [the design](../docs/specs/2026-12-07-printer-unreachable-design.md), its
 [reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) and the contract
-sections "To be built: a printer that cannot be connected to" of
-[the connector and the relay](../contracts/connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to),
-[the relay and its caller](../contracts/relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to)
-and [the wizard and the front server](../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to).
-The connector's half is its own section. Until the integration moves those contract
-sections into their bodies, the relay's tests copy what they need of the examples into
-`relay/tests/fixtures/unreachable/`, and `service_fakes.example()` stands `ANY` for the
-printer object's nine new fields in an as-built printer example
-(`TO_BE_BUILT_PRINTER_FIELDS`); the integration removes both.
+sections "A printer that cannot be connected to" of
+[the connector and the relay](../contracts/connector-relay.md#a-printer-that-cannot-be-connected-to),
+[the relay and its caller](../contracts/relay-caller.md#a-printer-that-cannot-be-connected-to)
+and [the wizard and the front server](../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to).
+The connector's half is [its own section](#a-printer-that-cannot-be-connected-to-the-connectors-half);
+the two halves together are tested in `tests/` (below). The relay's tests read the
+contracts' examples (`test_relay_outage.fixture`), and every printer example of
+`contracts/examples/wizard-front/` carries the nine new fields.
 
 **Abilities.** `abilities.RELAYS` lists `connection_change`, `connection_value_access_code`
 and `connection_value_address` (`abilities.CONNECTION_CHANGE`,
@@ -2080,6 +2088,21 @@ state and each result.
 `test_a_connector_of_before`, `test_a_held_sync_is_answered_for_a_change`,
 `test_two_users`, `test_each_refusal`, `test_a_second_relay_that_never_held_the_change`,
 `test_no_count_of_rejections`, `test_the_access_code_is_in_no_line_record_or_answer`).
+
+**Both halves together** (`tests/`): `test_connection_change_together.py` runs the
+connector's real `RunLoop` and `Looking` (on `outage_fakes.FakeNetwork`, its login a fake
+status port) against the contract's `Relay` on one fake clock (`ChangeShop`):
+`test_each_result_reaches_the_printer_object` (each result of each value, the `pending`
+access code tried once the printer answers), `test_a_change_across_two_relays` (a deploy
+between Save and the next sync; the tab's resend with `id` and `entered_age_s` reaches the
+printer under the first id) and `test_no_access_code_anywhere` (made-up access codes in no
+relay line, store record, page answer, sync body or connector line; only in the sync answers
+that carried them). `test_abilities_together.py::test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three`
+holds a connector of now against a relay without the three abilities, and
+`test_connector_relay_contract.py` the connector's sync bodies, the relay's sync answer and
+the five events to the contract's examples. `tests/secret_guard.py` notes the access code of
+every change, as the page's call hands it to the relay and as a sync answer hands it to a
+connector, so every test of the suite fails on a line that holds one.
 
 ## Error reports
 
@@ -4860,8 +4883,9 @@ The connector's half of [the design](../docs/specs/2026-12-07-printer-unreachabl
 and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), built by
 [the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)'s unit A. The shapes
 are the contract's section
-[To be built: a printer that cannot be connected to](../contracts/connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to)
-until integration moves them into its body. Built and tested against fakes and the
+[A printer that cannot be connected to](../contracts/connector-relay.md#a-printer-that-cannot-be-connected-to);
+the relay's half is [its own section](#a-printer-that-cannot-be-connected-to-the-relays-half),
+with the tests of both halves together. Built and tested against fakes and the
 simulated printer; every reading of a system tool, of the certificate and of the printer's
 answers is believed until the session at the H2S and a calibration run on each system.
 

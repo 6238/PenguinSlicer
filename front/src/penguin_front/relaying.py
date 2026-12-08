@@ -56,6 +56,13 @@ WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key"
                             "authorization", "cookie", "password"})
 #: What a withheld value is written as.
 WITHHELD = "<withheld by the front server>"
+#: The words a connection change's result is (contracts/relay-caller.md, "The log"): the
+#: relay's `connection_change` lines name each value by its name, `{"access_code":
+#: "rejected"}`, so a value under the name `access_code` that is one of these words is the
+#: result, never the access code, and is written as it is. Any other value under that name is
+#: withheld as before.
+RESULT_WORDS = frozenset({"applied", "rejected", "pending", "address_silent",
+                          "address_other_serial", "not_this_printer", "taken"})
 #: The connector's line of one printer message (PR-3): kept for the file and not printed.
 PRINTER_MESSAGE = "printer_message"
 #: The only name withheld inside a printer message's `message` (the plan's decision 16): a
@@ -192,7 +199,9 @@ def _withhold(value, forms, where, withheld, names=WITHHELD_NAMES):
         path = f"{where}.{name}" if where else name
         if name != key:
             withheld.append(path)
-        if name.lower() in names:
+        result = (names is WITHHELD_NAMES and name.lower() == "access_code"
+                  and (item is None or item in RESULT_WORDS))
+        if name.lower() in names and not result:
             out[name] = WITHHELD
             withheld.append(path)
         else:

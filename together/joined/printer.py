@@ -90,9 +90,10 @@ class SimulatedPrinter:
         self.previous = []
         self.starts = 0
 
-    def start(self, scenario=None):
+    def start(self, scenario=None, access_code=None):
         """Start it and wait until it listens: on ports the system chooses the first time,
-        on the same ones after."""
+        on the same ones after. `access_code`: the one it takes from now on (`--access-code`),
+        as a printer whose access code was changed at its screen; its own otherwise."""
         self.scenario = scenario or self.scenario
         self.starts += 1
         argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
@@ -100,6 +101,8 @@ class SimulatedPrinter:
                 "--step-seconds", self.step_s, "--keep-files", self.kept]
         if self.upload_rate:
             argv += ["--upload-bytes-per-second", self.upload_rate]
+        if access_code:
+            argv += ["--access-code", access_code]
         self.running = Running(f"printer-{self.starts}", argv, cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.folder / "printer.log")
         listening = self.running.wait_for_line(
@@ -119,8 +122,8 @@ class SimulatedPrinter:
         self.running.wait_for_exit()
         self.previous.append(self.running)
 
-    def restart(self, scenario=None):
-        return self.start(scenario)
+    def restart(self, scenario=None, access_code=None):
+        return self.start(scenario, access_code)
 
     def received(self):
         """{name: bytes} of every file it received, as it received them."""

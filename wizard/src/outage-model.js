@@ -1,6 +1,6 @@
 // What the page shows of a printer that PenguinSlicer cannot connect to (wizard/README-details.md,
 // "A printer that cannot be connected to"), from the printer object's fields of
-// contracts/wizard-front-server.md, "To be built: a printer that cannot be connected to", as plain
+// contracts/wizard-front-server.md, "A printer that cannot be connected to", as plain
 // data that the printer details, the icon and the Send step draw, so that every case and every
 // value present or absent is tested without a browser. Every sentence is outage-sentences.js's.
 //
