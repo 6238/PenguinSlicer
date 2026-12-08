@@ -528,16 +528,32 @@ test('a print gone quiet: its last figures, its finish counted from the last new
 // whole in printer-cases.test.js).
 const WHAT_IT_IS = 'The printer connector is the program that links PenguinSlicer to the printer. PenguinSlicer cannot tell whether the printer is on until the printer connector is online again.';
 const WITHIN_1 = 'When it works, the printer\'s status appears here within 1 minute.';
+// The printer object of a front server of before: without the fields of a printer that cannot
+// be connected to, which the contract's examples now carry.
+const NEW_FIELDS = ['id', 'serial_end', 'address', 'address_source', 'connector_os', 'paired', 'outage', 'followed', 'connection_change'];
+const ofBefore = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !NEW_FIELDS.includes(k)));
+
+test('a printer object with fields it does not know: a page of before reads the fields it knows and ignores the rest', () => {
+  // A page of before met a front server of now: the fields it knew are unchanged in meaning,
+  // and a field it does not know changes nothing it shows.
+  for (const name of ['printer-free.json', 'printer-printing-yours.json', 'printer-offline-at-least.json']) {
+    const now = printerOf(name);
+    assert.ok(NEW_FIELDS.every((k) => k in now), name);
+    const unknown = { ...ofBefore(now), a_field_of_later: { anything: 1 } };
+    assert.deepEqual(iconOf(unknown), iconOf(ofBefore(now)), name);
+    assert.deepEqual(text(details(unknown)), text(details(ofBefore(now))), name);
+  }
+});
 
 test('offline with no print followed, from a front server of before: when PenguinSlicer last heard from the printer connector', () => {
-  const offline = { ...printerOf('printer-gone-quiet.json'), current: null, silent_for_s: 420 };
+  const offline = { ...ofBefore(printerOf('printer-gone-quiet.json')), current: null, silent_for_s: 420 };
   const said = ['The printer connector is offline. PenguinSlicer last heard from it at 6:53 pm.', WHAT_IT_IS, WITHIN_1];
   assert.deepEqual(text(details(offline)), said);
   assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), said);
 });
 
 test('offline since before a restart: "at least"', () => {
-  assert.deepEqual(text(details(printerOf('printer-offline-at-least.json'))),
+  assert.deepEqual(text(details(ofBefore(printerOf('printer-offline-at-least.json')))),
     ['The printer connector is offline. PenguinSlicer has not heard from it for at least 3 minutes.', WHAT_IT_IS, WITHIN_1]);
 });
 
@@ -562,7 +578,7 @@ test('after a restart a followed print with no figures yet keeps its rows, under
 });
 
 test('the line of a print no longer followed, under any row until the next print, "your" for the user\'s own', () => {
-  const notFollowed = printerOf('printer-not-followed.json');
+  const notFollowed = ofBefore(printerOf('printer-not-followed.json'));
   assert.deepEqual(text(details(notFollowed)), ['The printer connector is offline. PenguinSlicer last heard from it at 6:39 pm.', WHAT_IT_IS, WITHIN_1, 'Stopped following your print at 6:58 pm. How it ended is not known.']);
   const samGaveUp = { ...notFollowed, state: 'free', silent_for_s: null, silent_at_least: null,
     last_print: { ...notFollowed.last_print, ended: 'given_up', sender: { name: 'Sam Rivera', you: false } } };

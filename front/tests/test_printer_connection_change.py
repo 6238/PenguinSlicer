@@ -1,20 +1,18 @@
 """`POST /api/printer/connection-change` (README-details.md, "A printer that cannot be
 connected to: the front server's half"; contracts/wizard-front-server.md and
-contracts/relay-caller.md, "To be built: a printer that cannot be connected to"): the route
-reaches the relay's `connection_change` with the asker, the printer, the values and, sent
-again, the change's id and age; a body of another shape is `400` `front.bad_request` without
-calling the relay; and no line the front server writes, no error report and no answer to a
-page holds the access code.
+contracts/relay-caller.md, "A printer that cannot be connected to"): the route reaches the
+relay's `connection_change` with the asker, the printer, the values and, sent again, the
+change's id and age; a body of another shape is `400` `front.bad_request` without calling the
+relay; and no line the front server writes, no error report and no answer to a page holds the
+access code.
 
-Against the stand-in relay, whose answers are copies of the contract's examples still to be
-built (tests/to_be_built/), and once through printer delivery's real relay, for what only the
-real one shows: that its own lines, written through the front server's log, hold no access
-code either. Every access code is made up at run time; the watch (tests/secret_watch.py) fails
-any test whose lines or answers hold one."""
+Against the stand-in relay, whose answers are the contract's examples, and once through
+printer delivery's real relay, for what only the real one shows: that its own lines, written
+through the front server's log, hold no access code either. Every access code is made up at
+run time; the watch (tests/secret_watch.py) fails any test whose lines or answers hold one."""
 
 import json
 import secrets
-from pathlib import Path
 
 import pytest
 
@@ -27,11 +25,11 @@ from printer_helpers import ASKER, app, bucket, calls, client, log, open_, relay
 from test_rules import offered
 
 PATH = "/api/printer/connection-change"
-TO_BE_BUILT = Path(__file__).resolve().parent / "to_be_built"
 
 
-def to_be_built(name):
-    return json.loads((TO_BE_BUILT / name).read_text())
+def example(name):
+    """The contract's example of that name (contracts/examples/wizard-front/)."""
+    return json.loads((relay_fake.EXAMPLES / name).read_text())
 
 
 def made_up_code():
@@ -50,15 +48,15 @@ def test_the_route_is_offered_with_a_relay(app):
 
 def test_the_route_reaches_the_relay(client, relay):
     code = made_up_code()
-    body = to_be_built("printer-connection-change-request.json")
+    body = example("printer-connection-change-request.json")
     body["values"]["access_code"] = code
     answer = post(client, body)
     assert answer.status_code == 202
-    assert answer.get_json() == to_be_built("printer-connection-change-accepted.json")
+    assert answer.get_json() == example("printer-connection-change-accepted.json")
     assert calls(relay, "connection_change") == [{
         "asker": ASKER, "printer": "p7c21e0b94a5d3f86", "values": {"access_code": code},
         "change": None, "entered_age_s": 0}]
-    again = to_be_built("printer-connection-change-again-request.json")
+    again = example("printer-connection-change-again-request.json")
     again["values"] = {"access_code": code, "address": "192.168.1.57"}
     assert post(client, again).status_code == 202
     assert calls(relay, "connection_change")[1] == {
@@ -99,6 +97,13 @@ def test_a_value_of_256_characters_reaches_the_relay_which_judges_it(client, rel
     assert post(client, dict(GOOD, values={"access_code": "x" * 256})).status_code == 202
 
 
+def test_a_change_without_a_printer_is_the_examples_bad_request(client, relay):
+    answer = post(client, {"values": {"address": "192.168.1.57"}})
+    assert (answer.status_code, answer.get_json()) == \
+        (400, example("printer-connection-change-bad-request.json"))
+    assert relay.calls == []
+
+
 def test_a_group_the_cookie_does_not_list_or_no_cookie_never_reaches_the_relay(app, client,
                                                                                relay):
     answer = post(client, GOOD, headers={"X-PenguinSlicer-Group": "not-mine"})
@@ -108,13 +113,16 @@ def test_a_group_the_cookie_does_not_list_or_no_cookie_never_reaches_the_relay(a
     assert relay.calls == []
 
 
-@pytest.mark.parametrize("status, code", [
-    (404, "delivery.printer_unknown"), (409, "delivery.connection_change_unavailable"),
-    (422, "delivery.access_code_invalid"), (422, "delivery.address_invalid")])
+@pytest.mark.parametrize("status, code, file", [
+    (404, "delivery.printer_unknown", "printer-connection-change-printer-unknown.json"),
+    (409, "delivery.connection_change_unavailable", "printer-connection-change-unavailable.json"),
+    (422, "delivery.access_code_invalid", "printer-connection-change-access-code-invalid.json"),
+    (422, "delivery.address_invalid", "printer-connection-change-address-invalid.json")])
 def test_each_of_the_relays_refusals_reaches_the_page_as_it_is(client, relay, log, status,
-                                                               code):
-    report = {"code": code, "message": "m", "remedy": "r", "retryable": False, "detail": "d"}
-    relay.answer_with("connection_change", relay_fake.Answer(status, report))
+                                                               code, file):
+    report = example(file)
+    assert report["code"] == code
+    relay.answer("connection_change", file)
     answer = post(client, GOOD)
     assert (answer.status_code, answer.get_json()) == (status, report)
     [line] = log.events("error")
@@ -142,8 +150,7 @@ def test_the_access_code_is_in_no_line_and_no_answer(client, relay, log):
         sent.append(body["values"]["access_code"])
         answer = post(client, body)
         assert sent[-1] not in answer.get_data(as_text=True)
-    relay.answer_with("connection_change", relay_fake.Answer(422, to_be_built(
-        "printer-connection-change-access-code-invalid.json")))
+    relay.answer("connection_change", "printer-connection-change-access-code-invalid.json")
     body = dict(GOOD, values={"access_code": made_up_code()})
     sent.append(body["values"]["access_code"])
     post(client, body)

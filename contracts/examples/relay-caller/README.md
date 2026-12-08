@@ -17,6 +17,9 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [log-line-delivery-ended.json](log-line-delivery-ended.json) | The `fields` the relay hands its caller's `log` for the line that ends a delivery job, and the line the front server writes from them |
 | [log-line-telemetry.json](log-line-telemetry.json) | The same for one connector telemetry report, a failed attempt to connect to the printer |
 | [log-line-printer-message.json](log-line-printer-message.json) | The same for one printer message, passed on after 58 left out as unchanged (`unchanged_left_out`), which the front server keeps in its log files and does not print |
+| [paired-printer-record-outage.json](paired-printer-record-outage.json) | A paired-printer record during an outage: the printer's serial number, the computer's system and the time of the last connection (`printer_serial`, `connector_os`, `printer_lost_at`) |
+| [log-line-connection-change.json](log-line-connection-change.json) | The relay's line for a connection change whose access code the printer rejected, naming the value and never holding it |
+| [log-line-printer-case.json](log-line-printer-case.json) | The relay's line when the case changed from `access_code_rejected` to `no_answer` |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer

@@ -112,6 +112,33 @@ def test_a_connector_that_lists_no_abilities_pairs_prints_and_is_called_out_of_d
     assert not any(shop.loop.relay.relay_can(name) for name in abilities.RELAYS)
 
 
+def test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three(tmp_path, monkeypatch):
+    """A printer that cannot be connected to (contracts/connector-relay.md, "Old and new
+    together, for a printer that cannot be connected to"): the connector of now, its looking
+    on, against a relay that lists none of the three abilities of a connection change, as a
+    front server rolled back is. It pairs and syncs as before; the relay hears none of the three and holds no change for it, so the
+    page's change is refused; and the connector, which knows the relay cannot give one, asks
+    for nothing."""
+    from test_connection_change_together import ChangeShop
+    three = {'connection_change', 'connection_value_access_code', 'connection_value_address'}
+    before = tuple(name for name in abilities.RELAYS if name not in three)
+    monkeypatch.setattr(abilities, 'RELAYS', before)
+    monkeypatch.setattr(abilities, 'HEARD', frozenset(before))
+    shop = ChangeShop(tmp_path).paired()
+    shop.ticks()
+    assert not any(shop.loop.relay.relay_can(name) for name in three)
+    assert not any(shop.relay.connector_can(CONNECTOR, name) for name in three)
+    printer = shop.printer_object()
+    assert (printer['state'], printer['connector']['outdated']) == ('free', False)
+    refused = shop.change({'access_code': 'NEWCODE9'})
+    assert (refused.status, refused.body['code']) == (
+        409, 'delivery.connection_change_unavailable')
+    shop.ticks()
+    assert shop.loop.looking.changes.report() is None
+    assert shop.printer_object()['connection_change'] is None
+    assert cfg.load_config(shop.config_path).access_code == 'OLDCODE1'
+
+
 def test_a_connector_restarted_with_its_abilities_is_no_longer_out_of_date(tmp_path):
     """A connector started before a deploy is out of date only until it is started again: each
     request heard replaces the list the relay keeps."""

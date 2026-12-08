@@ -20,7 +20,7 @@ is a contract like any other, and a change to it follows the rules of
 - [The connector's code, as served](#the-connectors-code-as-served)
 - [Old and new together](#old-and-new-together)
 - [Tests on each side](#tests-on-each-side)
-- [To be built: a printer that cannot be connected to](#to-be-built-a-printer-that-cannot-be-connected-to)
+- [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 
 ## Every request
 
@@ -546,16 +546,12 @@ beside its other tests. The places a start
 can name are read by `delivery/relay/tests/test_relay_printer_reading.py` and
 `delivery/connector/tests/test_connector_filament_source.py`.
 
-## To be built: a printer that cannot be connected to
+## A printer that cannot be connected to
 
 Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
-and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and not yet
-built ([shapes not yet built](README.md#shapes-not-yet-built)). Each row names the unit of
-[the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md) that builds it; the
-integration of the units moves the text into the body above and each example over the
-as-built one of its path. Until then the body above holds, and no component's test reads
-these examples, which are under
-[examples/to-be-built/connector-relay/](examples/to-be-built/README.md).
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and built by
+both halves ([the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)). Its
+examples are in [examples/connector-relay/](examples/connector-relay/README.md).
 
 Words used here are the reference's: the **outage**, the **case**, the **try**, the **probe**,
 the **search**, **following**, the **serial check**, the **status port** (8883) and the
@@ -567,20 +563,20 @@ it is a private one (IPv4 10/8, 172.16/12, 192.168/16, 169.254/16 and 127/8; IPv
 the page shows as "a public IP address". A host name a user typed at `pair` or on the page
 is sent as typed. A hardware address never travels; the log holds a digest of it (below).
 
-| Name | Shape | Built in |
-|---|---|---|
-| Three abilities | `connection_change` (the connector takes a connection change from a sync answer and reports its result), `connection_value_access_code` and `connection_value_address` (each, the connector takes that connection value). Both halves list all three. The relay gives a connection change only to a connector that lists `connection_change` and the ability of every value it holds. A relay that lists them calls a connector that does not out of date, by the rule of [abilities](#every-request) | A and B |
-| The printer, in the snapshot | `printer` gains three keys beside `model`, `name` and `serial`, in every state: `address` (the IP address or host name the connector uses for the printer now, by the rule of addresses above; `null` only before the first try), `found_by` (how the connector came to that address: `typed` and `discovered` as `printer_connecting` has them, `entered` for a connection change from the page, `searched` for following), `found_age_s` (whole seconds since the connector took the address, for `entered` and `searched`; `null` for `typed` and `discovered`). `model` is the model the printer gave when the connector asked it at its last connection, else the one its announcement gave, else `null`; `name` is the name of the printer's latest announcement the connector heard, at `pair` or during `run`, else `null` ([example](examples/to-be-built/connector-relay/sync-body-unreachable.json)) | A |
-| The connector's run, in the snapshot | `boot`, in every sync: the eight lowercase hexadecimal digits the connector makes at each start of its process, the same as its telemetry body's `boot` | A |
-| The computer's system, in the snapshot | `os`, in every state: the system's name as telemetry's `platform.os` has it (`Windows`, `macOS`, `Linux` or the system's own name), at most 64 characters | A |
-| The outage, in the snapshot | `outage`, an object while `state` is `unreachable`, else `null`; its keys in the table below ([example](examples/to-be-built/connector-relay/sync-body-unreachable.json)) | A |
-| A followed printer, in the snapshot | `followed`, in every state: `{"from": <the address before>, "to": <the address now>, "age_s": <whole seconds since the connector moved>}` for 24 hours after the connector followed the printer to a new address, else `null`. `from` and `to` by the rule of addresses ([example](examples/to-be-built/connector-relay/sync-body-followed.json)) | A |
-| A connection change, to the connector | The sync answer's `connection_change`: `{"id": "c" and 16 lowercase hexadecimal digits, "printer": <the paired printer's serial number, as the connector's snapshot names it>, "values": {"access_code": <text>, "address": <text>}}`, `values` holding one or both. Given at every sync answer, a held one included, from the moment the relay holds the change until a sync body names its `id`, and only to a connector that lists the abilities above; left out otherwise ([example](examples/to-be-built/connector-relay/sync-answer-connection-change.json)) | B |
-| A held sync answered for a change | A fifth cause that answers a held sync at once: a connection change held for this connector's printer. The four of today stand (a job sent, the group unpairs, the relay stops, 55 s) | B |
-| A connection change, from the connector | The sync body's `connection_change`, in every state: `{"id": <the change's id>, "results": {"access_code": <result or null>, "address": <result or null>}, "other_serial_end": <text or null>}`, `results` holding a key for each value the change held, `null` until that value has a result; `null` when the connector holds no change it has not yet reported done. The connector names the `id` in its first sync after it takes the change (results `null`), and in every sync after until each value has a final result and a sync with it has been answered `200`. A result makes a sync due at once ([example](examples/to-be-built/connector-relay/sync-body-followed.json)) | A |
-| The results of a value | For `access_code`: `applied` (the printer accepted it at a login of its own; the connector wrote it to its settings and connected again with it), `rejected` (the printer refused the login; nothing changed), `pending` (the status port did not open; the connector keeps the access code in memory until its process ends and tries it first at the next try the printer answers, then reports `applied` or `rejected` under the same `id`). For `address`: `applied` (a device there passed the serial check within 15 s; the connector wrote the address to its settings and uses it), `address_silent` (nothing there passed the serial check within 15 s and no certificate was read), `address_other_serial` (a device there completed the secure connection with another serial number, whose last 4 characters are `other_serial_end`). For either, `not_this_printer`: the change names a serial number other than the connector's printer's, and the connector tried nothing. `pending` is the one result that is not final | A |
-| The access code in the connector | From the sync answer that carries it, the connector adds a new access code to the secrets it replaces in everything it passes on (telemetry, printer messages, its log file, its screen), for its whole run, before any try. It never sends it back to the relay in any form | A |
-| The printer's events in telemetry | Five events, each kept from a paired connector only (not before pairing), in the table of events of [printer delivery's details](../delivery/README-details.md#connector-telemetry) and its fixture `events.json` ([example](examples/to-be-built/connector-relay/telemetry-outage-reports.json)): `printer_probe`, `printer_certificate`, `printer_followed`, `printer_follow_refused`, `connection_change`, with the fields in the table below. `printer_connecting`'s `found_by` gains `entered` and `searched` | A |
+| Name | Shape |
+|---|---|
+| Three abilities | `connection_change` (the connector takes a connection change from a sync answer and reports its result), `connection_value_access_code` and `connection_value_address` (each, the connector takes that connection value). Both halves list all three. The relay gives a connection change only to a connector that lists `connection_change` and the ability of every value it holds. A relay that lists them calls a connector that does not out of date, by the rule of [abilities](#every-request) |
+| The printer, in the snapshot | `printer` gains three keys beside `model`, `name` and `serial`, in every state: `address` (the IP address or host name the connector uses for the printer now, by the rule of addresses above; `null` only before the first try), `found_by` (how the connector came to that address: `typed` and `discovered` as `printer_connecting` has them, `entered` for a connection change from the page, `searched` for following), `found_age_s` (whole seconds since the connector took the address, for `entered` and `searched`; `null` for `typed` and `discovered`). `model` is the model the printer gave when the connector asked it at its last connection, else the one its announcement gave, else `null`; `name` is the name of the printer's latest announcement the connector heard, at `pair` or during `run`, else `null` ([example](examples/connector-relay/sync-body-unreachable.json)) |
+| The connector's run, in the snapshot | `boot`, in every sync: the eight lowercase hexadecimal digits the connector makes at each start of its process, the same as its telemetry body's `boot` |
+| The computer's system, in the snapshot | `os`, in every state: the system's name as telemetry's `platform.os` has it (`Windows`, `macOS`, `Linux` or the system's own name), at most 64 characters |
+| The outage, in the snapshot | `outage`, an object while `state` is `unreachable`, else `null`; its keys in the table below ([example](examples/connector-relay/sync-body-unreachable.json)) |
+| A followed printer, in the snapshot | `followed`, in every state: `{"from": <the address before>, "to": <the address now>, "age_s": <whole seconds since the connector moved>}` for 24 hours after the connector followed the printer to a new address, else `null`. `from` and `to` by the rule of addresses ([example](examples/connector-relay/sync-body-followed.json)) |
+| A connection change, to the connector | The sync answer's `connection_change`: `{"id": "c" and 16 lowercase hexadecimal digits, "printer": <the paired printer's serial number, as the connector's snapshot names it>, "values": {"access_code": <text>, "address": <text>}}`, `values` holding one or both. Given at every sync answer, a held one included, from the moment the relay holds the change until a sync body names its `id`, and only to a connector that lists the abilities above; left out otherwise ([example](examples/connector-relay/sync-answer-connection-change.json)) |
+| A held sync answered for a change | A fifth cause that answers a held sync at once: a connection change held for this connector's printer. The four of today stand (a job sent, the group unpairs, the relay stops, 55 s) |
+| A connection change, from the connector | The sync body's `connection_change`, in every state: `{"id": <the change's id>, "results": {"access_code": <result or null>, "address": <result or null>}, "other_serial_end": <text or null>}`, `results` holding a key for each value the change held, `null` until that value has a result; `null` when the connector holds no change it has not yet reported done. The connector names the `id` in its first sync after it takes the change (results `null`), and in every sync after until each value has a final result and a sync with it has been answered `200`. A result makes a sync due at once ([example](examples/connector-relay/sync-body-followed.json)) |
+| The results of a value | For `access_code`: `applied` (the printer accepted it at a login of its own; the connector wrote it to its settings and connected again with it), `rejected` (the printer refused the login; nothing changed), `pending` (the status port did not open; the connector keeps the access code in memory until its process ends and tries it first at the next try the printer answers, then reports `applied` or `rejected` under the same `id`). For `address`: `applied` (a device there passed the serial check within 15 s; the connector wrote the address to its settings and uses it), `address_silent` (nothing there passed the serial check within 15 s and no certificate was read), `address_other_serial` (a device there completed the secure connection with another serial number, whose last 4 characters are `other_serial_end`). For either, `not_this_printer`: the change names a serial number other than the connector's printer's, and the connector tried nothing. `pending` is the one result that is not final |
+| The access code in the connector | From the sync answer that carries it, the connector adds a new access code to the secrets it replaces in everything it passes on (telemetry, printer messages, its log file, its screen), for its whole run, before any try. It never sends it back to the relay in any form |
+| The printer's events in telemetry | Five events, each kept from a paired connector only (not before pairing), in the table of events of [printer delivery's details](../delivery/README-details.md#connector-telemetry) and its fixture `events.json` ([example](examples/connector-relay/telemetry-outage-reports.json)): `printer_probe`, `printer_certificate`, `printer_followed`, `printer_follow_refused`, `connection_change`, with the fields in the table below. `printer_connecting`'s `found_by` gains `entered` and `searched` |
 
 **The outage's keys.** `null` stands for a value not known or not read; an observation whose
 tool failed is not read.
@@ -610,7 +606,8 @@ another waits, and runs as soon as a probe concludes one of those four, once how
 came due meanwhile. Each is a setting of `run` that its help does not show, as every
 interval of the connector is.
 
-**The five events.**
+**The five events.** As in every telemetry report, a field whose value is not known or not
+read is left out, not sent as `null`.
 
 | Event | Level | When | Fields |
 |---|---|---|---|
@@ -620,17 +617,16 @@ interval of the connector is.
 | `printer_follow_refused` | warning | An announced or searched address failed the serial check | `address`, `found_by`, `other_serial_end` (or `null` when no certificate was read) |
 | `connection_change` | info | The connector took a change, and each result | `change_id`, `value` (`access_code`, `address`), `result` (a result above, or `taken`). Never the value |
 
-### The examples' keys
+### The examples, and the tests that hold them
 
-`python3 contracts/scripts/check_to_be_built.py` holds each example of this section to
-exactly the keys its row lists.
-
-| Example | Keys |
-|---|---|
-| `connector-relay/sync-body-unreachable.json` | `state`, `unrecognised`, `file`, `job_name`, `stage_code`, `percent`, `remaining_min`, `layer`, `layers`, `whole`, `printer`, `printer.model`, `printer.name`, `printer.serial`, `printer.address`, `printer.found_by`, `printer.found_age_s`, `report_age_s`, `watching`, `print_stops_sent`, `print_stop_answers`, `removed`, `boot`, `os`, `outage`, `outage.case`, `outage.case_age_s`, `outage.last_message_age_s`, `outage.last_message_from`, `outage.tries`, `outage.last_try_age_s`, `outage.last_try_took_s`, `outage.last_reason`, `outage.rejected_age_s`, `outage.ports`, `outage.ports.status_port`, `outage.ports.file_port`, `outage.ping`, `outage.ping_ms`, `outage.device`, `outage.computer`, `outage.computer.address_now`, `outage.computer.address_then`, `outage.computer.same_network`, `outage.computer.same_router`, `outage.other_serial_end`, `outage.search`, `outage.search.age_s`, `outage.search.addresses`, `outage.search.found`, `followed`, `connection_change` |
-| `connector-relay/sync-body-followed.json` | `state`, `unrecognised`, `file`, `job_name`, `stage_code`, `percent`, `remaining_min`, `layer`, `layers`, `whole`, `printer`, `printer.model`, `printer.name`, `printer.serial`, `printer.address`, `printer.found_by`, `printer.found_age_s`, `report_age_s`, `watching`, `print_stops_sent`, `print_stop_answers`, `removed`, `boot`, `os`, `outage`, `followed`, `followed.from`, `followed.to`, `followed.age_s`, `connection_change`, `connection_change.id`, `connection_change.results`, `connection_change.results.access_code`, `connection_change.other_serial_end` |
-| `connector-relay/sync-answer-connection-change.json` | `job`, `holds`, `stopping`, `printer_messages`, `printer_messages_filter`, `connection_change`, `connection_change.id`, `connection_change.printer`, `connection_change.values`, `connection_change.values.access_code` |
-| `connector-relay/telemetry-outage-reports.json` | `connector`, `boot`, `platform`, `platform.os`, `platform.os_version`, `platform.machine`, `platform.runtime`, `reports`, `reports[].n`, `reports[].at`, `reports[].event`, `reports[].level`, `reports[].fields` |
+`delivery/tests/test_connector_relay_contract.py` holds the connector of now, its looking at
+the network on, to the keys of `sync-body-followed.json` and the outage of
+`sync-body-unreachable.json`, the relay's answer that hands it a change to
+`sync-answer-connection-change.json`, and the connector's telemetry and the relay's taking of
+it to `telemetry-outage-reports.json`. `delivery/tests/test_connection_change_together.py`
+runs a change through both halves to each result, and
+`delivery/tests/test_abilities_together.py` a connector of now against a relay that lists
+none of the three abilities.
 
 The examples carry the example values of the design: the printer whose serial number ends in
 4F2A at 192.168.1.40 and the computer at 192.168.1.23. No example holds an access code: where
@@ -638,7 +634,7 @@ the sync answer carries one, the example holds the text `[access code]`, the mar
 connector puts in place of its access code in what it passes on, and a test that needs a
 value makes one up at run time and asserts that it appears nowhere but in that answer.
 
-### Old and new together, for this section
+### Old and new together, for a printer that cannot be connected to
 
 - **A connector of now, a relay of before.** The relay keeps no key it does not list, so it
   drops `boot`, `outage`, `followed`, `os`, `connection_change` and the printer's new keys; it gives
@@ -647,7 +643,7 @@ value makes one up at run time and asserts that it appears nowhere but in that a
   printer messages' filter needs no ability either. The page shows what it shows today.
 - **A connector of before, a relay of now.** No `outage`: the relay reads `unreachable`
   without one as the case `not_known`, with the time of loss by the rule of
-  [the relay and its caller](relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to).
+  [the relay and its caller](relay-caller.md#a-printer-that-cannot-be-connected-to).
   The connector lists none of the three abilities, so the relay holds no change for it and
   the page's change is refused as too old, or ends `too_old` when the connector was not
   heard from since the relay started.

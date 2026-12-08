@@ -1,5 +1,5 @@
 {
-  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following, print_stop (POST /api/printer/print-stop).",
+  "about": "The error reports of the printer requests, for both fake front servers (tests/fakes/front_server.js and tests_browser/fake_front_server.py): each code's status and retryable as contracts/wizard-front-server.md gives them ('The codes of the printer requests' and the send's answers), and, for a code with an example file, the requests that answer it, by kind. tests/printer-fakes.test.js checks the statuses against the contract's tables. A kind is one of: status (GET /api/printer), mine (GET /api/printer/mine), pair, unpair, send, delivery (GET /api/printer/deliveries/<delivery>), events, cancel, stop_following, print_stop (POST /api/printer/print-stop), connection_change (POST /api/printer/connection-change).",
   "codes": {
     "front.slice_unknown": {"status": 404, "retryable": false},
     "front.sliced_file_not_ready": {"status": 409, "retryable": false},
@@ -33,7 +33,11 @@
     "delivery.nozzle_mismatch": {"status": 409, "retryable": false},
     "delivery.filament_source_gone": {"status": 409, "retryable": false},
     "delivery.filament_source_empty": {"status": 409, "retryable": true},
-    "delivery.filament_source_unnamable": {"status": 409, "retryable": false}
+    "delivery.filament_source_unnamable": {"status": 409, "retryable": false},
+    "delivery.printer_unknown": {"status": 404, "retryable": false},
+    "delivery.connection_change_unavailable": {"status": 409, "retryable": false},
+    "delivery.access_code_invalid": {"status": 422, "retryable": false},
+    "delivery.address_invalid": {"status": 422, "retryable": false}
   },
   "examples": [
     {"code": "delivery.rate_limited", "kinds": ["status", "mine"], "file": "printer-rate-limited.json", "retry_after": 12},
@@ -47,7 +51,7 @@
     {"code": "front.delivery_unknown", "kinds": ["delivery", "events", "cancel", "stop_following", "print_stop"], "file": "printer-delivery-unknown.json"},
     {"code": "delivery.cancel_too_late", "kinds": ["cancel"], "file": "printer-cancel-too-late.json"},
     {"code": "delivery.still_reporting", "kinds": ["stop_following"], "file": "printer-stop-following-refused.json"},
-    {"code": "delivery.rate_limited", "kinds": ["send", "unpair", "cancel", "stop_following", "print_stop"], "file": "printer-change-rate-limited.json", "retry_after": 20},
+    {"code": "delivery.rate_limited", "kinds": ["send", "unpair", "cancel", "stop_following", "print_stop", "connection_change"], "file": "printer-change-rate-limited.json", "retry_after": 20},
     {"code": "front.bad_request", "kinds": ["pair"], "file": "printer-pairing-bad-request.json"},
     {"code": "front.bad_request", "kinds": ["send"], "file": "printer-send-bad-request.json"},
     {"code": "front.slice_unknown", "kinds": ["send"], "file": "printer-send-slice-unknown.json"},
@@ -73,6 +77,11 @@
     {"code": "delivery.already_finished", "kinds": ["print_stop"], "file": "printer-print-stop-already-finished.json"},
     {"code": "delivery.nothing_printing", "kinds": ["print_stop"], "file": "printer-print-stop-nothing-printing.json"},
     {"code": "delivery.print_stop_unavailable", "kinds": ["print_stop"], "file": "printer-print-stop-unavailable.json"},
-    {"code": "front.state_bucket_unreachable", "kinds": ["status", "mine", "pair", "unpair", "send", "delivery", "events", "cancel", "stop_following", "print_stop"], "file": "printer-state-bucket-unreachable.json"}
+    {"code": "front.state_bucket_unreachable", "kinds": ["status", "mine", "pair", "unpair", "send", "delivery", "events", "cancel", "stop_following", "print_stop", "connection_change"], "file": "printer-state-bucket-unreachable.json"},
+    {"code": "front.bad_request", "kinds": ["connection_change"], "file": "printer-connection-change-bad-request.json"},
+    {"code": "delivery.printer_unknown", "kinds": ["connection_change"], "file": "printer-connection-change-printer-unknown.json"},
+    {"code": "delivery.connection_change_unavailable", "kinds": ["connection_change"], "file": "printer-connection-change-unavailable.json"},
+    {"code": "delivery.access_code_invalid", "kinds": ["connection_change"], "file": "printer-connection-change-access-code-invalid.json"},
+    {"code": "delivery.address_invalid", "kinds": ["connection_change"], "file": "printer-connection-change-address-invalid.json"}
   ]
 }

@@ -39,7 +39,7 @@ file says only what the front server must know to route them
 - [The log](#the-log)
 - [Start, restart and stop](#start-restart-and-stop)
 - [Tests on each side](#tests-on-each-side)
-- [To be built: a printer that cannot be connected to](#to-be-built-a-printer-that-cannot-be-connected-to)
+- [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 
 ## Terms
 
@@ -215,6 +215,7 @@ answers a status or a body other than those the page's contract lists for its re
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
 | `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
+| `connection_change(asker, printer: str, values: dict, change=None, entered_age_s=0)` | `POST /api/printer/connection-change` | `202` `{"printer": …}`; `404` `delivery.printer_unknown`; `409` `delivery.connection_change_unavailable`; `422` `delivery.access_code_invalid`, `delivery.address_invalid`; `429` `delivery.rate_limited` ([the call for a connection change](#the-call-for-a-connection-change)) |
 
 **`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
 or the id of the connector's watch of a print not sent from PenguinSlicer. `409`
@@ -608,18 +609,16 @@ code. A line names a printer by its connector id and group.
   other before it answers "not known", a relay stood down writes nothing in its rounds, and
   one taken up again writes again after reading what the other wrote.
 
-## To be built: a printer that cannot be connected to
+## A printer that cannot be connected to
 
 Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
-and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and not yet
-built ([shapes not yet built](README.md#shapes-not-yet-built)). All of it is built by unit B
-of [the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md), the relay and the
-front server; the integration moves it into the body above. Its examples are under
-[examples/to-be-built/relay-caller/](examples/to-be-built/README.md). The printer object these
-calls hand back gains the fields of
-[the page's contract](wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to);
-the connector's keys they are made from are
-[the connector's](connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to).
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and built by
+the relay and the front server ([the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)).
+Its examples are in [examples/relay-caller/](examples/relay-caller/README.md). The printer
+object these calls hand back gains the fields of
+[the page's contract](wizard-front-server.md#a-printer-that-cannot-be-connected-to); the
+connector's keys they are made from are
+[the connector's](connector-relay.md#a-printer-that-cannot-be-connected-to).
 
 ### The call for a connection change
 
@@ -684,7 +683,7 @@ suite sets them near zero.
 
 The relay reads which run of the connector a sync comes from by the sync body's new key
 `boot`, the eight hexadecimal digits its telemetry names
-([the connector's section](connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to));
+([the connector's section](connector-relay.md#a-printer-that-cannot-be-connected-to));
 from a connector of before, which sends no `boot` in its sync, by the `boot` of its latest
 telemetry request whose token verified.
 
@@ -694,7 +693,7 @@ The relay keeps the connector's last `outage`, `followed` and `connection_change
 with the relay's time of the sync that brought them, and hands them on in the printer object
 with every age moved on to the moment of the answer. The paired-printer record gains these
 fields, each left out while unset, so that a relay of before reads the record; `format` stays
-1 ([paired-printer-record-outage.json](examples/to-be-built/relay-caller/paired-printer-record-outage.json)):
+1 ([paired-printer-record-outage.json](examples/relay-caller/paired-printer-record-outage.json)):
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -716,8 +715,8 @@ id from the same record; a new pairing gives a new one. No record holds it.
 
 Every line names the `group` and the `connector`, as every relay line does. No line holds an
 access code, in any field, under any name
-([log-line-connection-change.json](examples/to-be-built/relay-caller/log-line-connection-change.json),
-[log-line-printer-case.json](examples/to-be-built/relay-caller/log-line-printer-case.json)).
+([log-line-connection-change.json](examples/relay-caller/log-line-connection-change.json),
+[log-line-printer-case.json](examples/relay-caller/log-line-printer-case.json)).
 
 | Event | When | Fields |
 |---|---|---|
@@ -727,7 +726,7 @@ access code, in any field, under any name
 | `connection_change` | Each change of a connection change's state, and each result | `change_id`, `user_key`, `values` (the names of the values, `["access_code"]`, never a value), `state`, `results` (as the printer object's), `connector_abilities` (whether the connector listed the three) |
 | `connection_change_result_dropped` | A result for an `id` the relay does not hold | `change_id`, `results` |
 
-### Tests on each side, for this section
+### Tests on each side, for a printer that cannot be connected to
 
 Printer delivery's suite tests the call, the relay's memory of a change in each state, the
 record's fields and the time of loss for each kind of connector, on a fake clock, with a list
@@ -735,4 +734,6 @@ as its log: no line, no record and no answer holds the access code the test made
 front server's suite tests that `POST /api/printer/connection-change` reaches the call with the
 asker, the printer and the values, that a body of another shape is `400` `front.bad_request`
 without calling the relay, and that no line it writes, and no error report, holds the access
-code.
+code. The two halves together, the connector's real run loop and the relay on one fake clock,
+carry each result of a change to the printer object and hold the access code out of every
+line, record and answer (`delivery/tests/test_connection_change_together.py`).

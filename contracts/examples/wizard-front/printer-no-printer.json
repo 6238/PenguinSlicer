@@ -10,6 +10,15 @@
     "connector": null,
     "nozzle": null,
     "filament_sources": null,
-    "for_plate": null
+    "for_plate": null,
+    "id": null,
+    "serial_end": null,
+    "address": null,
+    "address_source": null,
+    "connector_os": null,
+    "paired": null,
+    "outage": null,
+    "followed": null,
+    "connection_change": null
   }
 }

@@ -126,7 +126,7 @@ def test_the_details_of_each_example(page, printer_server, name, says):
     assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower()
 
 
-UNREACHABLE = DIST.parent / "tests" / "fixtures" / "unreachable"
+UNREACHABLE = EXAMPLES / "wizard-front"
 
 
 def unreachable(name):

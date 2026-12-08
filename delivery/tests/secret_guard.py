@@ -6,7 +6,9 @@ every secret that passes through printer delivery: the relay's secret keys (as g
 hexadecimal), every token the relay issues, every pairing code the relay is offered or a
 user types (as normalised, in its display form and in lower case), every unguessable part
 of a download address, and every printer access code, pairing code and token a connector's
-settings take, at their creation or set afterwards. It notes too every line a connector's run
+settings take, at their creation or set afterwards, and every access code of a connection
+change, as the page's call hands it to the relay and as a sync answer hands it to a
+connector. It notes too every line a connector's run
 loop writes to its screen, which may hold no secret but the pairing code (shown there on
 purpose, for the administrator to type). At the test's end it fails the test when any line
 holds any of them whole.
@@ -281,6 +283,30 @@ def install(monkeypatch):
             GUARD.note_code(value or None)
 
     monkeypatch.setattr(connector_config.ConnectorConfig, '__setattr__', connector_config_setattr)
+
+    # Every access code of a connection change: as the page's call hands it to the relay, and
+    # as a sync answer hands it to a connector (contracts/relay-caller.md, "The call for a
+    # connection change"; contracts/connector-relay.md, "A printer that cannot be connected
+    # to"), before either side does anything with it.
+    from penguin_delivery_connector import connection_change as connector_change
+
+    change_call = service.Relay.connection_change
+
+    def connection_change(self, asker, printer, values, *args, **kwargs):
+        if isinstance(values, dict):
+            GUARD.note_secret(values.get('access_code'))
+        return change_call(self, asker, printer, values, *args, **kwargs)
+
+    monkeypatch.setattr(service.Relay, 'connection_change', connection_change)
+    given = connector_change.Changes.given
+
+    def given_change(self, change):
+        values = change.get('values') if isinstance(change, dict) else None
+        if isinstance(values, dict):
+            GUARD.note_secret(values.get('access_code'))
+        return given(self, change)
+
+    monkeypatch.setattr(connector_change.Changes, 'given', given_change)
 
     # Every line the connector writes, through the one object that says everything
     # (telling.py): each line on its screen, each line of its log file, and each note, which

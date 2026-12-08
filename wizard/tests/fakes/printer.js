@@ -18,10 +18,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PRINTER_CODES = JSON.parse(readFileSync(join(HERE, 'printer-codes.json'), 'utf8'));
 
-// A printer that cannot be connected to: the contract's examples under "To be built", copied into
-// tests/fixtures/unreachable/ (no test reads contracts/examples/to-be-built/; the integration puts
-// the moved examples in their place), and the route of a change with its four codes.
-export const UNREACHABLE_FIXTURES = join(HERE, '..', 'fixtures', 'unreachable');
+// A printer that cannot be connected to: the contract's examples
+// (contracts/wizard-front-server.md, "A printer that cannot be connected to"), and the route of a
+// change with its four codes.
+export const UNREACHABLE_FIXTURES = join(HERE, '..', '..', '..', 'contracts', 'examples', 'wizard-front');
 export const unreachableFixture = (name) => JSON.parse(readFileSync(join(UNREACHABLE_FIXTURES, name), 'utf8'));
 export const CONNECTION_CHANGE = '/api/printer/connection-change';
 export const CHANGE_CODES = {
@@ -57,6 +57,7 @@ export function printerKind(method, route) {
   if (route === '/api/printer/pairing') return { POST: 'pair', DELETE: 'unpair' }[method] ?? null;
   if (route === '/api/printer/deliveries') return method === 'POST' ? 'send' : null;
   if (route === '/api/printer/print-stop') return method === 'POST' ? 'print_stop' : null;
+  if (route === CONNECTION_CHANGE) return method === 'POST' ? 'connection_change' : null;
   const m = /^\/api\/printer\/deliveries\/[\w-]+(\/events|\/cancel|\/stop-following)?$/.exec(route);
   if (!m) return null;
   if (!m[1]) return method === 'GET' ? 'delivery' : null;
@@ -122,6 +123,12 @@ export class FakePrinter {
     const [route, query = ''] = path.split('?');
     if (method === 'POST' && route === CONNECTION_CHANGE) {
       if (!headers['x-penguinslicer-group']) return ['answer', ...this.refusal('status', 'front.group_not_allowed')];
+      // a code of the table asked for this kind (`refuse`), as for every printer request
+      const at = this.refusals.findIndex((r) => r.kind === 'connection_change');
+      if (at >= 0) {
+        const [r] = this.refusals.splice(at, 1);
+        return ['answer', ...this.refusal('connection_change', r.code, r.retryAfter)];
+      }
       return this.connectionChange(parse(body));
     }
     const kind = printerKind(method, route);
@@ -301,8 +308,8 @@ export class FakePrinter {
     return ok(202, this.printer);
   }
 
-  // POST /api/printer/connection-change (contracts/wizard-front-server.md, "To be built: a printer
-  // that cannot be connected to"), as the relay's call answers it, in its order: a body of another
+  // POST /api/printer/connection-change (contracts/wizard-front-server.md, "A printer that cannot
+  // be connected to"), as the relay's call answers it, in its order: a body of another
   // shape is 400 front.bad_request; a test's `refuseChange(code)` answers the next with that code's
   // example; a printer that is not the status's `id` is delivery.printer_unknown; a value that
   // cannot be an access code or an IP address is its 422. Otherwise the change is held, as the

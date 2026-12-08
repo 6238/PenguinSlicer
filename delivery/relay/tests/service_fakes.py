@@ -55,37 +55,9 @@ IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
         'printer': {'model': 'H2S', 'name': 'Shop H2S', 'serial': '01P00A'}}
 
 
-class _Any:
-    """Stands for a value an as-built example does not hold yet: equal to anything."""
-
-    def __eq__(self, other):
-        return True
-
-    def __ne__(self, other):
-        return False
-
-    def __repr__(self):
-        return 'ANY'
-
-
-ANY = _Any()
-
-#: The printer object's fields of a printer that cannot be connected to
-#: (contracts/wizard-front-server.md, "To be built"). Until the integration moves those
-#: examples over the as-built ones, an as-built printer example stands for them with ANY: their
-#: values are tested on their own (test_relay_outage.py, test_relay_connection_change.py).
-TO_BE_BUILT_PRINTER_FIELDS = ('id', 'serial_end', 'address', 'address_source', 'connector_os',
-                              'paired', 'outage', 'followed', 'connection_change')
-
-
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
-        loaded = json.load(handle)
-    if name.startswith('wizard-front/') and isinstance(loaded, dict) \
-            and isinstance(loaded.get('printer'), dict):
-        for key in TO_BE_BUILT_PRINTER_FIELDS:
-            loaded['printer'].setdefault(key, ANY)
-    return loaded
+        return json.load(handle)
 
 
 def running(file, percent=38, *, layer=76, layers=200, remaining=33, stage='printing'):
@@ -142,8 +114,6 @@ def sliced_file(slice_id='5e2b8c19', *, user=ALEX, name='Gusset_Plate-20261128-1
 def same_shape(actual, expected, where='answer'):
     """The same keys at every level, and the same kind of value wherever both are not null
     (a number for a number). Raises AssertionError naming the first difference."""
-    if expected is ANY:
-        return
     if isinstance(expected, dict):
         assert isinstance(actual, dict), f'{where}: {actual!r:.80} is not an object'
         assert set(actual) == set(expected), (

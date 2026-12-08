@@ -28,10 +28,18 @@ CODE = r"[a-z]+\.[a-z_]+"
 REPORT_FIELDS = {"code": str, "message": str, "remedy": str, "retryable": bool, "detail": str}
 
 
+def printer_text(text):
+    """The contract's sections of the page's printer requests: "The printer, from phase 5"
+    and "A printer that cannot be connected to", which adds to it."""
+    return "\n".join(text.split(heading, 1)[1].split("\n## ", 1)[0]
+                     for heading in ("## The printer, from phase 5",
+                                     "## A printer that cannot be connected to"))
+
+
 def printer_sections():
-    """{(method, path): its section's text}, for each request of "The printer, from phase 5"
+    """{(method, path): its section's text}, for each request of the page's printer sections
     as built."""
-    text = as_built(PAGE.read_text()).split("## The printer, from phase 5", 1)[1].split("\n## ", 1)[0]
+    text = printer_text(as_built(PAGE.read_text()))
     sections = {}
     for match in re.finditer(r"^#{3,4} `([A-Z]+) (/api/[^`]+)`.*$", text, re.M):
         rest = text[match.end():]
@@ -78,7 +86,7 @@ def contract_codes():
             assert found[code] == (retryable, action), f"the contract gives {code} two ways"
         found[code] = (retryable, action)
 
-    printer = text.split("## The printer, from phase 5", 1)[1].split("\n## ", 1)[0]
+    printer = printer_text(text)
     for row in re.finditer(r"^\| `\d{3}` \| [^|]+ \| ([^|]+) \|", printer, re.M):
         code = re.search(f"`({CODE})`", row.group(1))
         retryable = re.search(r"`retryable` (true|false)", row.group(1))
@@ -342,5 +350,6 @@ def test_the_print_stop_moved_out_of_to_be_built_is_read_and_offered(client):
 def test_every_printer_example_answer_is_named_in_the_readme():
     named = {file for file, *_rest in ROWS}
     answers = {p.name for p in EXAMPLES.glob("printer-*.json")} - {
-        "printer-send-request.json", "printer-pairing-request.json"}
+        "printer-send-request.json", "printer-pairing-request.json",
+        "printer-connection-change-request.json", "printer-connection-change-again-request.json"}
     assert answers == named

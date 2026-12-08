@@ -95,6 +95,8 @@ OF_KIND = {
     "cancel": ("POST", "/api/printer/deliveries/j5b20e7c4/cancel", None),
     "stop_following": ("POST", "/api/printer/deliveries/j5b20e7c4/stop-following", None),
     "print_stop": ("POST", "/api/printer/print-stop", {"print": "j5b20e7c4"}),
+    "connection_change": ("POST", "/api/printer/connection-change",
+                          {"printer": "p7c21e0b94a5d3f86", "values": {"address": "192.168.1.57"}}),
 }
 EXAMPLE_REFUSALS = [(e, kind) for e in PRINTER_CODES["examples"] for kind in e["kinds"]]
 

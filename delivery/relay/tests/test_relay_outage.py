@@ -6,8 +6,7 @@ kind of connector and across a restart, the printer object's new fields, and the
 
 The contract's Relay on the fakes of service_fakes, its connector driven through
 `connector_app`, on the fake clock. The connector's snapshots are written here as the contract
-gives them (copies of its examples in fixtures/unreachable/, which the integration swaps for
-the moved examples)."""
+gives them, and its examples are read from contracts/examples/."""
 
 import copy
 import json
@@ -21,7 +20,10 @@ from penguin_delivery_relay import records as rec
 
 from service_fakes import ALEX, CONNECTOR, GROUP, IDLE, SAM, Bench, Clock
 
-FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'unreachable')
+EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..',
+                        'contracts', 'examples')
+#: The contract folder of each example these tests read.
+EXAMPLE_FOLDERS = ('connector-relay', 'relay-caller', 'wizard-front')
 #: The example values of the design: the printer whose serial number ends in 4F2A at
 #: 192.168.1.40, the computer at 192.168.1.23.
 SERIAL = '01P00A00004F2A'
@@ -33,7 +35,10 @@ INCIDENT = datetime(2026, 12, 6, 22, 10, 0, tzinfo=timezone.utc).timestamp()
 
 
 def fixture(name):
-    with open(os.path.join(FIXTURES, name), encoding='utf-8') as handle:
+    """The contract's example of that name, from whichever of its folders holds it."""
+    [path] = [os.path.join(EXAMPLES, folder, name) for folder in EXAMPLE_FOLDERS
+              if os.path.exists(os.path.join(EXAMPLES, folder, name))]
+    with open(path, encoding='utf-8') as handle:
         return json.load(handle)
 
 

@@ -1,5 +1,5 @@
-"""The page's line when it first shows a case (contracts/wizard-front-server.md, "To be built:
-a printer that cannot be connected to", "The page's line when it shows a case"):
+"""The page's line when it first shows a case (contracts/wizard-front-server.md, "A printer
+that cannot be connected to", "The page's line when it shows a case"):
 `POST /api/reports/failure` takes the `what` `printer_case_shown` with its field
 `printer_case`, required with it and dropped with any other `what`."""
 
@@ -11,9 +11,9 @@ import pytest
 from penguin_front import reports
 from test_reports import PAGE_VERSION, client, log, send, written  # noqa: F401
 
-#: A copy of the contract's example still to be built.
-EXAMPLE = json.loads((Path(__file__).resolve().parent / "to_be_built" /
-                      "report-failure-printer-case.json").read_text())
+#: The contract's example.
+EXAMPLE = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
+                      "wizard-front" / "report-failure-printer-case.json").read_text())
 
 
 def test_the_line_of_a_case_shown_is_the_examples(client, log):

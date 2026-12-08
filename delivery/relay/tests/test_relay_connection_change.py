@@ -80,14 +80,9 @@ def test_a_change_is_held_and_given_at_the_next_sync(bench):
                     'asked_at': '2026-12-06T22:10:00Z', 'other_serial_end': None}
     given = sync(bench)['connection_change']
     assert given == {'id': held['id'], 'printer': SERIAL, 'values': {'access_code': code}}
-    assert set(given) == set(fixture_answer()['connection_change'])
+    assert set(given) == set(fixture('sync-answer-connection-change.json')['connection_change'])
     assert sync(bench)['connection_change'] == given            # until a sync names it
     assert shown(bench, SAM)['by'] == {'name': 'Alex Chen', 'you': False}
-
-
-def fixture_answer():
-    return {'connection_change': {'id': 'c4e1a9b07d2f3c681', 'printer': '01P00A00004F2A',
-                                  'values': {'access_code': '[access code]'}}}
 
 
 @pytest.mark.parametrize('values', [{'address': '192.168.1.57'},

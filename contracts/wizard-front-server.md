@@ -45,7 +45,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)
 - [The front server's error reports](#the-front-servers-error-reports)
 - [Left open by the guides](#left-open-by-the-guides)
-- [To be built: a printer that cannot be connected to](#to-be-built-a-printer-that-cannot-be-connected-to)
+- [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 
 ## The requests at a glance
 
@@ -83,6 +83,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/deliveries/<delivery>/stop-following` | Give up a print nobody can hear, by its sender | 5 |
 | `GET` | `/api/printer/mine` | The signed-in user's live delivery job and last print | 5 |
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
+| `POST` | `/api/printer/connection-change` | Change the access code or the IP address the printer connector uses for the printer ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | 5 |
 | `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
 | `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
@@ -1275,6 +1276,7 @@ the answer.
 | `last_print` | object or null | The group's last delivery job that has ended, below |
 | `connector` | object or null | `{"code_of": "fd9f31483dc2", "build_time": "2026-12-05T22:03:11Z", "outdated": false}`: the code id and build time the connector named in its last request ([the connector and the relay](connector-relay.md#every-request)), each `null` when not known, kept for support and deciding nothing; the page shows neither. Its `version`, which no page read, is retired on Sat 2026-12-05 and no longer sent. Then whether the relay lists an ability the connector did not list in that request (`X-PenguinSlicer-Abilities`). `null` while the relay has heard nothing from the connector since the front server started, and with `no_printer` |
 | `nozzle`, `filament_sources`, `for_plate` | object, list, object, each or null | The nozzle and the filament sources as the printer reports them, and the relay's verdict on one sliced plate: [The nozzle, the filament sources and the plate](#the-nozzle-the-filament-sources-and-the-plate) |
+| `id`, `serial_end`, `address`, `address_source`, `connector_os`, `paired`, `outage`, `followed`, `connection_change` | (below) | [The printer object gains](#the-printer-object-gains), for a printer that cannot be connected to |
 
 **`state`.** The rules are tried in order; the first that holds decides.
 
@@ -1282,10 +1284,10 @@ the answer.
 |---|---|---|---|
 | 1 | `no_printer` | The current group has no paired-printer record | No printer |
 | 2 | `not_heard_from` | A code was typed and the connector has not yet collected its token (`pairing` `awaiting_connector`); a record whose token is not collected within fifteen minutes of the typing is removed, and the state is then `no_printer` | The grey dot and "…" |
-| 3 | `offline` | The connector's last sync is more than two minutes old; or the connector has not synced since the later of two moments, the collection of its token and the start of the front server, and that moment is more than two minutes ago | Offline |
+| 3 | `offline` | The connector's last sync is more than two minutes old; or the connector has not synced since the later of two moments, the collection of its token and the start of the front server, and that moment is more than two minutes ago | Not connected ([the icon's word](#the-printer-object-gains)) |
 | 4 | `not_heard_from` | The relay does not yet know the printer's status: the connector has not synced since that moment, or has synced without a status of the printer | The grey dot and "…" |
 | 5 | `sending`, `starting`, `preparing`, `printing` or `waiting_for_person` | A delivery job of the group has not ended: its stage decides, by the table below | Sending, Preparing, Printing or Waiting |
-| 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Offline |
+| 6 | `unreachable` | The connector answers, but reports that it cannot reach the printer | Not connected |
 | 7 | `not_understood` | The connector reports a main state of the printer that printer delivery does not know | The grey dot and "?" |
 | 8 | `preparing`, `printing` or `waiting_for_person` | The printer reports a print going on that has no delivery job (started at its own screen): `waiting_for_person` when paused, `preparing` until the printer says it prints, by the rule of [the delivery job's stage `preparing`](#a-delivery-jobs-progress-report), `printing` after | Preparing, Printing or Waiting |
 | 9 | `failed` | The printer reports that its last print ended badly and nothing has started since. A print that was stopped, from PenguinSlicer or at the printer's screen, does not hold here: after it the state is `free`, as after a print that finished | Failed |
@@ -2248,18 +2250,16 @@ either answer fits.
   builds each guide's recommendation; a ruling against one changes that section
   ([printer delivery's undecided items](../delivery/README.md#what-is-undecided-or-unmeasured)).
 
-## To be built: a printer that cannot be connected to
+## A printer that cannot be connected to
 
 Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
-and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and not yet
-built ([shapes not yet built](README.md#shapes-not-yet-built)). The front server's half is
-built by unit B of [the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md), the
-page's by unit C, the guide page by unit D; the integration moves the text into the sections
-above and each example over the as-built one of its path. Until then the sections above hold,
-and no component's test reads these examples, which are under
-[examples/to-be-built/wizard-front/](examples/to-be-built/README.md). The relay makes every
-field below ([the relay and its caller](relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to));
-the front server passes it on as it is given.
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and built
+([the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)). It adds to
+[the printer, from phase 5](#the-printer-from-phase-5): the printer object's new fields, one
+request, a line of the page's and four codes. Its examples are in
+[examples/wizard-front/](examples/wizard-front/README.md). The relay makes every field below
+([the relay and its caller](relay-caller.md#a-printer-that-cannot-be-connected-to)); the front
+server passes it on as it is given.
 
 Every sentence the page shows for these fields is the design's, word for word: its sections
 "What a user reads" and "Changing the access code or the IP address from the page", and the
@@ -2339,8 +2339,8 @@ form "Alex Chen entered a new access code at 2:20 pm." and its outcome.
 **For:** the two fields "Change the access code" and "Change the IP address" in the printer
 details, offered for every paired printer.
 
-**Request** ([printer-connection-change-request.json](examples/to-be-built/wizard-front/printer-connection-change-request.json),
-sent again: [printer-connection-change-again-request.json](examples/to-be-built/wizard-front/printer-connection-change-again-request.json)):
+**Request** ([printer-connection-change-request.json](examples/wizard-front/printer-connection-change-request.json),
+sent again: [printer-connection-change-again-request.json](examples/wizard-front/printer-connection-change-again-request.json)):
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -2398,7 +2398,7 @@ details or on the Send step).
 | `printer_case` | with `printer_case_shown` | The case shown, one of the nine names of `outage.case` |
 
 `step` is the step the page is on; `detail` is left out. Example:
-[report-failure-printer-case.json](examples/to-be-built/wizard-front/report-failure-printer-case.json).
+[report-failure-printer-case.json](examples/wizard-front/report-failure-printer-case.json).
 A front server of before drops a `what` it does not know with its line, as it does any field
 it does not list.
 
@@ -2422,7 +2422,7 @@ places on it, whose anchors the guide's headings must give:
 | `delivery.access_code_invalid` | `422` | connection change | false | The sentence under the access code's field; the field keeps what was typed | `printer-connection-change-access-code-invalid.json` |
 | `delivery.address_invalid` | `422` | connection change | false | The sentence under the IP address's field; the field keeps what was typed | `printer-connection-change-address-invalid.json` |
 
-Each is a code a user can act on ([the error report](error-report.md#to-be-built-a-printer-that-cannot-be-connected-to)).
+Each is a code a user can act on ([the error report](error-report.md#printer-deliverys)).
 
 ### The examples
 
@@ -2434,18 +2434,15 @@ Each is a code a user can act on ([the error report](error-report.md#to-be-built
 | `printer-offline-outage.json` | `connector_offline`, with the computer's system and who paired |
 | `printer-followed.json` | Free, after the connector followed the printer to a new IP address, an access code entered by another user accepted earlier |
 | `printer-connection-change-request.json`, `printer-connection-change-again-request.json` | A new access code; the same change sent again by its tab |
-| `printer-connection-change-accepted.json` | The `202` to it, the printer connector offline |
+| `printer-connection-change-accepted.json` | The `202` to the request, the printer connector offline |
 | `printer-connection-change-printer-unknown.json`, `printer-connection-change-unavailable.json`, `printer-connection-change-access-code-invalid.json`, `printer-connection-change-address-invalid.json` | The refusals |
 | `report-failure-printer-case.json` | The page's line when it first shows a case |
 
-### The examples' keys
+Every printer example of [examples/wizard-front/](examples/wizard-front/README.md) carries the
+nine new fields; those written before this section was built give them as the relay gives
+them for a printer connector that names no address and no system.
 
-| Example | Keys |
-|---|---|
-| `wizard-front/printer-unreachable-no-answer.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.id`, `printer.serial_end`, `printer.address`, `printer.address_source`, `printer.connector_os`, `printer.paired`, `printer.outage`, `printer.followed`, `printer.connection_change`, `printer.outage.case`, `printer.outage.case_age_s`, `printer.outage.lost_at`, `printer.outage.lost_at_least`, `printer.outage.last_message_from`, `printer.outage.tries`, `printer.outage.last_try_age_s`, `printer.outage.last_try_took_s`, `printer.outage.last_reason`, `printer.outage.rejected_age_s`, `printer.outage.ports`, `printer.outage.ping`, `printer.outage.ping_ms`, `printer.outage.device`, `printer.outage.computer`, `printer.outage.other_serial_end`, `printer.outage.search` |
-| `wizard-front/printer-followed.json` | `printer`, `printer.state`, `printer.name`, `printer.pairing`, `printer.silent_for_s`, `printer.silent_at_least`, `printer.current`, `printer.last_print`, `printer.connector`, `printer.nozzle`, `printer.filament_sources`, `printer.for_plate`, `printer.id`, `printer.serial_end`, `printer.address`, `printer.address_source`, `printer.connector_os`, `printer.paired`, `printer.outage`, `printer.followed`, `printer.connection_change`, `printer.connection_change.id`, `printer.connection_change.state`, `printer.connection_change.results`, `printer.connection_change.by`, `printer.connection_change.asked_at`, `printer.connection_change.other_serial_end` |
-
-### Old and new versions together, for this section
+### Old and new versions together, for a printer that cannot be connected to
 
 | Pairing | What a user sees |
 |---|---|

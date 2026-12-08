@@ -157,8 +157,11 @@ def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchange
                if 'remove' not in answer)
 
 
-def test_the_telemetry_request_has_the_examples_shape(tmp_path):
-    expected = example('telemetry-request.json')
+@pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json'])
+def test_the_telemetry_request_has_the_examples_shape(tmp_path, name):
+    """The connector's own events, and the five of a printer that cannot be connected to
+    (`telemetry-outage-reports.json`)."""
+    expected = example(name)
     bench = Bench()
     session = InProcessSession(bench.relay.connector_app)
     sent = []
@@ -279,6 +282,58 @@ def test_the_start_gate_answer_has_the_examples_shape(exchanges):
     assert len(gates) == 1
     assert set(gates[0]['body']) == {'instance'}
     assert gates[0]['answer'] == example('start-gate-answer.json')
+
+
+def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_path):
+    """A printer that cannot be connected to: the sync body of a connector of now, its looking
+    on, has the keys of `sync-body-followed.json` (the printer's address and how it was found,
+    `boot`, `os`, `outage`, `followed`, `connection_change`), and the sync answer that hands
+    it a connection change has the shape of `sync-answer-connection-change.json`; the body
+    while the printer is unreachable has the outage of `sync-body-unreachable.json`."""
+    from test_connection_change_together import ChangeShop
+    shop = ChangeShop(tmp_path).paired()
+    sent = []
+    post = shop.session.post
+
+    def recording(url, **kwargs):
+        response = post(url, **kwargs)
+        if url.endswith('/sync'):
+            sent.append((kwargs['json'], response.json()))
+        return response
+
+    shop.session.post = recording
+    assert shop.change({'access_code': 'NEWCODE9'}).status == 202
+    shop.ticks()
+    followed = example('sync-body-followed.json')
+    # The snapshot's other keys are the printer link's, held by the sync body's test above
+    # (this shop's printer is the stand-in); these are the looking's.
+    new = set(followed) - set(example('sync-body-report.json')) - AFTER_ABILITIES
+    assert new == {'boot', 'os', 'outage', 'followed', 'connection_change'}
+    for body, _answer in sent:
+        assert new <= set(body), sorted(new - set(body))
+        assert set(body['printer']) == set(followed['printer'])
+        same_shape(body['printer'], followed['printer'], 'sync body printer')
+        assert re.fullmatch(r'[0-9a-f]{8}', body['boot']) and isinstance(body['os'], str)
+    reported = [body['connection_change'] for body, _ in sent if body['connection_change']]
+    assert reported and all(set(c) == set(followed['connection_change']) for c in reported)
+    given = [answer for _body, answer in sent if 'connection_change' in answer]
+    assert given, 'no sync answer handed the change'
+    shown = example('sync-answer-connection-change.json')
+    for answer in given:
+        same_shape(answer['connection_change'], shown['connection_change'], 'change')
+        assert set(answer) - {'print_stop', 'remove'} == set(shown)
+    # The printer lost: the outage the connector sends has the example's keys at every level.
+    shop.printer._snapshot = dict(shop.printer._snapshot, state='unreachable')
+    shop.loop.looking.on_connection('failed', reason='timeout', took_ms=5000)
+    shop.ticks()
+    unreachable = example('sync-body-unreachable.json')
+    outages = [body['outage'] for body, _ in sent if body.get('outage')]
+    assert outages
+    for outage in outages:
+        assert set(outage) == set(unreachable['outage'])
+        for key, value in outage.items():
+            if value is not None:       # a value not read or not known is null
+                same_shape(value, unreachable['outage'][key], f'outage.{key}')
 
 
 ROUTE_HEADING = re.compile(r'^### `(GET|POST) (/printer/\S+)`$', re.MULTILINE)

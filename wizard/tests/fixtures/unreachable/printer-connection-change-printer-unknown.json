@@ -1,7 +1,0 @@
-{
-  "code": "delivery.printer_unknown",
-  "message": "This printer is no longer paired with this group.",
-  "remedy": "Close the printer details and open them again.",
-  "retryable": false,
-  "detail": "printer p7c21e0b94a5d3f86 is not the paired printer of group 61a9c0d2e4b7f80012345678, whose printer is p0b9e4d71c2a6f358"
-}

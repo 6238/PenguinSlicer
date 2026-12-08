@@ -37,6 +37,7 @@ PRINTER = {
     ("POST", "/api/printer/deliveries/<delivery>/cancel"),
     ("POST", "/api/printer/deliveries/<delivery>/stop-following"),
     ("GET", "/api/printer/mine"), ("POST", "/api/printer/print-stop"),
+    ("POST", "/api/printer/connection-change"),
 }
 
 
@@ -253,10 +254,7 @@ def test_the_requests_marked_as_acting_for_a_group_are_the_details_files_built_s
 
 def test_with_a_relay_every_printer_request_is_marked_as_acting_for_a_group(tmp_path, clock):
     app = with_relay(tmp_path, clock)
-    # With the requests of the contract's sections "To be built" the front server answers
-    # already, each acting for a group (the integration moves them into its table).
-    to_be_built = set().union(*relay_fake.TO_BE_BUILT_REQUESTS.values())
-    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | PRINTER | to_be_built
+    assert marked(app) == (ACTS_FOR_GROUP & BUILT) | PRINTER
     assert marked(app) <= offered(app)
 
 

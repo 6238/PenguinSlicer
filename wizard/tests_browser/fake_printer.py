@@ -67,6 +67,8 @@ def printer_kind(method, route):
         return "send" if method == "POST" else None
     if route == "/api/printer/print-stop":
         return "print_stop" if method == "POST" else None
+    if route == "/api/printer/connection-change":
+        return "connection_change" if method == "POST" else None
     m =re.fullmatch(r"/api/printer/deliveries/[\w-]+(/events|/cancel|/stop-following)?", route)
     if not m:
         return None
@@ -195,7 +197,22 @@ class FakePrinter:
             return self.cancel(delivery_id, delivery, ok, refuse)
         if kind == "print_stop":
             return self.print_stop(parse(body), ok, refuse)
+        if kind == "connection_change":
+            return self.connection_change(parse(body), ok, refuse)
         return self.stop_following(delivery_id, delivery, ok, refuse)
+
+    def connection_change(self, body, ok, refuse):
+        """POST /api/printer/connection-change, in part: the refusals a test asks for (above), a
+        body without a printer, and a printer that is not the paired one's `id`; otherwise the
+        `202` with the printer as it stands. The change itself is modelled by the Node fake
+        (tests/fakes/printer.js), which the page's tests of a change use; no browser test sends
+        one."""
+        if body is None or not isinstance(body.get("printer"), str):
+            return refuse("front.bad_request")
+        printer = self.printer["printer"]
+        if printer.get("id") is None or printer.get("id") != body["printer"]:
+            return refuse("delivery.printer_unknown")
+        return ok(202, self.printer)
 
     def print_stop(self, body, ok, refuse):
         """POST /api/printer/print-stop, as tests/fakes/printer.js's printStop answers it."""
