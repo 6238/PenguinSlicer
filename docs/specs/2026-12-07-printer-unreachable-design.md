@@ -626,6 +626,7 @@ give. Each follows these rules and is shown under the field it concerns:
 | The value typed is not an IP address or a host name | "That is not an IP address." and "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." |
 | The page's printer was unpaired, or paired again, in another tab | "This printer is no longer paired with this group." and "Close the printer details and open them again." |
 | The printer connector holds another printer than the one the change names | "The printer connector did not try this change. Enter it again." |
+| The page's tab sent the change again after a deploy, and that request got no answer or an answer the page cannot read | "The printer connector did not try this change. Enter it again." |
 
 ## Differences from the code as built
 
