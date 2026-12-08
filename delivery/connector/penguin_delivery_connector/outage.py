@@ -40,7 +40,7 @@ that one age.
 import threading
 from dataclasses import dataclass
 
-from penguin_delivery_connector import observe
+from penguin_delivery_connector import connection_change, observe
 
 ACCESS_CODE_REJECTED = 'access_code_rejected'
 CONNECTED_NO_STATUS = 'connected_no_status'
@@ -74,6 +74,8 @@ class OutageSettings:
     address_try_s: float = 15.0
     port_limit_s: float = observe.PORT_LIMIT_S
     search_limit_s: float = observe.SEARCH_LIMIT_S
+    #: How long a finished connection change's results are kept and named.
+    change_kept_s: float = connection_change.KEPT_S
 
 
 def decide(*, last_reason, login, probe, other_serial_end=None):

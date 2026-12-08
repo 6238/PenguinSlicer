@@ -10,7 +10,12 @@ The connector:
    whole run, before any try (`add_secret`);
 2. names the change's `id` in every sync after it took it (`report`), each value's result
    `null` until it has one, until each value has a final result and a sync carrying it was
-   answered (`synced`);
+   answered (`synced`), and in any case for `kept_s` (the relay's ten minutes) after the
+   last result became final: during a deploy the sync that carried the results may have
+   been answered by a relay that does not hold the change. Once every result is final the
+   values are forgotten and only the results kept, for `kept_s`; a change given again under
+   its `id` in that time is named again with them (the time starting again), never tried
+   again;
 3. tries the values on the looking thread (`work`), the address first:
    - an **address** is tried at once, once, for up to 15 seconds: the handshake on the
      status port and the serial check, nothing sent after it. `applied` (the paired
@@ -46,6 +51,9 @@ NOT_THIS_PRINTER = 'not_this_printer'
 TAKEN = 'taken'
 #: The results that are final; `pending` is the one that is not.
 FINAL = frozenset({APPLIED, REJECTED, ADDRESS_SILENT, ADDRESS_OTHER_SERIAL, NOT_THIS_PRINTER})
+#: How long a finished change's results are kept and named: the relay's ten minutes of a
+#: change waiting to be collected (`RelaySettings.connection_change_hold_s`).
+KEPT_S = 600.0
 
 _ID = re.compile(r'c[0-9a-f]{16}')
 #: An access code: 4 to 32 printable ASCII characters, no space (the contract's figure).
@@ -82,6 +90,10 @@ class Change:
         self.results = {name: None for name in (ADDRESS, ACCESS_CODE) if name in values}
         self.other_serial_end = None
         self.tried = set()
+        #: When every result became final (or it was given again since), on the clock.
+        self.final_at = None
+        #: A sync carrying every final result was answered 200.
+        self.answered = False
 
     def final(self):
         return all(result in FINAL for result in self.results.values())
@@ -97,15 +109,20 @@ class Changes:
 
     `serial()` is the paired printer's serial number; `add_secret(code)` makes a new access
     code one of the secrets every text is cleaned of; `note(event, text, **fields)` writes the
-    log file's line and the telemetry report."""
+    log file's line and the telemetry report; `clock()` the monotonic clock; `kept_s` how long
+    a finished change's results are kept and named (the relay's ten minutes)."""
 
-    def __init__(self, *, serial, add_secret, note):
+    def __init__(self, *, serial, add_secret, note, clock, kept_s=KEPT_S):
         self.serial = serial
         self.add_secret = add_secret
         self.note = note
+        self.clock = clock
+        self.kept_s = kept_s
         self._lock = threading.Lock()
         self.current = None
         self._seen = set()
+        #: id -> the finished Change (values forgotten), while its results are kept.
+        self._kept = {}
         self._unread_said = None
         #: The access code kept after a `pending`: (change id, code). Tried first when the
         #: printer next answers.
@@ -129,6 +146,7 @@ class Changes:
         ident, printer, values = taken
         with self._lock:
             if ident in self._seen:
+                self._given_again(ident)
                 return
             self._seen.add(ident)
         # Before anything else, even a change for another printer: a value that came is a
@@ -148,6 +166,32 @@ class Changes:
                 self.pending = None          # a later access code replaces one kept
             self.version += 1
 
+    def _given_again(self, ident):
+        """A change seen in this run given again (under the lock): when its results are kept
+        and no unfinished change is held, it is named again with them, the time starting
+        again; otherwise nothing."""
+        self._forget_old()
+        kept = self._kept.get(ident)
+        if kept is None or (self.current is not None and not self.current.final()):
+            return
+        kept.final_at = self.clock()
+        kept.answered = False
+        self.current = kept
+        self.version += 1
+
+    def _finished(self, change):
+        """Every result of `change` is final (under the lock): its values forgotten, its
+        results kept."""
+        change.values = None
+        change.final_at = self.clock()
+        self._forget_old()
+        self._kept[change.id] = change
+
+    def _forget_old(self):
+        now = self.clock()
+        for ident in [i for i, c in self._kept.items() if now - c.final_at >= self.kept_s]:
+            del self._kept[ident]
+
     def _note(self, change, name, result):
         self.note('connection_change',
                   f'connection_change: change {change.id}, {name.replace("_", " ")}: {result}',
@@ -157,23 +201,31 @@ class Changes:
         change.results[name] = result
         self._note(change, name, result)
         with self._lock:
+            if change.final():
+                self._finished(change)
             self.version += 1
 
     def report(self):
-        """The sync body's `connection_change`, or None."""
+        """The sync body's `connection_change`, or None: the change held, until every result
+        is final and a sync carrying them was answered, and for `kept_s` after they became
+        final."""
         with self._lock:
-            return None if self.current is None else self.current.report()
+            change = self.current
+            if change is not None and change.final() and change.answered \
+                    and self.clock() - change.final_at >= self.kept_s:
+                self.current = change = None
+            return None if change is None else change.report()
 
     def synced(self, sent):
         """A sync carrying `sent` (a `report`) was answered 200: a change whose every result
-        was final in it is done, and no longer named."""
+        was final in it is answered (named still while its results are kept)."""
         if not sent:
             return
         with self._lock:
             change = self.current
             if (change is not None and change.id == sent.get('id') and change.final()
                     and all(r in FINAL for r in (sent.get('results') or {}).values())):
-                self.current = None
+                change.answered = True
 
     # -- the tries, on the looking thread ---------------------------------------------------
 

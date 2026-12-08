@@ -129,9 +129,12 @@ def test_each_result(name):
         (v, results[v]) for v in ('address', 'access_code') if v in values]
     assert all(e['change_id'] == CHANGE_ID for e in notes.events('connection_change'))
     # A result makes a sync due at once; once a sync with every final result was answered,
-    # the change is named no more.
+    # the change is still named, its values forgotten, until its results are kept no more.
     if 'pending' not in results.values():
         looking.changes.synced(report)
+        assert looking.changes.report() == report
+        assert looking.changes.current.values is None
+        _clock.advance(looking.settings.change_kept_s)
         assert looking.changes.report() is None
 
 
@@ -181,10 +184,15 @@ def test_a_change_from_a_sync_answer_ends_in_a_result_in_the_sync(tmp_path):
     assert second['connection_change'] == {'id': CHANGE_ID, 'results': {
         'access_code': 'applied'}, 'other_serial_end': None}
     assert saved == [('192.168.1.40', 'NEWCODE1')]
-    # Once a sync carrying the final result was answered, it is named no more.
+    # Once a sync carrying the final result was answered, it is still named while its results
+    # are kept (a relay that does not hold it may have answered), and no more after.
     clock.advance(5)
     loop.tick()
-    assert len(relay.bodies) == 3 and relay.bodies[-1]['connection_change'] is None
+    assert len(relay.bodies) == 3 and relay.bodies[-1]['connection_change'] == \
+        second['connection_change']
+    clock.advance(looking.settings.change_kept_s)
+    loop.tick()
+    assert relay.bodies[-1]['connection_change'] is None
     assert len(printer.tried) == 1
 
 
@@ -193,6 +201,34 @@ def test_a_change_taken_twice_is_tried_once():
     given(looking, {'access_code': 'NEWCODE1'})
     given(looking, {'access_code': 'NEWCODE1'})
     assert len(printer.tried) == 1
+
+
+def test_a_finished_change_given_again_is_named_again_with_its_results():
+    """A relay that never heard the results (another relay answered the sync that carried
+    them, or a deploy came between) gives the change again under its id: the connector names
+    it again with the results it kept, for the whole time again, and tries nothing."""
+    looking, notes, printer, _saved, clock = looking_for()
+    given(looking, {'access_code': 'NEWCODE1'})
+    another = change({'access_code': 'NEWCODE2'}, ident='c00000000000000aa')
+    looking.changes.given(another)                  # a later change replaces it
+    for _ in range(3):
+        looking.tick()
+    looking.changes.synced(looking.changes.report())
+    clock.advance(looking.settings.change_kept_s - 1)
+    looking.changes.given(change({'access_code': 'NEWCODE1'}))
+    report = looking.changes.report()
+    assert report == {'id': CHANGE_ID, 'results': {'access_code': 'applied'},
+                      'other_serial_end': None}
+    looking.changes.synced(report)
+    clock.advance(looking.settings.change_kept_s - 1)
+    assert looking.changes.report() == report
+    clock.advance(1)
+    assert looking.changes.report() is None
+    assert len(printer.tried) == 2
+    # Given again once its results are no longer kept: nothing is named or tried.
+    looking.changes.given(change({'access_code': 'NEWCODE1'}))
+    looking.tick()
+    assert looking.changes.report() is None and len(printer.tried) == 2
 
 
 def test_a_result_makes_a_sync_due_at_once():

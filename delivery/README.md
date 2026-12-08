@@ -1436,7 +1436,11 @@ no line of the log holds one. The price is that a deploy loses a change the conn
 collected yet. The page's tab keeps the values and sends them again, with the change's own
 number and the time the user pressed Save, so the 10 minutes still count from that press. A
 second front server that never held the change takes it as it is sent again; one that holds
-another user's newer change keeps that one, and the tab learns that its own was replaced. A
+another user's newer change keeps that one, and the tab learns that its own was replaced.
+During a deploy the printer connector's report of a result may reach a front server that does
+not hold the change, so the printer connector keeps reporting the results, never the values,
+for 10 minutes after the last one, and reports them again when a change it has already tried
+is handed to it once more; the change is never tried twice. A
 printer connector that stays offline for the 10 minutes never gets the change, and the user
 enters it again.
 

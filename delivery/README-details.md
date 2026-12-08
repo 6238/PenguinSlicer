@@ -2095,7 +2095,11 @@ status port) against the contract's `Relay` on one fake clock (`ChangeShop`):
 `test_each_result_reaches_the_printer_object` (each result of each value, the `pending`
 access code tried once the printer answers), `test_a_change_across_two_relays` (a deploy
 between Save and the next sync; the tab's resend with `id` and `entered_age_s` reaches the
-printer under the first id) and `test_no_access_code_anywhere` (made-up access codes in no
+printer under the first id), `test_a_result_answered_by_a_relay_that_does_not_hold_the_change`
+(two relays at once: the result reaches the relay that gave the change),
+`test_a_deploy_between_the_result_and_the_pages_next_question` (the tab's resend to a new
+relay is answered with the kept result, nothing tried again) and
+`test_no_access_code_anywhere` (made-up access codes in no
 relay line, store record, page answer, sync body or connector line; only in the sync answers
 that carried them). `test_abilities_together.py::test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three`
 holds a connector of now against a relay without the three abilities, and
@@ -4995,7 +4999,14 @@ seen in this run is not taken again; the access code is added before anything el
 `OSError` (no port, no answer, another serial) `pending`. A `pending` code is tried again
 when `Outage.take_answered()` says the printer answered (a rejected or accepted login, a
 message). `Changes.report()` is the sync's `connection_change` until `Changes.synced` sees a
-sync answered `200` with every result final. Each step is the event `connection_change`.
+sync answered `200` with every result final, and in any case for
+`OutageSettings.change_kept_s` (`connection_change.KEPT_S`, 600, the relay's
+`connection_change_hold_s`) after the last result became final: during a deploy that sync
+may be answered by a relay that does not hold the change. Once every result is final the
+change's values are forgotten (`Changes._finished`) and its results kept in `Changes._kept`
+for that time; a change given again under a seen `id` in that time is named again with them,
+the time starting again, and never tried again (`Changes._given_again`). Each step is the
+event `connection_change`.
 
 ### Events
 

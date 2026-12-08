@@ -244,6 +244,53 @@ def test_a_change_across_two_relays(tmp_path):
     assert cfg.load_config(shop.config_path).access_code == code
 
 
+def test_a_result_answered_by_a_relay_that_does_not_hold_the_change(tmp_path):
+    """Two relays at once (a deploy's overlap): relay A gives the change, the sync carrying
+    its result is answered by relay B, which does not hold it. The connector names the change
+    still, so the result reaches A at its next sync there."""
+    shop = ChangeShop(tmp_path).paired()
+    code = made_up_code()
+    held = shop.change({'access_code': code}).body['printer']['connection_change']
+    a_client = shop.session._client
+    b = shop.bench.restarted()          # A is not stopped: both answer
+    for _ in range(30):
+        shop.tick()
+        if shop.loop.looking.changes.current is not None:
+            break
+    shop.session._client = b.relay.connector_app.test_client()
+    shop.ticks()
+    assert cfg.load_config(shop.config_path).access_code == code
+    assert shop.printer_object()['connection_change']['state'] == 'sending'
+    shop.session._client = a_client
+    shop.ticks()
+    done = shop.printer_object()['connection_change']
+    assert (done['id'], done['state'], done['results']) == (
+        held['id'], 'done', {'access_code': 'applied'})
+    assert shop.door.tried == [PRINTER_IP]
+
+
+def test_a_deploy_between_the_result_and_the_pages_next_question(tmp_path):
+    """Relay A heard the result; a deploy replaces it before the page asks again; the new
+    relay holds nothing, the tab sends the change again with its id, and the connector names
+    it again with the result it kept, trying nothing again."""
+    shop = ChangeShop(tmp_path).paired()
+    code = made_up_code()
+    first = shop.change({'access_code': code}).body['printer']['connection_change']
+    shop.ticks()
+    assert shop.printer_object()['connection_change']['state'] == 'done'
+    shop.restart_relay()
+    shop.ticks(2)
+    assert shop.printer_object()['connection_change'] is None
+    assert shop.printer_object()['connection_change'] is None
+    again = shop.change({'access_code': code}, change=first['id'], entered_age_s=35)
+    assert again.status == 202, again.body
+    shop.ticks()
+    done = shop.printer_object()['connection_change']
+    assert (done['id'], done['state'], done['results']) == (
+        first['id'], 'done', {'access_code': 'applied'})
+    assert shop.door.tried == [PRINTER_IP]
+
+
 def test_no_access_code_anywhere(tmp_path):
     """An access code taken, rejected, kept `pending` and applied, through both halves: it is
     in no line of the relay's, no record of its store, no answer to a page, no sync body the

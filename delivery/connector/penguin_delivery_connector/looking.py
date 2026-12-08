@@ -100,7 +100,8 @@ class Looking:
             more(code)
 
         self.changes = change_module.Changes(
-            serial=lambda: self.config.printer_serial, add_secret=secret, note=self._tell)
+            serial=lambda: self.config.printer_serial, add_secret=secret, note=self._tell,
+            clock=clock, kept_s=self.settings.change_kept_s)
         self._lock = threading.Lock()
         self._busy = False
         self._heard = False
