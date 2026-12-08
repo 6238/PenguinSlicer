@@ -290,7 +290,7 @@ def test_the_connector_going_offline_with_an_outage_held_is_a_printer_case_line(
     bench.relay.tick()
     [line] = bench.log.events('printer_case')
     assert (line['case'], line['previous']) == ('connector_offline', 'no_answer')
-    bench.sync(unreachable('no_answer'))
+    bench.sync(unreachable('no_answer', last_message_age_s=16 + 121))
     lines = bench.log.events('printer_case')
     assert [(l['case'], l['previous']) for l in lines] == [
         ('connector_offline', 'no_answer'), ('no_answer', 'connector_offline')]
@@ -351,6 +351,30 @@ def test_the_time_of_loss_survives_a_restart_of_the_relay(bench):
     shown = printer(again)
     assert shown['outage']['lost_at'] == lost_at
     assert shown['outage']['last_message_from'] == 'file'
+
+
+def test_a_later_loss_measured_in_the_run_moves_the_time_of_loss(bench):
+    """The printer was connected again while the connector could not reach PenguinSlicer,
+    then lost again: the connector's own measure (`run`) of a later loss moves the time; a
+    measure that moves it less than a minute, or from the file, does not."""
+    bench.sync(unreachable(last_message_age_s=16))
+    first = bench.paired_record()['printer_lost_at']
+    bench.clock.advance(30)
+    bench.sync(unreachable(last_message_age_s=30))      # 16 s later, within the minute: kept
+    assert bench.paired_record()['printer_lost_at'] == first
+    bench.clock.advance(3600)
+    bench.sync(unreachable(last_message_age_s=999, last_message_from='file'))
+    assert bench.paired_record()['printer_lost_at'] == first
+    bench.sync(unreachable(last_message_age_s=20))
+    assert bench.paired_record()['printer_lost_at'] == rec.stamp(bench.clock.now() - 20)
+    assert printer(bench)['outage']['lost_at'] == rec.stamp(bench.clock.now() - 20)
+
+
+def test_the_time_of_loss_is_never_before_the_pairing():
+    bench = paired(new_bench())
+    paired_at = bench.paired_record()['paired_at']
+    bench.sync(unreachable(last_message_age_s=10 ** 9, last_message_from='file'))
+    assert rec.seconds_of(bench.paired_record()['printer_lost_at']) == rec.seconds_of(paired_at)
 
 
 @pytest.mark.parametrize('kind', ['outage', 'outage without a last message',
@@ -500,7 +524,7 @@ def test_the_incidents_snapshots():
                             computer={'address_now': None, 'address_then': None,
                                       'same_network': None, 'same_router': None},
                             search={'age_s': 1650, 'addresses': 254, 'found': False})
-    back['outage']['last_message_age_s'] = 27788
+    back['outage']['last_message_age_s'] = 28028         # 06:02:45 less 22:15:37
     assert bench.sync(back).status_code == 200
     example_2 = fixture('printer-unreachable-access-code-rejected.json')['printer']
     assert compared(printer(bench)) == compared(example_2)

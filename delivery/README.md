@@ -1402,7 +1402,10 @@ during a deploy, so they are written to the paired-printer record in the state b
 time the printer was last connected, and who entered from the page the IP address in use.
 The time is written once, at the first sync of an outage, and removed at the first sync in
 which the printer is connected again; a restart of either half in between leaves it as it
-is. The record also keeps the printer's serial number, its model, the name it announced and
+is. It moves later only when the printer connector, in its current run, measured a loss more
+than a minute later (the printer was connected again while the printer connector could not
+reach PenguinSlicer, then lost again), and a time read from the computer's clock is never put
+before the pairing. The record also keeps the printer's serial number, its model, the name it announced and
 the system of the computer running the printer connector, so that the printer's name and
 the line about the computer stay the same after a restart of the front server. Each is
 written only when it differs from what the record holds, so a healthy printer costs no write.

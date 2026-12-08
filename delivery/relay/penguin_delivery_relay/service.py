@@ -73,6 +73,9 @@ UNNAMED_PRINTER = 'Bambu Lab printer'
 #: The most results for a connection change not held that the relay remembers having written
 #: a line for.
 MAX_DROPPED = 200
+#: How much later than the recorded time of loss the connector's own measure (`run`) of the
+#: loss must be to move it: its ages are whole seconds, read a sync apart.
+LOST_AT_MOVES_S = 60
 
 
 def _printer_text(value):
@@ -2280,8 +2283,19 @@ class Relay:
             before = copy.deepcopy(record)
             self._printer_heard(record, named, snapshot)
             if state == 'unreachable':
-                if record.get('printer_lost_at') is None:
-                    record['printer_lost_at'] = rec.stamp(lost)
+                recorded = record.get('printer_lost_at')
+                source = (kept or {}).get('last_message_from')
+                since = lost
+                if source in ('file', 'pair') and record.get('paired_at') is not None:
+                    # An age read from the file compares two readings of the computer's
+                    # wall clock, which may be wrong: never before the pairing.
+                    since = max(lost, rec.seconds_of(record['paired_at']))
+                # The connector's own measure of a later loss: the printer was connected
+                # again while the connector could not reach PenguinSlicer, then lost again.
+                later = (recorded is not None and not least and source == 'run'
+                         and since - rec.seconds_of(recorded) > LOST_AT_MOVES_S)
+                if recorded is None or later:
+                    record['printer_lost_at'] = rec.stamp(since)
                     record.pop('printer_lost_at_least', None)
                     if least:
                         record['printer_lost_at_least'] = True

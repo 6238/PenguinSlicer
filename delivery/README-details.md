@@ -2013,7 +2013,12 @@ was "Bambu Lab printer" or empty), so that a relay of before reads a fitting nam
   no `outage`, the relay's time less `report_age_s` only when `_Heard.connected_boot` is this
   sync's run; else the relay's time, with `printer_lost_at_least` true. Removed with
   `printer_lost_at_least` at the first sync in any other state. Kept through restarts of
-  either half: a connector's later `last_message_age_s` never moves it.
+  either half, but for two corrections: a `last_message_from` `run` whose time is more than
+  `LOST_AT_MOVES_S` (60) after the record's moves it later (the printer was connected again
+  while the connector could not reach PenguinSlicer, then lost again;
+  `test_a_later_loss_measured_in_the_run_moves_the_time_of_loss`), and a time from `file` or
+  `pair` (two readings of the computer's wall clock) is never written earlier than the
+  record's `paired_at` (`test_the_time_of_loss_is_never_before_the_pairing`).
 - `address_entered`: written when an address's result is `applied`
   (`Relay._address_entered`); removed when the snapshot's `printer.found_by` is given and is
   not `entered`.
