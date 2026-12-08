@@ -219,6 +219,8 @@ class PrinterMessages:
                  clock=time.monotonic):
         self.max_bytes = max_bytes
         self.access_code = access_code or ''
+        #: Access codes a connection change brought (add_access_code).
+        self.more_access_codes = ()
         #: The connector's clock, for the filter's interval.
         self.clock = clock
         self._lock = threading.Lock()
@@ -301,20 +303,27 @@ class PrinterMessages:
         """(the payload as a JSON object or None, its bytes when it is not one, whether the
         access code was found), the access code replaced in either."""
         found = False
+        codes = [code for code in (self.access_code, *self.more_access_codes) if code]
         document = _parse_object(payload)
         if document is not None:
-            if self.access_code:
-                replacer = _Replacer(self.access_code)
+            for access_code in codes:
+                replacer = _Replacer(access_code)
                 document = replacer.walk(document)
-                found = replacer.found
+                found = found or replacer.found
             return document, None, found
         raw = payload
-        if self.access_code:
-            code = self.access_code.encode('utf-8')
+        for access_code in codes:
+            code = access_code.encode('utf-8')
             if code in raw:
                 found = True
                 raw = raw.replace(code, ACCESS_CODE_MARK.encode('ascii'))
         return None, raw, found
+
+    def add_access_code(self, access_code):
+        """Another access code to replace in every message passed on, for the whole run: one
+        a connection change brought, before any try of it."""
+        if access_code and access_code not in self.more_access_codes:
+            self.more_access_codes = (*self.more_access_codes, access_code)
 
     def _count(self, reason, payload_bytes):
         counted = self._dropped.setdefault(reason, [0, 0])

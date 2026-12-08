@@ -99,6 +99,11 @@ CONNECT_REASONS = frozenset({'timeout', 'refused', 'tls', 'access_code', 'no_rou
                              'other'})
 RELAY_REASONS = frozenset({'timeout', 'refused', 'tls', 'name', 'challenge', 'http_5xx',
                            'other'})
+#: The connector's cases and a port's outcome, as `printer_probe` names them.
+CASES = frozenset({'access_code_rejected', 'connected_no_status', 'connector_computer_moved',
+                   'other_device', 'blocked_on_computer', 'printer_not_accepting',
+                   'no_answer', 'not_known'})
+PORT_OUTCOMES = frozenset({'open', 'refused', 'silent', 'no_route', 'not_read'})
 DOINGS = frozenset({'starting', 'pairing', 'syncing', 'connecting_printer', 'fetching',
                     'uploading', 'starting_print', 'watching_print', 'saving_settings',
                     'telemetry', 'other'})
@@ -131,7 +136,8 @@ EVENTS = {
     'connector_unpaired': _row('warning', True),
     'pairing_offered': _row('info', True, code_valid_s=NUMBER),
     'printer_connecting': _row('info', True, attempt=INT, printer_address=TEXT,
-                               found_by=frozenset({'typed', 'discovered'})),
+                               found_by=frozenset({'typed', 'discovered', 'entered',
+                                                   'searched'})),
     'printer_connected': _row('info', True, attempt=INT, took_ms=NUMBER, tls_version=TEXT),
     'printer_connect_failed': _row('warning', True, attempt=INT, reason=CONNECT_REASONS,
                                    took_ms=NUMBER, next_try_s=NUMBER, detail=DETAIL),
@@ -184,6 +190,31 @@ EVENTS = {
                          outcome=frozenset({'removed', 'not_on_printer', 'unconfirmed',
                                             'refused_name'}),
                          detail=DETAIL),
+    # A printer that cannot be connected to (contracts/connector-relay.md, "The five
+    # events"): each kept from a paired connector only.
+    'printer_probe': _row('info', False, case=CASES, tries=INT, last_reason=CONNECT_REASONS,
+                          status_port=PORT_OUTCOMES, status_port_ms=NUMBER,
+                          file_port=PORT_OUTCOMES, file_port_ms=NUMBER,
+                          ping=frozenset({'answered', 'silent', 'not_read'}), ping_ms=NUMBER,
+                          device=frozenset({'printer', 'other', 'none', 'not_read'}),
+                          device_digest_now=TEXT, device_digest_then=TEXT,
+                          address_now=TEXT, address_then=TEXT, same_network=BOOL,
+                          same_router=BOOL, router_digest_now=TEXT, router_digest_then=TEXT,
+                          other_serial_end=TEXT, search_addresses=INT, search_found=BOOL,
+                          search_ms=NUMBER),
+    'printer_certificate': _row('info', False, port=frozenset({'status', 'file'}),
+                                serial_end=TEXT, issuer=TEXT, key_digest=TEXT),
+    'printer_followed': _row('info', False, **{'from': TEXT, 'to': TEXT,
+                                               'found_by': frozenset({'searched',
+                                                                      'discovered'})}),
+    'printer_follow_refused': _row('warning', False, address=TEXT,
+                                   found_by=frozenset({'searched', 'discovered'}),
+                                   other_serial_end=TEXT),
+    'connection_change': _row('info', False, change_id=TEXT,
+                              value=frozenset({'access_code', 'address'}),
+                              result=frozenset({'taken', 'applied', 'rejected', 'pending',
+                                                'address_silent', 'address_other_serial',
+                                                'not_this_printer'})),
     'error': _row('error', True, doing=DOINGS, kind=TEXT, message=TEXT, where=TEXT,
                   trace=TRACE, delivery=DELIVERY),
     # A line of the connector's log file with no event of its own: its kind, and the line's

@@ -32,6 +32,7 @@ import time
 
 import bambulabs_api
 
+from penguin_delivery_connector import certificate as certificate_module
 from penguin_delivery_connector import printer_report as report_module
 from penguin_delivery_connector.telemetry import connect_reason
 
@@ -564,6 +565,13 @@ class PrinterLink:
         #: How many answers to a stop were heard since this link began (the run loop syncs
         #: at once when it rises).
         self.stop_answers_heard = 0
+        #: The serial check's hooks (certificate.CheckedContext): `on_certificate(port,
+        #: certificate)` for each check that passed, `on_other_serial(port, error)` for each
+        #: that failed. Read at each connection, so they may be set after the link is made.
+        self.on_certificate = None
+        self.on_other_serial = None
+        #: Whether the model was asked of the printer at this connection.
+        self._model_asked = False
 
     def _document_arrived(self, *args):
         """The library's message callback: the printer has just spoken. The library hands
@@ -591,6 +599,24 @@ class PrinterLink:
                        next_try_s=self._next_try_s())
             return
         self._tell('connected', tls_version=self._tls_version())
+        self._ask_model()
+
+    def _ask_model(self):
+        """Ask the printer its model (MODEL_QUESTION), once a connection; its answer is read
+        in `_hearing`. Never raises: it runs on the library's thread."""
+        try:
+            client = self._printer.mqtt_client
+            client._client.publish(client.command_topic, json.dumps(MODEL_QUESTION), qos=0)
+            self._model_asked = True
+        except Exception:
+            pass
+
+    def _hear_model(self, payload):
+        if b'get_version' not in payload:
+            return
+        model = model_in_answer(json.loads(payload))
+        if model:
+            self.model = model
 
     def _tell(self, kind, **facts):
         """Hand one fact about the connection to `on_connection` (telemetry.PrinterWatch).
@@ -644,9 +670,11 @@ class PrinterLink:
         if self._factory is not None:
             printer = self._factory(self.ip, self.access_code, self.serial)
             self._listen(printer)
+            self._check_serial(printer)
             return printer
         printer = bambulabs_api.Printer(self.ip, self.access_code, self.serial)
         self._listen(printer)
+        self._check_serial(printer)
         # The library parses each status document inside paho's network thread, and paho
         # re-raises a callback's exception there by default: one document that is not JSON
         # would end the thread, and with it every later status, while the socket stays
@@ -687,6 +715,54 @@ class PrinterLink:
                 self._merged = report_module.Merged()
                 paho.on_message = self._hearing(library_on_message)
 
+    def _check_serial(self, printer):
+        """The serial check on both of the library's connections (certificate.py): its MQTT
+        client's context and its file-port client's are each replaced by one that hands back
+        a socket only once the certificate names this link's serial number, so neither sends
+        the access code to another device. A stand-in without them is left as it is."""
+        paho = self._paho_of(printer)
+        context = getattr(paho, '_ssl_context', None)
+        if context is not None and not isinstance(context, certificate_module.CheckedContext):
+            paho._ssl_context = self._checked(context, 'status')
+        ftps = getattr(getattr(printer, 'ftp_client', None), 'ftps', None)
+        context = getattr(ftps, 'context', None)
+        if context is not None and not isinstance(context, certificate_module.CheckedContext):
+            ftps.context = self._checked(context, 'file')
+
+    @staticmethod
+    def _paho_of(printer):
+        return getattr(getattr(printer, 'mqtt_client', None), '_client', None)
+
+    def _checked(self, inner, port):
+        return certificate_module.CheckedContext(
+            inner, lambda: self.serial, port,
+            on_certificate=lambda p, c: self.on_certificate and self.on_certificate(p, c),
+            on_other=lambda p, e: self.on_other_serial and self.on_other_serial(p, e))
+
+    def move_to(self, ip, found_by=None):
+        """Use the printer at another address from now on: the connection is made again
+        there (following, or an address entered on the page). Never raises."""
+        self.ip = ip
+        if found_by is not None and hasattr(self.on_connection, 'moved'):
+            self.on_connection.moved(ip, found_by)
+        self._again()
+
+    def use_access_code(self, access_code):
+        """Log in with another access code from now on (one the printer accepted): the
+        connection is made again with it. Never raises."""
+        self.access_code = access_code
+        self._again()
+
+    def _again(self):
+        if self._printer is None:
+            return
+        self.disconnect()
+        try:
+            self.connect()
+        except Exception as e:
+            if self._log is not None:
+                self._log(f'could not connect again to the printer: {_one_line(e)}')
+
     def _hearing(self, library_on_message):
         """paho's message callback: merge the payload into the connector's own report, hand
         it as sent to `on_printer_message`, then let the library read it with the callback
@@ -699,6 +775,10 @@ class PrinterLink:
                 pass
             try:
                 self._hear_stop_answer(bytes(message.payload))
+            except Exception:
+                pass
+            try:
+                self._hear_model(bytes(message.payload))
             except Exception:
                 pass
             if self._on_printer_message is not None:
@@ -1022,6 +1102,33 @@ STOP_ANSWER_FIELDS = ('result', 'reason', 'err_code', 'sequence_id', 'is_from_mq
 ANSWER_TEXT_LIMIT = 80
 
 
+#: The question for the printer's model, asked at each connection, and where its answer
+#: names the model: BELIEVED, from OpenBambuAPI's account of `get_version`, not yet seen at the
+#: H2S (the session at the H2S lists it). A calibration run changes these two, never the
+#: code that reads them.
+MODEL_QUESTION = {'info': {'sequence_id': '0', 'command': 'get_version'}}
+MODEL_ANSWER = {'command': 'get_version', 'modules': 'module', 'module_name': 'ota',
+                'field': 'product_name'}
+#: The words a model is named with that are not the model's own.
+_MODEL_PREFIX = re.compile(r'^\s*bambu\s*lab\s+', re.IGNORECASE)
+
+
+def model_in_answer(document):
+    """The model the printer named in its answer to MODEL_QUESTION (`H2S`), or None."""
+    info = document.get('info') if isinstance(document, dict) else None
+    if not isinstance(info, dict) or info.get('command') != MODEL_ANSWER['command']:
+        return None
+    modules = info.get(MODEL_ANSWER['modules'])
+    if not isinstance(modules, list):
+        return None
+    for module in modules:
+        if isinstance(module, dict) and module.get('name') == MODEL_ANSWER['module_name']:
+            named = module.get(MODEL_ANSWER['field'])
+            if isinstance(named, str) and named.strip():
+                return _MODEL_PREFIX.sub('', named).strip()[:64] or None
+    return None
+
+
 def stop_message(form, sequence):
     """The stop message of each form."""
     if form == 'orca':
@@ -1108,23 +1215,47 @@ def discover(timeout=5.0, *, sock_factory=None, clock=None):
                 # A real socket error (the interface went away, the socket was closed)
                 # will not fix itself; spinning on it until the deadline helps nobody.
                 break
-            headers = {}
-            for line in data.decode('utf-8', 'replace').splitlines():
-                key, sep, value = line.partition(':')
-                if sep:
-                    headers[key.strip().lower()] = value.strip()
-            serial = headers.get('usn') or headers.get('devserial.bambu.com')
-            if not serial:
-                continue
-            found[serial] = {
-                'serial': serial,
-                'model': headers.get('devmodel.bambu.com', ''),
-                'name': headers.get('devname.bambu.com', ''),
-                'ip': addr[0],
-            }
+            seen = read_announcement(data, addr[0])
+            if seen is not None:
+                found[seen['serial']] = seen
     finally:
         try:
             sock.close()
         except Exception:
             pass
     return list(found.values())
+
+
+def read_announcement(data, ip):
+    """One announcement's {'serial', 'model', 'name', 'ip'}, or None when it names no serial.
+    PROVISIONAL, as `discover` says: the header names are not yet confirmed on the H2S."""
+    headers = {}
+    for line in bytes(data).decode('utf-8', 'replace').splitlines():
+        key, sep, value = line.partition(':')
+        if sep:
+            headers[key.strip().lower()] = value.strip()
+    serial = headers.get('usn') or headers.get('devserial.bambu.com')
+    if not serial:
+        return None
+    return {'serial': serial, 'model': headers.get('devmodel.bambu.com', ''),
+            'name': headers.get('devname.bambu.com', ''), 'ip': ip}
+
+
+def announcement_socket():
+    """The socket `run` listens on for the printer's announcement while an outage lasts:
+    bound to UDP 2021, joined to the group where the system lets it, with a short timeout
+    so that closing it ends the listener. Raises OSError when the port cannot be bound."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(('', DISCOVERY_PORT))
+    except OSError:
+        sock.close()
+        raise
+    try:
+        mreq = socket.inet_aton(DISCOVERY_GROUP) + socket.inet_aton('0.0.0.0')
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+    except OSError:
+        pass
+    sock.settimeout(1.0)
+    return sock

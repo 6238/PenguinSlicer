@@ -24,6 +24,7 @@ Why this is the connector's and not the relay's: the relay cannot reach the prin
 """
 
 import ftplib
+import functools
 import json
 import socket
 import ssl
@@ -33,7 +34,7 @@ from dataclasses import dataclass
 
 import paho.mqtt.client as paho_mqtt
 
-from penguin_delivery_connector import system_check
+from penguin_delivery_connector import certificate, system_check
 from penguin_delivery_connector.printer import ACCESS_REFUSED
 from penguin_delivery_connector.telemetry import connect_reason
 
@@ -108,9 +109,11 @@ def check(address, serial, access_code, ports=None, *, connect=None, tls=None, m
     list of six Steps. `reach_only` stops after the first two, before anything needs the
     serial or the access code (`pair` asks it as soon as an address is typed)."""
     connect = connect or open_port
-    tls = tls or open_tls
-    mqtt = mqtt or mqtt_login
-    ftps = ftps or ftps_login
+    # The real pieces run the serial check (certificate.py) on every connection that sends
+    # the access code, and the secure connection's step fails on another serial number.
+    tls = tls or functools.partial(open_tls, serial=serial)
+    mqtt = mqtt or functools.partial(mqtt_login, context=_checked(serial, 'status'))
+    ftps = ftps or functools.partial(ftps_login, context=_checked(serial, 'file'))
     system = system or ask_this_system
     ports = ports or {}
     mqtt_port, ftps_port = ports.get('mqtt') or MQTT_PORT, ports.get('ftps') or FTPS_PORT
@@ -275,11 +278,20 @@ def open_port(host, port, timeout_s):
     return socket.create_connection((host, port), timeout=timeout_s)
 
 
-def open_tls(host, port, timeout_s):
-    """The secure connection on `port`; its TLS version."""
+def _checked(serial, port):
+    """The context of a connection that sends the access code: the serial check's, when the
+    serial number is known."""
+    if not serial:
+        return None
+    return certificate.CheckedContext(_context(), serial, port)
+
+
+def open_tls(host, port, timeout_s, serial=None):
+    """The secure connection on `port`; its TLS version. With `serial`, the serial check:
+    another serial number raises certificate.OtherSerial, an ssl.SSLError."""
     sock = socket.create_connection((host, port), timeout=timeout_s)
     try:
-        with _context().wrap_socket(sock) as secure:
+        with (_checked(serial, 'status') or _context()).wrap_socket(sock) as secure:
             return secure.version()
     finally:
         sock.close()
@@ -329,19 +341,21 @@ class MqttSession:
             pass
 
 
-def mqtt_login(host, port, access_code, timeout_s):
+def mqtt_login(host, port, access_code, timeout_s, *, context=None):
     """Log in on the status port; a MqttSession. Raises LoginRefused when the printer
     refuses the access code, OSError when it does not answer or turns the login down for
-    another cause (login_failure)."""
+    another cause (login_failure). `context`, a certificate.CheckedContext, runs the serial
+    check before the login: a device with another serial number raises
+    certificate.OtherSerial, an OSError, and is sent nothing."""
     client = paho_mqtt.Client(paho_mqtt.CallbackAPIVersion.VERSION2,
                               protocol=paho_mqtt.MQTTv311)
     client.username_pw_set(USER, access_code)
-    client.tls_set_context(_context())
+    client.tls_set_context(context if context is not None else _context())
     client.tls_insecure_set(True)
     client.connect_timeout = timeout_s
     answers = []
     client.on_connect = lambda _c, _u, _flags, reason, _props=None: answers.append(reason)
-    client.connect(host, port, keepalive=60)
+    client.connect(host, port, keepalive=60)       # the handshake, and the check, are here
     _until(client, lambda: bool(answers), timeout_s)
     session = MqttSession(client)
     if not answers:
@@ -389,10 +403,12 @@ class ImplicitFtps(ftplib.FTP_TLS):
         return conn, size
 
 
-def ftps_login(host, port, access_code, timeout_s):
+def ftps_login(host, port, access_code, timeout_s, *, context=None):
     """The secure connection and the login on the file port, then one listing. Raises
-    LoginRefused when the login is refused."""
-    ftp = ImplicitFtps(context=_context(), timeout=timeout_s)
+    LoginRefused when the login is refused; with `context`, a certificate.CheckedContext,
+    certificate.OtherSerial before the login for a device with another serial number."""
+    ftp = ImplicitFtps(context=context if context is not None else _context(),
+                       timeout=timeout_s)
     try:
         ftp.connect(host, port, timeout=timeout_s)
         try:

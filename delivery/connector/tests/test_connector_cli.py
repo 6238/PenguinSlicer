@@ -528,7 +528,8 @@ class TestPairPrompting(PairTestCase):
              mock.patch.object(main_mod, 'discover', refuse), \
              mock.patch.object(main_mod, 'run_check', self.check):
             rc = main_mod.cmd_pair(args, ask=answers.__next__, out=self.out,
-                                   clock=self.clock, sleep=self.clock.sleep)
+                                   clock=self.clock, sleep=self.clock.sleep,
+                                   wall=lambda: WALL + self.clock())
         self.assertEqual(rc, 0)
         self.assertIn('Could not listen for printers (address already in use)',
                       self.out.getvalue())
