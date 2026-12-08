@@ -16,7 +16,7 @@ from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import records as rec
 
 from service_fakes import (AGENT, ALEX, CONNECTOR, EXAMPLES, GROUP, H2S_SERIAL, IDLE, SAM,
-                           Bench, running, sliced_file)
+                           Bench, running, same_shape, sliced_file)
 
 SETTLE = 15
 E_ID = re.compile(r'e[0-9a-f]{16}')
@@ -118,6 +118,28 @@ def test_a_delivery_job_ending(bench, end, ended, fault, stopped_by):
     assert shown['ended_age_s'] == back
     assert recorded(bench)['rule'] == 'delivery_job'
     assert recorded(bench)['sender'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
+
+
+def example(name):
+    with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def test_the_ending_has_the_contracts_shape(bench):
+    """The seam with the page: the printer object, the record and the line of a failed delivery
+    job have the keys of the contract's examples, which the page's suite reads."""
+    job = bench.printing()
+    printed(bench, job)
+    report(bench, 'FAILED', file=file_of(job), print_error=0x03004001)
+    bench.clock.advance(SETTLE)
+    bench.relay.tick()
+    printer = bench.relay.printer(SAM).body['printer']
+    same_shape(printer, example('wizard-front/printer-free-news-failed.json')['printer'],
+               'printer')
+    record = example('relay-caller/paired-printer-record-last-ending.json')
+    same_shape(recorded(bench), record['last_ending'], 'record')
+    [line] = lines(bench)
+    same_shape(line, example('relay-caller/log-line-printer-ending.json')['fields'], 'line')
 
 
 def test_a_print_stopped_from_the_page_ends_stopped_by_its_user(bench):
