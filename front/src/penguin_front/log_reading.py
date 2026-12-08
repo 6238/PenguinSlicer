@@ -184,6 +184,10 @@ def shown(moment, line):
 
 #: The most characters of an error group's representative sentence.
 SENTENCE_CHARS = 160
+#: The page's failure reports that record what a user was shown, not an error met: a badge
+#: drawn for an ending, and an ending seen (contracts/wizard-front-server.md, "The page's lines
+#: for an ending").
+NOT_ERRORS = frozenset({"last_ending_badge_shown", "last_ending_seen"})
 
 
 def _first_line(texts):
@@ -212,7 +216,7 @@ def _error_of(line):
     elif isinstance(error.get("code"), str):
         code = error["code"]
     elif line.get("event") == "failure_report" and isinstance(line.get("what"), str) \
-            and not _is_trip(line):
+            and not _is_trip(line) and line["what"] not in NOT_ERRORS:
         code = line["what"]
     else:
         code = None

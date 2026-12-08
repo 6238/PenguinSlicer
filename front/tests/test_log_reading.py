@@ -185,6 +185,20 @@ def test_errors_are_grouped_by_component_and_code_with_users_and_first_and_last_
     assert details["front.slice_unreachable"] == "the slice service did not answer"
 
 
+def test_the_pages_lines_for_an_ending_are_no_errors(folder):
+    # A badge drawn and an ending seen record what a user was shown, not an error met.
+    write(folder, "2026-12-06T01:01:00Z",
+          line("2026-12-06T01:00:00Z", "wizard", "failure_report",
+               what="last_ending_badge_shown", ending_id="j7c41a9e2", ended="failed"),
+          line("2026-12-06T01:00:05Z", "wizard", "failure_report", what="last_ending_seen",
+               ending_id="j7c41a9e2", ended="failed"),
+          name_part="11111111")
+    status, out, _err = run(folder, "--report", "errors", "--json")
+    [report] = [json.loads(text) for text in out]
+    assert status == 0
+    assert not any(g["code"].startswith("last_ending") for g in report["groups"])
+
+
 def test_the_grouped_errors_as_json(folder):
     write(folder, "2026-12-06T01:01:00Z",
           line("2026-12-06T01:00:00Z", "wizard", "failure_report", what="loop_guard_tripped",

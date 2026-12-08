@@ -362,3 +362,50 @@ def test_a_report_without_a_group_or_a_page_version_is_written_without_them(clie
     assert answer.status_code == 204
     [line] = written(log, "failure_report")
     assert "group" not in line and "page_version" not in line
+
+
+# -- the page's lines for an ending (contracts/wizard-front-server.md, "To be built: the last
+# print's ending and the printer's state", "The page's lines for an ending") ---------------
+
+#: The contract's two examples, report-failure-last-ending-badge.json and
+#: report-failure-last-ending-seen.json, copied until integration moves them out of
+#: `to-be-built/`.
+BADGE = {"page": "c1e07b3a-5d2f-4e91-8a6c-0f3b9d27e4a1", "what": "last_ending_badge_shown",
+         "step": "layout", "browser": "Chrome", "browser_version": "131.0",
+         "software_3d": False, "ending_id": "j7c41a9e2", "ended": "failed"}
+SEEN = dict(BADGE, what="last_ending_seen", step="send")
+
+
+#: An id the relay made: `e` and sixteen lowercase hexadecimal digits, as the contract's
+#: table says (its examples' `e5d0c7a1b29f4e36` and `e8b13f0d6c42a975` have fifteen).
+MADE_ID = "e5d0c7a1b29f4e367"
+
+
+@pytest.mark.parametrize("body", [BADGE, SEEN, dict(SEEN, ending_id=MADE_ID, ended="stopped"),
+                                  dict(BADGE, ended="done")])
+def test_the_last_ending_lines(client, log, body):
+    assert send(client, "failure", body).status_code == 204
+    [line] = written(log, "failure_report")
+    assert line == {"event": "failure_report", "component": "wizard", "user_key": "dev-user",
+                    "group": "dev-group", "page_version": PAGE_VERSION, **body}
+
+
+@pytest.mark.parametrize("field, value", [
+    ("ending_id", None), ("ending_id", "j7c41a9e"), ("ending_id", MADE_ID[:-1]),
+    ("ending_id", "J7C41A9E2"), ("ending_id", 7), ("ended", None), ("ended", "given_up"),
+    ("ended", "stopped_following"), ("ended", ["failed"])])
+@pytest.mark.parametrize("body", [BADGE, SEEN])
+def test_a_last_ending_line_without_its_fields(client, log, body, field, value):
+    sent = {k: v for k, v in body.items() if k != field}
+    if value is not None:
+        sent[field] = value
+    answer = send(client, "failure", sent)
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+    assert not written(log, "failure_report")
+
+
+def test_an_endings_fields_beside_another_what_are_dropped(client, log):
+    assert send(client, "failure", dict(EXAMPLE, ending_id="j7c41a9e2",
+                                        ended="failed")).status_code == 204
+    [line] = written(log, "failure_report")
+    assert "ending_id" not in line and "ended" not in line

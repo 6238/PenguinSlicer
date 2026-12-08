@@ -254,6 +254,29 @@ def test_a_print_stop_passes_a_watchs_id_as_the_page_sent_it(client, relay):
     assert calls(relay, "stop_print") == [{"asker": ASKER, "print_id": "w2b7e40c9d1a85f36"}]
 
 
+def test_the_last_ending_passes_through(client, relay):
+    """The printer object's `last_ending` and `printer_notice` (contracts/wizard-front-server.md,
+    "To be built: the last print's ending and the printer's state") reach the page as the
+    relay gives them: the front server reads neither. The body is the free printer's example
+    with the two fields of `to-be-built/wizard-front/printer-free-news-failed.json` and of
+    `printer-free-notice.json`, copied until integration moves them."""
+    body = example("printer-free.json")
+    body["printer"]["last_ending"] = {
+        "id": "j7c41a9e2", "ended": "failed", "from_penguinslicer": True,
+        "sender": {"name": "Alex Chen", "you": False},
+        "description": "8 instances of Gusset Plate", "delivery": "j7c41a9e2",
+        "stopped_by": None,
+        "printer_fault": {"code": "0300-4001", "message": None, "kind": "print_error"},
+        "layer": 51, "total_layers": 74, "ended_at": "2026-12-07T23:12:40Z",
+        "ended_after": "2026-12-07T23:12:21Z", "ended_age_s": 600}
+    body["printer"]["printer_notice"] = {
+        "code": "07FF-2000-0002-0004",
+        "message": "Please pull the external filament from the extruder.", "kind": "health"}
+    relay.answer_with("printer", relay_fake.Answer(200, body, {}))
+    answer = ask(client, "printer")
+    assert (answer.status_code, answer.get_json()) == (200, body)
+
+
 def test_a_pairing_without_a_code_is_the_examples_bad_request(client, relay):
     answer = ask(client, "pair", data=json.dumps({"kode": "b6mq dn77"}))
     assert (answer.status_code, answer.get_json()) == \
