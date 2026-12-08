@@ -1,6 +1,6 @@
 // The printer's last ending and its news (wizard/README-details.md, "The last print's ending";
-// the design of Mon 2026-12-07; contracts/wizard-front-server.md, "To be built: the last print's
-// ending and the printer's state"), as plain data that the icon, the printer details and the Send
+// the design of Mon 2026-12-07; contracts/wizard-front-server.md, "The last print's ending and
+// the printer's state"), as plain data that the icon, the printer details and the Send
 // step draw, so that every case is tested without a browser.
 //
 // The front server holds neither news nor "seen": this module decides news, on the page's clock.

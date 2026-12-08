@@ -4242,9 +4242,9 @@ the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-follow
 
 Built Tue 2026-12-08 against the fake front servers (item 23 of [By phase](#by-phase)), from
 [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
-and the contract's section "To be built: the last print's ending and the printer's state"
-([the wizard and the front server](../contracts/wizard-front-server.md)); not yet joined with the
-real relay, nor seen at the H2S. The guide's section is
+and the contract's section [The last print's ending and the printer's state](../contracts/wizard-front-server.md#the-last-prints-ending-and-the-printers-state);
+joined with the real front server and relay against the simulated printer (the joined walk ends
+on a finished print's badge and the printer details' sentence), not yet seen at the H2S. The guide's section is
 [The last print's ending](README.md#the-last-prints-ending).
 
 **The code.** `wizard/src/last-ending.js` reads `last_ending` (`lastEndingOf`: a malformed one, or
@@ -5849,8 +5849,8 @@ fake front servers fed the contract's shapes to be built, before the front serve
 **The last print's ending**
 ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),
 [its build plan](../docs/plans/2026-12-08-last-print-ending-plan.md), unit B). Built Tue
-2026-12-08 against the fake front servers fed the contract's shapes to be built, before the
-relay's side is joined ([The last print's ending](#the-last-prints-ending)):
+2026-12-08 against the fake front servers fed the contract's shapes, and joined with the real
+front server and relay against the simulated printer ([The last print's ending](#the-last-prints-ending)):
 
 23. **The icon without Failed and the badge**, the printer details' lines of the last ending, the
     plate-clear line led by a fresh ending, the printer notice with Send on, news on the page's

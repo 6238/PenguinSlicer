@@ -1,5 +1,5 @@
-"""The printer notice (contracts/wizard-front-server.md and contracts/relay-caller.md, "To be
-built"; the design of Mon 2026-12-07, "Availability"): a health report of level 1 or 2 that
+"""The printer notice (contracts/wizard-front-server.md and contracts/relay-caller.md, "The
+last print's ending"; the design of Mon 2026-12-07, "Availability"): a health report of level 1 or 2 that
 has stood `printer_notice_after_s` (30 s) while no print is going, shown with the state free
 only, the most serious first; held in memory, so a restart counts its 30 seconds again; and
 its `printer_notice` lines when it comes and goes. Every step is on the fake clock."""

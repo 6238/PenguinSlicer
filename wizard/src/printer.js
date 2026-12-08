@@ -59,8 +59,8 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
     return { offered: true, printer: steadyEnding(steady(printer, before), before, answeredAt), answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
 
-  // No flicker of the badge during a deploy (contracts/wizard-front-server.md, "To be built: the
-  // last print's ending and the printer's state", "Old and new versions together"): an answer
+  // No flicker of the badge during a deploy (contracts/wizard-front-server.md, "The last print's
+  // ending and the printer's state", "Old and new versions together"): an answer
   // without the key `last_ending` (a front server of before) keeps the last `last_ending` the page
   // was given, its age counted on from that answer, until two answers in a row lack the key.
   let lackingEnding = 0;

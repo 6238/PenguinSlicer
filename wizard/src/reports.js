@@ -13,8 +13,8 @@ export const REPORTS_PER_MIN = 4;
 
 // The failures the contract lists.
 const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped', 'printer_case_shown']);
-// The page's lines for an ending (contracts/wizard-front-server.md, "To be built: the last print's
-// ending and the printer's state", "The page's lines for an ending"), each with `ending_id` and
+// The page's lines for an ending (contracts/wizard-front-server.md, "The last print's ending and
+// the printer's state", "The page's lines for an ending"), each with `ending_id` and
 // `ended`.
 const ENDING_LINES = new Set(['last_ending_badge_shown', 'last_ending_seen']);
 const ENDING_ID = /^(?:j[0-9a-f]{8}|e[0-9a-f]{16})$/;

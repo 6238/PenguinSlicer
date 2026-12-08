@@ -4138,9 +4138,9 @@ the real relay, collected, rejected and shown, with no access code in any line) 
 ### The last print's ending and the printer's state: the front server's half
 
 Built Tue 2026-12-08 from [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
-([the contract's section](../contracts/wizard-front-server.md#to-be-built-the-last-prints-ending-and-the-printers-state),
-still under "To be built" until integration). The relay makes the printer object's
-`last_ending` and `printer_notice` and no longer sends the state `failed`
+([the contract's section](../contracts/wizard-front-server.md#the-last-prints-ending-and-the-printers-state)).
+The relay makes the printer object's `last_ending` and `printer_notice` and never sends the
+state `failed`
 ([printer delivery's details](../delivery/README-details.md#the-last-prints-ending-and-the-printer-notice));
 the front server passes the object on as the relay gives it, as every printer request's
 answer, and holds neither news nor "seen", which are the page's.

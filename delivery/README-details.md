@@ -437,8 +437,8 @@ Everything in this section is not code yet.
   ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md),
   [its build plan](../docs/plans/2026-12-08-last-print-ending-plan.md)) is built too, the
   relay's part ([The last print's ending and the printer notice](#the-last-prints-ending-and-the-printer-notice)),
-  against fakes and four scenarios of the simulated printer; its shapes still stand under
-  "To be built" in the contracts until integration. `stopped_then_idle` and `idle_prompt` are
+  against fakes and four scenarios of the simulated printer, and joined with the real front
+  server, connector and page against the simulated printer. `stopped_then_idle` and `idle_prompt` are
   written by hand from the design's values, to be cut from the hosted log at its next reading
   ([Supportable from the server](#supportable-from-the-server)); a print that fails by
   itself, and whether its health report outlasts it, are still unseen.
@@ -2306,8 +2306,8 @@ each row (`test_a_print_the_printer_reports_finished_ends_done`,
 Built Tue 2026-12-08 from [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
 and [its build plan](../docs/plans/2026-12-08-last-print-ending-plan.md), against fakes and
 the simulated printer's scenarios, not yet seen at the H2S. The shapes are the contracts'
-([the relay's](../contracts/relay-caller.md#to-be-built-the-last-prints-ending),
-[the page's](../contracts/wizard-front-server.md#to-be-built-the-last-prints-ending-and-the-printers-state)).
+([the relay's](../contracts/relay-caller.md#the-last-prints-ending),
+[the page's](../contracts/wizard-front-server.md#the-last-prints-ending-and-the-printers-state)).
 The rules, the record's form and the page's object are `endings.py`; when each is read and
 written is `service.py` (`printer_seen`, `_delivery_ending`, `_end_at_printer`,
 `_printer_word`, `_write_ending`, `_notice_step`, `_ending_round`).

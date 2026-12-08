@@ -144,8 +144,8 @@ def unreachable(name):
 
 def test_not_connected_fits_at_320_px_beside_the_badge(page, printer_server):
     """Whether the longer word fits the header is a matter of laid-out widths, which only a browser
-    gives. The sister design's badge beside the icon is not built, so the icon is measured beside
-    the brand, whose row the badge would share."""
+    gives. Here the icon is measured beside the brand, whose row it shares; the word beside the
+    badge is `test_the_badge_at_320_px_beside_each_word`'s."""
     w = open_with(page, printer_server, unreachable("printer-unreachable-no-answer.json"), width=320)
     assert icon(w)["text"] == "Not connected"
     fit = w.page.evaluate("""() => {

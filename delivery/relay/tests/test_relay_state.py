@@ -494,7 +494,7 @@ class TestStripJobSuffix(unittest.TestCase):
 
 
 # -- the printer object's `state`: what the printer can do now (contracts/wizard-front-server.md,
-# "To be built: state without failed") ------------------------------------------------------
+# "`state` never `failed`") ------------------------------------------------------------------
 
 #: 0500-0200-0003-000A, level 3, which stood all day on Sun 2026-12-06 on a printer that
 #: printed normally; and a level 1 report.
