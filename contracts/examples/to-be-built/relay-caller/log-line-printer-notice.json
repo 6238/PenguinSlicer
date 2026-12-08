@@ -1,0 +1,23 @@
+{
+  "component": "relay",
+  "event": "printer_notice",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "notice": "came",
+    "code": "07FF-2000-0002-0004",
+    "level": 2,
+    "stood_s": 30
+  },
+  "line": {
+    "time": "2026-12-06T21:31:42.118Z",
+    "component": "relay",
+    "event": "printer_notice",
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "notice": "came",
+    "code": "07FF-2000-0002-0004",
+    "level": 2,
+    "stood_s": 30
+  }
+}

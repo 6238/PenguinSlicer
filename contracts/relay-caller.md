@@ -741,3 +741,123 @@ without calling the relay, and that no line it writes, and no error report, hold
 code. The two halves together, the connector's real run loop and the relay on one fake clock,
 carry each result of a change to the printer object and hold the access code out of every
 line, record and answer (`delivery/tests/test_connection_change_together.py`).
+
+## To be built: the last print's ending
+
+Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
+and built by the relay and the front server ([the build plan](../docs/plans/2026-12-08-last-print-ending-plan.md)).
+No call changes and no call is added. The printer object the calls hand back loses the state
+`failed` and gains `last_ending` and `printer_notice`, as
+[the page's contract](wizard-front-server.md#to-be-built-the-last-prints-ending-and-the-printers-state)
+fixes them. What changes here is the paired-printer record, two settings and two log lines. At
+integration this section moves into the body as "The last print's ending".
+
+**The printer connector does not change.** Everything the relay reads for an ending is already
+in the sync: the snapshot's `state`, and in `printer_report` the printer's `gcode_state`,
+`print_error`, `fail_reason`, `hms`, `layer_num` and `total_layer_num`
+([the connector and the relay](connector-relay.md#post-printerconnectorsync)). One limit
+follows, stated rather than fixed: `fail_reason` is not on the keep list, so in a report cut
+for size (`printer_report_cut` `true`, over 49,152 bytes; the H2S's is about 14 kB) it is not
+known, and the ending is read from `print_error` alone, as today.
+
+### Where the relay takes the last ending from
+
+The latest ending wins, whichever rule gave it.
+
+| Rule (`rule` in the record) | When | What it gives |
+|---|---|---|
+| `delivery_job` | A delivery job of the group's current pairing ends `done`; `cancelled` with `stopped_by` (shown `stopped`); `failed` after its start was sent (`start_sent_at` set); `stopped_following`; or `given_up`. A `cancelled` without `stopped_by`, and a `failed` before the start was sent, are no print and change nothing | `id` the delivery job's id; the sender, description and delivery from its record; how it ended, `stopped_by`, `printer_fault`, `layer` and `total_layers` as its final report says them |
+| `seen_at_printer` | The relay saw a print go (the snapshot's `state` `running` or `paused`) with no delivery job going, then saw it end, read by a delivery job's rules: `finished` is `done`; `error` is `stopped` with a cancelling code and `failed` without, after the same 15 seconds' wait for a cancelling code (`RelaySettings.end_settle_s`). When the print's name carries the id of a delivery job of the group that ended `stopped_following` or `given_up` (its record's `printer_file`), the ending keeps that job's sender, description and delivery, and `from_penguinslicer` is `true` | `id` a new one, `e` and sixteen lowercase hexadecimal digits; `stopped_by` `{"kind": "printer"}` for a stop read from a cancelling code, or the user of a print stop the record holds for that print |
+| `printer_word` | The printer reports `FAILED` (snapshot `state` `error`) and the relay knows no ending under this pairing, or knows one that the printer contradicts: `done`, `stopped_following` or `given_up`. `FAILED` with a cancelling code in `fail_reason` is `stopped`; with another code, `failed` with that fault; with none, `failed` with no fault. `FINISH` alone is no last ending | `id`, `ended_at`, `ended_after`, `from_penguinslicer`, `layer` and `total_layers` `null`; written once for the print, so it stays while the printer connector is offline |
+
+**Reading an ending's code.** The relay looks for the cancelling code and the fault in
+`print_error`, then in `fail_reason`. `fail_reason` is a string of decimal digits (`"0"` for
+none, `"50348044"` for `0300-400C`), seen to follow `print_error` one message later and to keep
+the last code after `print_error` clears, until the next print's first `RUNNING`. It is read
+only to read an ending, never for `current.printer_fault` and never for a printer notice: in
+the next print's `PREPARE` it still holds the previous print's code. Its row in
+`printer_reading.py` is marked seen for a stop (`0300-400C`, Sat 2026-12-05) and believed for a
+failure.
+
+**The times.** `ended_at` is the relay's time when it first read the end (for a delivery job,
+the start of its wait for a cancelling code, not its end). `ended_after` is the relay's time of
+the last sync whose snapshot showed this print going (`running` or `paused`), kept in memory
+only; after a restart of the front server it is not known until the relay sees the print going
+again, so an ending learned after a restart in a silence has `ended_after` `null`. A restart
+makes an ending quieter, never louder.
+
+### The paired-printer record gains `last_ending`
+
+Written once for each ending, when it differs from the record's (another `id`, or for
+`printer_word` another `ended` or fault), by a conditional write as every change to the record
+is, so that two relays write one ending once. Left out until the first ending; `format` stays
+1. A relay of before keeps the field when it rewrites the record, since it changes a copy of
+the whole record, and never reads it. Unpairing removes the record and the ending with it
+([paired-printer-record-last-ending.json](examples/to-be-built/relay-caller/paired-printer-record-last-ending.json)).
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string or null | As `last_ending.id` of the page's contract |
+| `rule` | string | `delivery_job`, `seen_at_printer` or `printer_word` |
+| `ended` | string | `done`, `failed`, `stopped`, `stopped_following` or `given_up` |
+| `from_penguinslicer` | boolean or null | As the page's |
+| `sender` | object or null | `{"user_key", "name"}`; the page's `you` is decided from `user_key` at each answer |
+| `description`, `delivery` | string or null | As the page's |
+| `stopped_by` | object or null | `{"kind": "printer"}`, `{"kind": "user", "user_key", "name"}` or `null` |
+| `printer_fault` | object or null | `{"code", "message", "kind"}` as read at the end; the `hint` is added afresh at each answer from the relay's table of hints |
+| `layer`, `total_layers` | integer or null | As the page's |
+| `ended_at`, `ended_after` | string or null | As the page's, RFC 3339 in UTC to the second |
+
+The relay hands the record's ending to the page as `last_ending`, adding `ended_age_s`, and
+turning `sender` and a user's `stopped_by` into `{"name", "you"}`.
+
+### The printer notice, in memory
+
+The relay keeps, for each paired printer, when each health report of level 1 or 2 was first
+read in the current stretch with no print going; a report gone from the printer's report, or
+a print going, ends its stretch. A report that has stood for `RelaySettings.printer_notice_after_s`
+(30) is the printer notice, the most serious first. Nothing of it is written to the store: after
+a restart the 30 seconds count again from the first sync. A health report of level 3 or
+more is never a notice and never moves `state`.
+
+### Settings
+
+`RelaySettings.printer_notice_after_s` (30.0): new. `RelaySettings.end_settle_s` (15): as built,
+now also for `seen_at_printer`. The front server sets neither; the relay's suite sets them near
+zero.
+
+### The log
+
+Every line names the `group` and the `connector`, as every relay line does.
+
+| Event | When | Fields |
+|---|---|---|
+| `printer_ending` | Each ending written to the record, once | `ending_id`, `rule`, `ended`, `from_penguinslicer`, `delivery`, `stopped_by` (its `kind`, or `null`), `printer_fault` (its `code`, or `null`), `ended_at`, `ended_after`, and what the printer reported when the relay read it: `main_state` (`gcode_state`), `print_error` and `fail_reason` as the report gave them (`null` when absent), and `health`, every health report standing, `[{"code", "level"}]` ([log-line-printer-ending.json](examples/to-be-built/relay-caller/log-line-printer-ending.json)) |
+| `printer_notice` | A notice comes (`notice` `came`, after its 30 seconds) and goes (`went`) | `notice`, `code`, `level`, `stood_s` (whole seconds since the report was first read) ([log-line-printer-notice.json](examples/to-be-built/relay-caller/log-line-printer-notice.json)) |
+
+The page's own lines about an ending (`last_ending_badge_shown`, `last_ending_seen`) are the
+front server's, written from `POST /api/reports/failure`
+([the page's contract](wizard-front-server.md#the-pages-lines-for-an-ending)).
+
+### The examples
+
+| File | What it is |
+|---|---|
+| `to-be-built/relay-caller/paired-printer-record-last-ending.json` | A paired-printer record holding the last ending of a delivery job that failed |
+| `to-be-built/relay-caller/log-line-printer-ending.json` | The line for the printer's word alone: `FAILED` with `0300-400C` in `fail_reason`, `print_error` cleared, a level-3 health report standing |
+| `to-be-built/relay-caller/log-line-printer-notice.json` | The line when a notice comes |
+
+| Example | Keys |
+|---|---|
+| `relay-caller/paired-printer-record-last-ending.json` | `last_ending.id`, `last_ending.rule`, `last_ending.ended`, `last_ending.from_penguinslicer`, `last_ending.sender`, `last_ending.description`, `last_ending.delivery`, `last_ending.stopped_by`, `last_ending.printer_fault`, `last_ending.layer`, `last_ending.total_layers`, `last_ending.ended_at`, `last_ending.ended_after` |
+| `relay-caller/log-line-printer-ending.json` | `fields.group`, `fields.connector`, `fields.ending_id`, `fields.rule`, `fields.ended`, `fields.from_penguinslicer`, `fields.delivery`, `fields.stopped_by`, `fields.printer_fault`, `fields.ended_at`, `fields.ended_after`, `fields.main_state`, `fields.print_error`, `fields.fail_reason`, `fields.health` |
+| `relay-caller/log-line-printer-notice.json` | `fields.group`, `fields.connector`, `fields.notice`, `fields.code`, `fields.level`, `fields.stood_s` |
+
+### Tests on each side, for the last ending
+
+Printer delivery's suite tests the three rules, the times, the record and the notice through
+the calls, on a fake clock with a store in memory and a list as its log; it plays the simulated
+printer's scenarios `stopped_then_idle`, `idle_prompt`, `failed_by_itself` and
+`failed_before_pairing` into the relay. The front server's suite tests that the two new `what`s
+and their fields are written, and that a printer object with the new fields passes through
+unchanged.
