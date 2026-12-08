@@ -142,6 +142,72 @@ def nothing_read_tools(os_name='', *, clock=None):
                          clock=clock or (lambda: 0.0), os_name=os_name)
 
 
+class FakeLink:
+    """PrinterLink as the looking uses it: its address, the moves and the access codes."""
+
+    def __init__(self, ip='192.168.1.40'):
+        self.ip = ip
+        self.name = None
+        self.model = None
+        self.moves = []
+        self.access_codes = []
+
+    def move_to(self, ip, found_by=None):
+        self.moves.append((ip, found_by))
+        self.ip = ip
+
+    def use_access_code(self, code):
+        self.access_codes.append(code)
+
+
+class Notes:
+    """A Telling's stand-in that keeps every screen line and every note."""
+
+    def __init__(self, wall):
+        self.wall = wall
+        self.screen = []
+        self.notes = []
+
+    def say(self, text):
+        self.screen.append(text)
+
+    def note(self, kind, text, /, **fields):
+        self.notes.append((kind, text, fields))
+
+    def note_error(self, doing, error, **kwargs):
+        raise error
+
+    def events(self, kind):
+        return [fields for k, _text, fields in self.notes if k == kind]
+
+
+def make_looking(clock, *, network=None, home=None, link=None, config=None, saved=None,
+                 settings=None, login=None, wall=None, listener=None):
+    """A Looking on the fake clock and network, its work done at once on the caller's
+    thread."""
+    from penguin_delivery_connector import config as config_module
+    from penguin_delivery_connector import last_connection, looking, outage
+
+    wall = wall or (lambda: 1_765_065_000.0 + clock())
+    network = network or FakeNetwork(clock)
+    config = config or config_module.ConnectorConfig(
+        printer_ip='192.168.1.40', printer_serial=SERIAL, access_code='OLDCODE1',
+        connector_id='d3f8a61c09b27e450')
+    last_path = last_connection.path_in(home) if home else None
+    watch = outage.Outage(clock=clock, wall=wall,
+                          settings=settings or outage.OutageSettings(),
+                          last_file=last_connection.load(last_path) if last_path else None)
+    saved = saved if saved is not None else []
+    notes = Notes(wall)
+    found = looking.Looking(
+        config, link or FakeLink(config.printer_ip), notes, tools=network.tools(),
+        outage=watch, clock=clock, wall=wall, save_settings=lambda c: saved.append(
+            (c.printer_ip, c.access_code)), last_path=last_path,
+        connector_id=config.connector_id, os_name=network.os_name, login=login,
+        listener=listener)
+    return found, notes
+
+
 class NoListener:
     """An announcement's listener that never binds a port."""
 
