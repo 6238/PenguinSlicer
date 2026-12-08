@@ -1,0 +1,27 @@
+{
+  "component": "relay",
+  "event": "connection_change",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "change_id": "c4e1a9b07d2f3c681",
+    "values": ["access_code"],
+    "state": "done",
+    "results": {"access_code": "rejected"},
+    "connector_abilities": true
+  },
+  "line": {
+    "time": "2026-12-06T22:31:04.512Z",
+    "component": "relay",
+    "event": "connection_change",
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "change_id": "c4e1a9b07d2f3c681",
+    "values": ["access_code"],
+    "state": "done",
+    "results": {"access_code": "rejected"},
+    "connector_abilities": true
+  }
+}

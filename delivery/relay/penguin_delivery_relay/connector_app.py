@@ -243,8 +243,12 @@ def make_connector_app(relay):
         # The connector's request to be held: only `true` asks, so a connector as built, which
         # sends no such field, is answered at once as it expects.
         hold = body.pop('hold', None) is True
+        # What the connector reports of a connection change: read apart from the snapshot,
+        # which never keeps it.
+        change_report = body.pop('connection_change', None)
         printer = (group, connector)
         relay.engine.note_connector(printer)
+        boot, previous_boot = relay.sync_boot(printer, body)
         # The print the connector watches and the print stops it sent, before the snapshot:
         # a print that ended after the connector told the printer to stop it ends stopped.
         relay.print_stop_heard(printer, body)
@@ -255,6 +259,13 @@ def make_connector_app(relay):
         # A print going from another source than the one its send named: one line.
         relay.source_used(printer, reading)
         relay.clear_silence(connector, group)
+        # A printer that cannot be connected to: the record's fields and the outage's lines,
+        # then the connection change the sync names (README-details.md).
+        try:
+            relay.outage_heard(printer, boot)
+            relay.change_heard(printer, change_report, boot, previous_boot)
+        except StoreUnavailable as error:
+            return unavailable('sync', error, connector=connector, group=group)
         held_s = None
         if hold and relay.may_hold(printer, body, progress, job):
             job, held_s = held_wait(printer)
@@ -308,6 +319,14 @@ def make_connector_app(relay):
                 return unavailable('sync', error, connector=connector, group=group)
             if remove:
                 answer['remove'] = remove
+        # `connection_change`: the change held for this printer, given at every sync until a
+        # sync names its id, only to a connector that lists the abilities of its values.
+        try:
+            change = relay.change_for_sync(printer, theirs())
+        except StoreUnavailable as error:
+            return unavailable('sync', error, connector=connector, group=group)
+        if change is not None:
+            answer['connection_change'] = change
         if g.get('new_token'):
             answer['token'] = g.new_token
         return jsonify(answer)

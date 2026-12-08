@@ -1373,6 +1373,81 @@ day after its end, so a file not removed within that day is not named again and 
 printer. That the printer lets a file be removed just after its print, and loses nothing by
 it, is believed and not yet seen.
 
+## A printer that cannot be connected to: the relay's half
+
+Built in the relay and tested on fake clocks, not yet met in a real outage at the H2S. The
+printer connector's half (what it observes, the search, following a printer to a new IP
+address, the serial check and trying a change) has a section of its own.
+[The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
+and why; this section says what the relay does with what the connector reports, and what it
+keeps where.
+
+### What the relay keeps of an outage, and where
+
+When the connector cannot connect to the printer it tells the relay at each sync what it
+observed: which of the design's cases holds, when the printer was last connected, its tries,
+the two ports, the ping, the device at the IP address, the computer's own network and the
+last search. The relay keeps the latest of these in its memory, every value checked against
+the forms the contract allows, so that nothing a connector sends can grow what the relay
+holds or reach a page as it was sent. Ages, not times, travel from the connector, so a
+wrong clock on that computer changes nothing; the relay moves each age on to the moment it
+answers the page.
+
+Two facts must outlast a restart of the front server, and two front servers alive at once
+during a deploy, so they are written to the paired-printer record in the state bucket: the
+time the printer was last connected, and who entered from the page the IP address in use.
+The time is written once, at the first sync of an outage, and removed at the first sync in
+which the printer is connected again; a restart of either half in between leaves it as it
+is. The record also keeps the printer's serial number, its model, the name it announced and
+the system of the computer running the printer connector, so that the printer's name and
+the line about the computer stay the same after a restart of the front server. Each is
+written only when it differs from what the record holds, so a healthy printer costs no write.
+A record with these fields is still read by a front server of the version before, which
+ignores them. A followed printer's notice, that its IP address changed, lives in the
+connector's reports and in the relay's memory, and is shown for 24 hours.
+
+The time of the last connection is the connector's when it gives one. A connector of the
+version before gives none: its time is then taken from its report's age only when the relay
+saw that same run of the connector connected earlier; otherwise the relay writes the moment
+it learned of the outage and the page says "at least". When the connector itself is offline
+(the relay has heard nothing for 2 minutes), the case is the relay's own, and the page sends
+the user to the computer running the printer connector.
+
+### A change of the access code or the IP address from the page
+
+Every user of the group may enter a new access code, a new IP address or both, as every user
+may pair and unpair. The relay checks that the printer is still the group's paired printer,
+that each value has a possible form (an access code of 4 to 32 printable characters without a
+space; an IP address or a host name), and that the printer connector, if it has been heard
+since the front server started, says it can take such a change. A printer connector not heard
+since the start is waited for. The change is then held in the relay's memory only, for up to
+10 minutes, and handed to the printer connector at its next sync; a connector waiting in its
+held sync is answered at once. Once the connector says it has the change, the relay forgets
+the values and keeps only who entered which kind of value, when, and the results the
+connector reports: accepted, rejected, not yet tried because the printer does not respond,
+nothing found at the address, another printer at the address, or not this printer. A newer
+change replaces an older one at once; the result of a change already ended is kept, without
+values, for an hour.
+
+Nothing of a change is written to the state bucket, so a stolen bucket holds no access code;
+no line of the log holds one. The price is that a deploy loses a change the connector has not
+collected yet. The page's tab keeps the values and sends them again, with the change's own
+number and the time the user pressed Save, so the 10 minutes still count from that press. A
+second front server that never held the change takes it as it is sent again; one that holds
+another user's newer change keeps that one, and the tab learns that its own was replaced. A
+printer connector that stays offline for the 10 minutes never gets the change, and the user
+enters it again.
+
+There is no limit of PenguinSlicer's own on rejected access codes: limiting tries is the
+printer's job. A change counts toward the limit every change a user makes to the printer
+already has (10 a minute), and the log records each try, with who entered it, when, for which
+printer, and the result, so a run of rejections is still seen.
+
+A printer connector of the version before lists none of the three abilities a change needs:
+it keeps working, its printer shows the case "not known" with the time of loss by the rule
+above, and a change entered for it is refused as too old, or, when the connector was not heard
+since the front server started, ends too old at its first sync.
+
 ## How well it must do it
 
 Each figure says what it bounds and where it comes from. "Built" figures are settings of

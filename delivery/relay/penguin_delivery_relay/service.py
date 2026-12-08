@@ -35,15 +35,17 @@ from typing import Optional
 from itsdangerous import URLSafeSerializer
 
 from . import abilities
+from . import connection_change as cc
 from . import deliveries as dl
 from . import errors
+from . import outage as og
 from . import plate_fit
 from . import printer_reading as pr
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
-from .relay import PrinterRelay, bounded_report, new_job_id, normalize_code
+from .relay import BOOT_RE, PrinterRelay, bounded_report, new_job_id, normalize_code
 
 #: A connector id: `d` and sixteen lowercase hexadecimal digits.
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
@@ -68,6 +70,9 @@ MAX_ID_CHARS = 64
 MAX_PRINTER_TEXT = 64
 #: The name of a printer that sent neither its name nor its model.
 UNNAMED_PRINTER = 'Bambu Lab printer'
+#: The most results for a connection change not held that the relay remembers having written
+#: a line for.
+MAX_DROPPED = 200
 
 
 def _printer_text(value):
@@ -343,6 +348,13 @@ class _Heard:
     abilities: frozenset = frozenset()
     #: The print the connector watched at its last sync (`watching`), or None.
     watching: Optional[dict] = None
+    #: The connector's run at its last sync: the sync body's `boot`, else (a connector of
+    #: before) the `boot` of its latest telemetry request whose token verified; None when
+    #: neither has been heard.
+    boot: Optional[str] = None
+    #: The run in which the relay last saw the printer connected (a sync in a state other
+    #: than `unreachable`), for the time of loss of a connector that sends no `outage`.
+    connected_boot: Optional[str] = None
 
 
 @dataclass
@@ -462,6 +474,17 @@ class Relay:
         #: The printers (`(group, connector)`) whose print ended after the connector told the
         #: printer to stop it, until the printer shows a print again: they read free.
         self._stopped_here = set()
+        #: group -> the connection change the relay holds for its paired printer
+        #: (connection_change.Change), in memory only (README-details.md, "A connection
+        #: change").
+        self._changes = {}
+        #: (group, connector) -> the case of its outage this process last wrote or saw, for
+        #: `printer_case` at each change of it.
+        self._cases = {}
+        #: The results for a change the relay does not hold that it wrote a
+        #: `connection_change_result_dropped` line for, so that one repeated at every sync
+        #: writes one line: at most MAX_DROPPED kept, the oldest forgotten first.
+        self._dropped = {}
         self._started_at = None
         #: When the last taking up again began its overlap (`take_up`); None: the start's.
         self._overlap_from = None
@@ -649,6 +672,10 @@ class Relay:
                      why='a day after its delivery job ended')
         self._note_silences(groups, now)
         for group_id, group in groups:
+            # A connection change's ten minutes and its hour after it ended (in memory only:
+            # a relay stood down does this too, through its calls and syncs).
+            self._change_step(group_id, group)
+        for group_id, group in groups:
             if group.paired is not None and group.paired.get('print_stop') is not None:
                 # A print stop's minute and its thirty seconds, between the syncs and the
                 # status requests that also apply them.
@@ -751,6 +778,11 @@ class Relay:
             if made:                              # this process wrote the time
                 self.log('connector_offline', group=group_id, connector=connector,
                          silent_since=stamp)
+                # An outage held: its case is the relay's own from now on.
+                with self._lock:
+                    previous = self._cases.get((group_id, connector))
+                if previous is not None or made[0].get('printer_lost_at') is not None:
+                    self._case_line(group_id, connector, og.CONNECTOR_OFFLINE, previous)
 
     def clear_silence(self, connector, group_id):
         """The connector has synced again: a time of silence in its group's paired-printer
@@ -819,6 +851,8 @@ class Relay:
         job of its own that has not ended, no progress of one, and a printer that is not
         printing (nothing is held during a print, whoever started it)."""
         if job is not None or progress is not None or self._stopped:
+            return False
+        if self.change_waiting(printer):            # a connection change to give at once
             return False
         if (snapshot or {}).get('state') in ('running', 'paused'):
             return False
@@ -1102,6 +1136,8 @@ class Relay:
     def _remove_paired(self, group_id, paired):
         self.store.delete(rec.paired_name(group_id))
         with self._lock:
+            # The printer's connection change goes with its pairing, in any state.
+            self._changes.pop(group_id, None)
             group = self._groups.get(group_id)
             if group is not None:
                 group.paired, group.paired_marker = None, None
@@ -1486,10 +1522,23 @@ class Relay:
 
     # -- the printer object --------------------------------------------------------------
 
+    #: The printer object's fields of a printer that cannot be connected to
+    #: (contracts/wizard-front-server.md, "To be built: a printer that cannot be connected
+    #: to"), each null with `no_printer`.
+    UNREACHABLE_FIELDS = ('id', 'serial_end', 'address', 'address_source', 'connector_os',
+                          'paired', 'outage', 'followed', 'connection_change')
+
     def _printer_object(self, asker, group):
-        now = self.clock.now()
+        """The printer object: the fields as built, then those of a printer that cannot be
+        connected to (`_unreachable_fields`), from the same paired-printer record."""
         with self._lock:
             paired = copy.deepcopy(group.paired)
+        printer = self._printer_object_as_built(asker, group, paired)
+        printer.update(self._unreachable_fields(asker, group, paired, printer['state']))
+        return printer
+
+    def _printer_object_as_built(self, asker, group, paired):
+        now = self.clock.now()
         empty = {'state': 'no_printer', 'name': None, 'pairing': None, 'silent_for_s': None,
                  'silent_at_least': None, 'current': None, 'last_print': None,
                  'connector': None, 'nozzle': None, 'filament_sources': None,
@@ -1502,10 +1551,10 @@ class Relay:
         can_stop = heard is not None and 'print_stop' in heard.abilities
         stop = paired.get('print_stop') if isinstance(paired.get('print_stop'), dict) else None
         live = self._live(asker.group)
-        # Named by the model the connector's last sync named, in whatever state (offline
-        # included), from the snapshot this process holds.
+        # Named from the paired-printer record, and from the connector's last sync this
+        # process holds for what the record does not name.
         last_snapshot, _at = self.engine.printer_status((asker.group, connector))
-        printer = dict(empty, name=self._shown_name(paired['printer_name'], last_snapshot),
+        printer = dict(empty, name=self._shown_name(paired, last_snapshot),
                        pairing='complete' if paired.get('token_collected_at')
                        else 'awaiting_connector',
                        last_print=self._last_print(asker, group, now))
@@ -1591,18 +1640,26 @@ class Relay:
         return printer
 
     @staticmethod
-    def _shown_name(stored, snapshot):
-        """The printer's name as the printer object gives it: the paired-printer record's,
-        but a record that names no model ("Bambu Lab printer", a printer paired by its
-        address) is named by the model the last sync's `printer` names, by its model id or its
-        serial number (printer_reading.model_name), when the relay's tables know it."""
-        if stored != UNNAMED_PRINTER:
+    def _shown_name(paired, snapshot):
+        """The printer's name as the printer object gives it: the name the printer announced;
+        else "Bambu Lab" and the model the printer gave, else the relay's table's from the
+        serial number's first 3 characters; else "Bambu Lab printer".
+
+        The record's `printer_name` holds the announced name, or "Bambu Lab" and the model
+        when none was announced (as the offer and `_printer_heard` write it), or "Bambu Lab
+        printer" (or nothing) when neither was known. Its `printer_model` and
+        `printer_serial` are kept from the syncs, so that the name stays across a restart of
+        the front server; the last sync this process holds stands in for what the record
+        does not name yet."""
+        stored = paired.get('printer_name')
+        if isinstance(stored, str) and stored and stored != UNNAMED_PRINTER:
             return stored
         named = snapshot.get('printer') if isinstance(snapshot, dict) else None
-        if not isinstance(named, dict):
-            return stored
-        model = pr.model_name(named.get('model'), named.get('serial'))
-        return f'Bambu Lab {model}' if model else stored
+        named = named if isinstance(named, dict) else {}
+        model = paired.get('printer_model') or named.get('model')
+        serial = paired.get('printer_serial') or named.get('serial')
+        known = pr.model_name(model, serial)
+        return f'Bambu Lab {known}' if known else UNNAMED_PRINTER
 
     @staticmethod
     def _outdated(listed):
@@ -2093,6 +2150,437 @@ class Relay:
         if stopped_by.get('kind') == 'printer':
             return {'kind': 'printer'}
         return None
+
+    # -- a printer that cannot be connected to (README-details.md) -------------------------
+
+    @staticmethod
+    def _id_of(paired):
+        """The printer's id of a paired-printer record (outage.printer_id), or None."""
+        if paired is None:
+            return None
+        return og.printer_id(paired['group'] if isinstance(paired.get('group'), str) else '',
+                             paired['connector'], paired.get('paired_at'))
+
+    def _unreachable_fields(self, asker, group, paired, state):
+        """The printer object's fields of a printer that cannot be connected to, every one
+        present: from the paired-printer record (the id, who paired, the computer's system,
+        the time of the last connection), the last snapshot this process holds (the address
+        and how it was found, the outage, a followed printer), and the connection change it
+        holds in memory. Every age is moved on to now."""
+        shown = dict.fromkeys(self.UNREACHABLE_FIELDS)
+        if paired is None:
+            return shown
+        now = self.clock.now()
+        connector = paired['connector']
+        snapshot, received = self.engine.printer_status((asker.group, connector))
+        snapshot = snapshot or {}
+        moved = int(now - received) if received is not None else 0
+        named = snapshot.get('printer') if isinstance(snapshot.get('printer'), dict) else {}
+        shown['id'] = self._id_of(paired)
+        shown['serial_end'] = og.serial_end(paired.get('printer_serial')
+                                            or named.get('serial'))
+        shown['address'] = named.get('address')
+        if shown['address'] is not None:
+            found_by = named.get('found_by')
+            age = named.get('found_age_s')
+            entered = paired.get('address_entered')
+            by = None
+            if found_by == 'entered' and isinstance(entered, dict) \
+                    and isinstance(entered.get('by'), dict):
+                by = {'name': entered['by'].get('name'),
+                      'you': entered['by'].get('user_key') == asker.user_key}
+            shown['address_source'] = {
+                'found_by': found_by,
+                'age_s': age + moved if age is not None and found_by in og.FOUND_WITH_AGE
+                else None,
+                'by': by}
+        shown['connector_os'] = paired.get('connector_os') or snapshot.get('os')
+        paired_by = paired.get('paired_by') if isinstance(paired.get('paired_by'), dict) else {}
+        shown['paired'] = {'by': {'name': paired_by.get('name'),
+                                  'you': paired_by.get('user_key') == asker.user_key},
+                           'at': paired.get('paired_at')}
+        lost_at = paired.get('printer_lost_at')
+        lost_at_least = bool(paired.get('printer_lost_at_least'))
+        if state == 'offline':
+            shown['outage'] = og.offline_object(lost_at, lost_at_least)
+        elif state == 'unreachable':
+            kept = snapshot.get('outage')
+            if lost_at is None and received is not None:
+                # The record's write has not been taken yet: the same rule from the sync held.
+                age = (kept or {}).get('last_message_age_s')
+                lost_at = rec.stamp(received - age) if age is not None else rec.stamp(received)
+                lost_at_least = age is None
+            shown['outage'] = og.unreachable_object(kept, moved, lost_at, lost_at_least)
+        shown['followed'] = og.followed_object(snapshot.get('followed'), moved)
+        change = self._change_step(asker.group, group)
+        if change is not None:
+            shown['connection_change'] = change.shown(asker.user_key, rec.stamp)
+        return shown
+
+    # The connector's run, its outage and the record (at each sync).
+
+    def sync_boot(self, printer, body):
+        """The connector's run of this sync (`(group, connector)`): the body's `boot`, else the
+        `boot` of its latest telemetry request whose token verified; kept in what the relay
+        heard. Returns (this run, the run of its previous sync)."""
+        boot = body.get('boot') if isinstance(body, dict) else None
+        if not (isinstance(boot, str) and BOOT_RE.fullmatch(boot)):
+            boot = self.telemetry.boot_of(*printer)
+        with self._lock:
+            heard = self._heard.setdefault(printer, _Heard())
+            previous = heard.boot
+            if boot is not None:
+                heard.boot = boot
+        return boot, previous
+
+    def outage_heard(self, printer, boot):
+        """After a sync's snapshot is stored: what the paired-printer record keeps of it
+        (the serial number, the model and the name, the computer's system, the time of the
+        last connection, who entered the address in use) written when it differs, and the
+        lines of an outage (`printer_outage`, `printer_case`, `printer_connected`). A store
+        that refuses the write is a `record_write_failed` line; the next sync tries again."""
+        group_id, connector = printer
+        snapshot, received = self.engine.printer_status(printer)
+        if not snapshot:
+            return
+        group = self._group(group_id)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+            heard = self._heard.setdefault(printer, _Heard())
+            connected_boot = heard.connected_boot
+        if paired is None or paired.get('connector') != connector:
+            return
+        now = received if received is not None else self.clock.now()
+        state = snapshot.get('state')
+        named = snapshot.get('printer') if isinstance(snapshot.get('printer'), dict) else {}
+        kept = snapshot.get('outage') if state == 'unreachable' else None
+        case = (kept or {}).get('case') or og.NOT_KNOWN
+
+        if state == 'unreachable':
+            age = (kept or {}).get('last_message_age_s')
+            report_age = snapshot.get('report_age_s')
+            if age is not None:
+                lost, least = now - age, False
+            elif kept is None and boot is not None and connected_boot == boot \
+                    and isinstance(report_age, (int, float)) and report_age >= 0:
+                # A connector of before, seen connected earlier in this very run: its
+                # report's age counts from its last message.
+                lost, least = now - report_age, False
+            else:
+                lost, least = now, True
+        elif state is not None and boot is not None:
+            with self._lock:
+                heard.connected_boot = boot
+        made = []
+
+        def change(record):
+            made.clear()
+            if record.get('connector') != connector:
+                return None
+            before = copy.deepcopy(record)
+            self._printer_heard(record, named, snapshot)
+            if state == 'unreachable':
+                if record.get('printer_lost_at') is None:
+                    record['printer_lost_at'] = rec.stamp(lost)
+                    record.pop('printer_lost_at_least', None)
+                    if least:
+                        record['printer_lost_at_least'] = True
+                    made.append(('began', record['printer_lost_at'], least))
+            elif state is not None and record.get('printer_lost_at') is not None:
+                made.append(('ended', record.pop('printer_lost_at'),
+                             record.pop('printer_lost_at_least', False)))
+            if named.get('found_by') is not None and named.get('found_by') != 'entered':
+                record.pop('address_entered', None)
+            return None if record == before else record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='printer', error=str(error))
+            made.clear()
+        with self._lock:
+            previous = self._cases.get(printer)
+            if state == 'unreachable':
+                self._cases[printer] = case
+            elif state is not None:
+                self._cases.pop(printer, None)
+        began = [m for m in made if m[0] == 'began']
+        ended = [m for m in made if m[0] == 'ended']
+        if began:
+            _what, lost_at, least = began[0]
+            self.log('printer_outage', group=group_id, connector=connector, case=case,
+                     lost_at=lost_at, lost_at_least=least,
+                     last_message_from=(kept or {}).get('last_message_from'))
+        elif state == 'unreachable' and previous is not None and previous != case:
+            self._case_line(group_id, connector, case, previous, kept)
+        if ended:
+            _what, lost_at, _least = ended[0]
+            followed = snapshot.get('followed')
+            self.log('printer_connected', group=group_id, connector=connector,
+                     lost_at=lost_at, out_s=max(0, int(now - rec.seconds_of(lost_at))),
+                     found_by=named.get('found_by'), followed=followed is not None)
+
+    def _case_line(self, group_id, connector, case, previous, kept=None):
+        """`printer_case`: the outage's case changed (the relay's `connector_offline`
+        included)."""
+        with self._lock:
+            self._cases[(group_id, connector)] = case
+        kept = kept or {}
+        self.log('printer_case', group=group_id, connector=connector, case=case,
+                 previous=previous, tries=kept.get('tries'), last_reason=kept.get('last_reason'),
+                 rejected_age_s=kept.get('rejected_age_s'))
+
+    @staticmethod
+    def _printer_heard(record, named, snapshot):
+        """The paired-printer record's printer fields from a sync, each changed only when the
+        sync names a value that differs: the serial number, the model (and the name made of
+        it, while the record holds no announced name), the announced name, and the computer's
+        system."""
+        serial = named.get('serial')
+        if isinstance(serial, str) and serial and record.get('printer_serial') != serial:
+            record['printer_serial'] = serial[:MAX_PRINTER_TEXT]
+        model = _printer_text(named.get('model'))
+        if model is not None and record.get('printer_model') != model:
+            old = record.get('printer_model')
+            made_of_old = {UNNAMED_PRINTER, ''} | (
+                {f'Bambu Lab {pr.model_name(old, None) or old}'[:MAX_PRINTER_TEXT]}
+                if old else set())
+            if (record.get('printer_name') or '') in made_of_old:
+                record['printer_name'] = \
+                    f'Bambu Lab {pr.model_name(model, None) or model}'[:MAX_PRINTER_TEXT]
+            record['printer_model'] = model
+        name = _printer_text(named.get('name'))
+        if name is not None and record.get('printer_name') != name:
+            record['printer_name'] = name
+        system = snapshot.get('os')
+        if isinstance(system, str) and system and record.get('connector_os') != system:
+            record['connector_os'] = system
+
+    # A connection change (README-details.md, "A connection change").
+
+    def _change_line(self, group_id, change, **fields):
+        """`connection_change`: one line at each change of its state and each result. Never a
+        value: only their names."""
+        with self._lock:
+            heard = self._heard.get((group_id, change.connector))
+            listed = heard.abilities if heard is not None else frozenset()
+        self.log('connection_change', group=group_id, connector=change.connector,
+                 user_key=change.by.get('user_key'), change_id=change.id,
+                 values=list(change.names), state=change.state,
+                 results={name: change.results.get(name) for name in change.names},
+                 connector_abilities=self._lists_change(listed, change.names), **fields)
+
+    @staticmethod
+    def _lists_change(listed, names=cc.VALUES):
+        """Does a connector listing `listed` take a change of these values?"""
+        needed = {abilities.CONNECTION_CHANGE} | {abilities.CONNECTION_VALUES[n] for n in names}
+        return needed <= set(listed)
+
+    def _change_step(self, group_id, group):
+        """The group's connection change after its deadlines (ten minutes uncollected: it
+        ends `not_collected`; an hour after it ended: forgotten) and after the group's
+        pairing (another pairing, or none: forgotten), or None. Returns the change held."""
+        now = self.clock.now()
+        with self._lock:
+            change = self._changes.get(group_id)
+            if change is None:
+                return None
+            if change.printer != self._id_of(group.paired):
+                del self._changes[group_id]
+                return None
+            if change.ended:
+                if now - change.ended_at >= self.settings.connection_change_kept_s:
+                    del self._changes[group_id]
+                    return None
+                return change
+            expired = (change.state == cc.SENDING
+                       and now - change.asked_at >= self.settings.connection_change_hold_s)
+            if expired:
+                change.end(cc.NOT_COLLECTED, now)
+        if expired:
+            self._change_line(group_id, change)
+        return change
+
+    def change_waiting(self, printer):
+        """Is a connection change held for this printer that its connector has not collected?
+        Such a sync is answered at once, never held."""
+        group_id, connector = printer
+        with self._lock:
+            change = self._changes.get(group_id)
+            return change is not None and change.state == cc.SENDING \
+                and change.connector == connector
+
+    def change_heard(self, printer, report, boot, previous_boot):
+        """A sync's `connection_change` (`report`, the body's as it came) and its run: the
+        change it names collected, its results taken (done once every value has a final one,
+        and the address's `applied` written to the record as who entered it); a change
+        collected by an earlier run that this run's first sync does not name is `forgotten`;
+        a result for a change the relay does not hold is one
+        `connection_change_result_dropped` line and dropped."""
+        group_id, connector = printer
+        group = self._group(group_id)
+        self._change_step(group_id, group)
+        read = cc.read_report(report)
+        now = self.clock.now()
+        lines = []
+        entered = None
+        with self._lock:
+            change = self._changes.get(group_id)
+            if change is not None and change.connector != connector:
+                change = None
+            named = read is not None and change is not None and read[0] == change.id
+            if change is not None and not named and change.state == cc.COLLECTED \
+                    and boot is not None and boot != change.collected_boot \
+                    and previous_boot != boot:
+                # The connector restarted before it tried every value.
+                change.end(cc.FORGOTTEN, now)
+                lines.append(change)
+            if named and not change.ended:
+                if change.state == cc.SENDING:
+                    change.state = cc.COLLECTED
+                    change.values = None
+                    change.collected_boot = boot
+                    lines.append(change)
+                if cc.take_results(change, read[1], read[2]):
+                    if cc.all_final(change):
+                        change.state = cc.DONE
+                        change.ended_at = now
+                    if change.results.get('address') == 'applied':
+                        entered = {'by': dict(change.by), 'at': rec.stamp(now)}
+                    if not lines:
+                        lines.append(change)
+        for each in lines:
+            self._change_line(group_id, each)
+        if read is not None and not named and any(r is not None for r in read[1].values()):
+            self._dropped_line(group_id, connector, read)
+        if entered is not None:
+            self._address_entered(group_id, connector, entered)
+
+    def _dropped_line(self, group_id, connector, read):
+        key = (group_id, connector, read[0], tuple(sorted(read[1].items())))
+        with self._lock:
+            if key in self._dropped:
+                return
+            self._dropped[key] = True
+            while len(self._dropped) > MAX_DROPPED:
+                del self._dropped[next(iter(self._dropped))]
+        self.log('connection_change_result_dropped', group=group_id, connector=connector,
+                 change_id=read[0], results=dict(read[1]))
+
+    def _address_entered(self, group_id, connector, entered):
+        def change(record):
+            if record.get('connector') != connector or record.get('address_entered') == entered:
+                return None
+            record['address_entered'] = entered
+            return record
+
+        try:
+            self._update_paired(group_id, change)
+        except _Abort:
+            return
+        except StoreUnavailable as error:
+            self.log('record_write_failed', group=group_id, connector=connector,
+                     what='address_entered', error=str(error))
+
+    def change_for_sync(self, printer, listed):
+        """The sync answer's `connection_change` for this printer, or None: a change held and
+        not yet collected, given only to a connector that lists `connection_change` and the
+        ability of each of its values. One that a connector without them syncs to is
+        `too_old`."""
+        group_id, connector = printer
+        self._change_step(group_id, self._group(group_id))
+        with self._lock:
+            change = self._changes.get(group_id)
+            if change is None or change.connector != connector or change.state != cc.SENDING:
+                return None
+            if self._lists_change(listed, change.names):
+                if change.serial is None:
+                    snapshot, _at = self.engine.printer_status(printer)
+                    named = (snapshot or {}).get('printer') or {}
+                    change.serial = named.get('serial') if isinstance(named, dict) else None
+                return change.for_sync()
+            change.end(cc.TOO_OLD, self.clock.now())
+        self._change_line(group_id, change)
+        return None
+
+    @_uncounted_on_store_failure
+    def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
+        """`POST /api/printer/connection-change` (contracts/relay-caller.md, "The call for a
+        connection change"): a new access code, IP address or both for the group's paired
+        printer, held in memory for its connector. Nothing of it is written to the store,
+        and no value is in any line or answer."""
+        limited = self._changes_limited('connection_change', asker)
+        if limited is not None:
+            return limited
+        group = self._group(asker.group)
+        with self._lock:
+            paired = copy.deepcopy(group.paired)
+        held_id = self._id_of(paired)
+        if paired is None or not isinstance(printer, str) or printer != held_id:
+            shown = printer[:MAX_ID_CHARS] if isinstance(printer, str) else None
+            return self._refused('connection_change', asker, 404, errors.report_for_code(
+                'delivery.printer_unknown',
+                detail=f'printer {shown} is not the id of group {asker.group}\'s paired printer'
+                + ('; the group has none' if paired is None else '')))
+        values = values if isinstance(values, dict) else {}
+        names = tuple(name for name in cc.VALUES if name in values)
+        connector = paired['connector']
+        if 'access_code' in values:
+            why = cc.access_code_refusal(values['access_code'])
+            if why is not None:
+                return self._refused('connection_change', asker, 422, errors.report_for_code(
+                    'delivery.access_code_invalid', detail=why), connector=connector)
+        if 'address' in values:
+            why = cc.address_refusal(values['address'])
+            if why is not None:
+                return self._refused('connection_change', asker, 422, errors.report_for_code(
+                    'delivery.address_invalid', detail=why), connector=connector)
+        with self._lock:
+            heard = copy.copy(self._heard.get((asker.group, connector)))
+        if heard is not None and heard.any_at is not None \
+                and not self._lists_change(heard.abilities, names):
+            needed = [abilities.CONNECTION_CHANGE] + [abilities.CONNECTION_VALUES[n]
+                                                      for n in names]
+            listed = ','.join(sorted(heard.abilities)) or 'nothing'
+            return self._refused('connection_change', asker, 409, errors.report_for_code(
+                'delivery.connection_change_unavailable',
+                detail=f'connector {connector} listed {listed} in its last request; the change '
+                       f'needs {" and ".join(needed)}'), connector=connector)
+        now = self.clock.now()
+        age = entered_age_s if isinstance(entered_age_s, int) \
+            and not isinstance(entered_age_s, bool) else 0
+        asked_at = now - max(0, min(age, int(self.settings.connection_change_hold_s)))
+        self._change_step(asker.group, group)
+        made = None
+        with self._lock:
+            current = self._changes.get(asker.group)
+            if change is not None and not (isinstance(change, str)
+                                           and cc.CHANGE_ID_RE.fullmatch(change)):
+                change = None
+            if change is not None and current is not None and current.id == change:
+                pass                        # sent again: held already, changes nothing
+            elif change is not None and current is not None and not (
+                    current.ended and current.asked_at <= asked_at):
+                pass                        # another user's replaced it: changes nothing
+            else:
+                change_id = change if change is not None else cc.new_id()
+                made = cc.Change(
+                    id=change_id, printer=held_id, connector=connector,
+                    serial=paired.get('printer_serial'), names=names,
+                    values={name: values[name] for name in names},
+                    by={'user_key': asker.user_key, 'name': asker.user_name},
+                    asked_at=asked_at, results=dict.fromkeys(names))
+                self._changes[asker.group] = made
+        if made is not None:
+            self._change_line(asker.group, made)
+            # A held sync of the connector is answered now, to give it at once.
+            self._wake_holds((asker.group, connector))
+            # Ten minutes from its entry: one entered long ago ends now.
+            self._change_step(asker.group, group)
+        return Answer(202, {'printer': self._printer_object(asker, group)})
 
     # -- the calls for a page's requests -------------------------------------------------
 

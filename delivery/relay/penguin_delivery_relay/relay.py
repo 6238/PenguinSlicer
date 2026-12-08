@@ -20,7 +20,11 @@ from collections import namedtuple, deque
 
 from . import deliveries as dl
 from . import errors
+from . import outage
 from . import printer_reading as pr
+
+#: The connector's run: eight lowercase hexadecimal digits, as its telemetry names it.
+BOOT_RE = re.compile(r'[0-9a-f]{8}')
 
 # Crockford base32 without I, L, O and U, so no two symbols look alike when a user reads
 # the code off the connector's console and types it in.
@@ -98,6 +102,21 @@ def bounded_snapshot(snapshot):
         kept['printer'] = {key: snapshot_text(printer[key])
                            if isinstance(printer.get(key), str) else None
                            for key in SNAPSHOT_PRINTER}
+        # A printer that cannot be connected to (outage.py): its address and how it was
+        # found, kept only from a connector that sends them.
+        if any(key in printer for key in ('address', 'found_by', 'found_age_s')):
+            kept['printer'].update(outage.read_printer(printer))
+    # The connector's run, its system, its outage and a followed printer (outage.py), each
+    # kept only in the forms the contract fixes, and only when the connector sends it.
+    boot = snapshot.get('boot')
+    if isinstance(boot, str) and BOOT_RE.fullmatch(boot):
+        kept['boot'] = boot
+    if 'os' in snapshot:
+        kept['os'] = outage.system(snapshot.get('os'))
+    if 'outage' in snapshot:
+        kept['outage'] = outage.read_outage(snapshot.get('outage'))
+    if 'followed' in snapshot:
+        kept['followed'] = outage.read_followed(snapshot.get('followed'))
     if 'printer_report' in snapshot:
         kept['printer_report'] = bounded_report(snapshot.get('printer_report'))
         kept['printer_report_cut'] = snapshot.get('printer_report_cut') is True
