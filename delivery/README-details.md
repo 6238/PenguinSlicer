@@ -1952,6 +1952,135 @@ the tool's tables gain its key and the scenario is cut again. The owner is not a
 failure exits 2 with its message (`tests/test_printer_messages_tool.py`, which also plays a
 cut scenario through the simulated printer's own player).
 
+## A printer that cannot be connected to: the relay's half
+
+Built from [the design](../docs/specs/2026-12-07-printer-unreachable-design.md), its
+[reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) and the contract
+sections "To be built: a printer that cannot be connected to" of
+[the connector and the relay](../contracts/connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to),
+[the relay and its caller](../contracts/relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to)
+and [the wizard and the front server](../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to).
+The connector's half is its own section. Until the integration moves those contract
+sections into their bodies, the relay's tests copy what they need of the examples into
+`relay/tests/fixtures/unreachable/`, and `service_fakes.example()` stands `ANY` for the
+printer object's nine new fields in an as-built printer example
+(`TO_BE_BUILT_PRINTER_FIELDS`); the integration removes both.
+
+**Abilities.** `abilities.RELAYS` lists `connection_change`, `connection_value_access_code`
+and `connection_value_address` (`abilities.CONNECTION_CHANGE`,
+`abilities.CONNECTION_VALUES`). A connector listing none of them is out of date, by the rule of
+abilities, and keeps working.
+
+**What a sync's snapshot keeps** (`relay.bounded_snapshot`, readers in `outage.py`): `boot`
+(eight lowercase hexadecimal digits, `relay.BOOT_RE`), `os` (`outage.system`, at most 64
+characters), `outage` (`outage.read_outage`: every key present, a case off the list
+`not_known`, a port off its list `not_read`, any other value off its form `null`, `ping_ms`
+only with `answered`), `followed` (`outage.read_followed`) and the printer's `address`,
+`found_by` and `found_age_s` (`outage.read_printer`; `found_age_s` only for `entered` and
+`searched`). Each is kept only when the sync sends it, so a connector of before keeps the
+snapshot of before. Every address (`outage.address`) is a private IP address
+(`outage.PRIVATE`: the contract's ranges, not Python's `is_private`), the word `public` for any
+other IP address, or a host name cut to 253 characters; control and direction characters are
+removed. The sync body's `connection_change` is read apart from the snapshot
+(`connection_change.read_report`) and never kept in it.
+
+**The connector's run** (`Relay.sync_boot`): the sync body's `boot`, else
+`Intake.boot_of(group, connector)`, the `boot` of its latest telemetry request whose token
+verified. `_Heard.boot` holds the run of the last sync; `_Heard.connected_boot` the run in
+which the relay last saw the printer connected (a sync in a state other than `unreachable`).
+
+**The record and the lines** (`Relay.outage_heard`, after each sync's snapshot is stored).
+The paired-printer record gains, each left out while unset, `format` staying 1:
+`printer_serial`, `connector_os`, `printer_lost_at`, `printer_lost_at_least` (only when true)
+and `address_entered` (`{"by": {"user_key", "name"}, "at"}`); `printer_model` and
+`printer_name` are written from syncs too (`Relay._printer_heard`). Each is written only when
+the sync names a value that differs from the record's, in one conditional write; a store that
+refuses it is a `record_write_failed` line with `what` `printer`, and the next sync tries
+again. `printer_name` holds the name the printer announced, else "Bambu Lab" and the model
+(written when a sync names a model and the record's name was made of the model before, or
+was "Bambu Lab printer" or empty), so that a relay of before reads a fitting name.
+
+- `printer_lost_at`, at the first sync of state `unreachable` while the record holds none:
+  the relay's time less `outage.last_message_age_s` when given; from a connector that sends
+  no `outage`, the relay's time less `report_age_s` only when `_Heard.connected_boot` is this
+  sync's run; else the relay's time, with `printer_lost_at_least` true. Removed with
+  `printer_lost_at_least` at the first sync in any other state. Kept through restarts of
+  either half: a connector's later `last_message_age_s` never moves it.
+- `address_entered`: written when an address's result is `applied`
+  (`Relay._address_entered`); removed when the snapshot's `printer.found_by` is given and is
+  not `entered`.
+- `printer_outage` (`case`, `lost_at`, `lost_at_least`, `last_message_from`): written by the
+  process whose write put `printer_lost_at` in the record, once an outage.
+  `printer_connected` (`lost_at`, `out_s`, `found_by`, `followed`): by the process whose write
+  removed it. `printer_case` (`case`, `previous`, `tries`, `last_reason`, `rejected_age_s`):
+  at each change of the case the process saw (`Relay._cases`, memory only: after a restart
+  the first case seen is taken without a line), and from `_note_silences` when the connector
+  goes offline with an outage held (`connector_offline`, from the process that wrote
+  `silent_since`).
+
+**The printer object** (`Relay._unreachable_fields`, after the fields as built,
+`_printer_object_as_built`): `id` (`outage.printer_id`: `p` and the first 16 hexadecimal
+digits of the SHA-256 of the record's `group`, `connector` and `paired_at` joined by single
+spaces), `serial_end` (the record's `printer_serial`, else the snapshot's), `address` and
+`address_source` (the snapshot's; `by` from `address_entered` for `entered`), `connector_os`
+(the record's, else the snapshot's `os`), `paired` (`paired_by` and `paired_at`, `you` by user
+key), `outage` (`outage.offline_object` with `offline`, `outage.unreachable_object` with
+`unreachable`, `null` in every other state; `lost_at` from the record, else the same rule
+from the sync held), `followed` (`outage.followed_object`, `null` from 24 hours,
+`FOLLOWED_FOR_S`) and `connection_change`. Every age is moved on by the whole seconds since
+the sync that brought it. Each is `null` with `no_printer`. The `name`
+(`Relay._shown_name`): the record's `printer_name` unless empty or "Bambu Lab printer"; else
+"Bambu Lab" and `printer_reading.model_name` of the record's (else the snapshot's) model and
+serial number; else "Bambu Lab printer".
+
+### A connection change
+
+`Relay.connection_change(asker, printer, values, change=None, entered_age_s=0)` for
+`POST /api/printer/connection-change`, in the contract's order: the user's limit of changes
+(`changes_per_minute`, `429` `delivery.rate_limited`); `404` `delivery.printer_unknown`;
+`422` `delivery.access_code_invalid`, then `422` `delivery.address_invalid`
+(`connection_change.access_code_refusal`, `address_refusal`); `409`
+`delivery.connection_change_unavailable` for a connector heard since the start without the
+abilities (`Relay._lists_change`); then the change held (a new `c` and 16 hexadecimal digits,
+replacing any; or, sent again with its `change`, held under that id when the relay holds it
+or none, or an ended change entered before it, else nothing changed); `202` with the printer
+object, its `connection_change` the change held. Each refusal is a `connection_change` line
+with `status` and `code` (`Relay._refused`). Nothing is written to the store.
+
+The change (`connection_change.Change`) is held in `Relay._changes`, one for each group,
+never in a record, a line or an answer to a page; its `values` are set to `None` when a sync
+names its id and when it ends. Its life, `Relay._change_step` applied at each call, sync,
+status and round:
+
+| `state` | When |
+|---|---|
+| `sending` | From the call until a sync names its `id`; given in every sync answer meanwhile (`Relay.change_for_sync`), and no sync is held while it waits (`Relay.change_waiting` in `may_hold`); a held sync is answered at once (`_wake_holds`) |
+| `collected` | A sync named the `id` (`Relay.change_heard`); the values forgotten |
+| `done` | Every value has a final result (`pending` is not final). A final result is never replaced |
+| `not_collected` | No sync named the `id` within `RelaySettings.connection_change_hold_s` (600) of `asked_at`, the relay's time less `entered_age_s` |
+| `forgotten` | The first sync of a new `boot` names no `id` while the change is `collected` and the run that collected it was another |
+| `too_old` | A sync of a connector that does not list the abilities while it is `sending` |
+
+An ended change is kept, without values, for `RelaySettings.connection_change_kept_s` (3,600)
+after it ended, then forgotten; one for a pairing other than the record's is forgotten at
+once, and unpairing (`_remove_paired`) forgets it. The front server sets neither figure; the
+suite sets them near zero (`test_the_figures_are_settings`). A result for an `id` the relay
+does not hold is one `connection_change_result_dropped` line (`change_id`, `results`) for each
+distinct set of results (at most `MAX_DROPPED` remembered), and dropped. An address
+`applied` writes `address_entered`. The `connection_change` line (`change_id`, `user_key`,
+`values` as names, `state`, `results`, `connector_abilities`) is written at each change of
+state and each result.
+
+**Tests:** `relay/tests/test_relay_outage.py` (the snapshot's forms, the printer object,
+`test_offline_is_connector_offline_whatever_the_connector_sent_last`,
+`test_the_time_of_loss_survives_a_restart_of_the_relay`,
+`test_the_time_of_loss_for_each_kind_of_connector`, `test_the_name_stays_after_a_restart`,
+`test_a_connector_of_before`, `test_the_incidents_snapshots`) and
+`relay/tests/test_relay_connection_change.py` (`test_each_state_of_a_change`,
+`test_a_connector_of_before`, `test_a_held_sync_is_answered_for_a_change`,
+`test_two_users`, `test_each_refusal`, `test_a_second_relay_that_never_held_the_change`,
+`test_no_count_of_rejections`, `test_the_access_code_is_in_no_line_record_or_answer`).
+
 ## Error reports
 
 Every failure the caller can meet is an [error report](../contracts/error-report.md): a
@@ -1993,6 +2122,10 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.pairing_code_unknown` | `pair`: a typed code that no connector offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
 | `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
+| `delivery.printer_unknown` | `connection_change`: the `printer` named is not the id of the group's paired printer (no record, or a record of another pairing; `404`). "This printer is no longer paired with this group.", "Close the printer details and open them again." | no |
+| `delivery.connection_change_unavailable` | `connection_change`: the connector, heard since the relay started, did not list `connection_change` and the ability of every value given in its last request (`409`); `detail` names what it listed and what the change needs. "This printer connector is too old to take changes from this page.", "Restart it on its computer, then enter the change again." | no |
+| `delivery.access_code_invalid` | `connection_change`: an access code that is not 4 to 32 characters, each `!` to `~` (`422`); `detail` names the rule, never the value or its length. "That is not an access code.", "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." | no |
+| `delivery.address_invalid` | `connection_change`: an address that is neither an IPv4 address in dotted form, an IPv6 address, nor a host name of 1 to 253 letters, digits, dots and hyphens (a text of digits and dots only is an IPv4 address or nothing; `422`); `detail` names the rule. "That is not an IP address.", "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." | no |
 | `delivery.request_too_large` | A request body over 65,536 bytes, from a connector or a caller; the one failure of the service among these codes, so its sentence and remedy are exactly [the service's words](../contracts/error-report.md#the-services-words) | no |
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |
