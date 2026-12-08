@@ -15,7 +15,7 @@ This design owns what the page shows in the states `offline` and `unreachable` o
 [the printer object](../../contracts/wizard-front-server.md#the-printer-object). The states
 `not_understood` and `not_heard_from` keep the words they have today.
 [The design of the last print and the printer's state](2026-12-07-last-print-and-printer-state-design.md)
-owns the forms of a time ("2:15 pm", "Sat 2:15 pm", "28 Nov, 2:15 pm"), the badge and how the
+owns the forms of a time ("2:15 pm", "Sat 2:15 pm", "Nov 28, 2:15 pm"), the badge and how the
 last print ended.
 
 Words used here: the **connector** is the printer connector. An **outage** is a stretch in
@@ -138,7 +138,7 @@ the outage.
 Three cases send the user to the computer running the printer connector. A user who did not
 set it up does not know which computer that is. So those cases show:
 
-> The printer connector runs on a Windows computer. Alex Chen paired the printer on 5 Dec.
+> The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.
 
 The first sentence is left out when the computer's system is not known
 ([owner's choice 6](#owners-choice-6-what-every-user-of-the-group-sees-of-the-computer-and-the-network)).
@@ -156,7 +156,7 @@ the system is not known, and a link to
 > The printer connector is the program that links PenguinSlicer to the printer. PenguinSlicer
 > cannot tell whether the printer is on until the printer connector is online again.
 >
-> The printer connector runs on a Windows computer. Alex Chen paired the printer on 5 Dec.
+> The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.
 >
 > What to do
 > 1. Check that this computer is on, awake and connected to the internet.
@@ -203,7 +203,7 @@ The field for the access code is open.
 > 192.168.1.23 when the printer was last connected at 2:15 pm. Its IP address is now
 > 10.0.0.57.
 >
-> The printer connector runs on a Windows computer. Alex Chen paired the printer on 5 Dec.
+> The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.
 >
 > What to do
 > 1. Connect this computer to the network the printer is on.
@@ -254,7 +254,7 @@ are: "The computer running the printer connector looks to be on a different netw
 > macOS is blocking the printer connector from the local network. The printer was last
 > connected at 2:15 pm.
 >
-> The printer connector runs on a Mac. Alex Chen paired the printer on 5 Dec.
+> The printer connector runs on a Mac. Alex Chen paired the printer on Dec 5.
 >
 > What to do
 > 1. On this Mac, open System Settings, then Privacy & Security, then Local Network. Turn on
@@ -664,7 +664,7 @@ address; the page shows neither.
 | Option | What a user sees | What it costs |
 |---|---|---|
 | Nothing | "the computer running the printer connector", with no hint of which one. The cases about the computer and the IP address lose their figures | Nothing shown |
-| The printer's IP address, the computer's IP address, the computer's system and who paired | "The printer connector runs on a Windows computer. Alex Chen paired the printer on 5 Dec.", and the IP addresses in the texts above | Private IP addresses and one person's name are shown to the group. Each user of the group can already pair and unpair the printer |
+| The printer's IP address, the computer's IP address, the computer's system and who paired | "The printer connector runs on a Windows computer. Alex Chen paired the printer on Dec 5.", and the IP addresses in the texts above | Private IP addresses and one person's name are shown to the group. Each user of the group can already pair and unpair the printer |
 | The same, and the computer's name | "…runs on SHOP-LAPTOP" | A computer's name often holds a person's name. The connector does not send it today |
 
 **Recommendation: the second.** A public IP address is shown as "a public IP address". The

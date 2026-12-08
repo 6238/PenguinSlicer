@@ -99,7 +99,9 @@ news.
 ## What each surface shows
 
 Times are in the browser's time zone: "3:12 pm" on the day of the ending; "Sat 3:12 pm" within
-six days; "28 Nov, 3:12 pm" before that. Names and the plate are examples.
+six days; "Nov 28, 3:12 pm" before that. Dates and times are written the US way whatever
+the browser's language: the month before the day, a 12-hour clock with "am" or "pm". Names and
+the plate are examples.
 
 | Case | Printer-status icon | Printer details | Send step, before a send |
 |---|---|---|---|
