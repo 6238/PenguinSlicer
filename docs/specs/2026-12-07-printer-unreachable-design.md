@@ -275,7 +275,8 @@ are: "The computer running the printer connector looks to be on a different netw
 >    until it finishes. Do not turn the printer off during an update.
 > 2. On the printer's screen, open Settings, then WLAN. Read the name of the Wi-Fi network.
 >    It must be the network the computer running the printer connector uses. If the printer
->    is on a guest network, the router may be keeping it apart from other devices.
+>    is on a guest network, the router may be keeping it apart from devices on the main
+>    network, or from other devices on the guest network.
 > 3. Open Settings, then LAN Only. Turn on LAN Only Mode and Developer Mode if either is off.
 > 4. On the same page, read the IP address. If it is not 192.168.1.40, type it under "Change
 >    the IP address" below and press Save.
@@ -297,7 +298,8 @@ device."
 > 1. Check that the printer is turned on. Its screen lights up when touched.
 > 2. On the printer's screen, open Settings, then WLAN. Read the name of the Wi-Fi network.
 >    It must be the network the computer running the printer connector uses. If the printer
->    is on a guest network, the router may be keeping it apart from other devices.
+>    is on a guest network, the router may be keeping it apart from devices on the main
+>    network, or from other devices on the guest network.
 > 3. Open Settings, then LAN Only. Read the IP address. If it is not 192.168.1.40, type it
 >    under "Change the IP address" below and press Save.
 > 4. Check that the computer running the printer connector is on its usual network and is
@@ -381,7 +383,8 @@ What to do
 2. On the printer's screen, open Settings, then WLAN. Read the name of
    the Wi-Fi network. It must be the network the computer running the
    printer connector uses. If the printer is on a guest network, the
-   router may be keeping it apart from other devices.
+   router may be keeping it apart from devices on the main network, or
+   from other devices on the guest network.
 3. Open Settings, then LAN Only. Read the IP address. If it is not
    192.168.1.40, type it under "Change the IP address" below and
    press Save.
