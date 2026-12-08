@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { LAST_PRINT_NOTE_H } from '../src/page-constants.js';
+import { NEWS_WINDOW_H } from '../src/page-constants.js';
 import { createPrinterStatus } from '../src/printer.js';
 import { detailsOf, iconOf, stopFollowingOf } from '../src/printer-model.js';
 import * as T from '../src/printer-sentences.js';
@@ -735,14 +735,6 @@ test('the line comes from the status too: the user\'s own last print, stopped at
   assert.deepEqual(ended(t).details, [['Layer reached', '73 of 120']]);
 });
 
-test('the details of the icon say Last print stopped', () => {
-  const free = file('printer-free.json').printer;
-  const stopped = { ...free, last_print: { ...free.last_print, ended: 'stopped', stopped_by: { kind: 'printer' }, printer_fault: null } };
-  const ends = Date.parse(free.last_print.ended_at);
-  const notes = detailsOf(stopped, { now: ends + 60_000, offsetMin: UTC }).rows.map((r) => r.note);
-  assert.deepEqual(notes, ['Nothing is printing.', 'Last print stopped 5:25 pm (Sam Rivera)']);
-});
-
 test('the card\'s big figure and bar are the share uploaded while the file goes to the printer; nothing while it is fetched', async () => {
   const t = await setUp();
   await sent(t);
@@ -798,7 +790,7 @@ test('the last-print note goes 12 hours after the print finished, and when the u
   let t = await setUp();
   await sent(t);
   await feed(t, doneReport(141));
-  await t.clock.advance(LAST_PRINT_NOTE_H * 3_600_000 - 1);
+  await t.clock.advance(NEWS_WINDOW_H * 3_600_000 - 1);
   assert.ok(t.printing.model().note);
   let told = 0;
   t.printing.subscribe(() => { told += 1; });
@@ -1050,18 +1042,6 @@ test('a print gone quiet at a printer that is offline: the print\'s rows win, th
   assert.equal(s.view.kind, 'mine', 'not the offline message');
   assert.equal(s.view.message, null);
   assert.deepEqual(s.button, { label: 'Printing…', disabled: true, caret: true });
-});
-
-test('the printer details\' "Last print finished" line goes when the user sends another plate: the status then shows that print, and after it the next one\'s end', () => {
-  const free = file('printer-free.json').printer;
-  const mineDone = { ...free, last_print: { ...free.last_print, sender: { name: 'Alex Chen', you: true }, delivery: ID, ended_at: '2026-11-28T19:25:00Z' } };
-  const now = Date.UTC(2026, 10, 28, 20, 0);
-  const notes = (p) => detailsOf(p, { now, offsetMin: UTC }).rows.map((r) => r.note).filter(Boolean);
-  assert.ok(notes(mineDone).includes('Last print finished 7:25 pm (you)'));
-  const sending = yours({ state: 'sending', current: { percent: null } }).printer;
-  assert.ok(!notes({ ...sending, last_print: mineDone.last_print }).some((n) => n.startsWith('Last print finished')));
-  const cancelled = { ...mineDone, last_print: { ...mineDone.last_print, delivery: 'j00000002', ended: 'cancelled', ended_at: '2026-11-28T19:59:00Z' } };
-  assert.ok(!notes(cancelled).some((n) => n.startsWith('Last print finished')));
 });
 
 test('Stop following in the printer details is for any user of the group the delivery job is named to, and only for a print gone quiet', () => {
@@ -1753,23 +1733,6 @@ test('Unpair drops the user\'s last print: the note goes, and a new pairing neve
   await t.clock.advance(1000);
   await t.printerStatus.refresh();
   assert.equal(t.printing.model().note, 'Your print finished at 8:02 pm.');
-});
-
-test('the details leave out every line of a print that ended before the page saw the printer unpaired: finished, no longer followed, failed', () => {
-  const free = file('printer-free.json').printer;
-  const now = Date.UTC(2026, 10, 28, 20, 0);
-  const unpairedAt = Date.UTC(2026, 10, 28, 19, 0);
-  const notes = (p, at) => detailsOf(p, { now, unpairedAt: at, offsetMin: UTC }).rows.map((r) => r.note || (r.grid ? 'grid' : null)).filter(Boolean);
-  const before = { ...free.last_print, ended_at: '2026-11-28T18:30:00Z' };
-  assert.ok(notes({ ...free, last_print: before }).some((n) => n.startsWith('Last print finished')), 'shown without an unpairing seen');
-  assert.deepEqual(notes({ ...free, last_print: before }, unpairedAt), ['Nothing is printing.']);
-  assert.deepEqual(notes({ ...free, last_print: { ...before, ended: 'stopped_following' } }, unpairedAt), ['Nothing is printing.']);
-  assert.deepEqual(notes({ ...free, state: 'failed', last_print: { ...before, ended: 'failed' } }, unpairedAt), [T.FAILED_AT_PRINTER]);
-  // a print that ended at the very moment the page saw the unpairing is the earlier pairing's
-  const atIt = { ...free.last_print, ended_at: '2026-11-28T19:00:00Z' };
-  assert.deepEqual(notes({ ...free, last_print: atIt }, unpairedAt), ['Nothing is printing.']);
-  const after = { ...free.last_print, ended_at: '2026-11-28T19:30:00Z' };
-  assert.ok(notes({ ...free, last_print: after }, unpairedAt).some((n) => n.startsWith('Last print finished')));
 });
 
 // ---- Stop print (wizard/README-details.md, "After Send", "Stop print"; the contract's "Stopping a

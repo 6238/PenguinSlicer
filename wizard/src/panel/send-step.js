@@ -148,9 +148,11 @@ export function createSendStep(section, { slicing, result, store, root, sending 
 
   // The plate-clear line (decision 35), a message of the step's one family, the last thing above
   // the button: "Check that the plate is clear." in bold, then "Send starts the print at once."
+  // While the last ending is news, its sentence leads the line ("Alex Chen's print failed at
+  // 3:12 pm. Check that the plate is clear and PETG is loaded.").
   function clearLine(c) {
     const at = c.rest.indexOf('. ');
-    const what = `${c.strong}${at >= 0 ? c.rest.slice(0, at + 1) : c.rest}`;
+    const what = `${c.lead ? `${c.lead} ` : ''}${c.strong}${at >= 0 ? c.rest.slice(0, at + 1) : c.rest}`;
     const box = message({ kind: 'warn', what, todo: at >= 0 ? c.rest.slice(at + 2) : null });
     box.classList.add('plate-clear-line');
     return box;
@@ -314,6 +316,12 @@ export function createSendStep(section, { slicing, result, store, root, sending 
         warningBox = el('div', 'source-warning');
         nodes.push(warningBox);
       }
+      // a printer notice: a caution in amber above the plate-clear line, Send left on
+      if (v.notice && !away) {
+        const notice = message(v.notice);
+        notice.classList.add('printer-notice');
+        nodes.push(notice);
+      }
       if (v.clearLine && !away) nodes.push(clearLine(v.clearLine));
       printer.replaceChildren(...nodes);
     } else { warningBox = null; printer.replaceChildren(); }
@@ -361,5 +369,12 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     else drawButton();
   });
   draw();
-  return { draw };
+  // endingShown(): the last ending the step tells now ({id, ended}: the plate-clear line led by its
+  // sentence, or the card of the user's own last print), or null; for "seen" (seen-endings.js).
+  function endingShown() {
+    const s = sending ? sending.model() : null;
+    if (!s || slicing.model().kind !== 'done' || s.sent || s.following) return null;
+    return s.view.shown ?? null;
+  }
+  return { draw, endingShown };
 }

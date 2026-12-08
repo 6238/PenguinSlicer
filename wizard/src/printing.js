@@ -16,7 +16,8 @@
 // Every sentence a user reads is the wizard's (printer-sentences.js) or printer delivery's own,
 // from its error report or its progress report's stage_label, shown as they are.
 import { followJob } from './following.js';
-import { LAST_PRINT_NOTE_H, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
+import { lastEndingOf, whenOf, whenWords, windowFrom } from './last-ending.js';
+import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { faultLine, hintLine, hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { STILL_HERE_NOTICE } from './slicing.js';
@@ -473,9 +474,15 @@ function endedLine(e, time) {
 // the send where both moments are known, the layer reached of a print that did not finish, and
 // when it was sent; then the printer's own sentence, the remedy, the folded Details and Slice
 // again, as the line. `samePlate` says whether the plate on the step is the one printed.
-function endedCard(latest, { name, offsetMin, plate }) {
+//
+// The time (the design of Mon 2026-12-07): `latest.when` (whenOfLatest), from the status's
+// `last_ending` for the same delivery job, is an exact time, a span or a bound; the line says it in
+// its honest form, and the cell is the time for an exact one, else "between …" or "before …" under
+// "ended" or "finished"; how long it took only for an exact time.
+function endedCard(latest, { name, offsetMin, plate, now }) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
-  const e = endedLine(latest.ending, time(latest.endedAt));
+  const when = whenOfLatest(latest);
+  const e = endedLine(latest.ending, whenWords(when, { now, offsetMin }));
   if (!e) return null;
   // a send that failed before the print: a short head of the page's, printer delivery's two
   // sentences under it, and no time it "took", since nothing printed
@@ -484,9 +491,12 @@ function endedCard(latest, { name, offsetMin, plate }) {
   if (words(latest.description)) what = T.PRINTED_ON(latest.description, name);
   else if (isNumber(latest.instances)) what = T.PLATE_ON(latest.instances, name);
   else if (name) what = T.PRINTED_ON(null, name);
-  const cells = [[time(latest.endedAt), e.kind === 'done' ? T.ENDED_CELL.finished : T.ENDED_CELL.ended]];
+  const exact = when.kind === 'exact';
+  const cells = [exact
+    ? [whenWords(when, { now, offsetMin, bare: true }), e.kind === 'done' ? T.ENDED_CELL.finished : T.ENDED_CELL.ended]
+    : [whenWords(when, { now, offsetMin }), e.kind === 'done' ? T.ENDED_CELL.finishedWhen : T.ENDED_CELL.endedWhen]];
   const sentAt = isNumber(latest.sentAt) ? latest.sentAt : null;
-  if (!notStarted && sentAt !== null && latest.endedAt - sentAt >= 60_000) cells.push([hoursMinutes((latest.endedAt - sentAt) / 60_000), T.ENDED_CELL.took]);
+  if (exact && !notStarted && sentAt !== null && latest.endedAt - sentAt >= 60_000) cells.push([hoursMinutes((latest.endedAt - sentAt) / 60_000), T.ENDED_CELL.took]);
   const { layer, total } = latest.ending;
   if (e.kind !== 'done' && isNumber(layer) && isNumber(total) && total > 0) cells.push([T.LAYER_OF(layer, total), T.ENDED_CELL.layer]);
   if (sentAt !== null) cells.push([time(sentAt), T.ENDED_CELL.sentAt]);
@@ -506,7 +516,15 @@ function endedCard(latest, { name, offsetMin, plate }) {
   };
 }
 
-// createPrinting({api, clock, store, slicing, printerStatus, panel, offsetMin, random, follow}):
+// The time of the user's latest ended print: the status's last ending for the same delivery job,
+// when the page has one (`latest.when`), else an exact time at the moment the page knows.
+function whenOfLatest(latest) {
+  return latest.when ?? { kind: 'exact', end: latest.endedAt, after: latest.endedAt };
+}
+
+// createPrinting({api, clock, store, slicing, printerStatus, panel, offsetMin, random, follow,
+// newsWindowMs}): `newsWindowMs` is the news window, which the card of the last print and the
+// last-print note last for, from the end (from `ended_after` for a span).
 //   slicing   {model, kept(slice, kept), hold(slice), sliceAgain(), cameBack()}: the sliced plate,
 //             whose keeping a delivery job holds and then moves
 //   model()   {card, note, ended, noteShown, button}: the print card (the followed delivery job's,
@@ -526,7 +544,7 @@ function endedCard(latest, { name, offsetMin, plate }) {
 //   start()   at the opening: the user's last print for the note, on the step that opens
 //   forget()  forgets the opening's answer of GET /api/printer/mine
 //   subscribe(listener)
-export function createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random = Math.random, follow = followJob }) {
+export function createPrinting({ api, clock, store, slicing, printerStatus, panel, offsetMin, random = Math.random, follow = followJob, newsWindowMs = NEWS_WINDOW_MS }) {
   const listeners = new Set();
   let job = null;          // the followed delivery job
   let follower = null;
@@ -583,7 +601,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   function noteEnd() {
     if (noteTimer !== null) { clock.cancel(noteTimer); noteTimer = null; }
     if (!latest || !endedLine(latest.ending, '')) return;
-    const left = latest.endedAt + LAST_PRINT_NOTE_H * 3_600_000 - clock.now();
+    const left = windowFrom(whenOfLatest(latest)) + newsWindowMs - clock.now();
     if (left > 0) noteTimer = clock.after(left, () => { noteTimer = null; tell(); });
   }
   // An end of one of the user's delivery jobs, from any source: the latest is the one the note is about.
@@ -609,7 +627,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (latest && latest.delivery === delivery) {
       const kept = {};
       for (const f of ABOUT_FIELDS) if (latest[f] !== undefined && latest[f] !== null) kept[f] = latest[f];
-      latest = { ...kept, ...known, delivery, endedAt, ending: latest.ending.fromReport && !ending.fromReport ? latest.ending : ending };
+      latest = {
+        ...kept, ...known, delivery, endedAt, ending: latest.ending.fromReport && !ending.fromReport ? latest.ending : ending,
+        // (the last ending's honest time, once the status has given it, is kept)
+        ...(latest.when ? { when: latest.when } : {}),
+      };
     } else if (!latest || endedAt > latest.endedAt) latest = { ...known, delivery, endedAt, ending };
     else return;
     noteEnd();
@@ -622,8 +644,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // The one line for how the user's latest print ended, where the last-print note stands, or null.
   function note() {
     if (!latest || ownLive()) return null;
-    if (clock.now() - latest.endedAt >= LAST_PRINT_NOTE_H * 3_600_000) return null;
-    return endedLine(latest.ending, timeOfDay(latest.endedAt, offsetMin ?? new Date(latest.endedAt).getTimezoneOffset()));
+    const when = whenOfLatest(latest);
+    if (clock.now() - windowFrom(when) >= newsWindowMs) return null;
+    return endedLine(latest.ending, whenWords(when, { now: clock.now(), offsetMin }));
   }
 
   // ---- the followed delivery job
@@ -1177,6 +1200,12 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
           sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null,
         });
       }
+      // the last ending of the same delivery job gives its honest time: exact, a span or a bound
+      const le = lastEndingOf(p);
+      if (latest && le && le.from_penguinslicer === true && le.delivery === latest.delivery) {
+        const when = whenOf(le, { answeredAt: state.printerStatus.answeredAt ?? clock.now() });
+        if (when.kind !== 'unknown') { latest = { ...latest, when }; noteEnd(); }
+      }
       // a refused GET /api/printer/mine is asked again while a print of the user's waits to be placed
       if (unplaced()) settle();
       tell();
@@ -1197,7 +1226,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
         ended: ending,
         noteShown: Boolean(ending) && step !== 'send' && step === noteOn,
         // on the Send step, the card of how it ended in the note's place, above sending again
-        outcome: ending ? endedCard(latest, { name: printerName(), offsetMin, plate: doneSlice() }) : null,
+        outcome: ending ? endedCard(latest, { name: printerName(), offsetMin, plate: doneSlice(), now: clock.now() }) : null,
         button: live ? buttonLabel(job.report, job.printerAt) : null,
       };
     },

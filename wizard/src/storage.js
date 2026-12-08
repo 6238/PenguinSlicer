@@ -12,6 +12,9 @@
 //                                          profile by name, every change), its slice, its step,
 //                                          whether advanced settings is open, and the time last used
 //   part-bytes/<plate_id>/<sha256>.<units> one part's bytes, exactly as they arrived
+//   seen_endings                           the printer's last endings this user has been shown
+//                                          the badge of, and has seen, for the news window
+//                                          (seen-endings.js)
 // A part's bytes are a record of their own, so that a change to the layout or the settings
 // rewrites a few kilobytes and never the plate's parts, which may reach 190 MB.
 //
@@ -42,6 +45,7 @@ const TAB_SELF_RELOAD = 'penguinslicer.self_reload';
 const PLATES = 'plates/';
 const BYTES = 'part-bytes/';
 const CHOICES = ['uploadUnits', 'currentGroup'];
+const SEEN_ENDINGS = 'seen_endings';
 
 export const plateLock = (plateId) => `penguinslicer-plate/${plateId}`;
 const plateKey = (plateId) => `${PLATES}${plateId}`;
@@ -186,7 +190,7 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
           // included: they are the other user's work, and a page for the new user never shows it.
           if (owner !== undefined && owner !== user) {
             for (const key of await records.keys()) {
-              if (key.startsWith(PLATES) || key.startsWith(BYTES) || CHOICES.includes(key)) await records.delete(key);
+              if (key.startsWith(PLATES) || key.startsWith(BYTES) || CHOICES.includes(key) || key === SEEN_ENDINGS) await records.delete(key);
             }
           }
           if (owner !== user) await records.put('owner', user);
@@ -351,6 +355,16 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
     async setChoice(name, value) {
       return queue((r) => r.put(name, value));
     },
+
+    // The record `seen_endings` (seen-endings.js): its value as stored, or null when the browser
+    // gives the page no storage, refuses the read, or holds none.
+    async seenEndings() {
+      if (!records) return null;
+      await writing;
+      try { return (await records.get(SEEN_ENDINGS)) ?? null; } catch { return null; }
+    },
+    // Writes it; resolves to whether it was stored.
+    setSeenEndings: (value) => queue((r) => r.put(SEEN_ENDINGS, structuredClone(value))).then((outcome) => outcome === true),
 
     // Resolves once every write asked for so far is done.
     written: () => writing,

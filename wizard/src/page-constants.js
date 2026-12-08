@@ -73,8 +73,13 @@ export const RECONNECTED_LINE_S = 5;
 // The printer (phase 5; wizard/README-details.md, "The printer, from phase 5"): the printer's
 // status asked every PRINTER_POLL_S, within the user's 120 status requests a minute; the printer
 // details open after DETAILS_OPEN_MS of the pointer's rest on the icon and close DETAILS_CLOSE_MS
-// after it leaves the icon and the details (decision 44); the last print's line goes
-// LAST_PRINT_NOTE_H after the print finished (decision 60).
+// after it leaves the icon and the details (decision 44). The news window (the design of Mon
+// 2026-12-07, "News"): an ending of the printer's last print is news for NEWS_WINDOW_H from its
+// end, one figure for the badge, the ending at the head of the plate-clear line, the sender's card
+// of the last print and the last-print note (decision 60's 12 hours). Each module that reads it
+// takes it as a setting (`newsWindowMs`), which a test sets. An ending's time is exact when the
+// last moment the print was heard going and the moment its end was read are at most
+// EXACT_WITHIN_S apart (the contract's figure, "When it ended").
 export const PRINTER_POLL_S = 10;
 // After a pairing in this tab, the status is asked every PAIRED_POLL_S until its state is no longer
 // not_heard_from, for PAIRED_POLL_FOR_S at most (the contract's "Asking every second after a
@@ -83,7 +88,9 @@ export const PAIRED_POLL_S = 1;
 export const PAIRED_POLL_FOR_S = 30;
 export const DETAILS_OPEN_MS = 150;
 export const DETAILS_CLOSE_MS = 300;
-export const LAST_PRINT_NOTE_H = 12;
+export const NEWS_WINDOW_H = 12;
+export const NEWS_WINDOW_MS = NEWS_WINDOW_H * 3_600_000;
+export const EXACT_WITHIN_S = 40;
 // A rate limit of printer delivery's whose Retry-After is missing or cannot be read (the contract
 // always sends one, 1 to 60 seconds): the pairing form and Send stay off for its longest, a minute.
 export const PAIRING_RATE_LIMIT_FALLBACK_S = 60;
