@@ -1043,6 +1043,98 @@ Built, with the stale limit of 40 seconds and the check of the group: a user of 
 group is told, as for a print the server does not know, that there is no such delivery
 job.
 
+## A printer that cannot be connected to: the connector's half
+
+[The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
+when PenguinSlicer cannot connect to the paired printer, and
+[its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) how it works. This
+section is the connector's half: what it observes, how it decides the case, how it finds a
+printer whose IP address changed, and how it takes a new access code or IP address entered on
+the page. The relay's half, which keeps the outage's facts and carries a change to the
+connector, is described with the relay. Built against fakes and the simulated printer; not yet
+seen at the H2S.
+
+**What the connector observes.** When a try to reach the printer fails, the connector looks
+at the network on a thread of its own, so that it goes on talking to PenguinSlicer meanwhile.
+It opens the printer's two ports, asks the computer's own tools for a ping, for which
+hardware address answers at the printer's IP address, for the computer's own IP address and
+the size of its network, and for the router, and compares them with what it read the last
+time the printer was connected. It looks at the first failed try, when the reason a try fails
+changes, and every 10 minutes while the outage lasts. Each computer's tools print differently:
+the connector reads them through one table for Windows, macOS and Linux, every row of it
+believed until someone records the tools' real output on each system, which then changes the
+table and not the program. A stale entry in the computer's table of neighbours, which outlives
+a printer that was turned off, is never read as the printer answering.
+
+**The case.** From its last try and its last look, never an earlier one, the connector
+decides which of the design's eight cases holds, in the design's order, the first that holds
+deciding. A case whose observation could not be read does not hold. A printer that rejected
+the access code and then stopped responding is "nothing responds", with the rejection kept,
+so that the page can say both.
+
+**The time of the last connection survives a restart.** The connector keeps a small file
+beside its settings with the time a message from the printer last arrived and what the
+computer read of the network then, written at each working connection and at most once a
+minute after. Pairing writes it too, when the printer answers. After a restart during an
+outage, the page can still say when the printer was last connected. A connector whose
+settings folder was written by an earlier version has no such file until the printer next
+connects. The file stays on the computer: hardware addresses never leave it, only a digest
+that shows whether one changed.
+
+**Finding a printer whose IP address changed.** While the case is one where the printer may
+have moved, the connector searches the network its own computer is on: it opens the printer's
+status port at each address, 50 at a time and 1 second each, reads the certificate where one
+opens, and compares the serial number in it with the paired printer's. It sends nothing else,
+no login and no access code. A network of 254 addresses takes about 6 seconds; one of more
+than 1,022 addresses is not searched. It searches 1, 2, 5 and 10 minutes into the outage and
+then every 30 minutes, because a printer that is still starting has its port closed. A search
+that falls due while the case is one where the printer cannot have moved waits, and runs once
+as soon as the case becomes one where it may have. It also listens for the printer's
+announcement while an outage lasts. An announcement alone moves nothing, since anyone can send
+one: the connector checks the serial number at the announced address first. When it finds the
+paired printer elsewhere, it writes the new address to its settings, connects there with the
+access code it has, says so on its screen and tells PenguinSlicer, which shows it in the
+printer details for 24 hours. A device with another serial number is never followed; it is
+noted in the log and shown to nobody.
+
+**The serial check on every connection that sends the access code.** Before the connector
+sends the access code, on either of the printer's ports, it reads the serial number in the
+device's certificate and goes on only when it is the paired printer's. A second printer or a
+device that took the printer's address never receives the access code. The check demands the
+serial number and nothing more, so it cannot lock out a real printer; the issuer and a digest
+of the key are logged at every connection so that a stricter check can be designed from the
+record. The connection check that pairing and the status command run makes the same check,
+and a serial number typed wrong at pairing is now said as such.
+
+**Its model.** The connector asks the printer its model at each connection and passes it on,
+with the name the printer announces, so that the printer's name stays the same across a
+restart of the server. How the printer answers is believed until it is seen at the H2S.
+
+**A new access code or IP address from the page.** The relay hands the connector a change in
+its answer to a sync. The connector takes it at once and, from that moment, replaces the new
+access code in everything it writes or sends: its screen, its log file, its reports and the
+printer's messages it passes on. It tries an IP address at once, for up to 15 seconds, and
+keeps it only when the serial check passes there. It tries an access code at once on a
+connection of its own, whether or not the printer is connected; when the printer accepts it,
+the connector writes it to its settings and connects again with it, with no restart. When the
+printer rejects it, nothing changes. When the printer does not respond, the connector keeps
+the new access code in its memory until it stops, and tries it as soon as the printer
+responds. A wrong value never replaces one that works. Each value's result goes back to
+PenguinSlicer in the next sync, at once. A change for another printer than the connector's is
+not tried at all. The connector says on every request that it can take a change and each of
+the two values, so that a relay can tell a connector of before, which cannot.
+
+**What is logged.** Each look at the network, each certificate of a working connection, each
+following, each address that failed the serial check, and each change taken and each result
+are reports in the connector's telemetry, never with the access code in them.
+
+**What is not settled.** Everything the tools print on each system, whether the printer's
+certificate names its serial number on every model, how the printer tells its model, whether
+its announcement is heard at all, how long it takes to start, and how a managed network takes
+a search are believed until seen. A port that is silent cannot be made on one machine's
+loopback, so the simulated printer stands for a silent printer with ports that refuse; the
+fakes of the fast suite play silence.
+
 ## What the relay keeps, and where
 
 ### Records in a store the front server supplies
