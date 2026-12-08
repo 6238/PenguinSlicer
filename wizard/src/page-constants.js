@@ -87,6 +87,10 @@ export const LAST_PRINT_NOTE_H = 12;
 // A rate limit of printer delivery's whose Retry-After is missing or cannot be read (the contract
 // always sends one, 1 to 60 seconds): the pairing form and Send stay off for its longest, a minute.
 export const PAIRING_RATE_LIMIT_FALLBACK_S = 60;
+// A change of the access code or the IP address (the contract's "What the tab does"): the tab keeps
+// the value it sent until the change's first result or CONNECTION_CHANGE_KEEP_S after Save, as long
+// as the relay holds it, and sends it again within that time only.
+export const CONNECTION_CHANGE_KEEP_S = 600;
 
 // Reloading for a new version (the guide, "The page reloading itself for a new version"): the
 // time since the user last interacted before the page reloads itself.

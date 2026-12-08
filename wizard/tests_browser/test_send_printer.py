@@ -331,15 +331,15 @@ def offline_exact():
     return body
 
 
+# Each case's four lines are tested on Node (tests/sending.test.js); this shows them drawn, in order,
+# with Download, and that the third line opens the printer details, which only a browser shows.
 MESSAGES = [
-    (offline_exact, "The printer connector has been offline for 7 minutes, so you cannot send yet.",
-     "Check that the computer running the printer connector is on and online. Your sliced plate stays ready, "
-     "and Send comes back when the printer connector is online again. Or download the file."),
-    (lambda: other("unreachable"), "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.",
-     "Check that the printer is on and connected to the same network as the computer running the printer connector. "
-     "Your sliced plate stays ready, or download the file."),
+    (offline_exact, "The printer connector is offline.",
+     ["Send is off until the printer connector is online again.", "Open the printer details to see what to do."]),
+    (lambda: other("unreachable"), "PenguinSlicer cannot connect to the printer.",
+     ["Send is off until the printer is connected.", "Open the printer details to see what to do."]),
     (lambda: other("not_understood"), "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.",
-     "Look at the printer's screen; your sliced plate stays ready. Or download the file."),
+     ["Look at the printer's screen; your sliced plate stays ready. Or download the file."]),
 ]
 
 
@@ -348,18 +348,20 @@ def test_a_printer_that_cannot_take_a_plate_shows_its_amber_message_with_downloa
     w = open_send_with(page, printer_server, make())
     box = w.page.locator("#send-printer .msg.warn")
     assert box.locator(".what").inner_text() == what
-    assert box.locator(".todo").inner_text() == todo
+    lines = box.locator(".todo").all_inner_texts()
+    assert lines[:len(todo)] == todo
+    if len(todo) == 2:
+        assert len(lines) == 3 and lines[2].endswith("You can download the file now.")
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     with w.page.expect_download():
         box.locator(".btn", has_text="Download the sliced file").click()
     assert sends(printer_server) == []
     assert no_sideways_scroll(w.page) == []
-
-
-def test_offline_since_before_a_restart_says_at_least(page, printer_server):
-    w = open_send_with(page, printer_server, example("printer-offline-at-least.json"))
-    assert "The printer connector has been offline for at least" in text_of(w, "#send-printer .msg.warn .what")
+    if len(todo) == 2:
+        box.locator("button.open-details").click()
+        w.page.wait_for_selector("#pstat-pop:not([hidden])")
+        assert "What to do" in w.page.locator("#pstat-pop").inner_text()
 
 
 def test_a_printer_not_heard_from_yet_shows_its_line_and_send_is_off(page, printer_server):

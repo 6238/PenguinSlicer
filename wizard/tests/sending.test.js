@@ -18,6 +18,7 @@ import { createSending, notReadFromSpool, sendView } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { unreachableFixture } from './fakes/printer.js';
 
 const file = (name) => example(`wizard-front/${name}`);
 const GROUP = '61a9c0d2e4b7f80012345678';
@@ -158,28 +159,72 @@ test('a printer not heard from yet: Send off, with one line', () => {
   }
 });
 
-test('offline with no print followed: the amber message with the minutes, "at least" when only a bound is known, and Download', () => {
-  const at = status('printer-offline-at-least.json');
-  const p = at.printer;
-  let v = view(at, { now: at.answeredAt + 60_000 });
-  assert.equal(v.kind, 'offline');
-  assert.equal(v.sendOff, true);
-  const minutes = Math.floor((p.silent_for_s + 60) / 60);
-  assert.equal(v.message.what, `The printer connector has been offline for at least ${minutes} minutes, so you cannot send yet.`);
-  assert.equal(v.message.todo, 'Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.');
-  assert.equal(v.message.download, true);
-  const exact = { ...at, printer: { ...p, silent_for_s: 420, silent_at_least: false } };
-  v = view(exact);
-  assert.equal(v.message.what, 'The printer connector has been offline for 7 minutes, so you cannot send yet.');
+test('Send is off in every case, with the four lines', () => {
+  const noAnswer = unreachableFixture('printer-unreachable-no-answer.json').printer;
+  const offline = unreachableFixture('printer-offline-outage.json').printer;
+  // the incident's answer at 2:20:30 pm Pacific; the sliced plate kept until 4:15 pm
+  const at = Date.parse('2026-12-06T22:20:30Z');
+  const expiresAt = Date.parse('2026-12-07T00:15:00Z');
+  const first = {
+    connector_offline: 'The printer connector is offline.',
+    access_code_rejected: 'The printer rejected the access code.',
+    connected_no_status: 'PenguinSlicer connected to the printer, but the printer is not reporting what it is doing.',
+    connector_computer_moved: 'The computer running the printer connector changed networks.',
+    other_device: 'A different printer is at IP address 192.168.1.40.',
+    blocked_on_computer: 'macOS is blocking the printer connector from the local network.',
+    printer_not_accepting: 'A device responds at IP address 192.168.1.40, but PenguinSlicer cannot connect to it. It may be the printer or another device.',
+    no_answer: 'PenguinSlicer cannot connect to the printer.',
+    not_known: 'PenguinSlicer cannot connect to the printer.',
+  };
+  const extra = {
+    connector_computer_moved: { computer: { address_now: '10.0.0.57', address_then: '192.168.1.23', same_network: false, same_router: false } },
+    other_device: { other_serial_end: '9C31' },
+  };
+  for (const [name, what] of Object.entries(first)) {
+    const printer = name === 'connector_offline' ? offline : { ...noAnswer, outage: { ...noAnswer.outage, case: name, ...extra[name] } };
+    const v = sendView({ offered: true, printer, answeredAt: at }, { now: at, filament: 'PETG', offsetMin: 480, expiresAt });
+    assert.equal(v.case, name);
+    assert.equal(v.sendOff, true, name);
+    assert.deepEqual([v.message.what, v.message.todo, v.message.openDetails, ...v.message.more], [
+      what,
+      name === 'connector_offline' ? 'Send is off until the printer connector is online again.' : 'Send is off until the printer is connected.',
+      'Open the printer details to see what to do.',
+      'Your sliced plate is kept until 4:15 pm. You can download the file now.',
+    ], name);
+    assert.equal(v.message.download, true);
+  }
 });
 
-test('out of the connector\'s reach, and a state not understood: their amber messages with Download, Send off', () => {
+test('Send\'s step names the moment the sliced plate is deleted, from the sliced plate\'s expiry on the page\'s clock', async () => {
+  const t = await setUp({ printer: { printer: unreachableFixture('printer-unreachable-no-answer.json').printer } });
+  t.slicing.set({ ...t.slicing.model(), expiresAt: t.clock.now() + 7_200_000 });
+  const more = t.sending.model().view.message.more;
+  assert.match(more[0], /^Your sliced plate is kept until \d{1,2}:\d\d [ap]m\. You can download the file now\.$/);
+});
+
+// These two are a front server of before the outage's fields.
+test('offline with no print followed, from a front server of before: the case connector_offline\'s four lines, and Download', () => {
+  const at = status('printer-offline-at-least.json');
+  const v = view(at, { now: at.answeredAt + 60_000, expiresAt: Date.UTC(2026, 10, 28, 20, 15) });
+  assert.equal(v.kind, 'offline');
+  assert.equal(v.case, 'connector_offline');
+  assert.equal(v.sendOff, true);
+  assert.deepEqual([v.message.what, v.message.todo, v.message.openDetails, ...v.message.more], [
+    'The printer connector is offline.', 'Send is off until the printer connector is online again.',
+    'Open the printer details to see what to do.', 'Your sliced plate is kept until 8:15 pm. You can download the file now.']);
+  assert.equal(v.message.download, true);
+});
+
+test('out of the connector\'s reach from a front server of before, and a state not understood: their amber messages with Download, Send off', () => {
   const base = file('printer-free.json').printer;
   let v = view({ offered: true, printer: { ...base, state: 'unreachable' }, answeredAt: 0 });
   assert.equal(v.kind, 'unreachable');
+  assert.equal(v.case, 'not_known');
   assert.equal(v.sendOff, true);
-  assert.equal(v.message.what, 'Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it.');
-  assert.equal(v.message.todo, 'Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.');
+  assert.equal(v.message.what, 'PenguinSlicer cannot connect to the printer.');
+  assert.equal(v.message.todo, 'Send is off until the printer is connected.');
+  // the sliced plate's deletion not known (a sliced file held for a delivery job): the line without it
+  assert.deepEqual(v.message.more, ['You can download the file now.']);
   assert.equal(v.message.download, true);
   v = view({ offered: true, printer: { ...base, state: 'not_understood' }, answeredAt: 0 });
   assert.equal(v.kind, 'not_understood');

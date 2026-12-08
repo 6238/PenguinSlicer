@@ -55,10 +55,10 @@ STATES = [
     ("printer-printing-yours.json", None, "s-printing", "Printing 38%"),
     ("printer-busy-at-the-printer.json", None, "s-printing", "Printing 12%"),
     ("printer-waiting-for-person.json", None, "s-waiting", "Waiting"),
-    ("printer-gone-quiet.json", None, "s-offline", "Offline"),
-    ("printer-offline-at-least.json", None, "s-offline", "Offline"),
+    ("printer-gone-quiet.json", None, "s-offline", "Not connected"),
+    ("printer-offline-at-least.json", None, "s-offline", "Not connected"),
     ("printer-failed.json", None, "s-failed", "Failed"),
-    ("printer-not-followed.json", None, "s-offline", "Offline"),
+    ("printer-not-followed.json", None, "s-offline", "Not connected"),
     ("printer-paired.json", None, "s-pending", "…"),
     ("printer-no-printer.json", None, "s-none", "No printer"),
     (None, ("sending", {"percent": None}), "s-sending", "Sending"),
@@ -66,7 +66,7 @@ STATES = [
     (None, ("preparing", {"percent": 0}), "s-printing", "Preparing"),
     # a front server of before `preparing`
     (None, ("heating", {"percent": 0}), "s-printing", "Preparing"),
-    (None, ("unreachable", {}), "s-offline", "Offline"),
+    (None, ("unreachable", {}), "s-offline", "Not connected"),
     (None, ("not_understood", {}), "s-unknown", "?"),
 ]
 
@@ -106,10 +106,10 @@ DETAILS = [
                                          'The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061)',
                                          "To stop the print instead, press Stop print."]),
     ("printer-gone-quiet.json", ["Alex Chen (you)", "61%", "No news since"]),
-    ("printer-offline-at-least.json", ["The printer connector has been offline for at least 3 minutes.",
-                                       "Check that the computer running the printer connector is on and online."]),
+    ("printer-offline-at-least.json", ["The printer connector is offline. PenguinSlicer has not heard from it for at least 3 minutes.",
+                                       "What to do", "Check that this computer is on, awake and connected to the internet."]),
     ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
-    ("printer-not-followed.json", ["The printer connector has been offline for 21 minutes.", "Stopped following your print at", "How it ended is not known."]),
+    ("printer-not-followed.json", ["The printer connector is offline. PenguinSlicer last heard from it at", "Stopped following your print at", "How it ended is not known."]),
     ("printer-paired.json", ["Pairing is not finished. The printer connector has not connected yet. Check that it is still running."]),
     ("printer-no-printer.json", ["No printer", "PenguinSlicer needs to be paired with a printer.", "How to pair a printer"]),
 ]
@@ -124,6 +124,76 @@ def test_the_details_of_each_example(page, printer_server, name, says):
     for part in says:
         assert part in text, (part, text)
     assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower()
+
+
+UNREACHABLE = DIST.parent / "tests" / "fixtures" / "unreachable"
+
+
+def unreachable(name):
+    return json.loads((UNREACHABLE / name).read_text(encoding="utf-8"))
+
+
+def test_not_connected_fits_at_320_px_beside_the_badge(page, printer_server):
+    """Whether the longer word fits the header is a matter of laid-out widths, which only a browser
+    gives. The sister design's badge beside the icon is not built, so the icon is measured beside
+    the brand, whose row the badge would share."""
+    w = open_with(page, printer_server, unreachable("printer-unreachable-no-answer.json"), width=320)
+    assert icon(w)["text"] == "Not connected"
+    fit = w.page.evaluate("""() => {
+        const b = document.getElementById('pstat'), t = b.querySelector('.ptext');
+        const brand = document.querySelector('#wiz-header .brand').getBoundingClientRect();
+        const row = document.querySelector('#wiz-header .brand-row').getBoundingClientRect();
+        const box = b.getBoundingClientRect();
+        return {cut: t.scrollWidth > t.clientWidth || b.scrollWidth > b.clientWidth,
+                inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5,
+                clear: box.left >= brand.right, oneLine: box.height <= 24};
+    }""")
+    assert fit == {"cut": False, "inside": True, "clear": True, "oneLine": True}
+    assert no_sideways_scroll(w.page) == []
+
+
+def test_a_case_is_drawn_at_320_px_with_the_mockups_list_grey_block_and_small_form(page, printer_server):
+    """The numbered list, the grey block and the fields' layout inside a 320 px panel, and the
+    access code's field open from the start, are drawn things that only a browser shows; the words
+    are tested on Node (tests/printer-cases.test.js)."""
+    w = open_with(page, printer_server, unreachable("printer-unreachable-no-answer.json"), width=320)
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    pop = w.page.locator("#pstat-pop")
+    assert pop.locator(".pp-sub").inner_text() == "Serial number ending in 4F2A · IP address 192.168.1.40"
+    assert pop.locator("ol.pp-steps > li").count() == 4
+    trouble = pop.locator(".pp-trouble")
+    assert trouble.is_visible()
+    assert trouble.inner_text().startswith("Troubleshooting details")
+    grey = w.page.evaluate("getComputedStyle(document.querySelector('#pstat-pop .pp-trouble')).backgroundColor")
+    assert grey not in ("rgba(0, 0, 0, 0)", "transparent")
+    # the two fields closed, each opened by its link; the fields come before the grey block
+    toggles = pop.locator(".pp-change-toggle")
+    assert toggles.all_inner_texts() == ["Change the access code", "Change the IP address"]
+    assert pop.locator(".pp-change-form:visible").count() == 0
+    order = w.page.evaluate("""() => { const c = document.querySelector('#pstat-pop .pp-change'), t = document.querySelector('#pstat-pop .pp-trouble');
+        return Boolean(c.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }""")
+    assert order is True
+    toggles.nth(1).click()
+    form = pop.locator(".pp-field-address .pp-change-form")
+    assert form.is_visible()
+    assert form.locator("label").inner_text() == "New IP address"
+    assert form.locator(".pp-change-where").inner_text() == "The IP address is on the printer's screen under Settings, then LAN Only."
+    assert form.locator("button[type=submit]").is_disabled()
+    form.locator("input").fill("192.168.1.57")
+    assert form.locator("button[type=submit]").is_enabled()
+    box = pop.bounding_box()
+    panel = w.page.locator("#wizard").bounding_box()
+    assert box["x"] >= panel["x"] - 0.5 and box["x"] + box["width"] <= panel["x"] + panel["width"] + 0.5
+    assert no_sideways_scroll(w.page) == []
+    w.page.keyboard.press("Escape")
+    # the printer rejected the access code: its field open from the start
+    printer_server.set_printer(unreachable("printer-unreachable-access-code-rejected.json"))
+    w.page.clock.run_for(10_000)
+    w.until("return wizard.store.get().printerStatus.printer.outage.case === 'access_code_rejected';")
+    w.page.click("#pstat")
+    assert pop.locator(".pp-field-access_code .pp-change-form").is_visible()
+    assert pop.locator(".pp-field-address .pp-change-form").is_hidden()
 
 
 def test_the_details_of_an_old_connector_carry_its_line_and_link(page, printer_server):

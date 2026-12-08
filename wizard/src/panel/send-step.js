@@ -31,9 +31,11 @@ export function sourceWords(s) {
   };
 }
 
-// createSendStep(section, {slicing, result, store, root, sending}): `root` is the panel, which holds
-// the footer's button; `sending` is sending.js's (none: the step as phase 2 built it).
-export function createSendStep(section, { slicing, result, store, root, sending = null }) {
+// createSendStep(section, {slicing, result, store, root, sending, openPrinterDetails, caseShown}):
+// `root` is the panel, which holds the footer's button; `sending` is sending.js's (none: the step as
+// phase 2 built it); `openPrinterDetails()` opens the printer details (the link of a printer that
+// cannot be connected to); `caseShown(name)` is told each case whose text the step shows.
+export function createSendStep(section, { slicing, result, store, root, sending = null, openPrinterDetails = () => {}, caseShown = () => {} }) {
   const $ = (selector) => section.querySelector(selector);
   const summary = $('#send-summary');
   const printer = $('#send-printer');
@@ -203,9 +205,19 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   // one sentence is a link to the page of instructions on GitHub, opened in a new tab.
   function stateMessage(m) {
     const box = message({
-      kind: m.kind, what: m.what, todo: m.todo,
+      kind: m.kind, what: m.what, todo: m.todo, more: m.more ?? [],
       actions: m.download ? [{ label: R.DOWNLOAD, onClick: () => download() }] : [],
     });
+    // a printer that cannot be connected to: a link that opens the printer details, where the
+    // steps are, as the third line
+    if (m.openDetails) {
+      const open = el('button', 'linkish open-details', m.openDetails);
+      open.type = 'button';
+      open.addEventListener('click', (event) => { event.stopPropagation(); openPrinterDetails(); });
+      const todo = el('div', 'todo');
+      todo.append(open);
+      (box.querySelector('.todo') ?? box.querySelector('.what')).after(todo);
+    }
     if (m.link) {
       const a = el('a', null, m.link.text);
       a.href = m.link.href;
@@ -307,6 +319,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     } else { warningBox = null; printer.replaceChildren(); }
     printerKey = key;
     if (s && m.kind === 'done') setChoice(s);
+    // the page's line when it first shows a case's text, here or in the printer details
+    if (s && m.kind === 'done' && s.view.case && store.get().step === 'send') caseShown(s.view.case);
     // the message of a refused Download stays until the plate is no longer this sliced plate: a
     // changed plate reaches this step only through a new slice, which leaves `done` first
     if (refused && (m.kind !== 'done' || refused.slice !== m.slice)) refused = null;

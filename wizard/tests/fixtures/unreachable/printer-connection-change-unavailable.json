@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connection_change_unavailable",
+  "message": "This printer connector is too old to take changes from this page.",
+  "remedy": "Restart it on its computer, then enter the change again.",
+  "retryable": false,
+  "detail": "connector d3f8a61c09b27e450 listed fault_codes,filament_sources,print_stop,printer_messages,remove_files in its last sync; the change needs connection_change and connection_value_access_code"
+}

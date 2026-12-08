@@ -9,6 +9,7 @@ import { createApi } from '../src/api.js';
 import { REPORTS_PER_MIN, createReports, watchUncaught } from '../src/reports.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { unreachableFixture } from './fakes/printer.js';
 
 const ENVIRONMENT = { browser: 'Chrome', browser_version: '131.0', software_3d: () => true };
 
@@ -38,6 +39,24 @@ test('a failure report carries exactly the contract\'s fields, the page\'s mark 
   const [request] = server.made('POST', '/api/reports/failure');
   assert.equal(request.headers['x-penguinslicer-wizard'], '1');
   assert.equal(request.headers['x-penguinslicer-group'], 'g-1');
+});
+
+test('printer_case_shown once a case: once a page load for each case shown, with the contract\'s fields', async () => {
+  const { server, reports, clock } = setUp({ step: () => 'send' });
+  reports.caseShown('no_answer');
+  reports.caseShown('no_answer');
+  reports.caseShown('access_code_rejected');
+  reports.caseShown('no_answer');
+  reports.caseShown('not_a_case');
+  await clock.advance(0);
+  const bodies = sent(server);
+  assert.deepEqual(bodies, [
+    { page: 'c1e0aa', what: 'printer_case_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, printer_case: 'no_answer' },
+    { page: 'c1e0aa', what: 'printer_case_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, printer_case: 'access_code_rejected' },
+  ]);
+  // the contract's example has the same fields (copied from its "To be built" examples)
+  assert.deepEqual(Object.keys(bodies[0]).sort(), Object.keys(unreachableFixture('report-failure-printer-case.json')).sort());
+  await assert.rejects(reports.failure('printer_case_shown', { printer_case: 'offline' }));
 });
 
 test('a report without a part or a detail leaves those fields out', async () => {

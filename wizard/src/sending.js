@@ -8,6 +8,7 @@
 // (printer-sentences.js); a refusal of a send is printer delivery's (or the front server's) error
 // report, shown as it is. Nothing queues: a send to a printer that cannot take it is refused, never
 // held, and the page never sends again by itself.
+import { caseView, sendLines } from './outage-model.js';
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { sentenceOf } from './pairing.js';
 import { PAIRING_GUIDE, filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
@@ -26,7 +27,7 @@ export const notReadFromSpool = (s) => !s.identified && !s.empty && s.material !
 
 const NONE = Object.freeze({
   kind: 'none', name: null, caret: false, sendOff: false, label: DOWNLOAD,
-  clearLine: null, message: null, line: null, sources: null, preselected: null,
+  clearLine: null, message: null, line: null, sources: null, preselected: null, case: null,
 });
 
 // The words of the button while the user's own plate is on its way or printing (decision 37).
@@ -57,7 +58,12 @@ function mineLabel(state) {
 // `notReadFromSpool`, whether its material and colour were not read from the spool's tag) and
 // `preselected` (the key of the relay's preselection, or null) for "Print from". With no verdict
 // or no sources the step is as before them.
-export function sendView(status, { now, filament, elsewhere = () => false, slice = null } = {}) {
+//
+// In the states offline and unreachable (a printer that cannot be connected to), `case` names the
+// case shown and the message is the design's four lines: `what`, `todo`, `more` (how long the
+// sliced plate is kept, from `expiresAt`, the moment of its deletion on the page's clock, and that
+// it can be downloaded now) and `openDetails`, a link that opens the printer details.
+export function sendView(status, { now, filament, elsewhere = () => false, slice = null, expiresAt = null, offsetMin } = {}) {
   if (!status || !status.offered || !status.printer) return NONE;
   const p = status.printer;
   const answeredAt = status.answeredAt ?? now;
@@ -92,11 +98,17 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
       return view('ready', { sendOff: false, clearLine: { strong: T.CLEAR_PLATE, rest: T.CLEAR_PLATE_REST(filament) } });
     }
     case 'not_heard_from': return view('waiting', { line: T.WAITING_TO_HEAR(p.name) });
-    case 'offline': {
-      const minutes = Math.floor(((p.silent_for_s ?? 0) + Math.max(0, (now - answeredAt) / 1000)) / 60);
-      return view('offline', { message: amber(T.OFFLINE_WHAT(p.name, minutes, p.silent_at_least === true), T.OFFLINE_TODO) });
+    // a printer that cannot be connected to, in each of its nine cases: the case's first sentence,
+    // that Send is off, the way to the printer details, and how long the sliced plate is kept
+    case 'offline':
+    case 'unreachable': {
+      const c = caseView(p, { now, answeredAt, offsetMin });
+      const lines = sendLines(c, { expiresAt, now, offsetMin });
+      return view(p.state, {
+        case: c.case,
+        message: { kind: 'warn', what: lines.what, todo: lines.todo, more: [lines.kept], openDetails: lines.open, link: null, download: true },
+      });
     }
-    case 'unreachable': return view('unreachable', { message: amber(T.UNREACHABLE_WHAT(p.name), T.UNREACHABLE_TODO) });
     case 'not_understood': return view('not_understood', { message: amber(T.NOT_UNDERSTOOD_WHAT(p.name), T.NOT_UNDERSTOOD_TODO) });
     default: return view('held');
   }
@@ -136,8 +148,10 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   };
   const view = () => {
     const state = store.get();
+    const m = slicing.model();
     return sendView(state.printerStatus, {
       now: clock.now(), filament: state.plate.filament, offsetMin, slice: doneSlice(),
+      expiresAt: m.kind === 'done' && Number.isFinite(m.expiresAt) ? m.expiresAt : null,
       // (a send of this page's just accepted is never another plate's, also before it is
       // followed: printing.js's `elsewhere` holds that rule)
       elsewhere: printing && printing.elsewhere ? (delivery) => printing.elsewhere(delivery) : undefined,
