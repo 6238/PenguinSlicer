@@ -212,6 +212,8 @@ def digest(connector_id, mac):
 _PRIVATE = [ipaddress.ip_network(n) for n in (
     '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '127.0.0.0/8',
     'fc00::/7', 'fe80::/10', '::1/128')]
+#: The private IPv4 ranges a search may look in: never loopback or link-local.
+SEARCHED = [ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
 
 
 def travelling(address):
@@ -502,9 +504,11 @@ class Search:
 def addresses_to_search(own, prefix, *, most=SEARCH_MOST_ADDRESSES):
     """Every host address of the computer's network (254 on a network of 256), the
     computer's own among them, as the design counts them; [] when the network is not read,
-    not IPv4, or has more than `most` host addresses."""
+    not IPv4, not within a private range (SEARCHED: a computer whose own address is public
+    would search other people's addresses), or has more than `most` host addresses."""
     network = network_of(own, prefix)
-    if network is None or network.version != 4 or network.num_addresses - 2 > most:
+    if network is None or network.version != 4 or network.num_addresses - 2 > most \
+            or not any(network.subnet_of(private) for private in SEARCHED):
         return []
     return [str(host) for host in network.hosts()]
 

@@ -1086,7 +1086,9 @@ have moved, the connector searches the network its own computer is on: it opens 
 status port at each address, 50 at a time and 1 second each, reads the certificate where one
 opens, and compares the serial number in it with the paired printer's. It sends nothing else,
 no login and no access code. A network of 254 addresses takes about 6 seconds; one of more
-than 1,022 addresses is not searched. It searches 1, 2, 5 and 10 minutes into the outage and
+than 1,022 addresses is not searched, nor a network outside the private ranges that homes,
+schools and offices use (a computer given a public IP address would otherwise open a port at
+other people's addresses). It searches 1, 2, 5 and 10 minutes into the outage and
 then every 30 minutes, because a printer that is still starting has its port closed. A search
 that falls due while the case is one where the printer cannot have moved waits, and runs once
 as soon as the case becomes one where it may have. It also listens for the printer's

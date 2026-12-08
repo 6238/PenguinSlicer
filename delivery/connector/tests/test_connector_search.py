@@ -74,6 +74,15 @@ def test_no_network_larger_than_1022_addresses_is_searched():
     assert observe.addresses_to_search(None, 24) == []
 
 
+def test_only_a_private_network_is_searched():
+    """A computer whose own address is public (some campuses hand them out) would otherwise
+    open the status port at other people's addresses."""
+    for own in ('10.0.0.5', '172.16.4.5', '192.168.1.23'):
+        assert len(observe.addresses_to_search(own, 24)) == 254, own
+    for own in ('8.8.4.23', '100.64.0.5', '169.254.1.5', '127.0.0.5'):
+        assert observe.addresses_to_search(own, 24) == [], own
+
+
 def test_another_serial_is_never_followed():
     looking, notes, network, _clock = searching({'192.168.1.61': OTHER_CERTIFICATE})
     assert looking.link.ip == '192.168.1.40' and looking.link.moves == []

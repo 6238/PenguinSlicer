@@ -4898,7 +4898,7 @@ answers is believed until the session at the H2S and a calibration run on each s
 | Module | What it holds |
 |---|---|
 | `outage.py` | `Outage`: the outage's facts, fed by the printer library's thread (`attempting`, `failed`, `connected`, `lost`, `heard`, `other_serial`), the run loop (`tick`) and the looking thread (`take_probe`, `take_search`, `followed_to`); `decide`, the case; `report`, the sync's `outage`; `followed`; `OutageSettings`, every interval |
-| `observe.py` | `TOOLS`, each system's tools as a believed table; `probe`, the observations of appendix B; `network_facts`; `search` and `addresses_to_search`; `travelling`, the rule of addresses; `digest`, a hardware address as the log holds it; `Tools`, every network piece as an argument |
+| `observe.py` | `TOOLS`, each system's tools as a believed table; `probe`, the observations of appendix B; `network_facts`; `search` and `addresses_to_search` (a network within `SEARCHED`, 10/8, 172.16/12 and 192.168/16, of at most 1,022 host addresses; else none); `travelling`, the rule of addresses; `digest`, a hardware address as the log holds it; `Tools`, every network piece as an argument |
 | `last_connection.py` | the file of the last connection, `last-connection.json` in the connector's home: `load`, `save`, `refreshed` |
 | `certificate.py` | `read`, a reader of a certificate's DER form (the subject's and the issuer's common names, the SHA-256 of the public key); `CheckedContext`, the serial check; `OtherSerial`, an `ssl.SSLError` |
 | `connection_change.py` | `read` (the sync answer's `connection_change` checked against the contract), `Changes` (the change held, its results, the access code kept `pending`) |
