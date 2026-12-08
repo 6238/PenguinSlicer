@@ -4135,8 +4135,11 @@ Built (`penguin_front.guides`; contract:
 [`GET /guides/<guide>`](../contracts/wizard-front-server.md#get-guidesguide--a-guide-page)).
 A guide page is a document for people who use PenguinSlicer, served at `GET /guides/<guide>`
 to anyone with the address, with no sign-in, so that a link to it can be passed around. The
-one page today is `petg-profiles`, made from
-[the PETG profiles guide](../docs/guides/petg-profiles.md).
+pages today are `petg-profiles`, made from
+[the PETG profiles guide](../docs/guides/petg-profiles.md), and `printer-connector`, made
+from [the printer connector's guide](../docs/guides/printer-connector.md), which the printer
+details link to at its headings `#check-that-it-is-running` and `#restart-it`
+([the wizard and the front server](../contracts/wizard-front-server.md#the-guide-page-the-steps-link-to)).
 
 - **Where the pages are.** One file each in `src/penguin_front/guide_pages/`, named
   `<guide>.html`, a name of lower-case letters, digits and single hyphens (`guides.NAME`);
