@@ -3451,7 +3451,7 @@ printing, whether PenguinSlicer sent the print or someone started it at the prin
 screen, so it has nothing to tell that connector that cannot wait ten seconds.
 
 **What the relay concludes from silence.** A connector is online if its last sync was within
-2 minutes (`RelaySettings.online_s`); past that the printer-status icon shows Offline and
+2 minutes (`RelaySettings.online_s`); past that the printer-status icon shows Not connected and
 Send is disabled (a healthy idle connector is never silent for much more than a minute, so two
 minutes is two missed rounds). A running delivery job's report is fresh while the connector's
 last sync is at most 40 seconds old (`STALE_AFTER_SECONDS`); past that it is marked stale,

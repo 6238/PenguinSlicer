@@ -10,10 +10,11 @@ changes the access code or the IP address from the page.
 **Read first:** [the design](../specs/2026-12-07-printer-unreachable-design.md), which holds
 every word a user reads, and [its reference](../specs/2026-12-07-printer-unreachable-reference.md),
 which holds the mechanisms. Then the four contract sections headed "To be built: a printer
-that cannot be connected to", in [the connector and the relay](../../contracts/connector-relay.md#to-be-built-a-printer-that-cannot-be-connected-to),
-[the relay and its caller](../../contracts/relay-caller.md#to-be-built-a-printer-that-cannot-be-connected-to),
-[the wizard and the front server](../../contracts/wizard-front-server.md#to-be-built-a-printer-that-cannot-be-connected-to)
-and [the error report](../../contracts/error-report.md#to-be-built-a-printer-that-cannot-be-connected-to).
+that cannot be connected to", moved at integration into their contracts' bodies as "A printer
+that cannot be connected to": in [the connector and the relay](../../contracts/connector-relay.md#a-printer-that-cannot-be-connected-to),
+[the relay and its caller](../../contracts/relay-caller.md#a-printer-that-cannot-be-connected-to),
+[the wizard and the front server](../../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to)
+and [the error report](../../contracts/error-report.md#printer-deliverys).
 Then the repository's `CLAUDE.md`, and the `README-details.md` of the component you change.
 
 Every name that passes between two components is already in those contract sections: the
@@ -97,8 +98,8 @@ links to the guide page. The wizard's fake front server gains the route and the 
 
 ### Unit D: the guide page for the printer connector
 
-**Owns:** `docs/guides/printer-connector.md` (new, from
-[the draft](../orchestration/printer-unreachable/guide-draft.md), which stays as it is),
+**Owns:** `docs/guides/printer-connector.md` (new, from a draft that unit D removed once the
+guide replaced it; it is in the repository's history),
 `front/src/penguin_front/guide_pages/printer-connector.html` (new, made by
 `python3 front/scripts/render_guide.py docs/guides/printer-connector.md`),
 [How to pair a printer](../guides/how-to-pair-a-printer.md) (a section on a changed access

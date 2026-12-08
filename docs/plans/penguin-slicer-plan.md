@@ -395,6 +395,39 @@ Sun 2026-12-06:
   open one, and that an id beginning with `I` is an instance a pattern made. Next is the
   owner's: a deploy and a third use, [the owner's guide](../guides/onshape-panel-setup.md).
 
+- **A printer that cannot be connected to was built on Tue 2026-12-08**
+  ([the design](../specs/2026-12-07-printer-unreachable-design.md),
+  [its reference](../specs/2026-12-07-printer-unreachable-reference.md) and
+  [its build plan](2026-12-08-printer-unreachable-plan.md)), and is not yet deployed or seen at
+  the H2S. The printer details say which of nine cases holds (the printer rejected the access
+  code, it accepted a login and sends nothing, the computer moved, another device answers,
+  something on the computer blocks the connection, the printer refuses connections, it does
+  not answer, the printer connector is offline, or not known), when the printer was last
+  connected and what to do, with grey troubleshooting details; the icon reads Not connected.
+  The printer connector looks at the network when it cannot connect, searches its own
+  network for the printer by its serial number and follows it to a new IP address, and never
+  sends the access code to a device whose certificate names another serial number. Any user
+  of the group can enter a new access code or IP address in the printer details; the relay
+  holds it in memory only, for up to 10 minutes, and no log line holds it. A guide page for
+  the printer connector (checking it, starting it, restarting it) is served at
+  `/guides/printer-connector`. The fast suites join the two halves on one fake clock, and a
+  joined test takes a changed access code from the page to the real printer connector beside
+  the simulated printer; its first run found the front server's log withholding every
+  result of a change, fixed. Still believed: that the certificate names the serial number on
+  every model and whether its issuer and key survive a restart, a firmware update and a new
+  access code (`printer_certificate` lines); the H2S's answer to the model question
+  (the first sync's model and name); the announcement heard at all (`printer_followed` by
+  `discovered`); each system's network tools (a calibration run on Windows, macOS and Linux);
+  how long the H2S takes to start (the searches before `printer_connected`); how a managed
+  network takes a search (reports from one); the screens' places; which case LAN Only Mode
+  or Developer Mode off and a guest network give (`printer_probe`); whether the printer slows
+  repeated wrong logins and how often a connector is offline when an access code changes
+  (`connection_change`); and a printer rejecting logins while it starts (`printer_case`).
+  Each, with what settles it, is in
+  [the build plan's list](2026-12-08-printer-unreachable-plan.md#what-stays-believed-after-the-build),
+  which [the session at the H2S](../guides/session-at-the-h2s.md#a-printer-that-cannot-be-connected-to)
+  turns into cases to make at the printer. Next is the owner's: a deploy, and those cases.
+
 - **A first round of work on quality and serviceability was built on Mon 2026-12-07,** after
   the first days of real use: [a regular look for the errors users meet](../error-looks.md),
   with the log's errors grouped and a report of whether slicing queued; a filament source
@@ -562,7 +595,7 @@ Sun 2026-12-06:
   services' empty entries in the Railway project's `staging` environment are for the Railway
   project's owner to remove or leave
   ([the hosting guide](../guides/hosting.md#the-two-empty-entries-in-staging)).
-- **The joined suite** is, from Sun 2026-12-06, a smoke run of fourteen tests that wait on no
+- **The joined suite** is, from Tue 2026-12-08, a smoke run of fifteen tests that wait on no
   real interval ([its README](../../together/README.md)): the front server and the slice
   service together over HTTP (the walk to a download, a slice service killed mid-slice, one
   drained at a stop, a slice collected at start, the last lines gathered at a stop); the
@@ -573,9 +606,10 @@ Sun 2026-12-06:
   command's walk over them as the test identity;
   and the front server running the real relay beside the real connector and the simulated
   printer (the connector's story in the log folder with no secret, the browser walk from
-  pairing to a finished print, a restart of the front server during a print, and
-  `connector.py` downloaded from the front server and run with the machine's `uv` as far as a
-  paired connector). Every
+  pairing to a finished print, a restart of the front server during a print, a printer whose
+  access code changed shown on the page and the new code typed there reaching the connector,
+  and `connector.py` downloaded from the front server and run with the machine's `uv` as far
+  as a paired connector). Every
   other behaviour it once ran is held by a fast suite. The three walks run with the real Orca
   too, outside the run
   ([the seam of the wizard and the front server for the printer](../orchestration/printer/seam-wizard-front-printer.md)).
@@ -991,9 +1025,9 @@ Not part of the phases, and in no order.
 | **Edit screens for the configuration** | A feature of their own, in no phase yet, with a design spec of their own. Until they exist the configurations are a fixed set: the built-in default and documents the owner puts into the state bucket by hand, following the annotated example in [its contract](../../contracts/configuration.md). |
 | **Permissions inside a group** | Every user of a group may edit its configuration, pair its printer and send a print from anywhere. Limits are added if a group needs them. |
 | **More than one printer for a group** | The design links one group to one connector. |
-| **One printer connector serving several printers, each added and changed from the page** | Asked by the owner on Sun 2026-12-06, with the entry "Several printers for a group" below. One installed printer connector should talk to several printers, and a user should add a printer (its serial number, IP address and access code) and change those values entirely from the page, never at the computer running the printer connector. The design of a printer that cannot be connected to (draft pull request 151) shapes its change of an access code or an IP address from the page as the first use of that route; adding a printer still needs a printer connector that holds several printers and a way to name a printer before it has ever connected. |
+| **One printer connector serving several printers, each added and changed from the page** | Asked by the owner on Sun 2026-12-06, with the entry "Several printers for a group" below. One installed printer connector should talk to several printers, and a user should add a printer (its serial number, IP address and access code) and change those values entirely from the page, never at the computer running the printer connector. The change of an access code or an IP address from the page, built on Tue 2026-12-08 with a printer that cannot be connected to, is the first use of that route; adding a printer still needs a printer connector that holds several printers and a way to name a printer before it has ever connected. |
 | **A group's own label for a filament source** | Asked for on Sun 2026-12-06 after the first use with an AMS: spools without a tag show whatever a person set on the printer's screen, which was wrong for every slot (three black spools and a white one shown as red, white, yellow and grey), and the printer's list has no entry for some filaments (Polymaker G-Flex PETG). A user would type what is really in a slot in the printer details; it is shown beside the printer's own label and kept for the group until the slot's spool changes. It needs design: how PenguinSlicer knows a slot's spool changed, and whether the label takes part in the plate's check of its filament. |
-| **A printer that cannot be connected to, and the last print's ending** | Two designs written Sun 2026-12-06 and Mon 2026-12-07, in draft pull request 151, waiting for the owner's reading and choices: what the printer details show when the printer connector cannot connect to the printer (the cases it can tell apart, when the printer was last connected, what to check, following a printer to a new IP address by its serial number, and the access code or IP address changed from the page), after a printer that rejoined a guest network and then rejected its access code left the page saying only that it did not answer; and the entry "What the panel shows of a print that ended long ago" below. Neither is built. |
+| **The last print's ending** | A design written Sun 2026-12-06 beside the design of a printer that cannot be connected to, in draft pull request 151, waiting for the owner's reading and choices: the entry "What the panel shows of a print that ended long ago" above, and the badge and last-print sentence its worked examples show beside the printer-status icon. Not built. The design of a printer that cannot be connected to, written with it, was built on Tue 2026-12-08 ([Where things stand](#where-things-stand)); what it leaves believed is in [its build plan](2026-12-08-printer-unreachable-plan.md#what-stays-believed-after-the-build), each with what real use must record. |
 | **Profiles made and edited from advanced settings, and advanced settings turned off for some users** | Asked by the owner on Sun 2026-12-06. An administrator should be able to make a profile, or change one, from the settings of advanced settings and save it into the group's configuration under a name, so that a group's profiles need no file written by hand; and an administrator may want advanced settings hidden from the users of the group who are not administrators, so that they print with the group's profiles only. It needs design, with the two entries above it: what a saved profile holds (today a profile is one of Orca's process profiles with replacements, [the configuration](../../contracts/configuration.md)), who is an administrator once not every user is, and what a user without advanced settings sees of a profile's settings. |
 | **Several printers for a group, some reachable only some of the time** | Asked by the owner on Sun 2026-12-06, and wider than the entry above: a group should be able to pair several printers and choose among them on the Send step, among them printers at users' homes whose printer connector runs only when its computer is on. It needs design: how a printer is named and chosen, who of the group may send to which printer (a printer at someone's home is not everyone's), what the printer-status icon and the Send step show for a printer that is not reachable now, whether a plate may be sent to wait for a printer that comes back later, and what a plate sliced for one printer's profile means for another. Printers at users' homes are also the chance to try other models and other makers' printers (the owner, Sun 2026-12-06): each is a calibration run for the entries "Other Bambu Lab models" and "Printer adapters for other brands" below. |
 | **A queue of plates, started one after another at the printer** | Asked by the owner on Sun 2026-12-06. Users should be able to send several plates to a printer to wait in order; when a print ends, a person at the printer takes the finished plate off, puts an empty one on and confirms, and the next plate starts by itself. It needs design: where the queue lives and who may reorder or remove what is in it, how the person at the printer confirms that the plate was changed (at the printer's screen, on the printer connector's computer or in PenguinSlicer on a phone) so that no print ever starts onto a plate still holding parts, what happens to the queue when a print fails or is stopped, and how it sits with several printers (the entry above). |
@@ -1018,6 +1052,6 @@ Not part of the phases, and in no order.
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
 | **A pool of slice service processes, sized by how busy slicing is** | Asked by the owner on Sun 2026-12-06. The figures exist since Mon 2026-12-07: the log's report of slicing says how many slice jobs ran, how many waited behind another, the longest wait and the longest slice, and [the regular look for errors](../error-looks.md) reads it. If slice jobs wait often, more than one slice service process, and possibly a pool that grows when slice jobs wait and shrinks when none do, sized for the least cost that keeps the wait short. It needs design: a slice job lives in the memory of the slice service process that accepted it, so the front server must keep sending a slice job's requests to its own process; what starts and stops a process at the host and how fast; and what a user is told while a process starts. The entry below is the same change seen from the design. |
 | **More than one slice container** | The design has one. |
-| **A guide page for the printer connector: checking it, starting it and restarting it** | Asked by the owner on Mon 2026-12-07. Messages that tell a user to start or restart the printer connector should name the action and link to a guide page served at the hosted address, not give a command, because how the printer connector is started differs from one computer to the next (a terminal window on one, a script that runs at logon on another) and is due to be redesigned. The page is written around the start process of the day (today `uv` and `connector.py`: the status command to check, the run command to start, stopping and starting to restart, what happens after the computer restarts, what to do when a command fails) and is brought up to date when the process changes. It waits for the design of a printer that cannot be connected to (draft pull request 151), whose messages link to it, and is written with that build or with the redesign of the start, whichever comes first. A wider documentation site, with an index of the guide pages, is not asked for yet. |
+| **The guide page for the printer connector, tried on each system** | Asked by the owner on Mon 2026-12-07 and written with the build of a printer that cannot be connected to on Tue 2026-12-08: [the printer connector: starting it, restarting it and checking that it is running](../guides/printer-connector.md), served at the hosted address, which the printer details' steps link to instead of giving a command. It is written around the start of the day (`uv` and `connector.py`) and is brought up to date when the start is redesigned. What waits: every command on Windows, the starts at sign-in (Task Scheduler, a login item) and whether a new Local Network permission on a Mac needs Terminal quit and opened again are untried; what happens when two copies of the printer connector run at once is not known, and nothing stops a second copy. Each is tried at a real computer and the page corrected. A wider documentation site, with an index of the guide pages, is not asked for yet. |
 | **A connector that installs itself to start at boot** | Starting the connector is the job of whoever runs its computer. A later version may make it a single file that installs itself. |
 | **Printer adapters for other brands, the preview image on the printer's screen, file names that say which part and when** | Each is new design, described in the [first hardware test notes](https://github.com/chondl/PenguinCAM-notes/blob/main/handoffs/2026-10-09-printer-relay-first-hardware-test.md). |

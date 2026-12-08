@@ -366,7 +366,7 @@ the connector is started again it reconnects and works, with no pairing again.
   the connector is then refused, shows a new pairing code at once and says to unpair the
   printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
   a week, with and without a restart of the front server meanwhile.
-- **While the connector is silent** the printer-status icon shows Offline, the printer
+- **While the connector is silent** the printer-status icon shows Not connected, the printer
   details say how long the printer connector has been offline
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
   is disabled with a message that Send comes back when the printer connector is online again. The connector's
@@ -467,7 +467,7 @@ gone by not hearing from it, and the two limits are set by the rhythms above.
 
 | Rule | Its limit | What happens past it |
 |---|---|---|
-| A connector is online | Its last sync was within 2 minutes | The connector is offline: the printer-status icon shows Offline, Send is disabled, and the relay notes the time of the connector's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
+| A connector is online | Its last sync was within 2 minutes | The connector is offline: the printer-status icon shows Not connected, Send is disabled, and the relay notes the time of the connector's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
 | A running delivery job's progress report is fresh | The connector's last sync was within 40 seconds | The progress report is marked **stale**: its figures are shown as old, with the time they are from, and never as current. The wizard's guide says of such a print that it has gone quiet |
 
 A healthy idle connector is never silent for much more than a minute, so two minutes means
@@ -940,7 +940,7 @@ it.
 | What went away | Before the start gate | After the start |
 |---|---|---|
 | **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, the progress report is marked stale at once, its figures being from before, and two minutes of that end the delivery job saying the print is no longer under way |
-| **The connector** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the connector never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted connector finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
+| **The connector** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the connector never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Not connected after 2 minutes. A restarted connector finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
 | **The link between them** | The same as the connector going away: the connector cannot start without the relay's yes | The same; whatever the connector could not report it sends again until the relay has it |
 
 **The front server restarts.** Before the start gate, the connector's next
@@ -1375,7 +1375,9 @@ it, is believed and not yet seen.
 
 ## A printer that cannot be connected to: the relay's half
 
-Built in the relay and tested on fake clocks, not yet met in a real outage at the H2S. The
+Built in the relay and tested on fake clocks, joined with the connector's half on one fake
+clock and, for a changed access code, with the real processes beside the simulated printer;
+not yet met in a real outage at the H2S. The
 printer connector's half (what it observes, the search, following a printer to a new IP
 address, the serial check and trying a change) has a section of its own.
 [The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
@@ -1461,7 +1463,7 @@ printer is a considered guess until the session at the H2S.
 | Held wait, 55 seconds (built) | How long an idle connector's sync goes unanswered; so about one request a minute for each idle connector | Under Cloudflare's 125 seconds and Railway's five minutes for a request without data | A test on a fake clock: answered at 55 seconds with nothing, at once on a send |
 | Each second while taking a delivery job (built; without the held wait, at most once a second while progress moves) | How stale the Send step is, and how long a cancel takes to reach the connector | The progress report's contract: at least every second while the fraction moves | A fake-clock test |
 | Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing connector | The design | A fake-clock test |
-| Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
+| Online within 2 minutes (built) | When the icon says Not connected and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
 | Stale after more than 40 seconds (built) | How long a connector that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
 | A pairing code offered every 6 seconds (built), the same for every person: a figure only the tests replace | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
 | About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
@@ -2719,7 +2721,7 @@ To be learned, as soon as the front server is hosted (the plan's phase 3) and be
 the session at the H2S: whether Cloudflare's protection against automated clients ever
 answers a connector with a challenge page meant for a browser. The connector already
 recognises such a page and says so in its log. Why it matters: a challenged connector
-cannot sync, so its printer reads Offline for no fault of the group's. The decision
+cannot sync, so its printer reads Not connected for no fault of the group's. The decision
 that depends on it: whether the connector's requests need an exception at Cloudflare.
 
 #### Windows

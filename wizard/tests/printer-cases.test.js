@@ -8,6 +8,9 @@
 // Pacific time's offset in December (480 minutes behind UTC), as the design's examples are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
 import { CASES, caseView, moment } from '../src/outage-model.js';
@@ -159,6 +162,17 @@ test('the steps that start or restart the printer connector link to the guide pa
   assert.deepEqual(links('blocked_on_computer'), [null, { text: 'How to restart the printer connector', href: `${GUIDE}#restart-it` }]);
   for (const name of CASES.filter((c) => c !== 'connector_offline' && c !== 'blocked_on_computer')) {
     assert.ok(links(name).every((l) => l === null), name);
+  }
+});
+
+test('each link to the guide page resolves to a heading of the page the front server serves', () => {
+  const served = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'front', 'src', 'penguin_front', 'guide_pages', 'printer-connector.html'), 'utf8');
+  const hrefs = CASES.flatMap((name) => view(EACH_CASE[name].printer).steps.map((s) => s.link?.href).filter(Boolean));
+  assert.ok(hrefs.length >= 2);
+  for (const href of hrefs) {
+    const [page, anchor] = href.split('#');
+    assert.equal(page, GUIDE);
+    assert.match(served, new RegExp(`<h[1-6] id="${anchor}">`), href);
   }
 });
 

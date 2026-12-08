@@ -9,7 +9,8 @@ printer library, meets a printer whose access code was changed at its screen (th
 printer started again with another) and sends its case through the real relay to the real page,
 which shows it; and an access code typed into that page's field reaches the real printer
 connector through the front server and a held sync, is tried at the printer and taken, with the
-access code in no line of the front server's log folder and none of the connector's screen.
+access code in no line of the front server's log folder, of the connector's screen or of its
+log file.
 Each half's rules are held by the fast suites against fakes of the other
 (delivery/tests/test_connection_change_together.py joins the two halves in one process, on a
 fake printer link).
@@ -80,4 +81,7 @@ def test_a_printer_whose_access_code_changed_is_shown_and_the_code_typed_in_the_
     assert not [text for text in texts if new_code in text], "the access code in the log folder"
     assert not [text for text in wizard_connector.screen() if new_code in text], \
         "the access code on the connector's screen"
+    log_file = wizard_connector.home / "logs" / "connector.log"
+    assert log_file.is_file() and new_code not in log_file.read_text(), \
+        "the access code in the connector's log file"
     assert w.problems == []
