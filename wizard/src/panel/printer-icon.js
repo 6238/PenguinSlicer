@@ -293,7 +293,8 @@ export function createPrinterIcon(root, {
     if (hidden) { close(); return; }
     const model = iconOf(status ? status.printer : null, {
       now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
-      unpairedAt: unpairedOf(status), seen: seen ? seen.isSeen : () => false,
+      // (no badge until the browser's record of seen endings has been read once)
+      unpairedAt: unpairedOf(status), seen: seen ? (id) => !seen.known() || seen.isSeen(id) : () => false,
     });
     icon.className = `pstat s-${model.key}`;
     icon.querySelector('.ptext').textContent = model.text;

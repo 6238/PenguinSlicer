@@ -57,7 +57,8 @@ STATES = [
     ("printer-waiting-for-person.json", None, "s-waiting", "Waiting"),
     ("printer-gone-quiet.json", None, "s-offline", "Not connected"),
     ("printer-offline-at-least.json", None, "s-offline", "Not connected"),
-    ("printer-failed.json", None, "s-failed", "Failed"),
+    # a front server of before the last ending: read as free, never Failed
+    ("printer-failed.json", None, "s-idle", "Free"),
     ("printer-not-followed.json", None, "s-offline", "Not connected"),
     ("printer-paired.json", None, "s-pending", "…"),
     ("printer-no-printer.json", None, "s-none", "No printer"),
@@ -108,8 +109,8 @@ DETAILS = [
     ("printer-gone-quiet.json", ["Alex Chen (you)", "61%", "No news since"]),
     ("printer-offline-at-least.json", ["The printer connector is offline. PenguinSlicer has not heard from it for at least 3 minutes.",
                                        "What to do", "Check that this computer is on, awake and connected to the internet."]),
-    ("printer-failed.json", ["Stopped", "layer 51 of 134"]),
-    ("printer-not-followed.json", ["The printer connector is offline. PenguinSlicer last heard from it at", "Stopped following your print at", "How it ended is not known."]),
+    ("printer-failed.json", ["Nothing is printing."]),
+    ("printer-not-followed.json", ["The printer connector is offline. PenguinSlicer last heard from it at"]),
     ("printer-paired.json", ["Pairing is not finished. The printer connector has not connected yet. Check that it is still running."]),
     ("printer-no-printer.json", ["No printer", "PenguinSlicer needs to be paired with a printer.", "How to pair a printer"]),
 ]
@@ -150,6 +151,82 @@ def test_not_connected_fits_at_320_px_beside_the_badge(page, printer_server):
     }""")
     assert fit == {"cut": False, "inside": True, "clear": True, "oneLine": True}
     assert no_sideways_scroll(w.page) == []
+
+
+LAST_ENDING = json.loads((DIST.parent / "tests" / "fakes" / "last-ending" / "printer-free-news-failed.json").read_text(encoding="utf-8"))["printer"]["last_ending"]
+
+
+def with_news(body):
+    """`body` with the last ending of the copy of the contract's example "news, failed" (ten minutes
+    old on the page's clock, so news) and no printer notice."""
+    body = copy.deepcopy(body)
+    body["printer"]["last_ending"] = copy.deepcopy(LAST_ENDING)
+    body["printer"]["printer_notice"] = None
+    return body
+
+
+BADGE_WORDS = [
+    ("printer-free.json", None, "Free", "b-failed"),
+    ("printer-unreachable-no-answer.json", None, "Not connected", "b-failed"),
+    ("printer-offline-at-least.json", None, "Not connected", "b-failed"),
+    # a print going, or no answer the badge can sit beside: no badge
+    ("printer-printing-yours.json", None, "Printing 38%", None),
+    ("printer-waiting-for-person.json", None, "Waiting", None),
+    (None, ("sending", {"percent": None, "sent_percent": 40}), "Sending 40%", None),
+    (None, ("preparing", {"percent": 0}), "Preparing", None),
+    ("printer-no-printer.json", None, "No printer", None),
+]
+
+
+@pytest.mark.parametrize("name, built, word, badge", BADGE_WORDS, ids=[b[0] or b[1][0] for b in BADGE_WORDS])
+def test_the_badge_at_320_px_beside_each_word(page, printer_server, name, built, word, badge):
+    """Whether the badge and the icon's word fit the header together is a matter of laid-out
+    widths, which only a browser gives: at 320 px the icon keeps one line, stays clear of the
+    brand and inside its row, and the badge sits on the glyph, left of the dot and the word."""
+    body = example(name) if name else in_state(built[0], **built[1])
+    if body["printer"]["state"] != "no_printer":
+        body = with_news(body)
+    w = open_with(page, printer_server, body, width=320)
+    assert icon(w)["text"] == word
+    fit = w.page.evaluate("""() => {
+        const b = document.getElementById('pstat'), t = b.querySelector('.ptext');
+        const badge = b.querySelector('.pbadge'), dot = b.querySelector('.pdot'), glyph = b.querySelector('svg');
+        const brand = document.querySelector('#wiz-header .brand').getBoundingClientRect();
+        const row = document.querySelector('#wiz-header .brand-row').getBoundingClientRect();
+        const box = b.getBoundingClientRect(), on = badge.getBoundingClientRect(), g = glyph.getBoundingClientRect();
+        return {cut: t.scrollWidth > t.clientWidth || b.scrollWidth > b.clientWidth,
+                inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5,
+                clear: box.left >= brand.right, oneLine: box.height <= 24,
+                badge: badge.hidden ? null : badge.className.replace('pbadge ', ''),
+                onGlyph: badge.hidden || (on.left >= g.left && on.left < g.right && on.right <= dot.getBoundingClientRect().left + 0.5
+                                          && on.top >= box.top - 0.5)};
+    }""")
+    assert fit == {"cut": False, "inside": True, "clear": True, "oneLine": True, "badge": badge, "onGlyph": True}
+    assert no_sideways_scroll(w.page) == []
+    if badge:
+        assert icon(w)["label"].endswith("Alex Chen's print failed at 3:12 pm.") or "Alex Chen's print failed" in icon(w)["label"]
+
+
+def test_the_badge_goes_once_seen(page, printer_server):
+    """That opening the details on a real click takes the badge away on the drawn icon, and that the
+    seen ending is kept in the browser's real storage across a reload, only a browser shows; the
+    rules themselves are tests/printer-news.test.js's."""
+    w = open_with(page, printer_server, with_news(example("printer-free.json")), width=320)
+    visible = "() => !document.querySelector('#pstat .pbadge').hidden"
+    assert w.page.evaluate(visible) is True
+    w.page.click("#pstat")
+    w.page.wait_for_selector("#pstat-pop:not([hidden])")
+    assert "failed at" in details_text(w)
+    w.until("return document.querySelector('#pstat .pbadge').hidden;")
+    lines = [json.loads(body) for method, path, body in printer_server.bodies if method == "POST" and path == "/api/reports/failure"]
+    assert [line["what"] for line in lines if line["what"].startswith("last_ending")] == ["last_ending_badge_shown", "last_ending_seen"]
+    # a reload of the page: the browser's storage keeps the ending seen; the badge, drawn before the
+    # record is read, goes once it is
+    w.page.reload()
+    w.wait_opened()
+    w.until("return document.getElementById('pstat').classList.contains('s-idle');")
+    w.until("return document.querySelector('#pstat .pbadge').hidden;")
+    assert w.page.evaluate(visible) is False
 
 
 def test_a_case_is_drawn_at_320_px_with_the_mockups_list_grey_block_and_small_form(page, printer_server):

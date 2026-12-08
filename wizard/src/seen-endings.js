@@ -33,6 +33,7 @@ const textOrNull = (v) => v === null || typeof v === 'string';
 //   subscribe(listener)    told when an ending becomes seen
 export function createSeenEndings({ storage = null, clock, line = () => {}, newsWindowMs = NEWS_WINDOW_MS, where = () => ({ group: null, printer: null }) }) {
   const entries = new Map();   // key -> {id, group, printer, badge_ms, seen_ms}
+  let loaded = false;
   const listeners = new Set();
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const keyOf = (id, group, printer) => JSON.stringify([group ?? null, printer ?? null, id]);
@@ -105,8 +106,13 @@ export function createSeenEndings({ storage = null, clock, line = () => {}, news
     },
     async refresh() {
       const newlySeen = await read().catch(() => false);
-      if (newlySeen) tell();
+      const first = !loaded;
+      loaded = true;
+      if (newlySeen || first) tell();
     },
+    // Whether the record has been read once (or there is no storage to read): until then no badge
+    // is drawn, so that a reloaded page never flashes the badge of an ending already seen.
+    known: () => loaded || !storage,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
 }

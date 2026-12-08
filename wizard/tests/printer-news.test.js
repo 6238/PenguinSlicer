@@ -161,7 +161,10 @@ test('seen in one tab clears the badge in the others', async () => {
   await one.seen.badgeDrawn(SHOWN);
   await one.seen.acted(SHOWN);
   assert.equal(two.seen.isSeen(ID), false, 'until the other tab reads the record again');
+  // (until it has read the record once, a tab draws no badge: a reload never flashes one seen)
+  assert.equal(two.seen.known(), false);
   await two.seen.refresh();
+  assert.equal(two.seen.known(), true);
   assert.equal(two.seen.isSeen(ID), true);
   assert.equal(told, 1);
   assert.equal(badge(NEWS, { seen: two.seen.isSeen }), null);
