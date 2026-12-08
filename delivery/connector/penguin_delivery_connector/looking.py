@@ -355,8 +355,12 @@ class Looking:
     # -- a connection change ------------------------------------------------------------------
 
     def _try(self, change, name):
-        self.changes.try_value(change, name, try_address=self._try_address,
-                               try_access_code=self._try_access_code)
+        result = self.changes.try_value(change, name, try_address=self._try_address,
+                                        try_access_code=self._try_access_code)
+        if result == change_module.PENDING:
+            # Kept: tried again only once the printer answers after this.
+            self._printer_answered = False
+            self.outage.take_answered()
         self.version += 1
 
     def _try_address(self, address):

@@ -208,8 +208,11 @@ def test_a_result_makes_a_sync_due_at_once():
 def test_pending_is_tried_first_when_the_printer_answers():
     printer = Printer('silent')
     looking, notes, printer, saved, _clock = looking_for(printer)
+    looking.on_connection('connected')            # an answer before the change: not counted
     given(looking, {'access_code': 'NEWCODE1'})
     assert looking.changes.report()['results'] == {'access_code': 'pending'}
+    looking.tick()
+    assert len(printer.tried) == 1
     # Nothing is tried while the printer stays away.
     looking.on_connection('failed', reason='timeout', took_ms=5000)
     looking.tick()
