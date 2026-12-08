@@ -224,7 +224,8 @@ class Looking:
     def _write_file(self):
         now_wall = self.wall()
         if not self._facts_this_connection:
-            facts = observe.network_facts(self.tools, self.link.ip, with_ping=False)
+            facts = observe.network_facts(self.tools, self.link.ip, with_ping=False,
+                                          printer_answered=True)
             if facts.printer_mac is None and self._file is not None \
                     and self._file.get('printer_address') == self.link.ip:
                 facts.printer_mac = self._file.get('printer_mac')

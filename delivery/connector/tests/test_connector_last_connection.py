@@ -49,6 +49,31 @@ def test_the_time_survives_a_restart_of_the_connector(tmp_path):
     assert report['last_message_age_s'] == int(clock() - last_at) == 240
 
 
+def test_the_printers_hardware_address_is_kept_on_a_system_whose_table_has_no_standing(tmp_path):
+    """macOS's neighbour table says nothing of an entry's standing, so an entry counts only
+    when the printer has just answered: at a working connection it has, without a ping."""
+    from penguin_delivery_connector import observe
+
+    row = observe.TOOLS['macOS']
+    by_argv = {tuple(row.neighbours[:2]): 'neighbours', tuple(row.network[:2]): 'network',
+               tuple(row.route[:2]): 'route'}
+
+    def output(argv):
+        return tool_output('macOS', by_argv[tuple(argv[:2])])
+
+    clock = FakeClock(now=0.0)
+    network = FakeNetwork(clock, os_name='macOS', tool_output={
+        name: output for name in {row.neighbours[0], row.network[0], row.route[0]}})
+    looking, _notes = make_looking(clock, network=network, home=str(tmp_path))
+    looking.on_connection('connected')
+    looking.heard()
+    looking.tick()
+    written = last_connection.load(last_connection.path_in(str(tmp_path)))
+    assert written['printer_mac'] == '02:00:00:4f:2a:01'
+    assert not [look for look in network.looks
+                if look[0] == 'tool' and look[1][0] == row.ping[0]], 'no ping'
+
+
 def test_a_home_of_before(tmp_path):
     """A connector of now whose home has no file: no time of a last connection until the
     printer next connects, and the cases that compare with it do not hold."""

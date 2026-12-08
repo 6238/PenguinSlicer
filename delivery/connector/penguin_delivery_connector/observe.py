@@ -352,9 +352,11 @@ class NetworkFacts:
     ping_ms: object = None
 
 
-def network_facts(tools, printer_address, *, with_ping=True):
+def network_facts(tools, printer_address, *, with_ping=True, printer_answered=False):
     """The computer's address, its network's size, the router's and the printer's hardware
-    addresses (the printer's only on the computer's own network). Never raises."""
+    addresses (the printer's only on the computer's own network). `printer_answered`: the
+    printer has just answered (a working connection, a pair), so its neighbour entry counts as
+    a ping's would on a table with no standing (macOS's). Never raises."""
     row = TOOLS.get(tools.os_name)
     facts = NetworkFacts()
     try:
@@ -378,7 +380,7 @@ def network_facts(tools, printer_address, *, with_ping=True):
     if on_own:
         facts.printer_mac = read_neighbour(
             row, _safe_run(tools, _argv(row.neighbours, printer_address), TOOL_LIMIT_S),
-            printer_address, facts.ping)
+            printer_address, ANSWERED if printer_answered else facts.ping)
     return facts
 
 

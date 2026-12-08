@@ -403,7 +403,8 @@ def _note_pair_connection(home, ip, os_name, *, clock, wall):
     """Write the file of the last connection for a printer that answered `pair`, with what
     the computer reads of the network. Never stops the pairing."""
     try:
-        facts = observe.network_facts(network_tools(os_name, clock=clock), ip, with_ping=False)
+        facts = observe.network_facts(network_tools(os_name, clock=clock), ip, with_ping=False,
+                                      printer_answered=True)
     except Exception:                       # noqa: BLE001  (a tool that fails is not read)
         facts = None
     last_connection.save(last_connection.path_in(home), at=wall(), by=last_connection.PAIR,

@@ -4952,7 +4952,9 @@ or at the first failed try, and ends at the printer's next message.
 `observe.TOOLS[os]`, `os` as telemetry names it (`Windows`, `macOS`, `Linux`): `ping` (one
 echo, 2 s; Windows counts only `TTL=`), `neighbours` (Linux `ip neigh show`, Windows `netsh
 interface ipv4 show neighbors`, both read only in a reachable standing; macOS `arp -n`, which
-has no standing, read only when the ping was answered), `network` (`ip -o -4 addr show`,
+has no standing, read only when the ping was answered or, for the file of the last
+connection, written at a working connection and at `pair` without a ping, when the printer has
+just answered: `network_facts(..., printer_answered=True)`), `network` (`ip -o -4 addr show`,
 `ipconfig`, `ifconfig`) and `route` (`ip route show default`, `route print -4`, `netstat
 -rn -f inet`). Every row is believed; its recorded output is
 `connector/tests/fixtures/tools/<os>/`, written by hand
