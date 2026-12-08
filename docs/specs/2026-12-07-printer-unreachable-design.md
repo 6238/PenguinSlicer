@@ -142,10 +142,16 @@ set it up does not know which computer that is. So those cases show:
 
 The first sentence is left out when the computer's system is not known
 ([owner's choice 6](#owners-choice-6-what-every-user-of-the-group-sees-of-the-computer-and-the-network)).
-Where a step starts the printer connector, it shows the command for that system
-(`uv run connector.py run` on Windows, `./connector.py run` on macOS and Linux), or both when
-the system is not known, and a link to
-[How to pair a printer](../guides/how-to-pair-a-printer.md), which has the full steps.
+Where a step starts or restarts the printer connector, it does not say how. How the printer
+connector is started differs from one computer to the next (a terminal window on one, a script
+that runs at logon on another) and is due to change. The step says what to do and links to a
+guide page, "The printer connector: starting it, restarting it and checking that it is
+running", served like the other guide pages at
+`https://penguinslicer.popcornpenguins.com/guides/`. The guide page is written with the build,
+from `docs/guides/`, and is brought up to date whenever the way the printer connector is
+started changes; the messages then need no change. The same holds for any other step whose
+details depend on how a computer was set up: the message names the action, and a guide page
+holds the details.
 
 ### The text of each case
 
@@ -160,10 +166,8 @@ the system is not known, and a link to
 >
 > What to do
 > 1. Check that this computer is on, awake and connected to the internet.
-> 2. On this computer, look for the terminal window that runs the printer connector. If it
->    is still open, leave it.
-> 3. If it is closed, open a terminal window in the folder that holds `connector.py`. Type
->    `uv run connector.py run` and press Enter. Leave the window open.
+> 2. Check that the printer connector is running on this computer. If it is not, start it.
+>    [How to check and start the printer connector]
 >
 > When it works, the printer's status appears here within 1 minute.
 
@@ -258,10 +262,8 @@ are: "The computer running the printer connector looks to be on a different netw
 >
 > What to do
 > 1. On this Mac, open System Settings, then Privacy & Security, then Local Network. Turn on
->    the switch for the terminal app that runs the printer connector.
-> 2. Close the terminal window that runs the printer connector.
-> 3. Open a new terminal window in the folder that holds `connector.py`. Type
->    `./connector.py run` and press Enter. Leave the window open.
+>    the switch for the app that runs the printer connector. This is usually the terminal app.
+> 2. Restart the printer connector. [How to restart the printer connector]
 >
 > When it works, the printer's status appears here within 1 minute.
 
@@ -495,7 +497,7 @@ never replaces one that works. One line under the field says what happened.
 
 | What happened | The line |
 |---|---|
-| The connector is of an earlier version | "This printer connector is too old to take changes from this page. Close its terminal window on its computer and start it again. Then enter the change again." |
+| The connector is of an earlier version | "This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again." with the link "How to restart the printer connector" |
 | Another user's change | "Alex Chen entered a new access code at 2:20 pm. The printer rejected it." (each outcome alike) |
 | Another user's change replaced this user's before it was sent | "Alex Chen entered a new access code at 2:20 pm, after yours. Yours was not sent." |
 
@@ -530,8 +532,9 @@ rules of [the error report](../../contracts/error-report.md).
 7. **Numbers are digits.** Times are in the reader's time zone.
 8. **A sentence uses only values that exist in its case.** The printer is "the printer".
 9. **A step is one action that a person who has never seen this printer or this program can
-   do exactly.** It says where: the computer, the screen's page, the switch's name, the
-   command.
+   do exactly.** It says where: the computer, the screen's page, the switch's name. Where
+   the details depend on how a computer was set up, as starting the printer connector does,
+   the step names the action and links to a guide page that holds them.
 10. **Each list ends with what the user sees when it worked.**
 11. **No step risks a print or a firmware update.** A step that turns the printer off first
     says what to look for on its screen.
@@ -545,7 +548,7 @@ Examples of the rules:
 | "No news from the printer connector since 2:15 pm." | "The printer connector is offline. PenguinSlicer last heard from it at 2:15 pm." |
 | "Shop H2S has not answered the printer connector since it was paired at 2:15 pm." | "The printer has not been connected since it was paired at 2:15 pm." |
 | "The computer running the printer connector moved to another network after 2:15 pm." | "The computer running the printer connector changed networks. Its IP address was 192.168.1.23 when the printer was last connected at 2:15 pm. Its IP address is now 10.0.0.57." |
-| "If its window was closed, start it again." | "If it is closed, open a terminal window in the folder that holds `connector.py`. Type `uv run connector.py run` and press Enter. Leave the window open." |
+| "If its window was closed, start it again." | "Check that the printer connector is running on this computer. If it is not, start it." with the link "How to check and start the printer connector" |
 | "Turn the printer off and on." | "If the printer is not printing and not updating, turn it off, wait 10 seconds and turn it on again." |
 
 ## Owner's choice 1: what the serial check demands
@@ -712,7 +715,7 @@ lists each document and contract.
 Three reviews and the owner's reading are folded in. The cases follow from what the connector
 can observe, and the incident's order is the log's. Every sentence was tested against the
 table of which values exist. The third review found the numbered steps wanting: each now says
-where, shows the command, never risks a print or an update, and ends with what the user sees
+where, never risks a print or an update, and ends with what the user sees
 when it worked. It also moved the computer changing networks ahead of a different printer,
 made the search repeat while a printer starts, gave a new access code a result when the
 printer is connected, and stopped two users' tabs from resending over each other. One finding
