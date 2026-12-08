@@ -193,6 +193,14 @@ at hand.
 - **A value of the owner's that fails its check:** look at its shape before anything else,
   without printing it (its length, its character set, whether two values are equal). The
   first R2 credential stored was the variable's own name in both values.
+- **A guide for a person** (`docs/guides/`) is written to the same rules as the sentences a
+  user reads in the product, the wording rules under
+  [Rules](contracts/error-report.md#rules) of the error report's contract: say it as a
+  support engineer would say it aloud, name who does what, use the words people use, say
+  what was seen and not a guessed cause, and use only what is known at that point. A step is
+  one action that a person who has never seen this printer or this program can do exactly;
+  it says where, and the list ends with what the reader sees when it worked. A guide is
+  longer prose, so it also explains why a step matters where that helps the reader decide.
 - **A guide page** (`https://penguinslicer.popcornpenguins.com/guides/<guide>`, open to
   anyone) is made from `docs/guides/<guide>.md` with
   `python3 front/scripts/render_guide.py docs/guides/<guide>.md`, committed, and deployed;
