@@ -5,6 +5,7 @@ late, beside another printer with another serial number. The clock of the outage
 one the test moves; each wait on the network ends on an event (a try that failed, a message
 that arrived), with a ceiling only a hang meets."""
 
+import ipaddress
 import socket as socket_module
 import threading
 
@@ -53,7 +54,8 @@ def tools_on_the_loopback(clock):
                              else None),
                          own_address=lambda host: '127.0.0.1',
                          read_certificate=observe.read_certificate,
-                         system_opens=lambda host, port: None, clock=clock, os_name='Linux')
+                         system_opens=lambda host, port: None, clock=clock, os_name='Linux',
+                         searched=(ipaddress.ip_network('127.0.0.0/8'),))
 
 
 class Connector:

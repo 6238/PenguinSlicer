@@ -261,6 +261,9 @@ class Tools:
     #: What runs a search's batch of addresses at once (`map`, `shutdown`); None makes a
     #: pool of threads for each search.
     pool: object = None
+    #: The ranges a search may look in (SEARCHED); the simulated printer's tests, whose
+    #: network is the loopback, give their own.
+    searched: tuple = None
 
 
 def _run_tool(argv, timeout_s):
@@ -501,14 +504,14 @@ class Search:
     took_ms: int = 0
 
 
-def addresses_to_search(own, prefix, *, most=SEARCH_MOST_ADDRESSES):
+def addresses_to_search(own, prefix, *, most=SEARCH_MOST_ADDRESSES, ranges=None):
     """Every host address of the computer's network (254 on a network of 256), the
     computer's own among them, as the design counts them; [] when the network is not read,
     not IPv4, not within a private range (SEARCHED: a computer whose own address is public
     would search other people's addresses), or has more than `most` host addresses."""
     network = network_of(own, prefix)
     if network is None or network.version != 4 or network.num_addresses - 2 > most \
-            or not any(network.subnet_of(private) for private in SEARCHED):
+            or not any(network.subnet_of(private) for private in (ranges or SEARCHED)):
         return []
     return [str(host) for host in network.hosts()]
 

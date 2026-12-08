@@ -259,7 +259,7 @@ class Looking:
         seen = seen or self.outage.probe
         own = seen.address_now if seen is not None else None
         prefix = seen.prefix_now if seen is not None else None
-        addresses = observe.addresses_to_search(own, prefix)
+        addresses = observe.addresses_to_search(own, prefix, ranges=self.tools.searched)
         if not addresses:
             # Nowhere to look: the search that fell due is passed by, and nothing reported.
             self.outage.take_search(None)
