@@ -206,7 +206,7 @@ with `state` `unreachable`, a key `outage`:
 | `case`, `case_age_s` | The case's name, and seconds since it began to hold |
 | `last_message_age_s`, `last_message_from` | Seconds since the last connection, and `run` (a message arrived in this run), `file` (from the file of the last connection, written by `run`) or `pair` (written by `pair`); both `null` when there is none |
 | `tries`, `last_try_age_s`, `last_reason` | The failed tries of this outage, the last one's age and its reason |
-| `rejected_age_s` | Seconds since the printer first rejected the access code in this outage, or `null` |
+| `rejected_age_s` | Seconds since the printer last rejected the access code in this outage, or `null` |
 | `address`, `found_by` | The address in use (a private one only) and `typed`, `discovered` (both built), `entered` or `searched` |
 | `ports`, `ping`, `device` | Each port `open`, `refused`, `silent` or `no_route`; `answered`, `silent` or `not_read`; `printer`, `other`, `none` or `not_read` |
 | `computer` | `{"address_now", "address_then", "same_network", "same_router"}`, each `null` when not read |
@@ -330,7 +330,7 @@ stand-in otherwise.
 | The printer's hardware address | Not read today. In this design: the neighbour table at each working connection | The first working connection of a connector of this version, when the printer is on the computer's own network | Not read: `other_device` by hardware address does not hold, and `printer_not_accepting` uses its second first sentence |
 | The time the printer answered `pair` | Not kept today. In this design `pair` writes it to the file of the last connection | Pairing with a connector of this version | The third last-connected sentence |
 | The time of the last connection | In memory (`PrinterLink._document_at`); sent as `report_age_s`. Lost when the connector restarts. In this design also in the file of the last connection | The printer's first message in the running connector; with this design, pairing | The third last-connected sentence |
-| The time the access code was first rejected | The try's reason `access_code`, in memory | The first rejected try of the outage | The line is left out |
+| The time the access code was last rejected | The try's reason `access_code`, in memory | The first rejected try of the outage | The line is left out |
 | The computer's IP address and network, now and at the last connection | Not read today | The first working connection of a connector of this version | `connector_computer_moved` does not hold |
 | The computer's system | Telemetry's `os`; in this design also in the snapshot and the record | The connector's first report | The sentence is left out |
 | Who paired, and when | The record's `paired_by` and `paired_at` | The moment the pairing code was typed on the page | None needed |
