@@ -133,8 +133,17 @@ def test_an_announcement_alone_moves_nothing():
     # Another printer's announcement is not about this printer at all.
     announced(looking, '192.168.1.57', serial='01P00A00009C31')
     assert len(notes.events('printer_follow_refused')) == 2
-    # The paired printer's own name is kept from its announcement.
-    assert looking.link.name == 'Shop H2S'
+    # An announcement whose address fails the serial check names nothing: any device that
+    # knows the serial number could otherwise rename the printer.
+    assert looking.link.name is None and looking.link.model is None
+    # At the address in use, where the paired printer is, its name is taken.
+    network.devices['192.168.1.40'] = PAIRED_CERTIFICATE
+    announced(looking, '192.168.1.40', name='Shop H2S')
+    assert looking.link.name == 'Shop H2S' and looking.link.model == 'H2S'
+    # Taken once: the same name again makes no new handshake.
+    looks = len(network.looks)
+    announced(looking, '192.168.1.40', name='Shop H2S')
+    assert len(network.looks) == looks
 
 
 def test_an_announcement_where_the_serial_check_passes_is_followed():
@@ -146,6 +155,7 @@ def test_an_announcement_where_the_serial_check_passes_is_followed():
     looking.tick()
     announced(looking, '192.168.1.57')
     assert looking.link.moves == [('192.168.1.57', 'discovered')]
+    assert looking.link.name == 'Shop H2S'
     assert notes.events('printer_followed') == [
         {'from': '192.168.1.40', 'to': '192.168.1.57', 'found_by': 'discovered'}]
 

@@ -304,16 +304,24 @@ class Looking:
         serial = self.config.printer_serial
         if str(seen.get('serial') or '').strip().upper() != str(serial or '').strip().upper():
             return
-        if seen.get('name'):
-            self.link.name = seen['name']
-        if seen.get('model') and not self.link.model:
-            self.link.model = seen['model']
         address = seen.get('ip')
-        if not address or address == self.link.ip or not self.outage.active:
+        names = ((seen.get('name') and seen['name'] != self.link.name)
+                 or (seen.get('model') and not self.link.model))
+        follow = bool(address) and address != self.link.ip and self.outage.active
+        if not address or not (names or follow):
             return
+        # The announcement is unsigned: its name and model are taken, and its address
+        # followed, only where the certificate names the paired printer's serial number.
         found = self._certificate_at(address, self.settings.port_limit_s)
         if certificate_module.same_serial(found, serial):
-            self._follow(address, DISCOVERED)
+            if seen.get('name'):
+                self.link.name = seen['name']
+            if seen.get('model') and not self.link.model:
+                self.link.model = seen['model']
+            if follow:
+                self._follow(address, DISCOVERED)
+            return
+        if not follow:
             return
         end = found.serial_end if found is not None and found.common_name else None
         self._tell('printer_follow_refused',

@@ -5032,7 +5032,10 @@ At each connection `PrinterLink` publishes `printer.MODEL_QUESTION` (`get_versio
 the answer by `printer.MODEL_ANSWER` (the `ota` module's `product_name`, "Bambu Lab "
 dropped): believed, from OpenBambuAPI's account, until seen at the H2S; a calibration run
 changes the two tables. The snapshot's `printer.model` is then that model; `printer.name` is
-the latest announcement's, heard at `pair` or by the listener.
+the latest announcement's, heard at `pair` or by the listener; the listener's is taken only
+when the certificate at the announced address passes the serial check (`Looking._announcement`,
+`test_an_announcement_alone_moves_nothing`), a handshake made only when the name or model
+would change or the address would be followed.
 
 ### The simulated printer
 
