@@ -278,9 +278,12 @@ class Outage:
                 self._decide(now)
 
     def take_search(self, result):
+        """A search ended with `result`; None: it fell due with nowhere to look, and the last
+        search stays the one reported."""
         with self._lock:
-            self.search = result
-            self.search_at = self.clock()
+            if result is not None:
+                self.search = result
+                self.search_at = self.clock()
             self._search_waiting = False
 
     def followed_to(self, before, after):

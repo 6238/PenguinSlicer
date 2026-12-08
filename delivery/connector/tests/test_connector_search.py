@@ -74,6 +74,25 @@ def test_no_network_larger_than_1022_addresses_is_searched():
     assert observe.addresses_to_search(None, 24) == []
 
 
+def test_a_search_with_no_address_to_look_at_is_not_reported():
+    """The network not read (or too large, or public): the search falls due and looks
+    nowhere, so no search is reported ("Searched 0 addresses" would say nothing true)."""
+    unread = dict(LINUX, ip=lambda argv: {'neigh': '', '-o': '',
+                                          'route': tool_output('Linux', 'route')}[argv[1]])
+    clock = FakeClock(now=0.0)
+    network = FakeNetwork(clock, devices={}, tool_output=unread)
+    looking, notes = make_looking(clock, network=network)
+    looking.on_connection('lost')
+    looking.on_connection('failed', reason='timeout', took_ms=5000)
+    looking.tick()
+    clock.advance(60)
+    looking.tick()
+    assert looking.outage.search is None
+    assert not looking.outage.search_due(), 'not waiting to look nowhere again'
+    assert all('search_addresses' not in e for e in notes.events('printer_probe'))
+    assert looking.outage.report().get('search') is None
+
+
 def test_only_a_private_network_is_searched():
     """A computer whose own address is public (some campuses hand them out) would otherwise
     open the status port at other people's addresses."""

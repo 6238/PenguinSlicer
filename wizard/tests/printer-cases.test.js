@@ -325,6 +325,8 @@ test('each troubleshooting line is shown only when its value exists', () => {
   assert.ok(lines({ computer: { address_now: '10.0.0.57', address_then: '192.168.1.23', same_network: false, same_router: false } })
     .includes('Computer running the printer connector: 10.0.0.57.'));
   assert.ok(!lines({ search: null }).some((l) => l.startsWith('Searched')));
+  // a search that looked nowhere (a connector that reported one) says nothing
+  assert.ok(!lines({ search: { age_s: 30, addresses: 0, found: false } }).some((l) => l.startsWith('Searched')));
   // the search's line only in the four cases that search
   for (const name of CASES) {
     const shown = view({ ...EACH_CASE[name].printer, outage: { ...EACH_CASE[name].printer.outage, search: NO_ANSWER.outage.search } }).trouble.some((l) => l.startsWith('Searched'));

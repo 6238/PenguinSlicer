@@ -243,7 +243,7 @@ function troubleLines(printer, o, { last, when, ago, address }) {
       ? O.COMPUTER_SAME(nowAddress, last.m.t) : O.COMPUTER_ONLY(nowAddress));
   }
   const s = o.search;
-  if (SEARCHING.has(o.case) && isObject(s) && isCount(s.addresses) && isCount(s.age_s)) {
+  if (SEARCHING.has(o.case) && isObject(s) && isCount(s.addresses) && s.addresses > 0 && isCount(s.age_s)) {
     lines.push([O.SEARCHED(s.addresses, when(ago(s.age_s)).at), s.found === false ? O.NOT_FOUND : null].filter(Boolean).join(' '));
   }
   const known = knownByLine(printer, { when, ago });

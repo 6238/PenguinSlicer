@@ -260,6 +260,10 @@ class Looking:
         own = seen.address_now if seen is not None else None
         prefix = seen.prefix_now if seen is not None else None
         addresses = observe.addresses_to_search(own, prefix)
+        if not addresses:
+            # Nowhere to look: the search that fell due is passed by, and nothing reported.
+            self.outage.take_search(None)
+            return None
         result = observe.search(self.tools, addresses, self.config.printer_serial,
                                 port=self.ports.get('mqtt') or observe.STATUS_PORT,
                                 limit_s=self.settings.search_limit_s)

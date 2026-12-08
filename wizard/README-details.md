@@ -4286,7 +4286,8 @@ models read.
   with the first last-connected sentence; otherwise the case's own last-connected sentence follows.
   A `public` address reads "a public IP address" everywhere, the heading's second line without "IP
   address" before it.
-- **The search's line** only in the four cases that search, "The printer was not found." only
+- **The search's line** only in the four cases that search and for a search of at least 1
+  address, "The printer was not found." only
   when `found` is false; the timeout's seconds are `last_try_took_s` when it is above 0, else 5;
   `ping` `answered` without `ping_ms` leaves the line out; `no_route` on a port reads "no route to
   that address", the reason's words.

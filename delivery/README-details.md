@@ -4943,7 +4943,9 @@ outage, as the plan decided.
 A probe falls due at the outage's first failed try, at a change of reason and every
 `probe_every_s` after the last one ended. A search falls due at each of `search_after_s`
 into the outage, then every `search_every_s`; one that falls due while the case is not in
-`outage.SEARCHED_IN` waits, and runs once when a probe concludes one that is. The followed
+`outage.SEARCHED_IN` waits, and runs once when a probe concludes one that is. One with no
+address to look at (`addresses_to_search` empty) is passed by and reported nowhere
+(`Outage.take_search(None)`): the last search stays the one reported. The followed
 printer's notice lasts `followed_for_s`, 24 hours. The outage begins at the connection's loss
 or at the first failed try, and ends at the printer's next message.
 
