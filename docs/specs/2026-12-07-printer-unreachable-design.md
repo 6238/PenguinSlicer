@@ -98,8 +98,11 @@ A case exists only where it sends the user somewhere different:
 
 **The printer changing networks is `no_answer`, not `connector_computer_moved`.** In the
 incident of Sun 2026-12-06 the printer restarted and joined the router's guest network. Its IP
-address stayed the same, but the router passes nothing between the main network and the guest
-network, so nothing answered. The computer running the connector had not moved, and the
+address stayed the same, but that router passes nothing between its main network and its guest
+network, so nothing answered. (A guest network is not always a barrier: a printer and a
+computer on the same guest network can talk when the router lets devices on it reach each
+other. What matters is whether the router passes traffic between the two, which the connector
+cannot read. It can only try.) The computer running the connector had not moved, and the
 connector cannot see which network the printer is on: it sees only that nothing answers. That
 is `no_answer` (or `printer_not_accepting`, where a guest network lets pings through), and its
 steps send the user to the printer, to check its power and then to change its Wi-Fi network on
@@ -271,8 +274,9 @@ are: "The computer running the printer connector looks to be on a different netw
 > 1. Look at the printer's screen. If it shows a firmware update or is still starting, wait
 >    until it finishes. Do not turn the printer off during an update.
 > 2. On the printer's screen, open Settings, then WLAN. Read the name of the Wi-Fi network.
->    It must be the network the computer running the printer connector uses. A guest network
->    will not work, even when the IP address is the same.
+>    It must be the network the computer running the printer connector uses. If the printer
+>    is on a guest network, the router may be keeping it apart from other devices, even when
+>    the IP address is the same.
 > 3. Open Settings, then LAN Only. Turn on LAN Only Mode and Developer Mode if either is off.
 > 4. On the same page, read the IP address. If it is not 192.168.1.40, type it under "Change
 >    the IP address" below and press Save.
@@ -293,8 +297,9 @@ device."
 > What to do
 > 1. Check that the printer is turned on. Its screen lights up when touched.
 > 2. On the printer's screen, open Settings, then WLAN. Read the name of the Wi-Fi network.
->    It must be the network the computer running the printer connector uses. A guest network
->    will not work, even when the IP address is the same.
+>    It must be the network the computer running the printer connector uses. If the printer
+>    is on a guest network, the router may be keeping it apart from other devices, even when
+>    the IP address is the same.
 > 3. Open Settings, then LAN Only. Read the IP address. If it is not 192.168.1.40, type it
 >    under "Change the IP address" below and press Save.
 > 4. Check that the computer running the printer connector is on its usual network and is
@@ -377,8 +382,9 @@ What to do
    touched.
 2. On the printer's screen, open Settings, then WLAN. Read the name of
    the Wi-Fi network. It must be the network the computer running the
-   printer connector uses. A guest network will not work, even when
-   the IP address is the same.
+   printer connector uses. If the printer is on a guest network, the
+   router may be keeping it apart from other devices, even when the IP
+   address is the same.
 3. Open Settings, then LAN Only. Read the IP address. If it is not
    192.168.1.40, type it under "Change the IP address" below and
    press Save.
