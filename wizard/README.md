@@ -1921,8 +1921,7 @@ estimate".
 | Busy with another user's plate | The **print card** of that print, as its sender sees it: what it is and who sent it ("8 instances of Gusset Plate, sent by Alex Chen"), its stage on the track, how far, the layer, the time left and the expected finish (a figure the printer has not given for this print left out, and the time left "not known yet", once, since the page has no slice of that plate to estimate from), a wait in the printer's own words, **Cancel sending** while it is on its way, since every user of the group may cancel a send, and **Stop print** after, asking "Stop Alex Chen's print of 8 instances of Gusset Plate? This cannot be undone.". The card follows the printer's status, every ten seconds. Under it one line: "Send comes back when the printer is free; nothing queues." Send is off and the sliced plate stays ready. When the print ends the card goes and Send comes back; only the sender sees a line saying how it ended |
 | Busy with the user's own other plate, sent from another tab or browser | The same print card, "…, sent by you", and the same line. Send is off and this sliced plate stays ready. A print the page cannot yet tell apart from its own plate's (a send of its own just accepted, or the front server not yet asked which plate the user's print is, at the opening or after a change of group) is never shown as another plate: Send stays off and follows the print's stage instead, until the front server says which plate it is; when the front server refused to say, the page asks again with the printer's next status, so the card comes back within about ten seconds |
 | Busy with a print nobody sent from PenguinSlicer | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of what it is and who sent it, with what the printer itself reports, no Cancel sending, and Stop print once the printer connector is watching that print, asking "Stop the print that was started at the printer? This cannot be undone.". The same line about nothing queuing |
-| Offline | An amber message: "The printer connector has been offline for 7 minutes, so you cannot send yet. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.", with Download. The silence is the printer connector's, so the message names it, not the printer. It gives one check that is true whatever the cause, and no guess at the cause |
-| Out of the connector's reach | An amber message: "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download |
+| Not connected: the printer connector offline, or the printer out of its reach | An amber message of four lines, the same in each of the nine cases of [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to): the case's first sentence ("PenguinSlicer cannot connect to the printer."); "Send is off until the printer is connected." ("…until the printer connector is online again." when the printer connector is offline); "Open the printer details to see what to do.", which opens them; and "Your sliced plate is kept until 4:15 pm. You can download the file now.", with Download. What to do is in the printer details alone, so that the step stays short |
 | A state not understood | An amber message: "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download |
 | Not heard from yet | Send is off, with one line: "Waiting to hear from Shop H2S." This lasts a few seconds after the front server restarts and a few seconds after pairing |
 | No printer paired | An amber message with a link that opens the printer details, where the pairing form is ([Pairing a printer](#pairing-a-printer)), and Download. The step has no pairing form of its own, and nothing on it names a printer |
@@ -1949,12 +1948,12 @@ idle after losing its power mid-print): the figures are from the last report tha
 the print, and the time in the line is that report's. If the printer goes on not showing
 the print for two minutes, printer delivery takes the print as ended and the card turns to
 the failed print card. After two
-minutes without news the printer-status icon turns to Offline. "Gone quiet" is about a
-print, from 40 seconds; "Offline" is about the printer, from two minutes. When both hold,
+minutes without news the printer-status icon turns to Not connected. "Gone quiet" is about a
+print, from 40 seconds; "Not connected" is about the printer, from two minutes. When both hold,
 which is whenever a followed print's connector has been silent for more than two minutes,
-the print's rows win: the icon says Offline, and the Send step and the printer details go
-on showing the print card with its greyed figures, not the Offline
-message, which says nothing of the print.
+the print's rows win: the icon says Not connected, and the Send step and the printer details go
+on showing the print card with its greyed figures, not the text of a printer that cannot be
+connected to, which says nothing of the print.
 
 A print that has gone quiet holds the printer for everyone, since nobody can know that it
 ended. So once a print that had started has gone quiet, a link appears for every user of
@@ -1993,7 +1992,7 @@ header and not on the Send step alone.
 | Preparing, or Printing 61% (blue, pulsing) | A print is going on, whoever started it: Preparing while the printer prepares it, Printing once it prints its layers |
 | Waiting (amber) | The print waits for a person at the printer |
 | Failed (red) | A print ended on a fault someone at the printer has to see to |
-| Offline (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot reach the printer |
+| Not connected (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot connect to the printer. The word was "Offline" until the design of a printer that cannot be connected to, which found it false in three of its nine cases (a printer that rejected the access code, accepted a login or answers pings is not offline). It is longer than the mockup's word and fits the header at the narrowest width, 320 pixels. A screen reader hears "PenguinSlicer is not connected to Bambu Lab H2S." and the case's first sentence |
 | A grey dot and "?" | PenguinSlicer does not recognise the status the printer is reporting, so nobody can tell whether it is free |
 | No printer (grey) | The current group has no printer paired |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
@@ -2025,9 +2024,8 @@ They hold basic information only, under the printer's name:
 | Printing or preparing | Who sent it (with "(you)" for the user), percent done ("preparing" while the printer prepares), time left and expected finish. For a print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and what to do at the printer, in amber |
 | Failed | Who sent it, and when it stopped and at which layer |
-| A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Offline |
-| Offline, with no print followed | "The printer connector has been offline for 7 minutes. Check that the computer running the printer connector is on and online." If the front server has restarted since it last heard from the printer connector, it can only say "The printer connector has been offline for at least 3 minutes.", with the same check |
-| Out of the connector's reach | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| A print gone quiet | The last figures, and "No news since 11:02 am.", with Stop following for the sender of the print only. This row holds for as long as the print is followed, also after the icon has turned to Not connected |
+| Not connected, with no print followed | What was observed, when the printer was last connected and what to do, with the two fields for a change and the grey troubleshooting details: [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
 | A state not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
 | Not heard from yet | "Waiting to hear from Shop H2S." Just after a code was typed: "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
@@ -2047,6 +2045,109 @@ delivery's guide recommends ([Connector versions](../delivery/README.md#connecto
 
 Users of one group see each other's names and a one-line description of the plate that is
 printing. Nobody outside the group sees either.
+
+Under the printer's name, in every state but no printer paired, a second line tells this
+printer from another: "Serial number ending in 4F2A · IP address 192.168.1.40", each part
+left out when it is not known.
+
+### A printer that cannot be connected to
+
+When PenguinSlicer cannot connect to the paired printer, the printer details say what was
+observed, when the printer was last connected and what to do, in that order. Every word a
+user reads is the design's, word for word
+([the design](../docs/specs/2026-12-07-printer-unreachable-design.md), "What a user reads"
+and "Changing the access code or the IP address from the page"); nothing here restates or
+restyles them.
+
+**The cases.** There are nine, each a set of situations that look the same from where
+PenguinSlicer stands, so each has one text: the printer connector offline; the printer
+rejected the access code; the printer accepted the login but reports nothing; the computer
+running the printer connector changed networks; a different device at the printer's IP
+address; macOS blocking the printer connector; something answering at the IP address that
+PenguinSlicer still cannot connect to; nothing answering at all; and not known, for a printer
+connector or a front server too old to say. The printer connector decides the case (the
+front server only passes it on), and the wizard shows the case's text.
+
+**What the details show, in order.** The heading with its second line; the case's first
+sentence and the sentence of when the printer was last connected ("The printer was last
+connected at 2:15 pm.", "…has not been connected since it was paired at 2:15 pm." or "…has been
+disconnected since at least 2:15 pm."); for the three cases that send a user to the computer
+running the printer connector, which system it runs and who paired the printer ("The printer
+connector runs on a Windows computer. Alex Chen paired the printer on Dec 5."), because a user
+who did not set it up does not know which computer that is; "What to do" with numbered
+steps, each one action a person who has never seen this printer can do, saying where; one
+line that says how the user will know it worked; the two fields for a change; and, in grey,
+"Troubleshooting details", for whoever is fixing the problem: the tries, the two ports, the
+ping, the device at the IP address, the computer's own address, the last search and how the
+IP address is known. A sentence or a line whose value is not known is left out; a case whose
+first sentence needs an IP address that is not known shows "PenguinSlicer cannot connect to
+the printer." with its own steps, and a step that names the IP address is left out with it.
+
+**Times** are in the browser's time zone, in US form: "2:15 pm" on the same day, "on Sat 2:15
+pm" within the week, "on Nov 28, 2:15 pm" before that; a date alone is "Dec 5". An IP address
+that is not a private one is never sent to the page; it reads "a public IP address".
+
+**Where a step starts or restarts the printer connector,** it does not say how, which differs
+from one computer to the next: it links to the guide page "The printer connector: starting it,
+restarting it and checking that it is running" ([its text](../docs/guides/printer-connector.md)),
+served by the front server open to anyone, at its place for checking and starting it or its
+place for restarting it. The guide page is kept up to date when the way
+the printer connector is started changes, and the steps then need no change.
+
+**A printer whose IP address changed** is found by the printer connector and reconnected by
+itself. For 24 hours after, the details say so first: "The printer's IP address changed from
+192.168.1.40 to 192.168.1.57 at 2:16 pm. PenguinSlicer found the printer by its serial number
+and reconnected."
+
+**The Send step** shows four lines in every case, and no steps: the case's first sentence,
+that Send is off until the printer (or the printer connector) is back, a link that opens the
+printer details, and how long the sliced plate is kept, with Download
+([When Send is not offered](#when-send-is-not-offered)).
+
+**The page reports** the first time it shows each case's text in a page load, in the printer
+details or on the Send step, so that the log tells which texts users met.
+
+#### Changing the access code or the IP address
+
+The printer details offer "Change the access code" and "Change the IP address" for every
+paired printer, in any state, whenever the front server gives the printer's identifier. Each is
+a quiet link that opens one field, its label ("New access code", "New IP address"), Save, and
+where the value is on the printer's screen. The access code's field is open from the start when
+the printer rejected the access code. One line under the field says what happened, in the
+design's words, for each step of the change's life: on its way, the printer connector offline
+(PenguinSlicer keeps trying for 10 minutes), not sent after 10 minutes, accepted, rejected, not
+tried yet because the printer does not respond, the printer connector restarted first, the
+printer connector too old, and each refusal of a value that cannot be an access code or an IP
+address. A change another user made is shown as theirs: "Alex Chen entered a new access code
+at 2:20 pm. The printer rejected it."
+
+**The access code is a secret.** The field is emptied once the front server takes the change;
+the page keeps the value in the tab's memory only, never in the browser's storage, and never
+puts it in a line, a report or the page. It forgets it at the change's first result, or 10
+minutes after Save, whichever is first. Nothing else about the change is kept but its
+identifier, and the IP address the user entered, which is not a secret and which the line
+under the field names.
+
+**Across a deploy.** The front server holds a change in its memory only, which a deploy loses.
+So when two answers of the printer's status in a row carry no change while the tab still holds
+its value, the tab sends the change again, once, with how long ago the user pressed Save, so
+that the 10 minutes still count from Save; then it forgets the value. A user with the tab open
+does not notice the deploy. When an answer carries another user's change in place of this
+one, that change replaced this one before it was sent: the tab forgets its value at once,
+sends nothing, and says "Alex Chen entered a new access code at 2:20 pm, after yours. Yours was
+not sent." While a change is on its way, the page asks the printer's status every second for
+up to thirty seconds, as after pairing, so that its result shows within a second or two.
+
+**Old and new together.** A front server of before this design sends none of these fields:
+the details then show the printer connector offline from the time it was last heard, or "not
+known" with no time and the steps of nothing answering, and offer no change, since there is
+no printer identifier to name. While two front servers answer during a deploy, one of before,
+the page keeps the last case it was given until two answers in a row lack one, so the text
+does not flicker.
+
+**What is not built.** The sister design's badge and its sentence of how the last print
+ended, which the worked examples show under the troubleshooting details, belong to the design
+of the last print and the printer's state, not to this one.
 
 ### Pairing a printer
 
@@ -2994,7 +3095,7 @@ row, which belongs to an item that is still open.
 | A sliced plate that expires, with the page open or found expired on return | [A sliced plate that expires](#a-sliced-plate-that-expires), [Coming back to running work](#coming-back-to-running-work) |
 | A slice waiting behind others, a slice waiting while the slicer restarts, and no room to wait | [Slicing](#slicing) |
 | The pairing form in the printer details, the Send step's link to it, a wrong code, too many wrong codes, and unpairing | [Pairing a printer](#pairing-a-printer) |
-| A print gone quiet, a print gone quiet at a printer that is Offline, and Stop following for the sender | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
+| A print gone quiet, a print gone quiet at a printer that is Not connected, and Stop following for the sender | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | The page reloading itself for a new version | [The page reloading itself](#the-page-reloading-itself-for-a-new-version) |
 | What a restart shows: the slicing card starting again, and a printer not heard from yet | [Slicing](#slicing), [The printer-status icon](#the-printer-status-icon) |
 | A printer busy with a print nobody sent from PenguinSlicer | [When Send is not offered](#when-send-is-not-offered) |
@@ -3006,6 +3107,7 @@ row, which belongs to an item that is still open.
 | A part the slice service accepts and the page cannot draw | [A part that cannot be used](#a-part-that-cannot-be-used) |
 | A part the browser refuses to store | [What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record) |
 | The Send step in one column with one style of message, the card of the last print with sending again below it, and the estimate of a print's time left (the owner's testing of Sat 2026-12-05) | [The Send step](#the-send-step), [After Send](#after-send) |
+| A printer that cannot be connected to: the heading's second line, the case's text with "What to do" as a numbered list, the two fields of a change opened by quiet links in the pairing form's look, the grey troubleshooting details, the followed printer's notice and the Send step's four lines | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
 | Still open to the owner, with its recommendation built: the printer-status icon and the printer details after a print is no longer followed | [After a print is no longer followed](#after-a-print-is-no-longer-followed) |
 
 The screens designed here follow the decisions recorded in the body.
@@ -3309,7 +3411,7 @@ joined suite runs it over the real chain (the last item below). Built:
 - **A print that has gone quiet**, as [A print that has gone quiet](#a-print-that-has-gone-quiet)
   describes it: the card keeps its last figures, greyed, under the amber line that says since when
   nothing has been heard, and clears at the next report; the card stays when the printer turns
-  Offline. Stop following, for the sender only and only once the print had started, is on the card
+  Not connected. Stop following, for the sender only and only once the print had started, is on the card
   and in the printer details, asks in a confirmation, and ends with "Stopped following your print on
   Shop H2S. How it ended is not known."; each refusal shows the fresh figures, and a print printer
   delivery gave up after a day says so in its own sentences. After too many requests, the link is
@@ -3526,7 +3628,7 @@ the printer's own state is not known either.
 
 | Option | What a user sees | What it costs |
 |---|---|---|
-| A state of its own: the icon shows what the connector reports once it is heard from (Offline until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
+| A state of its own: the icon shows what the connector reports once it is heard from (Not connected until then), and the printer details carry one line until the next print, "Stopped following Alex Chen's print at 11:40 am. How it ended is not known." or "Gave up following Alex Chen's print after 24 hours without news. How it ended is not known." | The truth, in words that never say the print failed | Printer delivery must report this ending apart from a failure at the printer, which is an ask on it; the line is the wizard's, since it is a state |
 | Shown as Failed | A red icon and "failed" for a print that may have finished well | Nothing to build. It sends someone to the printer to look for a fault |
 | Nothing is shown | The print vanishes from the panel; the sender, coming back, finds no trace of it | Nothing |
 

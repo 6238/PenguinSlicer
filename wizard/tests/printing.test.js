@@ -1036,18 +1036,18 @@ test('Stop following is offered only once a print that had started has gone quie
   assert.equal(card(t).stop.offered, true);
 });
 
-test('a print gone quiet at a printer that is Offline: the print\'s rows win, the card kept with its greyed figures while the icon says Offline', async () => {
+test('a print gone quiet at a printer that is offline: the print\'s rows win, the card kept with its greyed figures while the icon says Not connected', async () => {
   const t = await setUp();
   await sent(t);
   await feed(t, report(57));
   t.server.setPrinter(file('printer-gone-quiet.json'));
   await feed(t, report(58, { stale: true, stale_age_s: 154 }));
   await t.printerStatus.refresh();
-  assert.equal(iconOf(t.store.get().printerStatus.printer).text, 'Offline');
+  assert.equal(iconOf(t.store.get().printerStatus.printer).text, 'Not connected');
   assert.ok(card(t).stale);
   assert.equal(card(t).pct, '38%');
   const s = t.sending.model();
-  assert.equal(s.view.kind, 'mine', 'not the Offline message');
+  assert.equal(s.view.kind, 'mine', 'not the offline message');
   assert.equal(s.view.message, null);
   assert.deepEqual(s.button, { label: 'Printing…', disabled: true, caret: true });
 });

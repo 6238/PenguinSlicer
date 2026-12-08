@@ -25,6 +25,7 @@ import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
 import { createPrinterStatus, pollSecondsOf } from './printer.js';
 import { createPairing } from './pairing.js';
+import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
 import { createPrinting } from './printing.js';
 import { createSending } from './sending.js';
@@ -296,13 +297,19 @@ const printerStatus = createPrinterStatus({
 printing = createPrinting({ api, clock: realClock, store, slicing, printerStatus, panel });
 const pairing = createPairing({ api, clock: realClock, store, panel, printerStatus });
 const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
+// Changing the access code or the IP address in the printer details, kept in this tab's memory
+// only; and the page's line when it first shows a case of a printer that cannot be connected to.
+const connectionChange = createConnectionChange({ api, clock: realClock, store, printerStatus });
+const caseShown = (name) => reports.caseShown(name);
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
+  connectionChange, caseShown,
 });
 opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
 const sending = createSending({ api, clock: realClock, store, slicing, printerStatus, printing });
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
+  openPrinterDetails: () => printerIcon.open(), caseShown,
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again; a

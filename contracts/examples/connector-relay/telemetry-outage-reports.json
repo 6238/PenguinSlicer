@@ -1,0 +1,26 @@
+{
+  "connector": "d3f8a61c09b27e450",
+  "boot": "b71c0e2a",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "reports": [
+    {"n": 41, "at": "2026-12-06T22:18:11.204Z", "event": "printer_probe", "level": "info",
+     "fields": {"case": "no_answer", "tries": 7, "last_reason": "timeout",
+                "status_port": "silent", "status_port_ms": 5003,
+                "file_port": "silent", "file_port_ms": 5002,
+                "ping": "silent",
+                "device": "none", "device_digest_then": "7a01c9e4b2d8",
+                "address_now": "192.168.1.23", "address_then": "192.168.1.23",
+                "same_network": true, "same_router": true,
+                "router_digest_now": "c3f09a1e5b77", "router_digest_then": "c3f09a1e5b77",
+                "search_addresses": 254, "search_found": false, "search_ms": 6120}},
+    {"n": 42, "at": "2026-12-07T06:01:52.310Z", "event": "printer_certificate", "level": "info",
+     "fields": {"port": "status", "serial_end": "4F2A", "issuer": "BBL CA",
+                "key_digest": "5d0e8c2a91f4b736"}},
+    {"n": 43, "at": "2026-12-07T06:03:15.007Z", "event": "connection_change", "level": "info",
+     "fields": {"change_id": "c4e1a9b07d2f3c681", "value": "access_code", "result": "applied"}},
+    {"n": 44, "at": "2026-12-07T09:12:40.551Z", "event": "printer_follow_refused", "level": "warning",
+     "fields": {"address": "192.168.1.61", "found_by": "searched", "other_serial_end": "9C31"}},
+    {"n": 45, "at": "2026-12-07T09:16:02.918Z", "event": "printer_followed", "level": "info",
+     "fields": {"from": "192.168.1.40", "to": "192.168.1.57", "found_by": "searched"}}
+  ]
+}

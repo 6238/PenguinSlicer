@@ -93,6 +93,15 @@
           "message": "The printer reports this spool as PETG, but the plate was sliced for PLA. Load PLA, or correct the material on the printer's screen."
         }
       ]
-    }
+    },
+    "id": "p2179899153f1b1a3",
+    "serial_end": "0001",
+    "address": null,
+    "address_source": null,
+    "connector_os": null,
+    "paired": {"by": {"name": "Alex Chen", "you": true}, "at": "2026-11-28T18:12:30Z"},
+    "outage": null,
+    "followed": null,
+    "connection_change": null
   }
 }

@@ -366,7 +366,7 @@ the connector is started again it reconnects and works, with no pairing again.
   the connector is then refused, shows a new pairing code at once and says to unpair the
   printer in PenguinSlicer and type the new code. Built, and tested with a connector off for
   a week, with and without a restart of the front server meanwhile.
-- **While the connector is silent** the printer-status icon shows Offline, the printer
+- **While the connector is silent** the printer-status icon shows Not connected, the printer
   details say how long the printer connector has been offline
   ([How long a printer has been silent](#how-long-a-printer-has-been-silent)), and Send
   is disabled with a message that Send comes back when the printer connector is online again. The connector's
@@ -467,7 +467,7 @@ gone by not hearing from it, and the two limits are set by the rhythms above.
 
 | Rule | Its limit | What happens past it |
 |---|---|---|
-| A connector is online | Its last sync was within 2 minutes | The connector is offline: the printer-status icon shows Offline, Send is disabled, and the relay notes the time of the connector's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
+| A connector is online | Its last sync was within 2 minutes | The connector is offline: the printer-status icon shows Not connected, Send is disabled, and the relay notes the time of the connector's last sync ([How long a printer has been silent](#how-long-a-printer-has-been-silent)) |
 | A running delivery job's progress report is fresh | The connector's last sync was within 40 seconds | The progress report is marked **stale**: its figures are shown as old, with the time they are from, and never as current. The wizard's guide says of such a print that it has gone quiet |
 
 A healthy idle connector is never silent for much more than a minute, so two minutes means
@@ -940,7 +940,7 @@ it.
 | What went away | Before the start gate | After the start |
 |---|---|---|
 | **The printer** (off, unplugged, off the network) | The delivery job waits, cancellable, showing that it is waiting for the printer; after 10 minutes it ends, never started | The progress report is marked stale at once when the printer is unreachable, or after 60 seconds of a silent printer. The delivery job goes on from the first status document that comes back. If the printer comes back idle, the progress report is marked stale at once, its figures being from before, and two minutes of that end the delivery job saying the print is no longer under way |
-| **The connector** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the connector never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Offline after 2 minutes. A restarted connector finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
+| **The connector** (crashed, computer asleep or off) | The delivery job is not started. It fails 3 minutes after the send if never collected, or 15 minutes after collection if the connector never asked to start; a cancel wins | The print goes on. The progress report is stale after 40 seconds, and the printer-status icon reads Not connected after 2 minutes. A restarted connector finds its start note, sees the print in the printer's status documents and follows it; it never starts it again |
 | **The link between them** | The same as the connector going away: the connector cannot start without the relay's yes | The same; whatever the connector could not report it sends again until the relay has it |
 
 **The front server restarts.** Before the start gate, the connector's next
@@ -1042,6 +1042,100 @@ to the owner
 Built, with the stale limit of 40 seconds and the check of the group: a user of another
 group is told, as for a print the server does not know, that there is no such delivery
 job.
+
+## A printer that cannot be connected to: the connector's half
+
+[The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
+when PenguinSlicer cannot connect to the paired printer, and
+[its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) how it works. This
+section is the connector's half: what it observes, how it decides the case, how it finds a
+printer whose IP address changed, and how it takes a new access code or IP address entered on
+the page. The relay's half, which keeps the outage's facts and carries a change to the
+connector, is described with the relay. Built against fakes and the simulated printer; not yet
+seen at the H2S.
+
+**What the connector observes.** When a try to reach the printer fails, the connector looks
+at the network on a thread of its own, so that it goes on talking to PenguinSlicer meanwhile.
+It opens the printer's two ports, asks the computer's own tools for a ping, for which
+hardware address answers at the printer's IP address, for the computer's own IP address and
+the size of its network, and for the router, and compares them with what it read the last
+time the printer was connected. It looks at the first failed try, when the reason a try fails
+changes, and every 10 minutes while the outage lasts. Each computer's tools print differently:
+the connector reads them through one table for Windows, macOS and Linux, every row of it
+believed until someone records the tools' real output on each system, which then changes the
+table and not the program. A stale entry in the computer's table of neighbours, which outlives
+a printer that was turned off, is never read as the printer answering.
+
+**The case.** From its last try and its last look, never an earlier one, the connector
+decides which of the design's eight cases holds, in the design's order, the first that holds
+deciding. A case whose observation could not be read does not hold. A printer that rejected
+the access code and then stopped responding is "nothing responds", with the rejection kept,
+so that the page can say both.
+
+**The time of the last connection survives a restart.** The connector keeps a small file
+beside its settings with the time a message from the printer last arrived and what the
+computer read of the network then, written at each working connection and at most once a
+minute after. Pairing writes it too, when the printer answers. After a restart during an
+outage, the page can still say when the printer was last connected. A connector whose
+settings folder was written by an earlier version has no such file until the printer next
+connects. The file stays on the computer: hardware addresses never leave it, only a digest
+that shows whether one changed.
+
+**Finding a printer whose IP address changed.** While the case is one where the printer may
+have moved, the connector searches the network its own computer is on: it opens the printer's
+status port at each address, 50 at a time and 1 second each, reads the certificate where one
+opens, and compares the serial number in it with the paired printer's. It sends nothing else,
+no login and no access code. A network of 254 addresses takes about 6 seconds; one of more
+than 1,022 addresses is not searched, nor a network outside the private ranges that homes,
+schools and offices use (a computer given a public IP address would otherwise open a port at
+other people's addresses). It searches 1, 2, 5 and 10 minutes into the outage and
+then every 30 minutes, because a printer that is still starting has its port closed. A search
+that falls due while the case is one where the printer cannot have moved waits, and runs once
+as soon as the case becomes one where it may have. It also listens for the printer's
+announcement while an outage lasts. An announcement alone moves nothing, since anyone can send
+one: the connector checks the serial number at the announced address first. When it finds the
+paired printer elsewhere, it writes the new address to its settings, connects there with the
+access code it has, says so on its screen and tells PenguinSlicer, which shows it in the
+printer details for 24 hours. A device with another serial number is never followed; it is
+noted in the log and shown to nobody.
+
+**The serial check on every connection that sends the access code.** Before the connector
+sends the access code, on either of the printer's ports, it reads the serial number in the
+device's certificate and goes on only when it is the paired printer's. A second printer or a
+device that took the printer's address never receives the access code. The check demands the
+serial number and nothing more, so it cannot lock out a real printer; the issuer and a digest
+of the key are logged at every connection so that a stricter check can be designed from the
+record. The connection check that pairing and the status command run makes the same check,
+and a serial number typed wrong at pairing is now said as such.
+
+**Its model.** The connector asks the printer its model at each connection and passes it on,
+with the name the printer announces, so that the printer's name stays the same across a
+restart of the server. How the printer answers is believed until it is seen at the H2S.
+
+**A new access code or IP address from the page.** The relay hands the connector a change in
+its answer to a sync. The connector takes it at once and, from that moment, replaces the new
+access code in everything it writes or sends: its screen, its log file, its reports and the
+printer's messages it passes on. It tries an IP address at once, for up to 15 seconds, and
+keeps it only when the serial check passes there. It tries an access code at once on a
+connection of its own, whether or not the printer is connected; when the printer accepts it,
+the connector writes it to its settings and connects again with it, with no restart. When the
+printer rejects it, nothing changes. When the printer does not respond, the connector keeps
+the new access code in its memory until it stops, and tries it as soon as the printer
+responds. A wrong value never replaces one that works. Each value's result goes back to
+PenguinSlicer in the next sync, at once. A change for another printer than the connector's is
+not tried at all. The connector says on every request that it can take a change and each of
+the two values, so that a relay can tell a connector of before, which cannot.
+
+**What is logged.** Each look at the network, each certificate of a working connection, each
+following, each address that failed the serial check, and each change taken and each result
+are reports in the connector's telemetry, never with the access code in them.
+
+**What is not settled.** Everything the tools print on each system, whether the printer's
+certificate names its serial number on every model, how the printer tells its model, whether
+its announcement is heard at all, how long it takes to start, and how a managed network takes
+a search are believed until seen. A port that is silent cannot be made on one machine's
+loopback, so the simulated printer stands for a silent printer with ports that refuse; the
+fakes of the fast suite play silence.
 
 ## What the relay keeps, and where
 
@@ -1281,6 +1375,90 @@ day after its end, so a file not removed within that day is not named again and 
 printer. That the printer lets a file be removed just after its print, and loses nothing by
 it, is believed and not yet seen.
 
+## A printer that cannot be connected to: the relay's half
+
+Built in the relay and tested on fake clocks, joined with the connector's half on one fake
+clock and, for a changed access code, with the real processes beside the simulated printer;
+not yet met in a real outage at the H2S. The
+printer connector's half (what it observes, the search, following a printer to a new IP
+address, the serial check and trying a change) has a section of its own.
+[The design](../docs/specs/2026-12-07-printer-unreachable-design.md) says what a user reads
+and why; this section says what the relay does with what the connector reports, and what it
+keeps where.
+
+### What the relay keeps of an outage, and where
+
+When the connector cannot connect to the printer it tells the relay at each sync what it
+observed: which of the design's cases holds, when the printer was last connected, its tries,
+the two ports, the ping, the device at the IP address, the computer's own network and the
+last search. The relay keeps the latest of these in its memory, every value checked against
+the forms the contract allows, so that nothing a connector sends can grow what the relay
+holds or reach a page as it was sent. Ages, not times, travel from the connector, so a
+wrong clock on that computer changes nothing; the relay moves each age on to the moment it
+answers the page.
+
+Two facts must outlast a restart of the front server, and two front servers alive at once
+during a deploy, so they are written to the paired-printer record in the state bucket: the
+time the printer was last connected, and who entered from the page the IP address in use.
+The time is written once, at the first sync of an outage, and removed at the first sync in
+which the printer is connected again; a restart of either half in between leaves it as it
+is. It moves later only when the printer connector, in its current run, measured a loss more
+than a minute later (the printer was connected again while the printer connector could not
+reach PenguinSlicer, then lost again), and a time read from the computer's clock is never put
+before the pairing. The record also keeps the printer's serial number, its model, the name it announced and
+the system of the computer running the printer connector, so that the printer's name and
+the line about the computer stay the same after a restart of the front server. Each is
+written only when it differs from what the record holds, so a healthy printer costs no write.
+A record with these fields is still read by a front server of the version before, which
+ignores them. A followed printer's notice, that its IP address changed, lives in the
+connector's reports and in the relay's memory, and is shown for 24 hours.
+
+The time of the last connection is the connector's when it gives one. A connector of the
+version before gives none: its time is then taken from its report's age only when the relay
+saw that same run of the connector connected earlier; otherwise the relay writes the moment
+it learned of the outage and the page says "at least". When the connector itself is offline
+(the relay has heard nothing for 2 minutes), the case is the relay's own, and the page sends
+the user to the computer running the printer connector.
+
+### A change of the access code or the IP address from the page
+
+Every user of the group may enter a new access code, a new IP address or both, as every user
+may pair and unpair. The relay checks that the printer is still the group's paired printer,
+that each value has a possible form (an access code of 4 to 32 printable characters without a
+space; an IP address or a host name), and that the printer connector, if it has been heard
+since the front server started, says it can take such a change. A printer connector not heard
+since the start is waited for. The change is then held in the relay's memory only, for up to
+10 minutes, and handed to the printer connector at its next sync; a connector waiting in its
+held sync is answered at once. Once the connector says it has the change, the relay forgets
+the values and keeps only who entered which kind of value, when, and the results the
+connector reports: accepted, rejected, not yet tried because the printer does not respond,
+nothing found at the address, another printer at the address, or not this printer. A newer
+change replaces an older one at once; the result of a change already ended is kept, without
+values, for an hour.
+
+Nothing of a change is written to the state bucket, so a stolen bucket holds no access code;
+no line of the log holds one. The price is that a deploy loses a change the connector has not
+collected yet. The page's tab keeps the values and sends them again, with the change's own
+number and the time the user pressed Save, so the 10 minutes still count from that press. A
+second front server that never held the change takes it as it is sent again; one that holds
+another user's newer change keeps that one, and the tab learns that its own was replaced.
+During a deploy the printer connector's report of a result may reach a front server that does
+not hold the change, so the printer connector keeps reporting the results, never the values,
+for 10 minutes after the last one, and reports them again when a change it has already tried
+is handed to it once more; the change is never tried twice. A
+printer connector that stays offline for the 10 minutes never gets the change, and the user
+enters it again.
+
+There is no limit of PenguinSlicer's own on rejected access codes: limiting tries is the
+printer's job. A change counts toward the limit every change a user makes to the printer
+already has (10 a minute), and the log records each try, with who entered it, when, for which
+printer, and the result, so a run of rejections is still seen.
+
+A printer connector of the version before lists none of the three abilities a change needs:
+it keeps working, its printer shows the case "not known" with the time of loss by the rule
+above, and a change entered for it is refused as too old, or, when the connector was not heard
+since the front server started, ends too old at its first sync.
+
 ## How well it must do it
 
 Each figure says what it bounds and where it comes from. "Built" figures are settings of
@@ -1294,7 +1472,7 @@ printer is a considered guess until the session at the H2S.
 | Held wait, 55 seconds (built) | How long an idle connector's sync goes unanswered; so about one request a minute for each idle connector | Under Cloudflare's 125 seconds and Railway's five minutes for a request without data | A test on a fake clock: answered at 55 seconds with nothing, at once on a send |
 | Each second while taking a delivery job (built; without the held wait, at most once a second while progress moves) | How stale the Send step is, and how long a cancel takes to reach the connector | The progress report's contract: at least every second while the fraction moves | A fake-clock test |
 | Every 10 seconds while printing (built; 5 seconds without the held wait) | The age of percent and time left on screen; six requests a minute for each printing connector | The design | A fake-clock test |
-| Online within 2 minutes (built) | When the icon says Offline and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
+| Online within 2 minutes (built) | When the icon says Not connected and Send is disabled | Two missed rounds of an idle connector | A fake-clock test |
 | Stale after more than 40 seconds (built) | How long a connector that died mid-print goes unnoticed | Four missed syncs | A fake-clock test |
 | A pairing code offered every 6 seconds (built), the same for every person: a figure only the tests replace | How long after a code is typed the connector has its token, and how soon after a restart of the front server a code can be typed | The fastest the relay's ten offers a minute from one address allows | A fake-clock test |
 | About fifty idle connectors (the design) | How many printers one front server serves | One thread for each held wait, of 100 | On one machine, the front server's test of fifty idle connectors' held syncs beside forty progress streams, on 107 threads; the hosted front server's memory with fifty held syncs is still to be measured |
@@ -2552,7 +2730,7 @@ To be learned, as soon as the front server is hosted (the plan's phase 3) and be
 the session at the H2S: whether Cloudflare's protection against automated clients ever
 answers a connector with a challenge page meant for a browser. The connector already
 recognises such a page and says so in its log. Why it matters: a challenged connector
-cannot sync, so its printer reads Offline for no fault of the group's. The decision
+cannot sync, so its printer reads Not connected for no fault of the group's. The decision
 that depends on it: whether the connector's requests need an exception at Cloudflare.
 
 #### Windows

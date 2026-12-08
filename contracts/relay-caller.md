@@ -39,6 +39,7 @@ file says only what the front server must know to route them
 - [The log](#the-log)
 - [Start, restart and stop](#start-restart-and-stop)
 - [Tests on each side](#tests-on-each-side)
+- [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 
 ## Terms
 
@@ -214,6 +215,7 @@ answers a status or a body other than those the page's contract lists for its re
 | `mine(asker)` | `GET /api/printer/mine` | `200` `{"live": …, "last_print": …}`; `429` (counted with `printer`) |
 | `subscribe(asker, delivery_id: str, listener)` | `GET /api/printer/deliveries/<delivery>/events` | A `Subscription` ([Following a delivery job](#following-a-delivery-job)) |
 | `stop_print(asker, print_id: str)` | `POST /api/printer/print-stop` | `202` `{"printer": …}`; `409`, in this order, `delivery.already_finished`, `delivery.nothing_printing`, `delivery.not_started` (with `action` `cancel`), `delivery.print_stop_unavailable`; `429` `delivery.rate_limited` |
+| `connection_change(asker, printer: str, values: dict, change=None, entered_age_s=0)` | `POST /api/printer/connection-change` | `202` `{"printer": …}`; `404` `delivery.printer_unknown`; `409` `delivery.connection_change_unavailable`; `422` `delivery.access_code_invalid`, `delivery.address_invalid`; `429` `delivery.rate_limited` ([the call for a connection change](#the-call-for-a-connection-change)) |
 
 **`stop_print`** takes `print_id`, the printer object's `current.print`: a delivery job's id,
 or the id of the connector's watch of a print not sent from PenguinSlicer. `409`
@@ -606,3 +608,136 @@ code. A line names a printer by its connector id and group.
 - **Printer delivery** also tests two relays on one store: what one wrote is known to the
   other before it answers "not known", a relay stood down writes nothing in its rounds, and
   one taken up again writes again after reading what the other wrote.
+
+## A printer that cannot be connected to
+
+Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md)
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), and built by
+the relay and the front server ([the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)).
+Its examples are in [examples/relay-caller/](examples/relay-caller/README.md). The printer
+object these calls hand back gains the fields of
+[the page's contract](wizard-front-server.md#a-printer-that-cannot-be-connected-to); the
+connector's keys they are made from are
+[the connector's](connector-relay.md#a-printer-that-cannot-be-connected-to).
+
+### The call for a connection change
+
+```python
+relay.connection_change(asker, printer: str, values: dict, change: str | None = None,
+                        entered_age_s: int = 0) -> Answer
+```
+
+For `POST /api/printer/connection-change`. `printer` is the printer object's `id`; `values` is
+the request's `values` as the front server read it, a dict with `access_code`, `address` or
+both, each a `str`; `change` and `entered_age_s` are the request's `id` and `entered_age_s`
+when the tab sends its change again, else `None` and 0. The front server has already refused,
+`400` `front.bad_request`, a body of any other shape, and never logs `values`.
+
+The relay, in this order:
+
+1. Counts the request in the user's limit of changes (sends that are not repeats, cancels,
+   stop-followings, print stops and unpairings: 10 a minute), `429` `delivery.rate_limited`.
+2. `404` `delivery.printer_unknown` when `printer` is not the `id` of the group's paired
+   printer (no record, or a record of another pairing).
+3. `422` `delivery.access_code_invalid` when `values` holds an access code that is not 4 to 32
+   characters, each printable ASCII other than the space (`!` to `~`); then `422`
+   `delivery.address_invalid` when it holds an address that is neither an IPv4 address in
+   dotted form, nor an IPv6 address without a zone (`%`), nor a host name of 1 to 253 characters of letters,
+   digits, dots and hyphens. Neither report's `detail` holds the value or its length: it names
+   the rule the value broke.
+4. `409` `delivery.connection_change_unavailable` when the group's connector has been heard
+   since the relay started and its last request did not list `connection_change` and the
+   ability of every value given. A connector not heard since the relay started is waited
+   for.
+5. With `change` given: when the relay holds that change, or holds none for the printer, it
+   holds the change under that id (a change applied twice changes nothing); when it holds
+   another, it changes nothing. Without `change`: it makes an id, `c` and sixteen lowercase
+   hexadecimal digits, and holds the change, replacing any earlier one for that printer.
+6. Answers `202` `{"printer": <the printer object>}`, its `connection_change` the change the
+   relay holds for the printer now: the asker's, or, after step 5 changed nothing, the other
+   one, by which the tab learns that its change was replaced.
+
+It raises `StoreUnavailable` as every call does. Nothing of it is written to the store.
+
+### A connection change in the relay's memory
+
+The relay holds at most one connection change for a printer, in memory only: never in a
+record, never in a line, never in an answer to a page. Its life:
+
+| `state` | When |
+|---|---|
+| `sending` | From the call until a sync body names its `id`. Given in every sync answer meanwhile, a held one answered at once |
+| `collected` | A sync body named the `id`. The relay forgets the values at once, keeping the id, the names of the values, who asked and when |
+| `done` | Every value has a final result (`pending` is not final). A result for an `id` the relay does not hold is written in a line and dropped |
+| `not_collected` | No sync named the `id` within 10 minutes of `asked_at`; the values are forgotten |
+| `forgotten` | The connector's first sync of a new `boot` names no `id` while the change was `collected` with a value still `pending` or without a result: the connector restarted before it tried |
+| `too_old` | The connector, waited for in step 4, synced without the abilities; the values are forgotten |
+
+`asked_at` is the relay's time less `entered_age_s`, so a change sent again keeps its first
+entry's time, and the 10 minutes count from it. A change that has ended (`done`,
+`not_collected`, `forgotten`, `too_old`) is kept, without values, for 1 hour after it ended,
+then forgotten; a new change for the printer replaces it at once. Unpairing forgets the
+printer's change in any state. Two figures are settings: `RelaySettings.connection_change_hold_s`
+(600) and `connection_change_kept_s` (3,600), which the front server does not set; the relay's
+suite sets them near zero.
+
+The relay reads which run of the connector a sync comes from by the sync body's new key
+`boot`, the eight hexadecimal digits its telemetry names
+([the connector's section](connector-relay.md#a-printer-that-cannot-be-connected-to));
+from a connector of before, which sends no `boot` in its sync, by the `boot` of its latest
+telemetry request whose token verified.
+
+### What the relay keeps of an outage, and the paired-printer record
+
+The relay keeps the connector's last `outage`, `followed` and `connection_change` in memory,
+with the relay's time of the sync that brought them, and hands them on in the printer object
+with every age moved on to the moment of the answer. The paired-printer record gains these
+fields, each left out while unset, so that a relay of before reads the record; `format` stays
+1 ([paired-printer-record-outage.json](examples/relay-caller/paired-printer-record-outage.json)):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `printer_serial` | string | The serial number of the connector's snapshot, written at the first sync that names one and again when it changes |
+| `printer_model`, `printer_name` | (as built) | Now also written when a sync names a model or a name that differs from the record's, so that the name stays across a restart of the front server |
+| `connector_os` | string | The snapshot's `os`, written when it differs from the record's |
+| `printer_lost_at` | string | The time of the last connection, written once at the first sync of an outage (`state` `unreachable`), kept through restarts of either half, and removed at the first sync in which the printer is connected again. It is the relay's time less `outage.last_message_age_s` when that is given. From a connector without `outage` it is the relay's time less `report_age_s` only when the relay saw that connector connected to the printer earlier in the same `boot` of the connector; in every other case it is the relay's time, with `printer_lost_at_least`. It moves later only when `outage.last_message_from` is `run` and gives a time more than 60 seconds after the one written; a time from `file` or `pair` is never written before the record's `paired_at` |
+| `printer_lost_at_least` | boolean | `true` when `printer_lost_at` is only the time the relay first learned of the outage; left out otherwise |
+| `address_entered` | object | `{"by": {"user_key", "name"}, "at"}`: who entered the address the connector uses now from the page, and when, written when an address's result is `applied`; removed when the snapshot's `printer.found_by` is no longer `entered` |
+
+Unpairing removes the record, and all of these with it. A time is RFC 3339 in UTC, to the
+second.
+
+**The printer's `id`.** `p` and the first sixteen hexadecimal digits of the SHA-256 of the
+record's `group`, `connector` and `paired_at` joined by single spaces. Two relays give the same
+id from the same record; a new pairing gives a new one. No record holds it.
+
+### The log
+
+Every line names the `group` and the `connector`, as every relay line does. A value is named
+by its name, so `results` holds `{"access_code": "rejected"}`: the caller's log, which
+withholds the value of any field named `access_code`, writes a value there that is a result
+word (`applied`, `rejected`, `pending`, `address_silent`, `address_other_serial`,
+`not_this_printer`, `taken`) or `null` as it is, so that each try's result reaches the log.
+No line holds an access code, in any field, under any name
+([log-line-connection-change.json](examples/relay-caller/log-line-connection-change.json),
+[log-line-printer-case.json](examples/relay-caller/log-line-printer-case.json)).
+
+| Event | When | Fields |
+|---|---|---|
+| `printer_outage` | The first sync of an outage | `case`, `lost_at`, `lost_at_least`, `last_message_from` |
+| `printer_case` | Each change of the case during an outage, `connector_offline` included when the connector goes offline with an outage held | `case`, `previous`, `tries`, `last_reason`, `rejected_age_s` |
+| `printer_connected` | The first sync in which the printer is connected after an outage | `lost_at`, `out_s` (seconds from `lost_at`), `found_by`, `followed` (`true` when the connector followed the printer to a new address) |
+| `connection_change` | Each change of a connection change's state, and each result | `change_id`, `user_key`, `values` (the names of the values, `["access_code"]`, never a value), `state`, `results` (as the printer object's), `connector_abilities` (whether the connector listed the three) |
+| `connection_change_result_dropped` | A result for an `id` the relay does not hold | `change_id`, `results` |
+
+### Tests on each side, for a printer that cannot be connected to
+
+Printer delivery's suite tests the call, the relay's memory of a change in each state, the
+record's fields and the time of loss for each kind of connector, on a fake clock, with a list
+as its log: no line, no record and no answer holds the access code the test made up. The
+front server's suite tests that `POST /api/printer/connection-change` reaches the call with the
+asker, the printer and the values, that a body of another shape is `400` `front.bad_request`
+without calling the relay, and that no line it writes, and no error report, holds the access
+code. The two halves together, the connector's real run loop and the relay on one fake clock,
+carry each result of a change to the printer object and hold the access code out of every
+line, record and answer (`delivery/tests/test_connection_change_together.py`).

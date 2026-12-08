@@ -14,8 +14,9 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The connector's own abilities, listed on every request. Each pull request that builds one
 #: adds its name here.
-OURS: tuple[str, ...] = ('fault_codes', 'filament_sources', 'print_stop', 'printer_messages',
-                         'remove_files')
+OURS: tuple[str, ...] = ('connection_change', 'connection_value_access_code',
+                         'connection_value_address', 'fault_codes', 'filament_sources',
+                         'print_stop', 'printer_messages', 'remove_files')
 
 #: The most characters of the header that are read: the relay's list of every name the
 #: contract fixes is under a hundred, and a longer header is someone else's.

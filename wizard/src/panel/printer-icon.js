@@ -18,6 +18,7 @@
 // that a code being typed, and the focus in its field, outlive each answer of GET /api/printer.
 import { DETAILS_CLOSE_MS, DETAILS_OPEN_MS } from '../page-constants.js';
 import { groupName, unpairModel } from '../pairing.js';
+import * as O from '../outage-sentences.js';
 import { detailsOf, iconOf, isPrinter, stopFollowingOf } from '../printer-model.js';
 import * as T from '../printer-sentences.js';
 import { el } from './telling.js';
@@ -31,7 +32,15 @@ const DETAILS_LEFT_GAP_PX = 8;
 // createPrinterIcon(root, {store, clock, closeChangeDetails, offsetMin, pairing, confirm, printing}):
 // `pairing` is pairing.js's (none: no form and no Unpair), `confirm(anchor, {question, go, keep})`
 // the panel's confirmation, `printing` printing.js's (none: no Stop following).
-export function createPrinterIcon(root, { store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null }) {
+//
+// `connectionChange` (connection-change.js; none: no fields) gives the two fields "Change the access
+// code" and "Change the IP address", for every paired printer whose answer names its `id`, kept as
+// the pairing form is, between the rows and the grey "Troubleshooting details" of a printer that
+// cannot be connected to; `caseShown(name)` is told each case whose text the details show.
+export function createPrinterIcon(root, {
+  store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null,
+  connectionChange = null, caseShown = () => {},
+}) {
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
   const header = root.querySelector('#wiz-header');
@@ -45,7 +54,101 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
   // The rows, drawn afresh, and below them the pairing form or Unpair this printer, kept.
   const main = el('div', 'pp-main');
   const tail = el('div', 'pp-tail');
-  pop.replaceChildren(main, tail);
+  // the two fields of a change, kept; and the grey "Troubleshooting details", drawn afresh
+  const changeBox = el('div', 'pp-change');
+  changeBox.hidden = true;
+  const trouble = el('div', 'pp-trouble');
+  trouble.hidden = true;
+  pop.replaceChildren(main, changeBox, trouble, tail);
+
+  // Each field: its toggle ("Change the access code"), and under it, when open, its label, the
+  // field and Save, and where the value is on the printer's screen; the line under the field
+  // whenever there is one. A field opened or closed by the user stays so; else it is open when the
+  // case asks for it (the access code's, when the printer rejected the access code).
+  const fields = {};
+  const userOpened = {};
+  for (const key of ['access_code', 'address']) {
+    const box = el('div', `pp-field pp-field-${key}`);
+    const toggle = el('button', 'linkish pp-change-toggle', O.CHANGE[key]);
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    const form = el('form', 'pp-change-form');
+    form.noValidate = true;
+    form.hidden = true;
+    const label = el('label', 'pp-change-label', O.NEW_VALUE[key]);
+    const input = el('input');
+    input.type = 'text';
+    input.id = `pp-change-${key}`;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.maxLength = 256;
+    input.setAttribute('autocapitalize', 'off');
+    label.htmlFor = input.id;
+    const save = el('button', 'btn small primary', O.SAVE);
+    save.type = 'submit';
+    const row = el('div', 'pp-change-row');
+    row.append(input, save);
+    const where = el('div', 'pp-change-where', O.WHERE_ON_SCREEN[key]);
+    form.append(label, row, where);
+    const line = el('div', 'pp-change-line');
+    line.setAttribute('aria-live', 'polite');
+    line.hidden = true;
+    input.setAttribute('aria-describedby', `pp-change-${key}-line`);
+    line.id = `pp-change-${key}-line`;
+    box.append(toggle, form, line);
+    changeBox.append(box);
+    fields[key] = { toggle, form, input, save, line };
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      userOpened[key] = form.hidden;
+      drawChange();
+      if (!form.hidden) input.focus();
+    });
+    input.addEventListener('input', () => drawChange());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!connectionChange) return;
+      const outcome = await connectionChange.save(key, input.value);
+      // an accepted value leaves the field: the tab keeps it in its memory only
+      if (outcome.ok) input.value = '';
+      drawChange();
+    });
+  }
+  let openByCase = null;
+
+  function drawChange() {
+    const m = connectionChange ? connectionChange.model() : null;
+    changeBox.hidden = !m || !m.offered;
+    if (!m || !m.offered) return;
+    for (const [key, f] of Object.entries(fields)) {
+      const field = m.fields[key];
+      const open = userOpened[key] ?? (openByCase === key);
+      f.form.hidden = !open;
+      f.toggle.setAttribute('aria-expanded', String(open));
+      f.input.disabled = field.off && !field.busy;
+      f.save.disabled = field.off || field.busy || !f.input.value.trim();
+      f.save.setAttribute('aria-busy', String(field.busy));
+      const said = field.line;
+      const key2 = said ? JSON.stringify(said) : '';
+      if (f.line.dataset.said !== key2) {
+        f.line.dataset.said = key2;
+        f.line.replaceChildren();
+        if (said) {
+          f.line.append(document.createTextNode(said.text));
+          if (said.link) {
+            const a = el('a', null, said.link.text);
+            a.href = said.link.href;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            f.line.append(document.createTextNode(' '), a);
+          }
+        }
+      }
+      f.line.hidden = !said;
+      f.line.classList.toggle('pp-change-refused', Boolean(said && said.error));
+    }
+  }
+  if (connectionChange) connectionChange.subscribe(() => { if (!pop.hidden) drawChange(); });
 
   const form = el('form', 'pp-pair');
   form.noValidate = true;
@@ -174,7 +277,7 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     const hidden = Boolean(status && !status.offered);
     icon.hidden = hidden;
     if (hidden) { close(); return; }
-    const model = iconOf(status ? status.printer : null);
+    const model = iconOf(status ? status.printer : null, { now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin });
     icon.className = `pstat s-${model.key}`;
     icon.querySelector('.ptext').textContent = model.text;
     icon.setAttribute('aria-label', model.sentence);
@@ -194,8 +297,26 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     x.addEventListener('click', (event) => { event.stopPropagation(); close(); });
     head.append(x);
     const nodes = [head];
+    // the heading's second line: the serial number's end and the IP address
+    if (model.sub) nodes.push(el('div', 'pp-sub', model.sub));
     for (const row of model.rows) {
-      if (row.grid) {
+      if (row.heading) {
+        nodes.push(el('div', 'pp-todo-head', row.heading));
+      } else if (row.steps) {
+        const list = el('ol', 'pp-steps');
+        for (const s of row.steps) {
+          const item = el('li', null, s.text);
+          if (s.link) {
+            const a = el('a', null, s.link.text);
+            a.href = s.link.href;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            item.append(document.createTextNode(' '), a);
+          }
+          list.append(item);
+        }
+        nodes.push(list);
+      } else if (row.grid) {
         const grid = el('dl', 'pp-grid');
         for (const [label, value] of row.grid) grid.append(el('dt', null, label), el('dd', null, value));
         nodes.push(grid);
@@ -220,6 +341,12 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
       }
     }
     main.replaceChildren(...nodes);
+    // the grey troubleshooting details, under the two fields
+    trouble.hidden = !model.trouble;
+    trouble.replaceChildren(...(model.trouble ? [el('div', 'pp-trouble-head', model.trouble.title), ...model.trouble.lines.map((l) => el('div', null, l))] : []));
+    openByCase = model.open ?? null;
+    if (model.case) caseShown(model.case);
+    drawChange();
     drawTail();
     place();
   }
@@ -256,6 +383,8 @@ export function createPrinterIcon(root, { store, clock, closeChangeDetails = () 
     icon.setAttribute('aria-expanded', 'false');
     // a refusal of an unpairing goes with the details; a code being typed stays
     if (pairing) pairing.detailsClosed();
+    // the fields open again as the case asks, at the next opening
+    for (const key of Object.keys(userOpened)) delete userOpened[key];
   }
 
   icon.addEventListener('click', (event) => {

@@ -365,12 +365,20 @@ class RunLoop:
                  tick_seconds=TICK_SECONDS, sync_taking_seconds=SYNC_TAKING_SECONDS,
                  start_poll_seconds=START_POLL_SECONDS,
                  retry_seconds=retrying.FIRST_WAIT_S,
-                 commands=commands_module.DEFAULT, telling=None):
+                 commands=commands_module.DEFAULT, telling=None, looking=None):
         """`telling`: the one object that says everything (telling.py): the screen's lines
         and the notes of the log file and telemetry. None, which only a test may choose,
         makes one whose log file is `log`, called with every line's text (the screen's and
-        the notes'), and with no screen."""
+        the notes'), and with no screen.
+
+        `looking`: the looking at the network when the printer cannot be reached, and a
+        connection change (looking.Looking); None, which only a test may choose, looks at
+        nothing and sends none of its keys."""
         self.config = config
+        self.looking = looking
+        #: What the looking had to say at the last sync (`Looking.news`): a change of case, a
+        #: following or a result makes a sync due at once.
+        self._news_synced = None
         if telling is None:
             telling = telling_module.Telling(
                 None, _Lines(log), telemetry,
@@ -832,6 +840,10 @@ class RunLoop:
         """Is a sync due now? 'held' when an idle connector's held sync is to be posted."""
         if self._answer_unsynced() and not self.held_in_flight:
             return True
+        if self.looking is not None and self.looking.news() != self._news_synced:
+            # A change of case, a following or a result: at once, as a change of state is,
+            # held sync or not.
+            return True
         if not self.relay_holds:
             # The rhythm as built, for the older relay.
             return (state_changed or self._due(self.last_sync_at, SYNC_INTERVAL)
@@ -906,6 +918,7 @@ class RunLoop:
         and the print stop sent (`print_stops_sent`); to one that lists `remove_files`, the
         files named to remove that are gone from the printer (`removed`)."""
         self._answers_synced = getattr(self.printer, 'stop_answers_heard', 0)
+        snapshot = self._with_new_keys(snapshot)
         if self._relay_can('print_stop'):
             snapshot = dict(snapshot, watching=self.sighting.watching(),
                             print_stops_sent=self.print_stops.sent_ids(),
@@ -915,8 +928,30 @@ class RunLoop:
         answer = getattr(self.relay, 'sync_answer', None)
         if answer is None:
             return {'job': self.relay.sync(snapshot, progress), 'holds': False,
-                    'stopping': False}
-        return answer(snapshot, progress, hold=hold)
+                    'stopping': False}, snapshot.get('connection_change')
+        return answer(snapshot, progress, hold=hold), snapshot.get('connection_change')
+
+    def _with_new_keys(self, snapshot):
+        """The keys of a printer that cannot be connected to, sent whatever the relay lists (a
+        relay that does not know them drops them): `boot` and `os` when telemetry is there,
+        and the looking's (`Looking.snapshot_keys`) when it is."""
+        added = {}
+        if self.telemetry is not None:
+            added['boot'] = self.telemetry.boot
+            added['os'] = str((self.telemetry.platform or {}).get('os') or '')[:64] or None
+        if self.looking is not None:
+            self._news_synced = self.looking.news()
+            added.update(self.looking.snapshot_keys(snapshot))
+        return dict(snapshot, **added) if added else snapshot
+
+    def _take_change(self, answer, sent):
+        """The sync answer's connection change (connection_change.py), and the change's
+        results the sync carried, now heard."""
+        if self.looking is None:
+            return
+        changes = self.looking.changes
+        changes.synced(sent)
+        changes.given(answer.get('connection_change'))
 
     def _print_stop_answers(self):
         """The sync body's `print_stop_answers`: the printer's answers to the stop message this
@@ -936,7 +971,7 @@ class RunLoop:
         """One sync and its answer, on the loop's thread or on the held sync's."""
         sent_token = self.relay.token
         try:
-            answer = self._ask_relay(snapshot, progress, hold)
+            answer, sent_change = self._ask_relay(snapshot, progress, hold)
         except Unpaired:
             self._on_unpaired()
             return
@@ -990,6 +1025,7 @@ class RunLoop:
             self._tell('relay_stopping', f"PenguinSlicer is stopping (a new version of it is "
                        f"starting); syncing again in {wait:.0f}s", wait_s=round(wait, 1))
         self._on_print_stop(answer)
+        self._take_change(answer, sent_change)
         self.named_files.given(answer.get('remove') or [])
         job = answer.get('job')
         if job:
@@ -1087,6 +1123,10 @@ class RunLoop:
         sync's backoff)."""
         if self.telemetry is not None:
             self.telemetry.send_due()
+        if self.looking is not None:
+            # The looking at the network hands its work to a thread of its own: never the
+            # sync's waits, and never held back by them.
+            self.looking.tick()
         if self._blocked():
             return
         if not self.relay.token:

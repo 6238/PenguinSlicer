@@ -63,12 +63,21 @@ class ConnectorConfig:
     #: printer's own. Written to the file only when set.
     printer_mqtt_port: int = 0
     printer_ftps_port: int = 0
+    #: How the connector came to `printer_ip` when it was not at `pair`: `entered` (a
+    #: connection change from the page) or `searched` (following the printer to a new
+    #: address), and when, in seconds since 1970 by this computer's clock. Empty and 0 for an
+    #: address `pair` took. Written to the file only when set.
+    printer_found_by: str = ""
+    printer_found_at: float = 0.0
 
     def to_dict(self):
         values = {name: getattr(self, name) for name in _FILE_FIELDS}
         # Written only while there is one: from `pair --fresh` until the new token is saved.
         if self.former_token:
             values['former_token'] = self.former_token
+        if self.printer_found_by:
+            values['printer_found_by'] = self.printer_found_by
+            values['printer_found_at'] = float(self.printer_found_at or 0.0)
         for name in _PORT_FIELDS:
             if getattr(self, name):
                 values[name] = getattr(self, name)
@@ -143,6 +152,13 @@ def load_config(path=DEFAULT_CONFIG_PATH):
     values['backend_url'] = _normalize_url(values.get('backend_url'))
     for name in _PORT_FIELDS:
         values[name] = _port(values.get(name))
+    if values.get('printer_found_by') not in ('entered', 'searched', 'discovered'):
+        values.pop('printer_found_by', None)
+        values.pop('printer_found_at', None)
+    found_at = values.get('printer_found_at')
+    if 'printer_found_at' in values and (isinstance(found_at, bool)
+                                         or not isinstance(found_at, (int, float))):
+        values['printer_found_at'] = 0.0
     return ConnectorConfig(path=path, **values)
 
 

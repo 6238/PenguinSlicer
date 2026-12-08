@@ -338,8 +338,8 @@ const STATE_ICON = {
   printing: ['printing', 'Printing 61%'],
   waiting_for_person: ['waiting', 'Waiting'],
   failed: ['failed', 'Failed'],
-  offline: ['offline', 'Offline'],
-  unreachable: ['offline', 'Offline'],
+  offline: ['offline', 'Not connected'],
+  unreachable: ['offline', 'Not connected'],
   not_understood: ['unknown', '?'],
   no_printer: ['none', 'No printer'],
   not_heard_from: ['pending', '…'],
@@ -374,7 +374,7 @@ test('the screen reader hears one sentence, naming the printer', () => {
   assert.equal(iconOf(printerOf('printer-no-printer.json')).sentence, 'No printer is paired');
   // the wait is never joined to a stage's name: the fault is in the details, in the printer's words
   assert.equal(iconOf(printerOf('printer-waiting-for-person.json')).sentence, 'Shop H2S is waiting for a person');
-  assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'Shop H2S. The printer connector has been offline for 2 minutes');
+  assert.equal(iconOf(printerOf('printer-gone-quiet.json')).sentence, 'PenguinSlicer is not connected to Shop H2S. The printer connector is offline.');
 });
 
 // ---- the details
@@ -515,30 +515,52 @@ test('failed with no delivery job behind it: one line, nobody named', () => {
   assert.deepEqual(text(details({ ...failed, last_print: null })), ['The last print ended on a fault at the printer.']);
 });
 
-test('a print gone quiet: its last figures, its finish counted from the last news, and when that came, also once the icon says Offline', () => {
+test('a print gone quiet: its last figures, its finish counted from the last news, and when that came, also once the icon says Not connected', () => {
   const quiet = printerOf('printer-gone-quiet.json');
-  assert.equal(iconOf(quiet).text, 'Offline');
+  assert.equal(iconOf(quiet).text, 'Not connected');
   const d = details(quiet);
   // the last news 154 s before the answer at 7:00 pm, 21 minutes left then
   assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Done: 61% | Time left: 21 min | Expected finish: 7:18 pm', 'No news since 6:57 pm.']);
 });
 
-test('offline with no print followed: the minutes not heard from, counted on from the answer', () => {
-  const offline = { ...printerOf('printer-gone-quiet.json'), current: null, silent_for_s: 420 };
-  const check = 'Check that the computer running the printer connector is on and online.';
-  assert.deepEqual(text(details(offline)), [`The printer connector has been offline for 7 minutes. ${check}`]);
-  assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), [`The printer connector has been offline for 8 minutes. ${check}`]);
+// A front server of before the outage's fields: offline is the case connector_offline, its time
+// from `silent_for_s`, and unreachable is not_known with no time (the design's texts are tested
+// whole in printer-cases.test.js).
+const WHAT_IT_IS = 'The printer connector is the program that links PenguinSlicer to the printer. PenguinSlicer cannot tell whether the printer is on until the printer connector is online again.';
+const WITHIN_1 = 'When it works, the printer\'s status appears here within 1 minute.';
+// The printer object of a front server of before: without the fields of a printer that cannot
+// be connected to, which the contract's examples now carry.
+const NEW_FIELDS = ['id', 'serial_end', 'address', 'address_source', 'connector_os', 'paired', 'outage', 'followed', 'connection_change'];
+const ofBefore = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !NEW_FIELDS.includes(k)));
+
+test('a printer object with fields it does not know: a page of before reads the fields it knows and ignores the rest', () => {
+  // A page of before met a front server of now: the fields it knew are unchanged in meaning,
+  // and a field it does not know changes nothing it shows.
+  for (const name of ['printer-free.json', 'printer-printing-yours.json', 'printer-offline-at-least.json']) {
+    const now = printerOf(name);
+    assert.ok(NEW_FIELDS.every((k) => k in now), name);
+    const unknown = { ...ofBefore(now), a_field_of_later: { anything: 1 } };
+    assert.deepEqual(iconOf(unknown), iconOf(ofBefore(now)), name);
+    assert.deepEqual(text(details(unknown)), text(details(ofBefore(now))), name);
+  }
+});
+
+test('offline with no print followed, from a front server of before: when PenguinSlicer last heard from the printer connector', () => {
+  const offline = { ...ofBefore(printerOf('printer-gone-quiet.json')), current: null, silent_for_s: 420 };
+  const said = ['The printer connector is offline. PenguinSlicer last heard from it at 6:53 pm.', WHAT_IT_IS, WITHIN_1];
+  assert.deepEqual(text(details(offline)), said);
+  assert.deepEqual(text(details(offline, { now: ANSWERED + 60_000 })), said);
 });
 
 test('offline since before a restart: "at least"', () => {
-  assert.deepEqual(text(details(printerOf('printer-offline-at-least.json'))),
-    ['The printer connector has been offline for at least 3 minutes. Check that the computer running the printer connector is on and online.']);
+  assert.deepEqual(text(details(ofBefore(printerOf('printer-offline-at-least.json')))),
+    ['The printer connector is offline. PenguinSlicer has not heard from it for at least 3 minutes.', WHAT_IT_IS, WITHIN_1]);
 });
 
 test('the connector out of the printer\'s reach, and a state not understood, with no print followed', () => {
   const free = printerOf('printer-free.json');
   assert.deepEqual(text(details({ ...free, state: 'unreachable', last_print: null })),
-    ['Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector.']);
+    ['PenguinSlicer cannot connect to the printer.', 'When it works, the printer\'s status appears here within 2 minutes.']);
   assert.deepEqual(text(details({ ...free, state: 'not_understood', last_print: null })),
     ['PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer\'s screen.']);
 });
@@ -556,8 +578,8 @@ test('after a restart a followed print with no figures yet keeps its rows, under
 });
 
 test('the line of a print no longer followed, under any row until the next print, "your" for the user\'s own', () => {
-  const notFollowed = printerOf('printer-not-followed.json');
-  assert.deepEqual(text(details(notFollowed)), ['The printer connector has been offline for 21 minutes. Check that the computer running the printer connector is on and online.', 'Stopped following your print at 6:58 pm. How it ended is not known.']);
+  const notFollowed = ofBefore(printerOf('printer-not-followed.json'));
+  assert.deepEqual(text(details(notFollowed)), ['The printer connector is offline. PenguinSlicer last heard from it at 6:39 pm.', WHAT_IT_IS, WITHIN_1, 'Stopped following your print at 6:58 pm. How it ended is not known.']);
   const samGaveUp = { ...notFollowed, state: 'free', silent_for_s: null, silent_at_least: null,
     last_print: { ...notFollowed.last_print, ended: 'given_up', sender: { name: 'Sam Rivera', you: false } } };
   assert.deepEqual(text(details(samGaveUp)), ['Nothing is printing.', 'Gave up following Sam Rivera\'s print after 24 hours without news. How it ended is not known.']);
@@ -619,8 +641,9 @@ test('an answer outside the contract that the page cannot show is the grey dot a
   }
 });
 
-test('the screen reader hears "at least" for an offline time that is a lower bound, as the details say', () => {
-  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'Shop H2S. The printer connector has been offline for at least 3 minutes');
+test('the screen reader hears that PenguinSlicer is not connected, and the case\'s first sentence', () => {
+  assert.equal(iconOf(printerOf('printer-offline-at-least.json')).sentence, 'PenguinSlicer is not connected to Shop H2S. The printer connector is offline.');
+  assert.equal(iconOf({ ...printerOf('printer-free.json'), state: 'unreachable' }).sentence, 'PenguinSlicer is not connected to Shop H2S. PenguinSlicer cannot connect to the printer.');
 });
 
 test('no answer yet, or a status not known: the line that the state is not known yet', () => {

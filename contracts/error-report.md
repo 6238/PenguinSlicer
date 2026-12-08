@@ -203,6 +203,15 @@ source: `delivery.nozzle_mismatch`, `delivery.filament_source_gone`,
 `delivery.filament_source_empty`, `delivery.filament_source_unnamable` and
 `delivery.filament_source_empty_at_start`; the sentences of those a page meets, and when each
 is met, are in [the page's contract](wizard-front-server.md#the-printers-status-and-the-send-request).
+Among them too, the four codes of a connection change, each answered to
+`POST /api/printer/connection-change`
+([the page's contract](wizard-front-server.md#a-printer-that-cannot-be-connected-to)):
+`delivery.printer_unknown`, `delivery.connection_change_unavailable`,
+`delivery.access_code_invalid` and `delivery.address_invalid`, with their sentences in
+printer delivery's details and their examples beside the page's
+(`printer-connection-change-*.json`). No field of these four, the `detail` included, ever
+holds the access code or the address a user entered, or the access code's length: the
+`detail` names the rule the value broke.
 
 ### The wizard's own
 
@@ -377,3 +386,4 @@ the instance's name and the detail is what its code gives.
 service as the slice service reports it, `slice.orca_killed`: the service's words, and what
 went wrong only in the `detail`; the slice service's suite asserts that its report for that
 failure equals the file but for the evidence after the detail's first line.
+

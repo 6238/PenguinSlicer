@@ -1,0 +1,2 @@
+? (192.168.1.40) at 2:0:0:4f:2a:1 on en0 ifscope [ethernet]
+? (192.168.1.1) at 2:0:0:0:0:1 on en0 ifscope [ethernet]

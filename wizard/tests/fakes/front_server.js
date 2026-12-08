@@ -253,6 +253,10 @@ export class FakeFrontServer {
     return this;
   }
 
+  // The next POST /api/printer/connection-change is refused with `code`, one of its four codes,
+  // answered with that code's example.
+  refuseChange(code) { this.printer.changeRefusals.push(code); return this; }
+
   // A pairing code a connector offers, besides the example files' B6MQDN77.
   offerCode(code) { this.printer.offered.add(code); return this; }
 

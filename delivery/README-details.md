@@ -424,6 +424,15 @@ Everything in this section is not code yet.
   owner's calibration run at the H2S turns each into seen, in data, not code. Nothing of
   the design is left under "To be built" in the contracts.
 
+  A printer that cannot be connected to
+  ([the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md),
+  [its build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)) is built too:
+  [the relay's half](#a-printer-that-cannot-be-connected-to-the-relays-half) and
+  [the connector's half](#a-printer-that-cannot-be-connected-to-the-connectors-half), joined
+  in the fast suite; every reading of a system's tools, of the printer's certificate and of
+  its model answer is believed until the session at the H2S and a calibration run on each
+  system.
+
   The joined test of a connector of the previous version, with its `PreviousConnector`,
   was retired with the rename, since the names on the wire changed with no old form kept.
   A connector that lists no abilities stands for an older connector, across the two
@@ -1952,6 +1961,158 @@ the tool's tables gain its key and the scenario is cut again. The owner is not a
 failure exits 2 with its message (`tests/test_printer_messages_tool.py`, which also plays a
 cut scenario through the simulated printer's own player).
 
+## A printer that cannot be connected to: the relay's half
+
+Built from [the design](../docs/specs/2026-12-07-printer-unreachable-design.md), its
+[reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) and the contract
+sections "A printer that cannot be connected to" of
+[the connector and the relay](../contracts/connector-relay.md#a-printer-that-cannot-be-connected-to),
+[the relay and its caller](../contracts/relay-caller.md#a-printer-that-cannot-be-connected-to)
+and [the wizard and the front server](../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to).
+The connector's half is [its own section](#a-printer-that-cannot-be-connected-to-the-connectors-half);
+the two halves together are tested in `tests/` (below). The relay's tests read the
+contracts' examples (`test_relay_outage.fixture`), and every printer example of
+`contracts/examples/wizard-front/` carries the nine new fields.
+
+**Abilities.** `abilities.RELAYS` lists `connection_change`, `connection_value_access_code`
+and `connection_value_address` (`abilities.CONNECTION_CHANGE`,
+`abilities.CONNECTION_VALUES`). A connector listing none of them is out of date, by the rule of
+abilities, and keeps working.
+
+**What a sync's snapshot keeps** (`relay.bounded_snapshot`, readers in `outage.py`): `boot`
+(eight lowercase hexadecimal digits, `relay.BOOT_RE`), `os` (`outage.system`, at most 64
+characters), `outage` (`outage.read_outage`: every key present, a case off the list
+`not_known`, a port off its list `not_read`, any other value off its form `null`, `ping_ms`
+only with `answered`), `followed` (`outage.read_followed`) and the printer's `address`,
+`found_by` and `found_age_s` (`outage.read_printer`; `found_age_s` only for `entered` and
+`searched`). Each is kept only when the sync sends it, so a connector of before keeps the
+snapshot of before. Every address (`outage.address`) is a private IP address
+(`outage.PRIVATE`: the contract's ranges, not Python's `is_private`), the word `public` for any
+other IP address, or a host name cut to 253 characters; control and direction characters are
+removed. The sync body's `connection_change` is read apart from the snapshot
+(`connection_change.read_report`) and never kept in it.
+
+**The connector's run** (`Relay.sync_boot`): the sync body's `boot`, else
+`Intake.boot_of(group, connector)`, the `boot` of its latest telemetry request whose token
+verified. `_Heard.boot` holds the run of the last sync; `_Heard.connected_boot` the run in
+which the relay last saw the printer connected (a sync in a state other than `unreachable`).
+
+**The record and the lines** (`Relay.outage_heard`, after each sync's snapshot is stored).
+The paired-printer record gains, each left out while unset, `format` staying 1:
+`printer_serial`, `connector_os`, `printer_lost_at`, `printer_lost_at_least` (only when true)
+and `address_entered` (`{"by": {"user_key", "name"}, "at"}`); `printer_model` and
+`printer_name` are written from syncs too (`Relay._printer_heard`). Each is written only when
+the sync names a value that differs from the record's, in one conditional write; a store that
+refuses it is a `record_write_failed` line with `what` `printer`, and the next sync tries
+again. `printer_name` holds the name the printer announced, else "Bambu Lab" and the model
+(written when a sync names a model and the record's name was made of the model before, or
+was "Bambu Lab printer" or empty), so that a relay of before reads a fitting name.
+
+- `printer_lost_at`, at the first sync of state `unreachable` while the record holds none:
+  the relay's time less `outage.last_message_age_s` when given; from a connector that sends
+  no `outage`, the relay's time less `report_age_s` only when `_Heard.connected_boot` is this
+  sync's run; else the relay's time, with `printer_lost_at_least` true. Removed with
+  `printer_lost_at_least` at the first sync in any other state. Kept through restarts of
+  either half, but for two corrections: a `last_message_from` `run` whose time is more than
+  `LOST_AT_MOVES_S` (60) after the record's moves it later (the printer was connected again
+  while the connector could not reach PenguinSlicer, then lost again;
+  `test_a_later_loss_measured_in_the_run_moves_the_time_of_loss`), and a time from `file` or
+  `pair` (two readings of the computer's wall clock) is never written earlier than the
+  record's `paired_at` (`test_the_time_of_loss_is_never_before_the_pairing`).
+- `address_entered`: written when an address's result is `applied`
+  (`Relay._address_entered`); removed when the snapshot's `printer.found_by` is given and is
+  not `entered`.
+- `printer_outage` (`case`, `lost_at`, `lost_at_least`, `last_message_from`): written by the
+  process whose write put `printer_lost_at` in the record, once an outage.
+  `printer_connected` (`lost_at`, `out_s`, `found_by`, `followed`): by the process whose write
+  removed it. `printer_case` (`case`, `previous`, `tries`, `last_reason`, `rejected_age_s`):
+  at each change of the case the process saw (`Relay._cases`, memory only: after a restart
+  the first case seen is taken without a line), and from `_note_silences` when the connector
+  goes offline with an outage held (`connector_offline`, from the process that wrote
+  `silent_since`).
+
+**The printer object** (`Relay._unreachable_fields`, after the fields as built,
+`_printer_object_as_built`): `id` (`outage.printer_id`: `p` and the first 16 hexadecimal
+digits of the SHA-256 of the record's `group`, `connector` and `paired_at` joined by single
+spaces), `serial_end` (the record's `printer_serial`, else the snapshot's), `address` and
+`address_source` (the snapshot's; `by` from `address_entered` for `entered`), `connector_os`
+(the record's, else the snapshot's `os`), `paired` (`paired_by` and `paired_at`, `you` by user
+key), `outage` (`outage.offline_object` with `offline`, `outage.unreachable_object` with
+`unreachable`, `null` in every other state; `lost_at` from the record, else the same rule
+from the sync held), `followed` (`outage.followed_object`, `null` from 24 hours,
+`FOLLOWED_FOR_S`) and `connection_change`. Every age is moved on by the whole seconds since
+the sync that brought it. Each is `null` with `no_printer`. The `name`
+(`Relay._shown_name`): the record's `printer_name` unless empty or "Bambu Lab printer"; else
+"Bambu Lab" and `printer_reading.model_name` of the record's (else the snapshot's) model and
+serial number; else "Bambu Lab printer".
+
+### A connection change
+
+`Relay.connection_change(asker, printer, values, change=None, entered_age_s=0)` for
+`POST /api/printer/connection-change`, in the contract's order: the user's limit of changes
+(`changes_per_minute`, `429` `delivery.rate_limited`); `404` `delivery.printer_unknown`;
+`422` `delivery.access_code_invalid`, then `422` `delivery.address_invalid`
+(`connection_change.access_code_refusal`, `address_refusal`); `409`
+`delivery.connection_change_unavailable` for a connector heard since the start without the
+abilities (`Relay._lists_change`); then the change held (a new `c` and 16 hexadecimal digits,
+replacing any; or, sent again with its `change`, held under that id when the relay holds it
+or none, or an ended change entered before it, else nothing changed); `202` with the printer
+object, its `connection_change` the change held. Each refusal is a `connection_change` line
+with `status` and `code` (`Relay._refused`). Nothing is written to the store.
+
+The change (`connection_change.Change`) is held in `Relay._changes`, one for each group,
+never in a record, a line or an answer to a page; its `values` are set to `None` when a sync
+names its id and when it ends. Its life, `Relay._change_step` applied at each call, sync,
+status and round:
+
+| `state` | When |
+|---|---|
+| `sending` | From the call until a sync names its `id`; given in every sync answer meanwhile (`Relay.change_for_sync`), and no sync is held while it waits (`Relay.change_waiting` in `may_hold`); a held sync is answered at once (`_wake_holds`) |
+| `collected` | A sync named the `id` (`Relay.change_heard`); the values forgotten |
+| `done` | Every value has a final result (`pending` is not final). A final result is never replaced |
+| `not_collected` | No sync named the `id` within `RelaySettings.connection_change_hold_s` (600) of `asked_at`, the relay's time less `entered_age_s` |
+| `forgotten` | The first sync of a new `boot` names no `id` while the change is `collected` and the run that collected it was another |
+| `too_old` | A sync of a connector that does not list the abilities while it is `sending` |
+
+An ended change is kept, without values, for `RelaySettings.connection_change_kept_s` (3,600)
+after it ended, then forgotten; one for a pairing other than the record's is forgotten at
+once, and unpairing (`_remove_paired`) forgets it. The front server sets neither figure; the
+suite sets them near zero (`test_the_figures_are_settings`). A result for an `id` the relay
+does not hold is one `connection_change_result_dropped` line (`change_id`, `results`) for each
+distinct set of results (at most `MAX_DROPPED` remembered), and dropped. An address
+`applied` writes `address_entered`. The `connection_change` line (`change_id`, `user_key`,
+`values` as names, `state`, `results`, `connector_abilities`) is written at each change of
+state and each result.
+
+**Tests:** `relay/tests/test_relay_outage.py` (the snapshot's forms, the printer object,
+`test_offline_is_connector_offline_whatever_the_connector_sent_last`,
+`test_the_time_of_loss_survives_a_restart_of_the_relay`,
+`test_the_time_of_loss_for_each_kind_of_connector`, `test_the_name_stays_after_a_restart`,
+`test_a_connector_of_before`, `test_the_incidents_snapshots`) and
+`relay/tests/test_relay_connection_change.py` (`test_each_state_of_a_change`,
+`test_a_connector_of_before`, `test_a_held_sync_is_answered_for_a_change`,
+`test_two_users`, `test_each_refusal`, `test_a_second_relay_that_never_held_the_change`,
+`test_no_count_of_rejections`, `test_the_access_code_is_in_no_line_record_or_answer`).
+
+**Both halves together** (`tests/`): `test_connection_change_together.py` runs the
+connector's real `RunLoop` and `Looking` (on `outage_fakes.FakeNetwork`, its login a fake
+status port) against the contract's `Relay` on one fake clock (`ChangeShop`):
+`test_each_result_reaches_the_printer_object` (each result of each value, the `pending`
+access code tried once the printer answers), `test_a_change_across_two_relays` (a deploy
+between Save and the next sync; the tab's resend with `id` and `entered_age_s` reaches the
+printer under the first id), `test_a_result_answered_by_a_relay_that_does_not_hold_the_change`
+(two relays at once: the result reaches the relay that gave the change),
+`test_a_deploy_between_the_result_and_the_pages_next_question` (the tab's resend to a new
+relay is answered with the kept result, nothing tried again) and
+`test_no_access_code_anywhere` (made-up access codes in no
+relay line, store record, page answer, sync body or connector line; only in the sync answers
+that carried them). `test_abilities_together.py::test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three`
+holds a connector of now against a relay without the three abilities, and
+`test_connector_relay_contract.py` the connector's sync bodies, the relay's sync answer and
+the five events to the contract's examples. `tests/secret_guard.py` notes the access code of
+every change, as the page's call hands it to the relay and as a sync answer hands it to a
+connector, so every test of the suite fails on a line that holds one.
+
 ## Error reports
 
 Every failure the caller can meet is an [error report](../contracts/error-report.md): a
@@ -1993,6 +2154,10 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.pairing_code_unknown` | `pair`: a typed code that no connector offers now, of another group's record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | `pair`: a code typed for a group that already has a paired-printer record, naming its printer (`409`) | no |
 | `delivery.unpair_while_printing` | `unpair` while a delivery job of the group has not ended, naming the printer (`409`) | yes |
+| `delivery.printer_unknown` | `connection_change`: the `printer` named is not the id of the group's paired printer (no record, or a record of another pairing; `404`). "This printer is no longer paired with this group.", "Close the printer details and open them again." | no |
+| `delivery.connection_change_unavailable` | `connection_change`: the connector, heard since the relay started, did not list `connection_change` and the ability of every value given in its last request (`409`); `detail` names what it listed and what the change needs. "This printer connector is too old to take changes from this page.", "Restart it on its computer, then enter the change again." | no |
+| `delivery.access_code_invalid` | `connection_change`: an access code that is not 4 to 32 characters, each `!` to `~` (`422`); `detail` names the rule, never the value or its length. "That is not an access code.", "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." | no |
+| `delivery.address_invalid` | `connection_change`: an address that is neither an IPv4 address in dotted form, an IPv6 address without a zone (`%`, which the connector does not read), nor a host name of 1 to 253 letters, digits, dots and hyphens (a text of digits and dots only is an IPv4 address or nothing; `422`); `detail` names the rule. "That is not an IP address.", "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." | no |
 | `delivery.request_too_large` | A request body over 65,536 bytes, from a connector or a caller; the one failure of the service among these codes, so its sentence and remedy are exactly [the service's words](../contracts/error-report.md#the-services-words) | no |
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |
@@ -3295,7 +3460,7 @@ printing, whether PenguinSlicer sent the print or someone started it at the prin
 screen, so it has nothing to tell that connector that cannot wait ten seconds.
 
 **What the relay concludes from silence.** A connector is online if its last sync was within
-2 minutes (`RelaySettings.online_s`); past that the printer-status icon shows Offline and
+2 minutes (`RelaySettings.online_s`); past that the printer-status icon shows Not connected and
 Send is disabled (a healthy idle connector is never silent for much more than a minute, so two
 minutes is two missed rounds). A running delivery job's report is fresh while the connector's
 last sync is at most 40 seconds old (`STALE_AFTER_SECONDS`); past that it is marked stale,
@@ -4720,6 +4885,183 @@ scenario says `"tls": "1.3"`; which the H2S speaks is on the
 Most of the suite's time is the library's MQTT client connecting and its certificate being
 made. `PrinterLink.disconnect` sends the MQTT DISCONNECT before stopping the library's
 network thread, which otherwise sat out its one-second poll in every test.
+
+## A printer that cannot be connected to: the connector's half
+
+The connector's half of [the design](../docs/specs/2026-12-07-printer-unreachable-design.md)
+and [its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md), built by
+[the build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md)'s unit A. The shapes
+are the contract's section
+[A printer that cannot be connected to](../contracts/connector-relay.md#a-printer-that-cannot-be-connected-to);
+the relay's half is [its own section](#a-printer-that-cannot-be-connected-to-the-relays-half),
+with the tests of both halves together. Built and tested against fakes and the
+simulated printer; every reading of a system tool, of the certificate and of the printer's
+answers is believed until the session at the H2S and a calibration run on each system.
+
+### The modules
+
+| Module | What it holds |
+|---|---|
+| `outage.py` | `Outage`: the outage's facts, fed by the printer library's thread (`attempting`, `failed`, `connected`, `lost`, `heard`, `other_serial`), the run loop (`tick`) and the looking thread (`take_probe`, `take_search`, `followed_to`); `decide`, the case; `report`, the sync's `outage`; `followed`; `OutageSettings`, every interval |
+| `observe.py` | `TOOLS`, each system's tools as a believed table; `probe`, the observations of appendix B; `network_facts`; `search` and `addresses_to_search` (a network within `SEARCHED`, 10/8, 172.16/12 and 192.168/16, or `Tools.searched`, which only the simulated printer's tests set to the loopback, of at most 1,022 host addresses; else none); `travelling`, the rule of addresses; `digest`, a hardware address as the log holds it; `Tools`, every network piece as an argument |
+| `last_connection.py` | the file of the last connection, `last-connection.json` in the connector's home: `load`, `save`, `refreshed` |
+| `certificate.py` | `read`, a reader of a certificate's DER form (the subject's and the issuer's common names, the SHA-256 of the public key); `CheckedContext`, the serial check; `OtherSerial`, an `ssl.SSLError` |
+| `connection_change.py` | `read` (the sync answer's `connection_change` checked against the contract), `Changes` (the change held, its results, the access code kept `pending`) |
+| `looking.py` | `Looking`, which ties them together and runs the work on its own thread (`LookingThread`): the file of the last connection, the announcement, the probe and the search, following, a change; `snapshot_keys`, the sync body's keys; `Listener`, the announcement on UDP 2021 while an outage lasts |
+
+`run` (`__main__._run_logged`) makes one `Looking` and hands it to the `RunLoop`
+(`looking=`); `Both` tells the printer library's facts to `PrinterWatch` and to the looking
+alike. The run loop calls `Looking.tick()` at each of its ticks, before the sync's backoff,
+and adds the new keys to every sync body (`RunLoop._with_new_keys`): `boot` and `os` from
+telemetry, and `printer.address`, `printer.found_by`, `printer.found_age_s`, `outage` (only
+while `state` is `unreachable`), `followed` and `connection_change` from the looking. A
+change of `Looking.news()` (a case, a following, a result) makes a sync due at once, held
+sync or not. They go to every relay, whatever it lists: a relay of before drops the keys it
+does not know.
+
+### The case
+
+`outage.decide(last_reason, login, probe, other_serial_end)`, in the order of
+`outage.CASES`. `failed('access_code')` decides at once; any other reason waits for the probe
+it calls, so a case is never decided from a try and an earlier probe. Two readings of the
+design are this module's: "the computer's network is unchanged" (`other_device`,
+`no_answer`) holds unless the probe read a change, since `connector_computer_moved` takes
+every probe that did and appendix C gives `no_answer` where the router is not read; and
+`other_device` by another serial number needs no file of the last connection, while by
+another hardware address it does. `connected_no_status` is a login the printer accepted
+with no message for `no_status_s`. `rejected_age_s` counts from the last rejection of the
+outage, as the plan decided.
+
+### The rhythm
+
+| Setting of `run` (help hidden) | `OutageSettings` | Default |
+|---|---|---|
+| `--probe-seconds` | `probe_every_s` | 600 |
+| `--search-after-seconds` | `search_after_s` | `60,120,300,600` |
+| `--search-every-seconds` | `search_every_s` | 1800 |
+| `--no-status-seconds` | `no_status_s` | 10 |
+| `--last-connection-seconds` | `last_connection_every_s` | 60 |
+| `--port-seconds` | `port_limit_s` | 5 |
+| `--search-port-seconds` | `search_limit_s` | 1 |
+| `--address-try-seconds` | `address_try_s` | 15 |
+
+A probe falls due at the outage's first failed try, at a change of reason and every
+`probe_every_s` after the last one ended. A search falls due at each of `search_after_s`
+into the outage, then every `search_every_s`; one that falls due while the case is not in
+`outage.SEARCHED_IN` waits, and runs once when a probe concludes one that is. One with no
+address to look at (`addresses_to_search` empty) is passed by and reported nowhere
+(`Outage.take_search(None)`): the last search stays the one reported. The followed
+printer's notice lasts `followed_for_s`, 24 hours. The outage begins at the connection's loss
+or at the first failed try, and ends at the printer's next message.
+
+### The tools of each system
+
+`observe.TOOLS[os]`, `os` as telemetry names it (`Windows`, `macOS`, `Linux`): `ping` (one
+echo, 2 s; Windows counts only `TTL=`), `neighbours` (Linux `ip neigh show`, Windows `netsh
+interface ipv4 show neighbors`, both read only in a reachable standing; macOS `arp -n`, which
+has no standing, read only when the ping was answered or, for the file of the last
+connection, written at a working connection and at `pair` without a ping, when the printer has
+just answered: `network_facts(..., printer_answered=True)`), `network` (`ip -o -4 addr show`,
+`ipconfig`, `ifconfig`) and `route` (`ip route show default`, `route print -4`, `netstat
+-rn -f inet`). Every row is believed; its recorded output is
+`connector/tests/fixtures/tools/<os>/`, written by hand
+([its README](connector/tests/fixtures/tools/README.md)). A calibration run on each system
+replaces the fixtures with what the tools printed and corrects the row, never the code. The
+computer's own address is a UDP socket connected toward the printer (nothing sent). macOS's
+block is asked of `system_check` only for a `no_route` that came at once (under a second).
+
+### The serial check
+
+`certificate.CheckedContext` wraps every SSL context that carries the access code: the
+printer library's MQTT client (`paho._ssl_context`) and its file-port client
+(`ftps.context`), replaced in `PrinterLink._check_serial`; an access code's own login
+(`connection_check.mqtt_login(context=)`); and the connection check's `tls`, `login` and
+`file_port` steps when the serial number is known (a failure is the `tls` step with reason
+`serial`, and its own sentence). Its `wrap_socket` finishes the handshake and checks the
+certificate's common name against the serial number before handing the socket back; a
+mismatch closes the socket and raises `OtherSerial`, inside the library's own connect, so no
+byte after the handshake is sent and paho's swallowed callbacks cannot skip it. Each check
+that passes is `printer_certificate`; one that fails at the standing connection feeds
+`Outage.other_serial`. `observe.read_certificate` is the search's: the handshake, the
+certificate, the close.
+
+### Following
+
+`Looking._follow(address, found_by)`: the settings' `printer_ip`, `printer_found_by` and
+`printer_found_at` written (`config.save_config`), `PrinterLink.move_to` (the connection made
+again there, `PrinterWatch.moved` naming the new address), `printer_followed`, and the
+screen's line, the design's sentence word for word: "The printer's IP address changed from
+192.168.1.40 to 192.168.1.57 at 2:16 pm. PenguinSlicer found the printer by its serial number
+and reconnected." `printer_found_by` (`entered`, `searched`) survives a restart in the
+settings, so `found_by` and `found_age_s` do too.
+
+### A connection change
+
+`Changes.given(answer['connection_change'])` from every sync answer (`RunLoop._take_change`):
+a change of another shape is not taken (a `note` `connection_change_unread`, once); an `id`
+seen in this run is not taken again; the access code is added before anything else to
+`Telling.add_secret` (screen and log file, as `[access code]`), `Telemetry.add_secret` and
+`PrinterMessages.add_access_code`. A change naming another serial number is
+`not_this_printer` for each value. The address is tried first
+(`observe.read_certificate` for `address_try_s`), then the access code, at `PrinterLink.ip`
+(`connection_check.mqtt_login` with `CheckedContext`): `LoginRefused` is `rejected`, any
+`OSError` (no port, no answer, another serial) `pending`. A `pending` code is tried again
+when `Outage.take_answered()` says the printer answered (a rejected or accepted login, a
+message). `Changes.report()` is the sync's `connection_change` until `Changes.synced` sees a
+sync answered `200` with every result final, and in any case for
+`OutageSettings.change_kept_s` (`connection_change.KEPT_S`, 600, the relay's
+`connection_change_hold_s`) after the last result became final: during a deploy that sync
+may be answered by a relay that does not hold the change. Once every result is final the
+change's values are forgotten (`Changes._finished`) and its results kept in `Changes._kept`
+for that time; a change given again under a seen `id` in that time is named again with them,
+the time starting again, and never tried again (`Changes._given_again`). Each step is the
+event `connection_change`.
+
+### Events
+
+The five events of the contract, in the connector's `telemetry.EVENTS`, the relay's
+`telemetry.EVENTS` and `relay/tests/fixtures/telemetry/events.json`, each kept from a paired
+connector only: `printer_probe`, `printer_certificate`, `printer_followed`,
+`printer_follow_refused`, `connection_change`. `printer_connecting`'s `found_by` gains
+`entered` and `searched` on the relay's table. The three abilities `connection_change`,
+`connection_value_access_code` and `connection_value_address` are in `abilities.OURS`.
+
+### The printer's model
+
+At each connection `PrinterLink` publishes `printer.MODEL_QUESTION` (`get_version`) and reads
+the answer by `printer.MODEL_ANSWER` (the `ota` module's `product_name`, "Bambu Lab "
+dropped): believed, from OpenBambuAPI's account, until seen at the H2S; a calibration run
+changes the two tables. The snapshot's `printer.model` is then that model; `printer.name` is
+the latest announcement's, heard at `pair` or by the listener; the listener's is taken only
+when the certificate at the announced address passes the serial check (`Looking._announcement`,
+`test_an_announcement_alone_moves_nothing`), a handshake made only when the name or model
+would change or the address would be followed.
+
+### The simulated printer
+
+`SimulatedPrinter` gains `certificate_serial` (its certificate's common name, its own serial
+number by default, as the connector's serial check needs), `host` (127.0.0.2 stands for a
+second address), `status_port_late` with `open_status_port()`, `move_to(host)`,
+`set_access_code(code)` and `announce(port)`. A silent port cannot be made on the loopback;
+refused ports stand for it there, and the fast suite's fakes (`outage_fakes.FakeNetwork`)
+play silence.
+
+### The tests
+
+| Test | What it holds |
+|---|---|
+| `connector/tests/test_connector_cases.py` | each case from its own observations, the order, an observation not read, a rejection then silence |
+| `connector/tests/test_connector_probe.py` | each system's tool output, the probe against the file, the probe's and the search's rhythm |
+| `connector/tests/test_connector_last_connection.py` | the time across a restart, `pair` writing the file, a home of before |
+| `connector/tests/test_connector_serial_check.py` | no access code before the check on either port, the socket closed, the certificate's reading |
+| `connector/tests/test_connector_search.py` | the search sends only the handshake, another serial never followed, an announcement alone moves nothing, following |
+| `connector/tests/test_connector_connection_change.py` | each result, `pending` tried first, another printer not tried, a wrong value never kept, the access code in nothing passed on, the path through a sync |
+| `connector/tests/test_connector_incident.py` | the incident of Sun 2026-12-06 minute by minute |
+| `connector/tests/test_connector_run_wiring.py` | `run`'s wiring, the hidden settings, the model asked |
+| `simulator/tests/test_simulated_outage.py` (`make test-sim`) | following to a second address after a late start, a new access code, a login with no status, the announcement |
+
+`connector/tests/conftest.py` gives every connector test tools that read nothing and a
+listener that binds nothing, unless the test gives its own.
 
 ## Tests
 

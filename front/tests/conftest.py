@@ -233,8 +233,17 @@ def _watch_the_real_relay(monkeypatch, watch):
         watch.secret(download)
         return real_path(delivery_id, download)
 
+    real_change = relay_class.connection_change
+
+    def connection_change(self, asker, printer, values, *args, **kwargs):
+        # A printer's access code entered on the page: in no line and no answer to a page.
+        if isinstance(values, dict) and isinstance(values.get("access_code"), str):
+            watch.secret(values["access_code"])
+        return real_change(self, asker, printer, values, *args, **kwargs)
+
     monkeypatch.setattr(relay_class, "pair", pair)
     monkeypatch.setattr(relay_class, "issue_token", issue_token)
+    monkeypatch.setattr(relay_class, "connection_change", connection_change)
     monkeypatch.setattr(relay_class, "download_path", staticmethod(download_path))
 
 

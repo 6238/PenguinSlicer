@@ -1,0 +1,151 @@
+"""A connection change, the relay's half (README-details.md, "A connection change";
+contracts/relay-caller.md, "A connection change in the relay's memory").
+
+A user enters a new access code or IP address on the page; the relay holds it in its memory
+only, for the connector to collect at its next sync, and keeps what the connector reports of
+it. Never in a record, a line or an answer to a page: the values live in `Change.values` until
+the connector names the change's id, or until the change ends, and nothing else of this module
+holds them.
+
+Free of Flask imports and of the store, so it unit-tests alone.
+"""
+
+import re
+import secrets
+from dataclasses import dataclass, field
+from typing import Optional
+
+from . import outage as og
+
+#: A connection change's id: `c` and sixteen lowercase hexadecimal digits.
+CHANGE_ID_RE = re.compile(r'c[0-9a-f]{16}')
+#: A printer's id: `p` and sixteen lowercase hexadecimal digits.
+PRINTER_ID_RE = re.compile(r'p[0-9a-f]{16}')
+#: The connection values, in the order a change names them.
+VALUES = ('access_code', 'address')
+#: The results a connector reports for a value; `pending` is the one that is not final.
+RESULTS = ('applied', 'rejected', 'pending', 'address_silent', 'address_other_serial',
+           'not_this_printer')
+PENDING = 'pending'
+#: The states of a change, and the ones it has ended in.
+SENDING, COLLECTED, DONE = 'sending', 'collected', 'done'
+NOT_COLLECTED, FORGOTTEN, TOO_OLD = 'not_collected', 'forgotten', 'too_old'
+ENDED = frozenset({DONE, NOT_COLLECTED, FORGOTTEN, TOO_OLD})
+
+#: An access code: 4 to 32 characters, each printable ASCII other than the space.
+ACCESS_CODE_RE = re.compile(r'[!-~]{4,32}')
+#: A host name: 1 to 253 letters, digits, dots and hyphens.
+HOST_NAME_RE = re.compile(r'[A-Za-z0-9.-]{1,253}')
+#: Digits and dots only: an IPv4 address in dotted form, or nothing (never a host name).
+DIGITS_AND_DOTS_RE = re.compile(r'[0-9.]+')
+
+
+def new_id():
+    return 'c' + secrets.token_hex(8)
+
+
+def access_code_refusal(value):
+    """The rule an access code broke, in words that hold neither the value nor its length;
+    None when it is one."""
+    if not isinstance(value, str):
+        return 'the access code is not a text'
+    if not ACCESS_CODE_RE.fullmatch(value):
+        return ('an access code is 4 to 32 characters, each printable ASCII other than the '
+                'space')
+    return None
+
+
+def address_refusal(value):
+    """The rule an address broke, in words that hold neither the value nor its length; None
+    when it is an IPv4 address in dotted form, an IPv6 address or a host name. A text of
+    digits and dots that is no IPv4 address is refused: it is a mistyped IP address, never a
+    host name."""
+    if not isinstance(value, str):
+        return 'the IP address is not a text'
+    if og.ip_of(value) is not None and '%' not in value:     # the connector reads no zone
+        return None
+    if HOST_NAME_RE.fullmatch(value) and not DIGITS_AND_DOTS_RE.fullmatch(value):
+        return None
+    return ('an IP address is four numbers from 0 to 255 joined by dots, an IPv6 address, or '
+            'a host name of letters, digits, dots and hyphens')
+
+
+@dataclass
+class Change:
+    """One connection change of one printer, in the relay's memory."""
+
+    id: str
+    printer: str                    # the printer's id
+    connector: str
+    serial: Optional[str]           # the paired printer's serial number, as last known
+    names: tuple                    # the values' names, in VALUES' order
+    values: Optional[dict] = field(repr=False)
+    by: dict = field(default_factory=dict)      # {"user_key", "name"}
+    asked_at: float = 0.0
+    state: str = SENDING
+    results: dict = field(default_factory=dict)
+    other_serial_end: Optional[str] = None
+    ended_at: Optional[float] = None
+    #: The connector's run that collected it.
+    collected_boot: Optional[str] = None
+
+    @property
+    def ended(self):
+        return self.state in ENDED
+
+    def end(self, state, now):
+        """End it in `state`: its values forgotten."""
+        self.state = state
+        self.values = None
+        self.ended_at = now
+
+    def shown(self, user_key, stamp):
+        """The printer object's `connection_change`, as this user reads it, `asked_at` written
+        by `stamp`: never a value."""
+        return {'id': self.id, 'state': self.state,
+                'results': {name: self.results.get(name) for name in self.names},
+                'by': {'name': self.by.get('name'), 'you': self.by.get('user_key') == user_key},
+                'asked_at': stamp(self.asked_at), 'other_serial_end': self.other_serial_end}
+
+    def for_sync(self):
+        """The sync answer's `connection_change`: the one place a value leaves the relay."""
+        return {'id': self.id, 'printer': self.serial, 'values': dict(self.values or {})}
+
+
+def read_report(value):
+    """The sync body's `connection_change`, `(id, results, other_serial_end)`, or None when it
+    is not of the contract's form. Each result is kept only when it is one of RESULTS."""
+    if not isinstance(value, dict):
+        return None
+    change_id = value.get('id')
+    if not isinstance(change_id, str) or not CHANGE_ID_RE.fullmatch(change_id):
+        return None
+    results = value.get('results')
+    results = results if isinstance(results, dict) else {}
+    kept = {name: og.choice(results.get(name), RESULTS) for name in VALUES if name in results}
+    return change_id, kept, og.serial_end(value.get('other_serial_end'))
+
+
+def take_results(change, results, other_serial_end):
+    """Take a connector's results into the change. Returns whether anything changed: a result
+    it did not hold, or a final result in place of `pending`. A final result is never
+    replaced."""
+    changed = False
+    for name in change.names:
+        result = results.get(name)
+        current = change.results.get(name)
+        if result is None or result == current:
+            continue
+        if current is not None and current != PENDING:
+            continue
+        change.results[name] = result
+        changed = True
+    if other_serial_end is not None and change.other_serial_end != other_serial_end \
+            and 'address_other_serial' in change.results.values():
+        change.other_serial_end = other_serial_end
+        changed = True
+    return changed
+
+
+def all_final(change):
+    return all(change.results.get(name) not in (None, PENDING) for name in change.names)

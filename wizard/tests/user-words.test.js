@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 
 import * as geometryErrors from '../src/geometry/errors.js';
 import * as layoutSentences from '../src/layout-sentences.js';
+import * as outageSentences from '../src/outage-sentences.js';
 import * as previewErrors from '../src/preview/preview-errors.js';
 import * as printerSentences from '../src/printer-sentences.js';
 import * as resultSentences from '../src/result-sentences.js';
@@ -24,6 +25,7 @@ export const SENTENCE_FILES = {
   'slicing-sentences.js': slicingSentences,
   'result-sentences.js': resultSentences,
   'printer-sentences.js': printerSentences,
+  'outage-sentences.js': outageSentences,
   'layout-sentences.js': layoutSentences,
   'service-words.js': serviceWords,
   'geometry/errors.js': geometryErrors,
@@ -223,7 +225,8 @@ export function guideParagraphs(text) {
   let fenced = false;
   let current = null;
   const close = () => {
-    if (current) out.push([current.first, current.lines.join(' ').replace(/`[^`]*`/g, '')]);
+    // a link's target is an address, not words a reader reads: its text is kept
+    if (current) out.push([current.first, current.lines.join(' ').replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']')]);
     current = null;
   };
   text.split('\n').forEach((line, index) => {
@@ -241,6 +244,9 @@ test('guideParagraphs leaves out the page\'s code, fenced and inline, and joins 
   const paragraphs = guideParagraphs('Type this:\n\n   ```\n   python -m daemon\n   ```\n\nThen `daemon run` in\nthe window.\n\n\nAsk the `a\nb` end.');
   assert.deepEqual(paragraphs.map(([, text]) => text), ['Type this:', 'Then  in the window.', 'Ask the  end.']);
   assert.deepEqual(paragraphs.map(([n]) => n), [1, 7, 11]);
+  // a link keeps its words and leaves out its address
+  assert.deepEqual(guideParagraphs('See [the guide page](printer-connector.md) first.').map(([, t]) => t),
+    ['See [the guide page] first.']);
 });
 
 test('the page\'s check reads a name wrapped across a line break whole', () => {

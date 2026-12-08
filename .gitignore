@@ -11,6 +11,8 @@ dist/
 # Orca Slicer is installed by slice/scripts/install-orca.sh, never committed
 tools/
 slice/tools/
+# but the connector's recorded output of each system's network tools is a test fixture
+!delivery/connector/tests/fixtures/tools/
 
 # The wheels of the printer connector's dependencies, written by `make -C together install`
 together/.connector-wheels/

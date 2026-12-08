@@ -195,6 +195,11 @@ def test_the_same_code_typed_twice_before_collection_answers_201_twice_and_write
     first = bench.relay.pair(ALEX, CODE)
     writes = len(bench.store.writes)
     second = bench.relay.pair(SAM, 'b6mq dn77')
+    # The same answer, but for who reads it: Alex paired it, Sam did not.
+    assert first.body['printer']['paired']['by'] == {'name': 'Alex Chen', 'you': True}
+    assert second.body['printer']['paired']['by'] == {'name': 'Alex Chen', 'you': False}
+    for answer in (first, second):
+        del answer.body['printer']['paired']
     assert first == second
     assert len(bench.store.writes) == writes
 

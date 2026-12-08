@@ -143,6 +143,49 @@ In the order of the design's "What it is for".
 - [ ] **The printer connector's screen** through all of it: dated lines, few, none with a
       route, an id or a file's name.
 
+## A printer that cannot be connected to
+
+Built on Tue 2026-12-08 and tried only against fakes and the simulated printer
+([the design](../specs/2026-12-07-printer-unreachable-design.md)). Each case below is made at
+the H2S with the printer connector running, and read by an agent from the log folder: the
+connector's events `printer_probe`, `printer_certificate`, `printer_followed`,
+`printer_follow_refused` and `connection_change`, and the relay's lines `printer_outage`,
+`printer_case`, `printer_connected` and `connection_change`. The printer details show each
+case's text; note what they said.
+
+- [ ] **The first connection after the update** (no action): the first sync names the
+      printer's model as the H2S gives it when asked, and its own name, and each working
+      connection writes a `printer_certificate` line whose serial number's end is the
+      paired printer's; note the issuer.
+- [ ] **A restart of the printer**: the certificate's issuer and key digest before and
+      after, and how long the printer takes to start (the time from `printer_outage` to
+      `printer_connected`, and the searches before it).
+- [ ] **A changed access code**: change it at the printer's screen (Settings, then LAN
+      Only). The details say the printer rejected the access code, with its field open;
+      type the new one there and press Save: the line under the field says the printer
+      accepted it, and the printer's status turns back. Then once with a wrong code first:
+      the line says the printer rejected it, and the printer still works with neither
+      changed. Whether the printer slows repeated wrong logins shows in the tries' times.
+- [ ] **A changed IP address**: give the printer another address at the router, or let it
+      take one at a restart. Within about ten minutes the printer connector finds it again
+      by itself, and the details say the IP address changed. Note whether the line says it
+      was found by the search or by the printer's announcement. Then enter an address by
+      hand under "Change the IP address": the printer's own, and once a wrong one.
+- [ ] **LAN Only Mode off**, then **Developer Mode off**, each in turn: which case the
+      details show (believed: the printer refuses connections, or connects with no status).
+- [ ] **A guest network that passes pings**, if one is at hand: believed to show that the
+      printer is not accepting connections.
+- [ ] **On a Mac**, with the Local Network permission off for the terminal: the details say
+      something on the computer is blocking the connection; note whether the computer's own
+      IP address was read.
+- [ ] **On each system the printer connector runs on** (Windows, macOS, Linux), an agent
+      records the output of the network tools the probe runs into the connector's test
+      fixtures, the addresses replaced by the design's examples: every row there is written
+      by hand from the tools' documentation.
+- [ ] **The screens marked believed**: that the access code and the IP address are under
+      Settings, then LAN Only, as every sentence says; and what the screen shows during a
+      firmware update.
+
 ## On the Windows computer, over Tailscale
 
 The next system to try; not a condition of done.

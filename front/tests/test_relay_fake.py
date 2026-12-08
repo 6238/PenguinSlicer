@@ -54,7 +54,8 @@ def contract_calls():
         if not match:
             continue
         name, arguments, request, answers = match.groups()
-        names = [a.split(":")[0].strip() for a in arguments.split(",") if a.strip()]
+        names = [a.split(":")[0].split("=")[0].strip() for a in arguments.split(",")
+                 if a.strip()]
         requests = set(re.findall(r"`([A-Z]+) ([^`]+)`", request))
         calls[name] = (names, requests, {int(s) for s in re.findall(r"`(\d{3})`", answers)})
     return calls
@@ -78,7 +79,8 @@ def relay(**extra):
 def test_the_contract_is_read():
     calls = contract_calls()
     assert set(calls) == {"printer", "pair", "unpair", "send", "delivery", "cancel",
-                          "stop_following", "mine", "subscribe", "stop_print"}
+                          "stop_following", "mine", "subscribe", "stop_print",
+                          "connection_change"}
     assert calls["stop_print"] == (["asker", "print_id"],
                                    {("POST", "/api/printer/print-stop")}, {202, 409, 429})
     assert calls["pair"][0] == ["asker", "code"]
@@ -185,8 +187,11 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
            "printer-send-slice-unknown.json", "printer-send-not-ready.json",
            "printer-send-bad-request.json", "printer-pairing-bad-request.json",
            "printer-print-stop-bad-request.json",
-           "printer-delivery-too-many-streams.json", "printer-state-bucket-unreachable.json"}
-    bodies = {"printer-send-request.json", "printer-pairing-request.json"}
+           "printer-delivery-too-many-streams.json", "printer-state-bucket-unreachable.json",
+           "printer-connection-change-bad-request.json"}
+    bodies = {"printer-send-request.json", "printer-pairing-request.json",
+              "printer-connection-change-request.json",
+              "printer-connection-change-again-request.json"}
     assert (own | bodies).isdisjoint(files)
     printer_files = {p.name for p in EXAMPLES.glob("printer-*.json")}
     assert printer_files - files == own | bodies
@@ -206,7 +211,9 @@ def test_each_call_answers_its_example_by_default_as_an_answer_of_the_contract()
 def invoke(stand_in, call):
     extra = {"pair": ("ABC-123",), "send": (sliced_file(),), "delivery": ("j5b20e7c4",),
              "cancel": ("j5b20e7c4",), "stop_following": ("j5b20e7c4",),
-             "stop_print": ("j5b20e7c4",)}.get(call, ())
+             "stop_print": ("j5b20e7c4",),
+             "connection_change": ("p7c21e0b94a5d3f86", {"address": "192.168.1.57"})
+             }.get(call, ())
     return getattr(stand_in, call)(ASKER, *extra)
 
 

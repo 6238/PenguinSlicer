@@ -110,6 +110,18 @@ EVENTS = {
     'print_stop_sent': ('info', False, ('print_stop', 'watch', 'delivery', 'published')),
     'print_stop_held': ('info', False, ('print_stop', 'why', 'delivery')),
     'file_removed': ('info', False, ('delivery', 'outcome', 'detail')),
+    # A printer that cannot be connected to (outage.py, looking.py, connection_change.py).
+    'printer_probe': ('info', False,
+                      ('case', 'tries', 'last_reason', 'status_port', 'status_port_ms',
+                       'file_port', 'file_port_ms', 'ping', 'ping_ms', 'device',
+                       'device_digest_now', 'device_digest_then', 'address_now',
+                       'address_then', 'same_network', 'same_router', 'router_digest_now',
+                       'router_digest_then', 'other_serial_end', 'search_addresses',
+                       'search_found', 'search_ms')),
+    'printer_certificate': ('info', False, ('port', 'serial_end', 'issuer', 'key_digest')),
+    'printer_followed': ('info', False, ('from', 'to', 'found_by')),
+    'printer_follow_refused': ('warning', False, ('address', 'found_by', 'other_serial_end')),
+    'connection_change': ('info', False, ('change_id', 'value', 'result')),
     'error': ('error', True, ('doing', 'kind', 'message', 'where', 'trace', 'delivery')),
     'note': ('info', True, ('kind',)),
 }
@@ -382,6 +394,8 @@ class Telemetry:
         self._lock = threading.Lock()
         self._sending = threading.Lock()
         self._queue = deque()
+        #: Secrets beside the settings' (add_secret).
+        self._more_secrets = []
         self._n = 0
         #: why -> [count, since, first]: reports dropped and not yet said; `first` is the
         #: `n` of the first of them, which the report saying so takes unless the relay may
@@ -407,7 +421,14 @@ class Telemetry:
         found = [getattr(config, 'access_code', None), getattr(config, 'token', None),
                  getattr(self.relay, 'token', None), self._refused_token]
         found += pairing_code_forms(getattr(config, 'pairing_code', None))
+        found += self._more_secrets
         return [value for value in found if value]
+
+    def add_secret(self, value):
+        """One more secret every text is cleaned of, for the whole run: an access code a
+        connection change brought, before any try of it."""
+        if isinstance(value, str) and value and value not in self._more_secrets:
+            self._more_secrets.append(value)
 
     def clean(self, text, limit=MAX_TEXT_CHARS):
         return clean(text, self.secrets(), self.homes, self.folders, limit)
@@ -737,6 +758,13 @@ class PrinterWatch:
                 getattr(self, f'_{kind}')(**facts)
         except Exception:                   # noqa: BLE001  (never the library's thread)
             pass
+
+    def moved(self, address, found_by):
+        """The connector uses the printer at another address from now on (following, or an
+        address entered on the page): `printer_connecting` names it and how it was found."""
+        with self._lock:
+            self.address = address
+            self.found_by = found_by
 
     def _attempting(self):
         self.attempt += 1

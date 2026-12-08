@@ -12,7 +12,13 @@ import { retryWaitS } from './retry.js';
 export const REPORTS_PER_MIN = 4;
 
 // The failures the contract lists.
-const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped']);
+const WHAT = new Set(['part_not_drawable', 'storage_refused', 'storage_cleared', 'drawing_context_lost', 'layout_failed', 'page_failed', 'loop_guard_tripped', 'printer_case_shown']);
+// The cases of a printer that cannot be connected to, the field `printer_case` of the line
+// printer_case_shown (contracts/wizard-front-server.md, "The page's line when it shows a case").
+const PRINTER_CASES = new Set([
+  'connector_offline', 'access_code_rejected', 'connected_no_status', 'connector_computer_moved', 'other_device',
+  'blocked_on_computer', 'printer_not_accepting', 'no_answer', 'not_known',
+]);
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
 const DETAIL_CHARS = 1000;
@@ -66,9 +72,13 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
     }
   }
 
-  return {
-    async failure(what, { part_sha256: sha256, detail } = {}) {
+  // the cases already reported by this page load
+  const casesShown = new Set();
+
+  const self = {
+    async failure(what, { part_sha256: sha256, detail, printer_case: printerCase } = {}) {
       if (!WHAT.has(what)) throw new Error(`${JSON.stringify(what)} is not a failure the contract lists`);
+      if (what === 'printer_case_shown' && !PRINTER_CASES.has(printerCase)) throw new Error(`${JSON.stringify(printerCase)} is not a case`);
       const trip = what === 'loop_guard_tripped';
       if (!signedIn() || (!trip && !take())) return false;
       const body = {
@@ -77,9 +87,18 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
         browser_version: text(environment.browser_version, BROWSER_CHARS),
         software_3d: Boolean(environment.software_3d()),
       };
+      if (what === 'printer_case_shown') body.printer_case = printerCase;
       if (sha256) body.part_sha256 = sha256;
       if (detail !== undefined) body.detail = text(detail, DETAIL_CHARS);
       return trip ? sendTrip('/api/reports/failure', body) : send('/api/reports/failure', body);
+    },
+
+    // caseShown(name): the page shows the text of the case `name` (in the printer details or on the
+    // Send step): printer_case_shown, once a page load for each case, whatever became of the first.
+    caseShown(name) {
+      if (!PRINTER_CASES.has(name) || casesShown.has(name)) return;
+      casesShown.add(name);
+      self.failure('printer_case_shown', { printer_case: name }).catch(() => {});
     },
 
     async drawing(summary) {
@@ -109,6 +128,7 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       return send('/api/reports/drawing', body);
     },
   };
+  return self;
 }
 
 // Where an error arose, as the page's own files name it: the path of its file, without the

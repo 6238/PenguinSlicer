@@ -1,0 +1,25 @@
+{
+  "component": "relay",
+  "event": "printer_case",
+  "fields": {
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "case": "no_answer",
+    "previous": "access_code_rejected",
+    "tries": 7,
+    "last_reason": "timeout",
+    "rejected_age_s": 90
+  },
+  "line": {
+    "time": "2026-12-06T22:18:12.040Z",
+    "component": "relay",
+    "event": "printer_case",
+    "group": "61a9c0d2e4b7f80012345678",
+    "connector": "d3f8a61c09b27e450",
+    "case": "no_answer",
+    "previous": "access_code_rejected",
+    "tries": 7,
+    "last_reason": "timeout",
+    "rejected_age_s": 90
+  }
+}

@@ -59,6 +59,7 @@ REQUESTS = {
     "mine": {("GET", "/api/printer/mine")},
     "subscribe": {("GET", "/api/printer/deliveries/<delivery>/events")},
     "stop_print": {("POST", "/api/printer/print-stop")},
+    "connection_change": {("POST", "/api/printer/connection-change")},
 }
 #: The calls that name a delivery job (or, for `stop_print`, a print), the only ones that
 #: raise `UnknownDelivery`.
@@ -413,6 +414,14 @@ class Relay:
 
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})
+
+    def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
+        # An access code is a secret: in no line and no answer of the front server.
+        if isinstance(values, dict) and isinstance(values.get("access_code"), str):
+            secret_watch.current.secret(values["access_code"])
+        return self._answer("connection_change", {
+            "asker": asker, "printer": printer, "values": values, "change": change,
+            "entered_age_s": entered_age_s})
 
     def subscribe(self, asker, delivery_id, listener):
         self._run("subscribe", {"asker": asker, "delivery_id": delivery_id,

@@ -76,7 +76,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-free-after-stop.json](printer-free-after-stop.json) | The `200` answer to `GET /api/printer`: free, after another user's print was stopped at the printer's screen | 5 |
 | [printer-not-followed.json](printer-not-followed.json) | The `200` answer to `GET /api/printer`: offline, after the user stopped following a print | 5 |
 | [printer-rate-limited.json](printer-rate-limited.json) | The `429` answer to `GET /api/printer` and `GET /api/printer/mine` past their 120 a minute, and to a `POST /api/printer/deliveries` that repeats a live send, counted with them, sent with `Retry-After: 12` | 5 |
-| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
+| [printer-state-bucket-unreachable.json](printer-state-bucket-unreachable.json) | The `503` answer to `GET /api/printer`, `GET /api/printer/mine`, `POST /api/printer/pairing`, `DELETE /api/printer/pairing`, `POST /api/printer/deliveries`, `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `POST /api/printer/connection-change` when the relay's call raises `StoreUnavailable`; the front server's own report, its detail naming the call | 5 |
 | [printer-pairing-request.json](printer-pairing-request.json) | The body of `POST /api/printer/pairing` | 5 |
 | [printer-paired.json](printer-paired.json) | The `201` answer to `POST /api/printer/pairing` | 5 |
 | [printer-pairing-code-unknown.json](printer-pairing-code-unknown.json) | The `404` answer to `POST /api/printer/pairing`: a wrong code | 5 |
@@ -85,7 +85,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-pairing-bad-request.json](printer-pairing-bad-request.json) | The `400` answer to `POST /api/printer/pairing` whose body has no `code` that is a string; the front server's own report | 5 |
 | [printer-unpaired.json](printer-unpaired.json) | The `200` answer to `DELETE /api/printer/pairing` | 5 |
 | [printer-unpair-while-printing.json](printer-unpair-while-printing.json) | The `409` answer to `DELETE /api/printer/pairing` while a print is followed | 5 |
-| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
+| [printer-change-rate-limited.json](printer-change-rate-limited.json) | The `429` answer to `POST /api/printer/deliveries` that is not a repeat, `DELETE /api/printer/pairing`, `POST …/cancel`, `POST …/stop-following`, `POST /api/printer/print-stop` and `POST /api/printer/connection-change` past their 10 a minute together, sent with `Retry-After: 20` | 5 |
 | [printer-send-request.json](printer-send-request.json) | The body of `POST /api/printer/deliveries` | 5 |
 | [printer-send-accepted.json](printer-send-accepted.json) | The `202` answer to `POST /api/printer/deliveries` | 5 |
 | [printer-send-expired.json](printer-send-expired.json) | The `410` answer to `POST /api/printer/deliveries`: the sliced file has expired | 5 |
@@ -138,6 +138,28 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-print-stop-lapsed.json](printer-print-stop-lapsed.json) | The `200` answer to `GET /api/printer`: a print stop that did not reach the printer within its minute, with its error report | 5 |
 | [printer-print-stop-not-stopped.json](printer-print-stop-not-stopped.json) | The `200` answer to `GET /api/printer`: a print started at the printer, told to stop, still printing thirty seconds later | 5 |
 | [printer-print-stop-refused.json](printer-print-stop-refused.json) | The `200` answer to `GET /api/printer`: a print waiting for a person, told to stop, whose printer answered the stop message with a refusal (`delivery.printer_refused_stop`) | 5 |
+| [printer-unreachable-no-answer.json](printer-unreachable-no-answer.json) | The `200` answer to `GET /api/printer`: the design's worked example 1, the incident of Sun 2026-12-06 at 2:20 pm, `no_answer` after the printer rejected the access code | 5 |
+| [printer-unreachable-access-code-rejected.json](printer-unreachable-access-code-rejected.json) | The `200` answer to `GET /api/printer`: the design's worked example 2, the printer back on its network and rejecting the access code | 5 |
+| [printer-unreachable-not-known.json](printer-unreachable-not-known.json) | The `200` answer to `GET /api/printer` for a printer connector of before: `unreachable` with the case `not_known`, its time "at least" | 5 |
+| [printer-offline-outage.json](printer-offline-outage.json) | The `200` answer to `GET /api/printer`: the case `connector_offline`, with the computer's system and who paired | 5 |
+| [printer-followed.json](printer-followed.json) | The `200` answer to `GET /api/printer`: free, after the connector followed the printer to a new IP address, an access code entered by another user accepted earlier | 5 |
+| [printer-connection-change-request.json](printer-connection-change-request.json) | The body of `POST /api/printer/connection-change` with a new access code; the file holds the text `[access code]` where the value goes | 5 |
+| [printer-connection-change-again-request.json](printer-connection-change-again-request.json) | The same change sent again by its tab, with its `id` and `entered_age_s` | 5 |
+| [printer-connection-change-accepted.json](printer-connection-change-accepted.json) | The `202` answer to `POST /api/printer/connection-change`: a new access code held while the printer connector is offline | 5 |
+| [printer-connection-change-bad-request.json](printer-connection-change-bad-request.json) | The `400` answer to `POST /api/printer/connection-change` whose body has no `printer` that is a string; the front server's own report | 5 |
+| [printer-connection-change-printer-unknown.json](printer-connection-change-printer-unknown.json) | The `404` answer to `POST /api/printer/connection-change` naming a printer that is not the group's paired printer (`delivery.printer_unknown`) | 5 |
+| [printer-connection-change-unavailable.json](printer-connection-change-unavailable.json) | The `409` answer to `POST /api/printer/connection-change` when the printer connector did not list the abilities of the change (`delivery.connection_change_unavailable`) | 5 |
+| [printer-connection-change-access-code-invalid.json](printer-connection-change-access-code-invalid.json) | The `422` answer to `POST /api/printer/connection-change` for an access code that cannot be one (`delivery.access_code_invalid`) | 5 |
+| [printer-connection-change-address-invalid.json](printer-connection-change-address-invalid.json) | The `422` answer to `POST /api/printer/connection-change` for an address that is not an IP address or a host name (`delivery.address_invalid`) | 5 |
+| [report-failure-printer-case.json](report-failure-printer-case.json) | The body of `POST /api/reports/failure` when the page first shows a case (`printer_case_shown`) | 5 |
+
+The printer objects written before a printer that cannot be connected to was built carry its
+nine fields as the relay gives them for a printer connector that names no address and no
+system: the printer's `id`, `paired` and `serial_end` (but `serial_end` `null` before the
+connector's first sync), `outage` with the case `connector_offline` in the state `offline`,
+and `null` for the rest. The files of that build show them filled, with the design's example
+values: the printer whose serial number ends in 4F2A at 192.168.1.40, the computer at
+192.168.1.23, the id `p7c21e0b94a5d3f86`.
 
 The printer's files break no rule of the contract. They are moments of one group, 6238
 (Popcorn Penguins), seen by Alex Chen, with Sam Rivera as the other user; each file is a

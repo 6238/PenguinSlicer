@@ -46,7 +46,13 @@ MAX_REPORT_BYTES = 16_384
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
-        "layout_failed", "page_failed", "loop_guard_tripped")
+        "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown")
+#: The page's line when it first shows a case's text (contracts/wizard-front-server.md, "The
+#: page's line when it shows a case"), and the nine cases it may name.
+CASE_SHOWN = "printer_case_shown"
+PRINTER_CASES = ("connector_offline", "access_code_rejected", "connected_no_status",
+                 "connector_computer_moved", "other_device", "blocked_on_computer",
+                 "printer_not_accepting", "no_answer", "not_known")
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
 DRAWING = ("graphics_card", "software")
@@ -97,7 +103,7 @@ class _Bad:
     """A value of the wrong kind, or off its list."""
 
 
-REQUIRED, OPTIONAL, PREVIEW = "required", "optional", "with preview"
+REQUIRED, OPTIONAL, PREVIEW, CASE = "required", "optional", "with preview", "with a case"
 
 #: Each kind's fields, in the contract's order: (name, check, when).
 FIELDS = {
@@ -106,6 +112,7 @@ FIELDS = {
         ("step", _one_of(STEP), REQUIRED), ("browser", _text(40), REQUIRED),
         ("browser_version", _text(40), REQUIRED), ("software_3d", _flag, REQUIRED),
         ("part_sha256", _hash, OPTIONAL), ("detail", _text(1000), OPTIONAL),
+        ("printer_case", _one_of(PRINTER_CASES), CASE),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),
@@ -175,10 +182,13 @@ def _fields(kind, body):
     """The report's fields as written, in the contract's order; `front.bad_request` naming
     the first required field missing, of the wrong kind or off its list."""
     preview = body.get("view") == "preview"
+    case_shown = kind == "failure" and body.get("what") == CASE_SHOWN
     fields = {}
     for name, check, when in FIELDS[kind]:
         if when == PREVIEW and not preview:
             continue
+        if when == CASE and not case_shown:
+            continue            # a case only with `printer_case_shown`; dropped otherwise
         value = check(body[name]) if name in body else _Bad
         if value is _Bad:
             if when == OPTIONAL:

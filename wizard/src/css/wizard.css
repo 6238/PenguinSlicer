@@ -116,6 +116,31 @@ body { background: #f6f8fa; }
 #wizard .pstat-pop .pp-unpair-link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 .pstat-pop .pp-unpair-line { margin-top: 4px; }
 .pstat-pop .pp-unpair-line.pp-error { color: var(--danger); }
+/* A printer that cannot be connected to (designed here; the mockup never drew it), in the mockup's
+   own patterns: the case's text as the details' grey notes, "What to do" as a small heading over a
+   numbered list like the slicing card's stages, the two fields of a change in the pairing form's
+   look, each opened by a quiet link, and "Troubleshooting details" as a quiet grey block, its lines
+   wrapping at 320 px. */
+.pstat-pop .pp-todo-head { margin-top: 10px; font-size: 12px; font-weight: 600; }
+.pstat-pop .pp-steps { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.45; }
+.pstat-pop .pp-steps li + li { margin-top: 3px; }
+.pstat-pop .pp-steps a, .pstat-pop .pp-change-line a { color: var(--accent); text-decoration: none; }
+.pstat-pop .pp-steps a:hover, .pstat-pop .pp-change-line a:hover { text-decoration: underline; }
+.pstat-pop .pp-change[hidden], .pstat-pop .pp-trouble[hidden], .pstat-pop .pp-change-line[hidden] { display: none; }
+.pstat-pop .pp-change { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+#wizard .pstat-pop .pp-change-toggle { font-size: 12px; align-self: flex-start; }
+.pstat-pop .pp-change-form { margin-top: 4px; }
+.pstat-pop .pp-change-form[hidden] { display: none; }
+.pstat-pop .pp-change-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.pstat-pop .pp-change-row { display: flex; gap: 6px; }
+#wizard .pstat-pop .pp-change-row input { flex: 1; min-width: 0; }
+.pstat-pop .pp-change-form .btn[aria-busy="true"] { cursor: progress; opacity: 0.75; }
+.pstat-pop .pp-change-where { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.pstat-pop .pp-change-line { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.pstat-pop .pp-change-line.pp-change-refused { color: var(--danger); }
+.pstat-pop .pp-trouble { margin-top: 10px; padding: 6px 8px; background: var(--panel-2); border-radius: 4px;
+                         color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.pstat-pop .pp-trouble-head { font-weight: 600; margin-bottom: 2px; }
 
 /* Send's caret and its menu (the mockup's split button): the menu's items are the mockup's. */
 #wizard #do-menu[hidden] { display: none; }

@@ -1190,6 +1190,40 @@ one user or one connector may ask it anything, which the relay counts itself, an
 makes in the paired-printer record when a connector goes offline (no sync from it for two
 minutes), which is the time of that connector's last sync, written once.
 
+### A printer that cannot be connected to
+
+Built, against a stand-in for the relay and once through the real relay; not yet met in a
+real outage. When the printer connector cannot connect to the printer, the printer details
+say what was observed, when the printer was last connected and what to do, and a user may
+enter a new access code or IP address on the page
+([the design](../docs/specs/2026-12-07-printer-unreachable-design.md)). The relay works all of
+that out and keeps what must outlast a restart
+([printer delivery's guide](../delivery/README.md#a-printer-that-cannot-be-connected-to-the-relays-half));
+the front server's part is small, and deliberately so.
+
+- **The printer's status** gains the facts the page's texts are made from: the printer's own
+  number for this pairing, the end of its serial number, its IP address and how it was found,
+  the system of the computer running the printer connector, who paired it and when, what the
+  printer connector observed of the outage, a printer followed to a new IP address, and a
+  change of the access code or IP address under way. The front server passes them on as the
+  relay gives them, and keeps nothing of them itself, so a restart of the front server or two
+  front servers at once during a deploy show what the relay keeps.
+- **A change of the access code or the IP address** comes from the page with the printer's
+  number, the new value or values, and, when the page's tab sends it again after a deploy,
+  the change's own number and how long ago the user pressed Save. The front server refuses a
+  request of any other shape before the relay sees it, saying what was wrong and never
+  repeating a value, and passes every other to the relay, which judges the values, holds the
+  change in its memory only and answers. Every user of the group may make one, as every user
+  may pair and unpair; it counts with the other changes a user makes to the printer, and the
+  front server sets no limit of its own on access codes the printer rejects.
+- **The access code is never written** by the front server: not in a line of its log, not
+  in an error report and not in an answer to a page. Its only copies outside the printer
+  connector are in flight and in the relay's memory for at most ten minutes. The tests make
+  an access code up and search every line and answer for it.
+- **The page's note that it showed a case**, once a page for each case it first shows, is
+  written to the log with the page's other reports about itself, so that support can see
+  which texts users read.
+
 ## Restarts and deploys
 
 PenguinSlicer is deployed continuously: a change goes out when it is ready, at any
@@ -2351,7 +2385,8 @@ minutes of the user's last touch.
 **Built of phase 5 since:** the command that lists the connectors still to be given a new
 token after the relay's secret key is replaced ([Secrets](#secrets)), and the warning a
 front server with the development identity gives when it listens on more than the machine
-itself ([The development identity](#the-development-identity)).
+itself ([The development identity](#the-development-identity)); and the front server's half
+of [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to).
 
 **Built of phase 3,** against a stand-in for Onshape, since there was not yet an Onshape app
 of PenguinSlicer's own to try it with:

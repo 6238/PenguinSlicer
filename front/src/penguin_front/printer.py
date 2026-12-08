@@ -76,6 +76,8 @@ def register(app):
     app.add_url_rule("/api/printer/mine", "printer_mine", mine, methods=["GET"])
     app.add_url_rule("/api/printer/print-stop", "printer_print_stop", print_stop,
                      methods=["POST"])
+    app.add_url_rule("/api/printer/connection-change", "printer_connection_change",
+                     connection_change, methods=["POST"])
 
 
 # Asking the relay.
@@ -289,6 +291,62 @@ def print_stop():
     who = asker()
     print_id = _object_with("print")
     return answered(call("stop_print", who, print_id, delivery_id=print_id))
+
+
+#: The connection values a change may hold, and the longest of each the front server reads.
+CONNECTION_VALUES = ("access_code", "address")
+CONNECTION_VALUE_CHARS = 256
+#: A connection change's id, and the most seconds since the user pressed Save a change sent
+#: again may name.
+_CHANGE_ID = re.compile(r"c[0-9a-f]{16}")
+ENTERED_AGE_MAX_S = 600
+
+
+def _connection_change_body():
+    """The body of `POST /api/printer/connection-change` as the relay's call takes it:
+    `(printer, values, change, entered_age_s)`, or `400` `front.bad_request`. No detail holds
+    any part of `values`: each names the fault only."""
+    body = json_body()
+    if not isinstance(body, dict):
+        raise FrontError("front.bad_request", "the body is not a JSON object")
+    if not isinstance(body.get("printer"), str):
+        raise FrontError("front.bad_request", "the body's 'printer' is missing or not a string")
+    values = body.get("values")
+    if not isinstance(values, dict) or not values or \
+            not set(values) <= set(CONNECTION_VALUES):
+        raise FrontError("front.bad_request",
+                         "the body's 'values' is not an object holding 'access_code', "
+                         "'address' or both, and nothing else")
+    for name in CONNECTION_VALUES:
+        if name in values and not (isinstance(values[name], str)
+                                   and len(values[name]) <= CONNECTION_VALUE_CHARS):
+            raise FrontError("front.bad_request",
+                             f"the body's value {name!r} is not a string of at most "
+                             f"{CONNECTION_VALUE_CHARS} characters")
+    change, age = body.get("id"), body.get("entered_age_s")
+    if "id" in body:
+        if not (isinstance(change, str) and _CHANGE_ID.fullmatch(change)):
+            raise FrontError("front.bad_request",
+                             "the body's 'id' is not c and sixteen hexadecimal digits")
+        if not (_is_integer(age) and 0 <= age <= ENTERED_AGE_MAX_S):
+            raise FrontError("front.bad_request",
+                             "the body's 'entered_age_s' is missing beside 'id' or not a whole "
+                             f"number from 0 to {ENTERED_AGE_MAX_S}")
+        return body["printer"], dict(values), change, age
+    if "entered_age_s" in body:
+        raise FrontError("front.bad_request", "the body names 'entered_age_s' without 'id'")
+    return body["printer"], dict(values), None, 0
+
+
+@acts_for_group
+def connection_change():
+    """`POST /api/printer/connection-change`: a new access code, IP address or both for the
+    group's paired printer, to the relay's `connection_change`, which any user of the group
+    may ask. A body of another shape is `400` and never reaches the relay; no line the front
+    server writes holds any part of `values`."""
+    who = asker()
+    printer, values, change, age = _connection_change_body()
+    return answered(call("connection_change", who, printer, values, change, age))
 
 
 @acts_for_group

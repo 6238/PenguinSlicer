@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "connector": "d3f8a61c09b27e450",
+  "printer_name": "",
+  "printer_model": "H2S",
+  "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "paired_at": "2026-12-05T17:40:12Z",
+  "code_hash": null,
+  "token_collected_at": "2026-12-05T17:40:31Z",
+  "token_key": "0123456789abcdef",
+  "silent_since": null,
+  "printer_serial": "01P00A00004F2A",
+  "connector_os": "Windows",
+  "printer_lost_at": "2026-12-06T22:15:37Z"
+}

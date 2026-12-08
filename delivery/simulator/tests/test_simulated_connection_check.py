@@ -73,8 +73,8 @@ def status(tmp_path, monkeypatch):
 def printer():
     started = []
 
-    def start(scenario):
-        sim = SimulatedPrinter(scenario, access_code=ACCESS_CODE).start()
+    def start(scenario, **options):
+        sim = SimulatedPrinter(scenario, access_code=ACCESS_CODE, **options).start()
         started.append(sim)
         return sim
     yield start
@@ -118,8 +118,23 @@ def test_a_wrong_access_code_fails_the_login(printer, status):
     assert '99999999' not in screen and ACCESS_CODE not in screen
 
 
-def test_a_wrong_serial_fails_the_first_message(printer, status):
+def test_a_wrong_serial_fails_the_serial_check_before_the_login(printer, status):
+    """The serial check (certificate.py): the certificate names the printer's own serial
+    number, so a serial number typed wrong stops the check at the secure connection, and the
+    access code is never sent."""
     sim = printer('whole_print')
+    _code, screen = status(sim, serial='0930SIM00000999', nothing_will_come=True)
+    assert failed_step(screen) == 'tls'
+    assert ('The device at that address is not the printer with that serial number: its '
+            'serial number ends in 0001.') in screen, screen
+    assert sim.logins == []
+
+
+def test_the_printer_that_sends_nothing_under_its_serial_fails_the_first_message(
+        printer, status):
+    """A printer whose certificate names the serial typed but that sends nothing under it
+    (its certificate's name and its topic disagree, which no printer is known to do)."""
+    sim = printer('whole_print', certificate_serial='0930SIM00000999')
     _code, screen = status(sim, serial='0930SIM00000999', nothing_will_come=True)
     assert failed_step(screen) == 'first_message'
     assert SENTENCES['first_message'] in screen, screen

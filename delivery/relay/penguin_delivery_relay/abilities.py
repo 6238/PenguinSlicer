@@ -12,13 +12,21 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The relay's own abilities, listed on every answer. Each pull request that builds one adds its
 #: name here.
-RELAYS: tuple[str, ...] = ('fault_codes', 'filament_sources', 'print_stop', 'printer_messages',
-                           'remove_files')
+RELAYS: tuple[str, ...] = ('connection_change', 'connection_value_access_code',
+                           'connection_value_address', 'fault_codes', 'filament_sources',
+                           'print_stop', 'printer_messages', 'remove_files')
+
+#: The ability a connection change needs, and the ability of each connection value
+#: (contracts/connector-relay.md, "A printer that cannot be connected to").
+CONNECTION_CHANGE = 'connection_change'
+CONNECTION_VALUES = {'access_code': 'connection_value_access_code',
+                     'address': 'connection_value_address'}
 
 #: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
 #: print stop only to a connector that can act on it, `remove_files` to name the files to
-#: remove only to a connector that removes them, and `filament_sources` to let a send choose
-#: a source other than the external spool only with a connector that can start from it).
+#: remove only to a connector that removes them, `filament_sources` to let a send choose
+#: a source other than the external spool only with a connector that can start from it, and
+#: the three of a connection change to give one only to a connector that takes its values).
 HEARD: frozenset[str] = frozenset(RELAYS)
 
 #: The most characters of the header that are read: a connector's list of every name the

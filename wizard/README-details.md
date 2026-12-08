@@ -37,7 +37,9 @@ unproven at the H2S. Item 10, the paired printer's name on the Layout step's fig
 built. Of printer delivery after the first prints, items 11 to 16 are built against the fake front
 servers (the print card's ticks, "not known yet" and the wait in the printer's words; the card
 for a user who did not send the print; one line for how a print ended; Stop print; the nozzle
-turning Send off; "Print from"), in the sections named there. What waits for the real printer is in "What waits for the real printer" under
+turning Send off; "Print from"), in the sections named there. Of a printer that cannot be connected to, items 17 to
+22 are built against the fake front servers, in
+[A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to). What waits for the real printer is in "What waits for the real printer" under
 [Phase 5, the real printer](#phase-5-the-real-printer).
 Of phase 3, everything its item in [By phase](#by-phase) lists is built against the fake front
 servers, each as its "As built, phase 3" paragraph says: the page's home, a trip that failed and the
@@ -243,7 +245,8 @@ in `wizard/src/reports.js`, `HEARTBEAT_MS` in `wizard/src/hold-meter.js`; and th
 | `SLICED_FILE_KEEP_S` | 7,200 | Two hours: the page's rule for telling the two "unknown" rows of a returning page apart | The guide |
 | `LAST_PRINT_NOTE_H` | 12 | The last-print note and "Last print finished…" go | [decision 60](../docs/mockups/print-wizard/DECISIONS.md#the-users-last-print-version-7) |
 | `PAIRING_RATE_LIMIT_FALLBACK_S` | 60 | The pairing form, or Send, off after a `429` `delivery.rate_limited` whose `Retry-After` is missing or cannot be read: the longest the contract names (1 to 60) | This file |
-| `STALE_S`, `OFFLINE_S` | 40, 120 | A print gone quiet; a printer Offline. The page shows what `GET /api/printer` and the delivery job's reports say (`stale`, `offline`) and does not time these itself | Printer delivery's figures |
+| `CONNECTION_CHANGE_KEEP_S` | 600 | The longest the tab keeps the value of a change of the access code or the IP address it sent, and sends it again ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | The contract's "What the tab does", the relay's 10 minutes |
+| `STALE_S`, `OFFLINE_S` | 40, 120 | A print gone quiet; a printer Not connected. The page shows what `GET /api/printer` and the delivery job's reports say (`stale`, `offline`) and does not time these itself | Printer delivery's figures |
 | `MAX_PART_BYTES`, `MAX_PART_TRIANGLES` | 7,864,320 (7.5 × 1,048,576), 157,284 (the most a binary STL holds in it: 84 + 50 × 157,284 = 7,864,284) | One part | [The plate configuration's limits](../contracts/plate-configuration.md#limits) |
 | `MAX_PARTS`, `MAX_INSTANCES` | 25, 150 | Different parts, and instances, on one plate | The same |
 | `MAX_PLATE_CONFIGURATION_BYTES` | 1,048,576 | One submission's body | [Limits in phase 2](../contracts/plate-configuration.md#limits-in-phase-2) |
@@ -307,6 +310,7 @@ another site.
 | `POST /api/printer/deliveries/<delivery>/cancel` | Cancel sending | [After Send](#after-send) | 5 |
 | `POST /api/printer/deliveries/<delivery>/stop-following` | Stop following, by the sender | [A print that has gone quiet](#a-print-that-has-gone-quiet) | 5 |
 | `GET /api/printer/mine` | The user's live delivery job and last print, for a returning page | [When a user comes back](#when-a-user-comes-back) | 5 |
+| `POST /api/printer/connection-change` | A new access code or IP address for the paired printer | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) | 5 |
 
 There is no request to cancel a slice job, none to read a user's groups again, and none to
 write the configuration that the wizard uses: `PUT /api/configuration` exists for the
@@ -3929,8 +3933,7 @@ news and the press, is shown with printer delivery's sentence in the same place.
 | Busy with another user's plate (`current.from_penguinslicer` true, not the user's) | Where the busy card stood (PR-10), the **print card** of that print, drawn from `current` at each status answer (`currentCard` in `printing.js`, drawn by `panel/print-card.js` into `#send-live`): its head and track as the sender's, "8 instances of Gusset Plate, sent by Alex Chen", the same figures ("not known yet" for one withheld), the wait in the printer's own words, the quiet line and Stop following once it has gone quiet, **Cancel sending** while `current.state` is `sending` (`POST /api/printer/deliveries/<current.delivery>/cancel`, then the status asked; its refusals as on the sender's card), and **Stop print** after, when `current.stop_offered` (PR-11, its question "Stop Alex Chen's print of …? This cannot be undone."); under it the line "Send comes back when the printer is free; nothing queues."; Send off; the sliced plate stays ready. When `current` becomes null the card goes and Send is offered; this user sees no line of how it ended | [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
 | Busy with the user's own other plate (`current.sender.you` true, its `delivery` never followed by this page once the opening has run) | The same print card, "…, sent by you"; the line; Send off | None: designed here (batch printer-fixes-wizard) |
 | Busy with a print nobody sent from PenguinSlicer (`from_penguinslicer` false) | The same print card with no name: "Started at the printer, not from PenguinSlicer." in place of the plate's words, no sender, no Cancel sending, and Stop print once the connector names its watch (`current.print`), asking "Stop the print that was started at the printer? This cannot be undone."; the same line | None: designed in the guide |
-| `offline`, no print followed | An amber message: "The printer connector has been offline for 7 minutes, so you cannot send yet. Check that the computer running the printer connector is on and online. Your sliced plate stays ready, and Send comes back when the printer connector is online again. Or download the file.", the minutes from `silent_for_s`, with Download. One check that is true whatever the cause, and no guess at the cause | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from: the silence is the printer connector's, and the message gives one check; and "so you cannot send yet" in place of the mockup's "Send waits", here and in the two rows below, by the plain-speech rule of [the error report](../contracts/error-report.md#rules) (the owner, Mon 2026-12-07) |
-| `unreachable`, no print followed | An amber message: "Cannot reach Shop H2S, so you cannot send yet. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector. Your sliced plate stays ready, or download the file.", with Download | None: designed in the guide |
+| `offline` or `unreachable`, no print followed | The design's four lines in an amber message (`sendView`'s `case` and `message`: `what`, the case's first sentence; `todo`, "Send is off until the printer is connected." or, for `connector_offline`, "…until the printer connector is online again."; `openDetails`, "Open the printer details to see what to do.", a `.linkish` button that opens the printer details; `more`, "Your sliced plate is kept until 4:15 pm. You can download the file now.", the moment the sliced plate's `expiresAt`, or "You can download the file now." alone while no expiry is counted), with Download ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from: the steps are in the printer details, not here (the design of Mon 2026-12-07, "The Send step") |
 | `not_understood`, no print followed | An amber message: "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen; your sliced plate stays ready. Or download the file.", with Download | None: designed in the guide |
 | `not_heard_from` | Send off, with one line: "Waiting to hear from Shop H2S." (a few seconds after the front server restarts, a few seconds after pairing) | None: designed in the guide |
 | `no_printer` | An amber message: "Sliced file cannot be sent directly to printer." and the one sentence "Follow these instructions to pair a printer with PenguinSlicer.", all of it a link to the page on how to pair a printer on GitHub, in a new tab; and Download. The step has no pairing form of its own, and nothing on it names a printer (phase 2 review, item 17) | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), departed from |
@@ -3944,9 +3947,9 @@ A print has **gone quiet** when its report is `stale` (no report for 40 seconds,
 delivery reckons it; `current.stale` in `GET /api/printer`). The print card keeps its last
 figures, greyed, with an amber line: "No news from Shop H2S since 11:02 am. The print may still be
 running; these figures are from then.", cleared by the next report. After two minutes without news
-the printer's `state` is `offline` and the icon says Offline. When both hold, the print's rows
-win: the icon says Offline, and the Send step and the printer details go on showing the print card
-with its greyed figures, not the Offline message.
+the printer's `state` is `offline` and the icon says Not connected. When both hold, the print's rows
+win: the icon says Not connected, and the Send step and the printer details go on showing the print
+card with its greyed figures, not the text of a printer that cannot be connected to.
 
 Once a print that had started has gone quiet, **Stop following** appears for every user of the
 group its `delivery` id is given to (PR-10: every user; before it, its sender only), on the print
@@ -3979,7 +3982,7 @@ ended is not known."), "your" for the user's own, the time from `ended_at`
 
 Tests (fake clock; the fake front server standing in for the relay): a report `stale` greys the
 card with the line and a fresh one clears it; `state` `offline` with a stale print keeps the card
-while the icon says Offline; Stop following appears only for a started print and only to the
+while the icon says Not connected; Stop following appears only for a started print and only to the
 sender; confirmed, the card goes with the notification; each refusal shows what the table says;
 Cancel sending before the start; a cancel answered as too late shows printer delivery's sentence
 and the card goes on.
@@ -4015,8 +4018,8 @@ failed print or a finished one.
 
 Tests: `tests/printing.test.js` (the line and the greying from a report, cleared by the next; Stop
 following offered only past the start; confirmed; from the details for a delivery job not followed;
-each refusal; the rate limit; given up; a print gone quiet at a printer that is Offline keeping the
-card while the icon says Offline; `stopFollowingOf` for the sender only) and
+each refusal; the rate limit; given up; a print gone quiet at a printer that is offline keeping the
+card while the icon says Not connected; `stopFollowingOf` for the sender only) and
 `tests_browser/test_print_card.py` (the greyed card, the confirmation with Keep following and Stop
 following, the notification; the details' link for the sender and not for another user).
 
@@ -4113,7 +4116,7 @@ On every step at the right of the header: a printer, a dot and a word
 | Preparing, or Printing 61% (blue, pulsing) | `starting`, `preparing` (and an older front server's `heating`, read as `preparing` by `stateOf`), `printing` |
 | Waiting (amber) | `waiting_for_person` |
 | Failed (red) | `failed`: a print ended on a fault someone at the printer has to see to |
-| Offline (grey) | `offline`, `unreachable` |
+| Not connected (grey, the class `s-offline`) | `offline`, `unreachable` (until the design of Mon 2026-12-07, "Offline") |
 | A grey dot and "?" | `not_understood` |
 | No printer (grey) | `no_printer` |
 | A grey dot and "…" | `not_heard_from`; also while a sign-in could not be made |
@@ -4137,9 +4140,8 @@ screen reader hears one sentence ("Shop H2S is free").
 | Printing or preparing | Who sent it ("(you)" for the user), percent done ("preparing" while `preparing`, `T.DONE_PREPARING`), time left and expected finish. A print started at the printer: "Started at the printer, not from PenguinSlicer.", then the same figures |
 | Waiting for a person | Who sent it, percent done, and in amber the printer's own sentence for its fault quoted with its code (PR-9), then what to do at the printer |
 | Failed | Who sent it, and when it stopped and at which layer |
-| A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Offline |
-| Offline, no print followed | "The printer connector has been offline for 7 minutes. Check that the computer running the printer connector is on and online."; with `silent_at_least` true, "The printer connector has been offline for at least 3 minutes.", with the same check |
-| `unreachable`, no print followed | "Cannot reach Shop H2S. The printer connector is running, but the printer is not responding to it. Check that the printer is on and connected to the same network as the computer running the printer connector." |
+| A print gone quiet | The last figures, "No news since 11:02 am.", with Stop following for every user of the group the delivery job is named to (PR-10); for as long as the print is followed, also after the icon turns to Not connected |
+| `offline` or `unreachable`, no print followed | The case's text, "What to do", the two fields and the troubleshooting details ([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) |
 | `not_understood`, no print followed | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." |
 | Not heard from yet | "Waiting to hear from Shop H2S."; with `pairing` `awaiting_connector`, "Pairing is not finished. The printer connector has not connected yet. Check that it is still running." |
 | No printer paired | "PenguinSlicer needs to be paired with a printer.", and the pairing form |
@@ -4173,9 +4175,9 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
 - **What a screen reader hears** is the icon's accessible name (`aria-label`), one sentence: "Shop
   H2S is free", "Sending to Shop H2S", "Shop H2S is printing", "Shop H2S is getting ready to print",
   "Shop H2S is waiting for a person: Paused: the filament ran out", "The last print on Shop H2S
-  failed", "Shop H2S. The printer connector has been offline for 2 minutes" ("for at least 3
-  minutes" with `silent_at_least` true, as the details say), "Cannot reach Shop H2S. The
-  printer connector is running, but the printer is not responding to it", "PenguinSlicer does
+  failed", in the states `offline` and `unreachable` "PenguinSlicer is not connected to Shop H2S."
+  and the case's first sentence ("PenguinSlicer is not connected to Shop H2S. The printer
+  connector is offline."), "PenguinSlicer does
   not recognise the status Shop H2S is reporting", "No printer is
   paired", "Waiting to hear from Shop H2S", and with no status "The printer's status is not known
   yet". The icon has no `title`, so no tooltip.
@@ -4238,6 +4240,137 @@ icon and inside a 320 px panel, the asking every 10 s, advanced settings, a host
 front server of phase 2). `make -C wizard look-printer` writes the icon and the details beside the
 mockup's, in its eight printer states and the ten it never drew, at 320, 480, 520 and 680 px, with
 the header's height, into `docs/orchestration/printer/look/wizard-p1-fake-following-icon/`.
+
+### A printer that cannot be connected to
+
+Built against the fake front servers (items 17 to 22 of [By phase](#by-phase)) and joined with
+the real front server and relay against the simulated printer, from
+[the design of Mon 2026-12-07](../docs/specs/2026-12-07-printer-unreachable-design.md), its
+[reference](../docs/specs/2026-12-07-printer-unreachable-reference.md) and the contract's shapes
+under [A printer that cannot be connected to](../contracts/wizard-front-server.md#a-printer-that-cannot-be-connected-to).
+Every sentence is the design's, word for word, in `wizard/src/outage-sentences.js`, walked by
+`tests/user-words.test.js`; the tests copy the expected sentences from the design, never from that
+file.
+
+**Where it is.** `wizard/src/outage-model.js` turns the printer object into plain data:
+`outageOf` (the case: `connector_offline` whenever `state` is `offline`, the outage's `case` with
+`unreachable`, `not_known` for a case it does not list or no `outage`); `caseView(printer, {now,
+answeredAt, offsetMin})` (`first`, `paragraphs`, `computer`, `steps` each `{text, link}`, `works`,
+`open`, `trouble`); `headingLine`; `followedNotice`; `heardOf`, the icon's sentence; `sendLines`, the
+Send step's four lines; `moment` and `dateText`, the forms of a time. `printer-model.js`'s `detailsOf`
+returns `sub` (the heading's second line), the case's rows (`{note}`, `{heading}`, `{steps}`),
+`case`, `trouble` (`{title, lines}`) and `open`; `iconOf` says "Not connected" (`O.NOT_CONNECTED`)
+for `offline` and `unreachable`. `panel/printer-icon.js` draws the steps as `ol.pp-steps`, the second
+line as the mockup's `.pp-sub`, the grey block `.pp-trouble` and the kept fields `.pp-change`, in
+the order rows, fields, troubleshooting details, then Stop following, the pairing form and Unpair.
+`connection-change.js` holds Save and the tab's memory; `time-words.js` holds `timeOfDay`, which both
+models read.
+
+**Rules settled while building** (each *proposed*):
+
+- **The forms of a time** (the design of the last print and the printer's state, which owns them,
+  is not in the repository): the day of the answer "2:15 pm" ("at 2:15 pm"); within
+  six days either way "Sat 2:15 pm" ("on Sat 2:15 pm"); else "Nov 28, 2:15 pm" ("on Nov 28, 2:15
+  pm"); a date alone "Dec 5"; the browser's time zone; the day decided in that zone.
+- **An age is counted from the answer** (`answeredAt - age_s`), a time (`lost_at`, `asked_at`,
+  `paired.at`) read as given. "PenguinSlicer last heard from it at …" is `answeredAt - silent_for_s`;
+  "for at least 12 minutes" counts on from the answer on the page's clock.
+- **A value that is missing.** Each troubleshooting line, and each sentence of a line (the tries'
+  two, the ports' two), is left out when its value is not known; the computer's line without the
+  same network says only its address ("Computer running the printer connector: 10.0.0.57."). A case
+  whose first sentence needs an IP address that is not known (`other_device`,
+  `printer_not_accepting`, `no_answer`) uses `not_known`'s first sentence and leaves out each step
+  that names the IP address; `connector_computer_moved` without a last connection uses `not_known`'s
+  first sentence; `other_device` without the other serial number, or without the paired one, is its
+  second form. "That printer was last connected …" and "…last connected there …" are used only
+  with the first last-connected sentence; otherwise the case's own last-connected sentence follows.
+  A `public` address reads "a public IP address" everywhere, the heading's second line without "IP
+  address" before it.
+- **A public IP address in the steps**: with `address` `public`, the steps take the form they
+  have without an IP address (no step compares the printer's screen with "a public IP
+  address"); the paragraphs still name it so.
+- **The search's line** only in the four cases that search and for a search of at least 1
+  address, "The printer was not found." only
+  when `found` is false; the timeout's seconds are `last_try_took_s` when it is above 0, else 5;
+  `ping` `answered` without `ping_ms` leaves the line out; `no_route` on a port reads "no route to
+  that address", the reason's words.
+- **The line about the computer** for `connector_offline`, `connector_computer_moved` and
+  `blocked_on_computer` only; the person by `paired.by.name`, "you" never put in its place.
+- **The followed notice** is the details' first row, in any state, while `followed.age_s` counted
+  on from the answer is under 24 hours (`FOLLOWED_NOTICE_S`).
+- **The icon's sentence** is `heardOf`: "PenguinSlicer is not connected to <name>." and the case's
+  first sentence (`view.first`), the one sentence of the case, never its last-connected sentence.
+- **No flicker** (`printer.js`, `steady`): an answer in `offline` or `unreachable` without an
+  `outage` object, after one with one in the same state, keeps the last `outage` and every field
+  of this design it lacks but `connection_change`; a second such answer in a row is shown as it is.
+- **The page's line** (`reports.js`, `caseShown`): `printer_case_shown` with `printer_case`, once a
+  page load for each case, from the details when they are drawn with a case and from the Send step
+  when it is shown with one; through the reports' limit of `REPORTS_PER_MIN`, dropped when over it.
+- **Not built here:** the sister design's badge and last-print sentence under the troubleshooting
+  details of the worked examples.
+
+**Changing the access code or the IP address** (`connection-change.js`,
+`createConnectionChange({api, clock, store, printerStatus, offsetMin})`):
+
+- `model().offered` while the printer is paired and its object names an `id`: a front server of
+  before gives none, and offers no field. Each field's `line` is `lineOf(key, …)`, its `busy` while
+  Save waits, its `off` for a `429`'s `Retry-After` (`PAIRING_RATE_LIMIT_FALLBACK_S` without one).
+- `save(key, text)` trims the text, sends `POST /api/printer/connection-change` `{printer: id,
+  values: {key: value}}` (one value a Save), and on `202` shows the answer's printer at once
+  (`printerStatus.show`) and asks every `PAIRED_POLL_S` for `PAIRED_POLL_FOR_S` at most until the
+  change has left `sending` and `collected` (`printerStatus.quickly(until)`, `changeSettled`). The
+  drawing empties the field on `{ok: true}`; a refusal keeps it. A refusal's two sentences are the
+  line, red, with "How to restart the printer connector" for
+  `delivery.connection_change_unavailable`; `delivery.printer_unknown` asks `GET /api/printer` at
+  once.
+- **The tab's memory**, `mine`: `{id, key, value, address, savedAt, printer, missing, resent,
+  replacedBy}`, in the module's closure only; the browser's storage is never given to it. `value` is
+  set to `null` (forgotten) at the change's first result for its key or an ended state, at
+  `CONNECTION_CHANGE_KEEP_S` after Save, after a resend, at a replacement, a change of group, or a
+  printer object with another `id`. `address`, the IP address the user entered, stays for the line.
+- **Sent again**: two answers in a row whose `connection_change` is `null` or absent, while `value` is
+  held, send `{printer, values, id, entered_age_s}` once, `entered_age_s` the whole seconds since
+  Save, at most 600. A resend refused with `delivery.rate_limited`, `delivery.printer_unknown` or
+  `delivery.connection_change_unavailable` puts that refusal under the field as Save's refusal
+  does (Save off for a `429`); any other failure (a front server without the route, no answer)
+  puts "The printer connector did not try this change. Enter it again." there, red. **Replaced**: an answer, or a resend's `202`, whose change has another `id`
+  forgets `value` and sets `replacedBy`; the line is then "Alex Chen entered a new access code at
+  2:20 pm, after yours. Yours was not sent." until that change has a final result for any value, and
+  that change's own line after.
+- **The line under a field** (`lineOf`), from the change held (`printer.connection_change`) for the
+  field's key: a result first (`applied`, `rejected`, `pending`, `address_silent`,
+  `address_other_serial`, `not_this_printer`), else the state (`sending` with `state` `offline` the
+  line of a printer connector offline, else "Sending…"; `collected` "Sending…"; `not_collected`,
+  `forgotten`, `too_old`). `forgotten` for an IP address, which the design gives no line, is "The
+  printer connector did not try this change. Enter it again." A change whose `by.you` is false
+  starts with "Alex Chen entered a new access code at 2:20 pm."; its `rejected` is "The printer
+  rejected it."; a sentence that names the IP address entered is left out unless this tab entered
+  it (`mine.id` equal to the change's).
+- **The fields' drawing**: a `.linkish` toggle each ("Change the access code", "Change the IP
+  address"); open when the user opened it, else when the case asks (`open`, the access code's for
+  `access_code_rejected`); closing the details forgets what the user opened. The form has the
+  pairing form's look under its own classes (`.pp-change-form`, `.pp-change-row`), so that the
+  pairing form's selectors meet only it; the field a text field with no autocomplete, the place on
+  the screen under it, the line under the form, `aria-live` polite, red for a refusal
+  (`.pp-change-refused`).
+
+Tests: `tests/printer-cases.test.js` (every case's text and steps, each value present and absent,
+the three worked examples and the incident line for line, the followed notice, a front server of
+before, a connector of before, no flicker), `tests/printer-connection-change.test.js` (every state
+and result under each field, this user's and another's, Save and each refusal, the quicker asking,
+sent again after a deploy, replaced, ten minutes, the access code in nothing the page keeps or
+sends but the change), `tests/sending.test.js` ("Send is off in every case, with the four lines"),
+`tests/reports.test.js` ("printer_case_shown once a case"), `tests/printer-status.test.js` (a front
+server of before, and "a printer object with fields it does not know": a page of before meeting
+the new fields), `tests_browser/test_printer_icon.py` (`test_not_connected_fits_at_320_px_beside_the_badge`,
+and a case drawn at 320 px with its list, grey block and form) and `tests_browser/test_send_printer.py`
+(the four lines drawn, the link opening the details). The Node fake answers the route
+(`tests/fakes/printer.js`, `connectionChange`, `refuseChange`) from the contract's examples, with
+each code of `printer-codes.json` on demand (`refuse('connection_change', code)`); the Python fake
+answers only those refusals, a body without a printer and a printer it does not know, and
+otherwise the `202` with the printer as it stands, since no browser test sends a change. The
+joined suite's `tests/test_browser_printer_unreachable.py` shows a case and a change through the
+real front server, relay and printer connector.
 
 ### Pairing a printer
 
@@ -5590,6 +5723,26 @@ is built, the fakes reading the contract's examples as built:
     preselected, its warning, and a send refused for a source gone, empty or unnamable (PR-14,
     T14.4). Built (the same paragraph), as item 15.
 
+**A printer that cannot be connected to**
+([the design](../docs/specs/2026-12-07-printer-unreachable-design.md),
+[its reference](../docs/specs/2026-12-07-printer-unreachable-reference.md),
+[its build plan](../docs/plans/2026-12-08-printer-unreachable-plan.md), unit C). Built against the
+fake front servers fed the contract's shapes to be built, before the front server's side is joined
+([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)):
+
+17. **Each case's text** in the printer details: the heading's second line, the case's first
+    sentence and the last-connected sentence, the line about the computer, "What to do" with its
+    steps and their links to the guide page, the line of how the user knows it worked, and the
+    troubleshooting details, each with each value present and absent. Built.
+18. **The icon's word**, "Not connected", and its sentence for a screen reader; it fits the header
+    at 320 px. Built.
+19. **The Send step's four lines** in each case. Built.
+20. **The followed printer's notice** for 24 hours. Built.
+21. **Changing the access code or the IP address**: the two fields, Save, each answer, the line
+    for each state and result, the tab's memory, sent again after a deploy and forgotten when
+    another user's change replaces it. Built.
+22. **The page's line** when it first shows a case, and no flicker during a deploy. Built.
+
 **The final review's fixes** (batch printer-fixes-wizard, after items 1 to 9): the print card
 keeps its last figures through a restart of the front server ([After Send](#after-send), "As
 built"); the wait after the upload keeps the bar full; the Send step of a plate while the user's
@@ -5706,11 +5859,12 @@ specified here where the last column says, and each gets the tests of its sectio
 | The header naming the default configuration, and a filament or profile gone when the configuration is read again | [The current group](README.md#the-current-group) | [The current group](#the-current-group) |
 | The group details, changing the current group, and a group the user no longer belongs to | [A user in several groups](README.md#a-user-in-several-groups-outside-onshape) | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
 | The switch that says how STL files are read, and Remove all parts | [The Parts step](README.md#the-parts-step) | [The Parts step](#the-parts-step) |
+| A printer that cannot be connected to: the case's text, the two fields of a change, the troubleshooting details, the followed notice and the Send step's four lines | [A printer that cannot be connected to](README.md#a-printer-that-cannot-be-connected-to) | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
 | The slicing card without a Cancel button | [Slicing](README.md#slicing) | [The slicing card](#the-slicing-card) |
 | A sliced plate that expires, with the page open or found expired on return | [A sliced plate that expires](README.md#a-sliced-plate-that-expires) | [A sliced plate that expires](#a-sliced-plate-that-expires), [When a user comes back](#when-a-user-comes-back) |
 | A slice waiting behind others, waiting while the slicer restarts, and no room to wait | [Slicing](README.md#slicing) | [The slicing card](#the-slicing-card), [While the slice service is stopping](#while-the-slice-service-is-stopping), [No room to wait](#no-room-to-wait) |
 | The pairing form in the printer details, the Send step's link to it, a wrong code, too many wrong codes, and unpairing | [Pairing a printer](README.md#pairing-a-printer) | [Pairing a printer](#pairing-a-printer) |
-| A print gone quiet, one gone quiet at a printer that is Offline, and Stop following for the sender | [A print that has gone quiet](README.md#a-print-that-has-gone-quiet) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
+| A print gone quiet, one gone quiet at a printer that is Not connected, and Stop following for the sender | [A print that has gone quiet](README.md#a-print-that-has-gone-quiet) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | The page reloading itself for a new version | [The page reloading itself](README.md#the-page-reloading-itself-for-a-new-version) | [Reloading for a new version](#reloading-for-a-new-version) |
 | What a restart shows: the slicing card starting again, and a printer not heard from yet | [Slicing](README.md#slicing), [The printer-status icon](README.md#the-printer-status-icon) | [The slicing card](#the-slicing-card), [The printer-status icon](#the-printer-status-icon) |
 | A printer busy with a print nobody sent from PenguinSlicer | [When Send is not offered](README.md#when-send-is-not-offered) | [When Send is not offered](#when-send-is-not-offered) |

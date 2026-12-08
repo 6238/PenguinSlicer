@@ -1,0 +1,9 @@
+
+Interface 12: Wi-Fi
+
+
+Internet Address                              Physical Address   Type
+--------------------------------------------  -----------------  -----------
+192.168.1.1                                   02-00-00-00-00-01  Reachable
+192.168.1.40                                  02-00-00-4f-2a-01  Stale
+192.168.1.255                                 ff-ff-ff-ff-ff-ff  Permanent

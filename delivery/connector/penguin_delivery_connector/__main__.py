@@ -37,6 +37,8 @@ from penguin_delivery_connector import CODE_OF, code_words
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import commands as commands_module
 from penguin_delivery_connector import connection_check, pairing, paths, printer_report
+from penguin_delivery_connector import last_connection, looking, observe
+from penguin_delivery_connector import outage as outage_module
 from penguin_delivery_connector import system_check
 from penguin_delivery_connector import telemetry as telemetry_module
 from penguin_delivery_connector.pairing import (  # noqa: F401  (named here as before)
@@ -288,14 +290,14 @@ def cmd_pair(args, *, ask=input, out=None, clock=time.monotonic, sleep=time.slee
     try:
         return _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
                              telemetry, prompt=prompt, say=say, commands=commands,
-                             clock=clock, sleep=sleep)
+                             clock=clock, sleep=sleep, wall=wall)
     finally:
         # The connection check's reports, if it ran; nothing is sent when it did not.
         telemetry.flush()
 
 
 def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity, telemetry, *,
-                  prompt, say, commands, clock, sleep):
+                  prompt, say, commands, clock, sleep, wall):
     def reach(ip):
         """The connection check's first two steps on a typed address, before any other
         question; their sentence when they fail."""
@@ -374,6 +376,10 @@ def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
     except OSError as e:
         say(_cannot_write(os.path.dirname(os.path.abspath(args.config)), e))
         return 1
+    # The printer answered: the file of the last connection, marked as written by `pair`, so
+    # that the printer details can say when it was paired and connected.
+    _note_pair_connection(os.path.dirname(os.path.abspath(args.config)), ip,
+                          telemetry.platform.get('os') or '', clock=clock, wall=wall)
 
     minutes = int(pairing.PAIRING_CODE_SECONDS // 60)
     say("")
@@ -391,6 +397,18 @@ def _pair_printer(args, existing, backend, fresh, connector_id, ports, identity,
     say("Start the printer connector, if it is not running, and leave it running:")
     say(f"  {commands.say('run')}")
     return 0
+
+
+def _note_pair_connection(home, ip, os_name, *, clock, wall):
+    """Write the file of the last connection for a printer that answered `pair`, with what
+    the computer reads of the network. Never stops the pairing."""
+    try:
+        facts = observe.network_facts(network_tools(os_name, clock=clock), ip, with_ping=False,
+                                      printer_answered=True)
+    except Exception:                       # noqa: BLE001  (a tool that fails is not read)
+        facts = None
+    last_connection.save(last_connection.path_in(home), at=wall(), by=last_connection.PAIR,
+                         facts=facts, printer_address=ip)
 
 
 def parse_printer_ports(text):
@@ -558,6 +576,49 @@ def _run(args, *, out, download_dir, clock, sleep, wall, boot):
 #: The screen's line when the connector stops.
 STOPPING = 'The printer connector is stopping.'
 
+#: The tools the probe and the search use (observe.py), and the announcement's listener
+#: (looking.py), by names of their own so that the tests put fakes in their place.
+network_tools = observe.real_tools
+announcement_listener = looking.Listener
+
+
+class Both:
+    """The printer library's facts about its connection, told to the printer's watch
+    (telemetry.PrinterWatch) and to the looking (looking.Looking) alike."""
+
+    def __init__(self, watch, looker):
+        self.watch = watch
+        self.looker = looker
+
+    def __call__(self, kind, **facts):
+        self.watch(kind, **facts)
+        try:
+            self.looker(kind, **facts)
+        except Exception:                   # noqa: BLE001  (never into the library's thread)
+            pass
+
+    def moved(self, address, found_by):
+        self.watch.moved(address, found_by)
+
+
+def _outage_settings(args):
+    """The outage's intervals as `run` was given them (each a setting its help does not
+    show)."""
+    return outage_module.OutageSettings(
+        probe_every_s=args.probe_seconds, search_after_s=args.search_after_seconds,
+        search_every_s=args.search_every_seconds, no_status_s=args.no_status_seconds,
+        last_connection_every_s=args.last_connection_seconds,
+        address_try_s=args.address_try_seconds, port_limit_s=args.port_seconds,
+        search_limit_s=args.search_port_seconds)
+
+
+def _found_at(config, *, clock, wall):
+    """When the connector took its address, on `clock`, from the settings' wall time; None
+    for an address `pair` took."""
+    if config.printer_found_by not in ('entered', 'searched') or not config.printer_found_at:
+        return None
+    return clock() - max(0.0, wall() - float(config.printer_found_at))
+
 
 def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
     log = telling.say
@@ -613,9 +674,28 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
                                 download_dir=download_dir)
     telemetry.printer_messages = printer_messages
     telling.telemetry = telemetry
-    printer.on_connection = telemetry_module.PrinterWatch(
-        telling, clock, address=config.printer_ip,
-        found_by='discovered' if config.printer_name else 'typed')
+    found_by = config.printer_found_by or ('discovered' if config.printer_name else 'typed')
+    watch = telemetry_module.PrinterWatch(telling, clock, address=config.printer_ip,
+                                          found_by=found_by)
+    home = os.path.dirname(os.path.abspath(config.path or args.config))
+    os_name = telemetry.platform.get('os') or ''
+    looker = looking.Looking(
+        config, printer, telling, tools=network_tools(os_name, clock=clock),
+        outage=outage_module.Outage(clock=clock, wall=wall, settings=_outage_settings(args),
+                                    last_file=last_connection.load(
+                                        last_connection.path_in(home))),
+        clock=clock, wall=wall, executor=looking.LookingThread(),
+        save_settings=lambda c: cfg.save_config(c, path=c.path),
+        last_path=last_connection.path_in(home), connector_id=config.connector_id,
+        os_name=os_name, ports=config.printer_ports() or {}, listener=announcement_listener(),
+        found_by=found_by,
+        found_at=_found_at(config, clock=clock, wall=wall),
+        add_secret=lambda code: (telemetry.add_secret(code),
+                                 printer_messages.add_access_code(code)))
+    printer.on_connection = Both(watch, looker.on_connection)
+    printer.on_document = looker.heard
+    printer.on_certificate = looker.certificate
+    printer.on_other_serial = looker.other_serial
     printer.on_report_cut = lambda size: telling.note(
         'printer_report_cut', f"the printer's report is {size} bytes, past the "
         f"{printer_report.LIMIT} passed whole; only the keys of the contract's keep list "
@@ -632,7 +712,7 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
                    tick_seconds=args.tick_seconds,
                    sync_taking_seconds=args.sync_taking_seconds,
                    start_poll_seconds=args.start_poll_seconds,
-                   retry_seconds=args.retry_seconds)
+                   retry_seconds=args.retry_seconds, looking=looker)
     code = code_words()
     log(f"The printer connector ({code}) is running for PenguinSlicer at "
         f"{config.backend_url}, for {_printer_named(config)}.")
@@ -674,6 +754,8 @@ def _run_logged(args, *, telling, download_dir, clock, sleep, wall, boot):
         loop.stop()
         loop.executor.shutdown(wait=True)
         printer.disconnect()
+        if looker.listener is not None:
+            looker.listener.stop()
         telling.note('connector_stopping', f'stopping ({why}) after {round(clock() - began, 1)} s',
                      why=why, ran_s=round(clock() - began, 1))
         # One last request, so that the stop and what came just before it reach the relay;
@@ -795,6 +877,23 @@ def _seconds_zero_or_more(text):
     return seconds
 
 
+def _seconds_list(text):
+    """`run --search-after-seconds`: numbers of seconds above zero, rising, joined by
+    commas."""
+    try:
+        values = tuple(float(part) for part in str(text).split(','))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not numbers of seconds: {text!r}') from None
+    if not values or not all(0 < v < float('inf') for v in values) \
+            or list(values) != sorted(values):
+        raise argparse.ArgumentTypeError(f'not rising numbers of seconds above zero: {text!r}')
+    return values
+
+
+#: The outage's intervals at their defaults (outage.py).
+OUTAGE = outage_module.OutageSettings()
+
+
 def _common(parser):
     # Options of `python -m` for the suites: connector.py gives the settings folder itself.
     parser.add_argument('--home', default=None, help=argparse.SUPPRESS)
@@ -841,7 +940,20 @@ def build_parser(prog=None):
             # how often the print is looked for on the printer after starting it
             ('--start-poll-seconds', _seconds_above_zero, START_POLL_SECONDS),
             # the first wait after a request that failed, growing at each failure after it
-            ('--retry-seconds', _seconds_above_zero, FIRST_WAIT_S)):
+            ('--retry-seconds', _seconds_above_zero, FIRST_WAIT_S),
+            # A printer that cannot be connected to (outage.py): how often the network is
+            # looked at, when the printer is searched for, how long a login may stay without
+            # a status, how often the file of the last connection is written again, and how
+            # long a port, a port of the search and an entered address may take
+            ('--probe-seconds', _seconds_above_zero, OUTAGE.probe_every_s),
+            ('--search-after-seconds', _seconds_list, OUTAGE.search_after_s),
+            ('--search-every-seconds', _seconds_above_zero, OUTAGE.search_every_s),
+            ('--no-status-seconds', _seconds_above_zero, OUTAGE.no_status_s),
+            ('--last-connection-seconds', _seconds_above_zero,
+             OUTAGE.last_connection_every_s),
+            ('--port-seconds', _seconds_above_zero, OUTAGE.port_limit_s),
+            ('--search-port-seconds', _seconds_above_zero, OUTAGE.search_limit_s),
+            ('--address-try-seconds', _seconds_above_zero, OUTAGE.address_try_s)):
         run.add_argument(option, type=kind, default=default, metavar='SECONDS',
                          help=argparse.SUPPRESS)
 

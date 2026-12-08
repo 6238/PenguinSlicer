@@ -370,7 +370,7 @@ group may also cancel a send before the print starts, or stop a print once its s
 allowed. The connector opens no port, so everything passes through the sync, and while the
 printer is idle the relay holds its answer for up to 55 seconds (the held wait), so an
 idle connector costs about one request a minute and a send still reaches it at once. During
-a print the connector syncs every 10 seconds; the printer-status icon shows Offline after 2
+a print the connector syncs every 10 seconds; the printer-status icon shows Not connected after 2
 minutes without a sync, and a running delivery job's report is stale after 40 seconds.
 When a connector goes offline the relay notes the time of its last sync in the paired-printer
 record, one write at that moment, so the wizard can say how long a printer has been
@@ -392,6 +392,16 @@ checks each against its own rules (a file only of its own naming and only while 
 is free; a source only of the forms the start command can name). What the printer reports
 (its stages, faults, nozzle and filament sources) is read in the relay, from tables a
 reading of the log corrects, never in the connector.
+
+When the connector cannot connect to the printer, it looks at the network and tells the
+relay what it saw (the case, when the printer was last connected), and the printer details
+say what to do; the time of the last connection is kept in the paired-printer record, so it
+outlasts a restart of either half. The connector looks for a printer whose IP address changed
+on its own computer's network, by the serial number in the printer's certificate, and
+follows it. Any user of the group may enter a new access code or IP address in the printer
+details: the relay holds it in memory only, for up to 10 minutes, until the connector's next
+sync collects it, and the page's tab keeps it too and sends it again after a deploy
+([A printer that cannot be connected to](../delivery/README.md#a-printer-that-cannot-be-connected-to-the-relays-half)).
 
 Pairing, sending and unpairing, the syncs and every limit are in printer delivery's guide:
 [Pairing](../delivery/README.md#pairing),
@@ -527,6 +537,8 @@ own computer is described under
 | Paired-printer record, with the time of its connector's last sync, noted when the connector goes offline | The state bucket, one per group | Until unpaired; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
+| The time of the printer's last connection during an outage, its serial number, model and name, and the computer's system | The paired-printer record, in the state bucket | The time until the printer is connected again; the rest until unpaired | Kept |
+| A connection change (a new access code or IP address entered on the page) | The relay's memory, and the memory of the tab that entered it | Until the connector collects it, 10 minutes at most; its result an hour more, without the value | Gone; the tab sends it again, unasked, within its 10 minutes |
 | Pairing codes that connectors are offering | The relay's memory | Fifteen minutes at most, while the connector keeps offering | Gone; back within half a minute, as each connector offers again |
 | Log lines of every component, connector telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of the front server, and the slice service's last 5 seconds of lines before a crash of the slice container ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
 
@@ -788,10 +800,18 @@ gives each closing, its cost and what is not known.
   through the front service's variables, every member of the Railway project.
 - **The connector opens no port.** It only calls out to the relay, so nothing on the
   internet can call the connector's computer.
+- **The printer's access code stays out of the buckets and the log.** A new access code
+  entered on the page is held in the relay's memory only, for up to 10 minutes, never written
+  to the state bucket, never in a log line and never sent back to a browser; the connector
+  keeps it in its settings once the printer accepts it. The connector sends an access code,
+  or moves to a new IP address, only to a device whose certificate names the paired
+  printer's serial number. PenguinSlicer sets no limit of its own on rejected access codes;
+  each try is in the log with who, when and the result
+  ([the design's security](specs/2026-12-07-printer-unreachable-design.md#changing-the-access-code-or-the-ip-address-from-the-page)).
 
 Inside a group there is no further limit, except that only the sender of a print may
 stop following it. Any user of a group can send a print from anywhere, pair or unpair
-its printer, and a sent print starts by itself with nobody at the printer. That is accepted
+its printer, change its access code or IP address, and a sent print starts by itself with nobody at the printer. That is accepted
 for the small groups PenguinSlicer is meant for; permissions are added later if a group
 needs them.
 

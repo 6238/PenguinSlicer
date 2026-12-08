@@ -198,18 +198,53 @@ needs both.
   first step that fails, in one sentence that says what to do. On a Mac, for example, it
   may say that macOS is keeping it from the printer, and where in System Settings to allow
   it. Do what that sentence says, then start the pairing again.
-- **The printer's status reads Offline.** Nothing has been heard from the printer connector
-  for two minutes. Check that the computer is on, that the printer connector's window is
-  still open, and that the computer is on the network. The printer connector has a third
-  command, which runs the same check and says what it sees (each step, and whether
-  PenguinSlicer hears it) without disturbing it: `uv run connector.py status` on Windows,
-  or `./connector.py status` on macOS and Linux.
-- **The printer's status reads Offline and the details say PenguinSlicer cannot reach the
-  printer.** The printer connector is running, but the printer is not responding to it, and
-  the printer connector's screen says since when. Check that the printer is on and connected
-  to the same network as the computer running the printer connector, and that its address
-  has not changed: an address that changes needs the pairing started again, with the new
-  address.
+- **The printer's status reads Not connected.** Open the printer details: they say what
+  PenguinSlicer saw, when the printer was last connected and what to do, step by step. When
+  the printer connector itself is offline, nothing has been heard from it for two minutes:
+  check that the computer is on, that the printer connector's window is still open, and that
+  the computer is on the network
+  ([the guide page on the printer connector](printer-connector.md) says how to check that it
+  is running and how to start it). The printer connector has a third command, which runs the
+  same check and says what it sees (each step, and whether PenguinSlicer hears it) without
+  disturbing it: `uv run connector.py status` on Windows, or `./connector.py status` on macOS
+  and Linux.
+- **The printer's access code or IP address changed.** No pairing again is needed, and
+  nobody has to go to the computer running the printer connector (see below).
+
+## When the access code or the IP address changes
+
+A printer's access code changes when someone changes it on the printer's screen, and its IP
+address often changes when the printer restarts. Either one stops PenguinSlicer from
+connecting to the printer, and the printer details then say which.
+
+**An IP address that changed** is usually found again without anyone doing anything. While
+it cannot connect, the printer connector looks for the printer on its own computer's
+network, by the printer's serial number, a few minutes into the outage and then every half
+hour, and reconnects when it finds it. The printer details then say that the printer's IP
+address changed, from which address to which, for a day.
+
+**To enter a new access code or IP address yourself,** from any browser where PenguinSlicer
+is open, by any user of the group:
+
+1. At the printer, on its screen, open **Settings**, then **LAN Only**, and read the access
+   code or the IP address shown there.
+2. In PenguinSlicer, at the top right of the panel, click the printer's status, which reads
+   **Not connected**, to open the printer details.
+3. Click **Change the access code** or **Change the IP address**. When the printer rejected
+   the access code, the access code's field is already open.
+4. Type the access code or the IP address you read on the printer's screen, and press
+   **Save**.
+
+One line under the field then says what happened. When it worked, it reads "The printer
+accepted the new access code." or "The printer is connected at" and the IP address, and the
+printer's status turns back to the printer's state, such as **Free**. A wrong value never replaces one that
+works: the line says so, and the printer connector keeps the value it had.
+
+The printer connector must be running to take the change. When it is offline, PenguinSlicer
+keeps trying to hand the change over for 10 minutes, and the line says so; start the printer
+connector on its computer within that time, or enter the change again after starting it. A
+printer connector too old to take changes says so under the field: restart it on its
+computer, which brings it up to date, then enter the change again.
 
 ## What has not been tried at a real printer
 
@@ -232,4 +267,7 @@ steps are still to be confirmed at the H2S
   reaching the local network is not known, so the printer connector cannot yet say so when
   that is what is in the way. Everything else has been tried on Linux, and on macOS with
   the printer connector of before.
+- **A changed access code or IP address.** Entering a new access code or IP address in the
+  printer details, and the printer connector finding the printer again at a new IP address
+  by itself, have been tried only against the simulated printer.
 - **How long the printer takes to answer** the printer connector the first time.

@@ -312,6 +312,8 @@ class RelayClient:
                 'printer_messages_filter': payload.get('printer_messages_filter'),
                 'print_stop': stop, 'print_stop_dropped': dropped,
                 'remove': read_remove(payload.get('remove')),
+                # `connection_change`: as sent; connection_change.read checks its shape.
+                'connection_change': payload.get('connection_change'),
                 'token': token if isinstance(token, str) and token else None}
 
     def ack(self, job_id, ok, error=None, *, code=None, detail=None, fields=None,

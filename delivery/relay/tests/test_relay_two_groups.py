@@ -22,7 +22,10 @@ B_BYTES = b'group B sliced bytes, longer'
 def both_sent():
     """Each group sends its own sliced file and its connector collects it."""
     bench, first, second = two_connectors(RelaySettings())
-    assert bench.sync(token=second).status_code == 200      # both connectors heard
+    # Both connectors heard, the second's printer naming itself as it announced itself at the
+    # offer (a sync's name is the printer's latest announcement, kept in the record).
+    lab = dict(IDLE, printer=dict(IDLE['printer'], name='Lab X1'))
+    assert bench.sync(lab, token=second).status_code == 200
     jobs = {}
     for asker, data, token in ((ALEX, A_BYTES, first), (RIO, B_BYTES, second)):
         sliced = sliced_file('5e2b8c19', user=asker, data=data)
