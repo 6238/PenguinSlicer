@@ -89,9 +89,18 @@ class Looking:
         self.found_by = found_by or TYPED
         #: When the connector took its address (`clock`), for `entered` and `searched`.
         self.found_at = found_at
+        more = add_secret or (lambda code: None)
+
+        def secret(code):
+            # The screen and the log file (telling.py), and whatever `run` adds: telemetry
+            # and the printer's messages.
+            told = getattr(telling, 'add_secret', None)
+            if told is not None:
+                told(code)
+            more(code)
+
         self.changes = change_module.Changes(
-            serial=lambda: self.config.printer_serial, add_secret=add_secret or (lambda c: None),
-            note=self._tell)
+            serial=lambda: self.config.printer_serial, add_secret=secret, note=self._tell)
         self._lock = threading.Lock()
         self._busy = False
         self._heard = False

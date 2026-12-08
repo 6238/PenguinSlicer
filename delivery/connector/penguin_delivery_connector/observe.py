@@ -256,6 +256,9 @@ class Tools:
     system_opens: object
     clock: object = time.monotonic
     os_name: str = ''
+    #: What runs a search's batch of addresses at once (`map`, `shutdown`); None makes a
+    #: pool of threads for each search.
+    pool: object = None
 
 
 def _run_tool(argv, timeout_s):
@@ -495,12 +498,13 @@ class Search:
 
 
 def addresses_to_search(own, prefix, *, most=SEARCH_MOST_ADDRESSES):
-    """Every host address of the computer's network but its own; [] when the network is not
-    read, not IPv4, or larger than `most` addresses."""
+    """Every host address of the computer's network (254 on a network of 256), the
+    computer's own among them, as the design counts them; [] when the network is not read,
+    not IPv4, or has more than `most` host addresses."""
     network = network_of(own, prefix)
     if network is None or network.version != 4 or network.num_addresses - 2 > most:
         return []
-    return [str(host) for host in network.hosts() if str(host) != own]
+    return [str(host) for host in network.hosts()]
 
 
 def search(tools, addresses, serial, *, port=STATUS_PORT, at_once=SEARCH_AT_ONCE,
@@ -517,6 +521,7 @@ def search(tools, addresses, serial, *, port=STATUS_PORT, at_once=SEARCH_AT_ONCE
         except (OSError, ValueError):
             return address, None
 
+    pool = pool or tools.pool
     own_pool = pool is None
     pool = pool or ThreadPoolExecutor(max_workers=max(1, at_once))
     try:

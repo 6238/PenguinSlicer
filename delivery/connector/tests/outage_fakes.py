@@ -64,6 +64,7 @@ class FakeNetwork:
         self.devices = dict(devices or {})
         self.outputs = dict(tool_output or {})
         self.opens = system_opens
+        self._batch = None
         #: Every look, in order: ('port', host, port), ('certificate', host, port),
         #: ('tool', argv), ('own', host).
         self.looks = []
@@ -73,7 +74,28 @@ class FakeNetwork:
                              own_address=self.own_address,
                              read_certificate=self.read_certificate,
                              system_opens=self.system_opens, clock=self.clock,
-                             os_name=self.os_name)
+                             os_name=self.os_name, pool=self)
+
+    # -- the search's batches: one at a time on the caller's thread, the clock moved once
+    # by the batch's longest look, as looks made at once take ----------------------------
+
+    def map(self, fn, items):
+        self._batch = 0.0
+        try:
+            results = [fn(item) for item in items]
+        finally:
+            longest, self._batch = self._batch, None
+        self.clock.advance(longest)
+        return results
+
+    def shutdown(self, wait=True):
+        pass
+
+    def _wait(self, seconds):
+        if getattr(self, '_batch', None) is not None:
+            self._batch = max(self._batch, seconds)
+        else:
+            self.clock.advance(seconds)
 
     def _outcome(self, host):
         there = self.devices.get(host)
@@ -100,9 +122,9 @@ class FakeNetwork:
         self.looks.append(('certificate', host, port))
         there = self.devices.get(host)
         if there is None:
-            self.clock.advance(timeout_s)
+            self._wait(timeout_s)
             raise socket.timeout('timed out')
-        self.clock.advance(0.01)
+        self._wait(0.01)
         if not isinstance(there, certificate.Certificate):
             raise _error(self._outcome(host))
         return there

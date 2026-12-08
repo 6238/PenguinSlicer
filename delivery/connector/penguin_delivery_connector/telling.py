@@ -25,6 +25,8 @@ from penguin_delivery_connector import telemetry as telemetry_module
 
 #: The mark in a lasting condition's first line replaced by the time of day it began.
 SINCE = '{since}'
+#: What replaces a secret added for the run (`add_secret`) in a line.
+SECRET_MARK = '[access code]'
 
 
 def stamp(seconds):
@@ -111,6 +113,7 @@ class Telling:
         self.wall = wall
         self._lastings = {}
         self._lock = threading.Lock()
+        self._secrets = ()
 
     # -- the two writers ---------------------------------------------------------------------
 
@@ -132,8 +135,22 @@ class Telling:
 
     # -- what is said ------------------------------------------------------------------------
 
+    def add_secret(self, value):
+        """A secret no line of the screen or the log file may hold, for the whole run: an
+        access code a connection change brought, before any try of it. Each is replaced by
+        `[access code]`, the mark the printer's messages carry in its place."""
+        if isinstance(value, str) and len(value) >= 4 and value not in self._secrets:
+            self._secrets = (*self._secrets, value)
+
+    def _clean(self, text):
+        for secret in self._secrets:
+            if secret in text:
+                text = text.replace(secret, SECRET_MARK)
+        return text
+
     def say(self, text):
         """A dated line on the screen, and the same line in the log file."""
+        text = self._clean(str(text))
         self._show(f'{stamp(self.wall())} {text}')
         self._write(text)
 
@@ -142,7 +159,7 @@ class Telling:
         connector telemetry has that event, else the event `note` with `kind` and the
         fields. The text never travels. (`kind` and `text` are positional only: the `error`
         event has a field named `kind`.)"""
-        self._write(text)
+        self._write(self._clean(str(text)))
         telemetry = self.telemetry
         if telemetry is None:
             return
