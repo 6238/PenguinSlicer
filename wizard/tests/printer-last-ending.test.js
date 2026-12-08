@@ -4,26 +4,21 @@
 // row for each case of the design's table, each checking the three surfaces at once against the
 // design's text, then the sentences of every ending, the honest time forms and the printer notice.
 //
-// The printer objects are copies of the contract's examples not yet built
-// (contracts/examples/to-be-built/wizard-front/, in tests/fakes/last-ending/: no test reads that
-// folder, and integration swaps the copies for the moved examples), each answered at the time its
-// `ended_age_s` gives, and read in Pacific time (480 minutes behind UTC), so that they read as the
+// The printer objects are the contract's examples (contracts/examples/wizard-front/), each
+// answered at the time its `ended_age_s` gives, and read in Pacific time (480 minutes behind UTC), so that they read as the
 // design writes them ("3:12 pm"). News and "seen" are tests/printer-news.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { endingSentence, lastEndingOf, whenOf, whenWords } from '../src/last-ending.js';
 import { NEWS_WINDOW_MS } from '../src/page-constants.js';
 import { detailsOf, iconOf } from '../src/printer-model.js';
 import { sendView } from '../src/sending.js';
-import { example } from './fakes/front_server.js';
+import { printerExample } from './fakes/front_server.js';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => JSON.parse(readFileSync(join(HERE, 'fakes', 'last-ending', name), 'utf8')).printer;
-const asBuilt = (name) => example(`wizard-front/${name}`).printer;
+const fixture = (name) => printerExample(name).printer;
+// `printer-failed.json` is a front server of before's answer (tests/fakes/before/).
+const asBuilt = fixture;
 const PACIFIC = 480;
 // The moment each example is answered: its end plus its age.
 const answeredAtOf = (p) => (p.last_ending && p.last_ending.ended_at ? Date.parse(p.last_ending.ended_at) + p.last_ending.ended_age_s * 1000 : Date.parse('2026-12-07T23:22:40Z'));

@@ -17,9 +17,9 @@ import { createPrinterStatus, pollSecondsOf } from '../src/printer.js';
 import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, errorReport, example, printerExample, steps } from './fakes/front_server.js';
 
-const file = (name) => example(`wizard-front/${name}`);
+const file = printerExample;
 const printerOf = (name) => file(name).printer;
 const UTC = 0;            // the details' times read in UTC, so that the test is the same anywhere
 
@@ -536,9 +536,8 @@ test('a printer object with fields it does not know: a page of before reads the 
   }
 });
 
-// The last ending (the design of Mon 2026-12-07): its copies of the contract's examples not yet
-// built, in tests/fakes/last-ending/.
-const lastEndingFixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'last-ending', name), 'utf8'));
+// The last ending (the design of Mon 2026-12-07): the contract's examples.
+const lastEndingFixture = printerExample;
 
 test('a front server of before the last ending: failed read as free, no last_ending, no badge', () => {
   // a page of now and a front server of before: `failed`, `last_print` as before, neither new field

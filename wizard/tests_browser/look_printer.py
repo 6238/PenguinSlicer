@@ -162,7 +162,7 @@ def body_of(kind, words, now):
                                                         remaining_min=None))
         return body
     if kind == "failed":
-        body = example("printer-failed.json")
+        body = example("printer-free-news-failed.json")
         stopped = grid.get("Stopped", "")
         layer = re.search(r"layer (\d+) of (\d+)", stopped)
         body["printer"]["last_print"].update({"sender": {"name": OTHER, "you": False}, "ended_at": ago(12),

@@ -20,6 +20,9 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [paired-printer-record-outage.json](paired-printer-record-outage.json) | A paired-printer record during an outage: the printer's serial number, the computer's system and the time of the last connection (`printer_serial`, `connector_os`, `printer_lost_at`) |
 | [log-line-connection-change.json](log-line-connection-change.json) | The relay's line for a connection change whose access code the printer rejected, naming the value and never holding it |
 | [log-line-printer-case.json](log-line-printer-case.json) | The relay's line when the case changed from `access_code_rejected` to `no_answer` |
+| [paired-printer-record-last-ending.json](paired-printer-record-last-ending.json) | A paired-printer record holding the last ending of a delivery job that failed (`last_ending`) |
+| [log-line-printer-ending.json](log-line-printer-ending.json) | The relay's line for the printer's word alone: `FAILED` with `0300-400C` in `fail_reason`, `print_error` cleared, a level-3 health report standing |
+| [log-line-printer-notice.json](log-line-printer-notice.json) | The relay's line when a printer notice comes |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer

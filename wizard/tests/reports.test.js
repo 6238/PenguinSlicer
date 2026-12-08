@@ -52,14 +52,15 @@ test('last ending lines once an ending: each line once for each ending, with the
   assert.equal(await reports.endingLine('last_ending_seen', fields), true);
   // an id or an ending the contract does not allow is never sent
   assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'nonsense', ended: 'failed' }), false);
-  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'e5d0c7a1b29f4e36', ended: 'given_up' }), false);
+  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'e5d0c7a1b29f4e36a', ended: 'given_up' }), false);
+  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'e5d0c7a1b29f4e36', ended: 'done' }), false, 'fifteen digits');
   const bodies = sent(server);
   assert.deepEqual(bodies, [
     { page: 'c1e0aa', what: 'last_ending_badge_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, ...fields },
     { page: 'c1e0aa', what: 'last_ending_seen', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, ...fields },
   ]);
-  // the contract's examples have the same fields (copied from its "To be built" examples)
-  const fixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'last-ending', name), 'utf8'));
+  // the contract's examples have the same fields
+  const fixture = (name) => example(`wizard-front/${name}`);
   assert.deepEqual(Object.keys(bodies[1]).sort(), Object.keys(fixture('report-failure-last-ending-seen.json')).sort());
   assert.deepEqual(Object.keys(bodies[0]).sort(), Object.keys(fixture('report-failure-last-ending-badge.json')).sort());
   await assert.rejects(reports.endingLine('page_failed', fields));
@@ -71,7 +72,7 @@ test('last ending lines once an ending: a front server of before refuses the lin
   assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'j7c41a9e2', ended: 'failed' }), false);
   await clock.advance(120_000);
   assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'j7c41a9e2', ended: 'failed' }), false);
-  assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'e5d0c7a1b29f4e36', ended: 'done' }), false);
+  assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'e5d0c7a1b29f4e36a', ended: 'done' }), false);
   assert.equal(sent(server).length, 1);
   // the other reports go on
   assert.equal(await reports.failure('page_failed', { detail: 'x' }), true);

@@ -1,5 +1,5 @@
-"""The last print's ending (contracts/relay-caller.md and contracts/wizard-front-server.md, "To
-be built: the last print's ending"; the design of Mon 2026-12-07): the three rules, the later
+"""The last print's ending (contracts/relay-caller.md and contracts/wizard-front-server.md, "The
+last print's ending"; the design of Mon 2026-12-07): the three rules, the later
 first; the times and their forms after a silence or a restart; the paired-printer record, which
 keeps the ending across a restart and drops it with the pairing; `fail_reason` read for an
 ending and never for a print's fault; the `printer_ending` line; and the simulated printer's
@@ -15,8 +15,8 @@ import pytest
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import records as rec
 
-from service_fakes import (AGENT, ALEX, CONNECTOR, GROUP, H2S_SERIAL, IDLE, SAM, Bench,
-                           running, sliced_file)
+from service_fakes import (AGENT, ALEX, CONNECTOR, EXAMPLES, GROUP, H2S_SERIAL, IDLE, SAM,
+                           Bench, running, sliced_file)
 
 SETTLE = 15
 E_ID = re.compile(r'e[0-9a-f]{16}')
@@ -29,14 +29,11 @@ STATES = {'RUNNING': 'running', 'PAUSE': 'paused', 'FINISH': 'finished', 'FAILED
           'IDLE': 'idle'}
 SCENARIOS = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', 'simulator',
                                           'scenarios'))
-#: The contract's line for the printer's word alone (relay-caller-md's example
-#: log-line-printer-ending.json, its fields), copied here until integration moves the example.
-PRINTER_WORD_LINE = {
-    'group': '61a9c0d2e4b7f80012345678', 'connector': 'd3f8a61c09b27e450',
-    'ending_id': None, 'rule': 'printer_word', 'ended': 'stopped',
-    'from_penguinslicer': None, 'delivery': None, 'stopped_by': None, 'printer_fault': None,
-    'ended_at': None, 'ended_after': None, 'main_state': 'FAILED', 'print_error': 0,
-    'fail_reason': '50348044', 'health': [{'code': '0500-0200-0003-000A', 'level': 3}]}
+#: The contract's line for the printer's word alone (relay-caller.md's example
+#: log-line-printer-ending.json, its fields).
+with open(os.path.join(EXAMPLES, 'relay-caller', 'log-line-printer-ending.json'),
+          encoding='utf-8') as _handle:
+    PRINTER_WORD_LINE = json.load(_handle)['fields']
 
 
 def settings(**changed):

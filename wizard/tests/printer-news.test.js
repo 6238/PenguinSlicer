@@ -6,9 +6,6 @@
 // tests/printer-last-ending.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { badgeOf, newsOf } from '../src/last-ending.js';
 import { NEWS_WINDOW_MS } from '../src/page-constants.js';
@@ -19,9 +16,9 @@ import { createStorage } from '../src/storage.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
+import { printerExample } from './fakes/front_server.js';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => JSON.parse(readFileSync(join(HERE, 'fakes', 'last-ending', name), 'utf8')).printer;
+const fixture = (name) => printerExample(name).printer;
 const NEWS = fixture('printer-free-news-failed.json');
 const ENDING = NEWS.last_ending;
 const ID = ENDING.id;
@@ -141,7 +138,7 @@ test('seen only when visible and acted on: a step change sees what the step left
   await settle();
   assert.equal(t.seen.isSeen(ID), true, 'leaving the step that showed it is');
   // a click, on another ending
-  const other = { id: 'e5d0c7a1b29f4e36', ended: 'done' };
+  const other = { id: 'e5d0c7a1b29f4e36a', ended: 'done' };
   p.screen.shown = other;
   p.click();
   await settle();

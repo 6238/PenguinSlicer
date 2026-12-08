@@ -44,6 +44,8 @@
       "by": {"name": "Alex Chen", "you": true},
       "asked_at": "2026-12-06T22:30:11Z",
       "other_serial_end": null
-    }
+    },
+    "last_ending": null,
+    "printer_notice": null
   }
 }

@@ -55,23 +55,9 @@ IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
         'printer': {'model': 'H2S', 'name': 'Shop H2S', 'serial': '01P00A'}}
 
 
-#: The printer object's two fields of the last print's ending (contracts/wizard-front-server.md,
-#: "To be built: the last print's ending and the printer's state"). Until integration adds them
-#: to every printer example, an example read here gains them as `null`, as the relay gives them
-#: where the example names no ending under its pairing; a test of an example that names one
-#: sets `last_ending` itself (`with_ending`). Once the examples carry them, this changes
-#: nothing.
-LAST_ENDING_FIELDS = ('last_ending', 'printer_notice')
-
-
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
-        found = json.load(handle)
-    printer = found.get('printer') if isinstance(found, dict) else None
-    if isinstance(printer, dict) and 'state' in printer:
-        for key in LAST_ENDING_FIELDS:
-            printer.setdefault(key, None)
-    return found
+        return json.load(handle)
 
 
 def with_ending(printer, ended, *, you=False, layer=None, total_layers=None, fault=None,

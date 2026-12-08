@@ -40,6 +40,7 @@ file says only what the front server must know to route them
 - [Start, restart and stop](#start-restart-and-stop)
 - [Tests on each side](#tests-on-each-side)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
+- [The last print's ending](#the-last-prints-ending)
 
 ## Terms
 
@@ -742,15 +743,15 @@ code. The two halves together, the connector's real run loop and the relay on on
 carry each result of a change to the printer object and hold the access code out of every
 line, record and answer (`delivery/tests/test_connection_change_together.py`).
 
-## To be built: the last print's ending
+## The last print's ending
 
 Fixed by [the design of Mon 2026-12-07](../docs/specs/2026-12-07-last-print-and-printer-state-design.md)
 and built by the relay and the front server ([the build plan](../docs/plans/2026-12-08-last-print-ending-plan.md)).
-No call changes and no call is added. The printer object the calls hand back loses the state
-`failed` and gains `last_ending` and `printer_notice`, as
-[the page's contract](wizard-front-server.md#to-be-built-the-last-prints-ending-and-the-printers-state)
-fixes them. What changes here is the paired-printer record, two settings and two log lines. At
-integration this section moves into the body as "The last print's ending".
+No call is added for it. The printer object the calls hand back never has the state `failed`
+and carries `last_ending` and `printer_notice`, as
+[the page's contract](wizard-front-server.md#the-last-prints-ending-and-the-printers-state)
+fixes them. What it adds here is the paired-printer record's `last_ending`, two settings and
+two log lines.
 
 **The printer connector does not change.** Everything the relay reads for an ending is already
 in the sync: the snapshot's `state`, and in `printer_report` the printer's `gcode_state`,
@@ -786,14 +787,14 @@ only; after a restart of the front server it is not known until the relay sees t
 again, so an ending learned after a restart in a silence has `ended_after` `null`. A restart
 makes an ending quieter, never louder.
 
-### The paired-printer record gains `last_ending`
+### The paired-printer record's `last_ending`
 
 Written once for each ending, when it differs from the record's (another `id`, or for
 `printer_word` another `ended` or fault), by a conditional write as every change to the record
 is, so that two relays write one ending once. Left out until the first ending; `format` stays
 1. A relay of before keeps the field when it rewrites the record, since it changes a copy of
 the whole record, and never reads it. Unpairing removes the record and the ending with it
-([paired-printer-record-last-ending.json](examples/to-be-built/relay-caller/paired-printer-record-last-ending.json)).
+([paired-printer-record-last-ending.json](examples/relay-caller/paired-printer-record-last-ending.json)).
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -822,8 +823,8 @@ more is never a notice and never moves `state`.
 
 ### Settings
 
-`RelaySettings.printer_notice_after_s` (30.0): new. `RelaySettings.end_settle_s` (15): as built,
-now also for `seen_at_printer`. The front server sets neither; the relay's suite sets them near
+`RelaySettings.printer_notice_after_s` (30.0), and `RelaySettings.end_settle_s` (15), a delivery
+job's wait for a cancelling code, also for `seen_at_printer`. The front server sets neither; the relay's suite sets them near
 zero.
 
 ### The log
@@ -832,26 +833,20 @@ Every line names the `group` and the `connector`, as every relay line does.
 
 | Event | When | Fields |
 |---|---|---|
-| `printer_ending` | Each ending written to the record, once | `ending_id`, `rule`, `ended`, `from_penguinslicer`, `delivery`, `stopped_by` (its `kind`, or `null`), `printer_fault` (its `code`, or `null`), `ended_at`, `ended_after`, and what the printer reported when the relay read it: `main_state` (`gcode_state`), `print_error` and `fail_reason` as the report gave them (`null` when absent), and `health`, every health report standing, `[{"code", "level"}]` ([log-line-printer-ending.json](examples/to-be-built/relay-caller/log-line-printer-ending.json)) |
-| `printer_notice` | A notice comes (`notice` `came`, after its 30 seconds) and goes (`went`) | `notice`, `code`, `level`, `stood_s` (whole seconds since the report was first read) ([log-line-printer-notice.json](examples/to-be-built/relay-caller/log-line-printer-notice.json)) |
+| `printer_ending` | Each ending written to the record, once | `ending_id`, `rule`, `ended`, `from_penguinslicer`, `delivery`, `stopped_by` (its `kind`, or `null`), `printer_fault` (its `code`, or `null`), `ended_at`, `ended_after`, and what the printer reported when the relay read it: `main_state` (`gcode_state`), `print_error` and `fail_reason` as the report gave them (`null` when absent), and `health`, every health report standing, `[{"code", "level"}]` ([log-line-printer-ending.json](examples/relay-caller/log-line-printer-ending.json)) |
+| `printer_notice` | A notice comes (`notice` `came`, after its 30 seconds) and goes (`went`) | `notice`, `code`, `level`, `stood_s` (whole seconds since the report was first read) ([log-line-printer-notice.json](examples/relay-caller/log-line-printer-notice.json)) |
 
 The page's own lines about an ending (`last_ending_badge_shown`, `last_ending_seen`) are the
 front server's, written from `POST /api/reports/failure`
 ([the page's contract](wizard-front-server.md#the-pages-lines-for-an-ending)).
 
-### The examples
+### The examples, for the last ending
 
 | File | What it is |
 |---|---|
-| `to-be-built/relay-caller/paired-printer-record-last-ending.json` | A paired-printer record holding the last ending of a delivery job that failed |
-| `to-be-built/relay-caller/log-line-printer-ending.json` | The line for the printer's word alone: `FAILED` with `0300-400C` in `fail_reason`, `print_error` cleared, a level-3 health report standing |
-| `to-be-built/relay-caller/log-line-printer-notice.json` | The line when a notice comes |
-
-| Example | Keys |
-|---|---|
-| `relay-caller/paired-printer-record-last-ending.json` | `last_ending.id`, `last_ending.rule`, `last_ending.ended`, `last_ending.from_penguinslicer`, `last_ending.sender`, `last_ending.description`, `last_ending.delivery`, `last_ending.stopped_by`, `last_ending.printer_fault`, `last_ending.layer`, `last_ending.total_layers`, `last_ending.ended_at`, `last_ending.ended_after` |
-| `relay-caller/log-line-printer-ending.json` | `fields.group`, `fields.connector`, `fields.ending_id`, `fields.rule`, `fields.ended`, `fields.from_penguinslicer`, `fields.delivery`, `fields.stopped_by`, `fields.printer_fault`, `fields.ended_at`, `fields.ended_after`, `fields.main_state`, `fields.print_error`, `fields.fail_reason`, `fields.health` |
-| `relay-caller/log-line-printer-notice.json` | `fields.group`, `fields.connector`, `fields.notice`, `fields.code`, `fields.level`, `fields.stood_s` |
+| [paired-printer-record-last-ending.json](examples/relay-caller/paired-printer-record-last-ending.json) | A paired-printer record holding the last ending of a delivery job that failed |
+| [log-line-printer-ending.json](examples/relay-caller/log-line-printer-ending.json) | The line for the printer's word alone: `FAILED` with `0300-400C` in `fail_reason`, `print_error` cleared, a level-3 health report standing |
+| [log-line-printer-notice.json](examples/relay-caller/log-line-printer-notice.json) | The line when a notice comes |
 
 ### Tests on each side, for the last ending
 

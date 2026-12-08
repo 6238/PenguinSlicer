@@ -38,6 +38,8 @@
       "search": {"age_s": 1650, "addresses": 254, "found": false}
     },
     "followed": null,
-    "connection_change": null
+    "connection_change": null,
+    "last_ending": null,
+    "printer_notice": null
   }
 }

@@ -7,6 +7,7 @@ server answers the printer's requests from the contract's example files (`printe
 the page's fake clock."""
 import copy
 import json
+from pathlib import Path
 
 import pytest
 
@@ -15,8 +16,15 @@ from tests_browser.fake_front_server import EXAMPLES, FakeFrontServer
 from tests_browser.test_panel import no_sideways_scroll
 
 
+#: Answers of a front server of before, whose examples the contract no longer holds (the state
+#: `failed`, retired with the last print's ending).
+BEFORE = Path(__file__).resolve().parents[1] / "tests" / "fakes" / "before"
+
+
 def example(name):
-    return json.loads((EXAMPLES / "wizard-front" / name).read_text(encoding="utf-8"))
+    before = BEFORE / name
+    path = before if before.exists() else EXAMPLES / "wizard-front" / name
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -153,7 +161,7 @@ def test_not_connected_fits_at_320_px_beside_the_badge(page, printer_server):
     assert no_sideways_scroll(w.page) == []
 
 
-LAST_ENDING = json.loads((DIST.parent / "tests" / "fakes" / "last-ending" / "printer-free-news-failed.json").read_text(encoding="utf-8"))["printer"]["last_ending"]
+LAST_ENDING = example("printer-free-news-failed.json")["printer"]["last_ending"]
 
 
 def with_news(body):

@@ -364,21 +364,18 @@ def test_a_report_without_a_group_or_a_page_version_is_written_without_them(clie
     assert "group" not in line and "page_version" not in line
 
 
-# -- the page's lines for an ending (contracts/wizard-front-server.md, "To be built: the last
-# print's ending and the printer's state", "The page's lines for an ending") ---------------
+# -- the page's lines for an ending (contracts/wizard-front-server.md, "The last print's
+# ending and the printer's state", "The page's lines for an ending") -----------------------
 
-#: The contract's two examples, report-failure-last-ending-badge.json and
-#: report-failure-last-ending-seen.json, copied until integration moves them out of
-#: `to-be-built/`.
-BADGE = {"page": "c1e07b3a-5d2f-4e91-8a6c-0f3b9d27e4a1", "what": "last_ending_badge_shown",
-         "step": "layout", "browser": "Chrome", "browser_version": "131.0",
-         "software_3d": False, "ending_id": "j7c41a9e2", "ended": "failed"}
-SEEN = dict(BADGE, what="last_ending_seen", step="send")
+#: The contract's two examples.
+BADGE = json.loads((EXAMPLES / "report-failure-last-ending-badge.json").read_text(encoding="utf-8"))
+SEEN = json.loads((EXAMPLES / "report-failure-last-ending-seen.json").read_text(encoding="utf-8"))
 
 
 #: An id the relay made: `e` and sixteen lowercase hexadecimal digits, as the contract's
-#: table says (its examples' `e5d0c7a1b29f4e36` and `e8b13f0d6c42a975` have fifteen).
-MADE_ID = "e5d0c7a1b29f4e367"
+#: example printer-free-at-printer-news.json gives it.
+MADE_ID = json.loads((EXAMPLES / "printer-free-at-printer-news.json").read_text(
+    encoding="utf-8"))["printer"]["last_ending"]["id"]
 
 
 @pytest.mark.parametrize("body", [BADGE, SEEN, dict(SEEN, ending_id=MADE_ID, ended="stopped"),

@@ -19,9 +19,9 @@ import { createPrinting, currentCard, printCard, trackOf } from '../src/printing
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, errorReport, example, printerExample, steps } from './fakes/front_server.js';
 
-const file = (name) => example(`wizard-front/${name}`);
+const file = printerExample;
 const GROUP = '61a9c0d2e4b7f80012345678';
 const OTHER_GROUP = '61a9c0d2e4b7f800aaaaaaaa';
 const SLICE = '5e2b8c19';
