@@ -23,6 +23,8 @@ import { endOpening, openWizard } from './opening.js';
 import { createPanel } from './panel/panel.js';
 import { createPartsStep } from './panel/parts-step.js';
 import { createPrinterIcon } from './panel/printer-icon.js';
+import { createSeenEndings, watchSeen } from './seen-endings.js';
+import { sendLead } from './last-ending.js';
 import { createPrinterStatus, pollSecondsOf } from './printer.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
@@ -301,9 +303,22 @@ const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
 // only; and the page's line when it first shows a case of a printer that cannot be connected to.
 const connectionChange = createConnectionChange({ api, clock: realClock, store, printerStatus });
 const caseShown = (name) => reports.caseShown(name);
+// The last ending's badge and "seen" (the design of Mon 2026-12-07): kept in the browser's storage
+// for the current group and the paired printer, read again at each answer of the printer's status
+// so that an ending seen in another tab loses its badge here too.
+const seen = createSeenEndings({
+  storage, clock: realClock,
+  line: (what, fields) => { reports.endingLine(what, fields).catch(() => {}); },
+  where: () => {
+    const status = store.get().printerStatus;
+    const p = status && status.printer;
+    return { group: store.get().group ?? null, printer: p ? (typeof p.id === 'string' ? p.id : p.name ?? null) : null };
+  },
+});
+store.subscribe((state, before) => { if (before && state.printerStatus !== before.printerStatus) seen.refresh(); });
 const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   store, clock: realClock, closeChangeDetails: () => panel.closeChangeDetails(), pairing, confirm, printing,
-  connectionChange, caseShown,
+  connectionChange, caseShown, seen,
 });
 opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
 const sending = createSending({ api, clock: realClock, store, slicing, printerStatus, printing });
@@ -312,6 +327,20 @@ const sendStep = createSendStep(document.querySelector('section.step[data-step="
   openPrinterDetails: () => printerIcon.open(), caseShown,
 });
 const printCard = createPrintCard(document.getElementById('wizard'), { printing, store, confirm });
+// An ending is seen when the user acts while its sentence is on the screen: the open printer
+// details, the Send step, or the last-print note of the user's own print.
+watchSeen({
+  seen, store, target: document, visible: () => document.visibilityState === 'visible',
+  onScreen: () => printerIcon.endingShown()
+    ?? (store.get().step === 'send' ? sendStep.endingShown() : null)
+    ?? (printing.model().noteShown ? ownEndingShown() : null),
+});
+function ownEndingShown() {
+  const status = store.get().printerStatus;
+  if (!status || !status.printer) return null;
+  const lead = sendLead(status.printer, { now: realClock.now(), answeredAt: status.answeredAt, unpairedAt: status.unpairedAt ?? null });
+  return lead && lead.sentence === null ? lead.shown : null;
+}
 // a change to the plate makes a sliced plate unsliced, until it is the sliced plate again; a
 // sliced file is offered only beside the plate it was made of, worked out at each use
 // (slicing.js, model)

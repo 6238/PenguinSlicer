@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
-import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, LAST_PRINT_NOTE_H } from '../src/page-constants.js';
+import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S, DETAILS_OPEN_MS, DETAILS_CLOSE_MS, NEWS_WINDOW_H } from '../src/page-constants.js';
 import { createPrinterStatus, pollSecondsOf } from '../src/printer.js';
 import { PRINTER_STATES, detailsOf, iconOf, isPrinter, timeOfDay } from '../src/printer-model.js';
 import { createStore } from '../src/state.js';
@@ -55,7 +55,7 @@ test('a status request the loop guard refuses is not asked again at once, and re
 test('the figures of the printer\'s status are the details file\'s', () => {
   assert.equal(PRINTER_POLL_S, 10);
   assert.deepEqual([DETAILS_OPEN_MS, DETAILS_CLOSE_MS], [150, 300]);
-  assert.equal(LAST_PRINT_NOTE_H, 12);
+  assert.equal(NEWS_WINDOW_H, 12);
 });
 
 test('the page asks for the printer\'s status when it opens and every PRINTER_POLL_S after each answer', async () => {
@@ -337,7 +337,8 @@ const STATE_ICON = {
   heating: ['printing', 'Preparing'],
   printing: ['printing', 'Printing 61%'],
   waiting_for_person: ['waiting', 'Waiting'],
-  failed: ['failed', 'Failed'],
+  // a front server of before the last ending: read as free, never Failed
+  failed: ['idle', 'Free'],
   offline: ['offline', 'Not connected'],
   unreachable: ['offline', 'Not connected'],
   not_understood: ['unknown', '?'],
@@ -410,18 +411,11 @@ test('the two links lead to the page on how to pair a printer, which exists with
   assert.equal(old.rows.at(-1).link.href, `${PAGE_ON_GITHUB}#bringing-the-printer-connector-up-to-date`);
 });
 
-test('free after another user\'s print that finished: nothing printing, and the last print with its sender', () => {
+test('free, from a front server of before the last ending: nothing printing, and no line of the last print', () => {
+  // (the last ending's lines come from `last_ending` only: tests/printer-last-ending.test.js)
   const d = details(printerOf('printer-free.json'));
   assert.equal(d.title, 'Shop H2S');
-  assert.deepEqual(text(d), ['Nothing is printing.', 'Last print finished 5:25 pm (Sam Rivera)']);
-});
-
-test('the last-print line says "(you)" for the user\'s own, and goes 12 hours after the print finished', () => {
-  const free = printerOf('printer-free.json');
-  const mine = { ...free, last_print: { ...free.last_print, sender: { name: 'Alex Chen', you: true } } };
-  const ended = Date.parse(free.last_print.ended_at);
-  assert.deepEqual(text(details(mine, { now: ended + LAST_PRINT_NOTE_H * 3_600_000 - 1 })), ['Nothing is printing.', 'Last print finished 5:25 pm (you)']);
-  assert.deepEqual(text(details(mine, { now: ended + LAST_PRINT_NOTE_H * 3_600_000 })), ['Nothing is printing.']);
+  assert.deepEqual(text(d), ['Nothing is printing.']);
 });
 
 test('free with no last print, or one that did not finish, says only that nothing is printing', () => {
@@ -505,14 +499,11 @@ test('waiting for a person: who sent it, percent done, and in amber the printer\
     `The printer says: "${h.message}" (0500-8086). PenguinSlicer's note: ${h.hint} ${hinted.current.at_the_printer}`);
 });
 
-test('failed: who sent it, and when it stopped and at which layer', () => {
-  const d = details(printerOf('printer-failed.json'));
-  assert.deepEqual(text(d), ['Sent by: Alex Chen (you) | Stopped: 1:48 pm, layer 51 of 134']);
-});
-
-test('failed with no delivery job behind it: one line, nobody named', () => {
+test('failed, from a front server of before the last ending, is read as free: Free on the icon, nothing printing in the details', () => {
   const failed = printerOf('printer-failed.json');
-  assert.deepEqual(text(details({ ...failed, last_print: null })), ['The last print ended on a fault at the printer.']);
+  assert.deepEqual([iconOf(failed).key, iconOf(failed).text, iconOf(failed).sentence], ['idle', 'Free', 'Shop H2S is free']);
+  assert.deepEqual(text(details(failed)), ['Nothing is printing.']);
+  assert.deepEqual(text(details({ ...failed, last_print: null })), ['Nothing is printing.']);
 });
 
 test('a print gone quiet: its last figures, its finish counted from the last news, and when that came, also once the icon says Not connected', () => {
@@ -543,6 +534,57 @@ test('a printer object with fields it does not know: a page of before reads the 
     assert.deepEqual(iconOf(unknown), iconOf(ofBefore(now)), name);
     assert.deepEqual(text(details(unknown)), text(details(ofBefore(now))), name);
   }
+});
+
+// The last ending (the design of Mon 2026-12-07): its copies of the contract's examples not yet
+// built, in tests/fakes/last-ending/.
+const lastEndingFixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'last-ending', name), 'utf8'));
+
+test('a front server of before the last ending: failed read as free, no last_ending, no badge', () => {
+  // a page of now and a front server of before: `failed`, `last_print` as before, neither new field
+  const failed = printerOf('printer-failed.json');
+  assert.ok(!('last_ending' in failed) && !('printer_notice' in failed));
+  const icon = iconOf(failed, { now: Date.parse(failed.last_print.ended_at) + 60_000 });
+  assert.deepEqual([icon.key, icon.text, icon.badge], ['idle', 'Free', null]);
+  assert.deepEqual(text(details(failed)), ['Nothing is printing.']);
+  // and a page of before reading the new fields of a front server of now ignores them: the icon of
+  // the states it knows and the lines it drew are those of an answer without them
+  const news = lastEndingFixture('printer-free-news-failed.json').printer;
+  const withoutNew = { ...news };
+  delete withoutNew.last_ending;
+  delete withoutNew.printer_notice;
+  assert.equal(iconOf(withoutNew).text, iconOf(news).text);
+});
+
+test('an answer without last_ending between two with one', async () => {
+  // two front servers during a deploy, one of before: the badge does not flicker; two answers in a
+  // row without the key end it
+  const { clock, server, store, status } = setUp();
+  const news = lastEndingFixture('printer-free-news-failed.json');
+  const before = JSON.parse(JSON.stringify(news));
+  delete before.printer.last_ending;
+  delete before.printer.printer_notice;
+  server.setPrinter(news);
+  status.start();
+  await clock.advance(0);
+  const badgeNow = () => {
+    const s = store.get().printerStatus;
+    return iconOf(s.printer, { now: clock.now(), answeredAt: s.answeredAt }).badge;
+  };
+  assert.equal(badgeNow().kind, 'failed');
+  server.setPrinter(before);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow().kind, 'failed', 'kept through one answer without the key');
+  // its age counted on from the answer it came in, so the end stays where it was
+  assert.equal(store.get().printerStatus.printer.last_ending.ended_age_s, news.printer.last_ending.ended_age_s + PRINTER_POLL_S);
+  server.setPrinter(news);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  server.setPrinter(before);
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow().kind, 'failed');
+  await clock.advance(PRINTER_POLL_S * 1000);
+  assert.equal(badgeNow(), null, 'two answers in a row without it');
+  assert.ok(!('last_ending' in store.get().printerStatus.printer));
 });
 
 test('offline with no print followed, from a front server of before: when PenguinSlicer last heard from the printer connector', () => {
@@ -577,16 +619,6 @@ test('after a restart a followed print with no figures yet keeps its rows, under
   assert.deepEqual(text(details(restarted)), ['Sent by: Alex Chen (you)', 'Waiting to hear from Shop H2S.']);
 });
 
-test('the line of a print no longer followed, under any row until the next print, "your" for the user\'s own', () => {
-  const notFollowed = ofBefore(printerOf('printer-not-followed.json'));
-  assert.deepEqual(text(details(notFollowed)), ['The printer connector is offline. PenguinSlicer last heard from it at 6:39 pm.', WHAT_IT_IS, WITHIN_1, 'Stopped following your print at 6:58 pm. How it ended is not known.']);
-  const samGaveUp = { ...notFollowed, state: 'free', silent_for_s: null, silent_at_least: null,
-    last_print: { ...notFollowed.last_print, ended: 'given_up', sender: { name: 'Sam Rivera', you: false } } };
-  assert.deepEqual(text(details(samGaveUp)), ['Nothing is printing.', 'Gave up following Sam Rivera\'s print after 24 hours without news. How it ended is not known.']);
-  const stopped = { ...notFollowed.last_print, sender: { name: 'Sam Rivera', you: false } };
-  const nextPrint = { ...printerOf('printer-printing-yours.json'), last_print: stopped };
-  assert.ok(!text(details(nextPrint)).some((t) => t.includes('Stopped following')));
-});
 
 test('an old connector: the line and the link, under any row', () => {
   const free = printerOf('printer-free.json');
@@ -594,7 +626,7 @@ test('an old connector: the line and the link, under any row', () => {
   const last = d.rows.at(-1);
   assert.equal(last.note, 'The printer connector for Shop H2S is out of date.');
   assert.equal(last.link.text, 'How to update it');
-  assert.equal(d.rows.length, 3);
+  assert.equal(d.rows.length, 2);
 });
 
 test('an old connector\'s line comes under a print\'s rows too, and under every state but no printer', () => {

@@ -16,7 +16,7 @@
 // "Pairing code" and Pair, pairing.js); with a printer paired, Unpair this printer, which asks in a
 // confirmation first. Both are built once and kept while the rows above them are drawn afresh, so
 // that a code being typed, and the focus in its field, outlive each answer of GET /api/printer.
-import { DETAILS_CLOSE_MS, DETAILS_OPEN_MS } from '../page-constants.js';
+import { DETAILS_CLOSE_MS, DETAILS_OPEN_MS, NEWS_WINDOW_MS } from '../page-constants.js';
 import { groupName, unpairModel } from '../pairing.js';
 import * as O from '../outage-sentences.js';
 import { detailsOf, iconOf, isPrinter, stopFollowingOf } from '../printer-model.js';
@@ -37,9 +37,14 @@ const DETAILS_LEFT_GAP_PX = 8;
 // code" and "Change the IP address", for every paired printer whose answer names its `id`, kept as
 // the pairing form is, between the rows and the grey "Troubleshooting details" of a printer that
 // cannot be connected to; `caseShown(name)` is told each case whose text the details show.
+//
+// The last ending (the design of Mon 2026-12-07): `seen` (seen-endings.js; none: every ending
+// unseen, nothing kept) says whether this user has seen an ending, is told each badge drawn, and is
+// told the ending the details show when they open (opening them counts as seeing it); the badge
+// sits on the glyph (`.pbadge`), apart from the word. `newsWindowMs` is the news window.
 export function createPrinterIcon(root, {
   store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null,
-  connectionChange = null, caseShown = () => {},
+  connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS,
 }) {
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
@@ -272,23 +277,42 @@ export function createPrinterIcon(root, {
   const cancel = (timer) => { if (timer !== null) clock.cancel(timer); return null; };
   const isOpen = () => !pop.hidden;
 
+  // the badge on the glyph: red "!" for a failure, a green tick for a finish, a grey square for a
+  // stop; hidden from a screen reader, which hears the icon's sentence
+  const badge = el('span', 'pbadge');
+  badge.setAttribute('aria-hidden', 'true');
+  badge.hidden = true;
+  icon.querySelector('svg').after(badge);
+  const BADGE_TEXT = { failed: '!', done: '✓', stopped: '' };
+
+  const unpairedOf = (status) => (status && typeof status.unpairedAt === 'number' ? status.unpairedAt : null);
   function drawIcon(state) {
     const status = state.printerStatus;
     const hidden = Boolean(status && !status.offered);
     icon.hidden = hidden;
     if (hidden) { close(); return; }
-    const model = iconOf(status ? status.printer : null, { now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin });
+    const model = iconOf(status ? status.printer : null, {
+      now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
+      // (no badge until the browser's record of seen endings has been read once)
+      unpairedAt: unpairedOf(status), seen: seen ? (id) => !seen.known() || seen.isSeen(id) : () => false,
+    });
     icon.className = `pstat s-${model.key}`;
     icon.querySelector('.ptext').textContent = model.text;
     icon.setAttribute('aria-label', model.sentence);
+    badge.hidden = !model.badge;
+    badge.className = model.badge ? `pbadge b-${model.badge.kind}` : 'pbadge';
+    badge.textContent = model.badge ? BADGE_TEXT[model.badge.kind] : '';
+    if (model.badge && seen) seen.badgeDrawn(model.badge);
   }
 
+  let shownInDetails = null;   // the ending whose sentence the open details show, for "seen"
   function drawDetails() {
     const status = store.get().printerStatus;
     const model = detailsOf(status ? status.printer : null, {
-      now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin,
-      unpairedAt: status && typeof status.unpairedAt === 'number' ? status.unpairedAt : null,
+      now: clock.now(), answeredAt: status ? status.answeredAt : clock.now(), offsetMin, newsWindowMs,
+      unpairedAt: unpairedOf(status),
     });
+    shownInDetails = model.shown ?? null;
     const head = el('div', 'pp-head');
     head.append(el('span', 'pp-title', model.title ?? ''));
     const x = el('button', 'pp-close', '×');
@@ -328,6 +352,12 @@ export function createPrinterIcon(root, {
         nodes.push(bar);
       } else if (row.late) {
         nodes.push(el('div', 'pp-note pp-late', row.late));
+      } else if (row.ending) {
+        // the last ending's sentence, in ink
+        nodes.push(el('div', 'pp-note pp-ending', row.ending));
+      } else if (row.amber) {
+        // what failed, and a printer notice: in amber
+        nodes.push(el('div', 'pp-note pp-amber', row.amber));
       } else {
         const note = el('div', 'pp-note', row.note);
         if (row.link) {
@@ -372,6 +402,8 @@ export function createPrinterIcon(root, {
     pop.hidden = false;
     icon.setAttribute('aria-expanded', 'true');
     drawDetails();
+    // opening the details counts as an action: the ending they tell is seen
+    if (seen && shownInDetails) seen.acted(shownInDetails);
   }
 
   function close() {
@@ -450,10 +482,14 @@ export function createPrinterIcon(root, {
   }
   store.subscribe(draw);
   draw(store.get());
+  // an ending seen, here or in another tab: its badge goes
+  if (seen) seen.subscribe(() => drawIcon(store.get()));
 
   return {
     open: () => open(true),
     close,
     isOpen,
+    // the ending whose sentence the open details show ({id, ended}), or null
+    endingShown: () => (isOpen() ? shownInDetails : null),
   };
 }

@@ -3,14 +3,14 @@
 // printer's name, a user's name and a plate's description are the front server's, set as text.
 
 // The icon's word for each kind of state; a percent follows Printing when it is known. The states
-// offline and unreachable say "Not connected" (outage-sentences.js).
+// offline and unreachable say "Not connected" (outage-sentences.js). The word says only what the
+// printer can do now: never Failed for a print that has ended (the design of Mon 2026-12-07).
 export const ICON = {
   idle: 'Free',
   sending: 'Sending',
   preparing: 'Preparing',
   printing: 'Printing',
   waiting: 'Waiting',
-  failed: 'Failed',
   unknown: '?',
   none: 'No printer',
   pending: '…',
@@ -23,7 +23,6 @@ export const HEARD = {
   preparing: (name) => `${name} is getting ready to print`,
   printing: (name) => `${name} is printing`,
   waiting: (name) => `${name} is waiting for a person`,
-  failed: (name) => `The last print on ${name} failed`,
   notUnderstood: (name) => `PenguinSlicer does not recognise the status ${name} is reporting`,
   noPrinter: () => 'No printer is paired',
   notHeardFrom: (name) => `Waiting to hear from ${name}`,
@@ -35,12 +34,55 @@ export const NO_PRINTER_TITLE = 'No printer';
 export const NEEDS_PAIRING = 'PenguinSlicer needs to be paired with a printer.';
 export const HOW_TO_PAIR = 'How to pair a printer';
 export const NOTHING_PRINTING = 'Nothing is printing.';
-export const LAST_FINISHED = (time, who) => `Last print finished ${time} (${who})`;
-export const LAST_STOPPED = (time, who) => `Last print stopped ${time} (${who})`;
 export const YOU = 'you';
 export const WHO = (name, you) => (you ? `${name} (you)` : name);
 export const STARTED_AT_PRINTER = 'Started at the printer, not from PenguinSlicer.';
-export const FAILED_AT_PRINTER = 'The last print ended on a fault at the printer.';
+
+// The last print's ending (the design of Mon 2026-12-07, "What each surface shows"). `when` is the
+// honest time form, last-ending.js's: "at 3:12 pm" (or "on Sat 3:12 pm" for another day) when
+// exact, "between Sat 6:30 pm and 9:00 am" for a span, "before 9:00 am" for a bound. `print` is
+// whose print, "Alex Chen's print" or "your print", with " of <the plate>" in the printer details.
+const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const atLayer = (layer, total) => (layer !== null && layer !== undefined && total ? `, at layer ${layer} of ${total}` : '');
+export const ENDING = {
+  failed: (print, when, layer = null, total = null) => `${upper(print)} failed ${when}${atLayer(layer, total)}.`,
+  done: (print, when) => `${upper(print)} finished ${when}.`,
+  stoppedByYou: (print, when) => `You stopped ${print} ${when}.`,
+  stoppedBy: (name, print, when) => `${name} stopped ${print} ${when}.`,
+  stoppedOnScreen: (print, when) => `Someone stopped ${print} on the printer's screen ${when}.`,
+  // (the design gives no sentence for a stop the printer does not say who made: the plan's)
+  stoppedBySomeone: (print, when) => `Someone stopped ${print} ${when}.`,
+};
+export const PRINT_OF = (name, you, description = null) => `${you ? 'your print' : `${name}'s print`}${description ? ` of ${description}` : ''}`;
+// A print started on the printer's screen, its end seen by the relay.
+export const ENDING_AT_PRINTER = {
+  failed: (when) => `A print someone started on the printer's screen failed ${when}.`,
+  done: (when) => `A print someone started on the printer's screen finished ${when}.`,
+  // (the plan's sentences: the design gives none for a stop of a print started at the printer)
+  stoppedByYou: (when) => `You stopped a print ${when}. Someone had started it on the printer's screen.`,
+  stoppedBy: (name, when) => `${name} stopped a print ${when}. Someone had started it on the printer's screen.`,
+  stoppedOnScreen: (when) => `Someone stopped a print on the printer's screen ${when}.`,
+  // (this build's, by the same rules: the printer does not say who stopped it)
+  stoppedBySomeone: (when) => `Someone stopped a print ${when}. Someone had started it on the printer's screen.`,
+};
+export const CHECK_PLATE = 'Check the plate before the next print.';
+export const NO_REASON = 'The printer gave no reason.';
+// The grey line of old news: past the news window, or a time that is a span or a bound.
+export const LAST_PRINT_ENDED = {
+  failed: (when, who) => `Last print failed ${when} (${who}).`,
+  done: (when, who) => `Last print finished ${when} (${who}).`,
+  stopped: (when, who) => `Last print stopped ${when} (${who}).`,
+};
+export const STARTED_ON_SCREEN = 'started on the printer\'s screen';
+// The printer's word alone: nothing known under this pairing but what the printer still reports.
+export const PRINTER_WORD_FAILED = 'The printer reports that its last print did not finish. PenguinSlicer does not know when it ended.';
+export const PRINTER_WORD_STOPPED = 'The printer reports that its last print was stopped. PenguinSlicer does not know when.';
+// A print no longer followed, until the next print.
+export const STOPPED_FOLLOWING = (print, when) => `PenguinSlicer stopped following ${print} ${when}. PenguinSlicer does not know how it ended.`;
+export const GAVE_UP = (print) => `PenguinSlicer stopped following ${print} after 24 hours without news. PenguinSlicer does not know how it ended.`;
+// A printer notice: a serious message on the printer's own screen while no print is going.
+export const NOTICE_FIRST = 'The printer\'s screen shows a message for a person.';
+export const NOTICE_TODO = 'Do what the printer\'s screen asks before you send a print.';
 export const NO_NEWS_SINCE = (time) => `No news since ${time}.`;
 // The states offline and unreachable, with no print followed, are a printer that cannot be
 // connected to: their texts are outage-sentences.js's.
@@ -48,9 +90,6 @@ export const NOT_UNDERSTOOD = (name) => `PenguinSlicer does not recognise the st
 export const WAITING_TO_HEAR = (name) => `Waiting to hear from ${name}.`;
 export const NOT_FINISHED_PAIRING = 'Pairing is not finished. The printer connector has not connected yet. Check that it is still running.';
 export const STATUS_NOT_KNOWN = 'Waiting to hear from the printer.';
-export const STOPPED_FOLLOWING = (whose, time) => `Stopped following ${whose} print at ${time}. How it ended is not known.`;
-export const GAVE_UP = (whose) => `Gave up following ${whose} print after 24 hours without news. How it ended is not known.`;
-export const WHOSE = (name, you) => (you ? 'your' : `${name}'s`);
 export const OUTDATED = (name) => `The printer connector for ${name} is out of date.`;
 export const HOW_TO_UPDATE = 'How to update it';
 export const CLOSE_DETAILS = 'Close the printer details';
@@ -173,19 +212,21 @@ export const STOP_PRINT_QUESTION = {
 export const STOPPED_YOURS_WHAT = (name) => `Stopped following your print on ${name}.`;
 export const STOPPED_YOURS_TODO = 'How it ended is not known.';
 export const BACK_PRINTING = (name) => `Back where you were. You had sent your plate to ${name} before you left; its progress is below.`;
-export const LAST_PRINT_NOTE = (time) => `Your print finished at ${time}.`;
+// `when` is the honest time form ("at 11:25 am", "on Sat 11:25 am", "between Sat 6:30 pm and
+// 9:00 am", "before 9:00 am": last-ending.js).
+export const LAST_PRINT_NOTE = (when) => `Your print finished ${when}.`;
 // The one line for how the user's own print ended, where the last-print note stands (the
 // contract's "How a print ended"), in the browser's time; a failure's line is followed by the
 // printer's sentence for its fault, and a send that failed before the print is its error report's
 // own sentences.
 export const ENDED = {
   done: LAST_PRINT_NOTE,
-  stoppedByYou: (time) => `Stopped by you at ${time}.`,
-  stoppedBy: (name, time) => `Stopped by ${name} at ${time}.`,
-  stoppedAtPrinter: (time) => `Stopped at the printer at ${time}.`,
-  stopped: (time) => `The print was stopped at ${time}.`,
-  failed: (time) => `The print failed at ${time}.`,
-  endedWhileWaiting: (time) => `The print ended at ${time} while the printer waited.`,
+  stoppedByYou: (when) => `Stopped by you ${when}.`,
+  stoppedBy: (name, when) => `Stopped by ${name} ${when}.`,
+  stoppedAtPrinter: (when) => `Stopped at the printer ${when}.`,
+  stopped: (when) => `The print was stopped ${when}.`,
+  failed: (when) => `The print failed ${when}.`,
+  endedWhileWaiting: (when) => `The print ended ${when} while the printer waited.`,
 };
 // The Send step's card of the user's last print (the owner's testing, Sat 2026-12-05: how the print
 // ended is the most prominent thing on the step): its head for each ending, its figures, and the
@@ -201,7 +242,8 @@ export const ENDED_HEAD = {
   // a send that failed before the print, printer delivery's sentences under it
   notStarted: 'Print not started',
 };
-export const ENDED_CELL = { finished: 'finished at', ended: 'ended at', took: 'took', layer: 'layer reached', sentAt: 'sent at' };
+// (`finishedWhen` and `endedWhen` under a time that is a span or a bound, "between …" or "before …")
+export const ENDED_CELL = { finished: 'finished at', ended: 'ended at', finishedWhen: 'finished', endedWhen: 'ended', took: 'took', layer: 'layer reached', sentAt: 'sent at' };
 // What was printed: the plate's description (the front server's), on the printer.
 export const PRINTED_ON = (what, name) => {
   if (!what) return `On ${name}`;

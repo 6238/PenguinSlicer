@@ -56,8 +56,24 @@ export function createPrinterStatus({ api, clock, store, pollS = PRINTER_POLL_S,
   const shown = (printer, answeredAt, slice = null) => {
     const before = store.get().printerStatus;
     const unpairedAt = printer && printer.state === 'no_printer' ? answeredAt : (before && before.unpairedAt) ?? null;
-    return { offered: true, printer: steady(printer, before), answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
+    return { offered: true, printer: steadyEnding(steady(printer, before), before, answeredAt), answeredAt, ...(slice ? { slice } : {}), ...(unpairedAt !== null ? { unpairedAt } : {}) };
   };
+
+  // No flicker of the badge during a deploy (contracts/wizard-front-server.md, "To be built: the
+  // last print's ending and the printer's state", "Old and new versions together"): an answer
+  // without the key `last_ending` (a front server of before) keeps the last `last_ending` the page
+  // was given, its age counted on from that answer, until two answers in a row lack the key.
+  let lackingEnding = 0;
+  function steadyEnding(printer, before, answeredAt) {
+    if (!printer || printer.state === 'no_printer' || 'last_ending' in printer) { lackingEnding = 0; return printer; }
+    lackingEnding += 1;
+    const last = before && before.printer;
+    if (lackingEnding >= 2 || !last || !('last_ending' in last)) return printer;
+    const e = last.last_ending;
+    const since = Number.isFinite(before.answeredAt) ? Math.max(0, Math.round((answeredAt - before.answeredAt) / 1000)) : 0;
+    const aged = e && typeof e.ended_age_s === 'number' ? { ...e, ended_age_s: e.ended_age_s + since } : e;
+    return { ...printer, last_ending: aged };
+  }
 
   // No flicker during a deploy (contracts/wizard-front-server.md, "A printer that cannot be
   // connected to", "Old and new versions together"): while two front servers answer, one

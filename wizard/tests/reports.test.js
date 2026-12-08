@@ -4,6 +4,9 @@
 // refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createApi } from '../src/api.js';
 import { REPORTS_PER_MIN, createReports, watchUncaught } from '../src/reports.js';
@@ -39,6 +42,39 @@ test('a failure report carries exactly the contract\'s fields, the page\'s mark 
   const [request] = server.made('POST', '/api/reports/failure');
   assert.equal(request.headers['x-penguinslicer-wizard'], '1');
   assert.equal(request.headers['x-penguinslicer-group'], 'g-1');
+});
+
+test('last ending lines once an ending: each line once for each ending, with the contract\'s fields, and none again after a refusal', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  const fields = { ending_id: 'j7c41a9e2', ended: 'failed' };
+  assert.equal(await reports.endingLine('last_ending_badge_shown', fields), true);
+  assert.equal(await reports.endingLine('last_ending_badge_shown', fields), false, 'once');
+  assert.equal(await reports.endingLine('last_ending_seen', fields), true);
+  // an id or an ending the contract does not allow is never sent
+  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'nonsense', ended: 'failed' }), false);
+  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'e5d0c7a1b29f4e36', ended: 'given_up' }), false);
+  const bodies = sent(server);
+  assert.deepEqual(bodies, [
+    { page: 'c1e0aa', what: 'last_ending_badge_shown', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, ...fields },
+    { page: 'c1e0aa', what: 'last_ending_seen', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true, ...fields },
+  ]);
+  // the contract's examples have the same fields (copied from its "To be built" examples)
+  const fixture = (name) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'last-ending', name), 'utf8'));
+  assert.deepEqual(Object.keys(bodies[1]).sort(), Object.keys(fixture('report-failure-last-ending-seen.json')).sort());
+  assert.deepEqual(Object.keys(bodies[0]).sort(), Object.keys(fixture('report-failure-last-ending-badge.json')).sort());
+  await assert.rejects(reports.endingLine('page_failed', fields));
+});
+
+test('last ending lines once an ending: a front server of before refuses the line, and the page sends none again', async () => {
+  const { server, reports, clock } = setUp();
+  server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));
+  assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'j7c41a9e2', ended: 'failed' }), false);
+  await clock.advance(120_000);
+  assert.equal(await reports.endingLine('last_ending_seen', { ending_id: 'j7c41a9e2', ended: 'failed' }), false);
+  assert.equal(await reports.endingLine('last_ending_badge_shown', { ending_id: 'e5d0c7a1b29f4e36', ended: 'done' }), false);
+  assert.equal(sent(server).length, 1);
+  // the other reports go on
+  assert.equal(await reports.failure('page_failed', { detail: 'x' }), true);
 });
 
 test('printer_case_shown once a case: once a page load for each case shown, with the contract\'s fields', async () => {

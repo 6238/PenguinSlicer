@@ -4,20 +4,24 @@
 // (panel/printer-icon.js), so that every state is tested without a browser. Every field of the
 // printer object is present, null where it does not apply; a time is counted on the page's clock
 // from the moment the answer arrived.
+import { badgeOf, endingRows, faultLine, hintLine, noticeOf } from './last-ending.js';
 import { caseView, followedNotice, headingLine, heardOf } from './outage-model.js';
 import * as O from './outage-sentences.js';
-import { LAST_PRINT_NOTE_H } from './page-constants.js';
+import { NEWS_WINDOW_MS } from './page-constants.js';
 import * as T from './printer-sentences.js';
 import { timeOfDay } from './time-words.js';
 
-// The contract's states: its twelve, and `heating`, which only a front server of before
-// `preparing` sends and the page shows as `preparing`.
+export { faultLine, hintLine };
+
+// The contract's states: its eleven, `heating`, which only a front server of before `preparing`
+// sends and the page shows as `preparing`, and `failed`, which only a front server of before the
+// last ending sends and the page reads as `free` (the contract's "`state` without `failed`").
 export const PRINTER_STATES = new Set([
   'no_printer', 'not_heard_from', 'offline', 'sending', 'starting', 'preparing', 'printing',
   'waiting_for_person', 'unreachable', 'not_understood', 'failed', 'free', 'heating',
 ]);
-// A front server of before `preparing` says `heating` where the new one says `preparing`.
-export const stateOf = (printer) => (printer.state === 'heating' ? 'preparing' : printer.state);
+const OF_BEFORE = { heating: 'preparing', failed: 'free' };
+export const stateOf = (printer) => OF_BEFORE[printer.state] ?? printer.state;
 
 // Where "How to pair a printer" and "How to update it" lead: the page on how to pair a printer,
 // docs/guides/how-to-pair-a-printer.md, which nothing serves, read on GitHub; the second at its
@@ -140,19 +144,8 @@ export function hoursMinutes(minutes) {
 
 const known = (value) => value !== null && value !== undefined;
 
-// faultLine(fault): the printer's own sentence for a fault (`printer_fault` of the contract), quoted
-// and marked as the printer's with its code, or the code alone when the relay's table holds no
-// sentence for it; null for a fault the page cannot read. The relay's text, set as text.
-export function faultLine(fault) {
-  if (!isObject(fault) || typeof fault.code !== 'string' || !fault.code) return null;
-  return typeof fault.message === 'string' && fault.message.trim() ? T.PRINTER_SAYS(fault.message, fault.code) : T.PRINTER_REPORTS(fault.code);
-}
-// hintLine(fault): PenguinSlicer's own hint beside a fault the page can read (`printer_fault.hint`),
-// marked as ours; null when there is none. The relay's text, set as text.
-export function hintLine(fault) {
-  if (faultLine(fault) === null || typeof fault.hint !== 'string' || !fault.hint.trim()) return null;
-  return T.OUR_HINT(fault.hint);
-}
+// (faultLine and hintLine, the printer's sentence for a fault and our hint beside it, are
+// last-ending.js's, re-exported above.)
 // The amber line of a wait in the details: the printer's sentence, our hint, then what to do at the
 // printer.
 const sentence = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
@@ -161,12 +154,22 @@ function waitLine(c) {
   return parts.length ? parts.map(sentence).join(' ') : null;
 }
 
-// iconOf(printer, {now, answeredAt, offsetMin}): {key, text, sentence}: the mockup's class
-// (`s-<key>`), the word on the icon and the one sentence a screen reader hears. `printer` null: no
-// answer yet, or none the page can show (a sign-in that could not be made among them): the grey
-// dot and "…". The clock's figures only read the case's first sentence of a printer that cannot be
-// connected to.
-export function iconOf(printer, { now = 0, answeredAt = now, offsetMin } = {}) {
+// iconOf(printer, {now, answeredAt, offsetMin, newsWindowMs, unpairedAt, seen}): {key, text,
+// sentence, badge}: the mockup's class (`s-<key>`), the word on the icon, the one sentence a screen
+// reader hears, and the badge on the glyph while the last ending is news this user has not seen
+// (last-ending.js's badgeOf: {kind, id, ended, sentence}, or null), whose sentence follows the
+// icon's. `printer` null: no answer yet, or none the page can show (a sign-in that could not be
+// made among them): the grey dot and "…". The word and the dot say only what the printer can do
+// now: never Failed.
+export function iconOf(printer, { now = 0, answeredAt = now, offsetMin, newsWindowMs = NEWS_WINDOW_MS, unpairedAt = null, seen = () => false } = {}) {
+  const icon = stateIcon(printer, { now, answeredAt, offsetMin });
+  const badge = isPrinter(printer) ? badgeOf(printer, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt, seen }) : null;
+  if (!badge) return { ...icon, badge: null };
+  const sentence = /[.!?]$/.test(icon.sentence) ? `${icon.sentence} ${badge.sentence}` : `${icon.sentence}. ${badge.sentence}`;
+  return { ...icon, sentence, badge };
+}
+
+function stateIcon(printer, { now, answeredAt, offsetMin }) {
   if (!isPrinter(printer)) return { key: 'pending', text: T.ICON.pending, sentence: T.HEARD.unknown() };
   const { name, current } = printer;
   const state = stateOf(printer);
@@ -182,7 +185,6 @@ export function iconOf(printer, { now = 0, answeredAt = now, offsetMin } = {}) {
       return { key: 'printing', text: percent === null ? T.ICON.printing : `${T.ICON.printing} ${percent}%`, sentence: T.HEARD.printing(name) };
     case 'waiting_for_person':
       return { key: 'waiting', text: T.ICON.waiting, sentence: T.HEARD.waiting(name) };
-    case 'failed': return { key: 'failed', text: T.ICON.failed, sentence: T.HEARD.failed(name) };
     // "Not connected" in all nine cases of a printer that cannot be connected to, and a screen
     // reader hears the case's first sentence after it (outage-model.js)
     case 'offline':
@@ -202,34 +204,38 @@ export function iconOf(printer, { now = 0, answeredAt = now, offsetMin } = {}) {
 // numbered list). In the states offline and unreachable with no print followed, `case` is the case
 // shown, `trouble` the grey "Troubleshooting details" ({title, lines}, null with no line) drawn
 // under the two fields of a change, and `open` the field open from the start (outage-model.js).
-// `unpairedAt`: the moment the page last saw the group with no printer paired (printer.js); a
-// `last_print` that ended before it belongs to an earlier pairing and is left out.
-export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedAt = null } = {}) {
-  if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }] };
+// `unpairedAt`: the moment the page last saw the group with no printer paired (printer.js); a last
+// ending that ended before it belongs to an earlier pairing and is left out.
+//
+// The last ending (the design of Mon 2026-12-07; last-ending.js's endingRows) adds the rows
+// {ending} (its sentence, in ink) and {amber} (what failed, and a printer notice), and `shown`, the
+// ending ({id, ended}) whose sentence the details show while it is in the news window, for "seen";
+// null otherwise. A front server of before the last ending (no `last_ending`) gives no line of it.
+export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedAt = null, newsWindowMs = NEWS_WINDOW_MS } = {}) {
+  if (!isPrinter(printer)) return { title: null, rows: [{ note: T.STATUS_NOT_KNOWN }], shown: null };
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
-  const { state, name, current, connector } = printer;
-  const earlier = (p) => p && isNumber(unpairedAt) && Date.parse(p.ended_at) <= unpairedAt;
-  const last = earlier(printer.last_print) ? null : printer.last_print;
+  const { name, current, connector } = printer;
+  const state = stateOf(printer);
   if (state === 'no_printer') {
-    return { title: T.NO_PRINTER_TITLE, rows: [{ note: T.NEEDS_PAIRING, link: { text: T.HOW_TO_PAIR, href: PAIRING_GUIDE } }] };
+    return { title: T.NO_PRINTER_TITLE, rows: [{ note: T.NEEDS_PAIRING, link: { text: T.HOW_TO_PAIR, href: PAIRING_GUIDE } }], shown: null };
   }
   const rows = [];
   let view = null;
   // a printer followed to a new IP address, in any state, for 24 hours
   const followed = followedNotice(printer, { now, answeredAt, offsetMin });
   if (followed) rows.push({ note: followed });
+  // the last ending's lines, under "Nothing is printing." or a case's text, while no print is going
+  const ending = endingRows(printer, { now, answeredAt, offsetMin, unpairedAt, newsWindowMs });
   if (current) rows.push(...printRows(printer, { time, answeredAt }));
   else if (state === 'free') {
     rows.push({ note: T.NOTHING_PRINTING });
-    if (last && (last.ended === 'done' || last.ended === 'stopped') && now - Date.parse(last.ended_at) < LAST_PRINT_NOTE_H * 3_600_000) {
-      const line = last.ended === 'done' ? T.LAST_FINISHED : T.LAST_STOPPED;
-      rows.push({ note: line(time(Date.parse(last.ended_at)), last.sender.you ? T.YOU : last.sender.name) });
+    // a printer notice, in amber, above any line of the last ending
+    const notice = noticeOf({ ...printer, state });
+    if (notice) {
+      rows.push({ amber: notice.first }, { amber: notice.says });
+      if (notice.hint) rows.push({ note: notice.hint });
+      rows.push({ amber: notice.todo });
     }
-  } else if (state === 'failed') {
-    if (last && last.ended === 'failed') {
-      rows.push({ grid: [[T.LABEL.sentBy, T.WHO(last.sender.name, last.sender.you)],
-        [T.LABEL.stopped, T.STOPPED_AT(time(Date.parse(last.ended_at)), last.layer, last.total_layers)]] });
-    } else rows.push({ note: T.FAILED_AT_PRINTER });
   } else if (state === 'offline' || state === 'unreachable') {
     // the case's text: what was observed, when the printer was last connected, what to do
     view = caseView(printer, { now, answeredAt, offsetMin });
@@ -240,16 +246,15 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
   if (state === 'not_heard_from') {
     rows.push({ note: printer.pairing === 'awaiting_connector' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });
   }
-  // under any row: a print no longer followed, until the next print; and an old connector
-  if (!current && last && (last.ended === 'stopped_following' || last.ended === 'given_up')) {
-    const whose = T.WHOSE(last.sender.name, last.sender.you);
-    rows.push({ note: last.ended === 'given_up' ? T.GAVE_UP(whose) : T.STOPPED_FOLLOWING(whose, time(Date.parse(last.ended_at))) });
-  }
+  // under any row: the last ending's lines (a print no longer followed among them, until the next
+  // print); and an old connector
+  rows.push(...ending.rows);
   if (connector && connector.outdated) rows.push({ note: T.OUTDATED(name), link: { text: T.HOW_TO_UPDATE, href: UPDATE_GUIDE } });
   return {
     title: name, sub: headingLine(printer), rows, case: view ? view.case : null,
     trouble: view && view.trouble.length ? { title: O.TROUBLESHOOTING, lines: view.trouble } : null,
     open: view ? view.open : null,
+    shown: ending.shown,
   };
 }
 
