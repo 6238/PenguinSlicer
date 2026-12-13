@@ -25,7 +25,7 @@ The proposed profile is Orca's `Generic PETG @BBL H2S` with the values of the ta
   prints at 245 °C through a High Flow nozzle [vendor]. A plate sliced with a PETG profile
   of today and sent to the G-Flex spool prints it 10 °C hotter than Polymaker's hottest
   figure.
-- **The fan from 10 to 100 percent, with layers as short as 4 seconds**, where Generic PETG
+- **The fan from 10 to 90 percent, with layers as short as 4 seconds**, where Generic PETG
   runs 40 to 90 percent and slows any layer under 12 seconds [vendor, catalog].
 - **A flow limit of 24 mm³/s**, where Generic PETG has 12 [vendor, catalog].
 
@@ -102,15 +102,15 @@ each nozzle kind, both of the preset's are kept.
 | Orca's setting | Generic PETG | Proposed | Note |
 |---|---|---|---|
 | `nozzle_temperature`, `nozzle_temperature_initial_layer` | 255, 255 | 230, 245 | 245 °C is what the H2S prints at |
-| `nozzle_temperature_range_low`, `_high` | 220, 270 | 220, 240 | Orca warns when a temperature is outside: with 245 it warns, as Polymaker's preset does |
+| `nozzle_temperature_range_low`, `_high` | 220, 270 | 220, 240 | the pinned Orca checks the range only between two filaments of one plate, so 245 raises no warning (seen Sun 2026-12-13) |
 | `filament_max_volumetric_speed` | 12, 12 | 12, 24 | the page's 24, not the preset's 40 |
 | `filament_flow_ratio` | 0.95, 0.95 | 1, 0.95 | |
 | `filament_retraction_length` | 0.4, 0.4 | 1, 0.4 | |
-| `fan_min_speed`, `fan_max_speed` | 40, 90 | 10, 100 | |
+| `fan_min_speed`, `fan_max_speed` | 40, 90 | 10, 90 | the most speed is the page's 90, not the preset's 100 |
 | `overhang_fan_speed` | 90 | 100 | |
 | `additional_cooling_fan_speed` | 0 | 50 | the fan at the side of the chamber |
 | `slow_down_layer_time` | 12 | 4 | a layer shorter than this many seconds is slowed |
-| `slow_down_min_speed` | 20 | 30, 20 | |
+| `slow_down_min_speed` | 20 | 20 | the pinned Orca holds one value; the preset's High Flow value is the parent's |
 | `filament_density` | 1.27 | 1.25 | the weight a sliced file reports |
 | `temperature_vitrification` | 70 | 90 | the preset's figure; Polymaker publishes no softening temperature to check it by |
 | `supertack_plate_temp`, `_initial_layer` | 70 | 60 | the smooth PEI and textured plates stay at 70 °C |
@@ -153,5 +153,10 @@ source is the only one who knows which spool is which.
   limit.
 - Whether it strings at 0.4 mm of retraction, and whether the spool needs drying.
 - Whether the AMS feeds and retracts it without trouble over many changes.
-- Whether the pinned Orca 2.4.2 slices with the profile as proposed, and what the 245 °C warning looks
-  like in the sliced file's result.
+- Whether the blend grips the textured PEI plate too hard at 70 °C, and whether PETG's
+  support gaps release from it.
+
+The pinned Orca 2.4.2 slices with the profile as proposed (the sample part, Sun 2026-12-13).
+The design that adds the filament is
+[Polymaker G-Flex PETG as a filament](../specs/2026-12-13-g-flex-petg-filament-design.md),
+which is the reference for the profile's values where the two differ.
