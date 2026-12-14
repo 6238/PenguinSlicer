@@ -2139,6 +2139,36 @@ The page shows it as it shows any other `delivery.*` failure in a report.
 | Whether the nozzle allows Send, and the sentence when it does not | `GET /api/printer?slice=<id>`: `for_plate.send_allowed`, `for_plate.refusal` |
 | The connector lacking an ability the relay has | `GET /api/printer`: `connector.outdated` |
 
+#### The page's line when a user picks another filament source
+
+`POST /api/reports/failure` gains the `what` `source_chosen` and three fields. The page sends
+it when the user picks, under "Print from" on the Send step, a choosable source other than the
+one shown as preselected for that sliced plate (`for_plate.print_from`), so that the log tells
+a user's choice from a change at the printer between the status and the send. Picking the
+preselected source sends nothing. Picking the same other source again sends nothing; picking
+yet another sends the line again. Coming back to the preselected source sends nothing, and the
+next pick of another source after it sends the line again, the same source as before
+included: each line is one move away from the preselection or one change of the source picked.
+A new sliced plate starts afresh.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `preselected` | with `source_chosen` | The place shown as preselected, `null` when none was |
+| `picked` | with `source_chosen` | The place picked |
+| `slice` | with `source_chosen` | The slice job's id of the sliced plate on the step, at most 64 characters of letters, digits, `_` and `-` |
+
+A place is of the same two forms as a send's `print_from`: exactly `{"kind": "external"}`, or
+exactly the keys `kind` (`"ams"`), `unit` and `slot`, each of `unit` and `slot` a JSON integer
+that is not a boolean. Any field missing, or of another form, is `400` `front.bad_request` and
+nothing is written; the three fields beside any other `what` are dropped. `step` is the step
+the page is on; `detail` is left out. Example:
+[report-failure-source-chosen.json](examples/wizard-front/report-failure-source-chosen.json).
+The line counts toward the page's reports a minute, as every report does; over the limit the
+page holds it until the limit lets it go. A front server of before refuses the `what` with
+`400` `front.bad_request`; the page sends the line once and, after any refusal or loss, sends
+none again for that page load, and shows nothing. The line is no error: the log's report
+`errors` leaves it out.
+
 ## The printer connector's file and its code
 
 Both requests are offered only when the front server runs a relay; without one each is `404`

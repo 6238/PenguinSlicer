@@ -1678,6 +1678,19 @@ front server writes each report to the log
   memory as the browser reports them, the panel's width and the screen's pixel density,
   and whether the wizard is inside Onshape's panel.
 
+The page also writes notes through the same means: when it first shows a case of a printer
+that cannot be connected to
+([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)); when it
+first draws an ending's badge and when the user has seen the ending
+([The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state));
+and when the user picks, on the Send step, a filament source other than the one preselected
+for the sliced plate, naming both places and the slice job. With the relay's own record of
+each send, which names the filament source preselected at that moment and the one sent, that
+last note tells a user's choice from a change at the printer between the step being shown and
+the send. The front server refuses that note when either place or the slice job's id is not
+of the contract's form, and the report of the errors users met leaves it out, as it leaves out
+the notes about an ending: they record what a user saw or chose, not an error.
+
 A report never holds a part's bytes or geometry, and never the contents of the
 browser's storage; the front server writes only the fields above and drops anything
 else a report carries, since a report comes from a browser like any other request. The
