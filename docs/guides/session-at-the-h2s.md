@@ -71,12 +71,27 @@ The second was sent with a part still on the plate, and showed:
   whose sentence in the printer's tables is empty (the page now says the printer gave no
   description of it).
 
+The first print from the AMS was sent on Sunday 13 December 2026 at 08:46 PT
+([what it showed](../orchestration/printer/h2s-messages.md#the-first-print-from-the-ams-read-on-sun-2026-12-13)),
+from the AMS's first slot (slot 1 on the printer's screen). It showed:
+
+- the printer drew from the slot PenguinSlicer named, loading it while it prepared and
+  holding it through every layer;
+- a plate sliced for Generic PETG printed from a slot set to PolyLite PETG, with no question
+  from the printer;
+- the printer unloaded the slot during the last layer, so after the print nothing was
+  loaded;
+- the front door's health report came at the start and went at the end, and the print ran
+  with it.
+
 ## Cases to make at the printer (calibration)
 
 Each is made at the printer's own screen or from Bambu's own software, with the printer
 connector running. Nothing more needs building for these. Still unseen: a stop from
-PenguinSlicer that works, a print that fails by itself (not stopped), and any print with the
-AMS.
+PenguinSlicer while the printer prepares or waits for a person, a print that fails by itself
+(not stopped), and of the AMS everything but a print from its first slot: a print from
+another slot, a change of filament during a print, a slot that runs out, a spool with a tag,
+an AMS HT, and a print refused because its slot was emptied before the start.
 
 - [x] One ordinary print sent from PenguinSlicer, after a print that finished. Made on Sat
       2026-12-05 at 12:24 Pacific and read from the log the same day: the main state, the
@@ -96,15 +111,23 @@ AMS.
 - [ ] A print that fails by itself, not stopped by anyone.
 - [ ] A print stopped partway, then a new print: what the first messages of the new print
       hold of the old one's layer and percent.
-- [ ] A print from a slot of the AMS; and one from the external spool while the AMS holds
-      the loaded filament.
+- [x] A print from a slot of the AMS. Made on Sun 2026-12-13 at 08:46 PT from the AMS's
+      first slot and read from the log ([what it showed](../orchestration/printer/h2s-messages.md#the-first-print-from-the-ams-read-on-sun-2026-12-13)).
+- [ ] A print from another slot of the AMS, with a spool loaded from a different slot
+      before it.
+- [ ] A print from the external spool while a slot of the AMS is loaded. The printer
+      unloads the slot at the end of a print, so load a slot from the printer's screen
+      first.
+- [ ] A print that runs a slot out: the printer's change to another slot of the same
+      filament, or its pause.
 - [ ] With the printer idle and the AMS loaded: take a spool out of one slot, wait a few
       seconds, put it back. This shows which presence field moves.
 
 What no print has shown yet, and so stays believed: a print stopped from PenguinSlicer
-(the stop command and the printer's answer), a print that fails, a print stopped at the
-printer's screen, a print that waits for a person, the printed file's removal, and
-anything of the AMS. Each is a case above or a step of the walk below.
+while the printer prepares or waits for a person, a print that fails, a print stopped at the
+printer's screen while it prints, and of the AMS everything but a print from its first
+slot, including a spool with a tag and an AMS HT. Each is a case above or a step of the
+walk below.
 
 ## The walk of what it is for
 
@@ -137,7 +160,9 @@ In the order of the design's "What it is for".
 - [ ] **The filament source**: the Send step lists the external spool and each AMS slot
       with the material, colour and name the printer shows, an empty slot marked empty.
       Choose a slot of the plate's material and send: the printer draws from that slot.
-      Then choose a slot of another material: a warning shows and Send stays on.
+      Then choose a slot of another material: a warning shows and Send stays on. (Seen on
+      Sun 2026-12-13: the printer drew from the AMS's first slot, the one chosen. A slot of
+      another material is still to be tried.)
 - [ ] **A slot emptied before the start**: choose a slot, send, and take that spool out
       before the printer starts: nothing starts, and the card says the slot was empty.
 - [ ] **The printer connector's screen** through all of it: dated lines, few, none with a
