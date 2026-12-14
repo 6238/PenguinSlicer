@@ -122,11 +122,16 @@ A group with no document, or with an invalid one, gets the built-in default:
 [examples/configuration-default.json](examples/configuration-default.json). It is the
 front server's own copy, and the front server's tests check that the copy it serves is
 this file. It names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded
-files in millimetres, the units most STL files are written in, and offers two filaments. PETG has four profiles, one for each kind of
+files in millimetres, the units most STL files are written in, and offers three filaments:
+PETG, PLA and G-Flex PETG, in that order. PETG has four profiles, one for each kind of
 robot part, chosen from
 [the research for the owner's request of Sat 2026-12-05](../docs/research/2026-12-05-print-profiles-for-robot-parts.md);
-PLA has one. Every profile uses the filament profile `Generic PETG @BBL H2S` or
-`Generic PLA @BBL H2S`.
+PLA has one, and G-Flex PETG one, with PETG Structural's process profile and overrides.
+PETG's and PLA's profiles use the Orca filament profiles `Generic PETG @BBL H2S` and
+`Generic PLA @BBL H2S`; G-Flex PETG's uses `Polymaker G-Flex PETG @BBL H2S`, a filament
+profile the slice service writes itself over `Generic PETG @BBL H2S` from Polymaker's
+figures ([the design](../docs/specs/2026-12-13-g-flex-petg-filament-design.md)). A
+configuration names it like any other filament profile of the catalog.
 
 | Filament | Profile | Purpose | Orca's process profile | Its overrides, besides supports on |
 |---|---|---|---|---|
@@ -135,11 +140,12 @@ PLA has one. Every profile uses the filament profile `Generic PETG @BBL H2S` or
 | PETG | Mount | camera and electronics mounts, stiff, with room for inserts | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | 4 walls, 30% gyroid infill, 5 top and 5 bottom layers; supports 0.24 mm below the part and 0.5 mm beside it |
 | PETG | Draft | a quick check of shape and fit, with the least filament | `0.30mm Standard @BBL H2S 0.6 nozzle` | 10% lightning infill, 2 bottom layers; supports only under overhangs flatter than 25 degrees, with no interface where they stand on the part |
 | PLA | Standard | everyday parts | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | none |
+| G-Flex PETG | Standard | tough parts that bend; Polymaker advises a standard nozzle for the strongest layers | `0.24mm Balanced Quality @BBL H2S 0.6 nozzle` | 6 walls, 40% gyroid infill, 5 top and 5 bottom layers; supports 0.24 mm below the part and 0.5 mm beside it |
 
 Every profile turns supports on with the override `"enable_support": "1"`, so the Settings
 step's Supports starts at On and the Layout step keeps instances 12 mm apart. The supports'
 type is the process profile's own, tree supports placed automatically, in every profile;
-the PETG profiles set the gaps and the threshold for their kind of part. The slice
+the PETG and G-Flex PETG profiles set the gaps and the threshold for their kind of part. The slice
 service's fast suite fails if any profile of the default turns supports off, makes them
 manual, or keeps them to the plate or to critical regions only.
 
