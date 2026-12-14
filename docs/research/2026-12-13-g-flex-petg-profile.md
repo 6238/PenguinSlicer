@@ -120,10 +120,14 @@ each nozzle kind, both of the preset's are kept.
 
 The preset also changes the hole and counterbore compensation figures (`hole_coef_*`,
 `counter_coef_*` and their limits), the prime volume (50 against 45), the wipe and the
-tower figures. They are Polymaker's and can be taken with the rest. About 30 of the
-preset's settings are Bambu Studio 2.7's and are not in the catalog's Generic PETG (the
-drying figures for an AMS, the overhang speeds of the filament, `cooling_slowdown_logic`);
-the pinned Orca 2.4.2 is believed not to know them, and the proposal leaves them out.
+tower figures. They are Polymaker's and can be taken with the rest. 33 of the preset's
+settings are not in the catalog's Generic PETG. 30 of them are Bambu Studio 2.7's (the
+drying figures for an AMS, the overhang speeds of the filament, `cooling_slowdown_logic`),
+which the pinned Orca 2.4.2 does not know: sliced with them, it left no trace of them in the
+file (seen Sun 2026-12-13). The other three it knows: `enable_overhang_bridge_fan` and
+`filament_cooling_before_tower`, at Orca's own defaults, and `filament_change_length`, 4
+against Orca's 10, which acts only at a change of extruder, and the H2S has one extruder.
+The proposal leaves all 33 out.
 
 The process profiles need no change for a first print: the bed, the walls, the infill and
 the supports of the four PETG profiles hold for a material that prints as PETG does
@@ -145,7 +149,9 @@ Slot 2 holds the G-Flex PETG. Nothing the printer sends tells it from Generic PE
 material is PETG and the profile id is Generic PETG's. The check of a plate's filament
 against the chosen source compares the material, so a plate sliced for any PETG is accepted
 for slot 2. Until the printer's list has an entry for G-Flex PETG, the person choosing the
-source is the only one who knows which spool is which.
+source is the only one who knows which spool is which. The ordinary spools in slots 1, 3
+and 4 are Polymaker PETG, set on the printer's screen to PolyLite PETG
+([Polymaker's ordinary PETG](#polymakers-ordinary-petg-for-comparison)).
 
 ## What the flow limit is worth
 

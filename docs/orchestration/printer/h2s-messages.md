@@ -149,7 +149,8 @@ stretches, and no `printer_report_unread` line in the relay's log of the evening
 | The loaded source | from `snow` in every report; `tray_now` alone would have named slot 0 while the external spool was loaded | **seen** |
 | Material and colour | `PETG` and `#F72323`, `#FFFFFF`, `#FFF144`, `#C1C1C1`, `#161616`, exactly the printer's values without alpha | **seen** |
 | Identified | false for all five | **seen** for spools without a tag; a tagged spool **believed** |
-| Starting a print from a slot, a filament change in a print, a slot run out, a tagged spool, an AMS HT, a second unit, `tray_now` 254 | not yet in the log | **believed** |
+| Starting a print from a slot | unit 0, slot 0, on Sun 2026-12-13 ([the first print from the AMS](#the-first-print-from-the-ams-read-on-sun-2026-12-13)) | **seen** |
+| A filament change in a print, a slot run out, a tagged spool, an AMS HT, a second unit, `tray_now` 254 | not yet in the log | **believed** |
 
 The unit's `info` text took four values in the stretch, its low four bits 3 in every one.
 
@@ -162,6 +163,49 @@ colour field for a spool (`tray_color` and `cols[0]` agree; `ctype` is 2 everywh
 alpha other than `FF`, so how the screen draws those two values is not in the messages and
 the page's swatches are the values as sent. A slot set by hand (the screen's pencil) shows in
 the report only as a tag of all zeros, the same as any spool without a tag.
+
+## The first print from the AMS, read on Sun 2026-12-13
+
+The first print drawn from the AMS: a plate of 11 layers sliced with Generic PETG (filament
+profile id `GFG99`), sent from PenguinSlicer at 08:46 PT on Sun 2026-12-13 to the AMS 2
+Pro's unit 0, slot 0 (slot 1 on the printer's screen). Read from the hosted log from 08:40
+to 09:05 PT: 431 printer messages from one connector under one `boot`, 359 of them status
+reports. Every status report carried the whole status, the same 99 keys each time and `ams`
+whole. Times below are the connector's clock, to the second. Every row is **seen** on Sun
+2026-12-13, in that print.
+
+| What | Seen |
+|---|---|
+| The four slots | `print.ams.ams[0].tray[]`, each `state` 11, `tray_type` `PETG`, `nozzle_temp_min` `"220"` and `nozzle_temp_max` `"270"`, without a tag (`tray_sub_brands` `""`, `remain` -1, `ctype` 2). Slots 0, 2 and 3: `tray_info_idx` `GFG60` (PolyLite PETG, the entry the screen gave them), `tray_color` `161616FF`. Slot 1: `GFG99` (set on the screen to Generic PETG), `C1C1C1FF`. `tray_exist_bits` `"f"`. The external spool, `vir_slot[0]`: `PETG`, `GFG60`, `161616FF`, 220 to 270. Nothing changed in any slot's fields through the print but slot 0's `state` |
+| The idle printer before the send | `gcode_state` `IDLE` (the idle reports of Sat 2026-12-05 read `FINISH`), `stg_cur` -1, `print.stg` `[]`; `ams.tray_now`, `tray_pre` and `tray_tar` `"255"`, `ams_status` 0, and the extruder's `snow`, `star` (its target) and `spre` (its previous) 0xFFFF: nothing loaded |
+| The start's echo | `print.command` `project_file` at 08:46:51 with `use_ams` true, `ams_mapping` `[0]`, `result` `SUCCESS` and `sequence_id` `"10000000"`; no `ams_mapping2` and no `nozzle_mapping`. `PREPARE` at 08:46:52, `RUNNING` at 08:46:53 |
+| The stages | `print.stg` `[29, 13, 4, 8, 14, 1, 3]`, the list of the first print from the external spool on Sat 2026-12-05. `stg_cur` -1 until 08:46:59, then 29; 13 from 08:47:03; 4 (changing filament) from 08:48:37; 8 from 08:50:13; 14 from 08:51:18; 1 from 08:52:43; 3 from 08:53:25; 0 (printing) from 08:53:32 to the end; -1 at `FINISH`, 08:56:44. Preparation took 6 min 40 s and the layers 3 min 12 s |
+| Loading the slot, in stage 4 | At 08:48:37 `tray_tar` `"0"`, `star` 0 and `ams_status` 258; at 08:48:38 `snow` 0; at 08:48:39 `tray_now` and `tray_pre` `"0"` and slot 0's `state` 27. From 08:48:44 to 08:48:47 one report read `snow` 0xFFFF and the next `tray_now` `"255"`, slot 0's `state` 11 and then 27 again; from 08:48:47 `snow` 0 and `tray_now` `"0"` held to the last layer. `spre` turned 0 at 08:50:12 |
+| `ams_status` | 0 while idle; 258, 261, 262 and 263 (hexadecimal 0102, 0105, 0106, 0107), changing back and forth through stage 4; 768 (0300) from stage 8 through the layers; 259 and 260 (0103, 0104) while unloading; 0 again from 08:56:29. Orca reads the high byte as the AMS's main state (1 a change of filament, 3 assisting the extruder): that reading is **believed**, and the low byte's meaning is not read |
+| The slot the printer drew from | Unit 0, slot 0, the one the start named: `snow` and `tray_now` named it through every layer, and the relay wrote no `filament_source_not_used` line |
+| Filament profile ids at the start | A file sliced with Generic PETG (`GFG99`) printed from a slot reporting PolyLite PETG (`GFG60`) with no prompt, no pause, and `print_error` 0 throughout |
+| Unloading at the end | In the last layer (layer 11 of 11, `mc_percent` 97, `stg_cur` still 0): `tray_tar` `"255"`, `star` 0xFFFF and `ams_status` 259 at 08:56:08, `ams_status` 260 at 08:56:16; `tray_now` and `tray_pre` `"255"`, `snow` 0xFFFF and slot 0's `state` 11 at 08:56:27; `ams_status` 0 and `spre` 0xFFFF at 08:56:29; `FINISH` at 08:56:44 |
+| After the print | Nothing loaded: `tray_now` `"255"`, `snow` 0xFFFF and `ams_status` 0 in every report from the end to 09:04:54, the last read |
+| A health report | `0300-9600-0003-0001` ("The front door is open."): in none of the idle reports before the send; in the reports from 08:46:57, five seconds after the start, through preparation and printing, but for two reports at 08:48:34 and 08:48:36; gone at 08:56:43, a second before `FINISH`. The print ran with it standing, with no pause and no `print_error` |
+| The relay's reading | The print card's step `preparing` from 08:46:55 and `printing` from 08:53:36 (the log's clock); the delivery job ended `done` at 08:56:46, and the printed file was removed (`250 Delete operation successful.`); no `printer_report_unread` line |
+
+What it shows of readings that were believed:
+
+| Reading | Mark |
+|---|---|
+| A start naming an AMS slot, `use_ams` true and `ams_mapping` `[unit * 4 + slot]` | **seen** for unit 0, slot 0; another slot, a second unit and an AMS HT still **believed** |
+| The H2S draws from the slot the start names | **seen** for unit 0, slot 0 |
+| The loaded source through an AMS print, from `snow` | **seen**: the slot from stage 4 to the last layer, with one report of nothing loaded while it loaded |
+| `print.ams` whole in every status report | **seen** through this print; a message carrying part of `ams` never seen, so the merge that would handle one is still untried |
+| The main state `IDLE` | **seen**, in an idle printer before a send |
+| The printer does not compare the file's filament profile id with the slot's at the start | **seen** for two ids of the printer's own list (`GFG99` in the file, `GFG60` in the slot); an id outside its list, such as `PMPE20`, still **believed** |
+| A filament left loaded after a print | **seen not**: the printer unloaded the slot during the last layer, before `FINISH`, and nothing was loaded after it |
+| A health report standing through a print | **seen** for the open front door: it stood through preparation and printing and did not stop the print |
+
+Still **believed** of an AMS after this print: a start from any other slot or unit, a change
+of filament during a print, a slot that runs out, a spool with a tag, an AMS HT, a print
+refused because its slot was emptied before the start, the external spool chosen while the
+AMS is fitted, `tray_now` 254, and a message carrying part of `ams`.
 
 ## PR-8 to PR-11, read on Sat 2026-12-05
 
