@@ -430,6 +430,16 @@ a change to the filament profile or not offering the filament for this nozzle, n
 message. Option 2 earns its place when a configuration can hold printers with both nozzle
 kinds, so that the user has a choice to make.
 
+**A swap of the nozzle does not help yet.** The owner has other nozzles and could fit a
+standard one (the owner, Mon 2026-12-14). The profile catalog slices every plate for the
+High Flow nozzle, and the Send step refuses a plate sliced for a High Flow nozzle when the
+printer reports a standard one, so a user who followed a warning and swapped the nozzle
+could not send the plate. Slicing for a standard nozzle is a feature of its own (a second
+nozzle kind in the catalog and a printer for it in the configuration) and is what would
+make options 2 and 3 useful. Until then a standard-nozzle G-Flex print is made with Bambu
+Studio and Polymaker's preset, which is also the cheapest way to compare the two nozzles:
+the same part from each, bent across its layers by hand.
+
 **Not known.** Whether G-Flex PETG's layers are weaker through the High Flow nozzle at all.
 
 ## Outside systems
