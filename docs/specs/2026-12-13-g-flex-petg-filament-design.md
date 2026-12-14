@@ -436,9 +436,13 @@ High Flow nozzle, and the Send step refuses a plate sliced for a High Flow nozzl
 printer reports a standard one, so a user who followed a warning and swapped the nozzle
 could not send the plate. Slicing for a standard nozzle is a feature of its own (a second
 nozzle kind in the catalog and a printer for it in the configuration) and is what would
-make options 2 and 3 useful. Until then a standard-nozzle G-Flex print is made with Bambu
-Studio and Polymaker's preset, which is also the cheapest way to compare the two nozzles:
-the same part from each, bent across its layers by hand.
+make options 2 and 3 useful. The owner plans it soon and does not use Bambu Studio, so
+until it is built G-Flex PETG is printed through the High Flow nozzle only. The G-Flex
+filament profile is ready for it: it fits the 0.4 mm nozzle and holds Polymaker's
+standard-nozzle values (230 °C, 12 mm³/s, flow ratio 1, 1 mm of retraction), which are the
+exact case Polymaker's preset is written for. The nozzle that came with the owner's H2S is
+0.4 mm; that it is a standard one is believed, and the printer's own report of its nozzle
+says which once it is fitted.
 
 **Not known.** Whether G-Flex PETG's layers are weaker through the High Flow nozzle at all.
 
