@@ -13,9 +13,12 @@ filament profile** is the first own filament profile, `Polymaker G-Flex PETG @BB
 **configuration profile** is what the Profile menu offers (Structural, Draft): a name, a
 filament profile, an Orca process profile and replaced process settings.
 
-Two choices are the owner's and are set out with their backing:
-[one configuration profile or two](#open-choice-one-configuration-profile-for-g-flex-petg-or-two)
-and [how the Send step tells the G-Flex spool](#open-choice-how-the-send-step-tells-the-g-flex-spool).
+Five choices are the owner's and are set out with their backing:
+[one configuration profile or two](#open-choice-one-configuration-profile-for-g-flex-petg-or-two),
+[how the Send step tells the G-Flex spool](#open-choice-how-the-send-step-tells-the-g-flex-spool),
+[the flow limit of the first G-Flex prints](#open-choice-the-flow-limit-of-the-first-g-flex-prints),
+[a filament profile for Polymaker PETG](#open-choice-a-filament-profile-for-polymaker-petg) and
+[a warning for a nozzle the vendor advises against](#open-choice-a-warning-for-a-nozzle-the-vendor-advises-against).
 
 ## What a user sees
 
@@ -204,10 +207,10 @@ one (Standard). None of PETG's has been printed in G-Flex PETG. The two in quest
 | Structural | 0.24 mm | 6 | 40% gyroid | 5 and 5 |
 | Draft | 0.30 mm | 2 | 10% lightning | the process's top, 2 bottom |
 
-Structural's process asks for more flow than any PETG profile gives it (about 45 mm³/s on
-inner walls), so the filament's flow limit sets its speed: 12 mm³/s for PETG today, 24 for
-G-Flex PETG. A Structural part in G-Flex PETG is therefore laid down about twice as fast as
-any Structural part printed so far.
+Structural's process asks for more flow on its inner walls and infill than any PETG
+profile gives it (about 45 mm³/s), so there the filament's flow limit sets the speed; what
+that does to a whole part is measured under
+[the flow limit of the first G-Flex prints](#open-choice-the-flow-limit-of-the-first-g-flex-prints).
 
 **The options.**
 
@@ -230,8 +233,7 @@ through the 0.6 mm High Flow nozzle at all, and one configuration profile keeps 
 simple. A second is one entry in a group's configuration and needs no code, so it can
 follow the first prints, when it is known what the parts are.
 
-**Not known.** How stiff a 6-wall part of Shore 65D material is in the hand. Whether layers
-bond at 24 mm³/s. Whether PETG's support gaps (0.24 mm below the part, 0.5 mm beside it)
+**Not known.** How stiff a 6-wall part of Shore 65D material is in the hand. Whether PETG's support gaps (0.24 mm below the part, 0.5 mm beside it)
 release from a blend with TPU in it; Polymaker suggests PLA as the support interface, which
 needs two filaments in one plate, and the wizard offers one. Whether the blend grips the
 textured PEI plate too hard at 70 °C (Polymaker says PEI with no glue).
@@ -307,6 +309,128 @@ lasting rule around a misnamed slot.
 H2S leaves a filament loaded after a print, which decides how often option 1's wrong
 preselection happens. How often a group has spools of one material set to different
 entries, which decides how often option 2 asks for a pick.
+
+## Open choice: the flow limit of the first G-Flex prints
+
+**What it is.** The filament profile's flow limit through the High Flow nozzle, the value
+the table above gives as 24 mm³/s. Where a move asks for more plastic than the limit, Orca
+slows the move to fit it.
+
+**Today.** Generic PETG's limit is 12 mm³/s, and every part printed so far was sliced with
+it. Polymaker's page says to set 24 for G-Flex PETG; its H2S preset says 12 for a standard
+nozzle and 40 for a High Flow one; its page warns that a High Flow nozzle weakens the bond
+between layers. Polymaker publishes no data sheet, so no measured property of the material
+stands behind any of the three figures.
+
+**Measured** (Orca's estimate, Mon 2026-12-14, the elevator's top bearing block with
+Structural's settings, Generic PETG with only the flow limit changed):
+
+| Flow limit | Estimated print | Against 12 |
+|---|---|---|
+| 12 mm³/s | 3 h 21 min | |
+| 15 mm³/s | 3 h 8 min | 13 min less |
+| 20 mm³/s | 2 h 57 min | 24 min less |
+| 24 mm³/s | 2 h 54 min | 27 min less |
+
+Doubling the limit shortens this part by about a seventh: most of its time goes to moves
+the flow limit does not govern.
+
+**The options.**
+
+1. **12 mm³/s.** A G-Flex part prints at the speed PETG parts print at now, so the first
+   prints change the material and the temperature and nothing else. If layers split, speed
+   is not a suspect. Costs 27 minutes on a part of this size.
+2. **24 mm³/s, Polymaker's page.** The fastest figure Polymaker gives without a High Flow
+   nozzle in mind. If layers split, the cause may be the nozzle, the speed or both.
+
+**Recommendation: option 1**, and raise the limit once a part has been bent across its
+layers by hand and held. The time at stake is small and the answer it buys is clean.
+
+**Not known.** Whether layers bond at either figure through this nozzle.
+
+## Open choice: a filament profile for Polymaker PETG
+
+**What it is.** The ordinary PETG spools the owner prints with are Polymaker PETG, the new
+formula that replaces PolyLite PETG (the owner, Mon 2026-12-14). Every PETG configuration
+profile prints them with Orca's Generic PETG. A second own filament profile,
+`Polymaker PETG @BBL H2S`, could print them as Polymaker says.
+
+**Today, and what Polymaker says.** Its page: 240 to 260 °C, fan 20 to 60 percent, up to
+22 mm³/s on a stock Bambu printer and 32 with a high-flow hot end, "high-flow formulation";
+no warning about the nozzle. Its H2S preset (the same repository, for the 0.4 mm nozzle)
+gives values for the standard nozzle only:
+
+| Setting | Generic PETG | Polymaker's preset |
+|---|---|---|
+| Nozzle temperature | 255 °C | 260 °C |
+| Flow limit | 12 mm³/s | 20 mm³/s |
+| Fan, least to most | 40 to 90 percent | 30 to 50 percent |
+| Fan at the side of the chamber | 0 | 70 percent |
+| A layer shorter than this is slowed | 12 s | 10 s |
+| Flow ratio | 0.95 | 1 |
+| Density | 1.27 | 1.30 |
+| `filament_id` | `GFG99` | `PMPE06` |
+
+On the bearing block above, 20 mm³/s with the preset's temperature and fan is estimated at
+2 h 56 min against 3 h 21 min: 25 minutes less. The larger change is the fan: every source
+of [the PETG research](../research/2026-12-05-print-profiles-for-robot-parts.md#cooling-for-stronger-layers)
+agrees that less fan makes PETG stronger across its layers, the owner kept the fan as
+Generic PETG has it until a print shows the gain (Sat 2026-12-05), and Polymaker's own
+figure for this filament is about half of Generic PETG's.
+
+**The options.**
+
+1. **Not now.** PETG parts print as they do. The backlog's entry on cooling stands.
+2. **Add "Polymaker PETG" to the built-in default as a filament of its own**, with PETG's
+   four configuration profiles on the new filament profile, beside PETG, which stays on
+   Generic PETG and stays first. A user picks it when the spool is Polymaker's. The
+   Filament menu has four entries. The printer's spools would be set to an entry kept for
+   it under the second open choice's rule, or picked by hand.
+3. **Move the built-in default's PETG to the new filament profile.** One entry, and every
+   group on the default prints any PETG spool, whoever made it, hotter and with half the
+   fan.
+
+**Recommendation: option 2, built with this design**, since it is one more file of the
+kind this design adds, and it is the filament most of the owner's parts are made of. The
+flow ratio stays the parent's 0.95 for the High Flow nozzle, for which the preset gives no
+value: it sets the size of every hole and tooth, and the Pulley profile's accuracy was
+tuned with it. Option 3 changes what other groups get for a spool that may not be
+Polymaker's.
+
+**Not known.** Everything a print shows: whether parts at 260 °C and half the fan are
+stronger, whether overhangs and bridges suffer from less fan, whether teeth and holes keep
+their size. No High Flow figure of Polymaker's exists for this filament.
+
+## Open choice: a warning for a nozzle the vendor advises against
+
+**What it is.** A message to the user that Polymaker advises a standard nozzle for G-Flex
+PETG, where the plate is sliced for a High Flow one.
+
+**Today.** No filament profile carries a vendor's advice, and no message of this kind
+exists. The Send step already refuses a plate sliced for another nozzle than the printer
+reports. The built-in default names one printer, the H2S with the 0.6 mm High Flow nozzle,
+so under it every G-Flex plate is sliced for a High Flow nozzle.
+
+**The options.**
+
+1. **No message; the advice is in the configuration profile's purpose**, the line a user
+   reads when picking it: "tough parts that bend; Polymaker advises a standard nozzle for
+   the strongest layers". No code.
+2. **A warning on the Settings step whenever the filament and the nozzle are such a pair.**
+   An own filament profile gains "nozzle kinds its vendor advises against", the table of
+   settings carries it to the page, and the page shows the warning. With one printer in
+   the configuration it shows on every G-Flex plate, and the user can do nothing about it
+   short of changing the nozzle on the printer and the printer in the configuration.
+3. **The same warning at Send.** As late as it can be, after the plate is sliced.
+
+**Recommendation: option 1 now.** A warning that shows every time and cannot be acted on
+teaches people to pass warnings by. Whether the advice matters on this printer is what the
+first prints show: if layers hold, a warning would be wrong; if they do not, the answer is
+a change to the filament profile or not offering the filament for this nozzle, not a
+message. Option 2 earns its place when a configuration can hold printers with both nozzle
+kinds, so that the user has a choice to make.
+
+**Not known.** Whether G-Flex PETG's layers are weaker through the High Flow nozzle at all.
 
 ## Outside systems
 
