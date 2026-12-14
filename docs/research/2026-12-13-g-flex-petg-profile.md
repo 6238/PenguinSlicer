@@ -27,7 +27,8 @@ The proposed profile is Orca's `Generic PETG @BBL H2S` with the values of the ta
   figure.
 - **The fan from 10 to 90 percent, with layers as short as 4 seconds**, where Generic PETG
   runs 40 to 90 percent and slows any layer under 12 seconds [vendor, catalog].
-- **A flow limit of 24 mm³/s**, where Generic PETG has 12 [vendor, catalog].
+- **A flow limit of 24 mm³/s is Polymaker's figure**, where Generic PETG has 12 [vendor,
+  catalog]; the first prints keep 12 ([What the flow limit is worth](#what-the-flow-limit-is-worth)).
 
 One thing only a print can settle: Polymaker advises against a High Flow nozzle for this
 filament, and the H2S has one ([The nozzle](#the-nozzle)).
@@ -145,6 +146,53 @@ material is PETG and the profile id is Generic PETG's. The check of a plate's fi
 against the chosen source compares the material, so a plate sliced for any PETG is accepted
 for slot 2. Until the printer's list has an entry for G-Flex PETG, the person choosing the
 source is the only one who knows which spool is which.
+
+## What the flow limit is worth
+
+Where a move asks for more plastic than the filament profile's flow limit, Orca slows the
+move to fit it. Structural's process asks for about 45 mm³/s on inner walls and infill, far
+over any PETG profile's limit, so the limit sets the speed of those moves. Orca's estimate
+for the elevator's top bearing block with Structural's settings, Generic PETG with only the
+flow limit changed (sliced with the pinned Orca, Mon 2026-12-14):
+
+| Flow limit | Estimated print | Against 12 |
+|---|---|---|
+| 12 mm³/s | 3 h 21 min | |
+| 15 mm³/s | 3 h 8 min | 13 min less |
+| 20 mm³/s | 2 h 57 min | 24 min less |
+| 24 mm³/s | 2 h 54 min | 27 min less |
+
+Doubling the limit shortens this part by about a seventh: most of its time goes to moves
+the limit does not govern. No measured property of G-Flex PETG stands behind Polymaker's 12,
+24 or 40; the owner chose 12 for the first prints
+([the design](../specs/2026-12-13-g-flex-petg-filament-design.md)).
+
+## Polymaker's ordinary PETG, for comparison
+
+The owner's ordinary PETG spools are Polymaker PETG, the new formula that replaces PolyLite
+PETG (the owner, Mon 2026-12-14). The printer reports them as PolyLite PETG only because
+that is the entry its screen gives a slot set to PETG; the spools carry no tag. They are
+sliced with Orca's Generic PETG. What Polymaker says of its PETG filaments [vendor], pages
+read Mon 2026-12-14:
+
+| | [PolyLite PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polylite-petg.md) | [Polymaker PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polymaker-tm-petg-new.md) | [PolyMax PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polymax-petg.md) | G-Flex PETG |
+|---|---|---|---|---|
+| Standing | being discontinued | replaces PolyLite | the tough one | new |
+| Nozzle | 230 to 260 °C | 240 to 260 °C | 230 to 260 °C | 230 to 240 °C |
+| Bed | 70 to 80 °C | 60 to 70 °C | 70 to 80 °C | 70 °C |
+| Fan | off to 20% | 20 to 60% | off to 20% | 0 to 90% |
+| Flow limit, page | 15 mm³/s or lower | up to 22 on a stock Bambu, 32 with a high-flow hot end | 15 mm³/s or lower | up to 24 mm³/s |
+| Flow limit, H2S preset, standard nozzle | no preset | 20 | 8 | 12 |
+| High Flow nozzle | not mentioned | "high-flow formulation" | not mentioned | "not recommended" |
+
+Polymaker's H2S preset for Polymaker PETG (`PMPE06`, for the 0.4 mm nozzle, standard-nozzle
+values only) against Generic PETG: 260 °C against 255, 20 mm³/s against 12, fan 30 to 50
+percent against 40 to 90, the fan at the side of the chamber at 70 percent against 0, flow
+ratio 1 against 0.95, density 1.30 against 1.27. On the bearing block above, 20 mm³/s with
+the preset's temperature and fan is estimated at 2 h 56 min against 3 h 21 min. The larger
+difference is the fan, about half of Generic PETG's, which bears on
+[cooling for stronger layers](2026-12-05-print-profiles-for-robot-parts.md#cooling-for-stronger-layers).
+The owner decided on Mon 2026-12-14 not to add a filament profile for it now.
 
 ## What only printing shows
 

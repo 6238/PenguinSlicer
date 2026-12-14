@@ -13,23 +13,19 @@ filament profile** is the first own filament profile, `Polymaker G-Flex PETG @BB
 **configuration profile** is what the Profile menu offers (Structural, Draft): a name, a
 filament profile, an Orca process profile and replaced process settings.
 
-Five choices are the owner's and are set out with their backing:
-[one configuration profile or two](#open-choice-one-configuration-profile-for-g-flex-petg-or-two),
-[how the Send step tells the G-Flex spool](#open-choice-how-the-send-step-tells-the-g-flex-spool),
-[the flow limit of the first G-Flex prints](#open-choice-the-flow-limit-of-the-first-g-flex-prints),
-[a filament profile for Polymaker PETG](#open-choice-a-filament-profile-for-polymaker-petg) and
-[a warning for a nozzle the vendor advises against](#open-choice-a-warning-for-a-nozzle-the-vendor-advises-against).
+The owner decided the open choices of the first draft on Mon 2026-12-14; each is in the
+text where it belongs, and [The owner's decisions](#the-owners-decisions) lists them in one
+place.
 
 ## What a user sees
 
 - **The Settings step's Filament menu** of a group on the built-in default offers a third
   filament, "G-Flex PETG", after PETG and PLA. Picking it picks its first configuration
   profile.
-- **A plate sliced with it** prints at 245 °C on a 70 °C bed. The sliced file's result
+- **A plate sliced with it** prints at 245 °C on a 70 °C bed, no faster than PETG prints. The sliced file's result
   names the filament profile "Polymaker G-Flex PETG" and the material PETG.
-- **The Send step** lists the printer's filament sources as it does today; which one it
-  preselects is
-  [the second open choice](#open-choice-how-the-send-step-tells-the-g-flex-spool).
+- **The Send step** lists the printer's filament sources and preselects one as it does
+  today ([The Send step and the G-Flex spool](#the-send-step-and-the-g-flex-spool)).
 - A group with a saved configuration of its own sees no change until it adds the filament
   to its document; the name to write there is `Polymaker G-Flex PETG @BBL H2S`.
 
@@ -92,7 +88,6 @@ nozzle's second, as the parent holds it. The catalog slices with the High Flow v
 | `nozzle_temperature` | [255, 255] | [230, 245] |
 | `nozzle_temperature_initial_layer` | [255, 255] | [230, 245] |
 | `nozzle_temperature_range_high` | 270 | 240 |
-| `filament_max_volumetric_speed` | [12, 12] | [12, 24] |
 | `filament_flow_ratio` | [0.95, 0.95] | [1, 0.95] |
 | `filament_retraction_length` | [0.4, 0.4] | [1, 0.4] |
 | `filament_wipe` | [1, 1] | [nil, 1] |
@@ -123,21 +118,35 @@ nozzle's second, as the parent holds it. The catalog slices with the High Flow v
 **Where the figures come from.** Polymaker publishes two sources that disagree in places:
 its preset `Polymaker G-Flex PETG @BBL H2S` for Bambu Studio (commit `43695958` of its
 preset repository, MIT licence), which holds a value for each nozzle kind, and its product
-page, which warns that a High Flow nozzle weakens the bond between layers. The rule here:
-every value is the preset's, except where the preset goes past the page in the direction
-the page's warning is about. That changes two settings:
+page, which warns that a High Flow nozzle weakens the bond between layers. Every value of
+the table is the preset's. Two settings stay the parent's, where the preset goes past the
+page in the direction the page's warning is about:
 
-- **The flow limit through the High Flow nozzle is 24 mm³/s, the page's figure, not the
-  preset's 40.** A lower flow keeps the melt longer in the nozzle.
-- **The fan's most speed stays the parent's 90 percent, the page's figure, not the
-  preset's 100.** More fan cools a layer before the next bonds to it. (So `fan_max_speed`
-  is not a replaced setting.)
+- **The flow limit stays 12 mm³/s.** The preset gives 12 for a standard nozzle and 40 for a
+  High Flow one, and the page says 24. The owner chose 12 for the first prints: a G-Flex
+  part prints at the speed PETG parts print at now, so if layers split, speed is not a
+  suspect. On the elevator's top bearing block, 24 would save 27 minutes of 3 h 21 min
+  ([the research](../research/2026-12-13-g-flex-petg-profile.md#what-the-flow-limit-is-worth)).
+  It is raised once a part has been bent across its layers by hand and held.
+- **The fan's most speed stays 90 percent**, the page's figure, not the preset's 100. More
+  fan cools a layer before the next bonds to it.
 
 The 245 °C of the preset is above the page's range of 230 to 240 °C and is kept: more heat
 is the direction that helps the bond, and it is Polymaker's own answer for this nozzle. The
 profile's own range still ends at 240 °C, as in the preset. The pinned Orca checks that
 range only between two filaments of one plate, so one filament at 245 °C raises no warning
 (read in its source, and seen Sun 2026-12-13).
+
+**The standard nozzle.** Polymaker advises a standard nozzle for this filament, and the
+profile catalog slices every plate for the High Flow one. The owner has the 0.4 mm nozzle
+the H2S came with (that it is a standard one is believed; the printer's report of its
+nozzle says which once it is fitted) and plans nozzle options as a feature of its own. The
+G-Flex filament profile is ready for it: it fits the 0.4 mm nozzle and holds Polymaker's
+standard-nozzle values (230 °C, flow ratio 1, 1 mm of retraction), the exact case the
+preset is written for. Until then G-Flex PETG is printed through the High Flow nozzle, and
+no message warns of it: the advice is in the configuration profile's purpose, the line a
+user reads when picking it. A warning earns its place with nozzle options, when the user
+can act on it.
 
 **What is left out of the preset.** `slow_down_min_speed`: the pinned Orca holds one value
 for it, not one for each nozzle kind, and the preset's High Flow value, 20, is the parent's.
@@ -154,11 +163,20 @@ changes nothing in what the H2S does: the pinned Orca's start code acts on it on
 ## The built-in default configuration
 
 The built-in default gains a third filament after PLA: name "G-Flex PETG", colour
-`#9aa0a6`, its configuration profiles those of
-[the first open choice](#open-choice-one-configuration-profile-for-g-flex-petg-or-two),
-each on the G-Flex filament profile and the printer of the document. PETG stays the first
-filament and Structural its first configuration profile, so a plate sliced with the default
-and no choice is unchanged.
+`#9aa0a6`, with one configuration profile on the G-Flex filament profile and the printer of
+the document:
+
+- name "Standard";
+- purpose "tough parts that bend; Polymaker advises a standard nozzle for the strongest
+  layers";
+- the process profile and the replaced process settings of PETG's Structural: 0.24 mm
+  layers, 6 walls, 40% gyroid infill, 5 top and 5 bottom layers, supports on with gaps of
+  0.24 mm below the part and 0.5 mm beside it.
+
+One configuration profile, because the first thing to learn is whether G-Flex PETG prints
+well through the 0.6 mm High Flow nozzle at all; a second is one entry in a configuration
+and needs no code. PETG stays the first filament and Structural its first configuration
+profile, so a plate sliced with the default and no choice is unchanged.
 
 ## The table of filament profile names
 
@@ -167,12 +185,44 @@ are. The relay names a spool by it when a printer reports that id. No printer is
 the H2S's list of filaments has no entry for G-Flex PETG, and the spool in the AMS reported
 Generic PETG's id (seen Sun 2026-12-13).
 
-## The send's line in the log
+## What the log holds of a send
 
-The relay's line `send` gains `print_from`, the filament source the send named, as the
-delivery job's record already holds it. Today no line written at a send holds it, so which
-spool a print was sent to can be read only from the printer's messages afterwards. It is a
-unit and a slot number: nothing secret, and the design changes no security rule.
+Decisions about the Send step need to be made from what real prints and real choices were,
+so the log must answer, for every send, without the printer's messages: what the plate
+needed, what the printer offered, what PenguinSlicer preselected, and what was sent.
+
+Today no line written at a send holds any of it. The print of Sun 2026-12-13 08:46 PT
+started from slot 1 while the rule preselects slot 2 for such a plate, and the log cannot
+say whether the page preselected slot 2 and the user changed it.
+
+The relay's line `send`, for a send accepted or refused, holds:
+
+- `needs`: the plate's material, filament profile id, nozzle diameter and nozzle flow, as
+  the sliced file's summary gives them;
+- `sources`: each filament source the printer reported, with its place, its material, its
+  filament profile id, whether a tag was read, whether it is the loaded one and whether it
+  can be chosen; and the nozzle the printer reported;
+- `preselected`: the place the relay's rule preselects for this plate from those sources at
+  this moment, or `null`;
+- `print_from`: the place the send named, or `null`;
+- `changed`: whether `print_from` differs from `preselected`.
+
+`preselected` is worked out by the relay at the send from the same rule and the same report
+the printer's status is made from, so it needs nothing from the page and cannot be
+misreported by it. A page whose status was a few seconds older may have shown another
+preselection; so the page also writes a line of its own, `source_chosen`, each time a user
+picks a source other than the preselected one on the Send step, with the place shown as
+preselected and the place picked. The two together tell a user's choice from a change at
+the printer between the status and the send.
+
+Each field is a place, a material, an id of Orca's or a figure: nothing secret, nothing that
+names a person or a network, and the design changes no security rule. The colour and the
+name of a spool are left out of the line; the printer's messages hold them.
+
+The log's reader gains a report of sends (*proposed:* `--report sends`): one line a send,
+with the time, the plate's filament profile, the preselected place, the place sent, and
+whether it was changed, so that the question "how often is the preselection wrong, and
+how" is one command.
 
 ## New entities and identifiers
 
@@ -192,265 +242,53 @@ unit and a slot number: nothing secret, and the design changes no security rule.
   holds one id in several files (Generic PETG for the 0.2 mm nozzle is a file of its own
   with `GFG99`), and its real rule is one id, one short name.
 
-## Open choice: one configuration profile for G-Flex PETG, or two
+## The Send step and the G-Flex spool
 
-**What it is.** The configuration profiles the Profile menu offers once "G-Flex PETG" is
-picked. Each costs one entry in the built-in default and one slice in the real-Orca suite.
-A configuration profile cannot change a filament setting, so every one of G-Flex PETG's
-prints at the same temperature, fan and flow limit.
+Nothing is built for it: the preselection rule stays, and spools are told apart by how they
+are set on the printer's screen.
 
-**Today.** PETG has four configuration profiles (Structural, Pulley, Mount, Draft) and PLA
-one (Standard). None of PETG's has been printed in G-Flex PETG. The two in question:
-
-| Configuration profile | Layer | Walls | Infill | Top and bottom layers |
-|---|---|---|---|---|
-| Structural | 0.24 mm | 6 | 40% gyroid | 5 and 5 |
-| Draft | 0.30 mm | 2 | 10% lightning | the process's top, 2 bottom |
-
-Structural's process asks for more flow on its inner walls and infill than any PETG
-profile gives it (about 45 mm³/s), so there the filament's flow limit sets the speed; what
-that does to a whole part is measured under
-[the flow limit of the first G-Flex prints](#open-choice-the-flow-limit-of-the-first-g-flex-prints).
-
-**The options.**
-
-1. **One, Structural, with PETG's Structural settings.** A user who picks G-Flex PETG gets
-   it with no second choice, as with PLA. The part is as tough as the material allows,
-   which is what the material is bought for. A user who wants a quick check of shape slices
-   the plate with PETG's Draft and prints it from an ordinary PETG spool: the shape is the
-   same and the filament cheaper.
-2. **Two, Structural and Draft.** A user can print a quick G-Flex PETG part without
-   changing the filament. With 2 walls and 10% lightning infill it bends and breaks nothing
-   like the real part, so it checks shape and fit only, which ordinary PETG's Draft already
-   does. It does show whether the filament prints at all, on a small part, with a quarter
-   of the plastic.
-3. **Two, Structural and one made for bending** (few walls, low gyroid infill, more top and
-   bottom layers), so a part can be made stiff or springy from one material. Nobody has
-   printed either; its figures would be a guess until test prints.
-
-**Recommendation: option 1.** The first thing to learn is whether G-Flex PETG prints well
-through the 0.6 mm High Flow nozzle at all, and one configuration profile keeps that test
-simple. A second is one entry in a group's configuration and needs no code, so it can
-follow the first prints, when it is known what the parts are.
-
-**Not known.** How stiff a 6-wall part of Shore 65D material is in the hand. Whether PETG's support gaps (0.24 mm below the part, 0.5 mm beside it)
-release from a blend with TPU in it; Polymaker suggests PLA as the support interface, which
-needs two filaments in one plate, and the wizard offers one. Whether the blend grips the
-textured PEI plate too hard at 70 °C (Polymaker says PEI with no glue).
-
-## Open choice: how the Send step tells the G-Flex spool
-
-**What it is.** The Send step preselects a filament source for the plate, and the user can
-change it. The relay chooses: among the sources the printer reports as the plate's
+The rule, as the relay has it: among the sources the printer reports as the plate's
 material, first those whose filament profile id is the plate's, then all of them; within
 either group the loaded source, else the first AMS slot, else the external spool. A source
-of the plate's material gets no warning whatever its filament profile: the owner ruled on
-Mon 2026-12-07 that filament profiles of one material are interchangeable. G-Flex PETG is
-the first case where they are not.
+of the plate's material gets no warning whatever its filament profile (the owner, Mon
+2026-12-07). G-Flex PETG is the first case where two filament profiles of one material are
+not interchangeable, and the printer's list has no entry for it, so:
 
-**Today, with the AMS as it was on Sun 2026-12-13.** Slots 1, 3 and 4 hold ordinary PETG
-and report PolyLite PETG (`GFG60`). Slot 2 holds G-Flex PETG and reports Generic PETG
-(`GFG99`), set so on the printer's screen because the printer's list has no G-Flex entry.
-Every PETG configuration profile of the built-in default is on Generic PETG, so:
+- **A G-Flex slot set to Generic PETG is the first choice of every ordinary PETG plate**,
+  being the only source of that plate's own filament profile, and would be printed at
+  255 °C, 15 °C over Polymaker's range. So the G-Flex slot is set on the printer's screen to
+  a PETG entry that no configuration profile uses (any but Generic PETG).
+- **Set so, it is one PETG source among the others**, and is still preselected for an
+  ordinary plate whenever it is the loaded one. Whether the H2S leaves a filament loaded
+  after a print is not seen.
+- **A G-Flex plate preselects ordinary PETG** unless the G-Flex spool is loaded: no source
+  reports `PMPE20`.
 
-- **An ordinary PETG plate preselects slot 2, the G-Flex spool**, the only source of its
-  own filament profile, and would print it at 255 °C, 15 °C over Polymaker's range. This is
-  so now, before any change. The print of Sun 2026-12-13 08:46 PT started from slot 1; the
-  log does not say whether the page preselected slot 2 and the user changed it.
-- **A G-Flex plate preselects ordinary PETG.** No source reports `PMPE20`, so the loaded
-  PETG source is taken, else slot 1. Ordinary PETG would be printed at 245 °C and at up to
-  24 mm³/s, twice the flow its own profile allows, which is likely to under-extrude.
+So while G-Flex PETG is in the AMS, the user checks the preselected spool at every send.
+How often the preselection is wrong, and whether users catch it, is what
+[the log of a send](#what-the-log-holds-of-a-send) is there to show; the options not taken
+(no preselection when no source reports the plate's filament profile; telling the printer
+the spool's real filament) are a backlog entry that waits for that evidence.
 
-Nothing on the page says the preselected spool may be the wrong one.
+## The owner's decisions
 
-**The options.**
+Decided Mon 2026-12-14, each from the options and backing of this document's first draft
+(pull request 158's history holds them):
 
-1. **Nothing built; the spools are told apart by how they are set on the printer's
-   screen.** Set the G-Flex slot to a PETG entry that no configuration profile uses, so an
-   ordinary PETG plate no longer finds it as the only source of its own filament profile.
-   It is then one PETG source among four, and is still preselected whenever it is the
-   loaded one, which is likely straight after a G-Flex print (whether the H2S keeps a
-   filament loaded after a print is not seen). A G-Flex plate preselects ordinary PETG
-   unless the G-Flex spool is loaded. The user must check the spool at every send while
-   G-Flex PETG is in the AMS. Costs nothing to build.
-2. **No preselection when no source reports the plate's own filament profile.** The Send
-   step then shows the sources with none chosen, the user picks one, and Send waits for the
-   pick. A G-Flex plate never lands on a spool by default. An ordinary PETG plate
-   preselects only a spool set to Generic PETG on the printer's screen: with the ordinary
-   spools set to Generic PETG and the G-Flex slot set to any other PETG entry, ordinary
-   plates preselect as today and never take the G-Flex slot. With the AMS as it was on Sun
-   2026-12-13 (ordinary spools on PolyLite PETG), every ordinary plate needs a pick until
-   the spools are set again. It narrows the ruling of Mon 2026-12-07: a same-material
-   source of another filament profile is still accepted without a warning, but no longer
-   chosen for the user. One rule of the relay and its tests change; the page already shows
-   a plate with no source preselected.
-3. **An own filament profile may say which printer ids stand for it, and the preselection
-   honours that.** The G-Flex filament profile would say "a spool the printer reports as
-   Bambu PETG Translucent (or another entry the owner keeps for it) is this filament". A
-   G-Flex plate then preselects that slot and an ordinary plate does not prefer it. The
-   slot is misnamed on the printer's own screen and in Bambu's apps, and that entry can no
-   longer be used for its real filament in this group. It adds a field to the sliced
-   file's summary and a rule to the relay.
-4. **The printer is told the spool's real filament.** PenguinSlicer sets a slot's filament
-   on the printer to `PMPE20` from the page, as Bambu Studio does for a filament of the
-   user's own. The printer then reports `PMPE20`, the page names the spool "Polymaker
-   G-Flex PETG", and the rule of today preselects rightly both ways. Whether the H2S
-   accepts and keeps an id its list does not hold is believed from Orca's source, not
-   seen; it needs a calibration run at the H2S, a new command of the connector and a place
-   on the page to set a slot. It is a feature of its own.
-
-**Recommendation: option 2 now, and option 4 as a backlog entry** with its calibration run
-first. Option 2 is the only small one under which no plate reaches the wrong spool unless
-the user picks it, and its cost is one pick at a send, or setting the ordinary spools to
-Generic PETG once. Option 1 leaves both wrong preselections in place. Option 3 builds a
-lasting rule around a misnamed slot.
-
-**Not known.** Whether the H2S keeps a filament id outside its list (option 4). Whether the
-H2S leaves a filament loaded after a print, which decides how often option 1's wrong
-preselection happens. How often a group has spools of one material set to different
-entries, which decides how often option 2 asks for a pick.
-
-## Open choice: the flow limit of the first G-Flex prints
-
-**What it is.** The filament profile's flow limit through the High Flow nozzle, the value
-the table above gives as 24 mm³/s. Where a move asks for more plastic than the limit, Orca
-slows the move to fit it.
-
-**Today.** Generic PETG's limit is 12 mm³/s, and every part printed so far was sliced with
-it. Polymaker's page says to set 24 for G-Flex PETG; its H2S preset says 12 for a standard
-nozzle and 40 for a High Flow one; its page warns that a High Flow nozzle weakens the bond
-between layers. Polymaker publishes no data sheet, so no measured property of the material
-stands behind any of the three figures.
-
-**Measured** (Orca's estimate, Mon 2026-12-14, the elevator's top bearing block with
-Structural's settings, Generic PETG with only the flow limit changed):
-
-| Flow limit | Estimated print | Against 12 |
-|---|---|---|
-| 12 mm³/s | 3 h 21 min | |
-| 15 mm³/s | 3 h 8 min | 13 min less |
-| 20 mm³/s | 2 h 57 min | 24 min less |
-| 24 mm³/s | 2 h 54 min | 27 min less |
-
-Doubling the limit shortens this part by about a seventh: most of its time goes to moves
-the flow limit does not govern.
-
-**The options.**
-
-1. **12 mm³/s.** A G-Flex part prints at the speed PETG parts print at now, so the first
-   prints change the material and the temperature and nothing else. If layers split, speed
-   is not a suspect. Costs 27 minutes on a part of this size.
-2. **24 mm³/s, Polymaker's page.** The fastest figure Polymaker gives without a High Flow
-   nozzle in mind. If layers split, the cause may be the nozzle, the speed or both.
-
-**Recommendation: option 1**, and raise the limit once a part has been bent across its
-layers by hand and held. The time at stake is small and the answer it buys is clean.
-
-**Not known.** Whether layers bond at either figure through this nozzle.
-
-## Open choice: a filament profile for Polymaker PETG
-
-**What it is.** The ordinary PETG spools the owner prints with are Polymaker PETG, the new
-formula that replaces PolyLite PETG (the owner, Mon 2026-12-14). Every PETG configuration
-profile prints them with Orca's Generic PETG. A second own filament profile,
-`Polymaker PETG @BBL H2S`, could print them as Polymaker says.
-
-**Today, and what Polymaker says.** Its page: 240 to 260 °C, fan 20 to 60 percent, up to
-22 mm³/s on a stock Bambu printer and 32 with a high-flow hot end, "high-flow formulation";
-no warning about the nozzle. Its H2S preset (the same repository, for the 0.4 mm nozzle)
-gives values for the standard nozzle only:
-
-| Setting | Generic PETG | Polymaker's preset |
-|---|---|---|
-| Nozzle temperature | 255 °C | 260 °C |
-| Flow limit | 12 mm³/s | 20 mm³/s |
-| Fan, least to most | 40 to 90 percent | 30 to 50 percent |
-| Fan at the side of the chamber | 0 | 70 percent |
-| A layer shorter than this is slowed | 12 s | 10 s |
-| Flow ratio | 0.95 | 1 |
-| Density | 1.27 | 1.30 |
-| `filament_id` | `GFG99` | `PMPE06` |
-
-On the bearing block above, 20 mm³/s with the preset's temperature and fan is estimated at
-2 h 56 min against 3 h 21 min: 25 minutes less. The larger change is the fan: every source
-of [the PETG research](../research/2026-12-05-print-profiles-for-robot-parts.md#cooling-for-stronger-layers)
-agrees that less fan makes PETG stronger across its layers, the owner kept the fan as
-Generic PETG has it until a print shows the gain (Sat 2026-12-05), and Polymaker's own
-figure for this filament is about half of Generic PETG's.
-
-**The options.**
-
-1. **Not now.** PETG parts print as they do. The backlog's entry on cooling stands.
-2. **Add "Polymaker PETG" to the built-in default as a filament of its own**, with PETG's
-   four configuration profiles on the new filament profile, beside PETG, which stays on
-   Generic PETG and stays first. A user picks it when the spool is Polymaker's. The
-   Filament menu has four entries. The printer's spools would be set to an entry kept for
-   it under the second open choice's rule, or picked by hand.
-3. **Move the built-in default's PETG to the new filament profile.** One entry, and every
-   group on the default prints any PETG spool, whoever made it, hotter and with half the
-   fan.
-
-**Recommendation: option 2, built with this design**, since it is one more file of the
-kind this design adds, and it is the filament most of the owner's parts are made of. The
-flow ratio stays the parent's 0.95 for the High Flow nozzle, for which the preset gives no
-value: it sets the size of every hole and tooth, and the Pulley profile's accuracy was
-tuned with it. Option 3 changes what other groups get for a spool that may not be
-Polymaker's.
-
-**Not known.** Everything a print shows: whether parts at 260 °C and half the fan are
-stronger, whether overhangs and bridges suffer from less fan, whether teeth and holes keep
-their size. No High Flow figure of Polymaker's exists for this filament.
-
-## Open choice: a warning for a nozzle the vendor advises against
-
-**What it is.** A message to the user that Polymaker advises a standard nozzle for G-Flex
-PETG, where the plate is sliced for a High Flow one.
-
-**Today.** No filament profile carries a vendor's advice, and no message of this kind
-exists. The Send step already refuses a plate sliced for another nozzle than the printer
-reports. The built-in default names one printer, the H2S with the 0.6 mm High Flow nozzle,
-so under it every G-Flex plate is sliced for a High Flow nozzle.
-
-**The options.**
-
-1. **No message; the advice is in the configuration profile's purpose**, the line a user
-   reads when picking it: "tough parts that bend; Polymaker advises a standard nozzle for
-   the strongest layers". No code.
-2. **A warning on the Settings step whenever the filament and the nozzle are such a pair.**
-   An own filament profile gains "nozzle kinds its vendor advises against", the table of
-   settings carries it to the page, and the page shows the warning. With one printer in
-   the configuration it shows on every G-Flex plate, and the user can do nothing about it
-   short of changing the nozzle on the printer and the printer in the configuration.
-3. **The same warning at Send.** As late as it can be, after the plate is sliced.
-
-**Recommendation: option 1 now.** A warning that shows every time and cannot be acted on
-teaches people to pass warnings by. Whether the advice matters on this printer is what the
-first prints show: if layers hold, a warning would be wrong; if they do not, the answer is
-a change to the filament profile or not offering the filament for this nozzle, not a
-message. Option 2 earns its place when a configuration can hold printers with both nozzle
-kinds, so that the user has a choice to make.
-
-**A swap of the nozzle does not help yet.** The owner has other nozzles and could fit a
-standard one (the owner, Mon 2026-12-14). The profile catalog slices every plate for the
-High Flow nozzle, and the Send step refuses a plate sliced for a High Flow nozzle when the
-printer reports a standard one, so a user who followed a warning and swapped the nozzle
-could not send the plate. Slicing for a standard nozzle is a feature of its own (a second
-nozzle kind in the catalog and a printer for it in the configuration) and is what would
-make options 2 and 3 useful. The owner plans it soon and does not use Bambu Studio, so
-until it is built G-Flex PETG is printed through the High Flow nozzle only. The G-Flex
-filament profile is ready for it: it fits the 0.4 mm nozzle and holds Polymaker's
-standard-nozzle values (230 °C, 12 mm³/s, flow ratio 1, 1 mm of retraction), which are the
-exact case Polymaker's preset is written for. The nozzle that came with the owner's H2S is
-0.4 mm; that it is a standard one is believed, and the printer's own report of its nozzle
-says which once it is fitted.
-
-**Not known.** Whether G-Flex PETG's layers are weaker through the High Flow nozzle at all.
+| Choice | Decision |
+|---|---|
+| Configuration profiles for G-Flex PETG | One, named Standard, with PETG's Structural settings |
+| How the Send step tells the G-Flex spool | Nothing built; spools are told apart on the printer's screen |
+| What the log holds of a send | Enough to understand real prints and choices: built with this design |
+| The flow limit of the first G-Flex prints | 12 mm³/s |
+| A filament profile for Polymaker PETG, the owner's ordinary spools | Not now; the backlog's entry on cooling stands |
+| A warning for a nozzle the vendor advises against | No message; the advice is in the configuration profile's purpose |
 
 ## Outside systems
 
 | System | What the design rests on | Ground |
 |---|---|---|
-| The pinned Orca 2.4.2 | It slices with the G-Flex filament profile; the replaced settings reach the sliced file; it ignores settings it does not know; it holds one value for `slow_down_min_speed`; 245 °C above the range raises no warning | Seen Sun 2026-12-13: the sample part sliced with the proposed profile, 245 °C and 24 mm³/s in the file, fan commands present; the last three also read in its source. The real-Orca suite keeps it true |
+| The pinned Orca 2.4.2 | It slices with the G-Flex filament profile; the replaced settings reach the sliced file; it ignores settings it does not know; it holds one value for `slow_down_min_speed`; 245 °C above the range raises no warning | Seen Sun 2026-12-13: the sample part sliced with the proposed profile, 245 °C in the file, fan commands present; the last three also read in its source. The real-Orca suite keeps it true |
 | The H2S | A slot set to PETG on the screen reports material `PETG`, a nozzle range of 220 to 270 °C and the id of the entry chosen; it has no entry for G-Flex PETG | Seen Sun 2026-12-13 in the printer's messages. The simulated printer's scenarios already hold a PETG slot with `GFG99` |
 | The H2S | It prints a file at 245 °C from a slot set to a PETG entry | Believed: 245 °C is inside the range every PETG slot reported, and a 255 °C file printed from slot 1, set to PolyLite PETG, on Sun 2026-12-13. If wrong, how the printer refuses is not known either; the page shows whatever state and message the printer reports |
 | The H2S | It does not compare the sliced file's filament id (`PMPE20`) with the slot's (`GFG99`) at the start of a print | Believed: the start names only the slot, and the print of Sun 2026-12-13 ran a `GFG99` file from a `GFG60` slot without a prompt, which shows it for two ids of its own list, not for one outside it. If wrong, the printer waits for a person at the start, which the page shows as waiting for a person |
@@ -483,16 +321,23 @@ In the slice service's fast suite unless it says otherwise.
 - For every own filament profile checked in: its catalog file equals its parent's catalog
   file with the own file's contents written over it. The table of this design is not typed
   again in a test.
-- The built-in default's new configuration profiles pass the checks every one of it passes
+- The built-in default's new configuration profile passes the checks every one of it passes
   (names in the catalog, overrides accepted, supports on); the count of the catalog's
   filaments in the table of settings is 137.
 - The table of filament profile names holds `PMPE20`, in the contract's example and in the
   relay's copy (the two existing checks).
-- Printer delivery's fast suite: the relay's line `send` holds `print_from`; and, under
-  option 2 of the second open choice, the changed rule of the choice.
+- Printer delivery's fast suite: the relay's line `send` holds `needs`, `sources`,
+  `preselected`, `print_from` and `changed`, for a send accepted and for one refused; with
+  the AMS of Sun 2026-12-13 as the report, a Generic PETG plate sent to slot 1 reads
+  `preselected` slot 2 and `changed` true; a send with no report from the printer holds
+  `sources` `null` and does not fail.
+- The wizard's fast suite: picking another source than the preselected one writes
+  `source_chosen` once, with both places; picking the preselected one writes nothing.
+- The front server's fast suite: the report of sends prints one line a send from a log
+  folder holding the lines above, and the page's line is accepted and written.
 - The real-Orca suite: its existing slice of a real part with each configuration profile of
-  the default covers the new ones, and asserts for a G-Flex one that the file prints at
-  245 °C; its existing check holds the checked-in catalog to the script.
+  the default covers the new one, and asserts for it that the file prints at 245 °C; its
+  existing check holds the checked-in catalog to the script.
 
 No joined test: nothing here is shown only by real processes together.
 
@@ -512,17 +357,23 @@ No joined test: nothing here is shown only by real processes together.
 - The slice service's guide and details describe the catalog as Orca's profiles only; both
   gain the own filament profiles, and the steps for taking a new Orca version gain "an own
   filament profile that fails the build".
-- The relay's line `send` does not hold `print_from`.
-- Under option 2 of the second open choice: the relay's rule of the choice, printer
-  delivery's guide and details and the comment in the relay's code, which say filament
-  profiles of one material are interchangeable for the preselection, and the wizard's guide
-  where it describes the preselected source.
+- The relay's line `send` holds none of `needs`, `sources`, `preselected`, `print_from` and
+  `changed`; the page writes no `source_chosen`; the log's reader has no report of sends.
+  The contract of the relay and its caller, the contract of the wizard and the front server
+  (the page's lines) and the three components' details gain them.
+- Printer delivery's guide says filament profiles of one material are interchangeable; it
+  gains the one case where they are not and what the user does about it.
 - [What the H2S sends](../orchestration/printer/h2s-messages.md) and the component table of
   `CLAUDE.md` list an AMS as unseen; the print of Sun 2026-12-13 is recorded there.
 - The research document says Orca warns at 245 °C and gives `slow_down_min_speed` two
   values; both are corrected to what this design says.
-- The plan: the backlog entry loses G-Flex PETG, and a new entry records "the printer told
-  a spool's real filament" (option 4) with its calibration run.
+- The plan: the backlog entry loses G-Flex PETG and gains what is known of the owner's
+  ordinary spools (Polymaker PETG, the new formula, and Polymaker's figures for it, from
+  the research). A new entry records the preselection when two filament profiles of one
+  material differ, with its two options (no preselection when no source reports the plate's
+  filament profile; the printer told a spool's real filament, which needs a calibration
+  run) and that it waits for what the log of sends shows. The entry for nozzle options, if
+  the plan has none, records the warning that belongs with it.
 
 ## Adversarial review (folded in)
 
@@ -536,8 +387,8 @@ printer and Polymaker's data. What they changed:
 - `slow_down_min_speed` left the table (its value is the parent's), and the build refuses
   a replaced value equal to the parent's. The count of left-out settings is 33, three of
   which the pinned Orca knows.
-- The preselection is described as the relay does it, the loaded source first; option 1's
-  claim was too strong, and the option of no preselection was added and is now recommended.
+- The preselection is described as the relay does it, the loaded source first; the first
+  draft's claim for setting the slot on the printer's screen was too strong.
 - A G-Flex plate on ordinary PETG is named for its flow, not only its temperature.
 - The printer's rows state exactly what was seen (slot 1, PolyLite PETG) and add the
   comparison of filament ids as believed.
@@ -555,4 +406,8 @@ Lenses: identity (the new section); single source (two existing copies, both hel
 tests; the table is not retyped in a test); state, configuration and secrets (nothing
 new); placement (the choice stays in the relay); retiring (the differences list); naming
 (the terms); security (no rule touched; the log gains a unit and a slot number);
-proportionality (no operator step; option 2 adds at most one pick at a send).
+proportionality (no operator step).
+
+After the owner's decisions of Mon 2026-12-14 the open choices were folded into the text,
+and the section on what the log holds of a send was written new; it has not been through
+the two reviews, and the build's review of the whole covers it.
