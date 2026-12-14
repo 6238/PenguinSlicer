@@ -12,7 +12,7 @@ import traceback
 
 import pytest
 
-from penguin_delivery_relay import RelaySettings, SecretKeys
+from penguin_delivery_relay import Relay, RelaySettings, SecretKeys
 from penguin_delivery_relay.service import MAX_TRACE_CHARS, trace_text
 
 from service_fakes import (ALEX, BUILD_TIME, CODE_OF, GROUP, SAM, Bench, running,
@@ -50,8 +50,12 @@ def test_every_line_is_a_component_an_event_and_plain_json_fields(bench):
         assert not CALLERS & set(fields), (event, fields)
         if event != 'printer_ending':
             # `printer_ending` names every field of the contract's line, null where the
-            # ending or the printer's report has none (relay-caller.md, "The log").
-            assert None not in fields.values(), (event, fields)
+            # ending or the printer's report has none (relay-caller.md, "The log"); `send`
+            # names its six fields about the choice of source likewise ("The line of a
+            # send"), and leaves out every other field that is unset.
+            named = Relay.SEND_CHOICE_FIELDS if event == 'send' else ()
+            assert None not in [value for key, value in fields.items()
+                                if key not in named], (event, fields)
 
 
 def test_the_relay_writes_no_file_no_output_and_no_log_of_its_own(bench, monkeypatch,

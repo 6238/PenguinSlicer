@@ -3056,8 +3056,21 @@ identity's slice jobs are counted, since they take the slicer's places as any ot
 `level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
 whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
 passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
-them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
-naming the oldest moment the log holds, since it keeps ninety days). With `--report errors`
+them), `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
+naming the oldest moment the log holds, since it keeps ninety days) and `sends`
+(`log_reading.report_sends`, from the relay's `send` lines,
+[the line of a send](../contracts/relay-caller.md#the-line-of-a-send): under the heading the
+line "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot users
+call slot 2.", then one line a send, `Sat 12-13 08:46:02.481 PT  Generic PETG  preselected
+ams unit 0 slot 1  sent ams unit 0 slot 0  changed  accepted`: the time; the plate's
+filament profile, its `needs.filament_id` named by the relay's `FILAMENT_PROFILE_NAMES` where
+the table holds it, else the id, else `needs.material`, else `-`; the place `preselected` and
+the place `print_from` (`external spool`, `ams unit U slot S`, or `none` for `null`);
+`changed` or `as preselected`; and `accepted`, `repeated` (`repeat` true) or `refused` with
+its `code`. A `send` line written before it held `changed` prints the time, "(written before
+the line held the choice)" and its answer; a `429` line is left out, having reached no rule.
+The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`; with
+none, "No send in this time."). With `--report errors`
 or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
 `since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
 `flooding_pages` and `groups`, each group's `first` and `last` in Pacific time beside
@@ -3066,8 +3079,8 @@ or `--report slicing`, `--json` prints the report as one JSON object instead (`r
 `most_waiting`); the other reports ignore it. These two reports are what
 [the regular look for errors](../.claude/commands/error-look.md) reads
 (`tests/test_log_reading.py`). Statuses: 0, 1 the
-bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`
-and `hours` leave out the test identity's lines (a line whose `user_key` or `group` is the
+bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`,
+`hours` and `sends` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
 "(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
 figures count users alone; without `--report` every line is printed, and `--user

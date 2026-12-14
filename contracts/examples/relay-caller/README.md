@@ -23,6 +23,7 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | [paired-printer-record-last-ending.json](paired-printer-record-last-ending.json) | A paired-printer record holding the last ending of a delivery job that failed (`last_ending`) |
 | [log-line-printer-ending.json](log-line-printer-ending.json) | The relay's line for the printer's word alone: `FAILED` with `0300-400C` in `fail_reason`, `print_error` cleared, a level-3 health report standing |
 | [log-line-printer-notice.json](log-line-printer-notice.json) | The relay's line when a printer notice comes |
+| [log-line-send.json](log-line-send.json) | The relay's line for a send accepted: a Generic PETG plate sent to the AMS's first slot (place `slot` 0) while the relay preselected its second (`slot` 1), the one slot set to Generic PETG, so `changed` true |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md): the group 6238 (Popcorn Penguins), its printer

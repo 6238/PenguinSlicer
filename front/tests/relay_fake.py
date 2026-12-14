@@ -5,7 +5,7 @@ the printer", item 1).
 The front server is handed a *relay package*: an object offering the names the contract's
 import lists (`Relay`, `RelaySettings`, `SecretKeys`, `Asker`, `SlicedFile`, `PlateNeeds`, `Answer`,
 `Subscription`, `SliceUse` and the five exceptions), and from PR-4 `pack_connector` with
-`ConnectorFiles` and `ConnectorUnusable`. This module is that package for the fast suite,
+`ConnectorFiles` and `ConnectorUnusable`, and `FILAMENT_PROFILE_NAMES`. This module is that package for the fast suite,
 until printer delivery's `penguin_delivery_relay` replaces it (item 10).
 
 What a test controls:
@@ -106,6 +106,11 @@ WHEEL_NAME = "penguin_delivery_connector-1.1.0-py3-none-any.whl"
 ADDRESS_PLACEHOLDER = "__PENGUINSLICER_ADDRESS__"
 #: The fixed time of every member of the stand-in's wheel, so that two packings agree.
 _WHEEL_TIME = (2026, 1, 1, 0, 0, 0)
+
+#: The table of filament profile names (contracts/sliced-file.md, "Filament profile names"),
+#: the contract's own example, which the relay's copy is held to.
+FILAMENT_PROFILE_NAMES = json.loads(
+    (EXAMPLES.parent / "filament-profile-names.json").read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True)
