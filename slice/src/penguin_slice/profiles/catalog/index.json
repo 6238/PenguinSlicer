@@ -1086,6 +1086,14 @@
         {
             "compatible_printers": [
                 "Bambu Lab H2S 0.4 nozzle",
+                "Bambu Lab H2S 0.6 nozzle"
+            ],
+            "file": "filament/Polymaker_G-Flex_PETG__BBL_H2S.json",
+            "name": "Polymaker G-Flex PETG @BBL H2S"
+        },
+        {
+            "compatible_printers": [
+                "Bambu Lab H2S 0.4 nozzle",
                 "Bambu Lab H2S 0.6 nozzle",
                 "Bambu Lab H2S 0.8 nozzle"
             ],
