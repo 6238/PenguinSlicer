@@ -321,7 +321,11 @@ const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   connectionChange, caseShown, seen,
 });
 opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
-const sending = createSending({ api, clock: realClock, store, slicing, printerStatus, printing });
+// The page's line when the user picks a filament source other than the preselected one.
+const sending = createSending({
+  api, clock: realClock, store, slicing, printerStatus, printing,
+  sourceChosen: (line) => reports.sourceChosen(line).catch(() => {}),
+});
 const sendStep = createSendStep(document.querySelector('section.step[data-step="send"]'), {
   slicing, result, store, root: document.getElementById('wizard'), sending,
   openPrinterDetails: () => printerIcon.open(), caseShown,
