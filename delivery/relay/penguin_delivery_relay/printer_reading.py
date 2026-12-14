@@ -183,7 +183,8 @@ def class_of_name(name) -> Optional[str]:
 #: the file's download (1.3 s), and the whole preparation, homing and levelling included, is
 #: in RUNNING, told apart only by the stage.
 MAIN_STATES: dict[str, str] = {
-    'IDLE': 'believed: Orca and the printer library',
+    'IDLE': 'seen Sun 2026-12-13: an idle H2S with an AMS before the first print from it, '
+            'stg_cur -1 (the idle reports of Sat 2026-12-05 read FINISH)',
     'PREPARE': f'{_SEEN_FIRST_PRINT}, for 1 s after the start, before RUNNING',
     'SLICING': 'believed: Orca (a print sliced in Bambu\'s cloud)',
     'RUNNING': f'{_SEEN_FIRST_PRINT}, through the preparation and the layers',
@@ -756,8 +757,9 @@ class UnitKind:
 #: `ams_2_pro`'s kind, numbers, slots and presence bits, seen Sun 2026-12-06 on the H2S: its
 #: `info` an eight-digit hexadecimal text whose low four bits are 3, unit 0, four slots,
 #: `tray_exist_bits` hexadecimal text going "0", "2", "3", "7", "f" as spools went into slots
-#: 1, 0, 2 and 3, `ams_exist_bits` "1"; whether a start can name its slots is still believed
-#: (no print from the AMS yet). A slot's presence: for a unit of a kind below 4, bit
+#: 1, 0, 2 and 3, `ams_exist_bits` "1"; a start naming unit 0 slot 0 (`use_ams` true,
+#: `ams_mapping` [0]) seen Sun 2026-12-13, the H2S drawing from that slot; other slots and
+#: units believed. A slot's presence: for a unit of a kind below 4, bit
 #: `unit * 4 + slot` of `tray_exist_bits`; for an AMS HT unit (128 to 135, one slot), bit
 #: `16 + unit - 128` of `tray_exist_bits` (`ams_exist_bits` bit `4 + unit - 128` says only
 #: whether the unit itself is there).
@@ -781,7 +783,9 @@ TRAY_NOW_SLOTS = range(0, 16)
 #: The extruder's `snow`: the unit in bits 8 to 15, the slot in bits 0 to 7; these units are
 #: the external spool, and this value is nothing loaded. Seen on the H2S: 0xFF00 the external
 #: spool (Sat 2026-12-05), 0xFFFF nothing loaded and 0 to 3 unit 0's slots (Sun 2026-12-06);
-#: 254 as the external spool's unit believed.
+#: a print's own loading seen Sun 2026-12-13: `tray_tar` and `star`, then `snow`, then
+#: `tray_now` naming the slot in the change of filament, and all back to nothing in the last
+#: layer. 254 as the external spool's unit believed.
 SNOW_NOTHING = 0xFFFF
 SNOW_EXTERNAL_UNITS = frozenset({254, 255})
 #: A slot's fields: its material, colour and name, and the fields whose value, not all
@@ -798,7 +802,8 @@ MATERIAL_FIELD, COLOUR_FIELD, SPOOL_NAME_FIELD = 'tray_type', 'tray_color', 'tra
 IDENTIFIED_FIELDS = ('tray_uuid', 'tag_uid')
 #: The id of the filament profile the printer reports for a spool. Seen Sun 2026-12-06 for
 #: spools without a tag: `GFG60` once PETG was set on the printer's screen, `GFL99` where the
-#: printer filled PLA by itself, `GFA05` for a slot set earlier; a tagged spool's believed
+#: printer filled PLA by itself, `GFA05` for a slot set earlier; `GFG99` for a slot set on the
+#: screen to Generic PETG (Sun 2026-12-13); a tagged spool's believed
 #: (Orca's source) to be its own profile's. Named by the contract's table of filament profile
 #: names (plate_fit.PROFILE_NAMES).
 PROFILE_ID_FIELD = 'tray_info_idx'

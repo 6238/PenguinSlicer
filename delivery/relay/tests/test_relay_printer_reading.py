@@ -98,6 +98,12 @@ def test_the_stages_of_the_first_real_print_are_marked_seen():
         assert pr.MAIN_STATES[state].startswith('seen Sat 2026-12-05'), state
 
 
+def test_the_readings_of_the_first_print_from_the_ams_are_marked_seen():
+    """The first print from the AMS, Sun 2026-12-13 (docs/orchestration/printer/
+    h2s-messages.md): the idle printer before the send read IDLE."""
+    assert pr.MAIN_STATES['IDLE'].startswith('seen Sun 2026-12-13')
+
+
 @pytest.mark.parametrize('number, kind', [(0, 'printing'), (13, 'preparing'),
                                           (29, 'preparing'), (49, 'preparing'),
                                           (16, 'waiting_for_person'), (-1, None), (255, None),

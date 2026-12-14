@@ -2371,9 +2371,11 @@ G-Flex slot were set to Generic PETG, it would be the first choice for every ord
 Generic PETG plate, being the only spool of that plate's own profile, and such a plate would
 print on G-Flex at 255 °C, 15 °C over Polymaker's range. So whoever loads G-Flex PETG sets
 its slot, on the printer's screen, to a PETG entry other than Generic PETG. Set that way,
-the G-Flex spool is one PETG spool among the others: it is still preselected for an ordinary
-plate whenever it is the spool loaded in the nozzle, and a G-Flex plate preselects an
-ordinary PETG spool unless the G-Flex one is loaded. While G-Flex PETG is in the AMS, the
+the G-Flex spool is one PETG spool among the others. The printer's first print from the AMS,
+on Sun 2026-12-13, showed that the H2S unloads the filament back into the AMS during the last
+layer, so nothing stays loaded after a print. So an ordinary PETG plate preselects the first
+PETG slot in order, and the G-Flex slot only when it comes first or someone has loaded it by
+hand; a G-Flex plate is preselected the same way. While G-Flex PETG is in the AMS, the
 user checks the preselected spool at every send and picks the right one. The log records
 every send's preselection and the spool actually sent, so how often the preselection is
 wrong can be read from it ([The log, and connector telemetry](#the-log-and-connector-telemetry));

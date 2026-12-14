@@ -115,8 +115,8 @@ PLATE_NUMBER = 1
 #: The places a start can name, the contract's `filament-source-places.json` (read by a test
 #: here, as by one of the relay's): the external spool; an AMS unit 0 to 3 with its slots 0 to
 #: 3, `ams_mapping` `unit * 4 + slot`; an AMS HT unit 128 to 135 with its one slot, 0, the
-#: unit's own number. Believed, not yet seen at the H2S: that the printer draws from the slot
-#: the start command names.
+#: unit's own number. That the printer draws from the slot the start command names: seen Sun
+#: 2026-12-13 for unit 0 slot 0 (`ams_mapping` [0]); other slots and units believed.
 EXTERNAL = {'kind': 'external'}
 AMS_UNITS = range(0, 4)
 AMS_SLOTS = range(0, 4)
