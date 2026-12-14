@@ -1809,9 +1809,21 @@ Every line carries the component that wrote it, so that printer delivery's lines
 picked out of the whole when reading. The rules for the whole service's log are
 [the architecture](../docs/architecture.md#reading-what-happened)'s, and the writing
 and the reading are [the front server's guide](../front/README.md)'s. Printer delivery's
-own addition is on the line that ends a delivery job, which carries the three figures
-that size the service: how long the file took to reach the printer, how long the print
-ran, and how it ended.
+own additions are on two lines. The line that ends a delivery job carries the three
+figures that size the service: how long the file took to reach the printer, how long the
+print ran, and how it ended. The line of each send, accepted, repeated or refused, says what
+the plate needed (its material, its filament profile and its nozzle), each filament source
+the printer last reported (where it is, its material, its profile, whether a tag was read,
+whether it is loaded and whether it can be chosen), the printer's nozzle, the source
+PenguinSlicer preselected for that plate at that moment, the source the send named, and
+whether the two differ. The preselection is worked out by the relay at the send by the same
+rule and from the same report as the printer's status the page shows, so a real print and a
+real choice can be understood from the log alone. The line names a slot as the printer
+counts it, from 0, so the slot people call slot 2 of the first AMS is written as unit 0,
+slot 1. It holds no spool's colour or name and nothing secret, and working it out can never
+change the answer to the send. One command of the front server's lists every send this way,
+with how many there were and how many were changed
+([the front server's guide](../front/README.md)).
 
 Built. The relay opens no file and prints
 nothing: every line goes to the front server, as names and values that the front server
@@ -2350,6 +2362,24 @@ own profile where there is one, then any of its material; and the printer's stat
 each spool's profile where the slice service's table of profile names knows it, so the page
 can show "PolyLite PETG" rather than "PETG". No warning stops a send, since a person who
 knows a slot's label is wrong may print from it on purpose.
+
+There is one case where two profiles of one material are not interchangeable: Polymaker
+G-Flex PETG, whose plates print at 245 °C where Generic PETG's print at 255 °C. The
+printer's own list of filaments has no entry for it, so its spool has to be set on the
+printer's screen to some other PETG entry, and nothing is built to tell it apart. If the
+G-Flex slot were set to Generic PETG, it would be the first choice for every ordinary
+Generic PETG plate, being the only spool of that plate's own profile, and such a plate would
+print on G-Flex at 255 °C, 15 °C over Polymaker's range. So whoever loads G-Flex PETG sets
+its slot, on the printer's screen, to a PETG entry other than Generic PETG. Set that way,
+the G-Flex spool is one PETG spool among the others. The printer's first print from the AMS,
+on Sun 2026-12-13, showed that the H2S unloads the filament back into the AMS during the last
+layer, so nothing stays loaded after a print. So an ordinary PETG plate preselects the first
+PETG slot in order, and the G-Flex slot only when it comes first or someone has loaded it by
+hand; a G-Flex plate is preselected the same way. While G-Flex PETG is in the AMS, the
+user checks the preselected spool at every send and picks the right one. The log records
+every send's preselection and the spool actually sent, so how often the preselection is
+wrong can be read from it ([The log, and connector telemetry](#the-log-and-connector-telemetry));
+whether to change the rule waits for that evidence.
 Every reading of the printer these rest on is believed, as above, and is written as a table
 the owner's calibration run at the H2S corrects without a change of code.
 

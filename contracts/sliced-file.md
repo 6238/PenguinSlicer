@@ -72,8 +72,9 @@ lacks the two fields; a reader takes a field missing as `null`.
 
 [examples/filament-profile-names.json](examples/filament-profile-names.json) holds each
 `filament_id` of the slice service's profile catalog with its profile's name, shortened as
-`filament_profile` is (`"GFG60": "PolyLite PETG"`): the data of Orca's profiles, taken by
-the catalog. Printer delivery's relay names a spool's profile by it; an id the table does not
+`filament_profile` is (`"GFG60": "PolyLite PETG"`): the data of the catalog's filament
+profiles, the ones it takes from Orca and the ones the slice service writes itself
+(`"PMPE20": "Polymaker G-Flex PETG"`). Printer delivery's relay names a spool's profile by it; an id the table does not
 hold is named by its material alone. The slice service writes it from its catalog
 (`slice/scripts/write_filament_profile_names.py`) and its fast suite fails while the two
 disagree; the relay holds a copy that its fast suite holds to this one.

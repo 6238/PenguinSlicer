@@ -39,7 +39,10 @@ figures as one JSON object. The reports:
   month, the downloads after an export's redirect counted apart (phase 4); the log keeps
   ninety days, so the count starts at the oldest day the log holds, which it names;
 - `panel` (phase 4): the story of each page in Onshape's panel, by its page id
-  (`report_panel`): `make -C front log ARGS="--report panel --since 2h"`.
+  (`report_panel`): `make -C front log ARGS="--report panel --since 2h"`;
+- `sends`: one line for each of the relay's `send` lines, with the plate's filament profile,
+  the filament source preselected, the one sent, whether it was changed and the answer, then
+  the count of sends and of changed ones (`report_sends`).
 
 Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
 """
@@ -62,7 +65,8 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel", "slicing")
+REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel", "sends",
+           "slicing")
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
 #: A file holds what was gathered up to about a minute before its name's moment, and a
@@ -184,10 +188,11 @@ def shown(moment, line):
 
 #: The most characters of an error group's representative sentence.
 SENTENCE_CHARS = 160
-#: The page's failure reports that record what a user was shown, not an error met: a badge
-#: drawn for an ending, and an ending seen (contracts/wizard-front-server.md, "The page's lines
-#: for an ending").
-NOT_ERRORS = frozenset({"last_ending_badge_shown", "last_ending_seen"})
+#: The page's failure reports that record what a user was shown or chose, not an error met: a
+#: badge drawn for an ending, an ending seen (contracts/wizard-front-server.md, "The page's lines
+#: for an ending"), and a filament source picked ("The page's line when a user picks another
+#: filament source").
+NOT_ERRORS = frozenset({"last_ending_badge_shown", "last_ending_seen", "source_chosen"})
 
 
 def _first_line(texts):
@@ -436,7 +441,76 @@ def report_near_limit(lines):
 #: The reports of who uses the service and how, from which the test identity's lines (the
 #: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
 #: users alone. Every line is still printed without `--report`, and `--user` finds them.
-WHO_USES = ("errors", "active", "groups", "hours")
+WHO_USES = ("errors", "active", "groups", "hours", "sends")
+
+#: The report `sends` reads places as the contract writes them, counting from 0; the line under
+#: its heading says so, since users count slots from 1.
+SENDS_PLACES = ("Places count from 0, as the printer's report does: ams unit 0 slot 1 is the "
+                "slot users call slot 2.")
+
+
+def _place_text(place):
+    """A place of the relay's line `send` as the report of sends prints it."""
+    if place is None:
+        return "none"
+    if isinstance(place, dict) and place.get("kind") == "external":
+        return "external spool"
+    if isinstance(place, dict) and place.get("kind") == "ams":
+        return f"ams unit {place.get('unit')} slot {place.get('slot')}"
+    return _brief(place)
+
+
+def _plate_profile(needs, names):
+    """The plate's filament profile: its short name from the table of filament profile names
+    where its id is known, else the id, else the plate's material, else `-`."""
+    needs = needs if isinstance(needs, dict) else {}
+    profile_id = needs.get("filament_id")
+    if isinstance(profile_id, str) and profile_id.strip():
+        return names.get(profile_id.strip().upper(), profile_id)
+    material = needs.get("material")
+    return material if isinstance(material, str) and material.strip() else "-"
+
+
+def report_sends(lines, names=None):
+    """One line a send, from the relay's lines `send` (contracts/relay-caller.md, "The line of
+    a send"): the time, the plate's filament profile, the place preselected, the place sent,
+    whether it was changed and how the send was answered; then the count of sends and of
+    changed ones, and of those whose choice is not known when there is one. A send refused for the rate of requests reached no rule and is left out."""
+    if names is None:
+        from penguin_delivery_relay import FILAMENT_PROFILE_NAMES as names
+    out, counts, changed, not_known = [], Counter(), 0, 0
+    for moment, line in lines:
+        if line.get("component") != "relay" or line.get("event") != "send" \
+                or line.get("status") == 429:
+            continue
+        if line.get("status") == 202:
+            answered = "repeated" if line.get("repeat") is True else "accepted"
+        else:
+            answered = "refused"
+        counts[answered] += 1
+        said = answered if answered != "refused" else f"refused {line.get('code', '?')}"
+        if "changed" not in line:
+            out.append(f"{pacific(moment)}  (written before the line held the choice)  {said}")
+            continue
+        if not isinstance(line["changed"], bool):
+            # The relay could not work out the choice (`send_choice_failed`): the six fields
+            # are null, so the send was neither changed nor as preselected.
+            not_known += 1
+            out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
+                       f"choice not known  {said}")
+            continue
+        changed += line["changed"] is True
+        out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
+                   f"preselected {_place_text(line.get('preselected'))}  "
+                   f"sent {_place_text(line.get('print_from'))}  "
+                   f"{'changed' if line['changed'] is True else 'as preselected'}  {said}")
+    if not out:
+        return ["No send in this time."]
+    total = sum(counts.values())
+    return [SENDS_PLACES, *out,
+            f"{total} {_plural(total, 'send')} ({counts['accepted']} accepted, "
+            f"{counts['refused']} refused, {counts['repeated']} repeated), {changed} changed"
+            + (f", {not_known} with the choice not known" if not_known else "")]
 
 
 def without_test_identity(lines):
@@ -719,7 +793,7 @@ def main(argv, *, environ, stdout, stderr, clock):
                       "left out)", file=stdout)
         made = {"errors": report_errors, "active": report_active, "groups": report_groups,
                 "hours": report_hours, "near-limit": report_near_limit,
-                "panel": report_panel, "slicing": report_slicing}
+                "panel": report_panel, "sends": report_sends, "slicing": report_slicing}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
             else made[args.report](lines)
         for text in result:

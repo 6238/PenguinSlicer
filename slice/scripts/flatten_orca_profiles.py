@@ -12,11 +12,25 @@ inside the installed Orca build, and an integration test fails when they drift.
 
 It writes two things: the three default profiles (profiles/printer.json,
 filament.json, process.json), and the catalog in profiles/catalog/:
-every printer of the H2S family, and every filament and process from the BBL
-tree that names one of them, each flattened, with an index.json listing them.
-Profiles are found by their `name` field through an index over the BBL tree
-and Orca's separate filament library, because many BBL filaments sit in vendor
-subfolders and inherit from a library base.
+every printer of the H2S family, every filament and process from the BBL
+tree that names one of them, each flattened, and every own filament profile,
+with an index.json listing them. Profiles are found by their `name` field
+through an index over the BBL tree and Orca's separate filament library,
+because many BBL filaments sit in vendor subfolders and inherit from a library
+base.
+
+An own filament profile is a filament profile PenguinSlicer writes itself: one
+hand-written file in profiles/own/filament/ (the folder is the --own-filaments
+argument, and build_catalog's `own_filaments`) holding its `name`, its
+`parent` (an Orca filament profile of the catalog), the `compatible_printers`
+it fits, the `settings` it replaces and the `source` of its figures. It is
+written into the catalog as its parent's flattened profile with the replaced
+settings, the name and the printers written over it. The build fails, naming
+the fault, on a replaced setting the parent does not hold (the pinned Orca
+ignores an unknown setting without a word), a value of another form or length
+than the parent's, a value equal to the parent's, a name or a filament_id of
+an Orca filament profile, a parent missing from the catalog, or a printer the
+parent does not fit.
 
 Two selections cannot be inherited because they are not part of any vendor
 profile - the desktop app makes them from the device or the plate picker, and
@@ -33,6 +47,7 @@ Options:
     --profile-dir DIR   Orca's BBL vendor tree (default: inside the installed Orca)
     --out DIR           Output directory (default: src/penguin_slice/profiles)
     --catalog-out DIR   Catalog directory (default: src/penguin_slice/profiles/catalog)
+    --own-filaments DIR The own filament profiles (default: src/penguin_slice/profiles/own/filament)
     --no-catalog        Write the three defaults only
     --audit-only        Print the audit, write nothing
 """
@@ -45,6 +60,15 @@ from pathlib import Path
 from penguin_slice.slicer import PKG, orca_bin
 
 CATALOG_OUT = PKG / "profiles" / "catalog"
+# The own filament profiles: hand-written, one file each, never generated.
+OWN_FILAMENT_DIR = PKG / "profiles" / "own" / "filament"
+# The fields of an own filament profile's file, all required.
+OWN_FIELDS = {"name", "parent", "compatible_printers", "settings", "source"}
+# Written from the file's own fields, so never a replaced setting.
+OWN_WRITTEN = ("name", "compatible_printers")
+# Written by the build into every flattened profile (flatten_indexed, and the kind of the
+# file), so never a replaced setting either.
+BUILD_WRITTEN = ("inherits", "from", "type")
 
 # The printer family the catalog covers. Another family is one more list here
 # (and a `printers=` argument to build_catalog).
@@ -278,14 +302,116 @@ def _orca_version():
     return stamp.read_text().split()[0] if stamp.is_file() else "unknown"
 
 
-def build_catalog(bbl_dir, library_dir, printers=H2S_PRINTERS, orca_version=None):
-    """Flatten `printers` and every BBL filament and process that names one of them.
+def _own_fault(path, name, fault):
+    return ValueError(f"own filament profile '{name}' ({path}): {fault}")
+
+
+def _form(value):
+    """The form of a profile value in words: a text, or a list of so many texts."""
+    if isinstance(value, list):
+        return f"a list of {len(value)} text{'' if len(value) == 1 else 's'}"
+    return "a text"
+
+
+def _same_form(value, parent):
+    if isinstance(parent, list):
+        return (isinstance(value, list) and len(value) == len(parent)
+                and all(isinstance(entry, str) for entry in value))
+    return isinstance(value, str)
+
+
+def own_filament_profile(path, own, filaments, fits, orca_names):
+    """The catalog file of the own filament profile `own` (read from `path`): its parent's
+    flattened profile with the replaced settings, the name and the printers written over it.
+
+    `filaments` holds the Orca filament profiles of the catalog by name, `fits` the printers
+    each fits, and `orca_names` every filament profile name of Orca's tree. Each rule of an
+    own filament profile that is broken raises ValueError naming the fault.
+    """
+    if not isinstance(own, dict):
+        raise ValueError(f"own filament profile {path}: not a JSON object")
+    missing, unknown = OWN_FIELDS - set(own), set(own) - OWN_FIELDS
+    if missing or unknown:
+        raise ValueError(f"own filament profile {path}: fields missing {sorted(missing)}, "
+                         f"fields not known {sorted(unknown)}; it holds {sorted(OWN_FIELDS)}")
+    for field in ("name", "parent", "source"):
+        if not isinstance(own[field], str):
+            raise ValueError(f"own filament profile {path}: '{field}' must be a text, not {own[field]!r}")
+    if not isinstance(own["settings"], dict):
+        raise ValueError(f"own filament profile {path}: 'settings' must be an object")
+    printers = own["compatible_printers"]
+    if not isinstance(printers, list) or not all(isinstance(p, str) for p in printers):
+        raise ValueError(f"own filament profile {path}: 'compatible_printers' must be a list of texts")
+    name, parent_name, settings = own["name"], own["parent"], own["settings"]
+    if not name.strip():
+        raise ValueError(f"own filament profile {path}: its name is empty")
+    if not printers:
+        raise _own_fault(path, name, "'compatible_printers' is empty")
+    for printer in printers:
+        if printers.count(printer) > 1:
+            raise _own_fault(path, name, f"'compatible_printers' names '{printer}' twice")
+    if name in orca_names:
+        raise _own_fault(path, name, f"'{name}' is the name of an Orca filament profile")
+    if parent_name not in filaments:
+        raise _own_fault(path, name, f"its parent '{parent_name}' is not a filament profile of the catalog")
+    for printer in own["compatible_printers"]:
+        if printer not in fits[parent_name]:
+            raise _own_fault(path, name, f"its parent '{parent_name}' does not fit the printer '{printer}'")
+    parent = filaments[parent_name]
+    for key, value in settings.items():
+        if key in OWN_WRITTEN:
+            raise _own_fault(path, name, f"'{key}' is written from the file's own field, not a replaced setting")
+        if key in BUILD_WRITTEN:
+            raise _own_fault(path, name, f"'{key}' is written by the build, not a replaced setting")
+        if key not in parent:
+            raise _own_fault(path, name, f"'{key}' is not a setting of its parent '{parent_name}'")
+        if not _same_form(value, parent[key]):
+            raise _own_fault(path, name, f"'{key}' must be {_form(parent[key])}, as in its parent, not {value!r}")
+        if value == parent[key]:
+            raise _own_fault(path, name, f"'{key}' equals its parent's value {value!r}: the file holds differences only")
+    flat = {**parent, **settings, "name": name, "compatible_printers": list(printers)}
+    own_id = flat.get("filament_id")
+    if isinstance(own_id, str) and not own_id.strip():
+        raise _own_fault(path, name, "its filament_id is empty")
+    for orca_name, orca in sorted(filaments.items()):
+        if _same_id(own_id, orca.get("filament_id")):
+            raise _own_fault(path, name, f"filament_id '{own_id}' is the id of the Orca "
+                                         f"filament profile '{orca_name}'")
+    return flat
+
+
+def _same_id(one, other):
+    """Two filament profile ids the relay takes for one: equal after trimming and upper-casing."""
+    return (isinstance(one, str) and isinstance(other, str)
+            and one.strip().upper() == other.strip().upper())
+
+
+def add_own_filaments(own_dir, profiles, index, orca_names):
+    """Write every own filament profile of `own_dir` into the catalog being built."""
+    filaments = dict(profiles["filament"])
+    fits = {entry["name"]: entry["compatible_printers"] for entry in index["filaments"]}
+    for path in sorted(Path(own_dir).glob("*.json")):
+        try:
+            own = _read(path)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError(f"own filament profile {path}: not JSON ({exc})") from exc
+        flat = own_filament_profile(path, own, filaments, fits, orca_names)
+        if flat["name"] in profiles["filament"]:
+            raise _own_fault(path, flat["name"], "another own filament profile has this name")
+        profiles["filament"][flat["name"]] = flat
+        index["filaments"].append({"name": flat["name"], "compatible_printers": flat["compatible_printers"]})
+
+
+def build_catalog(bbl_dir, library_dir, printers=H2S_PRINTERS, orca_version=None, own_filaments=None):
+    """Flatten `printers` and every BBL filament and process that names one of them,
+    then add the own filament profiles of the folder `own_filaments` (none when None).
 
     A profile whose variant array lacks EXTRUDER_VARIANT is skipped with its
     reason. Per printer, a filament or process whose variant index differs from
     the printer's is dropped for that printer (today's check_selection, for
-    every combination). Returns {'profiles': {kind: {name: flat}}, 'index': the
-    index.json content, 'shadowed': {kind: count}}.
+    every combination). An own filament profile that breaks a rule fails the
+    build (own_filament_profile). Returns {'profiles': {kind: {name: flat}},
+    'index': the index.json content, 'shadowed': {kind: count}}.
     """
     bbl_dir = Path(bbl_dir)
     roots = [bbl_dir, Path(library_dir)]
@@ -305,9 +431,11 @@ def build_catalog(bbl_dir, library_dir, printers=H2S_PRINTERS, orca_version=None
             continue
         profiles["printer"][name] = flat
 
+    tree_names = {}
     for kind in ("filament", "process"):
         subdir, list_name = CATALOG_KINDS[kind]
         names, shadowed[kind] = build_name_index(roots, subdir)
+        tree_names[kind] = set(names)
         for name, path in sorted(names.items()):
             if not path.is_relative_to(bbl_dir) or _read(path).get("instantiation") != "true":
                 continue
@@ -335,6 +463,9 @@ def build_catalog(bbl_dir, library_dir, printers=H2S_PRINTERS, orca_version=None
             if fits:
                 profiles[kind][name] = flat
                 index[list_name].append({"name": name, "compatible_printers": fits})
+
+    if own_filaments is not None:
+        add_own_filaments(own_filaments, profiles, index, tree_names["filament"])
 
     index["printers"] = [{"name": name} for name in profiles["printer"]]
     for kind, (_subdir, list_name) in CATALOG_KINDS.items():
@@ -454,6 +585,8 @@ def main(argv=None):
     parser.add_argument("--profile-dir", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=PKG / "profiles")
     parser.add_argument("--catalog-out", type=Path, default=CATALOG_OUT)
+    parser.add_argument("--own-filaments", type=Path, default=OWN_FILAMENT_DIR,
+                        help="the folder of own filament profiles")
     parser.add_argument("--no-catalog", action="store_true", help="write the three defaults only")
     parser.add_argument("--audit-only", action="store_true", help="print the audit, write nothing")
     args = parser.parse_args(argv)
@@ -467,7 +600,8 @@ def main(argv=None):
             print(f"{stem}.json <- {subdir}/{name}")
     print_audit(profiles, provenance, index)
     if not args.no_catalog and not args.audit_only:
-        catalog = build_catalog(profile_dir, Path(profile_dir).parent / "OrcaFilamentLibrary")
+        catalog = build_catalog(profile_dir, Path(profile_dir).parent / "OrcaFilamentLibrary",
+                                own_filaments=args.own_filaments)
         write_catalog(catalog, args.catalog_out)
         print_catalog_log(catalog)
     return 0

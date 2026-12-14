@@ -1,0 +1,61 @@
+{
+  "component": "relay",
+  "event": "send",
+  "fields": {
+    "status": 202,
+    "group": "61a9c0d2e4b7f80012345678",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "delivery": "j5b20e7c4",
+    "connector": "d3f8a61c09b27e450",
+    "slice": "5e2b8c19",
+    "size_bytes": 17,
+    "needs": {"material": "PETG", "filament_id": "GFG99", "nozzle_diameter_mm": 0.4,
+              "nozzle_flow": "standard"},
+    "sources": [
+      {"place": {"kind": "external"}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 0}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 1}, "material": "PETG", "profile_id": "GFG99",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 2}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 3}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true}
+    ],
+    "nozzle": {"diameter_mm": 0.4, "flow": "standard"},
+    "preselected": {"kind": "ams", "unit": 0, "slot": 1},
+    "print_from": {"kind": "ams", "unit": 0, "slot": 0},
+    "changed": true
+  },
+  "line": {
+    "time": "2026-12-13T16:46:02.481Z",
+    "component": "relay",
+    "event": "send",
+    "status": 202,
+    "group": "61a9c0d2e4b7f80012345678",
+    "user_key": "5f0c2a9e1b7d4c3a8e6f1234",
+    "delivery": "j5b20e7c4",
+    "connector": "d3f8a61c09b27e450",
+    "slice": "5e2b8c19",
+    "size_bytes": 17,
+    "needs": {"material": "PETG", "filament_id": "GFG99", "nozzle_diameter_mm": 0.4,
+              "nozzle_flow": "standard"},
+    "sources": [
+      {"place": {"kind": "external"}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 0}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 1}, "material": "PETG", "profile_id": "GFG99",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 2}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true},
+      {"place": {"kind": "ams", "unit": 0, "slot": 3}, "material": "PETG", "profile_id": "GFG60",
+       "identified": false, "loaded": false, "can_choose": true}
+    ],
+    "nozzle": {"diameter_mm": 0.4, "flow": "standard"},
+    "preselected": {"kind": "ams", "unit": 0, "slot": 1},
+    "print_from": {"kind": "ams", "unit": 0, "slot": 0},
+    "changed": true
+  }
+}

@@ -11,7 +11,8 @@ printer's messages can be turned off, and because the printer library merges one
 a message that carries part of `ams` (only `tray_now`, say) would lose the list of AMS units.
 Objects merge key by key at every depth; a list, or any value that is not an object,
 replaces what was there whole. That the H2S sends `ams` in parts is believed, not yet seen
-(the spec's table "What is not yet seen from the H2S"); the merge keeps whatever arrives,
+(the spec's table "What is not yet seen from the H2S"; every status report of the AMS print
+of Sun 2026-12-13 carried `ams` whole); the merge keeps whatever arrives,
 so either form needs no change here.
 
 A sync body is at most 65,536 bytes, so the report is passed whole up to `LIMIT` bytes;

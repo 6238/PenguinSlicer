@@ -3638,13 +3638,32 @@ The rules are the relay's; the page shows its verdict and decides nothing.
   list is gone while the plate is on its way and comes back above Send once the print has ended.
   The three new refusals of a send (`delivery.filament_source_gone`, `_empty`, `_unnamable`) are
   shown as every other.
+- **The page's line `source_chosen`** (built Mon 2026-12-14, from
+  [the design of G-Flex PETG as a filament](../docs/specs/2026-12-13-g-flex-petg-filament-design.md),
+  "What the log holds of a send"). `pick(key)` of a choosable source other than
+  `view.preselected` tells `createSending`'s `sourceChosen({preselected, picked, slice})` (in
+  `main.js`, `reports.sourceChosen`), `preselected` the place of the source shown as
+  preselected (`null` when none is), `picked` the place picked, `slice` the sliced plate's slice
+  job. It is told once for each move away from the preselection and each change of the source
+  picked: a pick of the preselection tells nothing and forgets the last line told, so the next
+  pick of another source after it is told again, the same one included; the same pick again
+  (also after its source went and came back) tells nothing; a new sliced plate starts afresh,
+  as does a change of group. Whatever `sourceChosen` does or throws, the step goes on, and
+  nothing is drawn for it. `reports.sourceChosen` sends it as the ending lines are sent: within
+  `REPORTS_PER_MIN`, held until the limit lets it go; once, and after one not taken (a front
+  server of before refuses it `400`; the page cannot tell that from a loss) none again for the
+  page load; a place or an id the contract does not allow is never sent.
 
 Tests: `tests/sending.test.js` (the verdict turning Send off with its sentence, a `409
 delivery.nozzle_mismatch`, no verdict or one for another plate, a verdict the page cannot read,
 the sources with the preselection and their warnings, nothing preselected, a warning, an empty and
 an unnamable source, the choice across status answers and when its source goes, the place in the
 send, each new refusal, a colour of another form, the choice forgotten with the plate and the
-group); `tests/printer-status.test.js` (the status asked with `slice` only on the Send step with a
+group, and `source_chosen`: the preselection writing nothing, another written once with both
+places, a third again, coming back and leaving again, nothing preselected, a new sliced plate,
+a line that fails leaving the step alone); `tests/reports.test.js` (`source_chosen`'s fields,
+a malformed place or id never sent, held for the limit, none again after one not taken);
+`tests/printer-status.test.js` (the status asked with `slice` only on the Send step with a
 sliced plate, and at once when it arrives there; a malformed nozzle, list or verdict leaving the
 icon and the details as they were); `tests/printer-fakes.test.js` and
 `tests/python/test_fake_front_server_printer.py` through `tests/fakes/printer-cases.json` (both
@@ -5140,7 +5159,9 @@ and the worker tells the two apart by the `fault` its failed answer carries besi
 error's message and where it arose, at most 1,000 characters, never a part's name, bytes or geometry,
 or anything from the storage. Two lines go the same way, with `ending_id` and `ended` and no
 `detail`: `last_ending_badge_shown` and `last_ending_seen` (`reports.endingLine`,
-[The last print's ending](#the-last-prints-ending)).
+[The last print's ending](#the-last-prints-ending)). One more goes the same way, with
+`preselected`, `picked` and `slice` and no `detail`: `source_chosen` (`reports.sourceChosen`,
+the nozzle and Print from under [The Send step](#the-send-step)).
 
 **How it draws,** `POST /api/reports/drawing`: one summary for each use of the Layout view and of the
 Preview step, sent when the user leaves the view, never frame by frame: `view`; `fps_typical`,

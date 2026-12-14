@@ -47,7 +47,13 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_context_lost",
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
-        "last_ending_badge_shown", "last_ending_seen")
+        "last_ending_badge_shown", "last_ending_seen", "source_chosen")
+#: The page's line when a user picks, on the Send step, a filament source other than the one
+#: preselected (contracts/wizard-front-server.md, "The page's line when a user picks another
+#: filament source"): the place shown as preselected (or null), the place picked and the
+#: slice job's id.
+SOURCE_CHOSEN = "source_chosen"
+SLICE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 #: The page's lines for an ending (contracts/wizard-front-server.md, "The page's lines for an
 #: ending"): when it first draws an ending's badge, and when the user has seen the ending;
 #: each with the ending's id and how it ended, one of the three that can be news.
@@ -110,12 +116,44 @@ def _ending_id(value):
     return value if isinstance(value, str) and ENDING_ID.fullmatch(value) else _Bad
 
 
+#: The highest unit and slot of a place: every unit (0 to 255) and slot (0 to 15) the relay
+#: reads of a printer's report (printer_reading `_ams_sources`), so every place the printer
+#: object gives a page passes; an AMS is units 0 to 3 and an AMS HT 128 to 135, slots 0 to 3.
+MAX_PLACE_UNIT, MAX_PLACE_SLOT = 255, 15
+
+
+def _whole(value, highest):
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= highest
+
+
+def _place(value):
+    """A place of the contract's: exactly `{"kind": "external"}` or exactly the keys `kind`
+    (`"ams"`), `unit` and `slot`, each a JSON integer, as a send's `print_from` is, the unit
+    from 0 to MAX_PLACE_UNIT and the slot from 0 to MAX_PLACE_SLOT."""
+    if isinstance(value, dict):
+        if value.keys() == {"kind"} and value["kind"] == "external":
+            return {"kind": "external"}
+        if value.keys() == {"kind", "unit", "slot"} and value["kind"] == "ams" and \
+                _whole(value["unit"], MAX_PLACE_UNIT) and _whole(value["slot"], MAX_PLACE_SLOT):
+            return {"kind": "ams", "unit": value["unit"], "slot": value["slot"]}
+    return _Bad
+
+
+def _place_or_null(value):
+    return None if value is None else _place(value)
+
+
+def _slice_id(value):
+    return value if isinstance(value, str) and SLICE_ID.fullmatch(value) else _Bad
+
+
 class _Bad:
     """A value of the wrong kind, or off its list."""
 
 
 REQUIRED, OPTIONAL, PREVIEW, CASE = "required", "optional", "with preview", "with a case"
 ENDING = "with an ending"
+CHOSEN = "with a source chosen"
 
 #: Each kind's fields, in the contract's order: (name, check, when).
 FIELDS = {
@@ -126,6 +164,8 @@ FIELDS = {
         ("part_sha256", _hash, OPTIONAL), ("detail", _text(1000), OPTIONAL),
         ("printer_case", _one_of(PRINTER_CASES), CASE),
         ("ending_id", _ending_id, ENDING), ("ended", _one_of(NEWS_ENDED), ENDING),
+        ("preselected", _place_or_null, CHOSEN), ("picked", _place, CHOSEN),
+        ("slice", _slice_id, CHOSEN),
     ),
     "drawing": (
         ("page", _page, REQUIRED), ("view", _one_of(VIEW), REQUIRED),
@@ -197,6 +237,7 @@ def _fields(kind, body):
     preview = body.get("view") == "preview"
     case_shown = kind == "failure" and body.get("what") == CASE_SHOWN
     ending_line = kind == "failure" and body.get("what") in ENDING_LINES
+    source_chosen = kind == "failure" and body.get("what") == SOURCE_CHOSEN
     fields = {}
     for name, check, when in FIELDS[kind]:
         if when == PREVIEW and not preview:
@@ -205,6 +246,8 @@ def _fields(kind, body):
             continue            # a case only with `printer_case_shown`; dropped otherwise
         if when == ENDING and not ending_line:
             continue            # an ending's fields only with its two lines; dropped otherwise
+        if when == CHOSEN and not source_chosen:
+            continue            # the places and the slice only with `source_chosen`
         value = check(body[name]) if name in body else _Bad
         if value is _Bad:
             if when == OPTIONAL:

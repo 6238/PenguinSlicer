@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 from flatten_orca_profiles import (
-    EXTRUDER_VARIANT, H2S_PRINTERS, PROFILE_SOURCES, apply_selections, audit_rows, build_catalog,
-    build_name_index, check_selection, flatten_indexed, flatten_profile, print_audit, print_catalog_log,
-    profile_file_stem, variant_index, write_catalog, write_profiles,
+    CATALOG_OUT, EXTRUDER_VARIANT, H2S_PRINTERS, OWN_FILAMENT_DIR, PROFILE_SOURCES, apply_selections, audit_rows,
+    build_catalog, build_name_index, check_selection, flatten_indexed, flatten_profile, print_audit,
+    print_catalog_log, profile_file_stem, variant_index, write_catalog, write_profiles,
 )
 from helpers import FIXTURES
 
@@ -262,6 +262,184 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("Catalog: 2 printers, 3 filaments,", text)
         self.assertIn("filament addnorth PLA @BBL H2S:", text)
         self.assertIn(f"{P8} / filament Generic PLA @BBL H2S:", text)
+
+
+MAKER = "Maker PLA @BBL H2S"
+
+
+class OwnFilamentTest(unittest.TestCase):
+    """Own filament profiles over the made-up tree: a parent of the catalog, the settings it
+    replaces, the name and the printers written over it, and every refusal naming its fault."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="orca-own-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.tree = self.tmp / "profiles"
+        shutil.copytree(FAKE_TREE, self.tree)
+        self.bbl, self.library = self.tree / "BBL", self.tree / "OrcaFilamentLibrary"
+        # The parent gains an id and a setting held for each nozzle kind; another Orca filament
+        # profile an id of its own.
+        for name, extra in (("Generic PLA @BBL H2S", {"filament_id": "GFL99", "filament_flow_ratio": ["0.98", "0.98"]}),
+                            ("Bambu ABS @BBL H2S", {"filament_id": "GFB00"})):
+            path = self.bbl / "filament" / f"{name}.json"
+            _write(path, {**json.loads(path.read_text()), **extra})
+        self.own = self.tmp / "own"
+        self.own.mkdir()
+
+    def own_file(self, **changes):
+        data = {"name": MAKER, "parent": "Generic PLA @BBL H2S", "compatible_printers": [P4],
+                "source": "a made-up maker's page, read Mon 2026-12-14",
+                "settings": {"nozzle_temperature": ["210"], "filament_flow_ratio": ["1", "0.98"],
+                             "filament_id": "MKPL01"}}
+        data.update(changes)
+        _write(self.own / "maker.json", data)
+        return data
+
+    def catalog(self):
+        return build_catalog(self.bbl, self.library, printers=[P4, P8], own_filaments=self.own)
+
+    def refused(self, **changes):
+        self.own_file(**changes)
+        with self.assertRaises(ValueError) as ctx:
+            self.catalog()
+        return str(ctx.exception)
+
+    def test_an_own_filament_profile_is_its_parent_with_the_settings_name_and_printers_written_over(self):
+        own = self.own_file()
+        catalog = self.catalog()
+        parent = catalog["profiles"]["filament"]["Generic PLA @BBL H2S"]
+        expected = {**parent, **own["settings"], "name": MAKER, "compatible_printers": [P4]}
+        self.assertEqual(catalog["profiles"]["filament"][MAKER], expected)
+        self.assertEqual(expected["nozzle_temperature"], ["210"])
+        self.assertEqual(parent["nozzle_temperature"], ["220"])     # the parent is left as it was
+        entry = next(e for e in catalog["index"]["filaments"] if e["name"] == MAKER)
+        self.assertEqual(entry, {"name": MAKER, "compatible_printers": [P4],
+                                 "file": "filament/Maker_PLA__BBL_H2S.json"})
+        names = [e["name"] for e in catalog["index"]["filaments"]]
+        self.assertEqual(names, sorted(names))
+        out = self.tmp / "catalog"
+        write_catalog(catalog, out)
+        self.assertEqual(json.loads((out / entry["file"]).read_text()), expected)
+
+    def test_no_folder_or_an_empty_one_gives_the_orca_filament_profiles_only(self):
+        orca_only = build_catalog(self.bbl, self.library, printers=[P4, P8])
+        self.assertEqual(build_catalog(self.bbl, self.library, printers=[P4, P8], own_filaments=self.own), orca_only)
+        self.assertNotIn(MAKER, orca_only["profiles"]["filament"])
+
+    def test_a_setting_the_parent_lacks_is_refused_by_name(self):
+        message = self.refused(settings={"filament_id": "MKPL01", "nozzle_temprature": ["210"]})
+        self.assertIn("'nozzle_temprature' is not a setting of its parent 'Generic PLA @BBL H2S'", message)
+        self.assertIn(MAKER, message)
+
+    def test_a_value_of_the_wrong_form_or_length_is_refused(self):
+        for value, setting, wanted in (
+                ([210], "nozzle_temperature", "a list of 1 text"),
+                ("210", "nozzle_temperature", "a list of 1 text"),
+                (["1"], "filament_flow_ratio", "a list of 2 texts"),
+                (["1", "0.98", "0.98"], "filament_flow_ratio", "a list of 2 texts"),
+                (["MKPL01"], "filament_id", "a text")):
+            with self.subTest(setting=setting, value=value):
+                settings = {"filament_id": "MKPL01", setting: value}
+                message = self.refused(settings=settings)
+                self.assertIn(f"'{setting}' must be {wanted}, as in its parent", message)
+
+    def test_a_value_equal_to_the_parents_is_refused(self):
+        message = self.refused(settings={"filament_id": "MKPL01", "filament_flow_ratio": ["0.98", "0.98"]})
+        self.assertIn("'filament_flow_ratio' equals its parent's value", message)
+
+    def test_the_name_of_an_orca_filament_profile_is_refused(self):
+        message = self.refused(name="AliZ PLA @BBL H2S")
+        self.assertIn("'AliZ PLA @BBL H2S' is the name of an Orca filament profile", message)
+
+    def test_the_filament_id_of_an_orca_filament_profile_is_refused(self):
+        message = self.refused(settings={"nozzle_temperature": ["210"], "filament_id": "GFB00"})
+        self.assertIn("filament_id 'GFB00' is the id of the Orca filament profile 'Bambu ABS @BBL H2S'", message)
+        # Left out, the id is the parent's own, an Orca filament profile's too.
+        message = self.refused(settings={"nozzle_temperature": ["210"]})
+        self.assertIn("filament_id 'GFL99' is the id of the Orca filament profile 'Generic PLA @BBL H2S'", message)
+
+    def test_a_missing_parent_is_refused(self):
+        for parent in ("No Such PLA @BBL H2S", "Generic PLA @base"):    # nowhere; in the tree, not the catalog
+            with self.subTest(parent=parent):
+                message = self.refused(parent=parent)
+                self.assertIn(f"its parent '{parent}' is not a filament profile of the catalog", message)
+
+    def test_a_printer_the_parent_does_not_fit_is_refused(self):
+        # The parent names the 0.8 nozzle, and the catalog dropped that pair; the 0.2 is no printer of it.
+        for printer in (P8, "Bambu Lab H2S 0.2 nozzle"):
+            with self.subTest(printer=printer):
+                message = self.refused(compatible_printers=[P4, printer])
+                self.assertIn(f"its parent 'Generic PLA @BBL H2S' does not fit the printer '{printer}'", message)
+
+    def test_a_file_missing_a_field_or_holding_an_unknown_one_is_refused(self):
+        data = self.own_file()
+        del data["source"]
+        _write(self.own / "maker.json", data)
+        with self.assertRaises(ValueError) as ctx:
+            self.catalog()
+        self.assertIn("maker.json", str(ctx.exception))
+        self.assertIn("source", str(ctx.exception))
+        self.assertIn("'sources'", self.refused(sources="x"))
+        self.assertIn("'name' is written from the file's own field", self.refused(
+            settings={"filament_id": "MKPL01", "name": "Other"}))
+
+    def test_each_fault_of_a_field_is_refused_naming_the_file_and_the_fault(self):
+        settings = {"nozzle_temperature": ["210"], "filament_id": "MKPL01"}
+        for changes, fault in (
+                ({"name": ""}, "its name is empty"),
+                ({"name": "   "}, "its name is empty"),
+                ({"name": 7}, "'name' must be a text"),
+                ({"parent": ["Generic PLA @BBL H2S"]}, "'parent' must be a text"),
+                ({"source": None}, "'source' must be a text"),
+                ({"settings": []}, "'settings' must be an object"),
+                ({"compatible_printers": P4}, "'compatible_printers' must be a list of texts"),
+                ({"compatible_printers": [P4, 4]}, "'compatible_printers' must be a list of texts"),
+                ({"compatible_printers": []}, "'compatible_printers' is empty"),
+                ({"compatible_printers": [P4, P4]}, f"'compatible_printers' names '{P4}' twice"),
+                ({"settings": {**settings, "filament_id": ""}}, "its filament_id is empty"),
+                ({"settings": {**settings, "filament_id": "  "}}, "its filament_id is empty"),
+                # The relay compares ids after trimming and upper-casing.
+                ({"settings": {**settings, "filament_id": " gfb00 "}},
+                 "filament_id ' gfb00 ' is the id of the Orca filament profile 'Bambu ABS @BBL H2S'"),
+                ({"settings": {**settings, "inherits": "Generic PLA"}},
+                 "'inherits' is written by the build, not a replaced setting"),
+                ({"settings": {**settings, "from": "User"}},
+                 "'from' is written by the build, not a replaced setting"),
+                ({"settings": {**settings, "type": "process"}},
+                 "'type' is written by the build, not a replaced setting")):
+            with self.subTest(changes=changes):
+                message = self.refused(**changes)
+                self.assertIn("maker.json", message)
+                self.assertIn(fault, message)
+
+    def test_a_file_that_is_not_a_json_object_is_refused_naming_the_file(self):
+        for text, fault in (("{not json", "not JSON"), ("[1, 2]", "not a JSON object"),
+                            ('"Maker PLA"', "not a JSON object")):
+            with self.subTest(text=text):
+                (self.own / "maker.json").write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError) as ctx:
+                    self.catalog()
+                self.assertIn("maker.json", str(ctx.exception))
+                self.assertIn(fault, str(ctx.exception))
+
+
+class CheckedInOwnFilamentTest(unittest.TestCase):
+    """The own filament profiles checked in, held to the checked-in catalog from the files alone:
+    no value of an own filament profile is typed again here."""
+
+    def test_every_own_filament_profile_is_its_parents_catalog_file_with_the_own_file_written_over(self):
+        index = json.loads((CATALOG_OUT / "index.json").read_text())
+        entries = {e["name"]: e for e in index["filaments"]}
+        own_files = sorted(OWN_FILAMENT_DIR.glob("*.json"))
+        self.assertTrue(own_files)
+        for path in own_files:
+            own = json.loads(path.read_text())
+            with self.subTest(own=own["name"]):
+                parent = json.loads((CATALOG_OUT / entries[own["parent"]]["file"]).read_text())
+                written = json.loads((CATALOG_OUT / entries[own["name"]]["file"]).read_text())
+                self.assertEqual(written, {**parent, **own["settings"], "name": own["name"],
+                                           "compatible_printers": own["compatible_printers"]})
+                self.assertEqual(entries[own["name"]]["compatible_printers"], own["compatible_printers"])
 
 
 class PrintAuditTest(unittest.TestCase):

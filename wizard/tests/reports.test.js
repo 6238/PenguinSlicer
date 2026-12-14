@@ -111,6 +111,63 @@ test('printer_case_shown once a case: once a page load for each case shown, with
   await assert.rejects(reports.failure('printer_case_shown', { printer_case: 'offline' }));
 });
 
+test('source_chosen: the contract\'s fields, the places and the slice as given', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  const ams = { kind: 'ams', unit: 0, slot: 2 };
+  const external = { kind: 'external' };
+  assert.equal(await reports.sourceChosen({ preselected: ams, picked: external, slice: '5e2b8c19' }), true);
+  assert.equal(await reports.sourceChosen({ preselected: null, picked: ams, slice: '5e2b8c19' }), true);
+  const bodies = sent(server);
+  const common = { page: 'c1e0aa', what: 'source_chosen', step: 'send', browser: 'Chrome', browser_version: '131.0', software_3d: true };
+  assert.deepEqual(bodies, [
+    { ...common, preselected: ams, picked: external, slice: '5e2b8c19' },
+    { ...common, preselected: null, picked: ams, slice: '5e2b8c19' },
+  ]);
+  // the contract's example has the same fields
+  assert.deepEqual(Object.keys(bodies[0]).sort(), Object.keys(example('wizard-front/report-failure-source-chosen.json')).sort());
+});
+
+test('source_chosen: a place or a slice the contract does not allow is never sent', async () => {
+  const { server, reports } = setUp({ step: () => 'send' });
+  const ok = { preselected: { kind: 'external' }, picked: { kind: 'ams', unit: 0, slot: 1 }, slice: '5e2b8c19' };
+  for (const bad of [
+    { picked: null }, { picked: { kind: 'external', unit: 0 } }, { picked: { kind: 'ams', unit: 0 } },
+    { picked: { kind: 'ams', unit: '0', slot: 1 } }, { picked: { kind: 'ams', unit: 0, slot: 1.5 } },
+    { preselected: undefined }, { preselected: { kind: 'spool' } }, { slice: '' }, { slice: 'a/b' }, { slice: 7 },
+  ]) {
+    assert.equal(await reports.sourceChosen({ ...ok, ...bad }), false, JSON.stringify(bad));
+  }
+  assert.deepEqual(sent(server), []);
+});
+
+test('source_chosen: a line over the reports a minute waits for the limit, never lost', async () => {
+  const { server, reports, clock } = setUp({ step: () => 'send' });
+  for (let i = 0; i < REPORTS_PER_MIN; i += 1) assert.equal(await reports.failure('page_failed', { detail: `x${i}` }), true);
+  let taken = null;
+  reports.sourceChosen({ preselected: null, picked: { kind: 'external' }, slice: '5e2b8c19' }).then((v) => { taken = v; });
+  await clock.advance(59_999);
+  assert.equal(taken, null);
+  await clock.advance(1);
+  assert.equal(taken, true);
+  assert.equal(sent(server).at(-1).what, 'source_chosen');
+});
+
+for (const [what, step] of [['refused by a front server of before it', steps.report(errorReport('front.bad_request'))], ['lost', steps.drop()]]) {
+  test(`source_chosen: one ${what} is never sent again, and no other is sent this page load`, async () => {
+    const { server, reports, clock } = setUp({ step: () => 'send' });
+    const line = (slot) => ({ preselected: null, picked: { kind: 'ams', unit: 0, slot }, slice: '5e2b8c19' });
+    assert.equal(await reports.sourceChosen(line(0)), true);
+    server.script('POST', '/api/reports/failure', step);
+    assert.equal(await reports.sourceChosen(line(1)), false);
+    await clock.advance(120_000);
+    assert.equal(await reports.sourceChosen(line(2)), false);
+    assert.equal(sent(server).length, 2);
+    assert.equal(clock.pending, 0, 'nothing retried');
+    // the other reports go on
+    assert.equal(await reports.failure('page_failed', { detail: 'x' }), true);
+  });
+}
+
 test('a report without a part or a detail leaves those fields out', async () => {
   const { server, reports } = setUp({ step: () => 'none' });
   await reports.failure('storage_cleared');

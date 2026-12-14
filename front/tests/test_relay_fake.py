@@ -86,7 +86,7 @@ def test_the_contract_is_read():
     assert calls["pair"][0] == ["asker", "code"]
     assert calls["send"][2] == {202, 409, 429}
     assert calls["cancel"][2] == {200, 202, 409, 429}
-    assert "Relay" in contract_imports() and len(contract_imports()) == 17
+    assert "Relay" in contract_imports() and len(contract_imports()) == 18
     assert calls["printer"][0] == ["asker", "plate"]
     assert calls["send"][0] == ["asker", "sliced_file", "print_from"]
     assert {"pack_connector", "ConnectorFiles", "ConnectorUnusable"} <= contract_imports()

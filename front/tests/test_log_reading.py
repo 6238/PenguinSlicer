@@ -186,17 +186,21 @@ def test_errors_are_grouped_by_component_and_code_with_users_and_first_and_last_
 
 
 def test_the_pages_lines_for_an_ending_are_no_errors(folder):
-    # A badge drawn and an ending seen record what a user was shown, not an error met.
+    # A badge drawn and an ending seen record what a user was shown, not an error met; a
+    # filament source picked records what a user chose.
     write(folder, "2026-12-06T01:01:00Z",
           line("2026-12-06T01:00:00Z", "wizard", "failure_report",
                what="last_ending_badge_shown", ending_id="j7c41a9e2", ended="failed"),
           line("2026-12-06T01:00:05Z", "wizard", "failure_report", what="last_ending_seen",
                ending_id="j7c41a9e2", ended="failed"),
+          line("2026-12-06T01:00:09Z", "wizard", "failure_report", what="source_chosen",
+               preselected=None, picked={"kind": "external"}, slice="5e2b8c19"),
           name_part="11111111")
     status, out, _err = run(folder, "--report", "errors", "--json")
     [report] = [json.loads(text) for text in out]
     assert status == 0
-    assert not any(g["code"].startswith("last_ending") for g in report["groups"])
+    assert not any(g["code"].startswith("last_ending") or g["code"] == "source_chosen"
+                   for g in report["groups"])
 
 
 def test_the_grouped_errors_as_json(folder):
@@ -317,6 +321,7 @@ def test_the_years_calls_to_onshape_counted_from_the_oldest_day_the_log_holds(fo
     ("hours", "No line with a user in this time."),
     ("near-limit", "No slice came near a limit in this time."),
     ("slicing", "No slice job in this time."),
+    ("sends", "No send in this time."),
     ("onshape", "0 calls to Onshape this year in the log (the log holds no line).")])
 def test_each_report_of_an_empty_time_says_so(tmp_path, report, said):
     assert run(tmp_path / "log", "--report", report)[1][1:] == [said]
@@ -332,6 +337,90 @@ def test_the_downloads_after_a_redirect_are_counted_apart(tmp_path):
     assert out[1].startswith("2 calls to Onshape this year in the log")
     assert out[2:] == ["1 downloads after an export's redirect, counted apart: if Onshape "
                        "counts them, the year's calls are 3.", "    2026-12  2  and 1 downloads"]
+
+
+def slot(n):
+    return {"kind": "ams", "unit": 0, "slot": n}
+
+
+def send_line(time, status=202, *, filament_id="GFG99", preselected=None, print_from=None,
+              **fields):
+    """The relay's line `send` (contracts/relay-caller.md, "The line of a send") with what the
+    report reads of it; `sources` and `nozzle` as the line holds them, unread here."""
+    needs = {"material": "PETG", "filament_id": filament_id, "nozzle_diameter_mm": 0.4,
+             "nozzle_flow": "standard"}
+    return line(time, "relay", "send", status=status, group="g1", user_key="u1",
+                slice="5e2b8c19", needs=needs, sources=[], nozzle=None,
+                preselected=preselected, print_from=print_from,
+                changed=preselected != print_from, **fields)
+
+
+def test_the_report_of_sends_prints_one_line_a_send_and_the_two_counts(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-05T20:01:00Z",
+          send_line("2026-12-05T20:00:00Z", preselected=slot(1), print_from=slot(0),
+                    delivery="j00000001"), name_part="11111111")  # before --since
+    write(folder, "2026-12-06T01:00:00Z",
+          send_line("2026-12-06T00:59:00Z", preselected=slot(2), print_from=slot(2),
+                    delivery="j00000005"), name_part="22222222")  # after --until
+    write(folder, "2026-12-06T00:47:00Z",
+          send_line("2026-12-06T00:40:00Z", preselected=slot(1), print_from=slot(0),
+                    delivery="j00000002"),
+          send_line("2026-12-06T00:41:00Z", preselected=slot(1), print_from=slot(0),
+                    delivery="j00000002", repeat=True),
+          send_line("2026-12-06T00:42:00Z", 409, filament_id="XYZ01",
+                    preselected={"kind": "external"}, print_from={"kind": "external"},
+                    code="delivery.job_in_flight"),
+          send_line("2026-12-06T00:43:00Z", filament_id=None, delivery="j00000003"),
+          line("2026-12-06T00:44:00Z", "relay", "send", status=429,
+               code="delivery.rate_limited"),                    # never reached the rules
+          line("2026-12-06T00:45:00Z", "relay", "send", status=202, delivery="j00000004",
+               slice="5e2b8c19"),                                # written before the choice
+          line("2026-12-06T00:46:00Z", "relay", "printer", status=200))
+    status, out, _err = run(folder, "--report", "sends", "--since", "2h",
+                            "--until", "2026-12-06T00:50:00Z")
+    assert status == 0 and out[0] == ("sends: Sat 12-05 15:03:00.000 PT to "
+                                      "Sat 12-05 16:50:00.000 PT")
+    assert out[1:] == [
+        "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot "
+        "users call slot 2.",
+        "Sat 12-05 16:40:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        "sent ams unit 0 slot 0  changed  accepted",
+        "Sat 12-05 16:41:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        "sent ams unit 0 slot 0  changed  repeated",
+        "Sat 12-05 16:42:00.000 PT  XYZ01  preselected external spool  "
+        "sent external spool  as preselected  refused delivery.job_in_flight",
+        "Sat 12-05 16:43:00.000 PT  PETG  preselected none  sent none  as preselected  "
+        "accepted",
+        "Sat 12-05 16:45:00.000 PT  (written before the line held the choice)  accepted",
+        "5 sends (3 accepted, 1 refused, 1 repeated), 2 changed"]
+
+
+def test_a_send_whose_choice_could_not_be_worked_out_reads_not_known(tmp_path):
+    """The relay writes the six fields null when working out the choice failed
+    (`send_choice_failed`): such a line is neither changed nor as preselected, and the count
+    says how many there were."""
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:47:00Z",
+          send_line("2026-12-06T00:40:00Z", preselected=slot(1), print_from=slot(0),
+                    delivery="j00000002"),
+          dict(send_line("2026-12-06T00:41:00Z", delivery="j00000003"), needs=None,
+               sources=None, changed=None))
+    _status, out, _err = run(folder, "--report", "sends", "--since", "2h",
+                             "--until", "2026-12-06T00:50:00Z")
+    assert out[2:] == [
+        "Sat 12-05 16:40:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        "sent ams unit 0 slot 0  changed  accepted",
+        "Sat 12-05 16:41:00.000 PT  -  choice not known  accepted",
+        "2 sends (2 accepted, 0 refused, 0 repeated), 1 changed, 1 with the choice not known"]
+
+
+def test_the_count_of_sends_names_no_unknown_choice_when_there_is_none(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:47:00Z", send_line("2026-12-06T00:40:00Z"))
+    _status, out, _err = run(folder, "--report", "sends", "--since", "2h",
+                             "--until", "2026-12-06T00:50:00Z")
+    assert out[-1] == "1 send (1 accepted, 0 refused, 0 repeated), 0 changed"
 
 
 CONNECT = "0b8e4c1a-6d2f-4a3b-9c7e-1f2a3b4c5d6e"

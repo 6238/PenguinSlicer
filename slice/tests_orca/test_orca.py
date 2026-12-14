@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from flatten_orca_profiles import CATALOG_OUT, bbl_profile_dir, build_catalog, library_profile_dir, write_catalog, \
-    write_profiles
+from flatten_orca_profiles import CATALOG_OUT, OWN_FILAMENT_DIR, bbl_profile_dir, build_catalog, library_profile_dir, \
+    write_catalog, write_profiles
 from helpers import (CONTRACTS, FIXTURES, PLATE_ID, SUBMISSION_ID, USER_KEY, box_stl, l_prism_stl, make_part,
                      part_from_stl, phase_2, pinned_orca_version, sha256, submit, upload)
 from measure_plate import SUPPORTS_OFF, SUPPORTS_ON, hub_stl, plate_layout
@@ -877,11 +877,12 @@ def test_instance_entirely_off_the_plate_is_caught_by_the_name_guard(tmp_path, s
 
 
 def test_checked_in_profiles_and_catalog_match_the_installed_orca(tmp_path):
-    """Protects: the profile catalog built from Orca's own profiles (regenerate after an upgrade)."""
+    """Protects: the profile catalog built from Orca's own profiles and the own filament profiles
+    written over their parents (regenerate after an upgrade)."""
     write_profiles(bbl_profile_dir(), tmp_path / "profiles")
     for name in ("printer.json", "filament.json", "process.json"):
         assert filecmp.cmp(tmp_path / "profiles" / name, PROFILE_DIR / name, shallow=False), name
-    catalog = build_catalog(bbl_profile_dir(), library_profile_dir())
+    catalog = build_catalog(bbl_profile_dir(), library_profile_dir(), own_filaments=OWN_FILAMENT_DIR)
     write_catalog(catalog, tmp_path / "catalog")
     built = sorted(p.relative_to(tmp_path / "catalog").as_posix() for p in (tmp_path / "catalog").rglob("*.json"))
     committed = sorted(p.relative_to(CATALOG_OUT).as_posix() for p in CATALOG_OUT.rglob("*.json"))

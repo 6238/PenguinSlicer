@@ -406,3 +406,56 @@ def test_an_endings_fields_beside_another_what_are_dropped(client, log):
                                         ended="failed")).status_code == 204
     [line] = written(log, "failure_report")
     assert "ending_id" not in line and "ended" not in line
+
+
+# -- the page's line when a user picks another filament source (contracts/
+# wizard-front-server.md, "The page's line when a user picks another filament source") -------
+
+#: The contract's example.
+CHOSEN = json.loads((EXAMPLES / "report-failure-source-chosen.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("body", [
+    CHOSEN, dict(CHOSEN, preselected=None), dict(CHOSEN, picked={"kind": "external"}),
+    dict(CHOSEN, preselected={"kind": "external"}, picked={"kind": "ams", "unit": 128, "slot": 0}),
+    # The bound: every unit (0 to 255) and slot (0 to 15) the relay reads of a printer.
+    dict(CHOSEN, preselected={"kind": "ams", "unit": 0, "slot": 0},
+         picked={"kind": "ams", "unit": 255, "slot": 15}),
+    dict(CHOSEN, slice="A-z_09" * 10 + "abcd")])
+def test_the_source_chosen_line(client, log, body):
+    assert send(client, "failure", body).status_code == 204
+    [line] = written(log, "failure_report")
+    assert line == {"event": "failure_report", "component": "wizard", "user_key": "dev-user",
+                    "group": "dev-group", "page_version": PAGE_VERSION, **body}
+    assert list(line)[-3:] == ["preselected", "picked", "slice"]
+
+
+@pytest.mark.parametrize("field, value", [
+    ("preselected", "missing"), ("picked", "missing"), ("slice", "missing"), ("picked", None),
+    ("picked", {"kind": "external", "unit": 0}), ("picked", {"kind": "ams", "unit": 0}),
+    ("picked", {"kind": "ams", "unit": "0", "slot": 1}),
+    ("picked", {"kind": "ams", "unit": 0, "slot": 1.0}),
+    ("picked", {"kind": "ams", "unit": True, "slot": 1}),
+    ("picked", {"kind": "ams", "unit": 0, "slot": 1, "colour": "#FFFFFF"}),
+    ("picked", {"kind": "spool"}), ("picked", "external"), ("picked", [{"kind": "external"}]),
+    ("preselected", {"kind": "ams", "unit": 0, "slot": None}), ("preselected", {}),
+    ("picked", {"unit": 0, "slot": 1}), ("preselected", {"unit": 0, "slot": 1}),
+    ("picked", {"kind": "ams", "unit": -1, "slot": 0}),
+    ("picked", {"kind": "ams", "unit": 0, "slot": -1}),
+    ("picked", {"kind": "ams", "unit": 256, "slot": 0}),
+    ("picked", {"kind": "ams", "unit": 0, "slot": 16}),
+    ("picked", {"kind": "ams", "unit": 10 ** 4000, "slot": 10 ** 4000}),
+    ("preselected", {"kind": "ams", "unit": -5, "slot": 0}),
+    ("slice", None), ("slice", ""), ("slice", "a/b"), ("slice", "x" * 65), ("slice", 7)])
+def test_a_source_chosen_line_of_a_bad_form_is_refused(client, log, field, value):
+    sent = {k: v for k, v in CHOSEN.items() if k != field}
+    if value != "missing":
+        sent[field] = value
+    bad_request(send(client, "failure", sent), log, field)
+
+
+def test_a_chosen_sources_fields_beside_another_what_are_dropped(client, log):
+    assert send(client, "failure", dict(EXAMPLE, preselected=None, picked={"kind": "external"},
+                                        slice="5e2b8c19")).status_code == 204
+    [line] = written(log, "failure_report")
+    assert not {"preselected", "picked", "slice"} & set(line)

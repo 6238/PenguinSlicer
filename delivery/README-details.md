@@ -1561,6 +1561,8 @@ off, and because the printer library merges one level deep, which loses the list
 units when a message carries part of `ams`. *Believed, not yet seen from the H2S:* that a
 message carries part of `ams` (only `tray_now`, say), the spec's table "What is not yet
 seen from the H2S"; the merge keeps whatever arrives, so either form needs no change here.
+Seen Sun 2026-12-13: every status report of an AMS print carried `ams` whole; a partial `ams`
+still believed.
 
 The report is passed whole up to `printer_report.LIMIT`, 49,152 bytes as the relay client
 sends it, with `printer_report_cut: false`; past it, only the contract's keep list
@@ -1595,7 +1597,7 @@ rows marked seen), so a calibration from the log corrects data, not code:
 | `STAGES` (rows of `Stage`: `name`, `words`, `kind`, `mark`), `STAGE_CLASSES`, `WAITING_STAGES`, `stage_class`, `class_of_name` | `stg_cur`: a stable name and words, the stage's class (`preparing`, `printing` or `waiting_for_person`; `WAITING_STAGES` is the last class's numbers) and its mark | 0 to 35 the printer library's stage table, the connector's table before PR-9 word for word but 29, now `preparing_chamber` "Preparing the chamber" (a guard test holds them); 29, 13, 4, 8, 14, 1, 3 and 0 seen Sat 2026-12-05 on the H2S's first real print; 36 to 77 believed from Orca and Bambu Studio, 82 from ha-bambulab ([the research](../docs/research/2026-12-05-bambu-printer-messages.md)) |
 | `NO_STAGE` | `stg_cur` values that are no stage, in any main state: -1 and 255 | -1 seen Sat 2026-12-05 (idle in `FINISH`, the first 8 s of a print in `PREPARE` and `RUNNING`, its last report in `RUNNING` and its `FINISH`); 255 believed (the P1 and A1 idle, ha-bambulab) |
 | `UNCHANGED_IGNORED`, `PASS_ON_EVERY_S` | not a reading of a report but the connector's filter of the printer's messages ([Printer messages](#printer-messages)): the paths whose change alone leaves a message out, and the interval | seven temperatures seen Sat 2026-12-05; `print.wifi_signal` believed |
-| `MAIN_STATES` (each with its mark), `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | `PREPARE`, `RUNNING` and `FINISH` seen Sat 2026-12-05; the rest Orca's source |
+| `MAIN_STATES` (each with its mark), `PAUSED_MAIN_STATES` | `gcode_state`, for the wait only | `PREPARE`, `RUNNING` and `FINISH` seen Sat 2026-12-05; `IDLE` seen Sun 2026-12-13, in an idle printer before a send; the rest Orca's source |
 | `FAULT_FIELDS` | the fields looked up as an error of the print: `print_error` | 0 seen through a print and at its end, Sat 2026-12-05; a fault believed from Orca's source |
 | `END_FAULT_FIELDS` (each with its form and mark), `end_fault`, `fail_reason_key` | the fields an ending's code is looked for in, in order, read only for how a print ended: `print_error`, then `fail_reason`, a text of decimal digits (`"0"` none, `"50348044"` 0300-400C); never for a print's fault while it goes, never for a printer notice | `fail_reason` seen for a stop (0300-400C, standing after `print_error` cleared, about 18 h 44 min, in the hosted log of Sat 2026-12-05 to Sun 2026-12-06); believed for a failure, never seen at the real printer |
 | `SERIOUS_LEVELS` | the levels of a health report (`hms`, `{attr, code}`) that count: 1 and 2; standing while no print goes, the printer notice ([The last print's ending](#the-last-prints-ending-and-the-printer-notice)) | the connector's levels before PR-9; a level 3 report seen standing all day on a usable printer (0500-0200-0003-000A, Sun 2026-12-06) and never a notice; a level 2 seen once while idle, for 10 s (07FF-2000-0002-0004, Sun 2026-12-06 13:31 PT), a notice believed |
@@ -1670,10 +1672,10 @@ below says which rows the H2S has since shown; the calibration run with an AMS 2
 | `NESTED_DIAMETER`, `NESTED_TYPE`, `EXTRUDER_STATE_SHIFT`, `EXTRUDER_STATE_MASK` | the nested form, which wins when present: the current extruder (bits 4 to 7 of `device.extruder.state`, else the first) and its nozzle now (`hnow`) in `device.nozzle.info` | Orca's source |
 | `FLOW_LETTERS`, `FLOW_TYPE_CHARS`, `FLOW_LETTER_AT` | the flow from a four-character type's second character (`S`, `A`, `X` standard; `H`, `E`, `U`, `B` high flow); a plain name such as `hardened_steel` gives no flow | Orca's source |
 | `FLAG3_HIGH_FLOW` | `flag3` bits 10 to 12: set says high flow; clear says nothing, never standard | Orca's source |
-| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), but whether a start can name its slots, still believed |
-| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254, the AMS HT's values and a print's own loading still believed |
+| `UNIT_KINDS` | each kind of AMS unit: its `info` kind, unit numbers, slots, where a slot's presence bit is (`tray_exist_bits` from bit `unit * 4 + slot`; for an AMS HT unit, 128 to 135, `tray_exist_bits` from bit 16, `ams_exist_bits` saying only whether the unit is there) and whether a start can name it (held to the contract's `filament-source-places.json` by a test) | Orca's source (`DevFilaSystem.cpp`, v2.4.2 and main); `ams_2_pro` seen Sun 2026-12-06 on the H2S (`info` hexadecimal text, low four bits 3; unit 0; four slots; `tray_exist_bits` hexadecimal text from bit 0), and a start naming unit 0 slot 0 (`use_ams` true, `ams_mapping` `[0]`) seen Sun 2026-12-13; other slots and units believed |
+| `TRAY_NOW_*`, `SNOW_*` | the loaded source: the current extruder's `snow` (unit in bits 8 to 15, 254 and 255 the external spool, 0xFFFF nothing) when the report holds it, else `ams.tray_now` (255 nothing, 254 the external spool, 128 to 135 that unit, else unit `n >> 2` and slot `n & 3`) | `snow` before `tray_now` seen Sat 2026-12-05: the H2S with no AMS sends `snow` 0xFF00 beside `tray_now` `"0"`; Orca lets `snow` win. Seen Sun 2026-12-06 with the AMS: `snow` 0xFFFF and `tray_now` `"255"` with nothing loaded, `snow` 0 to 3 for unit 0's slots while it fed them, and `tray_now` `"0"` beside `snow` 0xFF00 with the AMS fitted and the external spool loaded. `tray_now` 254 and the AMS HT's values still believed; a print's own loading seen Sun 2026-12-13: `tray_tar` and `star`, then `snow`, then `tray_now` naming the slot in the change of filament, and all back to nothing in the last layer |
 | `MATERIAL_FIELD`, `COLOUR_FIELD`, `SPOOL_NAME_FIELD`, `IDENTIFIED_FIELDS` | a slot's `tray_type`, `tray_color`, `tray_sub_brands`, and whether `tray_uuid` or `tag_uid` says its tag was read | Orca's source. Seen Sat 2026-12-05 for the external spool (`vir_slot[0]`) and Sun 2026-12-06 for AMS slots, spools without a tag: `tray_type` as set on the printer's screen (the printer fills `PLA` by itself when it first feeds one), `tray_color` RRGGBBAA with alpha `FF`, `tray_sub_brands` `""`, `tag_uid` and `tray_uuid` all zeros. A material set on the screen is read as a tag's is: `identified` only says whether a tag was read. A tagged spool, its name and a colour of "none" still believed |
-| `PROFILE_ID_FIELD` | a slot's `tray_info_idx`, the id of the filament profile the printer reports for the spool | Seen Sun 2026-12-06 for spools without a tag: `GFG60` once PETG was set on the screen, `GFL99` for PLA the printer filled by itself, `GFA05` for a slot set earlier. A tagged spool's believed to be its own profile's |
+| `PROFILE_ID_FIELD` | a slot's `tray_info_idx`, the id of the filament profile the printer reports for the spool | Seen Sun 2026-12-06 for spools without a tag: `GFG60` once PETG was set on the screen, `GFL99` for PLA the printer filled by itself, `GFA05` for a slot set earlier; `GFG99` for a slot set on the screen to Generic PETG (Sun 2026-12-13). A tagged spool's believed to be its own profile's |
 
 An AMS slot that sends only its `id` and `state` (an empty slot, `state` 0 and its presence bit
 clear; or a spool in whose material is not yet set, `state` 9 and its bit set) is read as
@@ -1730,7 +1732,23 @@ that the status's verdict and the send's refusal are the same answer.
   external spool and an AMS slot, with a tag or without. A source of the plate's material is
   a match whatever its filament profile (the owner, Mon 2026-12-07: profiles of one material
   are interchangeable here; the H2S's spools set to PETG report PolyLite PETG, `GFG60`, beside
-  the default's Generic PETG, `GFG99`). The material comparison still tells a filled PETG
+  the default's Generic PETG, `GFG99`). Polymaker G-Flex PETG (`PMPE20`) is the one case
+  where they are not: its plates print at 245 °C where Generic PETG's print at 255 °C, and the H2S's list of
+  filaments has no entry for it, so its spool is set on the printer's screen to some PETG
+  entry. Nothing is built for it and the rule stays as it is
+  ([the design of Sun 2026-12-13](../docs/specs/2026-12-13-g-flex-petg-filament-design.md#the-send-step-and-the-g-flex-spool)):
+  a G-Flex slot set to Generic PETG (`GFG99`) would be preselected first for every ordinary
+  Generic PETG plate, as the only source of that plate's own profile, and printed at 255 °C,
+  15 °C over Polymaker's range; so the G-Flex slot is set to a PETG entry that no
+  configuration profile uses (any but Generic PETG). Set so, it is one PETG source among the
+  others. After a print from the AMS the H2S unloads the slot in the last layer, so nothing
+  stays loaded (seen Sun 2026-12-13,
+  [what the H2S sends](../docs/orchestration/printer/h2s-messages.md#the-first-print-from-the-ams-read-on-sun-2026-12-13)):
+  an ordinary PETG plate preselects the first PETG slot in order, and the G-Flex slot only when
+  it comes first or is loaded by hand; a G-Flex plate, whose `PMPE20` no source reports,
+  preselects by the same order. While G-Flex PETG is in the AMS, the user checks the preselected source at
+  every send; the line `send` ([the line of a send](#the-line-of-a-send)) shows how often the
+  preselection was changed. The material comparison still tells a filled PETG
   from a plain one: every carbon- or glass-filled PETG profile of the catalog reports a
   material of its own (`PETG-CF` for Bambu PETG-CF and Generic PETG-CF; the catalog holds no
   glass-filled PETG), held by the slice service's
@@ -1760,11 +1778,44 @@ that the status's verdict and the send's refusal are the same answer.
   printer's stage is `printing` or a layer is printed, the loaded source the report shows is
   compared with the one named; when they differ, one `filament_source_not_used` line
   (`delivery`, `connector`, `named`, `loaded`), at most once for a delivery job in a
-  process. Nothing a user sees changes. Whether the H2S obeys the slot is believed; this
-  line is how the log tells.
+  process. Nothing a user sees changes. The H2S drew from the slot named, unit 0 slot 0, on
+  Sun 2026-12-13; other slots believed; this line is how the log tells.
 
 *Tests:* `relay/tests/test_relay_plate_fit.py`, `test_relay_filament_sources.py`,
 `test_relay_service.py`.
+
+#### The line of a send
+
+Every `send` line (accepted, repeated, or refused with 409) names six more fields,
+`Relay.SEND_CHOICE_FIELDS`, each `null` where it has nothing to say
+([the contract's table](../contracts/relay-caller.md#the-line-of-a-send)): `needs` (the
+record's `needs_object` with `filament_id`), `sources` (each source of the reading's
+`sources` as `place`, `material`, `profile_id`, `identified`, `loaded` and `can_choose`, the
+last `_why_not(...) is None`), `nozzle` (`nozzle_object`), `preselected`, `print_from` and
+`changed`. `plate_fit.send_choice` makes them; `preselected` is `choices(...).print_from`,
+the one rule the printer object's `for_plate` uses, from the same reading
+(`Relay._reading`: the paired connector's last report and whether it lists
+`filament_sources`). It is worked out once, before the refusals, after the limit on
+changes; a repeat works it out too. The reading is the last report whether or not the
+connector is still online, which is what the send's own `source_refusal` reads; the printer
+object shows no sources while offline, so a send refused `delivery.connector_silent` may log
+sources the page did not show. `print_from` is `place_of(print_from)`: a value of another
+shape (refused `delivery.filament_source_unnamable`) reads `null`. Places count from 0 as the
+printer's report does: unit 0 slot 1 is the slot users call slot 2. No colour and no
+spool name are written. `Relay._send_choice` never raises: a fault writes the six `null` and
+a `send_choice_failed` line (`group`, `user_key`, `slice`, `error`, `trace`) and the send is
+answered as it would have been. The line is written by `_log_send` through `log_fields`, so
+its six nulls stay while its other unset fields are left out as in every line; a `429` line
+(`_limited`) carries none of the six.
+
+*Tests* (`relay/tests/test_relay_send_line.py`): the AMS of Sun 2026-12-13 (unit 0: places 0,
+2 and 3 PETG `GFG60`, place 1 PETG `GFG99`, nothing loaded, a 0.4 mm standard nozzle) with a
+Generic PETG plate (`GFG99`) sent to place 0 reads `preselected` place 1 and `changed` true,
+and sent to place 1 `changed` false; the accepted, repeated and refused lines hold exactly
+their keys, the shape of `contracts/examples/relay-caller/log-line-send.json` and no colour
+or spool name; a connector that passes on no report gives `sources`, `nozzle` and
+`preselected` null and the send accepted; a send with no paired printer is refused as ever
+with nulls; a fault in `send_choice` changes no answer.
 
 ### Printed files removed from the printer: the relay's half
 
@@ -2630,7 +2681,7 @@ connector's code from the relay's data; the look must be the connector's because
 moment before the command, when what the relay last read may be seconds old.
 
 Believed, not seen from the H2S: that a print starts from the slot the start command names
-and from the external spool when it names none; that an empty slot's tray carries no
+(seen Sun 2026-12-13 for unit 0 slot 0) and from the external spool when it names none; that an empty slot's tray carries no
 `tray_type`; that an AMS HT unit's one tray is numbered 0.
 
 *Tests:* `connector/tests/test_connector_filament_source.py`, and
@@ -4153,8 +4204,9 @@ relay's lines (and `"connector"` for connector telemetry, [below](#connector-tel
 the line's name, and `fields` plain JSON (strings, numbers, booleans, lists and objects),
 never `time`, `component` or `event`, and with no field whose value is `None` but where a
 line says `null` on purpose (a telemetry line's `group` for an unproven report, the
-`connector` of a `telemetry_day_full` line for an address or the whole relay, and every field
-of a `printer_ending` line the ending or the printer's report leaves empty). A line carries whichever
+`connector` of a `telemetry_day_full` line for an address or the whole relay, every field
+of a `printer_ending` line the ending or the printer's report leaves empty, and the six fields
+about the choice of source of a `send` line). A line carries whichever
 of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under those names.
 
 - One line for each page's call, event the call's name, with `status`, `group` and
@@ -4185,7 +4237,10 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   with `why` and never the text), `printer_file_removed` (the connector reported a named file
   removed or not on the printer), and `record_write_failed` with `what` `file removed`
   ([the relay's half](#printed-files-removed-from-the-printer-the-relays-half)).
-- The filament source: `filament_source_not_used` (the printer drew from another source than
+- The filament source: each `send` line's `needs`, `sources`, `nozzle`, `preselected`,
+  `print_from` and `changed` ([the line of a send](#the-line-of-a-send)), read with the front
+  server's `make -C front log ARGS="--report sends"`; `send_choice_failed` when working
+  those out failed; and `filament_source_not_used` (the printer drew from another source than
   the one named, with `named` and `loaded`, once a delivery job;
   [the relay's half](#what-the-plate-needs-and-the-filament-source-the-relays-half)).
 - The last print's ending and the printer notice: `printer_ending` for each ending written to
@@ -4218,7 +4273,8 @@ access code.
 
 *Tests* (`relay/tests/test_relay_log.py`, `tests/test_secret_guard.py`): every line of a
 whole delivery with a refusal, a cancel and a failure in it is a component, an event and
-plain JSON fields without the caller's own; the relay opens no file and writes no output or
+plain JSON fields without the caller's own, and no field `null` but where a line says so on
+purpose; the relay opens no file and writes no output or
 log of its own; a send's lines carry the user key and the group; every error a user is
 shown is logged with its code, the user key and name and the group, and a refusal about a
 delivery job names it; an exception on a connector route and in the relay's round is logged
@@ -4813,7 +4869,8 @@ Python's thread flag ([contracts/README.md](../contracts/README.md#rules)).
 ## The interface the relay offers its caller
 
 The relay offers its caller the contract's `Relay`, its calls and what the caller supplies
-([The contract's Relay](#the-contracts-relay)); and, under `/printer/`, the connector's routes,
+([The contract's Relay](#the-contracts-relay)); `FILAMENT_PROFILE_NAMES`, `plate_fit.PROFILE_NAMES`
+under the contract's name, for the front server's log reader; and, under `/printer/`, the connector's routes,
 which `relay.connector_app` (`connector_app.py`) serves and the caller hands every such path to
 unchanged. The routes, their bodies and their answers are
 [the connector and the relay](../contracts/connector-relay.md#the-routes):

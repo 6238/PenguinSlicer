@@ -1011,7 +1011,10 @@ Lab H2S, the Popcorn Penguins' printer, so a new group can slice without setting
 anything up. For PETG it offers four profiles, one for each kind of part a robot is made
 of: load-bearing parts such as bearing blocks, pulleys and gears, camera and electronics
 mounts, and a quick draft to check a shape with the least filament; for PLA it offers one
-everyday profile. Every profile in it slices with supports on, and it reads uploaded
+everyday profile; and for Polymaker's G-Flex PETG, a tough PETG that bends, it offers one
+profile with the settings of PETG's load-bearing one, whose description says that
+Polymaker advises a standard nozzle for the strongest layers. PETG stays first, so a plate
+sliced with no choice made is unchanged. Every profile in it slices with supports on, and it reads uploaded
 files in millimetres, the units most STL files are written in
 ([the research behind the PETG profiles](../docs/research/2026-12-05-print-profiles-for-robot-parts.md)).
 A group whose saved document is invalid (damaged, or of a format the front
@@ -1678,6 +1681,19 @@ front server writes each report to the log
   memory as the browser reports them, the panel's width and the screen's pixel density,
   and whether the wizard is inside Onshape's panel.
 
+The page also writes notes through the same means: when it first shows a case of a printer
+that cannot be connected to
+([A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)); when it
+first draws an ending's badge and when the user has seen the ending
+([The last print's ending and the printer's state](#the-last-prints-ending-and-the-printers-state));
+and when the user picks, on the Send step, a filament source other than the one preselected
+for the sliced plate, naming both places and the slice job. With the relay's own record of
+each send, which names the filament source preselected at that moment and the one sent, that
+last note tells a user's choice from a change at the printer between the step being shown and
+the send. The front server refuses that note when either place or the slice job's id is not
+of the contract's form, and the report of the errors users met leaves it out, as it leaves out
+the notes about an ending: they record what a user saw or chose, not an error.
+
 A report never holds a part's bytes or geometry, and never the contents of the
 browser's storage; the front server writes only the fields above and drops anything
 else a report carries, since a report comes from a browser like any other request. The
@@ -1733,9 +1749,16 @@ them all; whether slicing queued: how many slices were asked for, how many had t
 behind another and the most that were ahead of one, how many were turned away because the
 queue was full, how they ended, and the longest wait before a slice started and the
 longest slice; the users and groups active each day; the slices and prints of each group;
-the busiest hours of the day; the slices that came near a limit; and the year's calls to
-Onshape. The log bucket keeps ninety days, so that last count starts at the oldest day it
-still holds, and the report says which day that is. The errors and the slicing figures are
+the busiest hours of the day; the slices that came near a limit; the year's calls to
+Onshape; and the sends to the printer, one line each with its time, the plate's filament
+profile by its short name, the spool PenguinSlicer preselected, the spool sent, whether the
+user changed it and how the send was answered, then how many sends there were and how many
+were changed, so that how often the preselection is wrong is one command (a slot is named as
+the printer counts it, from 0, which the report says under its heading). A send whose choice
+the relay could not work out reads "choice not known", counts as neither changed nor
+unchanged, and the last line says how many there were. The log bucket
+keeps ninety days, so the count of calls to Onshape starts at the oldest day it still holds,
+and the report says which day that is. The errors and the slicing figures are
 what an agent reads in a regular look at the errors users meet: about once a day while the
 owner works, an agent offers to run it, judges each group a fault of the service, a
 mistake of a user that clearer words could have prevented, or expected, and records what

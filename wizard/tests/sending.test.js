@@ -46,7 +46,7 @@ function fakeSlicing(slice = SLICE) {
   };
 }
 
-async function setUp({ printer = 'printer-free.json' } = {}) {
+async function setUp({ printer = 'printer-free.json', sourceChosen } = {}) {
   const clock = new FakeClock();
   const server = new FakeFrontServer();
   server.setPrinter(typeof printer === 'string' ? file(printer) : printer);
@@ -57,7 +57,7 @@ async function setUp({ printer = 'printer-free.json' } = {}) {
   // as main.js gives it: on the Send step with a sliced plate, the status is asked for that plate
   const plateSlice = () => (store.get().step === 'send' && slicing.model().kind === 'done' ? slicing.model().slice : null);
   const printerStatus = createPrinterStatus({ api, clock, store, plateSlice });
-  const sending = createSending({ api, clock, store, slicing, printerStatus });
+  const sending = createSending({ api, clock, store, slicing, printerStatus, sourceChosen });
   printerStatus.start();
   await clock.advance(0);
   return { clock, server, store, api, printerStatus, slicing, sending };
@@ -894,6 +894,74 @@ test('a colour that is not #RRGGBB never reaches the drawing', () => {
   }
   const v = view({ offered: true, printer: PLATE.for_plate.printer, answeredAt: 0, slice: SLICE }, { slice: SLICE });
   assert.equal(v.sources[0].colour, '#1A1A1A');
+});
+
+// ---- the page's line source_chosen: a pick other than the preselection, with both places
+
+async function choosing(change) {
+  const lines = [];
+  const page = await setUp({ printer: plate('for_plate', change), sourceChosen: (line) => { lines.push(line); } });
+  return { ...page, lines };
+}
+const AMS = (slot) => ({ kind: 'ams', unit: 0, slot });
+const EXTERNAL = { kind: 'external' };
+
+test('source_chosen: picking the preselected source writes nothing; another, once with both places and the slice', async () => {
+  const { sending, lines } = await choosing();
+  sending.pick('ams:0:2');
+  assert.deepEqual(lines, [], 'the preselection');
+  sending.pick('ams:0:1');
+  sending.pick('ams:0:1');
+  assert.deepEqual(lines, [{ preselected: AMS(2), picked: AMS(1), slice: SLICE }], 'twice in a row, once');
+  sending.pick('external');
+  assert.deepEqual(lines.at(-1), { preselected: AMS(2), picked: EXTERNAL, slice: SLICE }, 'a third source, again');
+  assert.equal(lines.length, 2);
+});
+
+test('source_chosen: coming back to the preselection writes nothing, and leaving it again writes again, the same source too', async () => {
+  const { sending, lines } = await choosing();
+  sending.pick('ams:0:1');
+  sending.pick('ams:0:2');
+  assert.equal(lines.length, 1, 'back to the preselection');
+  sending.pick('ams:0:1');
+  assert.deepEqual(lines, [
+    { preselected: AMS(2), picked: AMS(1), slice: SLICE },
+    { preselected: AMS(2), picked: AMS(1), slice: SLICE },
+  ]);
+});
+
+test('source_chosen: with nothing preselected every pick names preselected null; a source that cannot be chosen writes nothing', async () => {
+  const { sending, lines } = await choosing((p) => { p.for_plate.print_from = null; });
+  sending.pick('ams:0:3');
+  sending.pick('ams:9:9');
+  assert.deepEqual(lines, []);
+  sending.pick('ams:0:0');
+  assert.deepEqual(lines, [{ preselected: null, picked: AMS(0), slice: SLICE }]);
+});
+
+test('source_chosen: the same pick on a new sliced plate, or after its source went and came back, is written once for each plate', async () => {
+  const { server, printerStatus, slicing, sending, lines } = await choosing();
+  sending.pick('ams:0:1');
+  // the spool taken out and put back: the pick is forgotten, and the same pick again is no new line
+  server.setPrinter(plate('for_plate', (p) => Object.assign(sourceAt(p, 'ams:0:1'), { empty: true, choosable: false, reason: 'This slot is empty.', material: null })));
+  await printerStatus.refresh();
+  server.setPrinter(plate('for_plate'));
+  await printerStatus.refresh();
+  sending.pick('ams:0:1');
+  assert.equal(lines.length, 1);
+  slicing.set({ kind: 'done', slice: 'another', body: { instances: [{}], parts: {} }, details: {} });
+  await printerStatus.refresh();
+  sending.pick('ams:0:1');
+  assert.deepEqual(lines.at(-1), { preselected: AMS(2), picked: AMS(1), slice: 'another' });
+  assert.equal(lines.length, 2);
+});
+
+test('source_chosen: a line that fails never disturbs the Send step', async () => {
+  const { server, sending } = await setUp({ printer: plate('for_plate'), sourceChosen: () => { throw new Error('no'); } });
+  sending.pick('ams:0:1');
+  assert.equal(sending.model().choice, 'ams:0:1');
+  assert.equal((await sending.send()).ok, true);
+  assert.deepEqual(JSON.parse(server.made('POST', SEND)[0].body), { slice: SLICE, print_from: AMS(1) });
 });
 
 test('the choice is forgotten with a new sliced plate and with a change of group', async () => {

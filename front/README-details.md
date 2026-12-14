@@ -2518,8 +2518,10 @@ server never gives the wizard a configuration it cannot use:**
 - A group with no saved document gets the **built-in default**,
   [examples/configuration-default.json](../contracts/examples/configuration-default.json),
   which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded files in
-  millimetres (`upload_units` `"mm"`), offers four PETG profiles
-  for kinds of part (Structural, Pulley, Mount, Draft) and one PLA profile, and turns
+  millimetres (`upload_units` `"mm"`), offers three filaments, PETG with four profiles
+  for kinds of part (Structural, Pulley, Mount, Draft), PLA with one, and G-Flex PETG with
+  one (Standard, on the filament profile `Polymaker G-Flex PETG @BBL H2S` with PETG
+  Structural's process profile and overrides), and turns
   supports on in every profile (`enable_support` `"1"` in each profile's `overrides`, held by
   the slice service's `tests/test_configuration_profiles.py`).
 - A group whose saved document is invalid, by the six rules of
@@ -3054,8 +3056,25 @@ identity's slice jobs are counted, since they take the slicer's places as any ot
 `level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
 whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
 passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
-them) and `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
-naming the oldest moment the log holds, since it keeps ninety days). With `--report errors`
+them), `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
+naming the oldest moment the log holds, since it keeps ninety days) and `sends`
+(`log_reading.report_sends`, from the relay's `send` lines,
+[the line of a send](../contracts/relay-caller.md#the-line-of-a-send): under the heading the
+line "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot users
+call slot 2.", then one line a send, `Sun 12-13 08:46:02.481 PT  Generic PETG  preselected
+ams unit 0 slot 1  sent ams unit 0 slot 0  changed  accepted`: the time; the plate's
+filament profile, its `needs.filament_id` named by the relay's `FILAMENT_PROFILE_NAMES` where
+the table holds it, else the id, else `needs.material`, else `-`; the place `preselected` and
+the place `print_from` (`external spool`, `ams unit U slot S`, or `none` for `null`);
+`changed` or `as preselected`; and `accepted`, `repeated` (`repeat` true) or `refused` with
+its `code`. A `send` line written before it held `changed` prints the time, "(written before
+the line held the choice)" and its answer; one whose choice could not be worked out (the six
+fields `null` and `changed` not a boolean, beside a line `send_choice_failed`) prints the time,
+the plate's filament profile, "choice not known" and its answer, and is neither changed nor as
+preselected; a `429` line is left out, having reached no rule.
+The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`, ending
+`, 1 with the choice not known` when there is such a line; with
+none, "No send in this time."). With `--report errors`
 or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
 `since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
 `flooding_pages` and `groups`, each group's `first` and `last` in Pacific time beside
@@ -3064,8 +3083,8 @@ or `--report slicing`, `--json` prints the report as one JSON object instead (`r
 `most_waiting`); the other reports ignore it. These two reports are what
 [the regular look for errors](../.claude/commands/error-look.md) reads
 (`tests/test_log_reading.py`). Statuses: 0, 1 the
-bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`
-and `hours` leave out the test identity's lines (a line whose `user_key` or `group` is the
+bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`,
+`hours` and `sends` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
 "(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
 figures count users alone; without `--report` every line is printed, and `--user
@@ -4160,6 +4179,31 @@ record what a user was shown, not an error met.
 `::test_an_endings_fields_beside_another_what_are_dropped`;
 `tests/test_printer_requests.py::test_the_last_ending_passes_through` (the stand-in relay
 answering with a body that holds both fields, `relay_fake.Relay.answer_with`);
+`tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
+
+### The filament source a user picks: the page's line
+
+Built Mon 2026-12-14 from [the design of G-Flex PETG as a filament](../docs/specs/2026-12-13-g-flex-petg-filament-design.md)
+([the contract's section](../contracts/wizard-front-server.md#the-pages-line-when-a-user-picks-another-filament-source)).
+`POST /api/reports/failure` (`reports.py`) takes the `what` `source_chosen` with the fields
+`preselected` (a place or `null`), `picked` (a place) and `slice` (the slice job's id,
+`SLICE_ID`, the form every route reads), required with that `what` (`400`
+`front.bad_request` without them or with one of another form) and dropped with any other. A
+place is exactly `{"kind": "external"}` or exactly `kind` `"ams"` with `unit` and `slot`
+JSON integers that are not booleans, as a send's `print_from` (`_place`), the unit from 0 to
+255 and the slot from 0 to 15 (`MAX_PLACE_UNIT`, `MAX_PLACE_SLOT`): every unit and slot the
+relay reads of a printer's report, so every place the printer object gives the page passes,
+while a negative or enormous number (two 4,001-digit integers once made an 8.4 kB line) is
+refused. The line is the
+`failure_report` of every other `what`, counted toward the page's reports a minute; it
+records what a user chose, so the log's report `errors` leaves it out
+(`log_reading.NOT_ERRORS`). With the relay's line `send`, whose `preselected` is the relay's
+preselection at the moment of the send, it tells a user's choice from a change at the
+printer between the status and the send.
+
+*Tests:* `tests/test_reports.py::test_the_source_chosen_line`,
+`::test_a_source_chosen_line_of_a_bad_form_is_refused`,
+`::test_a_chosen_sources_fields_beside_another_what_are_dropped`;
 `tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
 
 ### Guide pages

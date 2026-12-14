@@ -65,6 +65,7 @@ from penguin_delivery_relay import (
     SliceUse,
     UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
     pack_connector, ConnectorFiles, ConnectorUnusable,
+    FILAMENT_PROFILE_NAMES,
 )
 
 relay = Relay(
@@ -122,6 +123,11 @@ relay.stop()                      # when the front server is asked to stop
   names what is wrong, when the folder cannot be packed; the front server then does not
   start, as with a page folder it cannot use. The front server packs once, at its start,
   and only when it runs the relay.
+- `FILAMENT_PROFILE_NAMES` is the relay's copy of
+  [the table of filament profile names](sliced-file.md#filament-profile-names), a `dict` from
+  a filament profile id (`GFG99`) to its short name (`Generic PETG`). The front server's log
+  reader names a plate's filament profile by it in the report of sends
+  ([The line of a send](#the-line-of-a-send)); nothing in the front server's serving uses it.
 
 ## What the front server supplies
 
@@ -574,6 +580,39 @@ code. A line names a printer by its connector id and group.
   `day`), once when a UTC day ends in which a connector's printer messages passed the
   day's ceiling.
 
+### The line of a send
+
+The line of each call of `send`, event `send`, says what the plate needed, what the printer
+offered, which filament source the relay preselected and which the send named, so that a
+real print and a real choice can be understood from the log alone, without the printer's
+messages. A send accepted (`status` 202), repeated (202 with `repeat` true) or refused (409
+with its `code`) carries, besides its other fields, these six, each always named, `null`
+where the table says:
+
+| Field | Value |
+|---|---|
+| `needs` | What the plate needs, from the sliced file's summary: `{"material", "filament_id", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold, or a `filament_id` that is not a text, is `null`); `null` when the sliced file carries no needs |
+| `sources` | Each filament source of the printer's last report, in the printer object's order: `{"place", "material", "profile_id", "identified", "loaded", "can_choose"}`, `profile_id` the filament profile id the printer reports for the spool and `can_choose` whether the source can be chosen (the printer object's `choosable`); `null` when the printer has sent no report, or none that lists its sources |
+| `nozzle` | The nozzle the printer reports, `{"diameter_mm", "flow"}` as the printer object's `nozzle`; `null` when not reported |
+| `preselected` | The place the relay's rule preselects for this plate from those sources at the moment of the send, the rule the printer object's `for_plate.print_from` is made by; `null` when none |
+| `print_from` | The place the send named, in one of its two forms; `null` when it named none (the external spool, as the send reads it) |
+| `changed` | `true` when `print_from` is not `preselected`, the two compared as written (both `null` is `false`) |
+
+A place is the contract's own, counting from 0 as the printer does: `{"kind": "ams", "unit": 0,
+"slot": 1}` is the slot users call slot 2 of the first AMS. The line holds only places,
+materials, Orca's filament profile ids, booleans and figures: never a spool's colour or
+name, which the printer's messages hold. Working these fields out never changes the
+send's answer: a fault there writes them all `null` and one line `send_choice_failed`
+(`group`, `user_key`, `slice`, `error` and `trace`, as `tick_failed`). A send refused for
+the rate of requests (`429`) reaches no rule and carries none of the six. See
+[examples/relay-caller/log-line-send.json](examples/relay-caller/log-line-send.json): a
+Generic PETG plate sent to the first slot of an AMS whose second slot is set to Generic
+PETG and the others to PolyLite PETG.
+
+The front server's log reader prints these lines as the report of sends
+([the front server's details](../front/README-details.md#the-log)), naming the plate's filament
+profile by `FILAMENT_PROFILE_NAMES`.
+
 ## Start, restart and stop
 
 | Moment | The front server | The relay |
@@ -595,7 +634,9 @@ code. A line names a printer by its connector id and group.
   call on a failing store, with nothing changed; every final report carrying `sliced_file_kept`;
   the listener's order, its `None` at a stop, and its silence after a final report; a record
   of an unknown `format` refused with its line; the records written equal the example files
-  in shape.
+  in shape; the line of a send, accepted, repeated and refused, holds exactly its keys and
+  the shape of [log-line-send.json](examples/relay-caller/log-line-send.json), with
+  `preselected` worked out by the status's rule.
 - **The front server** tests its side against a stand-in relay that meets this file (made from
   the example files of the page's contract) and then against the real relay: its store passes
   `store_tests`; each `/api/printer` request reaches the right call with the asker the cookie
@@ -605,7 +646,7 @@ code. A line names a printer by its connector id and group.
   `wsgi.url_scheme` set; `stop()` is called when asked to stop, before the last request is
   answered; `stand_down()` is called when a newer front server is found on the same
   buckets, and the front server goes on answering; `take_up()` is called when it takes the
-  work up again.
+  work up again; its log reader prints the report of sends from a folder of `send` lines.
 - **Printer delivery** also tests two relays on one store: what one wrote is known to the
   other before it answers "not known", a relay stood down writes nothing in its rounds, and
   one taken up again writes again after reading what the other wrote.

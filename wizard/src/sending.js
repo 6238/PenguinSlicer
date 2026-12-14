@@ -146,7 +146,13 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
 //   `printing` (printing.js, phase 5 item 6): told each accepted send, which it follows on the print
 //   card; while the delivery job it follows has not ended, the button follows its stage
 //   (`following` true). None: an accepted send shows only "Sending…" until the status answers.
-export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS }) {
+//   `sourceChosen({preselected, picked, slice})` (reports.js's, the page's line source_chosen): told
+//   when the user picks a source other than the one shown as preselected for the sliced plate, with
+//   both places (`preselected` null when none was). Once for each move away from the preselection
+//   and each change of the source picked: the same pick again is not told, nor a return to the
+//   preselection, after which the next pick of another source is told again, the same one too.
+//   Whatever it does or throws, the step goes on.
+export function createSending({ api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS, sourceChosen = () => {} }) {
   const listeners = new Set();
   let action = 'send';
   let busy = false;
@@ -155,6 +161,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
   let rateTimer = null;
   let sent = null;          // {slice, delivery}
   let picked = null;        // {slice, key}: the filament source the user chose under "Print from"
+  let told = null;          // `slice preselected picked` of the last source_chosen told, or null
   let group = store.get().group;
 
   const tell = () => { for (const listener of [...listeners]) listener(); };
@@ -183,6 +190,20 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     if (!v.sources) return null;
     return (picked && picked.slice === slice ? choosable(v, picked.key) : null) ?? choosable(v, v.preselected);
   };
+
+  // The page's line source_chosen for a pick of `source` on the sliced plate `slice` (see
+  // createSending's comment): nothing for the preselection, which forgets the last line told.
+  function tellChosen(v, slice, source) {
+    if (source.key === v.preselected) { told = null; return; }
+    const key = `${slice} ${v.preselected} ${source.key}`;
+    if (key === told) return;
+    told = key;
+    const shown = v.preselected === null ? null : v.sources.find((s) => s.key === v.preselected) ?? null;
+    try {
+      const result = sourceChosen({ preselected: shown ? shown.place : null, picked: source.place, slice });
+      if (result && typeof result.catch === 'function') result.catch(() => {});
+    } catch { /* a line that cannot be sent never disturbs the step */ }
+  }
 
   function model() {
     const v = view();
@@ -304,6 +325,7 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
       if (error && !error.limit) error = null;
       sent = null;
       picked = null;
+      told = null;
       tell();
       return;
     }
@@ -332,8 +354,10 @@ export function createSending({ api, clock, store, slicing, printerStatus, offse
     pick(key) {
       const v = view();
       const slice = doneSlice();
-      if (!slice || !choosable(v, key) || (picked && picked.slice === slice && picked.key === key)) return;
+      const source = slice ? choosable(v, key) : null;
+      if (!source || (picked && picked.slice === slice && picked.key === key)) return;
       picked = { slice, key };
+      tellChosen(v, slice, source);
       tell();
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
