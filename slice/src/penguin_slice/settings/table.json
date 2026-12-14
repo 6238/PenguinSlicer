@@ -11575,6 +11575,13 @@
     ]
    },
    {
+    "name": "Polymaker G-Flex PETG @BBL H2S",
+    "printers": [
+     "Bambu Lab H2S 0.4 nozzle",
+     "Bambu Lab H2S 0.6 nozzle"
+    ]
+   },
+   {
     "name": "eSUN PLA+ @BBL H2S",
     "printers": [
      "Bambu Lab H2S 0.4 nozzle",

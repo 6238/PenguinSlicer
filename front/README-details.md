@@ -2518,8 +2518,10 @@ server never gives the wizard a configuration it cannot use:**
 - A group with no saved document gets the **built-in default**,
   [examples/configuration-default.json](../contracts/examples/configuration-default.json),
   which names the Bambu Lab H2S with the 0.6 mm High Flow nozzle, reads uploaded files in
-  millimetres (`upload_units` `"mm"`), offers four PETG profiles
-  for kinds of part (Structural, Pulley, Mount, Draft) and one PLA profile, and turns
+  millimetres (`upload_units` `"mm"`), offers three filaments, PETG with four profiles
+  for kinds of part (Structural, Pulley, Mount, Draft), PLA with one, and G-Flex PETG with
+  one (Standard, on the filament profile `Polymaker G-Flex PETG @BBL H2S` with PETG
+  Structural's process profile and overrides), and turns
   supports on in every profile (`enable_support` `"1"` in each profile's `overrides`, held by
   the slice service's `tests/test_configuration_profiles.py`).
 - A group whose saved document is invalid, by the six rules of

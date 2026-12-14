@@ -1315,16 +1315,74 @@ pinned Orca wrote for the H2S 0.6 mm printer (read on Sat 2026-12-05) agrees: it
 filament, so the start command's mapping of one entry fits.
 
 `profiles/catalog/` holds every Bambu Lab H2S printer and every filament and process that
-names one, flattened the same way, with `index.json` listing which printers each fits.
-These are the names a plate configuration may use. Orca's command line does not resolve
-`inherits` and the desktop app exports only differences, so both are regenerated after an
-Orca upgrade (`make upgrade-orca` does it):
+names one, flattened the same way, and every own filament profile, with `index.json`
+listing which printers each fits (4 printers, 137 filaments of which one is own, 16
+processes). These are the names a plate configuration may use. Orca's command line does
+not resolve `inherits` and the desktop app exports only differences, so both are
+regenerated after an Orca upgrade (`make upgrade-orca` does it) and after an own filament
+profile is added or changed:
 
 ```
 uv run --project slice python slice/scripts/flatten_orca_profiles.py
 uv run --project slice python slice/scripts/flatten_orca_profiles.py --audit-only   # resolved values and their sources
 uv run --project slice python slice/scripts/write_filament_profile_names.py   # the contract's table of filament profile names
 ```
+
+Then `make settings-table` and copy `contracts/examples/filament-profile-names.json` over
+the relay's `delivery/relay/penguin_delivery_relay/filament_profile_names.json`; the slice
+service's and printer delivery's fast suites fail until both are done.
+
+**Own filament profiles.** An own filament profile is a filament profile PenguinSlicer
+writes itself: an Orca filament profile of the catalog, its parent, with some settings
+replaced. Each is one hand-written JSON file in `src/penguin_slice/profiles/own/filament/`
+(`flatten_orca_profiles.OWN_FILAMENT_DIR`), kept apart from the generated `catalog/` and
+never read by the running service, with exactly five fields:
+
+| Field | Holds |
+|---|---|
+| `name` | its name, in Orca's form (`<filament> @BBL H2S`) |
+| `parent` | an Orca filament profile of the catalog |
+| `compatible_printers` | the printers it fits, each one its parent fits in the catalog (after the variant drops) |
+| `settings` | the settings it replaces, each in the parent's own form: a text where the parent holds a text (`filament_id`), otherwise a list of as many texts as the parent's (`["230", "245"]`, the standard nozzle's value first and the High Flow nozzle's second) |
+| `source` | where its figures come from, a link and a date, for the reader of the file |
+
+`build_catalog(..., own_filaments=<folder>)` (the script's `--own-filaments`, by default
+that folder; `None`, the default of the function, gives none, so a test that builds a
+catalog from a made-up tree gives its own folder or none) writes each into the catalog as
+its parent's flattened profile with `settings`, `name` and `compatible_printers` written
+over it, and lists it in `index.json` beside the Orca filament profiles, in name order. The
+build stops with a `ValueError` naming the file, the profile and the fault
+(`own_filament_profile`) on:
+
+- a field missing or not known;
+- a replaced setting the parent's flattened profile does not hold ("'<setting>' is not a
+  setting of its parent '<parent>'"): the pinned Orca ignores a setting it does not know
+  without a word (seen Sun 2026-12-13), so it would otherwise be a silent misspelling;
+- `name` or `compatible_printers` among the replaced settings: they are written from the
+  file's own fields;
+- a value of another form or length than the parent's ("must be a list of 2 texts, as in its
+  parent");
+- a value equal to the parent's: the file holds differences only;
+- a name of a filament profile anywhere in Orca's tree, or a `filament_id` (replaced or left
+  as the parent's) equal to an Orca filament profile's of the catalog. The rule is "not an
+  Orca filament profile's id", not "unique": the catalog already holds one id in several
+  files;
+- a parent that is not a filament profile of the catalog;
+- a printer the parent does not fit;
+- two own filament profiles of one name.
+
+The one own filament profile is `Polymaker G-Flex PETG @BBL H2S`
+(`Polymaker_G-Flex_PETG__BBL_H2S.json`): parent `Generic PETG @BBL H2S`, fitting the
+H2S 0.4 and 0.6 mm nozzles, with the 29 replaced settings of
+[the design](../docs/specs/2026-12-13-g-flex-petg-filament-design.md#the-g-flex-filament-profile),
+id `PMPE20`. Its flow limit, `fan_max_speed` and `slow_down_min_speed` stay the parent's.
+`tests/test_flatten_orca_profiles.py` builds a catalog with an own filament profile on the
+made-up tree, plants each refusal, and holds every own filament profile checked in to its
+parent's catalog file with the own file written over it, derived from the files with no value
+typed again; `tests_orca/test_orca.py`'s check of the checked-in catalog covers the own
+filament profiles with the rest, and `tests_orca/test_configuration_profiles.py` asserts that
+the built-in default's G-Flex PETG profile slices a file whose hottest nozzle temperature is
+245 °C.
 
 **The configurations' profiles against the catalog.** The front server checks a
 configuration's form only; the Orca names and the overrides of its profiles are this
@@ -1366,9 +1424,9 @@ Built in phase 2
 the front server's [request for it](../contracts/wizard-front-server.md#the-table-of-settings)).
 The table, `src/penguin_slice/settings/table.json`, is generated, never written by hand, and
 checked in: `format` 1, `orca_version` `2.4.2`, 334 settings, none of the kind `text`, the
-values of the 16 process profiles of the catalog and the catalog's names (4 printers, 136
-filaments, 16 processes); 374,608 bytes, 34,007 compressed (made again on Wed 2026-12-02 with
-`make settings-table` once the four text settings were classified not offered).
+values of the 16 process profiles of the catalog and the catalog's names (4 printers, 137
+filaments, 16 processes); 374,754 bytes, 34,024 compressed (made again on Mon 2026-12-14 with
+`make settings-table` once the G-Flex filament profile joined the catalog).
 
 **The source.** `SHA_SOURCE` in `scripts/install-orca.sh`, beside `ORCA_VERSION`, pins the
 SHA-256 of GitHub's archive of the version's tag
@@ -3056,7 +3114,8 @@ installs the release beside the installed one, in `tools/orca.next` (a staged co
 or checksum changes nothing. Only then does it rewrite the pin in `scripts/install-orca.sh`
 (`ORCA_VERSION` and the four `SHA_` lines), move `tools/orca` to `tools/orca.previous` and
 the new release into `tools/orca`, and the new source into `tools/orca-source`, regenerate
-`profiles/` and `profiles/catalog/` from the new Orca's own profiles and the table of
+`profiles/` and `profiles/catalog/` from the new Orca's own profiles, with each own filament
+profile of `profiles/own/filament/` written again over its new parent, and the table of
 settings from its source (`scripts/make_settings_table.py`, which stops naming every new
 process setting nobody has classified: classify each in
 `src/penguin_slice/settings/classification.json` and run `make settings-table`), and run the
@@ -3074,6 +3133,16 @@ Then look at:
 - `git diff -- slice/src/penguin_slice/profiles/`: values that changed in the default set
   (temperatures, speeds, `nozzle_volume`), profiles that appeared or went from the
   catalog, and `index.json`'s `skipped` list. A changed default set changes every slice.
+- An own filament profile that fails the build: the regeneration stops with the
+  `ValueError` naming the file and the fault
+  ([Own filament profiles](#profiles)). A replaced setting the new Orca no longer holds, whose
+  form changed, or whose own value the parent has taken as its own, is looked at then: drop
+  it from `settings`, or write it in the new form. A name or a `filament_id` of an Orca
+  filament profile means the new Orca ships the profile: delete the own file when Orca's
+  values are acceptable (the name is the same, so every saved document keeps working);
+  keeping the own values needs a new name, and a saved group configuration naming the old
+  one then gets the built-in default until its document is edited. Then write the table of
+  filament profile names and the relay's copy again.
 - The upstream check's output. A failing test names the assumption that broke: a command
   line option, a return code or the wording `slicer.py` reads (`ORCA_RETURN_CODES`,
   `EMPTY_LAYER_RE`, `OBJECT_RE`, `OUT_OF_MEMORY_RE`, `ORCA_OUTPUT_REASONS`), a progress

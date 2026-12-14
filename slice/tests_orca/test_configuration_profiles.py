@@ -8,6 +8,7 @@ Orca weighs some settings against others only while it slices. The pulley is the
 quick to slice, and with an overhang inside its bore that needs supports at every profile.
 """
 import json
+import re
 import zipfile
 
 import pytest
@@ -18,6 +19,9 @@ from test_orca import through_the_http_interface
 
 DEFAULT = json.loads((CONTRACTS / "examples" / "configuration-default.json").read_text())
 PROFILES = [(f["name"], p) for f in DEFAULT["filaments"] for p in f["profiles"]]
+G_FLEX = "Polymaker G-Flex PETG @BBL H2S"
+# A nozzle temperature the G-code sets, waited for or not (M109, M104), with its tool or none.
+NOZZLE_TEMPERATURE = re.compile(r"^M10[49] S(\d+)", re.MULTILINE)
 
 
 @pytest.mark.parametrize("profile", [p for _f, p in PROFILES], ids=[f"{f}-{p['name']}" for f, p in PROFILES])
@@ -41,3 +45,9 @@ def test_each_profile_of_the_built_in_default_slices_a_real_part_with_its_overri
         assert sliced == value, (name, sliced, value)
     assert used["enable_support"] == "1"
     assert "; FEATURE: Support" in gcode
+    if profile["filament"] == G_FLEX:
+        # The G-Flex filament profile's High Flow value reaches the printer: the file prints at
+        # Polymaker's 245 °C, not its parent's 255 °C. The start code also sets a standby
+        # temperature (140) and the end code 0, so the hottest setting is the one that prints.
+        temperatures = [int(t) for t in NOZZLE_TEMPERATURE.findall(gcode)]
+        assert max(temperatures) == 245, temperatures

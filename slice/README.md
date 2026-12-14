@@ -148,7 +148,7 @@ part's least width with the plate's short side, its longest extent with the plat
 diagonal, and its height, so a part it refuses truly fits nowhere. A long part that fits
 only along the diagonal passes, and the placement check decides later. A part arrives
 before any plate names a printer, so on arrival the test uses the largest printer in the
-profile catalog (the slice service's own list of Orca's profiles, described below; 340 by
+profile catalog (the slice service's own list of profiles, described below; 340 by
 320 by 340 mm as built), and it runs again against the plate's own printer when a plate names
 the part. A part too large for every printer is thus refused on the Parts step, and one too
 large only for the plate's own printer when the plate is submitted. The owner ruled on Wed
@@ -442,10 +442,31 @@ Orca's profiles inherit from one another, and Orca run without a window does not
 that inheritance. So the slice service carries the **profile catalog**: every Bambu Lab
 H2S printer profile of the pinned Orca, and every filament and process profile that names
 one, each written out in full with nothing left to inherit. As built that is 4 printer
-profiles (one per nozzle size), 136 filament profiles and 16 process profiles; the catalog
+profiles (one per nozzle size), 137 filament profiles and 16 process profiles; the catalog
 also lists 27 of Orca's profiles it left out, with the reason for each. The catalog records
 which printers each filament and process fits. It is regenerated from Orca's own files
 whenever the Orca version moves, by the same command that moves the version.
+
+Of the 137 filament profiles, 136 are Orca's and one is the slice service's own: Polymaker
+G-Flex PETG, a tough PETG that bends, for which the pinned Orca has no profile. An **own
+filament profile** is one of Orca's filament profiles, its parent, with a few settings
+replaced by figures the filament's maker publishes, and fits only printers its parent
+fits. G-Flex PETG's parent is Orca's Generic PETG: it prints at 245 °C instead of 255 °C,
+with Polymaker's fan, retraction, flow and hole figures, on the 0.4 and 0.6 mm nozzles,
+and keeps Generic PETG's flow limit of 12 mm³/s, so that it prints no faster than PETG
+does until a part has been bent by hand and held. Each own filament profile is a short
+file written by hand, listing only what it changes and where the figures come from; the
+catalog is built from it and its parent, so the catalog as checked in is still exactly
+what the build writes. A plate configuration, a group's configuration and the list of
+settings name an own filament profile exactly as they name one of Orca's, and nothing
+outside the slice service can tell the two kinds apart.
+
+The build refuses an own filament profile that would quietly do something other than its
+file says: a setting its parent does not have (the pinned Orca ignores a setting it does
+not know without a word, so a misspelt name would otherwise change nothing), a value in
+another form than the parent's, a value equal to the parent's, a name or a filament id of
+one of Orca's own profiles, a parent the catalog does not hold, or a printer the parent does
+not fit. Each refusal names the file and the fault.
 
 A plate configuration names its three profiles by Orca's own names. The printer must be in
 the catalog, and the filament and the process must be catalog entries that fit that
@@ -464,8 +485,8 @@ own. The slice service's part is to refuse a name it does not know and, from pha
 supply the profile catalog's names to the front server along with the table of settings
 ([Where the wizard gets the list of settings and the profile catalog's names](#where-the-wizard-gets-the-list-of-settings-and-the-profile-catalogs-names)).
 
-The profile catalog changes only when the Orca version moves. Until the first upgrade of
-Orca, no configuration can come to name a profile the catalog has lost; who notices one
+The profile catalog changes only when the Orca version moves or an own filament profile is
+added or changed. Until the first upgrade of Orca, no configuration can come to name a profile the catalog has lost; who notices one
 after an upgrade is open
 ([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
 
@@ -1497,7 +1518,8 @@ assumption loud.
 - **One command moves it.** It downloads the new release and verifies it against the
   publisher's checksums, installs it beside the current one so that a failed download
   changes nothing, regenerates the profile catalog and the default set from the new Orca's
-  own profiles, and runs the upstream check, whose tests pin every behaviour of Orca the
+  own profiles, with each own filament profile written again over its new parent, and runs
+  the upstream check, whose tests pin every behaviour of Orca the
   slice service relies on. Each of those tests states
   what it protects, so a failure names the assumption that broke.
 - **It needs the new version's source as well as its release,** because the table of
@@ -1519,6 +1541,15 @@ set's values, since a changed default changes every slice; which settings appear
 left the table of settings; and which profiles appeared in or left the catalog, since a
 group's configuration may name one
 ([Who notices a configuration that names a profile the catalog has lost](#who-notices-a-configuration-that-names-a-profile-the-catalog-has-lost)).
+
+A fourth thing stops the command instead of waiting for an eye: an own filament profile
+that fails the build. A new version in which a
+replaced setting is gone, has changed its form, or has taken the own value as its own
+stops the build at that setting, which is the moment to look at it. A new version that
+ships a profile of the same name or filament id stops it too: when Orca's values are
+acceptable, the own file is deleted, and every saved document keeps working, since the name
+is the same. Keeping the own values instead needs a new name, and a group whose saved
+configuration names the old one gets the built-in default until its document is edited.
 
 Hosted, a new Orca version is a new image of the slice container, built with the version
 after the upstream check passes, and deployed like any other change. The image installs
@@ -1640,7 +1671,7 @@ change reads something from outside.
   instance turned by one of the six axes or by a general rotation, with every part the part
   store lacks listed in one answer;
 - the checks on every part and on every plate;
-- the profile catalog and the default set, for Orca 2.4.2;
+- the profile catalog and the default set, for Orca 2.4.2, with one own filament profile, Polymaker G-Flex PETG;
 - every setting that is a parameter with a value, for the process profile only, each value
   checked before Orca runs;
 - the table of settings, taken from Orca's source, with every setting classified, and

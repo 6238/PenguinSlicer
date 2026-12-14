@@ -93,7 +93,8 @@ class TestTheCheckedInTable:
         h2s = next(p for p in table["catalog"]["printers"] if p["name"] == "Bambu Lab H2S 0.6 nozzle")
         assert h2s == {"name": "Bambu Lab H2S 0.6 nozzle", "printable_area": [[0, 0], [340, 0], [340, 320], [0, 320]],
                        "printable_height": 340}
-        assert len(table["catalog"]["filaments"]) == 136 and len(table["catalog"]["processes"]) == 16
+        # 136 Orca filament profiles and one own filament profile, the G-Flex filament profile.
+        assert len(table["catalog"]["filaments"]) == 137 and len(table["catalog"]["processes"]) == 16
 
     def test_the_contracts_example_has_the_real_tables_shape(self, table):
         """The example is shortened and written by hand: its settings are real ones of the same

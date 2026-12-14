@@ -54,6 +54,20 @@
           "overrides": {"enable_support": "1"}
         }
       ]
+    },
+    {
+      "name": "G-Flex PETG",
+      "colour": "#9aa0a6",
+      "profiles": [
+        {
+          "name": "Standard",
+          "purpose": "tough parts that bend; Polymaker advises a standard nozzle for the strongest layers",
+          "printer": "Bambu Lab H2S 0.6 nozzle",
+          "filament": "Polymaker G-Flex PETG @BBL H2S",
+          "process": "0.24mm Balanced Quality @BBL H2S 0.6 nozzle",
+          "overrides": {"enable_support": "1", "wall_loops": "6", "sparse_infill_density": "40%", "sparse_infill_pattern": "gyroid", "top_shell_layers": "5", "bottom_shell_layers": "5", "support_top_z_distance": "0.24", "support_object_xy_distance": "0.5"}
+        }
+      ]
     }
   ]
 }
