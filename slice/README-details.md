@@ -1391,7 +1391,8 @@ parent's catalog file with the own file written over it, derived from the files 
 typed again; `tests_orca/test_orca.py`'s check of the checked-in catalog covers the own
 filament profiles with the rest, and `tests_orca/test_configuration_profiles.py` asserts that
 the built-in default's G-Flex PETG profile slices a file whose hottest nozzle temperature is
-245 °C.
+245 °C and whose settings block records 245 °C for the first layer
+(`nozzle_temperature_initial_layer`) and for the other layers (`nozzle_temperature`).
 
 **The configurations' profiles against the catalog.** The front server checks a
 configuration's form only; the Orca names and the overrides of its profiles are this

@@ -51,3 +51,11 @@ def test_each_profile_of_the_built_in_default_slices_a_real_part_with_its_overri
         # temperature (140) and the end code 0, so the hottest setting is the one that prints.
         temperatures = [int(t) for t in NOZZLE_TEMPERATURE.findall(gcode)]
         assert max(temperatures) == 245, temperatures
+        # The first layer and the other layers both print at 245 °C, as the file's own settings
+        # block (the G-code's comment lines) records what Orca sliced with, so a wrong
+        # other-layers value below 245 fails here though the first layer's is the hottest.
+        settings = dict(line[2:].split(" = ", 1) for line in gcode.splitlines()
+                        if line.startswith("; ") and " = " in line)
+        assert (settings["nozzle_temperature_initial_layer"], settings["nozzle_temperature"]) == (
+            "245", "245"), (settings["nozzle_temperature_initial_layer"],
+                            settings["nozzle_temperature"])
