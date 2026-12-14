@@ -242,6 +242,31 @@ def needs_object(needs: PlateNeeds) -> dict:
             'nozzle_flow': needs.nozzle_flow}
 
 
+def send_choice(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, print_from, *,
+                can_choose: bool) -> dict:
+    """The six fields of the relay's line `send` (contracts/relay-caller.md, "The line of a
+    send"): what the plate needs, the sources and the nozzle the printer reported, the place
+    `choices` preselects from them, the place the send named, and whether the two differ as
+    written. Only places, materials, Orca's profile ids, booleans and figures: never a
+    colour or a spool's name. `print_from` of another shape than a place reads `null`."""
+    preselected = choices(needs, sources, can_choose=can_choose).print_from
+    named = place_of(print_from)
+    return {
+        'needs': None if needs is None else dict(
+            needs_object(needs),
+            filament_id=needs.filament_id if isinstance(needs.filament_id, str) else None),
+        'sources': None if sources is None else [
+            {'place': dict(source.place), 'material': source.material,
+             'profile_id': source.profile_id, 'identified': source.identified,
+             'loaded': source.loaded, 'can_choose': _why_not(source, can_choose) is None}
+            for source in sources],
+        'nozzle': nozzle_object(nozzle),
+        'preselected': preselected,
+        'print_from': named,
+        'changed': named != preselected,
+    }
+
+
 def nozzle_object(nozzle: Optional[Nozzle]) -> Optional[dict]:
     """The printer object's `nozzle`."""
     if nozzle is None:

@@ -3293,17 +3293,21 @@ class Relay:
             limited = self._status_limited('send', asker)
             if limited is not None:
                 return limited
-            self.log('send', status=202, group=asker.group, user_key=asker.user_key,
-                     delivery=live.id, slice=sliced_file.slice, repeat=True)
+            self._log_send(self._send_choice(asker, group, sliced_file, print_from),
+                           status=202, group=asker.group, user_key=asker.user_key,
+                           delivery=live.id, slice=sliced_file.slice, repeat=True)
             return Answer(202, {'delivery': self._delivery_object(live, asker)})
         limited = self._changes_limited('send', asker)
         if limited is not None:
             return limited
+        # What the plate needs, the printer offers and the relay preselects, at this moment,
+        # for the line `send` alone: it decides nothing.
+        choice = self._send_choice(asker, group, sliced_file, print_from)
         with self._lock:
             paired = copy.deepcopy(group.paired)
         refusal = self._send_refusal(asker, paired, live, sliced_file.needs, print_from)
         if refusal is not None:
-            return self._refused('send', asker, 409, refusal, slice=sliced_file.slice)
+            return self._send_refused(asker, refusal, choice, slice=sliced_file.slice)
         # Past the refusals, `print_from` is None or a place of one of the two forms.
         print_from = plate_fit.place_of(print_from)
         connector = paired['connector']
@@ -3320,7 +3324,7 @@ class Relay:
             sha256=sliced_file.sha256, published=False, print_from=print_from)
         if not ok:
             report = _without_send_stage(errors.error_report(reason))
-            return self._refused('send', asker, 409, report, slice=sliced_file.slice)
+            return self._send_refused(asker, report, choice, slice=sliced_file.slice)
         now = self.clock.now()
         record = {
             'format': rec.FORMAT, 'id': delivery_id, 'group': asker.group, 'connector': connector,
@@ -3352,10 +3356,45 @@ class Relay:
         self.engine.publish_job(printer, delivery_id)
         self._wake_holds(printer)           # a held sync of that connector is answered now
         self._settle([delivery_id])
-        self.log('send', status=202, group=asker.group, user_key=asker.user_key,
-                 delivery=delivery_id, connector=connector, slice=sliced_file.slice,
-                 size_bytes=sliced_file.size_bytes)
+        self._log_send(choice, status=202, group=asker.group, user_key=asker.user_key,
+                       delivery=delivery_id, connector=connector, slice=sliced_file.slice,
+                       size_bytes=sliced_file.size_bytes)
         return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
+
+    #: The fields of the line `send` about the choice of filament source, each `null` when
+    #: there is nothing to say (contracts/relay-caller.md, "The line of a send").
+    SEND_CHOICE_FIELDS = ('needs', 'sources', 'nozzle', 'preselected', 'print_from',
+                          'changed')
+
+    def _send_choice(self, asker, group, sliced_file, print_from):
+        """The line `send`'s six fields, from the plate's needs and the relay's reading of the
+        paired printer's last report, by `plate_fit.choices`, the rule the printer's status
+        preselects with. `sources`, `nozzle` and `preselected` are `null` with no report.
+        Never raises: a fault here writes `send_choice_failed` and every field `null`, and
+        changes no answer."""
+        try:
+            reading, can_choose = self._reading(asker, group)
+            return plate_fit.send_choice(
+                sliced_file.needs, reading.nozzle if reading is not None else None,
+                reading.sources if reading is not None else None, print_from,
+                can_choose=can_choose)
+        except Exception as error:      # the line must never cost the send its answer
+            self.log('send_choice_failed', group=asker.group, user_key=asker.user_key,
+                     slice=sliced_file.slice, error=errors.exception_text(error),
+                     trace=trace_text())
+            return dict.fromkeys(self.SEND_CHOICE_FIELDS)
+
+    def _log_send(self, choice, **fields):
+        """The line `send`: its fields as ever, each left out when unset, then the six about
+        the choice, each named, `null` among them."""
+        kept = {key: value for key, value in fields.items() if value is not None}
+        self.log_fields('send', dict(kept, **choice))
+
+    def _send_refused(self, asker, report, choice, **fields):
+        """A send refused, logged as `_refused` logs every refusal, with the choice."""
+        self._log_send(choice, status=409, code=report['code'], group=asker.group,
+                       user_key=asker.user_key, user_name=asker.user_name, **fields)
+        return Answer(409, report)
 
     def _reading(self, asker, group):
         """The relay's reading of the paired printer's report at its connector's last sync
