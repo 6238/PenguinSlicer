@@ -1354,7 +1354,15 @@ over it, and lists it in `index.json` beside the Orca filament profiles, in name
 build stops with a `ValueError` naming the file, the profile and the fault
 (`own_filament_profile`) on:
 
+- a file that is not JSON, or not a JSON object;
 - a field missing or not known;
+- a field of the wrong type: `name`, `parent` and `source` must be texts, `settings` an
+  object, `compatible_printers` a list of texts;
+- an empty `name` (or one of spaces only);
+- an empty `compatible_printers`, or one naming a printer twice;
+- an empty `filament_id` (or one of spaces only), replaced or the parent's;
+- `inherits`, `from` or `type` among the replaced settings (`BUILD_WRITTEN`): the build writes
+  them into every flattened profile;
 - a replaced setting the parent's flattened profile does not hold ("'<setting>' is not a
   setting of its parent '<parent>'"): the pinned Orca ignores a setting it does not know
   without a word (seen Sun 2026-12-13), so it would otherwise be a silent misspelling;
@@ -1364,7 +1372,8 @@ build stops with a `ValueError` naming the file, the profile and the fault
   parent");
 - a value equal to the parent's: the file holds differences only;
 - a name of a filament profile anywhere in Orca's tree, or a `filament_id` (replaced or left
-  as the parent's) equal to an Orca filament profile's of the catalog. The rule is "not an
+  as the parent's) equal to an Orca filament profile's of the catalog after trimming and
+  upper-casing both, as the relay compares a plate's id with a spool's (`_same_id`). The rule is "not an
   Orca filament profile's id", not "unique": the catalog already holds one id in several
   files;
 - a parent that is not a filament profile of the catalog;

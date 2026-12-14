@@ -383,6 +383,45 @@ class OwnFilamentTest(unittest.TestCase):
         self.assertIn("'name' is written from the file's own field", self.refused(
             settings={"filament_id": "MKPL01", "name": "Other"}))
 
+    def test_each_fault_of_a_field_is_refused_naming_the_file_and_the_fault(self):
+        settings = {"nozzle_temperature": ["210"], "filament_id": "MKPL01"}
+        for changes, fault in (
+                ({"name": ""}, "its name is empty"),
+                ({"name": "   "}, "its name is empty"),
+                ({"name": 7}, "'name' must be a text"),
+                ({"parent": ["Generic PLA @BBL H2S"]}, "'parent' must be a text"),
+                ({"source": None}, "'source' must be a text"),
+                ({"settings": []}, "'settings' must be an object"),
+                ({"compatible_printers": P4}, "'compatible_printers' must be a list of texts"),
+                ({"compatible_printers": [P4, 4]}, "'compatible_printers' must be a list of texts"),
+                ({"compatible_printers": []}, "'compatible_printers' is empty"),
+                ({"compatible_printers": [P4, P4]}, f"'compatible_printers' names '{P4}' twice"),
+                ({"settings": {**settings, "filament_id": ""}}, "its filament_id is empty"),
+                ({"settings": {**settings, "filament_id": "  "}}, "its filament_id is empty"),
+                # The relay compares ids after trimming and upper-casing.
+                ({"settings": {**settings, "filament_id": " gfb00 "}},
+                 "filament_id ' gfb00 ' is the id of the Orca filament profile 'Bambu ABS @BBL H2S'"),
+                ({"settings": {**settings, "inherits": "Generic PLA"}},
+                 "'inherits' is written by the build, not a replaced setting"),
+                ({"settings": {**settings, "from": "User"}},
+                 "'from' is written by the build, not a replaced setting"),
+                ({"settings": {**settings, "type": "process"}},
+                 "'type' is written by the build, not a replaced setting")):
+            with self.subTest(changes=changes):
+                message = self.refused(**changes)
+                self.assertIn("maker.json", message)
+                self.assertIn(fault, message)
+
+    def test_a_file_that_is_not_a_json_object_is_refused_naming_the_file(self):
+        for text, fault in (("{not json", "not JSON"), ("[1, 2]", "not a JSON object"),
+                            ('"Maker PLA"', "not a JSON object")):
+            with self.subTest(text=text):
+                (self.own / "maker.json").write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError) as ctx:
+                    self.catalog()
+                self.assertIn("maker.json", str(ctx.exception))
+                self.assertIn(fault, str(ctx.exception))
+
 
 class CheckedInOwnFilamentTest(unittest.TestCase):
     """The own filament profiles checked in, held to the checked-in catalog from the files alone:

@@ -465,8 +465,11 @@ The build refuses an own filament profile that would quietly do something other 
 file says: a setting its parent does not have (the pinned Orca ignores a setting it does
 not know without a word, so a misspelt name would otherwise change nothing), a value in
 another form than the parent's, a value equal to the parent's, a name or a filament id of
-one of Orca's own profiles, a parent the catalog does not hold, or a printer the parent does
-not fit. Each refusal names the file and the fault.
+one of Orca's own profiles (an id differing only in capitals or spaces counts as the same,
+as the printer side compares them), an empty name or filament id, no printer or one printer
+named twice, a parent the catalog does not hold, a printer the parent does not fit, a setting
+the build writes itself, or a file that is not a well-formed profile file at all. Each refusal
+names the file and the fault.
 
 A plate configuration names its three profiles by Orca's own names. The printer must be in
 the catalog, and the filament and the process must be catalog entries that fit that

@@ -66,6 +66,9 @@ OWN_FILAMENT_DIR = PKG / "profiles" / "own" / "filament"
 OWN_FIELDS = {"name", "parent", "compatible_printers", "settings", "source"}
 # Written from the file's own fields, so never a replaced setting.
 OWN_WRITTEN = ("name", "compatible_printers")
+# Written by the build into every flattened profile (flatten_indexed, and the kind of the
+# file), so never a replaced setting either.
+BUILD_WRITTEN = ("inherits", "from", "type")
 
 # The printer family the catalog covers. Another family is one more list here
 # (and a `printers=` argument to build_catalog).
@@ -325,11 +328,28 @@ def own_filament_profile(path, own, filaments, fits, orca_names):
     each fits, and `orca_names` every filament profile name of Orca's tree. Each rule of an
     own filament profile that is broken raises ValueError naming the fault.
     """
+    if not isinstance(own, dict):
+        raise ValueError(f"own filament profile {path}: not a JSON object")
     missing, unknown = OWN_FIELDS - set(own), set(own) - OWN_FIELDS
     if missing or unknown:
         raise ValueError(f"own filament profile {path}: fields missing {sorted(missing)}, "
                          f"fields not known {sorted(unknown)}; it holds {sorted(OWN_FIELDS)}")
+    for field in ("name", "parent", "source"):
+        if not isinstance(own[field], str):
+            raise ValueError(f"own filament profile {path}: '{field}' must be a text, not {own[field]!r}")
+    if not isinstance(own["settings"], dict):
+        raise ValueError(f"own filament profile {path}: 'settings' must be an object")
+    printers = own["compatible_printers"]
+    if not isinstance(printers, list) or not all(isinstance(p, str) for p in printers):
+        raise ValueError(f"own filament profile {path}: 'compatible_printers' must be a list of texts")
     name, parent_name, settings = own["name"], own["parent"], own["settings"]
+    if not name.strip():
+        raise ValueError(f"own filament profile {path}: its name is empty")
+    if not printers:
+        raise _own_fault(path, name, "'compatible_printers' is empty")
+    for printer in printers:
+        if printers.count(printer) > 1:
+            raise _own_fault(path, name, f"'compatible_printers' names '{printer}' twice")
     if name in orca_names:
         raise _own_fault(path, name, f"'{name}' is the name of an Orca filament profile")
     if parent_name not in filaments:
@@ -341,18 +361,29 @@ def own_filament_profile(path, own, filaments, fits, orca_names):
     for key, value in settings.items():
         if key in OWN_WRITTEN:
             raise _own_fault(path, name, f"'{key}' is written from the file's own field, not a replaced setting")
+        if key in BUILD_WRITTEN:
+            raise _own_fault(path, name, f"'{key}' is written by the build, not a replaced setting")
         if key not in parent:
             raise _own_fault(path, name, f"'{key}' is not a setting of its parent '{parent_name}'")
         if not _same_form(value, parent[key]):
             raise _own_fault(path, name, f"'{key}' must be {_form(parent[key])}, as in its parent, not {value!r}")
         if value == parent[key]:
             raise _own_fault(path, name, f"'{key}' equals its parent's value {value!r}: the file holds differences only")
-    flat = {**parent, **settings, "name": name, "compatible_printers": list(own["compatible_printers"])}
+    flat = {**parent, **settings, "name": name, "compatible_printers": list(printers)}
+    own_id = flat.get("filament_id")
+    if isinstance(own_id, str) and not own_id.strip():
+        raise _own_fault(path, name, "its filament_id is empty")
     for orca_name, orca in sorted(filaments.items()):
-        if flat.get("filament_id") is not None and flat.get("filament_id") == orca.get("filament_id"):
-            raise _own_fault(path, name, f"filament_id '{flat['filament_id']}' is the id of the Orca "
+        if _same_id(own_id, orca.get("filament_id")):
+            raise _own_fault(path, name, f"filament_id '{own_id}' is the id of the Orca "
                                          f"filament profile '{orca_name}'")
     return flat
+
+
+def _same_id(one, other):
+    """Two filament profile ids the relay takes for one: equal after trimming and upper-casing."""
+    return (isinstance(one, str) and isinstance(other, str)
+            and one.strip().upper() == other.strip().upper())
 
 
 def add_own_filaments(own_dir, profiles, index, orca_names):
@@ -360,7 +391,11 @@ def add_own_filaments(own_dir, profiles, index, orca_names):
     filaments = dict(profiles["filament"])
     fits = {entry["name"]: entry["compatible_printers"] for entry in index["filaments"]}
     for path in sorted(Path(own_dir).glob("*.json")):
-        flat = own_filament_profile(path, _read(path), filaments, fits, orca_names)
+        try:
+            own = _read(path)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError(f"own filament profile {path}: not JSON ({exc})") from exc
+        flat = own_filament_profile(path, own, filaments, fits, orca_names)
         if flat["name"] in profiles["filament"]:
             raise _own_fault(path, flat["name"], "another own filament profile has this name")
         profiles["filament"][flat["name"]] = flat
