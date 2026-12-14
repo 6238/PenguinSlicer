@@ -3061,15 +3061,19 @@ naming the oldest moment the log holds, since it keeps ninety days) and `sends`
 (`log_reading.report_sends`, from the relay's `send` lines,
 [the line of a send](../contracts/relay-caller.md#the-line-of-a-send): under the heading the
 line "Places count from 0, as the printer's report does: ams unit 0 slot 1 is the slot users
-call slot 2.", then one line a send, `Sat 12-13 08:46:02.481 PT  Generic PETG  preselected
+call slot 2.", then one line a send, `Sun 12-13 08:46:02.481 PT  Generic PETG  preselected
 ams unit 0 slot 1  sent ams unit 0 slot 0  changed  accepted`: the time; the plate's
 filament profile, its `needs.filament_id` named by the relay's `FILAMENT_PROFILE_NAMES` where
 the table holds it, else the id, else `needs.material`, else `-`; the place `preselected` and
 the place `print_from` (`external spool`, `ams unit U slot S`, or `none` for `null`);
 `changed` or `as preselected`; and `accepted`, `repeated` (`repeat` true) or `refused` with
 its `code`. A `send` line written before it held `changed` prints the time, "(written before
-the line held the choice)" and its answer; a `429` line is left out, having reached no rule.
-The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`; with
+the line held the choice)" and its answer; one whose choice could not be worked out (the six
+fields `null` and `changed` not a boolean, beside a line `send_choice_failed`) prints the time,
+the plate's filament profile, "choice not known" and its answer, and is neither changed nor as
+preselected; a `429` line is left out, having reached no rule.
+The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`, ending
+`, 1 with the choice not known` when there is such a line; with
 none, "No send in this time."). With `--report errors`
 or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
 `since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
@@ -4186,7 +4190,11 @@ Built Mon 2026-12-14 from [the design of G-Flex PETG as a filament](../docs/spec
 `SLICE_ID`, the form every route reads), required with that `what` (`400`
 `front.bad_request` without them or with one of another form) and dropped with any other. A
 place is exactly `{"kind": "external"}` or exactly `kind` `"ams"` with `unit` and `slot`
-JSON integers that are not booleans, as a send's `print_from` (`_place`). The line is the
+JSON integers that are not booleans, as a send's `print_from` (`_place`), the unit from 0 to
+255 and the slot from 0 to 15 (`MAX_PLACE_UNIT`, `MAX_PLACE_SLOT`): every unit and slot the
+relay reads of a printer's report, so every place the printer object gives the page passes,
+while a negative or enormous number (two 4,001-digit integers once made an 8.4 kB line) is
+refused. The line is the
 `failure_report` of every other `what`, counted toward the page's reports a minute; it
 records what a user chose, so the log's report `errors` leaves it out
 (`log_reading.NOT_ERRORS`). With the relay's line `send`, whose `preselected` is the relay's

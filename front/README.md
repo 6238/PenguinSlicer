@@ -1754,7 +1754,9 @@ Onshape; and the sends to the printer, one line each with its time, the plate's 
 profile by its short name, the spool PenguinSlicer preselected, the spool sent, whether the
 user changed it and how the send was answered, then how many sends there were and how many
 were changed, so that how often the preselection is wrong is one command (a slot is named as
-the printer counts it, from 0, which the report says under its heading). The log bucket
+the printer counts it, from 0, which the report says under its heading). A send whose choice
+the relay could not work out reads "choice not known", counts as neither changed nor
+unchanged, and the last line says how many there were. The log bucket
 keeps ninety days, so the count of calls to Onshape starts at the oldest day it still holds,
 and the report says which day that is. The errors and the slicing figures are
 what an agent reads in a regular look at the errors users meet: about once a day while the

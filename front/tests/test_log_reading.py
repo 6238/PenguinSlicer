@@ -396,6 +396,33 @@ def test_the_report_of_sends_prints_one_line_a_send_and_the_two_counts(tmp_path)
         "5 sends (3 accepted, 1 refused, 1 repeated), 2 changed"]
 
 
+def test_a_send_whose_choice_could_not_be_worked_out_reads_not_known(tmp_path):
+    """The relay writes the six fields null when working out the choice failed
+    (`send_choice_failed`): such a line is neither changed nor as preselected, and the count
+    says how many there were."""
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:47:00Z",
+          send_line("2026-12-06T00:40:00Z", preselected=slot(1), print_from=slot(0),
+                    delivery="j00000002"),
+          dict(send_line("2026-12-06T00:41:00Z", delivery="j00000003"), needs=None,
+               sources=None, changed=None))
+    _status, out, _err = run(folder, "--report", "sends", "--since", "2h",
+                             "--until", "2026-12-06T00:50:00Z")
+    assert out[2:] == [
+        "Sat 12-05 16:40:00.000 PT  Generic PETG  preselected ams unit 0 slot 1  "
+        "sent ams unit 0 slot 0  changed  accepted",
+        "Sat 12-05 16:41:00.000 PT  -  choice not known  accepted",
+        "2 sends (2 accepted, 0 refused, 0 repeated), 1 changed, 1 with the choice not known"]
+
+
+def test_the_count_of_sends_names_no_unknown_choice_when_there_is_none(tmp_path):
+    folder = tmp_path / "log"
+    write(folder, "2026-12-06T00:47:00Z", send_line("2026-12-06T00:40:00Z"))
+    _status, out, _err = run(folder, "--report", "sends", "--since", "2h",
+                             "--until", "2026-12-06T00:50:00Z")
+    assert out[-1] == "1 send (1 accepted, 0 refused, 0 repeated), 0 changed"
+
+
 CONNECT = "0b8e4c1a-6d2f-4a3b-9c7e-1f2a3b4c5d6e"
 WIZARD = "7c1d9e2f-3a4b-4c5d-8e6f-0a1b2c3d4e5f"
 USER = "5f1e0c2a9b3d4e6f7a8b9c0d"

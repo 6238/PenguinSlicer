@@ -186,7 +186,8 @@ at hand.
   prints a line the story cuts. Never call real Onshape to find out: there is a yearly cap.
 - **The sends to a printer** are read with `make -C front log ARGS="--report sends --since 7d"`:
   one line a send with the plate's filament profile, the place preselected, the place sent
-  and whether it was changed, then the counts; places count from 0 (unit 0 slot 1 is the
+  and whether it was changed ("choice not known" when the relay could not work it out), then
+  the counts; places count from 0 (unit 0 slot 1 is the
   slot users call slot 2), and `--event send --json` prints the whole lines with the sources
   the printer reported ([the line of a send](contracts/relay-caller.md#the-line-of-a-send)).
 - **Every reading of Onshape is a believed table:** the reader's rows and the units, kind,

@@ -116,18 +116,25 @@ def _ending_id(value):
     return value if isinstance(value, str) and ENDING_ID.fullmatch(value) else _Bad
 
 
-def _whole(value):
-    return isinstance(value, int) and not isinstance(value, bool)
+#: The highest unit and slot of a place: every unit (0 to 255) and slot (0 to 15) the relay
+#: reads of a printer's report (printer_reading `_ams_sources`), so every place the printer
+#: object gives a page passes; an AMS is units 0 to 3 and an AMS HT 128 to 135, slots 0 to 3.
+MAX_PLACE_UNIT, MAX_PLACE_SLOT = 255, 15
+
+
+def _whole(value, highest):
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= highest
 
 
 def _place(value):
     """A place of the contract's: exactly `{"kind": "external"}` or exactly the keys `kind`
-    (`"ams"`), `unit` and `slot`, each a JSON integer, as a send's `print_from` is."""
+    (`"ams"`), `unit` and `slot`, each a JSON integer, as a send's `print_from` is, the unit
+    from 0 to MAX_PLACE_UNIT and the slot from 0 to MAX_PLACE_SLOT."""
     if isinstance(value, dict):
         if value.keys() == {"kind"} and value["kind"] == "external":
             return {"kind": "external"}
         if value.keys() == {"kind", "unit", "slot"} and value["kind"] == "ams" and \
-                _whole(value["unit"]) and _whole(value["slot"]):
+                _whole(value["unit"], MAX_PLACE_UNIT) and _whole(value["slot"], MAX_PLACE_SLOT):
             return {"kind": "ams", "unit": value["unit"], "slot": value["slot"]}
     return _Bad
 

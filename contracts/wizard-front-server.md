@@ -2159,7 +2159,8 @@ A new sliced plate starts afresh.
 
 A place is of the same two forms as a send's `print_from`: exactly `{"kind": "external"}`, or
 exactly the keys `kind` (`"ams"`), `unit` and `slot`, each of `unit` and `slot` a JSON integer
-that is not a boolean. Any field missing, or of another form, is `400` `front.bad_request` and
+that is not a boolean, the unit from 0 to 255 and the slot from 0 to 15 (every unit and slot
+the relay reads of a printer, so every place the printer object gives passes). Any field missing, or of another form, is `400` `front.bad_request` and
 nothing is written; the three fields beside any other `what` are dropped. `step` is the step
 the page is on; `detail` is left out. Example:
 [report-failure-source-chosen.json](examples/wizard-front/report-failure-source-chosen.json).

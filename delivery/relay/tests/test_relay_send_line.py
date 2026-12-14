@@ -134,6 +134,24 @@ def test_a_repeated_send_holds_the_choice_too(bench):
     assert (line['repeat'], line['preselected'], line['changed']) == (True, UNIT_0[1], True)
 
 
+def test_a_connector_without_filament_sources_preselects_only_the_external_spool():
+    """A connector that cannot start from a chosen source (one left running across a deploy):
+    the AMS slots read `can_choose` false, and the rule preselects the external spool, PETG on
+    Sunday's printer, not the slot with the plate's own profile."""
+    from service_fakes import AGENT
+    bench = Bench()
+    bench.agent = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(
+        name for name in AGENT['X-PenguinSlicer-Abilities'].split(',')
+        if name != 'filament_sources')})
+    bench.paired()
+    assert bench.sync(sunday_ams()).status_code == 200
+    assert send(bench, EXTERNAL).status == 202
+    line = last_send_line(bench)
+    assert [source['can_choose'] for source in line['sources']] == [True] + [False] * 4
+    assert (line['preselected'], line['print_from'], line['changed']) == (
+        EXTERNAL, EXTERNAL, False)
+
+
 def test_a_send_naming_no_source_with_none_preselected_is_unchanged():
     """No report from the printer (a connector that passes none on): `sources`, `nozzle` and
     `preselected` null, the send accepted as ever."""

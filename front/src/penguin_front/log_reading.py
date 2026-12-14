@@ -475,10 +475,10 @@ def report_sends(lines, names=None):
     """One line a send, from the relay's lines `send` (contracts/relay-caller.md, "The line of
     a send"): the time, the plate's filament profile, the place preselected, the place sent,
     whether it was changed and how the send was answered; then the count of sends and of
-    changed ones. A send refused for the rate of requests reached no rule and is left out."""
+    changed ones, and of those whose choice is not known when there is one. A send refused for the rate of requests reached no rule and is left out."""
     if names is None:
         from penguin_delivery_relay import FILAMENT_PROFILE_NAMES as names
-    out, counts, changed = [], Counter(), 0
+    out, counts, changed, not_known = [], Counter(), 0, 0
     for moment, line in lines:
         if line.get("component") != "relay" or line.get("event") != "send" \
                 or line.get("status") == 429:
@@ -492,6 +492,13 @@ def report_sends(lines, names=None):
         if "changed" not in line:
             out.append(f"{pacific(moment)}  (written before the line held the choice)  {said}")
             continue
+        if not isinstance(line["changed"], bool):
+            # The relay could not work out the choice (`send_choice_failed`): the six fields
+            # are null, so the send was neither changed nor as preselected.
+            not_known += 1
+            out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
+                       f"choice not known  {said}")
+            continue
         changed += line["changed"] is True
         out.append(f"{pacific(moment)}  {_plate_profile(line.get('needs'), names)}  "
                    f"preselected {_place_text(line.get('preselected'))}  "
@@ -502,7 +509,8 @@ def report_sends(lines, names=None):
     total = sum(counts.values())
     return [SENDS_PLACES, *out,
             f"{total} {_plural(total, 'send')} ({counts['accepted']} accepted, "
-            f"{counts['refused']} refused, {counts['repeated']} repeated), {changed} changed"]
+            f"{counts['refused']} refused, {counts['repeated']} repeated), {changed} changed"
+            + (f", {not_known} with the choice not known" if not_known else "")]
 
 
 def without_test_identity(lines):
