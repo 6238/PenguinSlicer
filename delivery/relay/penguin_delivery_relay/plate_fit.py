@@ -39,7 +39,9 @@ NO_MATERIAL = ('The printer reports no material for this spool. The plate was sl
 #: names"), the slice service's catalog's ids with their profiles' short names; this copy is
 #: held to the contract's by a test. It names a source's profile in `filament_sources`; a
 #: profile never warns (the owner, Mon 2026-12-07: profiles of one material are interchangeable
-#: here, and the H2S's spools set to PETG report PolyLite PETG beside the default Generic PETG).
+#: here, and the H2S's spools set to PETG report PolyLite PETG beside the default Generic PETG;
+#: G-Flex PETG is the known case where they are not, and is not warned of either: the design
+#: of Sun 2026-12-13, "The Send step and the G-Flex spool").
 with open(os.path.join(os.path.dirname(__file__), 'filament_profile_names.json'),
           encoding='utf-8') as _fh:
     PROFILE_NAMES = json.load(_fh)

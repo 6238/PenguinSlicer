@@ -496,9 +496,12 @@ Sun 2026-12-06:
   measured on real parts of the Popcorn Penguins' robot. Its state is in
   [its guide](../../slice/README.md). Own filament profiles in the profile catalog, the
   first being the G-Flex filament profile for Polymaker G-Flex PETG, and the built-in
-  default's third filament are being built from Mon 2026-12-14
+  default's third filament were built on Mon 2026-12-14
   ([the design](../specs/2026-12-13-g-flex-petg-filament-design.md),
-  [its plan](2026-12-14-g-flex-petg-filament-plan.md)).
+  [its plan](2026-12-14-g-flex-petg-filament-plan.md)). G-Flex PETG has not been printed
+  yet: the first print of a G-Flex plate at the H2S is the profile's proof, looked at as
+  [the research's "What only printing shows"](../research/2026-12-13-g-flex-petg-profile.md#what-only-printing-shows)
+  says.
 - **Printer delivery** is built for phase 5 but for the session at the H2S (its item 17,
   now [the owner's checklist](../guides/session-at-the-h2s.md)),
   connector telemetry and its words included, and tested against the simulated printer and
@@ -561,7 +564,7 @@ Sun 2026-12-06:
   and with the same design as the slice service's own filament profiles, the relay's line
   `send` holding what the plate needed, what the printer offered, what was preselected and
   what was sent, the page's line for a source the user picked, and the log's report of
-  sends are being built from Mon 2026-12-14.
+  sends were built on Mon 2026-12-14.
 - **The mockup** is at version 8, which the owner accepted as the last version on Thu
   2026-11-26, every step reviewed. It is kept as the reference for the look, with its
   [DECISIONS.md](../mockups/print-wizard/DECISIONS.md); the wizard's guide says where
