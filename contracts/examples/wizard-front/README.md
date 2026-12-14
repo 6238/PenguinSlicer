@@ -162,6 +162,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-free-not-followed.json](printer-free-not-followed.json) | The `200` answer to `GET /api/printer`: free; the last ending a delivery job whose following a user stopped | 5 |
 | [report-failure-last-ending-badge.json](report-failure-last-ending-badge.json) | The body of `POST /api/reports/failure` when the page first draws an ending's badge (`last_ending_badge_shown`) | 5 |
 | [report-failure-last-ending-seen.json](report-failure-last-ending-seen.json) | The body of `POST /api/reports/failure` when the user has seen an ending (`last_ending_seen`) | 5 |
+| [report-failure-source-chosen.json](report-failure-source-chosen.json) | The body of `POST /api/reports/failure` when the user picks a filament source other than the preselected one (`source_chosen`): the AMS's unit 0, slot 2 preselected (as in `printer-free-for-plate.json`), its slot 1 picked | 5 |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

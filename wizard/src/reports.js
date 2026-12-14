@@ -6,7 +6,8 @@
 // Two kinds: the failures in the browser, POST /api/reports/failure, and the drawing summaries,
 // POST /api/reports/drawing, one for each use of the Layout view and of the Preview step; and the
 // handler that reports every uncaught error and rejected promise as page_failed (watchUncaught).
-// A loop guard's trip is the one report sent again until taken (sendTrip).
+// A loop guard's trip is the one report sent again until taken (sendTrip). The page's lines
+// (printer_case_shown, the ending lines, source_chosen) go by POST /api/reports/failure too.
 import { retryWaitS } from './retry.js';
 
 export const REPORTS_PER_MIN = 4;
@@ -25,6 +26,16 @@ const PRINTER_CASES = new Set([
   'connector_offline', 'access_code_rejected', 'connected_no_status', 'connector_computer_moved', 'other_device',
   'blocked_on_computer', 'printer_not_accepting', 'no_answer', 'not_known',
 ]);
+// The page's line when a user picks a filament source other than the preselected one
+// (contracts/wizard-front-server.md, "The page's line when a user picks another filament source"):
+// a place is `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`, and the
+// slice job's id is of the front server's form.
+const SOURCE_CHOSEN = 'source_chosen';
+const SLICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const isPlace = (p) => p !== null && typeof p === 'object' && !Array.isArray(p) && (
+  (p.kind === 'external' && Object.keys(p).length === 1)
+  || (p.kind === 'ams' && Number.isInteger(p.unit) && Number.isInteger(p.slot) && Object.keys(p).length === 3));
+const placeOf = (p) => (p.kind === 'external' ? { kind: 'external' } : { kind: 'ams', unit: p.unit, slot: p.slot });
 const BROWSER_CHARS = 40;
 const CARD_CHARS = 120;
 const DETAIL_CHARS = 1000;
@@ -84,6 +95,23 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
   // server refused one (a front server of before the last ending answers 400): none is sent again
   const endingLinesSent = new Set();
   let endingLinesRefused = false;
+  // whether the front server refused a source_chosen (a front server of before it answers 400)
+  let sourceChosenRefused = false;
+
+  // Waits until the limit a minute lets one more report go, and counts it; false when `stop()`
+  // says the report is no longer to be sent.
+  async function waitForLimit(stop) {
+    while (!stop() && !take()) {
+      await new Promise((resolve) => { clock.after(Math.max(0, sentAt[0] + 60_000 - clock.now()), resolve); });
+    }
+    return !stop();
+  }
+  const headOf = (what) => ({
+    page, what, step: step(),
+    browser: text(environment.browser, BROWSER_CHARS),
+    browser_version: text(environment.browser_version, BROWSER_CHARS),
+    software_3d: Boolean(environment.software_3d()),
+  });
 
   const self = {
     async failure(what, { part_sha256: sha256, detail, printer_case: printerCase } = {}) {
@@ -124,21 +152,31 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
       // (over the reports a minute, the line waits for the limit to let it go rather than being
       // lost: it is the log's count of badges shown and endings seen, and comes at most twice an
       // ending)
-      while (signedIn() && !endingLinesRefused && !take()) {
-        await new Promise((resolve) => { clock.after(Math.max(0, sentAt[0] + 60_000 - clock.now()), resolve); });
-      }
-      if (!signedIn() || endingLinesRefused) return false;
-      const body = {
-        page, what, step: step(),
-        browser: text(environment.browser, BROWSER_CHARS),
-        browser_version: text(environment.browser_version, BROWSER_CHARS),
-        software_3d: Boolean(environment.software_3d()),
-        ending_id: id, ended,
-      };
+      if (!await waitForLimit(() => !signedIn() || endingLinesRefused)) return false;
+      const body = { ...headOf(what), ending_id: id, ended };
       // (a report is sent once: the page cannot tell a refusal from a lost answer, so either ends
       // the lines for this page load)
       if (await send('/api/reports/failure', body)) return true;
       endingLinesRefused = true;
+      return false;
+    },
+
+    // sourceChosen({preselected, picked, slice}): source_chosen, the user's pick on the Send step of
+    // a filament source other than the one preselected for the sliced plate `slice` (sending.js says
+    // when). `preselected` is the place shown as preselected, or null; `picked` the place picked.
+    // Within the reports a minute, a line over it held until the limit lets it go, as the ending
+    // lines are: it is the log's only word of a user's choice. Sent once; once one is not taken
+    // (refused by a front server of before it, or lost) none is sent again this page load. A place
+    // or an id the contract does not allow is never sent. Resolves to whether it was taken.
+    async sourceChosen({ preselected, picked, slice } = {}) {
+      if (sourceChosenRefused || !(preselected === null || isPlace(preselected)) || !isPlace(picked)
+        || typeof slice !== 'string' || !SLICE_ID.test(slice)) return false;
+      if (!await waitForLimit(() => !signedIn() || sourceChosenRefused)) return false;
+      const body = { ...headOf(SOURCE_CHOSEN), preselected: preselected && placeOf(preselected), picked: placeOf(picked), slice };
+      // (as the ending lines: the page cannot tell a refusal from a lost answer, so either ends
+      // the lines for this page load)
+      if (await send('/api/reports/failure', body)) return true;
+      sourceChosenRefused = true;
       return false;
     },
 

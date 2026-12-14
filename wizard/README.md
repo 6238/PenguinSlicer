@@ -2931,6 +2931,20 @@ the ending's id and how it ended, once for each ending
 ([The last print's ending](#the-last-prints-ending)). A front server of before them refuses
 them, and the page then sends neither again.
 
+**What a user chose under Print from.** When the user picks, on the Send step, a spool other
+than the one preselected for the sliced plate, the page writes one line naming the spool
+shown as preselected (or none), the spool picked and the slice. Picking the preselected spool
+writes nothing, and neither does picking the same other spool again; picking yet another
+writes again. Coming back to the preselected spool writes nothing, and leaving it again
+writes again, even for the spool picked before, so that each line is one move away from what
+the page proposed. Printer delivery keeps its own record of each send, with the spool it
+preselected at that moment and the one sent; together the two tell a user's choice from a
+change at the printer between the step being shown and the send. Nothing on the step shows
+the line, and a line that cannot be sent changes nothing on the step. It goes under the same
+limit as the ending's lines, held rather than dropped when the limit is reached. A front
+server of before it refuses it; after a line that is refused or lost, the page sends no other
+for that page load.
+
 Both kinds go by the same means and under the same limit: at most a few reports a minute
 from one page, and a report that cannot be sent is dropped, never retried into a loop.
 

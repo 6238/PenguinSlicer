@@ -4164,6 +4164,27 @@ record what a user was shown, not an error met.
 answering with a body that holds both fields, `relay_fake.Relay.answer_with`);
 `tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
 
+### The filament source a user picks: the page's line
+
+Built Mon 2026-12-14 from [the design of G-Flex PETG as a filament](../docs/specs/2026-12-13-g-flex-petg-filament-design.md)
+([the contract's section](../contracts/wizard-front-server.md#the-pages-line-when-a-user-picks-another-filament-source)).
+`POST /api/reports/failure` (`reports.py`) takes the `what` `source_chosen` with the fields
+`preselected` (a place or `null`), `picked` (a place) and `slice` (the slice job's id,
+`SLICE_ID`, the form every route reads), required with that `what` (`400`
+`front.bad_request` without them or with one of another form) and dropped with any other. A
+place is exactly `{"kind": "external"}` or exactly `kind` `"ams"` with `unit` and `slot`
+JSON integers that are not booleans, as a send's `print_from` (`_place`). The line is the
+`failure_report` of every other `what`, counted toward the page's reports a minute; it
+records what a user chose, so the log's report `errors` leaves it out
+(`log_reading.NOT_ERRORS`). With the relay's line `send`, whose `preselected` is the relay's
+preselection at the moment of the send, it tells a user's choice from a change at the
+printer between the status and the send.
+
+*Tests:* `tests/test_reports.py::test_the_source_chosen_line`,
+`::test_a_source_chosen_line_of_a_bad_form_is_refused`,
+`::test_a_chosen_sources_fields_beside_another_what_are_dropped`;
+`tests/test_log_reading.py::test_the_pages_lines_for_an_ending_are_no_errors`.
+
 ### Guide pages
 
 Built (`penguin_front.guides`; contract:
