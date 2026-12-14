@@ -1733,9 +1733,14 @@ them all; whether slicing queued: how many slices were asked for, how many had t
 behind another and the most that were ahead of one, how many were turned away because the
 queue was full, how they ended, and the longest wait before a slice started and the
 longest slice; the users and groups active each day; the slices and prints of each group;
-the busiest hours of the day; the slices that came near a limit; and the year's calls to
-Onshape. The log bucket keeps ninety days, so that last count starts at the oldest day it
-still holds, and the report says which day that is. The errors and the slicing figures are
+the busiest hours of the day; the slices that came near a limit; the year's calls to
+Onshape; and the sends to the printer, one line each with its time, the plate's filament
+profile by its short name, the spool PenguinSlicer preselected, the spool sent, whether the
+user changed it and how the send was answered, then how many sends there were and how many
+were changed, so that how often the preselection is wrong is one command (a slot is named as
+the printer counts it, from 0, which the report says under its heading). The log bucket
+keeps ninety days, so the count of calls to Onshape starts at the oldest day it still holds,
+and the report says which day that is. The errors and the slicing figures are
 what an agent reads in a regular look at the errors users meet: about once a day while the
 owner works, an agent offers to run it, judges each group a fault of the service, a
 mistake of a user that clearer words could have prevented, or expected, and records what

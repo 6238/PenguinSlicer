@@ -184,6 +184,11 @@ at hand.
   folder on this machine) prints, for each page id, its lines of the front server's and of
   the page's in order, one line each, the calls to Onshape counted; `--event <name> --json`
   prints a line the story cuts. Never call real Onshape to find out: there is a yearly cap.
+- **The sends to a printer** are read with `make -C front log ARGS="--report sends --since 7d"`:
+  one line a send with the plate's filament profile, the place preselected, the place sent
+  and whether it was changed, then the counts; places count from 0 (unit 0 slot 1 is the
+  slot users call slot 2), and `--event send --json` prints the whole lines with the sources
+  the printer reported ([the line of a send](contracts/relay-caller.md#the-line-of-a-send)).
 - **Every reading of Onshape is a believed table:** the reader's rows and the units, kind,
   parts and definition readers in `front/src/penguin_front/pick_reading.py`, the export's
   values in `picks.py`, the fake's answers in `contracts/examples/onshape-interface/` and

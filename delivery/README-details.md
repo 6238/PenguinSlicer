@@ -1730,7 +1730,20 @@ that the status's verdict and the send's refusal are the same answer.
   external spool and an AMS slot, with a tag or without. A source of the plate's material is
   a match whatever its filament profile (the owner, Mon 2026-12-07: profiles of one material
   are interchangeable here; the H2S's spools set to PETG report PolyLite PETG, `GFG60`, beside
-  the default's Generic PETG, `GFG99`). The material comparison still tells a filled PETG
+  the default's Generic PETG, `GFG99`). Polymaker G-Flex PETG (`PMPE20`) is the one case
+  where they are not: its plates print at 245 °C where Generic PETG's print at 255 °C, and the H2S's list of
+  filaments has no entry for it, so its spool is set on the printer's screen to some PETG
+  entry. Nothing is built for it and the rule stays as it is
+  ([the design of Sun 2026-12-13](../docs/specs/2026-12-13-g-flex-petg-filament-design.md#the-send-step-and-the-g-flex-spool)):
+  a G-Flex slot set to Generic PETG (`GFG99`) would be preselected first for every ordinary
+  Generic PETG plate, as the only source of that plate's own profile, and printed at 255 °C,
+  15 °C over Polymaker's range; so the G-Flex slot is set to a PETG entry that no
+  configuration profile uses (any but Generic PETG). Set so, it is one PETG source among the
+  others, still preselected for an ordinary plate whenever it is the loaded one; and a G-Flex
+  plate preselects an ordinary PETG source unless the G-Flex spool is loaded, since no source
+  reports `PMPE20`. While G-Flex PETG is in the AMS, the user checks the preselected source at
+  every send; the line `send` ([the line of a send](#the-line-of-a-send)) shows how often the
+  preselection was changed. The material comparison still tells a filled PETG
   from a plain one: every carbon- or glass-filled PETG profile of the catalog reports a
   material of its own (`PETG-CF` for Bambu PETG-CF and Generic PETG-CF; the catalog holds no
   glass-filled PETG), held by the slice service's
@@ -1765,6 +1778,39 @@ that the status's verdict and the send's refusal are the same answer.
 
 *Tests:* `relay/tests/test_relay_plate_fit.py`, `test_relay_filament_sources.py`,
 `test_relay_service.py`.
+
+#### The line of a send
+
+Every `send` line (accepted, repeated, or refused with 409) names six more fields,
+`Relay.SEND_CHOICE_FIELDS`, each `null` where it has nothing to say
+([the contract's table](../contracts/relay-caller.md#the-line-of-a-send)): `needs` (the
+record's `needs_object` with `filament_id`), `sources` (each source of the reading's
+`sources` as `place`, `material`, `profile_id`, `identified`, `loaded` and `can_choose`, the
+last `_why_not(...) is None`), `nozzle` (`nozzle_object`), `preselected`, `print_from` and
+`changed`. `plate_fit.send_choice` makes them; `preselected` is `choices(...).print_from`,
+the one rule the printer object's `for_plate` uses, from the same reading
+(`Relay._reading`: the paired connector's last report and whether it lists
+`filament_sources`). It is worked out once, before the refusals, after the limit on
+changes; a repeat works it out too. The reading is the last report whether or not the
+connector is still online, which is what the send's own `source_refusal` reads; the printer
+object shows no sources while offline, so a send refused `delivery.connector_silent` may log
+sources the page did not show. `print_from` is `place_of(print_from)`: a value of another
+shape (refused `delivery.filament_source_unnamable`) reads `null`. Places count from 0 as the
+printer's report does: unit 0 slot 1 is the slot users call slot 2. No colour and no
+spool name are written. `Relay._send_choice` never raises: a fault writes the six `null` and
+a `send_choice_failed` line (`group`, `user_key`, `slice`, `error`, `trace`) and the send is
+answered as it would have been. The line is written by `_log_send` through `log_fields`, so
+its six nulls stay while its other unset fields are left out as in every line; a `429` line
+(`_limited`) carries none of the six.
+
+*Tests* (`relay/tests/test_relay_send_line.py`): the AMS of Sun 2026-12-13 (unit 0: places 0,
+2 and 3 PETG `GFG60`, place 1 PETG `GFG99`, nothing loaded, a 0.4 mm standard nozzle) with a
+Generic PETG plate (`GFG99`) sent to place 0 reads `preselected` place 1 and `changed` true,
+and sent to place 1 `changed` false; the accepted, repeated and refused lines hold exactly
+their keys, the shape of `contracts/examples/relay-caller/log-line-send.json` and no colour
+or spool name; a connector that passes on no report gives `sources`, `nozzle` and
+`preselected` null and the send accepted; a send with no paired printer is refused as ever
+with nulls; a fault in `send_choice` changes no answer.
 
 ### Printed files removed from the printer: the relay's half
 
@@ -4153,8 +4199,9 @@ relay's lines (and `"connector"` for connector telemetry, [below](#connector-tel
 the line's name, and `fields` plain JSON (strings, numbers, booleans, lists and objects),
 never `time`, `component` or `event`, and with no field whose value is `None` but where a
 line says `null` on purpose (a telemetry line's `group` for an unproven report, the
-`connector` of a `telemetry_day_full` line for an address or the whole relay, and every field
-of a `printer_ending` line the ending or the printer's report leaves empty). A line carries whichever
+`connector` of a `telemetry_day_full` line for an address or the whole relay, every field
+of a `printer_ending` line the ending or the printer's report leaves empty, and the six fields
+about the choice of source of a `send` line). A line carries whichever
 of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under those names.
 
 - One line for each page's call, event the call's name, with `status`, `group` and
@@ -4185,7 +4232,10 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   with `why` and never the text), `printer_file_removed` (the connector reported a named file
   removed or not on the printer), and `record_write_failed` with `what` `file removed`
   ([the relay's half](#printed-files-removed-from-the-printer-the-relays-half)).
-- The filament source: `filament_source_not_used` (the printer drew from another source than
+- The filament source: each `send` line's `needs`, `sources`, `nozzle`, `preselected`,
+  `print_from` and `changed` ([the line of a send](#the-line-of-a-send)), read with the front
+  server's `make -C front log ARGS="--report sends"`; `send_choice_failed` when working
+  those out failed; and `filament_source_not_used` (the printer drew from another source than
   the one named, with `named` and `loaded`, once a delivery job;
   [the relay's half](#what-the-plate-needs-and-the-filament-source-the-relays-half)).
 - The last print's ending and the printer notice: `printer_ending` for each ending written to
@@ -4218,7 +4268,8 @@ access code.
 
 *Tests* (`relay/tests/test_relay_log.py`, `tests/test_secret_guard.py`): every line of a
 whole delivery with a refusal, a cancel and a failure in it is a component, an event and
-plain JSON fields without the caller's own; the relay opens no file and writes no output or
+plain JSON fields without the caller's own, and no field `null` but where a line says so on
+purpose; the relay opens no file and writes no output or
 log of its own; a send's lines carry the user key and the group; every error a user is
 shown is logged with its code, the user key and name and the group, and a refusal about a
 delivery job names it; an exception on a connector route and in the relay's round is logged
@@ -4813,7 +4864,8 @@ Python's thread flag ([contracts/README.md](../contracts/README.md#rules)).
 ## The interface the relay offers its caller
 
 The relay offers its caller the contract's `Relay`, its calls and what the caller supplies
-([The contract's Relay](#the-contracts-relay)); and, under `/printer/`, the connector's routes,
+([The contract's Relay](#the-contracts-relay)); `FILAMENT_PROFILE_NAMES`, `plate_fit.PROFILE_NAMES`
+under the contract's name, for the front server's log reader; and, under `/printer/`, the connector's routes,
 which `relay.connector_app` (`connector_app.py`) serves and the caller hands every such path to
 unchanged. The routes, their bodies and their answers are
 [the connector and the relay](../contracts/connector-relay.md#the-routes):
