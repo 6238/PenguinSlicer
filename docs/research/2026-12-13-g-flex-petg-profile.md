@@ -25,9 +25,10 @@ The proposed profile is Orca's `Generic PETG @BBL H2S` with the values of the ta
   prints at 245 °C through a High Flow nozzle [vendor]. A plate sliced with a PETG profile
   of today and sent to the G-Flex spool prints it 10 °C hotter than Polymaker's hottest
   figure.
-- **The fan from 10 to 100 percent, with layers as short as 4 seconds**, where Generic PETG
+- **The fan from 10 to 90 percent, with layers as short as 4 seconds**, where Generic PETG
   runs 40 to 90 percent and slows any layer under 12 seconds [vendor, catalog].
-- **A flow limit of 24 mm³/s**, where Generic PETG has 12 [vendor, catalog].
+- **A flow limit of 24 mm³/s is Polymaker's figure**, where Generic PETG has 12 [vendor,
+  catalog]; the first prints keep 12 ([What the flow limit is worth](#what-the-flow-limit-is-worth)).
 
 One thing only a print can settle: Polymaker advises against a High Flow nozzle for this
 filament, and the H2S has one ([The nozzle](#the-nozzle)).
@@ -102,15 +103,15 @@ each nozzle kind, both of the preset's are kept.
 | Orca's setting | Generic PETG | Proposed | Note |
 |---|---|---|---|
 | `nozzle_temperature`, `nozzle_temperature_initial_layer` | 255, 255 | 230, 245 | 245 °C is what the H2S prints at |
-| `nozzle_temperature_range_low`, `_high` | 220, 270 | 220, 240 | Orca warns when a temperature is outside: with 245 it warns, as Polymaker's preset does |
+| `nozzle_temperature_range_low`, `_high` | 220, 270 | 220, 240 | the pinned Orca checks the range only between two filaments of one plate, so 245 raises no warning (seen Sun 2026-12-13) |
 | `filament_max_volumetric_speed` | 12, 12 | 12, 24 | the page's 24, not the preset's 40 |
 | `filament_flow_ratio` | 0.95, 0.95 | 1, 0.95 | |
 | `filament_retraction_length` | 0.4, 0.4 | 1, 0.4 | |
-| `fan_min_speed`, `fan_max_speed` | 40, 90 | 10, 100 | |
+| `fan_min_speed`, `fan_max_speed` | 40, 90 | 10, 90 | the most speed is the page's 90, not the preset's 100 |
 | `overhang_fan_speed` | 90 | 100 | |
 | `additional_cooling_fan_speed` | 0 | 50 | the fan at the side of the chamber |
 | `slow_down_layer_time` | 12 | 4 | a layer shorter than this many seconds is slowed |
-| `slow_down_min_speed` | 20 | 30, 20 | |
+| `slow_down_min_speed` | 20 | 20 | the pinned Orca holds one value; the preset's High Flow value is the parent's |
 | `filament_density` | 1.27 | 1.25 | the weight a sliced file reports |
 | `temperature_vitrification` | 70 | 90 | the preset's figure; Polymaker publishes no softening temperature to check it by |
 | `supertack_plate_temp`, `_initial_layer` | 70 | 60 | the smooth PEI and textured plates stay at 70 °C |
@@ -146,6 +147,53 @@ against the chosen source compares the material, so a plate sliced for any PETG 
 for slot 2. Until the printer's list has an entry for G-Flex PETG, the person choosing the
 source is the only one who knows which spool is which.
 
+## What the flow limit is worth
+
+Where a move asks for more plastic than the filament profile's flow limit, Orca slows the
+move to fit it. Structural's process asks for about 45 mm³/s on inner walls and infill, far
+over any PETG profile's limit, so the limit sets the speed of those moves. Orca's estimate
+for the elevator's top bearing block with Structural's settings, Generic PETG with only the
+flow limit changed (sliced with the pinned Orca, Mon 2026-12-14):
+
+| Flow limit | Estimated print | Against 12 |
+|---|---|---|
+| 12 mm³/s | 3 h 21 min | |
+| 15 mm³/s | 3 h 8 min | 13 min less |
+| 20 mm³/s | 2 h 57 min | 24 min less |
+| 24 mm³/s | 2 h 54 min | 27 min less |
+
+Doubling the limit shortens this part by about a seventh: most of its time goes to moves
+the limit does not govern. No measured property of G-Flex PETG stands behind Polymaker's 12,
+24 or 40; the owner chose 12 for the first prints
+([the design](../specs/2026-12-13-g-flex-petg-filament-design.md)).
+
+## Polymaker's ordinary PETG, for comparison
+
+The owner's ordinary PETG spools are Polymaker PETG, the new formula that replaces PolyLite
+PETG (the owner, Mon 2026-12-14). The printer reports them as PolyLite PETG only because
+that is the entry its screen gives a slot set to PETG; the spools carry no tag. They are
+sliced with Orca's Generic PETG. What Polymaker says of its PETG filaments [vendor], pages
+read Mon 2026-12-14:
+
+| | [PolyLite PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polylite-petg.md) | [Polymaker PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polymaker-tm-petg-new.md) | [PolyMax PETG](https://wiki.polymaker.com/polymaker-products/polymaker-filaments/prime-materials/petg/polymax-petg.md) | G-Flex PETG |
+|---|---|---|---|---|
+| Standing | being discontinued | replaces PolyLite | the tough one | new |
+| Nozzle | 230 to 260 °C | 240 to 260 °C | 230 to 260 °C | 230 to 240 °C |
+| Bed | 70 to 80 °C | 60 to 70 °C | 70 to 80 °C | 70 °C |
+| Fan | off to 20% | 20 to 60% | off to 20% | 0 to 90% |
+| Flow limit, page | 15 mm³/s or lower | up to 22 on a stock Bambu, 32 with a high-flow hot end | 15 mm³/s or lower | up to 24 mm³/s |
+| Flow limit, H2S preset, standard nozzle | no preset | 20 | 8 | 12 |
+| High Flow nozzle | not mentioned | "high-flow formulation" | not mentioned | "not recommended" |
+
+Polymaker's H2S preset for Polymaker PETG (`PMPE06`, for the 0.4 mm nozzle, standard-nozzle
+values only) against Generic PETG: 260 °C against 255, 20 mm³/s against 12, fan 30 to 50
+percent against 40 to 90, the fan at the side of the chamber at 70 percent against 0, flow
+ratio 1 against 0.95, density 1.30 against 1.27. On the bearing block above, 20 mm³/s with
+the preset's temperature and fan is estimated at 2 h 56 min against 3 h 21 min. The larger
+difference is the fan, about half of Generic PETG's, which bears on
+[cooling for stronger layers](2026-12-05-print-profiles-for-robot-parts.md#cooling-for-stronger-layers).
+The owner decided on Mon 2026-12-14 not to add a filament profile for it now.
+
 ## What only printing shows
 
 - Whether layers hold through the 0.6 mm High Flow nozzle at 245 °C and 24 mm³/s: print one
@@ -153,5 +201,10 @@ source is the only one who knows which spool is which.
   limit.
 - Whether it strings at 0.4 mm of retraction, and whether the spool needs drying.
 - Whether the AMS feeds and retracts it without trouble over many changes.
-- Whether the pinned Orca 2.4.2 slices with the profile as proposed, and what the 245 °C warning looks
-  like in the sliced file's result.
+- Whether the blend grips the textured PEI plate too hard at 70 °C, and whether PETG's
+  support gaps release from it.
+
+The pinned Orca 2.4.2 slices with the profile as proposed (the sample part, Sun 2026-12-13).
+The design that adds the filament is
+[Polymaker G-Flex PETG as a filament](../specs/2026-12-13-g-flex-petg-filament-design.md),
+which is the reference for the profile's values where the two differ.
