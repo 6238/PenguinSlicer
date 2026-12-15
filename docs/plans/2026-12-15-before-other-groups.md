@@ -3,8 +3,9 @@
 Written Tue 2026-12-15, Pacific time, from a reading of the plan, the specs, the review
 guides, the build records and the code. It lists what stands between PenguinSlicer as it
 runs for its first group and PenguinSlicer used by other groups: the four features asked
-for, what the records leave open, the testing still owed, and the choices that are the
-owner's before the specs are written. It gives no order of work and no time estimates.
+for, what the records leave open, the testing still owed, and the specs proposed. It holds
+the owner's decisions of Tue 2026-12-15 as the design, and one choice that is still the
+owner's. It gives no order of work and no time estimates.
 
 The evidence is in five briefs, each item there with its file and heading:
 [printer delivery](../orchestration/before-other-teams/printer-brief.md),
@@ -22,15 +23,21 @@ The evidence is in five briefs, each item there with its file and heading:
   the Bambu Lab H2S with the 0.6 mm High Flow nozzle and three filaments. No screen
   changes it. Every plate is sliced for that nozzle and a send is refused for a nozzle the
   plate was not sliced for, so a printer with any other nozzle is refused every send.
-- **What is left is five designs, each its own spec.** The four features asked for are
-  three of them: several printers on one printer connector and a printer connector that
-  only pairs are one; the wider profile catalog and a profile saved from advanced settings
-  are two more. Those two rest on a fourth that does not exist yet: editing a group's
-  configuration, and who may. The fifth is errors to Sentry.
-- **Other printer models are the largest unknown.** Slicing for them is a matter of the
-  profile catalog. Sending to them is not: printer delivery reads the H2S only, every
-  other model's behaviour is believed from sources and never seen, and some models'
-  firmware needs signed commands the printer connector cannot make.
+- **What is left is six designs, each its own spec.** Several printers on one printer
+  connector and a printer connector that only pairs are one. Editing a group's
+  configuration is the second, and every user of a group may, since every user of a group
+  is an administrator and no user has more rights than another. The wider profile catalog
+  is the third. Profiles a group makes for itself, process profiles and filament profiles
+  alike, are the fourth. Sending to other
+  Bambu Lab models, taken from how Orca talks to them, is the fifth. Errors, logs and
+  background work recorded in Sentry are the sixth, and part of this work.
+- **Other printer models are offered for slicing, and for sending where the model has
+  Developer Mode.** The profile catalog gives the slicing. The sending is built from what
+  Orca's source shows of each model, read for its method and never copied, and stays
+  believed for a model until a calibration run on one. It is the largest unknown: printer delivery has read the H2S only, and some
+  models' firmware needs signed commands the printer connector cannot make.
+- **The slice service stays on Orca 2.4.2.** The catalog is widened on it and built again
+  when Orca 2.5.x is taken.
 - **Until the Onshape app is public,** calls to Onshape count against a yearly allowance
   of 2,500 (257 used on Sun 2026-12-06 08:22 PT); which calls count is not yet known.
 - **Much that is built has never met the real printer or real Onshape:** at the printer, a
@@ -41,10 +48,14 @@ The evidence is in five briefs, each item there with its file and heading:
   reach the people who run the service, and the regular look for errors had never been
   run before Tue 2026-12-15. The owner's direction of that day is to move errors to
   Sentry.
-- **Five choices are the owner's before the specs can be written;** they are in
-  [The owner's choices](#the-owners-choices).
+- **One choice is still the owner's:** who decides which catalog entries PenguinSlicer
+  offers at all ([The owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered)).
 
-## The four features asked for
+## The six designs
+
+The features asked for are in the first, third and fourth; the second is what the third
+and fourth rest on; the fifth and the sixth follow from the owner's decisions of
+Tue 2026-12-15.
 
 ### Several printers on one printer connector, and a printer connector that only pairs
 
@@ -76,6 +87,22 @@ does against the new relay, since both versions run at once during a deploy; and
 delivery job, one print stop and one last ending for each printer where there is one for
 each group now.
 
+### Editing a group's configuration
+
+The backlog entry
+[Edit screens for the configuration](penguin-slicer-plan.md#known-future-work) is this
+design. Every user of a group may edit the group's configuration, with a record of who
+changed what (the owner, Tue 2026-12-15).
+
+Today the configuration is one document for each group. The route that saves one exists
+and refuses the second of two saves made at once; no screen uses it. A document that is
+not valid gives the group the built-in default.
+
+What the design must settle: choosing the printer, the nozzle and the filaments from what
+PenguinSlicer offers ([the owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered));
+what a user sees when another user changed the configuration while a plate was open; and
+what a user sees of a configuration that names a profile the catalog has lost.
+
 ### More printers, nozzles and filaments, from the profiles Orca ships
 
 The profile catalog holds the four H2S printer profiles, each forced to its High Flow
@@ -86,38 +113,189 @@ out 27 filaments that have no High Flow form.
 
 What the design must settle:
 
-- **The catalog's reach:** which models, both nozzle kinds (standard and High Flow) and
-  the build plate, with the table of settings growing with it: the part holding each
-  process profile's values is 366 kB today for 16 process profiles, and its size for a
-  wider catalog is not measured.
-- **What is enabled, and by whom:** see the owner's choices.
-- **Editing a group's configuration.** The configuration names one printer; the route that
-  saves one exists and no screen uses it. Choosing a printer, a nozzle and filaments for a
-  group needs the backlog entry
-  [Edit screens for the configuration](penguin-slicer-plan.md#known-future-work).
-- **Orca 2.5.x** ([Taking Orca 2.5.x](penguin-slicer-plan.md#known-future-work)). It packs
-  the Bambu Lab profiles in a file the catalog script cannot read, so the pin is 2.4.2.
-  Orca's release notes say 2.5 keeps standard and High Flow speeds apart; that is not
-  verified here. A wider catalog built on 2.4.2 is rebuilt when 2.5 is taken.
+- **The catalog's reach:** which models and both nozzle kinds (standard and High Flow),
+  with the table of settings growing with it: the part holding each process profile's
+  values is 366 kB today for 16 process profiles, and its size for a wider catalog is not
+  measured. The build plate stays the backlog entry
+  [The build plate a slice is for](penguin-slicer-plan.md#known-future-work).
+- **What is enabled, and by whom.** Every user of a group chooses the group's printer,
+  nozzle and filaments from what PenguinSlicer offers. Who decides what PenguinSlicer
+  offers is [the owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered).
+- **Editing a group's configuration** is a design of its own, above.
+- **Orca 2.4.2.** The catalog is widened on the pinned Orca 2.4.2 (the owner,
+  Tue 2026-12-15). What follows from that: the models and profiles Orca added after 2.4.2
+  are absent; on a High Flow nozzle five of the sixteen H2S process profiles slice at the
+  standard nozzle's speeds (an outer wall at 120 mm/s where the profile asks 500), as
+  today; and the catalog is built again when Orca 2.5.x is taken
+  ([Taking Orca 2.5.x](penguin-slicer-plan.md#known-future-work)), since 2.5 packs the
+  Bambu Lab profiles in a file the catalog script cannot read.
 - **A configuration that names a profile the catalog has lost.** Nothing notices today; a
   catalog whose entries can be disabled makes that case ordinary.
-- **Sending to another model.** See the owner's choices.
+- **Sending to another model** is a design of its own, below.
 
-### Saving advanced settings as a new profile
+### Profiles a group makes for itself
 
 The backlog entry is
 [Profiles made and edited from advanced settings, and advanced settings turned off for some users](penguin-slicer-plan.md#known-future-work).
-Advanced settings change process settings only (334 of them), for one plate, kept in the
-browser until 12 hours after the plate was last used and cleared when the filament or the profile changes. A profile in a
-group's configuration is already a name, three Orca profile names and a list of replaced
-process settings, so a saved profile fits the configuration as it is. A filament's own
-settings (temperature, fan, flow limit) cannot be replaced by a configuration; G-Flex PETG
-needed an own filament profile, which is a file in the repository shipped with a release.
+A group makes filament profiles for itself as part of this work (the owner,
+Tue 2026-12-15), and process profiles too.
 
-What the design must settle: what a saved profile holds and who may save one into the
-group's configuration (both among the owner's choices), two people saving at once (the route already
-refuses the second), a name that is taken, and a saved profile whose parent the catalog
-later loses.
+Today advanced settings change process settings only (334 of them), for one plate, kept in
+the browser until 12 hours after the plate was last used and cleared when the filament or
+the profile changes. A profile in a group's configuration is a name, three Orca profile
+names and a list of replaced process settings, so a saved process profile fits the
+configuration as it is. A filament's own settings (temperature, fan, flow limit) cannot be
+replaced by a configuration. An **own filament profile** is a filament profile
+PenguinSlicer ships, written as an Orca filament profile plus the settings it replaces;
+G-Flex PETG is the only one. It is a file in the repository, checked and built into the
+profile catalog when a release is made.
+
+What the design must settle:
+
+- **A group's filament profile as the group's data.** A **group's filament profile** has
+  the form of an own filament profile, is kept with the group's configuration and is built
+  by the slice service when a plate is sliced, where an own filament profile is built into
+  a release today. The checks the build makes now (a setting the parent lacks, a value of
+  the wrong form, a name Orca already uses) are made when a user saves.
+- **Filament settings in the table of settings and in advanced settings,** which hold
+  process settings only.
+- **What the printer is told.** A send compares the plate's filament with the printer's
+  filament sources by material, and the printer knows a filament by an id from its own
+  list; a group's filament profile needs both.
+- **Saving:** from advanced settings under a name, a name that is taken, two users saving
+  at once (the route that saves a configuration already refuses the second), and a profile
+  whose parent the catalog later loses.
+
+Every user of a group may save, change and remove the group's profiles. Advanced settings
+turned off for some users, the second half of the backlog entry, needs users who are not
+administrators and is not part of this work.
+
+### Sending to other Bambu Lab models
+
+A model in the catalog is offered for slicing, and for sending where the model has
+Developer Mode, the sending built from what Orca's source shows of how Orca talks to each
+model (the owner, Tue 2026-12-15); a model without it cannot be sent to, and what its
+users are offered is for the design to settle. The backlog entry is
+[Other Bambu Lab models](penguin-slicer-plan.md#known-future-work).
+
+Today printer delivery supports the H2S only. The pair command warns, without refusing,
+when it learns from the printer's announcement that the model is another; nothing refuses
+a send to another model, and its user would see sends refused because the printer's state
+is not understood, or prints reported wrongly. Printer delivery's readings of a printer's
+messages are tables, each row marked believed until a calibration run on that model shows
+it. The fault tables of seven models and the form of the print stop are already taken from
+Orca.
+
+What the design must settle:
+
+- **The tables for each model, from Orca's source:** reports that carry only what changed
+  (P1, A1) merged; the idle stage, the storage folders and the print address, the
+  loaded-source fields and the AMS kinds, which differ by model. Orca is AGPL and
+  PenguinSlicer MIT, so the source is read for its method and its facts and no code is
+  copied, as the plan's standing requirement on upstream code says.
+- **What a user of a model never seen is told,** and how that model's first real messages
+  reach the log, so that the first group with such a printer is its calibration run.
+- **Signed commands.** Some firmware needs commands signed; the H2S in LAN Only Mode with
+  Developer Mode on needs none. Which models can be driven without signing is believed
+  from community sources, not seen.
+
+**Orca's own connection is not available to PenguinSlicer.** Orca connects to a printer
+through Bambu Lab's networking plugin, a closed program that is not part of Orca's source
+and that Orca fetches from Bambu Lab when it runs; it exists for Linux, Windows and macOS
+(read on the web, Tue 2026-12-15). Nothing found grants another program its use: Bambu
+Lab's firmware announcement of January 2025 said third-party tools would no longer use
+the plugin's interface for the operations that need authorisation, a developer's version
+of Orca that restored them was withdrawn after Bambu Lab threatened legal action, and the
+Software Freedom Conservancy disputes the plugin's standing under the AGPL. The plugin's
+own licence text was not found and read. So what Orca's source gives this design is each
+model's facts, how its reports are read and where its files go, and the connection stays
+the printer connector's own: directly to the printer in LAN Only Mode with Developer Mode
+on, the way Bambu Lab left open to other programs, which needs no plugin and no signing.
+
+**What Bambu Lab has closed and left open** (read on the web, Tue 2026-12-15). Since its
+firmware of January 2025 a printer in its ordinary state, or in LAN Only Mode alone, lets
+another program read its status and refuses that program's commands, which must be signed
+by Bambu Lab's own software. Developer Mode, a switch that appears once LAN Only Mode is
+on, opens the message channel and the file transfer to other programs, and Bambu Lab's
+wiki names it as the route for local integrations. Orca's release notes of February 2026
+say the H2D and H2S need both modes for full support; community projects report the same
+of the H2C and one print on a P2S. The H2S of FRC Team 6238 printed this way on
+Sat 2026-12-05 and Sun 2026-12-13. A printer in Developer Mode cannot connect to Bambu
+Lab's cloud, so its owner gives up the telephone app and printing from afar.
+
+Not known: an official list of the models that offer Developer Mode, since the evidence
+for each model is from community projects that disagree in places; and whether Bambu Lab
+keeps the mode, which a firmware update could change.
+
+### Errors, logs and background work in Sentry
+
+PenguinSlicer's errors move to Sentry so that no error system of PenguinSlicer's own is
+maintained, and it is part of this work because keeping track of errors matters most as
+other groups arrive (the owner, Tue 2026-12-15). The backlog entry is
+[Errors to Sentry](penguin-slicer-plan.md#known-future-work). It follows the statbotics
+mirror, the owner's other hosted project, where Sentry was built and went live on
+Tue 2026-12-15; [the brief](../orchestration/before-other-teams/sentry-brief.md) holds
+each pattern with its file.
+
+The patterns to take over, each built and seen working on the mirror:
+
+- **One place, on Sentry's free plan.** One Sentry project for the server side, the
+  deploy commands and the GitHub workflows, and one for the pages. The address a project
+  sends to (its DSN) is a plain setting in the repository; the one secret is the token an
+  agent uses to configure and read Sentry. A release is named by its commit.
+- **Errors by kind.** Every failure has a kind from a fixed list, a title that says what
+  happened and to what, so that the mail alone tells, and a subject that is never an
+  error's own text. PenguinSlicer's error report already carries a stable code for each
+  failure, which is the same idea.
+- **A standing failure is one error, then log lines,** with limits in PenguinSlicer's own
+  code on errors from one run, one route in a day and one browser, since the free plan's
+  5,000 errors a month have no limit of their own for each sender.
+- **Background work writes a line when it starts and when it finishes,** with its figures
+  and early warnings (slow, memory high, retrying). A start with no finish shows work
+  that was killed. For PenguinSlicer that is every slice job, every delivery job, the
+  sweeps and the deploy.
+- **The service's own failure check answers for every kind of background work at once,**
+  and Sentry mails the owner on a new error. On the mirror one uptime monitor calls that
+  check; PenguinSlicer has no such monitor yet, as said below.
+- **Sentry failing never fails the work:** a send that is refused, dropped or stuck is
+  printed and counted, and a test holds a send that never answers.
+- **No test reaches Sentry:** a sender the tests replace, nothing sent without a DSN
+  outside production, a fake Sentry for the command that configures it, and one
+  calibration run against real Sentry whose answers the fake is made from.
+- **Commands an agent runs:** one that configures everything in Sentry and changes only
+  what differs, and ones that read the month's use, the recent errors and the recent runs.
+
+What the design must settle, because the mirror has no such part:
+
+- **What stays of PenguinSlicer's own log.** The log bucket, its reader and its reports
+  (errors, slicing, the panel, sends) exist and are used; the printer messages kept for
+  calibration runs are far larger than Sentry's 5 GB of logs a month (one printer
+  connector may write 1 GB in a day). Which of these Sentry replaces and which stay.
+- **The printer connector,** which runs on a user's own computer: whether it sends to
+  Sentry itself or only through the relay, as its telemetry does today.
+- **What is withheld.** The mirror sends request paths and query strings because its
+  addresses hold nothing personal. PenguinSlicer's lines hold users' names, part and
+  document names and printer serial numbers.
+- **Fitting the shared allowance.** PenguinSlicer uses the owner's one Sentry
+  organisation, which the mirror uses too (the owner, Tue 2026-12-15): Sentry's free plan
+  gives one organisation, and the organisation is a setting, so a move to another later
+  is a change of that setting. The 5,000 errors a month are shared, and the design keeps
+  PenguinSlicer well inside them. The mirror has used fewer than 10. The week of the
+  first regular look for errors held 103 errors in PenguinSlicer's log, 99 of them from
+  automated clients that were not signed in, which must not be sent as errors.
+- **No uptime monitor for PenguinSlicer yet.** The mirror uses the organisation's one
+  uptime monitor and its one scheduled-work monitor. PenguinSlicer builds its failure
+  check and is called by no monitor for now (the owner, Tue 2026-12-15); one monitor that
+  calls both services' checks is the backlog entry
+  [One uptime monitor for PenguinSlicer and the statbotics mirror](penguin-slicer-plan.md#known-future-work).
+  Until then a failure reaches the owner as a Sentry error's mail, and a service that is
+  down sends none.
+- **The regular look for errors,** which reads the log's reports today and would read
+  Sentry.
+
+Not known: what Sentry does once the month's 5,000 errors are spent, which the mirror has
+not seen; and whether Railway lets the Sentry library's background sending run after a
+request is answered, which the mirror's host does not.
 
 ## What the records leave open
 
@@ -131,10 +309,10 @@ Each line says what a group other than the first meets today.
 - **The yearly allowance of 2,500 calls** holds until the app is public. A sign-in spends
   2 calls and a first click in an element 4 or 5. Publishing asks for five active testers
   and a developer agreement; Onshape's API agreement has never been read.
-- **Every user of a group is an administrator;** any of them may unpair the printer,
-  change its access code or send a print with nobody at the printer
-  ([Permissions inside a group](penguin-slicer-plan.md#known-future-work); see the owner's
-  choice [Who may edit a group's configuration](#5-who-may-edit-a-groups-configuration)).
+- **Every user of a group is an administrator,** and stays one in this work (the owner,
+  Tue 2026-12-15): any of them may edit the configuration, unpair the printer, change its
+  access code or send a print with nobody at the printer. Limits inside a group are the
+  backlog entry [Permissions inside a group](penguin-slicer-plan.md#known-future-work).
 - **A user removed from an Onshape company keeps the group until that user next signs
   in:** the service reads a user's companies and classrooms at sign-in, and reads them
   daily only once the app is public.
@@ -147,13 +325,13 @@ Each line says what a group other than the first meets today.
   sliced for another; slicing for the nozzle fitted is the whole change
   ([Nozzle options, and a test with each of the owner's nozzles](penguin-slicer-plan.md#known-future-work)).
 - **The printer must be in LAN Only Mode with Developer Mode on,** which costs its owner
-  Bambu Lab's cloud and telephone app. That the H2S refuses a start otherwise is believed,
-  not shown, and no document says what other models need.
-- **Other models**
-  ([Other Bambu Lab models](penguin-slicer-plan.md#known-future-work)): reports that carry
-  only what changed (P1, A1) are not merged; the idle stage, the storage folders, the
-  loaded-source fields and the AMS kinds differ; some firmware needs signed commands. All
-  of it is believed. A printer at another group is the first chance at a calibration run.
+  Bambu Lab's cloud and telephone app. That the H2S refuses a start otherwise is read from
+  Bambu Lab's and Orca's notes, not shown at the printer; what other models need is known
+  only from community projects
+  ([Sending to other Bambu Lab models](#sending-to-other-bambu-lab-models)).
+- **Other models** are not supported today, and everything known of them is believed;
+  sending to them is [one of the six designs](#sending-to-other-bambu-lab-models). A
+  printer at another group is the first chance at a calibration run.
 - **The printer connector on another person's computer**
   ([The guide page for the printer connector, tried on each system](penguin-slicer-plan.md#known-future-work),
   [A connector that installs itself to start at boot](penguin-slicer-plan.md#known-future-work)):
@@ -193,6 +371,8 @@ Each line says what a group other than the first meets today.
 ### Errors and running the service
 
 - **No monitor and no alert.** The owner learns that the service is down from a user.
+  The design for Sentry brings the alert, a mail on a new error; a monitor that notices
+  the service is down waits for a backlog entry named there.
 - **A user has no way to reach the people who run the service:** the product's sentence
   for a failure of the service calls them "the PenguinSlicer team" and gives no address.
 - **Nothing starts a deploy;** it waits for the owner's talk with the co-lead who owns the
@@ -200,17 +380,10 @@ Each line says what a group other than the first meets today.
 - **The regular look for errors** was first run on Tue 2026-12-15 and found no fault of
   the service in the seven days before it, though the week says nothing yet about
   capacity ([its ledger](../error-looks.md)).
-- **Sentry.** The owner's direction of Tue 2026-12-15: PenguinSlicer's errors move to
-  Sentry, so that no error system of PenguinSlicer's own is maintained, following the
-  statbotics mirror, where Sentry is designed (merged Mon 2026-12-14) and not yet built.
-  The patterns there: Sentry's free plan, one project for the server side and one for the
-  pages, the DSN (the address Sentry gives a project for sending to it) a plain setting and
-  one secret token, the release named by its commit, a standing failure sent once, one
-  uptime monitor calling the service's own check, a fake sender in tests, and all of
-  Sentry's configuration made by one repeatable command. It needs its own design here:
-  what of today's log, its reader and its reports stays. Backlog entries:
-  [Errors to Sentry](penguin-slicer-plan.md#known-future-work) and
-  [The regular look for errors, run by itself](penguin-slicer-plan.md#known-future-work).
+- **Errors, logs and background work go to Sentry** as part of this work:
+  [its design](#errors-logs-and-background-work-in-sentry), with the backlog entry
+  [The regular look for errors, run by itself](penguin-slicer-plan.md#known-future-work)
+  after it.
 
 ## Testing still owed
 
@@ -218,7 +391,8 @@ Each line says what a group other than the first meets today.
   that fails by itself; a stop from the page while the printer prepares or waits; every
   AMS case but a print from the first slot; every case of a printer that cannot be
   connected to and of the last print's ending, both built against fakes only; a send
-  refused for the nozzle; the first prints of G-Flex PETG and of the four PETG profiles.
+  refused for the nozzle; a start refused with Developer Mode off; the first prints of
+  G-Flex PETG and of the four PETG profiles.
 - **In real Onshape:** a second person's account; clicks in very complicated assemblies;
   the fixes after the second use; which calls count against the allowance
   ([A test routine for clicks in very complicated assemblies](penguin-slicer-plan.md#known-future-work),
@@ -246,151 +420,65 @@ record of Sat 2026-12-05 shows a Windows printer connector printing through the 
 service. The slice service's guide says the hosted figures are still to be measured. These
 are corrected with the first spec's pull request.
 
-## The owner's choices
-
-Each is needed before a spec can be written. None is made here.
-
-### 1. Who enables catalog entries
+## The owner's choice: who decides which catalog entries are offered
 
 **What it is.** The request reads "an admin UI to enable/disable configs shipped with
-PenguinSlicer". Two readings lead to different designs.
+PenguinSlicer". The request has two parts: what a group chooses for itself, which is
+decided, and what PenguinSlicer offers to every group, which is open.
 
-**Today.** There is no role above a group. An administrator is every user of a group, and
-the people who run the service act only through the repository, the buckets and the deploy.
+**Decided.** Every user of a group chooses the group's printer, nozzle and filaments
+(the owner, Tue 2026-12-15). What is open is whether anything stands above that: a list of
+the entries PenguinSlicer offers to every group.
 
-| Reading | What it needs | What a user sees |
+**Today.** There is no role above a group, and the people who run the service act only
+through the repository, the buckets and the deploy. The catalog's reach is fixed by the
+script that builds it.
+
+| Option | What it needs | What a user sees |
 |---|---|---|
-| The people who run the service enable entries for everyone | A new kind of person the service knows (a list of Onshape users in a setting is the smallest form), one page, one list kept for the service | Every group chooses its printer and filaments from one vetted list |
-| Each group's administrators enable entries for their group | The configuration's edit screens, with the whole catalog to choose from; no new role | A group sees only what its own administrators chose; an untried profile is one click away for anyone in the group |
-| Both: the service's list bounds what a group may choose | Both of the above | As the first, with a group's own narrower choice |
-| Both, the service's list being a file in the repository | The configuration's edit screens; no new role and no page for the people who run the service; a change to the list is a pull request and a deploy | As the row above |
+| No list: a group chooses from the whole catalog | Nothing beyond the configuration's edit screens | Every Bambu Lab printer, nozzle and filament profile Orca ships, 1,997 filament profiles among them, tried or not |
+| A list kept as a file in the repository | The edit screens; no new role and no page; a change to the list is a pull request and a deploy | A group chooses from the entries on the list |
+| A list changed on a page by the people who run the service | The edit screens; a new kind of person the service knows (a list of Onshape users in a setting is the smallest form); one page; the list kept in the state bucket | As the row above, and a change reaches users without a deploy |
 
-**Recommendation.** The fourth row, with a page for the people who run the service only
-when changing the file by pull request proves too slow. Every row but the first needs the
-configuration's edit screens.
+**Recommendation.** The file in the repository, with the page added only when changing
+the file by pull request proves too slow.
 
 **Not known.** How many of Orca's 1,997 Bambu Lab filament profiles are worth offering;
 many are one filament repeated for each printer and nozzle.
 
-### 2. Whether a printer model is offered before PenguinSlicer has sent to one
-
-**What it is.** A model can be added to the catalog, so a group can slice for it and
-download the file, long before printer delivery is known to work on it.
-
-**Today.** Printer delivery supports the H2S only. The pair command warns, without
-refusing, when it learns from the printer's announcement that the model is another; for a
-typed address it cannot warn. A user of an unsupported printer would see sends refused
-because its state is not understood, or prints reported wrongly; nothing refuses a send to another model. Printer delivery's
-readings of a printer's messages are tables, each row marked
-believed until a calibration run on that model shows it, and no other model is at hand.
-
-| Option | Cost | What a user with another model sees |
-|---|---|---|
-| Offer a model for slicing and download only until a calibration run on it | The catalog work alone; a rule that Send is off for a model not yet seen | Slices and downloads; Send says the model is not yet supported |
-| Offer sending on every model in the catalog, believed | The merging of reports and the per-model tables built from sources, with nothing to test them against | Send may work, may be refused for a state not understood, or may report a print wrongly |
-| As the first, and a group whose printer is not yet seen may run its printer connector so that its messages reach the log | The first option, and a pairing that records without sending | As the first; that group's printer becomes the calibration run for its model |
-
-**Recommendation.** The third: it turns each new group's printer into the evidence the
-tables need, and promises nothing that has not been seen.
-
-**Not known.** Which models the first other groups own; whether a model whose firmware
-needs signed commands can be driven at all in LAN Only Mode.
-
-### 3. What a saved profile holds
-
-**What it is.** The request reads "saving the result of the advanced settings on the
-filaments to a new profile".
-
-**Today.** Advanced settings hold process settings only, no filament setting. A profile
-in a group's configuration is a name, three Orca profile names and a list of replaced
-process settings. A filament's own settings change only through an own filament profile,
-a file in the repository shipped with a release.
-
-| Option | Cost | What a user sees |
-|---|---|---|
-| Process settings only | Small: the configuration already holds such a profile; it needs the save, the name and the edit screens | "Save as profile" keeps infill, walls, speeds and the like under a name for the group; temperature, fan and flow stay the filament's |
-| Filament settings too | A group's own filament profiles, kept as the group's data and built by the slice service at slice time, where today an own filament profile is a repository file built into a release; filament settings added to the table of settings and to advanced settings | A group can make "our PETG, cooler fan" without a release |
-
-**Recommendation.** Process settings first, as its own spec; filament settings as a second
-design once a group asks, because it changes what the profile catalog is.
-
-**Not known.** Whether the experiment of the backlog entry
-[Cooling for stronger PETG layers](penguin-slicer-plan.md#known-future-work) shows a gain
-that would make a group want a filament's settings changed.
-
-### 4. The catalog on Orca 2.4.2, or Orca 2.5.x first
-
-**What it is.** The wider profile catalog is built from the Orca version the slice service
-is pinned to, and the next Orca version packs its profiles differently.
-
-**Today.** The pin is 2.4.2. An attempt at 2.5.1 stopped because the catalog script
-cannot read the packed profile file; the size of that work is unknown until the format is
-examined. On 2.4.2, five of the sixteen process profiles slice at the standard nozzle's
-speeds on a High Flow nozzle (an outer wall at 120 mm/s where the profile asks 500).
-
-| Option | Cost | Consequence |
-|---|---|---|
-| Widen the catalog on 2.4.2 | The catalog work now; done again in part when 2.5 is taken | High Flow nozzles slice at standard speeds for five process profiles, as today |
-| Take 2.5.x first | An examination of the packed file, of unknown size, before any catalog work | Standard and High Flow kept apart, as Orca's release notes say (not verified here); newer models' profiles |
-| Examine the packed file first, then choose between the two above | A bounded piece of research before either | Nothing changes for a user until the choice that follows |
-
-**Recommendation.** The third: a selection rule written for one format is cheap to carry
-to the other only if the two hold the same things, and the examination says whether they
-do.
-
-**Not known.** The packed file's format; whether Orca 2.5 prints at the High Flow nozzle's
-speeds.
-
-### 5. Who may edit a group's configuration
-
-**What it is.** The edit screens for a group's configuration, and saving a profile from
-advanced settings into it, need a rule for who may use them. The plan's backlog entry
-[Profiles made and edited from advanced settings, and advanced settings turned off for some users](penguin-slicer-plan.md#known-future-work)
-also asks for advanced settings hidden from some users, which needs users who are not
-administrators.
-
-**Today.** Every user of a group is an administrator: any of them may edit its
-configuration, pair its printer and send a print. There is no role above a group. The
-backlog entry [Permissions inside a group](penguin-slicer-plan.md#known-future-work) says
-limits are added if a group needs them.
-
-| Option | Cost | What a user sees |
-|---|---|---|
-| Every user of a group, as today | The least: no new role | Any user of the group may change its printer, filaments and profiles |
-| The first user of a group who claims it, and those that user names | A claim, a list of administrators kept for each group, and a screen to name them | Only the named users change the configuration; the others slice with it |
-| Administrators named by the people who run the service | A list kept for the service, changed by the people who run the service on a group's request | As the second, with a group asking the people who run the service for each change of administrator |
-
-**Recommendation.** Every user of a group, as today, for the first spec, with a saved
-record of who changed what; roles added when a group asks, as the backlog entry
-"Permissions inside a group" says. This leaves advanced settings turned off for some
-users unbuilt.
-
-**Not known.** Whether the first other groups want limits inside a group, and which.
-
 ## The specs proposed
 
-One spec for each of the five designs, each written, reviewed and approved alone. The list
+One spec for each of the six designs, each written, reviewed and approved alone. The list
 is in no order:
 
 - **Several printers: added, named and chosen on the page.** The two printer connector
   features and the three backlog entries.
-- **Editing a group's configuration, and who may.** The edit screens, who may use them
-  (the owner's choice [Who may edit a group's configuration](#5-who-may-edit-a-groups-configuration)).
-  The wider profile catalog and a profile
-  saved from advanced settings rest on it.
-- **The wider profile catalog.** Models, nozzles, filaments, what is enabled, Send for a
-  model not yet seen, and a configuration that names a profile the catalog has lost.
-- **A profile saved from advanced settings.**
-- **Errors to Sentry.** With it, the monitor and alert the service lacks.
+- **Editing a group's configuration.** The edit screens, open to every user of a group,
+  with a record of who changed what. The two specs below rest on it.
+- **The wider profile catalog,** on Orca 2.4.2. Models, both nozzle kinds, filaments,
+  what is offered, and a configuration that names a profile the catalog has lost.
+- **Profiles a group makes for itself.** A group's filament profiles and process
+  profiles, saved from advanced settings.
+- **Sending to other Bambu Lab models,** from Orca's source.
+- **Errors, logs and background work in Sentry.** With it, the alert the service lacks; the
+  monitor that notices the service is down waits
+  ([One uptime monitor for PenguinSlicer and the statbotics mirror](penguin-slicer-plan.md#known-future-work)).
 
-Outside the specs, as work of their own: every item above that links a backlog entry,
-among them [Making the Onshape app public](penguin-slicer-plan.md#known-future-work) and
-sending to other printer models
-([Other Bambu Lab models](penguin-slicer-plan.md#known-future-work)), which no spec here
-builds beyond the rule for a model not yet seen; and the following, which have no backlog
-entry yet:
+The six specs are these backlog entries: the three entries on several printers, "Edit
+screens for the configuration", "Nozzle options, and a test with each of the owner's
+nozzles" as far as slicing for the nozzle fitted, the first half of "Profiles made and
+edited from advanced settings, and advanced settings turned off for some users", "Other
+Bambu Lab models" and "Errors to Sentry". Every other backlog entry linked above is
+outside the specs, as work of its own, among them
+[The build plate a slice is for](penguin-slicer-plan.md#known-future-work) and
+[Making the Onshape app public](penguin-slicer-plan.md#known-future-work). Outside the
+specs too are the following, which have no backlog entry yet:
 
 - **A first use of the Onshape app by a person outside the owner's Onshape account.**
+- **A user removed from an Onshape company:** whether the service reads a user's
+  companies and classrooms more often than at sign-in before the app is public.
+- **A start with Developer Mode off at the H2S:** tried at the printer, since that the H2S
+  refuses such a start is believed, not shown.
 - **The shared secret between the front server and the slice service:** the hosting
   design's recommendation, built before users outside FRC Team 6238.
 - **A second copy of the state:** configurations and paired-printer records copied
