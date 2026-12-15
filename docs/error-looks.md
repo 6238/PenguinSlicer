@@ -36,4 +36,30 @@ RFC 3339 with the zone in the `Span:` line, which the next look passes to the lo
 
 ## Looks
 
-None yet.
+## Tue 12-08 00:08 PT to Tue 12-15 00:08 PT
+
+The first look; with no entry before it, its span is the seven days before it was run.
+
+Span: `--since 2026-12-08T00:08:29-08:00 --until 2026-12-15T00:08:29-08:00`.
+Errors: 103 in 5 groups, met by 2 users; loop guard trips: 0; pages that flooded their
+log: 0 (both read from the text report, which showed none). Slicing: 4 slice jobs accepted,
+0 behind another (at most 0 ahead), 0 refused because the queue was full, longest wait
+before starting 0.0 s, longest slice 6.8 s.
+
+- front error `front.no_such_request`, 84, 0 users: expected (49 probes for secrets and
+  source folders, 17 requests for `/robots.txt`, 11 for a favicon, 5 others, none from a
+  signed-in user); no action. A `robots.txt` and a favicon served by the front server would
+  remove about 28 of them; it is left until the errors move to Sentry, where each such line
+  counts against a monthly allowance
+  ([Known future work, "Errors to Sentry"](plans/penguin-slicer-plan.md#known-future-work)).
+- front error `front.not_signed_in`, 9, 0 users: expected (requests with no cookie from
+  the same automated clients); no action.
+- front error `front.not_from_wizard`, 6, 0 users: expected (uploads without the wizard's
+  mark at the same moments; the defence refused them); no action.
+- front error `delivery.connection_change_unavailable`, 2, 1 user: expected (a printer
+  connector still running code of before Tue 2026-12-08, which cannot take a connection
+  change; the page showed the sentence made for it, with the link to restart the printer
+  connector, and a restart fetches the new code); no action.
+- wizard failure_report `printer_case_shown`, 2, 2 users: expected (the same printer
+  connector, which reports no case, shown as the contract's case for a printer connector of
+  before); no action.
