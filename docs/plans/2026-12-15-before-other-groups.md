@@ -4,8 +4,8 @@ Written Tue 2026-12-15, Pacific time, from a reading of the plan, the specs, the
 guides, the build records and the code. It lists what stands between PenguinSlicer as it
 runs for its first group and PenguinSlicer used by other groups: the four features asked
 for, what the records leave open, the testing still owed, and the specs proposed. It holds
-the owner's decisions of Tue 2026-12-15 as the design, and one choice that is still the
-owner's. It gives no order of work and no time estimates.
+the owner's decisions of Tue 2026-12-15 as the design. It gives no order of work and no
+time estimates.
 
 The evidence is in five briefs, each item there with its file and heading:
 [printer delivery](../orchestration/before-other-teams/printer-brief.md),
@@ -48,8 +48,9 @@ The evidence is in five briefs, each item there with its file and heading:
   reach the people who run the service, and the regular look for errors had never been
   run before Tue 2026-12-15. The owner's direction of that day is to move errors to
   Sentry.
-- **One choice is still the owner's:** who decides which catalog entries PenguinSlicer
-  offers at all ([The owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered)).
+- **What PenguinSlicer offers to every group is a list kept as a file in the
+  repository;** each group's users choose from it. No choice is left for the owner before
+  the specs are written.
 
 ## The six designs
 
@@ -99,7 +100,7 @@ and refuses the second of two saves made at once; no screen uses it. A document 
 not valid gives the group the built-in default.
 
 What the design must settle: choosing the printer, the nozzle and the filaments from what
-PenguinSlicer offers ([the owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered));
+PenguinSlicer offers ([the list of what is offered](#more-printers-nozzles-and-filaments-from-the-profiles-orca-ships));
 what a user sees when another user changed the configuration while a plate was open; and
 what a user sees of a configuration that names a profile the catalog has lost.
 
@@ -118,9 +119,14 @@ What the design must settle:
   values is 366 kB today for 16 process profiles, and its size for a wider catalog is not
   measured. The build plate stays the backlog entry
   [The build plate a slice is for](penguin-slicer-plan.md#known-future-work).
-- **What is enabled, and by whom.** Every user of a group chooses the group's printer,
-  nozzle and filaments from what PenguinSlicer offers. Who decides what PenguinSlicer
-  offers is [the owner's choice](#the-owners-choice-who-decides-which-catalog-entries-are-offered).
+- **What is offered, and by whom.** The catalog entries PenguinSlicer offers to every
+  group are a list kept as a file in the repository (the owner, Tue 2026-12-15): changing
+  it is a pull request and a deploy, and it needs no new role and no page. Every user of
+  a group chooses the group's printer, nozzle and filaments from that list. The design
+  settles the list's form, which entries it starts with, and what a group sees of an
+  entry its configuration names once the list drops it. Not known: how many of Orca's
+  1,997 Bambu Lab filament profiles are worth offering, since many are one filament
+  repeated for each printer and nozzle.
 - **Editing a group's configuration** is a design of its own, above.
 - **Orca 2.4.2.** The catalog is widened on the pinned Orca 2.4.2 (the owner,
   Tue 2026-12-15). What follows from that: the models and profiles Orca added after 2.4.2
@@ -419,32 +425,6 @@ pairing guide say the printer connector never ran on Windows and nothing is host
 record of Sat 2026-12-05 shows a Windows printer connector printing through the hosted
 service. The slice service's guide says the hosted figures are still to be measured. These
 are corrected with the first spec's pull request.
-
-## The owner's choice: who decides which catalog entries are offered
-
-**What it is.** The request reads "an admin UI to enable/disable configs shipped with
-PenguinSlicer". The request has two parts: what a group chooses for itself, which is
-decided, and what PenguinSlicer offers to every group, which is open.
-
-**Decided.** Every user of a group chooses the group's printer, nozzle and filaments
-(the owner, Tue 2026-12-15). What is open is whether anything stands above that: a list of
-the entries PenguinSlicer offers to every group.
-
-**Today.** There is no role above a group, and the people who run the service act only
-through the repository, the buckets and the deploy. The catalog's reach is fixed by the
-script that builds it.
-
-| Option | What it needs | What a user sees |
-|---|---|---|
-| No list: a group chooses from the whole catalog | Nothing beyond the configuration's edit screens | Every Bambu Lab printer, nozzle and filament profile Orca ships, 1,997 filament profiles among them, tried or not |
-| A list kept as a file in the repository | The edit screens; no new role and no page; a change to the list is a pull request and a deploy | A group chooses from the entries on the list |
-| A list changed on a page by the people who run the service | The edit screens; a new kind of person the service knows (a list of Onshape users in a setting is the smallest form); one page; the list kept in the state bucket | As the row above, and a change reaches users without a deploy |
-
-**Recommendation.** The file in the repository, with the page added only when changing
-the file by pull request proves too slow.
-
-**Not known.** How many of Orca's 1,997 Bambu Lab filament profiles are worth offering;
-many are one filament repeated for each printer and nozzle.
 
 ## The specs proposed
 
