@@ -273,10 +273,14 @@ The patterns to take over, each built and seen working on the mirror:
 
 What the design must settle, because the mirror has no such part:
 
-- **What stays of PenguinSlicer's own log.** The log bucket, its reader and its reports
-  (errors, slicing, the panel, sends) exist and are used; the printer messages kept for
-  calibration runs are far larger than Sentry's 5 GB of logs a month (one printer
-  connector may write 1 GB in a day). Which of these Sentry replaces and which stay.
+- **Sentry is for alerts and the log of the service as it runs; the evidence for
+  calibration runs stays in R2** (the owner, Tue 2026-12-15). The printer messages, kept
+  whole, and the other detail a calibration run reads stay in the log bucket: one printer
+  connector may write 1 GB of them in a day, against Sentry's 5 GB of logs a month. The
+  design settles where the line falls for the rest of the log bucket, its reader and its
+  reports (errors, slicing, the panel, sends). Keeping fewer printer messages as each
+  printer's behaviour becomes known is the backlog entry
+  [Keeping fewer printer messages](penguin-slicer-plan.md#known-future-work).
 - **The printer connector,** which runs on a user's own computer: whether it sends to
   Sentry itself or only through the relay, as its telemetry does today.
 - **What is withheld.** The mirror sends request paths and query strings because its
