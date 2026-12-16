@@ -39,15 +39,31 @@ and `round`, the number of the round at which it last wrote it.
 - **A record this front server cannot read** (a newer format) was written by a newer front
   server: it stands down, and never takes such a record up.
 - **Halted at the stop** (`halt`): it claims nothing more and takes nothing up again.
+- **Its stop marked** (`mark_stopped`, called once the drain is over): `stopped_at` written
+  in its record, under the marker it read, only while the record is still its own, so a
+  front server stood down never writes over the newer one's. Every record of this release
+  carries `stops_marked`, so that a reader can tell a record of a release that marks its
+  stops from one of before, which never does.
+- **A holder that died is said** (`front_server_restarted`, the Sentry design's details,
+  "Front server restarted without a stop"): at the claim, the record it replaces is read
+  first, and at a take-up the stale one is in hand; one that carries `stops_marked`, no
+  `stopped_at`, and a `refreshed_at` at least `STALE_ROUNDS` rounds old was left by a front
+  server that died without its stop. Its times are written in Pacific as the error's title
+  needs them. A record without `stops_marked` (today's release, before this one) is never
+  judged.
 """
 
 import secrets
 import threading
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .every import Every
 from .log import utc_milliseconds
 from .records import UnreadableRecord, read_record, write_record
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
 
 #: The record of the newest front server, in the state bucket.
 NAME = "front-servers/newest.json"
@@ -124,7 +140,7 @@ class Newest:
     def _record(self):
         return {"boot": self.boot, "started_at": self.started_at, "version": self._version,
                 "round": self._round,
-                "refreshed_at": utc_milliseconds(self._clock.now())}
+                "refreshed_at": utc_milliseconds(self._clock.now()), "stops_marked": True}
 
     # The running server's.
 
@@ -164,6 +180,7 @@ class Newest:
                 return False
             self._waiting = False
             self.started_at = utc_milliseconds(self._clock.now())
+            self._judge(self._replaced())
             try:
                 write_record(self._bucket, NAME, KIND, self._record())
             except BucketUnavailable as exc:
@@ -308,7 +325,79 @@ class Newest:
         stale = record or {}
         self._log.write("front_server_took_up", boot=self.boot, stale_boot=stale.get("boot"),
                         stale_round=stale.get("round"), rounds=STALE_ROUNDS)
+        if stale.get("boot") != self.boot:
+            self._judge(record)
         self._take_up()
+
+    # Whether the holder before stopped, and this one's own stop.
+
+    def _replaced(self):
+        """Caller holds the lock. The record a claim is about to replace, or None when there
+        is none, it cannot be read, or the state bucket does not answer (no verdict then)."""
+        try:
+            record, _marker = read_record(self._bucket, NAME, KIND, self._log)
+        except (NotFound, UnreadableRecord, BucketUnavailable):
+            return None
+        return record
+
+    def _judge(self, record):
+        """Caller holds the lock. `front_server_restarted` when `record`, being replaced, was
+        left by a front server of a release that marks its stops which neither stopped nor
+        refreshed it for `STALE_ROUNDS` rounds."""
+        if not isinstance(record, dict) or record.get("stops_marked") is not True \
+                or record.get("stopped_at") is not None or record.get("boot") == self.boot:
+            return
+        refreshed = _moment_of(record.get("refreshed_at"))
+        now = self._clock.now()
+        if refreshed is None or now - refreshed < STALE_ROUNDS * self.loop.seconds:
+            return
+        refreshed_text, seen_text = pacific_span(refreshed, now)
+        self._log.write("front_server_restarted", stale_boot=record.get("boot"),
+                        refreshed_at=refreshed_text, seen_at=seen_text,
+                        stale_version=record.get("version"))
+
+    def mark_stopped(self):
+        """At the end of the drain: `stopped_at` written in the record, under the marker
+        read, only while the record is still this front server's. Nothing when it never
+        claimed, was stood down by a newer one, or the state bucket does not answer (a holder
+        whose stop cannot be marked is then taken for one that died: one error, stated)."""
+        with self._lock:
+            if self._claimed is None:
+                return
+            try:
+                record, marker = read_record(self._bucket, NAME, KIND, self._log)
+            except (NotFound, UnreadableRecord, BucketUnavailable):
+                return
+            if record.get("boot") != self.boot:
+                return
+            stopped = {key: value for key, value in record.items() if key != "format"}
+            stopped["stopped_at"] = utc_milliseconds(self._clock.now())
+            stopped["stops_marked"] = True
+            try:
+                write_record(self._bucket, NAME, KIND, stopped, if_marker=marker)
+            except (ConditionFailed, BucketUnavailable):
+                return
+
+
+def _moment_of(text):
+    """The seconds of a record's UTC moment (`utc_milliseconds`'s form), or None."""
+    if not isinstance(text, str):
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def pacific_span(start, end):
+    """Two moments as the restart's title shows them, in Pacific: the first with its day
+    (`Fri 11-27 11:14`), the second as `HH:MM` when it falls on the same day, else with its
+    own."""
+    first = datetime.fromtimestamp(start, timezone.utc).astimezone(PACIFIC)
+    second = datetime.fromtimestamp(end, timezone.utc).astimezone(PACIFIC)
+    with_day = "%a %m-%d %H:%M"
+    return (first.strftime(with_day),
+            second.strftime("%H:%M" if second.date() == first.date() else with_day))
 
 
 def _seen(record):

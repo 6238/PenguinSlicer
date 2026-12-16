@@ -342,6 +342,33 @@ def test_safari_gets_the_plain_page_signed_in_or_not_with_no_wizard_code(tmp_pat
             "frame-ancestors https://onshape.com https://*.onshape.com")
 
 
+#: The wizard's mark as the wizard's build leaves it in `assets/` (its name holding its hash).
+MARK = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>\n'
+
+
+def test_the_favicon_is_the_wizards_mark_with_no_sign_in(tmp_path, clock):
+    # A browser asks /favicon.ico of every site by itself, signed in or not (the Sentry
+    # design's details, "Where each stream goes"): answered, not a refusal that would be an
+    # error line.
+    make_dist(tmp_path / "dist")
+    (tmp_path / "dist" / "assets" / "favicon.4b5c6d7e8f90.svg").write_bytes(MARK)
+    answer = front(tmp_path, clock).test_client().get("/favicon.ico")
+    assert answer.status_code == 200 and answer.get_data() == MARK
+    assert answer.mimetype == "image/svg+xml"
+    assert answer.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_a_build_without_the_mark_answers_the_favicon_not_offered(client):
+    answer = client.get("/favicon.ico")
+    assert answer.status_code == 404 and answer.get_json()["code"] == "front.no_such_request"
+
+
+def test_robots_txt_asks_every_crawler_to_stay_away_with_no_sign_in(client):
+    answer = client.get("/robots.txt")
+    assert answer.status_code == 200 and answer.mimetype == "text/plain"
+    assert answer.get_data(as_text=True) == "User-agent: *\nDisallow: /\n"
+
+
 @pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, None])
 def test_chrome_and_edge_get_the_wizard(client, agent):
     headers = {} if agent is None else {"User-Agent": agent}

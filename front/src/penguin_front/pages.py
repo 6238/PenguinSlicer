@@ -13,9 +13,14 @@ back to, and an asset is `401` `front.not_signed_in`, so that no browser without
 signed-in user receives the wizard's code. Every page answer carries the contract's whole
 content security policy, whose `frame-ancestors` is `'self'` on one machine and Onshape's
 address alone hosted.
+
+Two files every browser and crawler asks of a site by itself are answered with no sign-in:
+`GET /favicon.ico`, the wizard's mark from the build's assets, and `GET /robots.txt`, which asks
+every crawler to stay away (the Sentry design's details, "Where each stream goes").
 """
 
 import mimetypes
+import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -150,6 +155,32 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
 def register(app):
     app.add_url_rule("/", "wizard_page", page, methods=["GET"])
     app.add_url_rule("/assets/<file>", "wizard_asset", asset, methods=["GET"])
+    app.add_url_rule("/favicon.ico", "favicon", favicon, methods=["GET"])
+    app.add_url_rule("/robots.txt", "robots", robots, methods=["GET"])
+
+
+#: The file for crawlers: nothing of the front server is for a search engine.
+ROBOTS = "User-agent: *\nDisallow: /\n"
+#: The wizard's mark in the build's `assets/`: `favicon.<hash>.svg`.
+_MARK = re.compile(r"favicon\.[0-9a-f]+\.svg")
+
+
+def favicon():
+    """`GET /favicon.ico`: the wizard's mark, with no sign-in, which a browser asks of every
+    site by itself; `404` when the build holds none."""
+    found = sorted(name for name in context()["pages"].assets if _MARK.fullmatch(name))
+    if not found:
+        raise FrontError("front.no_such_request",
+                         "GET /favicon.ico: this release's build holds no mark")
+    response = Response(context()["pages"].assets[found[0]], 200,
+                        content_type=_KINDS[".svg"])
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def robots():
+    """`GET /robots.txt`: every crawler asked to stay away, with no sign-in."""
+    return Response(ROBOTS, 200, mimetype="text/plain")
 
 
 def policy(settings):

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import httpx
 
 from .errors import PassedReport
+from .requests_timing import slice_operation, untimed
 
 #: How long the front server waits for the slice service to connect or to send the next
 #: bytes of an answer before it takes the slice service as not answering (*proposed*). The
@@ -84,6 +85,10 @@ class SliceClient:
     taken for a delete done while the old process still holds its copy), nor is an upload
     passed on as it comes, which the front server does not keep."""
 
+    #: Times each call, around it (requests_timing.Timing.out, set by the application); none
+    #: by default.
+    timer = None
+
     def __init__(self, base_url, timeout_s=SLICE_TIMEOUT_S, transport=None):
         """`transport` replaces the network in a test, which then raises what a silent or
         cut-off slice service would make the network raise; every set of connections uses
@@ -144,6 +149,18 @@ class SliceClient:
         connection or a stopping answer (see the class). The connections are given up either
         way, so that the caller's own next request reaches whatever holds the name now. An
         iterable `content` cannot be sent twice and is never sent again."""
+        with self._timed(method, path) as timed:
+            raw = self._send(method, path, again=again, headers=headers, params=params,
+                             content=content)
+            timed.status = raw.status
+            timed.bytes = len(raw.body) + (len(content) if isinstance(
+                content, (bytes, bytearray)) else 0)
+            return raw
+
+    def _timed(self, method, path):
+        return (self.timer or untimed)("call", slice_operation(method, path), method)
+
+    def _send(self, method, path, *, again, headers=None, params=None, content=None):
         headers = {"Accept-Encoding": "identity", **(headers or {})}
         if not isinstance(again, bool):
             raise TypeError("again must be True or False: the caller's choice")
@@ -180,8 +197,11 @@ class SliceClient:
         headers = {"Accept-Encoding": "identity", **(headers or {})}
         if not isinstance(again, bool):
             raise TypeError("again must be True or False: the caller's choice")
-        opened = (again and self._open(path, headers, last=False)) \
-            or self._open(path, headers, last=True)
+        # Timed to its answer's start: what follows is the reader's.
+        with self._timed("GET", path) as timed:
+            opened = (again and self._open(path, headers, last=False)) \
+                or self._open(path, headers, last=True)
+            timed.status = opened[2].status_code
         connections, context, answer = opened
         try:
             yield answer

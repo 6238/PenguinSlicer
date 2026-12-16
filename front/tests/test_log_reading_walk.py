@@ -24,7 +24,7 @@ def folder_with_a_walk(tmp_path):
 
 def test_the_reports_of_who_uses_the_service_leave_the_test_identity_out(tmp_path):
     folder = folder_with_a_walk(tmp_path)
-    for report in ("active", "groups", "hours", "errors"):
+    for report in ("active", "groups", "hours"):
         status, out, _err = run(folder, "--report", report)
         assert status == 0
         assert out[1] == "(3 lines of the test identity, the walk after each deploy, left out)"
@@ -32,8 +32,6 @@ def test_the_reports_of_who_uses_the_service_leave_the_test_identity_out(tmp_pat
                        for text in out[2:]), (report, out)
     _status, out, _err = run(folder, "--report", "active")
     assert out[2:] == ["Sat 2026-12-05  1 users, 1 groups", "    users: u1", "    groups: g1"]
-    _status, out, _err = run(folder, "--report", "errors")
-    assert out[2].startswith("      1  front error front.slice_unknown  1 user  ")
 
 
 def test_every_line_is_still_printed_without_a_report_and_found_by_user(tmp_path):

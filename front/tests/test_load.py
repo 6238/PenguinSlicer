@@ -48,3 +48,59 @@ def test_a_memory_that_cannot_be_read_is_none(tmp_path):
 def test_the_line_is_written_once_a_minute():
     assert loading.LOAD_LINE_S == 60
     assert Path("/proc/self/status") == loading.STATUS
+
+
+# The early warning `memory-high` (the Sentry design's details, "Early warnings").
+
+class _Nothing:
+    def states(self):
+        return []
+
+    def count(self):
+        return 0
+
+
+def _load(tmp_path, log, rss_kb, limit):
+    status = tmp_path / "status"
+    status.write_text(f"Name:\tpython\nVmRSS:\t  {rss_kb} kB\n")
+    memory_max = tmp_path / "memory.max"
+    if limit is not None:
+        memory_max.write_text(f"{limit}\n")
+    return Load(follower=_Nothing(), streams=_Nothing(), threads=8, busy=lambda: 0, log=log,
+                status=status, memory_max=memory_max)
+
+
+def test_the_limit_is_the_cgroups(tmp_path):
+    assert loading.MEMORY_MAX == Path("/sys/fs/cgroup/memory.max")
+    assert loading.MEMORY_HIGH_SHARE == 0.75
+    (tmp_path / "memory.max").write_text("1073741824\n")
+    assert loading.memory_limit_bytes(tmp_path / "memory.max") == 1073741824
+    (tmp_path / "memory.max").write_text("max\n")
+    assert loading.memory_limit_bytes(tmp_path / "memory.max") is None
+    assert loading.memory_limit_bytes(tmp_path / "missing") is None
+    (tmp_path / "memory.max").write_text("lots\n")
+    assert loading.memory_limit_bytes(tmp_path / "memory.max") is None
+
+
+def test_memory_at_three_quarters_of_the_limit_warns_once_while_it_stands(tmp_path, log):
+    line = _load(tmp_path, log, 768, 1024 * 1024)
+    line.write()
+    assert log.events("early_warning") == [
+        {"event": "early_warning", "warning": "memory-high", "subject": "front", "share": 0.75,
+         "limit": 1024 * 1024, "memory_bytes": 768 * 1024}]
+    line.write()
+    assert len(log.events("early_warning")) == 1
+    (tmp_path / "status").write_text("Name:\tpython\nVmRSS:\t  700 kB\n")
+    line.write()
+    (tmp_path / "status").write_text("Name:\tpython\nVmRSS:\t  800 kB\n")
+    line.write()
+    assert len(log.events("early_warning")) == 2
+
+
+def test_memory_under_three_quarters_or_with_no_limit_to_read_warns_nothing(tmp_path, log):
+    for name in ("under", "none", "max"):
+        (tmp_path / name).mkdir()
+    _load(tmp_path / "under", log, 767, 1024 * 1024).write()
+    _load(tmp_path / "none", log, 10_000, None).write()
+    _load(tmp_path / "max", log, 10_000, "max").write()
+    assert log.events("early_warning") == []

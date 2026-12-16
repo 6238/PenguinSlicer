@@ -90,6 +90,8 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 | `GET` | `/guides/<guide>` | A guide page, a document for people who use PenguinSlicer; no sign-in | 3 |
+| `GET` | `/favicon.ico` | The wizard's mark, which a browser asks of every site by itself; no sign-in | 3 |
+| `GET` | `/robots.txt` | `User-agent: *` and `Disallow: /`, for crawlers; no sign-in | 3 |
 | `POST` | `/api/onshape/parts` | Inside Onshape's panel: one pick turned into one part ([the Onshape integration and the front server](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)) | 4 |
 | `POST` | `/api/onshape/lines` | Inside Onshape's panel: a batch of the page's lines for the log; a reduced set with no sign-in ([the same contract](onshape-front-server.md#post-apionshapelines--the-pages-lines)) | 4 |
 | `GET` | `/open/<file>` | The small scripts of the Connect page and of the small window's last page; no sign-in ([the same contract](onshape-front-server.md#the-small-scripts-and-their-pages)) | 4 |

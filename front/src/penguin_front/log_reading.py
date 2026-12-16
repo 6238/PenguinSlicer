@@ -14,17 +14,15 @@ folder that stands for the log bucket instead (on one machine, `PENGUIN_LOG_DIR`
 
 Every time it shows is in Pacific time, with its weekday and date (`Sat 12-05 17:03:00.123
 PT`). It picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`,
-`--job` (a slice job or a delivery job) and `--event`, over `--since` and `--until` (a date
-`2026-12-05`, read in Pacific time, an RFC 3339 time, or `7d`, `12h` or `30m` ago; by default
-the last day). Without `--report` it prints each line; `--json` prints each as JSON with
-`time_pacific` added, and with `--report errors` or `--report slicing` prints the report's
-figures as one JSON object. The reports:
+`--job` (a slice job or a delivery job), `--event`, `--incident` (the incident id a Sentry
+error and its line share) and `--code` (an error code, as the line's `code` or `error_code`),
+over `--since` and `--until` (a date `2026-12-05`, read in Pacific time, an RFC 3339 time, or
+`7d`, `12h` or `30m` ago; by default the last day). Without `--report` it prints each line;
+`--json` prints each as JSON with `time_pacific` added, and with `--report slicing` prints the
+report's figures as one JSON object. The errors users met and the slices near a limit are read
+in Sentry (the Sentry design's details, "Where each stream goes"); the raw lines stay here,
+found by `--event error`, `--incident` and `--code`. The reports:
 
-- `errors`: the errors users met, grouped by component, event and code (each `error` line
-  of the front server's, each line carrying an `error_code` or an `error` with a `code`, and
-  each failure report of the page's by its `what`), each group with its count, its distinct
-  user keys, its first and last time and a representative sentence; the loop guard's trips
-  first (`error_groups`);
 - `slicing`: whether slicing queued: the slice jobs accepted and how many had another
   ahead, the refusals of a full queue, how many ran and how they ended, the longest wait
   before starting and the longest slice (`slicing_figures`);
@@ -32,9 +30,6 @@ figures as one JSON object. The reports:
 - `groups`: for each group, its slices (`slice_ended` by state) and prints (`delivery_ended`
   by how they ended);
 - `hours`: lines with a user, by hour of the Pacific day, busiest first;
-- `near-limit`: the slices that came near a limit: a line marked as a warning, or a slice
-  job whose peak passed 80 percent of its memory ceiling or whose time passed 80 percent of
-  its time limit, where the line carries both figures;
 - `onshape`: the calls to Onshape (`onshape_call`) since the start of the Pacific year, by
   month, the downloads after an export's redirect counted apart (phase 4); the log keeps
   ninety days, so the count starts at the oldest day the log holds, which it names;
@@ -65,16 +60,13 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("errors", "active", "groups", "hours", "near-limit", "onshape", "panel", "sends",
-           "slicing")
+REPORTS = ("active", "groups", "hours", "onshape", "panel", "sends", "slicing")
 #: A log file's name: the UTC moment it was written, then a random part.
 FILE_NAME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}\.jsonl")
 #: A file holds what was gathered up to about a minute before its name's moment, and a
 #: slice service's lines may be gathered seconds after they were written: so a file named
 #: this long after the end of the time asked may still hold lines of it.
 FILE_REACH = timedelta(minutes=5)
-#: The share of a limit past which a slice came near it, as the slice service's warning.
-NEAR = 0.8
 COMMAND = "penguin_front log"
 
 
@@ -174,7 +166,9 @@ def matches(line, args):
         args.user is None or line.get("user_key") == args.user,
         args.connector is None or line.get("connector") == args.connector,
         args.job is None or args.job in jobs,
-        args.event is None or line.get("event") == args.event))
+        args.event is None or line.get("event") == args.event,
+        args.incident is None or line.get("incident") == args.incident,
+        args.code is None or args.code in (line.get("code"), line.get("error_code"))))
 
 
 def shown(moment, line):
@@ -185,113 +179,6 @@ def shown(moment, line):
 
 
 # The reports: each takes [(moment, line)] and gives the lines to print.
-
-#: The most characters of an error group's representative sentence.
-SENTENCE_CHARS = 160
-#: The page's failure reports that record what a user was shown or chose, not an error met: a
-#: badge drawn for an ending, an ending seen (contracts/wizard-front-server.md, "The page's lines
-#: for an ending"), and a filament source picked ("The page's line when a user picks another
-#: filament source").
-NOT_ERRORS = frozenset({"last_ending_badge_shown", "last_ending_seen", "source_chosen"})
-
-
-def _first_line(texts):
-    """The first line of the first non-blank text among `texts`, cut to SENTENCE_CHARS, or
-    None."""
-    text = next((t for t in texts if isinstance(t, str) and t.strip()), None)
-    if text is None:
-        return None
-    text = text.strip().splitlines()[0]
-    return text[:SENTENCE_CHARS - 3] + "..." if len(text) > SENTENCE_CHARS else text
-
-
-def _error_of(line):
-    """(code, sentence, detail) of a line that is an error users met, or None. The code is an
-    `error` line's `code`, an `error_code`, an `error` object's `code`, or a page's failure
-    report's `what` (a loop guard's trip is counted apart); the sentence the error's own
-    sentence for a user (a `message`, of the line or of its `error` object), which the text
-    report prints; the detail the first line of its `detail`, `error_detail` or the `error`
-    object's `detail`, which can name a part or a file and so reaches only `--json`."""
-    error = line.get("error") if isinstance(line.get("error"), dict) else {}
-    if line.get("event") == "error" and isinstance(line.get("code"), str):
-        # a pick still being read is no failure: the page asks again by itself
-        code = None if line["code"] == "onshape.still_reading" else line["code"]
-    elif isinstance(line.get("error_code"), str):
-        code = line["error_code"]
-    elif isinstance(error.get("code"), str):
-        code = error["code"]
-    elif line.get("event") == "failure_report" and isinstance(line.get("what"), str) \
-            and not _is_trip(line) and line["what"] not in NOT_ERRORS:
-        code = line["what"]
-    else:
-        code = None
-    if code is None:
-        return None
-    return (code, _first_line((line.get("message"), error.get("message"))),
-            _first_line((line.get("detail"), line.get("error_detail"), error.get("detail"))))
-
-
-def _utc_text(moment):
-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def error_groups(lines):
-    """The errors users met, grouped so that one fault met many times is one group: for each
-    (component, event, code), the count, how many distinct user keys met it, its first and
-    last moment and the sentence of its first line; most met first."""
-    groups = {}
-    for moment, line in lines:
-        found = _error_of(line)
-        if found is None:
-            continue
-        code, sentence, detail = found
-        key = (str(line.get("component", "?")), str(line.get("event", "?")), code)
-        group = groups.setdefault(key, {"count": 0, "users": set(), "first": moment,
-                                        "last": moment, "sentence": sentence, "detail": detail})
-        group["count"] += 1
-        if isinstance(line.get("user_key"), str):
-            group["users"].add(line["user_key"])
-        group["first"], group["last"] = min(group["first"], moment), max(group["last"], moment)
-        group["sentence"] = group["sentence"] or sentence
-        group["detail"] = group["detail"] or detail
-    return [{"component": component, "event": event, "code": code, "count": group["count"],
-             "users": len(group["users"]), "first": pacific(group["first"]),
-             "last": pacific(group["last"]), "first_utc": _utc_text(group["first"]),
-             "last_utc": _utc_text(group["last"]), "sentence": group["sentence"],
-             "detail": group["detail"]}
-            for (component, event, code), group in
-            sorted(groups.items(), key=lambda item: (-item[1]["count"], item[0]))]
-
-
-def errors_figures(lines):
-    """The report `errors` as data: the loop guard's trips, the pages that flooded their
-    log and the error groups."""
-    return {"loop_guard_trips": sum(1 for _m, line in lines if _is_trip(line)),
-            "flooding_pages": _flooding_pages(lines), "groups": error_groups(lines)}
-
-
-def report_errors(lines):
-    figures = errors_figures(lines)
-    trips, flooding, groups = (figures["loop_guard_trips"], figures["flooding_pages"],
-                               figures["groups"])
-    if not groups and not flooding and not trips:
-        return ["No error in this time."]
-    out = []
-    if trips:
-        out.append(f"{trips:7d}  LOOP GUARD TRIPPED: something repeated without bound and was "
-                   "stopped (--event loop_guard_tripped, and failure reports of "
-                   "loop_guard_tripped)")
-    for group in groups:
-        out.append(f"{group['count']:7d}  {group['component']} {group['event']} "
-                   f"{group['code']}  {group['users']} {_plural(group['users'], 'user')}  "
-                   f"{group['first']} to {group['last']}")
-        if group["sentence"]:
-            out.append(f"           {group['sentence']}")
-    if flooding:
-        out.append(f"{flooding:7d}  {_plural(flooding, 'page')} that dropped over "
-                   f"{PAGE_DROPPED_MANY:,} of their own lines")
-    return out
-
 
 #: A slice job's final states, as the slice service's `slice_job` lines give them.
 SLICE_ENDS = ("done", "failed", "cancelled")
@@ -410,38 +297,14 @@ def report_hours(lines):
             sorted(hours.items(), key=lambda item: (-item[1], item[0]))]
 
 
-def _near(line):
-    """Why a line is a slice near a limit, or None."""
-    if line.get("level") == "warning" or line.get("warning") is True \
-            or "near_limit" in str(line.get("event", "")):
-        return str(line.get("detail") or line.get("event"))
-    peak, ceiling = line.get("peak_rss_kb"), line.get("memory_ceiling_mb")
-    if _number(peak) and _number(ceiling) and ceiling > 0 and peak / 1024 > NEAR * ceiling:
-        return f"peak {peak / 1024:.0f} MB of a ceiling of {ceiling} MB"
-    took, limit = line.get("orca_wall_s"), line.get("time_limit_s")
-    if _number(took) and _number(limit) and limit > 0 and took > NEAR * limit:
-        return f"Orca ran {took:.0f} s of a limit of {limit} s"
-    return None
-
-
 def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def report_near_limit(lines):
-    out = []
-    for moment, line in lines:
-        why = _near(line)
-        if why is not None:
-            out.append(f"{pacific(moment)}  {line.get('group', '-')}  "
-                       f"{line.get('job') or line.get('slice') or '-'}  {why}")
-    return out or ["No slice came near a limit in this time."]
 
 
 #: The reports of who uses the service and how, from which the test identity's lines (the
 #: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
 #: users alone. Every line is still printed without `--report`, and `--user` finds them.
-WHO_USES = ("errors", "active", "groups", "hours", "sends")
+WHO_USES = ("active", "groups", "hours", "sends")
 
 #: The report `sends` reads places as the contract writes them, counting from 0; the line under
 #: its heading says so, since users count slots from 1.
@@ -636,7 +499,7 @@ def report_panel(lines):
 
 
 #: A page that dropped more of its own lines than this was flooding its log: the panel report
-#: warns under its heading, and the errors report counts it.
+#: warns under its heading.
 PAGE_DROPPED_MANY = 1_000
 _FRONT_DROPS = ("by_page", "by_user", "by_address", "by_all", "not_allowed", "unknown")
 
@@ -683,22 +546,14 @@ def _page_of(line):
     return None
 
 
-def _flooding_pages(lines):
-    """How many pages dropped more than PAGE_DROPPED_MANY of their own lines."""
-    pages = defaultdict(list)
-    for moment, line in lines:
-        if line.get("event") == "panel_lines_dropped" and isinstance(line.get("page_id"), str):
-            pages[line["page_id"]].append((moment, line))
-    return sum(1 for held in pages.values() if _dropped_of(held)[0] > PAGE_DROPPED_MANY)
-
-
 # The command.
 
 def parser():
     parse = argparse.ArgumentParser(prog=f"python -m {COMMAND}",
                                     description=__doc__.splitlines()[0])
     parse.add_argument("--folder", help="read this folder, not the log bucket")
-    for name in ("component", "group", "user", "connector", "job", "event"):
+    for name in ("component", "group", "user", "connector", "job", "event", "incident",
+                 "code"):
         parse.add_argument(f"--{name}")
     parse.add_argument("--since", default="1d")
     parse.add_argument("--until")
@@ -744,7 +599,7 @@ def oldest_held(bucket):
 
 
 #: The reports `--json` prints as one JSON object of their figures; the others ignore it.
-AS_JSON = {"errors": errors_figures, "slicing": slicing_figures}
+AS_JSON = {"slicing": slicing_figures}
 
 
 def main(argv, *, environ, stdout, stderr, clock):
@@ -791,8 +646,7 @@ def main(argv, *, environ, stdout, stderr, clock):
             if walked:
                 print(f"({walked} lines of the test identity, the walk after each deploy, "
                       "left out)", file=stdout)
-        made = {"errors": report_errors, "active": report_active, "groups": report_groups,
-                "hours": report_hours, "near-limit": report_near_limit,
+        made = {"active": report_active, "groups": report_groups, "hours": report_hours,
                 "panel": report_panel, "sends": report_sends, "slicing": report_slicing}
         result = report_onshape(lines, oldest) if args.report == "onshape" \
             else made[args.report](lines)
