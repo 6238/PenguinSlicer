@@ -3,8 +3,9 @@ an administrator reads says "student", "mentor" or "team", in any case. The term
 plan name them the user and the administrator, and the users who share a printer a group.
 Nor does one say the words of before the connector's rename (the contracts' list
 NOT_THE_CONNECTORS_WORDS: "daemon", "the PenguinSlicer program", "PenguinSlicer's printer
-program", or that the computer is beside the printer); it says "the printer connector" and
-"the computer running the printer connector".
+program", or that the computer is beside, next to, near, close to, by or at the printer);
+it says "the printer connector" and "the computer running the printer connector", which is
+on the same network as the printer.
 
 Held three ways: every error code's sentence and remedy and every stage's label; every
 string written in printer delivery's code (each line the connector prints, its screen and its
@@ -108,13 +109,18 @@ def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tm
                  'No computer beside a printer is showing that code right now.',
                  'The PenguinSlicer program has not finished pairing.',
                  "PenguinSlicer's printer program 1.0", 'Keep the router beside it.',
-                 'Two daemons'):
+                 'Two daemons', 'Run the printer connector on a computer next to the printers.',
+                 'Keep the laptop near a printer.', 'Restart the computer by the printer.',
+                 'Restart the computer that sits close to your 3D printer.',
+                 'The printer connector at the printer stopped.'):
         assert OLD_WORDS.search(text), text
     for text in ('Cannot reach Shop H2S. The printer connector is running, but the printer is '
                  'not responding to it.',
                  'Check that the computer running the printer connector is on and online.',
                  'Pairing is not finished. The printer connector has not connected yet.',
-                 'Put the part beside its twin.', 'beside the plate'):
+                 'Put the part beside its twin.', 'beside the plate',
+                 'Ask someone at the printer to resume or cancel the paused print.',
+                 "Look at the printer's screen, as reported by the printer."):
         assert not OLD_WORDS.search(text), text
     # Python's thread flag is code, not a string: the scan never reads it.
     planted = tmp_path / 'planted.py'

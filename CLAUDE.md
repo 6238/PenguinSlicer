@@ -89,6 +89,13 @@ says.
   changes). The fast suites run all five;
   `check_user_words.py`, `check_to_be_built.py` and `check_no_old_name.py` also have a
   `--self-test` that plants the faults each must find.
+- **A document that quotes sentences a user reads** (a spec, a guide, a mockup) is written
+  to two rules its brief names outright, linking [Rules](contracts/error-report.md#rules)
+  of the error report's contract: the printer connector's computer is never placed by its
+  distance from the printer ("beside", "next to", "near", "by", "at" the printers), only
+  by being on the same network as the printer; and "plate" is not the user's word for the
+  user's work. Whoever reviews the document checks every quoted sentence against both, since
+  no check reads a document's quoted sentences.
 - **The wizard looks like the mockup.**
   [docs/mockups/print-wizard](docs/mockups/print-wizard/index.html), at version 8, is the
   reference for the look and is kept; it is never edited and never thrown away. The
