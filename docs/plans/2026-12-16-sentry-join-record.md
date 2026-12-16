@@ -144,18 +144,120 @@ failures carry codes and figures only. Checked in both senders:
 
 None needs the real Orca; none waits on a real interval or reaches outside the container.
 
+### Found while writing the documents
+
+- **A pick still being read** (`onshape.still_reading`, a code of kind user) made a
+  `user_failure` line each time a signed-in page asked again. It is an answer to ask again,
+  part of ordinary work, and now sends nothing (`sentry.WAIT_CODES`); a row of
+  `test_sentry_rows.py` holds it.
+- **What `values_in_hand()` holds.** The relay's contract said it holds each paired-printer
+  record's entered address; a record holds no address, only `printer_serial`. The contract
+  now says what the code holds: the record's serial number, and the serial numbers and
+  addresses of the syncs being answered and of the snapshots kept. Every address is also
+  replaced by its shape.
+- **`deploy/Makefile`'s comment** on `[sentry]` said the org and host must be filled in the
+  settings file; it now says where the commands find them.
+
 ## The documents
 
-DOCUMENTS
+Each describes the code as built, and says nothing has yet been sent to the real Sentry.
+
+- [The front server's guide](../../front/README.md) and
+  [details](../../front/README-details.md): "The log" (the sender to Sentry and the lines
+  written for it), "Reading" (the retired reports, `--incident`, `--code`), "Two front
+  servers at once" (`stops_marked`, `stopped_at`, the restart verdict), "Secrets and
+  settings", the joints report's `failing`, the favicon and the file for crawlers, the
+  opening paragraph's list and a "By phase" entry.
+- [The slice service's guide](../../slice/README.md) and
+  [details](../../slice/README-details.md): "Settings", "Progress, cancellation and cleanup"
+  (the slice job's lines for Sentry, the slice service's own sender), "Asked to stop" (the
+  flush), the modules table. "To be built" held no Sentry item.
+- [Printer delivery's guide](../../delivery/README.md) and
+  [details](../../delivery/README-details.md): "Connector telemetry" and what the front
+  server's sender reads from the relay.
+- [The wizard's guide](../../wizard/README.md) and [details](../../wizard/README-details.md):
+  "What the wizard reports about itself", with each report's kind and what it becomes.
+- [The deploy command's README](../../deploy/README.md): the Sentry commands, how the
+  organisation and host are found, the off state and the key commands.
+- [The architecture](../architecture.md): "Reading what happened", the state table (both
+  records of faults sent, `running.json`, the mark as built), "Security" (the never list,
+  the gate, the known limit, the DSN as the sixth secret) and what runs where.
+- [The hosting guide](../guides/hosting.md): the shell's variables, the services' settings,
+  setting Sentry up, reading it, turning it off, the deploy, putting the previous release
+  back, replacing the DSN.
+- [The plan](penguin-slicer-plan.md): "Supportable from the server", "The regular look for
+  errors, run by itself", the backlog entry "Errors to Sentry" removed, and three entries
+  added: "Slow-request thresholds moved", "The relay's rounds judged failing, not only late"
+  and "The calibration run against the real Sentry".
+- [The ledger of looks](../error-looks.md) (the counts line's new form) and
+  `.claude/commands/error-look.md` (the look reads Sentry).
+- [CLAUDE.md](../../CLAUDE.md): the component rows of front, slice, delivery and deploy, a
+  "Reading Sentry" note, the regular look, the quality bar's `panel`, and the contracts list.
+- [The contracts' README](../../contracts/README.md) already listed the new contract.
 
 ## The sweep before the merge
 
-SWEEP
+Over `git diff origin/main...HEAD` (195 files):
+
+- **Settings and secrets.** Every new variable (`PENGUIN_SENTRY_DSN`, `_REQUIRED`,
+  `_LOG_FLUSH_S`, `_SLOW_S`, `_SUMMARY_S`, `PENGUIN_SLICE_SENTRY_PROGRESS_S`, and for the
+  commands `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_HOST`) is in the hosting guide and the
+  components' details. `deploy/settings.toml` holds `PENGUIN_SENTRY_REQUIRED` and
+  `sentry_dsn` for both services; the four settings with a default are left out of it, as
+  the file leaves out every other default.
+- **Copies kept by hand.** The kinds' attributes are typed in the front server's `KINDS`, the
+  slice service's `KIND_ATTRIBUTES` and the example; the three contract tests hold them equal.
+  The slice service's `PLACEMENT_CODES` is the plan's decision 22 typed once; a new
+  placement code would not be added to it by any check (left open below).
+- **The old design.** No document or comment of the living set says the front server is the
+  only sender or speaks of an allow list for Sentry (the allowlists found are Orca's
+  environment's). No living document still points at the retired reports but to say they
+  are retired.
+- **Nothing identifying.** No Sentry address but made-up ones on `example.test`,
+  `example.invalid` and loopback; no mail address but `owner@example.test`; IP addresses only
+  in documentation ranges, private ranges and the made-up `1.2.3.4` of an existing test
+  stand-in; no serial number but the planted `0938PLANTEDSNQZXW` and the stand-ins' own. No
+  recorded shape under `deploy/tests/data/sentry/` holds a value.
 
 ## The final runs
 
-RUNS
+Each fast suite twice, each in its own random order:
+
+| Suite | First run | Second run |
+|---|---|---|
+| `make -C front test` | 4088 passed in 41.54s | 4088 passed in 41.18s |
+| `make -C slice test` | 2568 passed in 30.35s | 2568 passed in 30.28s |
+| `make -C delivery test` | 3411 passed, 152 deselected, 3333 subtests passed in 27.90s | 3411 passed, 152 deselected, 3333 subtests passed in 26.17s |
+| `make -C deploy test` | 416 passed in 2.79s | 416 passed in 2.74s |
+| `make -C onshape test` | ok | ok |
+| `make -C wizard test` | 382 passed in 19.70s | 382 passed in 19.57s |
+
+`make -C deploy coverage`: 100 percent. The five contract checks pass, and the three
+`--self-test`s. `make -C together test` (with `PLAYWRIGHT_BROWSERS_PATH` at the pinned
+Chromium): five runs, four with 15 passed (about 29 s), one with 1 failed, 14 passed (below).
 
 ## Left open
 
-OPEN
+- **The calibration run against the real Sentry has not happened.** Nothing has been sent
+  to Sentry; every statement about it is BELIEVED, among them how an organisation token
+  names its organisation and host, and that log lines are kept. The plan's calibration step
+  1 runs before the pull request is opened, and the backlog holds the entry.
+- **A joined test failed once in five runs:**
+  `together/tests/test_browser_printer.py::test_a_user_pairs_slices_sends_and_follows_the_print_to_the_last_print_note`
+  read the paired printer's name as "Bambu Lab printer" where it expects "Bambu Lab H2S".
+  The test reads the name as soon as the icon reads Free, which may come before the sync
+  carrying the serial number the model is read from; that is a guess, the cause is not
+  found. This branch changes nothing under `together/` or in the pairing; it needs fixing at
+  its cause on its own.
+- **The relay's rounds are judged late only**, never failing (above); backlog entry.
+- **`PLACEMENT_CODES`** in the slice service's sender is a list no check ties to the codes a
+  placement check can give; a new placement code must be added to it by hand.
+- **The restart's title** carries the weekday and date on its first time even on the same
+  day, because the front server writes it so; the design's example shows the bare time.
+- **The front server drops `state` by name** (with exceptions for a few lines), so the
+  `printer_event` kind's `state` reaches Sentry only on the lines it keeps it on.
+- **The slice service's passing run prints 99 lines**, at the edge of the hundred the quality
+  bar allows.
+- **The design's known limit stands:** part names quoted in free text (Orca's reasons, the
+  slice service's account of a failure, an exception's message) are sent for every failure
+  but the eight placement failures.
