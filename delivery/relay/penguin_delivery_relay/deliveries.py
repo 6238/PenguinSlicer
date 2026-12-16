@@ -382,6 +382,13 @@ class Delivery:
         stage = progress.get('stage')
         if not isinstance(stage, str) or stage not in CONNECTOR_STAGES or self.stage in FOLLOWING:
             return
+        # The start gate is passed once: once this relay knows the start was allowed, a stage
+        # from before it is never taken again. A sync whose progress was copied before the
+        # connector asked the gate may be taken after the gate's yes (the two requests race),
+        # and must not take the stage back to Sending. `starting` and `start_not_shown` are
+        # taken whether or not this relay gave the yes: at a deploy another relay may have.
+        if self.gate_passed and stage not in STARTING:
+            return
         extras = {}
         sent, total = _number(progress.get('bytes_sent')), _number(progress.get('bytes_total'))
         fraction = None

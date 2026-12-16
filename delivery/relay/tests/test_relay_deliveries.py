@@ -217,6 +217,49 @@ class TestProgress:
         assert sequences == sorted(set(sequences))
         assert seen[1]['elapsed_s'] == 0.0      # running starts at the hand-out
 
+    def test_a_sync_from_before_the_gate_arriving_after_it_never_takes_the_stage_back(
+            self, shop):
+        """The connector's main loop copies its job's progress (`uploading`) into a sync while
+        its job thread asks the start gate; the two requests race through the front server,
+        and the gate's yes may be taken first (seen in the joined printer walk, Wed
+        2026-12-16: the card Sending, Starting, Sending, Preparing). From the gate on, a stage
+        before it is never taken again: the gate is passed once, and the stream never goes
+        back to Sending."""
+        job_id = shop.send()
+        streamed = []
+        shop.relay.subscribe(ALEX, job_id, lambda report: streamed.append(report))
+        shop.sync(IDLE)
+        shop.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 100,
+                         'bytes_total': 100})
+        assert shop.start(job_id).get_json() == {'start': True, 'outcome': 'start'}
+        # the late sync, its progress copied before the connector said `starting`
+        shop.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 100,
+                         'bytes_total': 100})
+        shop.sync(IDLE, {'id': job_id, 'stage': 'waiting_for_printer'})
+        report = shop.report(job_id)
+        assert (report['state'], report['stage']) == ('running', 'starting')
+        assert 'bytes_sent' not in report
+        shop.sync(IDLE, {'id': job_id, 'stage': 'starting', 'start_sent': True})
+        shop.ack(job_id, True)
+        stages = [r['stage'] for r in streamed if r is not None]
+        after = stages[stages.index('starting'):]
+        order = ['starting', 'preparing']
+        assert set(after) <= set(order) and after == sorted(after, key=order.index), stages
+
+    def test_a_relay_that_did_not_give_the_start_takes_the_connectors_starting(self, shop):
+        """The yes may have come from another relay (a deploy): the connector's `starting`
+        and `start_not_shown` show the start was allowed somewhere, so a relay with no yes of
+        its own takes them."""
+        job_id = shop.send()
+        shop.sync(IDLE)
+        shop.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 100,
+                         'bytes_total': 100})
+        shop.sync(IDLE, {'id': job_id, 'stage': 'starting', 'start_sent': True})
+        assert shop.report(job_id)['stage'] == 'starting'
+        shop.sync(IDLE, {'id': job_id, 'stage': 'start_not_shown', 'start_sent': True,
+                         'waited_s': 61})
+        assert shop.report(job_id)['stage'] == 'start_not_shown'
+
     def test_a_repeated_identical_sync_is_not_a_new_report(self, shop):
         job_id = shop.through_to_printing()
         shop.sync(shop.printing(job_id))
