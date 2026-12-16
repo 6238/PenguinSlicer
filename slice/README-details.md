@@ -3043,7 +3043,8 @@ transport (`_CountingTransport`), which counts every error and log line the libr
 `sentry: not sent: <reason> (<category>)`. `before_send` keeps only the allowed envelope's
 keys (`EVENT_KEYS`, and in a frame only `FRAME_KEYS`), `before_send_log` only the seven keys
 the batcher needs (`LOG_KEYS`), the library's own `sentry.*` attributes and the contract's
-attributes, each passed through the replacement again. No excepthook, threading, logging or
+attributes (`kind` among them, the contract's `line_only`), each passed through the
+replacement again. No excepthook, threading, logging or
 web framework integration: what the library would catch by itself comes to the gate
 instead (below). With no DSN the library is never started, and the gate, the records, the
 ceilings and the counts run all the same; only nothing leaves.
@@ -3122,12 +3123,15 @@ which `contracts/scripts/check_user_words.py` holds the two tables to.
    log line also carries `kind`, its kind's name, and its body leads with it. `subject` is a
    route's method and template from the fixed `SUBJECT_PATTERNS`, a fixed prefix, `other`, or
    the event's name, never free text.
-3. **Each free text is cut** at `SENTRY_TEXT_CHARS` (8,192), with `cut` true; the log keeps
-   it whole.
-4. **The replacement,** in every string, the title and the fingerprint included: the DSN and
-   its key by `[removed]`, and every text of the shape of an IPv4 or IPv6 address by
-   `[address]`. The slice service holds no serial number or access code, so it has no other
-   values in hand.
+3. **The replacement,** in every string, the title and the fingerprint included: the DSN and
+   its key by `[removed]`, and every address by `[address]`, by the rule the three senders
+   share (`replace_addresses`, held by the cases of
+   [contracts/examples/sentry-addresses.json](../contracts/examples/sentry-addresses.json)).
+   The slice service holds no serial number or access code, so it has no other values in
+   hand.
+4. **Each free text is cut** at `SENTRY_TEXT_CHARS` (8,192), with `cut` true, after the
+   replacement, so a value in hand across the cut never leaves in part; the log keeps it
+   whole.
 5. **The limits** (`Sender.decide`, then the ceilings).
 
 Free text that quotes a part name (Orca's warnings, the slice service's account of a failure,

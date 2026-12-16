@@ -3259,8 +3259,6 @@ parses `trace`.
   on the pairing lines. `state` is kept on `sweep_item_failed`, `printer_outage`,
   `connector_offline` and `delivery_quiet`, where it names a state of work
   (`STATE_KEPT_ON`). Every other field goes.
-- **Each text is cut** at `SENTRY_TEXT_CHARS` (8,192), the error or line then carrying `cut`
-  true; the log bucket keeps it whole.
 - **In every string, the exact value of each value in hand is replaced** by `[removed]`, the
   longest first, none shorter than `SHORTEST_IN_HAND` (6) looked for: each secret the process
   holds (both cookie keys, the Onshape app's secret, both relay keys in each written form, the
@@ -3270,9 +3268,13 @@ parses `trace`.
   which only a pick's read uses (`picks._read_pick`, the user's tokens as handed in and as
   renewed), no other path of the front server holding a user's token or cookie; and the
   relay's `values_in_hand()` at that moment (the serial numbers, addresses and access codes
-  it holds, [the relay and its caller](../contracts/relay-caller.md)). Then anything shaped
-  like an IPv4 or an IPv6 address becomes `[address]`. Each replacement counts in
-  `values_replaced`.
+  it holds, [the relay and its caller](../contracts/relay-caller.md)). Then every address
+  becomes `[address]`, by the rule the three senders share (`replace_addresses`, held by the
+  cases of [contracts/examples/sentry-addresses.json](../contracts/examples/sentry-addresses.json)).
+  Each replacement counts in `values_replaced`.
+- **Each text is then cut** at `SENTRY_TEXT_CHARS` (8,192), the error or line then carrying
+  `cut` true: replaced first, so a value in hand across the cut never leaves in part; the
+  log bucket keeps it whole.
 - **Free text that quotes a part name is sent:** Orca's warnings, an exception's message, an
   account of a failure. That is the design's known limit; the slice service's placement
   failures, which name parts, are the slice service's to hold back.
@@ -3281,7 +3283,8 @@ parses `trace`.
   an exception its type, value and each frame's `filename`, `lineno`, `function` and
   `in_app`; `before_send_log` keeps the library's seven keys of a log line (`LOG_KEYS`; a line
   without `trace_id` is dropped at Sentry) and every `sentry.*` attribute, and scrubs the
-  other attributes and the body again.
+  other attributes and the body again, with the line's own `event` as the gate had it (so
+  `state` stays on the lines of `STATE_KEPT_ON`).
 
 **One order for every limit** (`Sender.decide`, a fault named by its fingerprint joined by
 `|`; first match wins):

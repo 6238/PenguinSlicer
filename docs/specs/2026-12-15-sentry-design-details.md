@@ -730,7 +730,12 @@ body) and replaces with `[removed]`:
   as loaded, the serials named by the syncs it is answering, the values of additions, changes
   and removals passing through), which the front server's gate reads at each event;
 - anything shaped like an IPv4 address (four dotted decimal groups of 0 to 255) or an IPv6
-  address (the RFC 4291 text forms, `::` shortening included), replaced by `[address]`.
+  address (the RFC 4291 text forms, `::` shortening included), replaced by `[address]`, by
+  the one rule of [Sentry's kinds and attributes](../../contracts/sentry-events.md#addresses-in-every-string),
+  whose cases each sender's suite reads.
+
+Every string is replaced whole before it is cut at `SENTRY_TEXT_CHARS`, so a value in hand
+that runs across the cut never leaves in part.
 
 Each replacement is counted in `values_replaced`. A serial number not in hand is not
 recognised by shape (it has none a pattern could hold without catching ordinary words); the
@@ -824,6 +829,10 @@ exception's value); `QZXW` may appear, and the part name may appear only in free
 must be able to fail for each kind:** run again with the gate's replacement turned off (a test
 switch), it fails naming each of the secrets, the serial number and both addresses; run with
 the never fields not dropped, it fails naming the part name as a field and the file contents.
+The slice service, whose gate also passes only the contract's attributes, has a switch for
+each of its two protections: with the never fields not dropped it fails naming the part name
+held inside a contract attribute, and with every field passed it fails naming the part name in
+a field the contract does not name.
 Paths:
 
 - front server: every event of its `sentry.ROUTES`, through `Log.write_as`, and a request to a
