@@ -95,7 +95,7 @@ These hold across the six designs (the owner, Tue 2026-12-15):
 - **Sentences a user reads** never call the user's work a plate, and never place the printer
   connector's computer by distance: it is on the same network as the printer and reaches it
   there (the owner, Wed 2026-12-16). Making the word check refuse "plate" is the backlog
-  entry [The word check refusing "plate"](penguin-slicer-plan.md#known-future-work).
+  entry ["Plate" refused for the user's work](penguin-slicer-plan.md#plate-in-the-users-words).
 - **Orca 2.4.2 stays.**
 - **No very large files:** a tree of files, grouped where it helps.
 
