@@ -217,7 +217,7 @@ Over `git diff origin/main...HEAD` (195 files):
   `example.invalid` and loopback; no mail address but `owner@example.test`; IP addresses only
   in documentation ranges, private ranges and the made-up `1.2.3.4` of an existing test
   stand-in; no serial number but the planted `0938PLANTEDSNQZXW` and the stand-ins' own. No
-  recorded shape under `deploy/tests/data/sentry/` holds a value.
+  shape recorded from Sentry is committed: `deploy/tests/data/sentry/` does not exist yet.
 
 ## The final runs
 
