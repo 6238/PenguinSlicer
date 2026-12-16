@@ -246,20 +246,15 @@ class TestProgress:
         order = ['starting', 'preparing']
         assert set(after) <= set(order) and after == sorted(after, key=order.index), stages
 
-    def test_the_connectors_starting_before_the_gate_answers_is_not_yet_the_start(self, shop):
-        """The connector says `starting` just before it asks the gate, and goes back to
-        waiting for the printer when the gate cannot be reached. `starting` means the start
-        was allowed (the contract's table of stages), so the relay takes it only from the
-        gate on, and the stage never goes from Starting back to Sending."""
+    def test_a_relay_that_did_not_give_the_start_takes_the_connectors_starting(self, shop):
+        """The yes may have come from another relay (a deploy): the connector's `starting`
+        and `start_not_shown` show the start was allowed somewhere, so a relay with no yes of
+        its own takes them."""
         job_id = shop.send()
         shop.sync(IDLE)
         shop.sync(IDLE, {'id': job_id, 'stage': 'uploading', 'bytes_sent': 100,
                          'bytes_total': 100})
-        shop.sync(IDLE, {'id': job_id, 'stage': 'starting'})
-        assert shop.report(job_id)['stage'] == 'uploading'
-        shop.sync(IDLE, {'id': job_id, 'stage': 'waiting_for_printer'})
-        assert shop.report(job_id)['stage'] == 'waiting_for_printer'
-        shop.start(job_id)
+        shop.sync(IDLE, {'id': job_id, 'stage': 'starting', 'start_sent': True})
         assert shop.report(job_id)['stage'] == 'starting'
         shop.sync(IDLE, {'id': job_id, 'stage': 'start_not_shown', 'start_sent': True,
                          'waited_s': 61})
