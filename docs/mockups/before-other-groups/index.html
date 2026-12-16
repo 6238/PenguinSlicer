@@ -1,0 +1,259 @@
+<!doctype html>
+<!-- PenguinSlicer: a clickable mockup of the screens of "Before other Onshape groups use
+     PenguinSlicer" (several printers, editing an Onshape group's configuration, the wider profile
+     catalog, Onshape group profiles, other Bambu Lab models). Copied from docs/mockups/print-wizard
+     with the built wizard's wizard.css. Everything is faked in this page: no server, no slicing,
+     no Onshape, no printer. The yellow bar at the top is a mockup control, not part of the product. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PenguinSlicer mockup: before other Onshape groups</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/frame.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <link rel="stylesheet" href="css/wizard.css">
+  <link rel="stylesheet" href="css/config.css">
+</head>
+<body>
+  <!-- ===================== MOCKUP CONTROLS (not part of the product) ===================== -->
+  <div id="scenario" aria-label="Mockup controls">
+    <div class="sc-row">
+      <span class="sc-badge">Mockup controls, not part of PenguinSlicer</span>
+      <label>Start from
+        <select id="sc-scenario"></select>
+      </label>
+      <label>Width
+        <select id="sc-width">
+          <option value="320">320 px, Onshape's panel (narrow)</option>
+          <option value="480">480 px, Onshape's panel</option>
+          <option value="640">640 px, Onshape's panel</option>
+          <option value="tab">800 px, a browser tab (wide)</option>
+        </select>
+      </label>
+      <button type="button" id="sc-reset">Start again</button>
+      <span class="spacer"></span>
+      <button type="button" id="sc-hide">Hide the bar</button>
+    </div>
+    <div class="sc-row">
+      <label title="Sets every printer's state at once">Printers' states
+        <select id="sc-states">
+          <option value="">choose…</option>
+          <optgroup label="One printer">
+            <option value="free">Free</option>
+            <option value="printing">Printing (Alex Chen's print)</option>
+            <option value="waiting">Waiting for a person</option>
+            <option value="screen">Printing a print started on the printer's screen</option>
+            <option value="offline">Its printer connector offline</option>
+            <option value="badge">Its last print failed (badge)</option>
+          </optgroup>
+          <optgroup label="Several printers (icon rules)">
+            <option value="r1">Rule 1: your own print is going</option>
+            <option value="r1w">Rule 1: your own print waits for a person</option>
+            <option value="r2">Rule 2: some free</option>
+            <option value="r3">Rule 3: none free</option>
+            <option value="r3w">Rule 3: none free, one waits for a person</option>
+            <option value="r4">Rule 4: no printer connected</option>
+            <option value="screen">Shop H2S printing a print started on its screen</option>
+            <option value="waitShop">Shop H2S waiting for a person</option>
+            <option value="badge">Garage H2S's last print failed (badge)</option>
+          </optgroup>
+        </select>
+      </label>
+      <label>Make it happen
+        <select id="sc-event">
+          <option value="">choose…</option>
+          <option value="nozzle_known">Shop P1S reports its nozzle</option>
+          <option value="remove_target">Sam Rivera removes the printer the parts are set for</option>
+          <option value="remove_mine">Sam Rivera removes the printer your print is on</option>
+          <option value="config_changed">Alex Chen saves a change to the configuration</option>
+          <option value="nozzle_changed">The chosen H2S now reports a 0.4 mm standard nozzle</option>
+          <option value="storage_card">Shop P1S reports no storage card</option>
+          <option value="signed">Shop P1S may not take commands</option>
+          <option value="alex_offline">Alex's house goes offline</option>
+          <option value="alex_online">Alex's house comes back online</option>
+          <option value="filament_fail">The Filament tab's values cannot be read</option>
+          <option value="unusable">The saved configuration cannot be used</option>
+        </select>
+      </label>
+      <label>Next save
+        <select id="sc-save">
+          <option value="ok">goes through</option>
+          <option value="conflict_other">another user saved first (another item)</option>
+          <option value="conflict_same">another user changed the same item</option>
+          <option value="conflict_removed">another user removed the item</option>
+          <option value="refused">is refused by the slice service's check</option>
+          <option value="unreachable">cannot reach the slice service</option>
+        </select>
+      </label>
+      <label>Next Add printer
+        <select id="sc-add">
+          <option value="added">is added</option>
+          <option value="rejected">access code rejected</option>
+          <option value="timeout">not finished in 10 minutes</option>
+          <option value="silent">nothing answers at that IP address</option>
+          <option value="other_serial">another serial number at that IP address</option>
+          <option value="not_accepting">the printer does not take a connection</option>
+          <option value="removed">another user removes it first</option>
+        </select>
+      </label>
+      <label>which reports
+        <select id="sc-model">
+          <option value="H2S">an H2S</option>
+          <option value="X1 Carbon">an X1 Carbon (believed)</option>
+          <option value="P1S">a P1S (believed, no flow reported)</option>
+          <option value="A1">an A1 (believed)</option>
+          <option value="H2D">an H2D (two nozzles)</option>
+          <option value="P2S">a P2S (slicing only)</option>
+          <option value="H2C">an H2C (outside the catalog)</option>
+          <option value="not_known">no model</option>
+          <option value="disagree">a model its serial number contradicts</option>
+        </select>
+      </label>
+      <label>Next pairing
+        <select id="sc-pair">
+          <option value="paired">is paired</option>
+          <option value="wrong">wrong code</option>
+          <option value="too_many">too many printer connectors</option>
+        </select>
+      </label>
+    </div>
+    <details class="sc-how" id="sc-index"><summary>Every screen and state (a link opens it)</summary>
+      <p>You are Jordan Lee, in the Onshape group 6238 (Popcorn Penguins). Nothing is real: no server, no slicing, no printer, nothing is kept after a reload. The gear in the panel's header opens the configuration. Each link below starts the scenario it needs and goes to the screen; add <code>&amp;w=tab</code> to the address for the wide tab.</p>
+      <div id="sc-index-list"></div>
+    </details>
+  </div>
+  <button type="button" id="sc-show" hidden>Show mockup controls</button>
+
+  <!-- ===================== the stand-in Onshape tab ===================== -->
+  <div id="frame">
+    <header id="os-top">
+      <span id="os-logo">onshape</span>
+      <span id="os-doc">Intake v3</span>
+      <span id="os-badge">Mockup of an Onshape tab, not Onshape</span>
+      <span class="spacer"></span>
+      <span id="os-user">Jordan Lee</span>
+    </header>
+    <div id="os-toolbar">
+      <span class="tool">Sketch</span><span class="tool">Extrude</span><span class="tool">Revolve</span><span class="tool">Fillet</span>
+    </div>
+    <div id="os-main">
+      <aside id="os-left" aria-label="Feature list">
+        <div class="list-head">Parts <span class="count">(5)</span></div>
+        <ul id="os-parts">
+          <li><span class="icon"></span>Bearing Block</li>
+          <li><span class="icon"></span>Spacer 10 mm</li>
+          <li><span class="icon"></span>Camera Mount</li>
+          <li><span class="icon"></span>Intake Roller Hub</li>
+          <li><span class="icon"></span>Shooter Hood Rib</li>
+        </ul>
+      </aside>
+      <section id="os-graphics" aria-label="Graphics area">
+        <div id="os-graphics-note">Graphics area (not drawn in this mockup)</div>
+      </section>
+      <aside id="os-right" aria-label="Right panel">
+        <div id="panel-slot"></div>
+      </aside>
+      <nav id="os-strip" aria-label="Applications"><span class="app" title="PenguinSlicer">P</span></nav>
+    </div>
+    <footer id="os-tabs"><span class="tab on">Part Studio 1</span></footer>
+  </div>
+
+  <!-- ===================== a browser tab ===================== -->
+  <div id="standalone" hidden>
+    <div id="sa-bar"><span class="dots"><i></i><i></i><i></i></span><span id="sa-url">penguinslicer.popcornpenguins.com</span></div>
+    <div id="sa-page"><div id="sa-slot"></div></div>
+  </div>
+
+  <!-- ===================== the panel: PenguinSlicer ===================== -->
+  <div id="wizard">
+    <header id="wiz-header">
+      <div class="brand-row">
+        <div class="brand">PenguinSlicer</div>
+        <button type="button" id="pstat" class="pstat" aria-expanded="false" aria-controls="pstat-pop">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v3H4v-3H1V7a1 1 0 0 1 1-1zm3 6v2h6v-3H5zm8-4.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z"/></svg>
+          <span class="pbadge" hidden></span>
+          <span class="pdot"></span><span class="ptext">Free</span>
+        </button>
+      </div>
+      <div class="config-info" id="config-info"></div>
+      <ol id="stepbar" aria-label="Steps">
+        <li data-step="parts" data-num="1" class="active" role="button" tabindex="0" title="1. Parts"><span class="sn">Parts</span></li>
+        <li data-step="settings" data-num="2" role="button" tabindex="0" title="2. Settings"><span class="sn">Settings</span></li>
+        <li data-step="layout" data-num="3" role="button" tabindex="0" title="3. Layout"><span class="sn">Layout</span></li>
+        <li data-step="preview" data-num="4" role="button" tabindex="0" title="4. Preview"><span class="sn">Preview</span></li>
+        <li data-step="send" data-num="5" role="button" tabindex="0" title="5. Send"><span class="sn">Send</span></li>
+      </ol>
+      <div id="pstat-pop" class="pstat-pop" hidden></div>
+    </header>
+
+    <main id="wiz-body">
+      <div class="summary-wrap"><div id="wiz-summary" hidden></div></div>
+      <div id="notices" aria-live="polite"></div>
+      <section class="step" data-step="parts">
+        <h2>Parts</h2>
+        <div class="select-status">Click a part in the Part Studio</div>
+        <ul id="parts-list"></ul>
+        <p class="hint" id="parts-total"></p>
+      </section>
+      <section class="step" data-step="settings" hidden>
+        <h2>Settings</h2>
+        <div id="settings-body"></div>
+      </section>
+      <section class="step" data-step="layout" hidden>
+        <h2>Layout</h2>
+        <div id="layout-body"></div>
+      </section>
+      <section class="step" data-step="preview" hidden>
+        <h2>Preview</h2>
+        <div id="preview-body"></div>
+      </section>
+      <section class="step" data-step="send" hidden>
+        <h2>Send</h2>
+        <div id="send-body"></div>
+        <div id="send-toast" class="toast" hidden></div>
+      </section>
+    </main>
+
+    <footer id="wiz-nav">
+      <button type="button" id="btn-back" class="btn" disabled>Back</button>
+      <button type="button" id="btn-next" class="btn primary">Next</button>
+      <div id="final-action" class="split-btn" hidden>
+        <button type="button" id="btn-do" class="btn primary">Send</button>
+        <button type="button" id="btn-do-caret" class="btn primary split-caret" aria-label="Choose action" aria-haspopup="menu">&#9662;</button>
+        <ul id="do-menu" class="do-menu" role="menu" hidden>
+          <li role="none"><button type="button" role="menuitem" id="do-download">Download the sliced file</button></li>
+        </ul>
+      </div>
+    </footer>
+
+    <!-- ===== advanced settings: fills the whole panel ===== -->
+    <div id="advanced" class="advanced" hidden>
+      <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
+      <div class="adv-head">
+        <div class="adv-title"><strong>Advanced settings</strong><span id="adv-sub"></span></div>
+        <div id="adv-actions" class="adv-actions"></div>
+      </div>
+      <div class="adv-body" id="adv-body"></div>
+      <div class="adv-foot"><button type="button" class="btn primary" id="adv-done">Back to Settings</button></div>
+    </div>
+
+    <!-- ===== the configuration area: fills the whole panel, as advanced settings does ===== -->
+    <div id="config" class="advanced config-area" hidden>
+      <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
+      <div class="cfg-line" id="cfg-line"></div>
+      <div class="adv-head">
+        <div class="adv-title"><strong id="cfg-title">Configuration</strong><span id="cfg-sub"></span></div>
+      </div>
+      <div class="cfg-body" id="cfg-body"></div>
+      <div class="adv-foot cfg-foot" id="cfg-foot"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/wizard.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/frame.js"></script>
+</body>
+</html>

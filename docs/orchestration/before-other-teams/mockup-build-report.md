@@ -160,4 +160,37 @@ wider profile catalog, G Onshape group profiles, O other Bambu Lab models) and i
 
 ## The checks
 
-FILLED-IN-BELOW
+Run on Wed 2026-12-16 against `python3 -m http.server 6241 --bind 127.0.0.1` serving the
+folder, in Chromium driven by `playwright-cli`; the server was stopped after.
+
+- **Every screen at both widths:** each of the 111 links of the index opened from a fresh page
+  at 320 px (stand-in Onshape tab) and at 800 px (browser tab): no console error, no page
+  error, no request to any host but the local server, and no element of the panel past its
+  edges and no sideways scroll in the panel's body, the area's body, advanced settings, the
+  header or the footer. The first run found the Send step's printer menu 30 px past the
+  panel at 320 px; anchored to the right, the second run found nothing.
+- **Clicks that change state** (a script of 15 checks, all passing): the gear opens the area
+  and Close configuration leaves it; a rename reaches the printers' screen and the printer
+  details; a removal drops the printer from the list and the icon recounts ("3 of 4 free");
+  an addition appears after the check; the search filters as typed ("38 filaments fit your
+  printers. 3 shown.") and Add lists the new filament; switching printer at the Send step
+  changes its lines and the Send button's name, and Send shows the print card naming the
+  printer; Save as profile saves and says so; Put back writes its entry; the Layout step's
+  menu redraws the plate for a smaller printer and counts the instances that do not fit.
+- **Pictures:** 90 pictures of 45 main screens at both widths are in
+  `docs/mockups/before-other-groups/screens/` (`<screen>-narrow.png`, `<screen>-wide.png`). Looking at
+  them found and fixed: the chosen printer's name cut to "S." by its state in the menu's box
+  (now the state is cut instead), a printer whose nozzle is not known drawn green in the
+  printer details, the Layout step's plate too tall in the wide tab to show the line of
+  figures, a profile that changes only per-flow settings reading "Nothing.", and a jump that
+  set the width after opening a screen and so redrew it without its message.
+- **Words:** the folder's scripts, page and README searched for "next to", "beside", "near",
+  "nearby", "student", "mentor", "team", "this group", "your group", "the group", bare
+  "group", contractions and "plate". None in a sentence this work adds. "Plate" remains only
+  in built sentences that keep their words (the plate-clear line, "Your sliced plate is kept
+  until …", "The plate now uses PLA · Standard.", "Sliced file cannot be sent directly to
+  printer.", the Layout step's "… do not fit on the plate." and "✓ All 16 instances fit the
+  plate.") and in code names. The mockup's own note under the Layout view was reworded
+  ("Seen from above, …"). The two style sheets taken over unchanged keep comments with
+  "beside" about the layout of controls, never the printer connector's computer; they are
+  left byte-identical to the built wizard's.

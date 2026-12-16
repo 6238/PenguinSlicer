@@ -1,0 +1,223 @@
+/* The mockup's additions for the screens of "Before other Onshape groups", drawn from the panel's
+   nearest existing pieces (advanced settings' overlay, rail and rows; part cards; messages; the
+   confirmation box; the printer details). panel.css and wizard.css are taken over unchanged. */
+
+/* ---- the mockup bar's index ---- */
+#scenario details.sc-how p { margin: 4px 0; }
+#sc-index-list { columns: 3 320px; column-gap: 24px; padding: 2px 0 6px; }
+#sc-index-list .ix-head { font-weight: 700; margin: 6px 0 2px; break-after: avoid; }
+#sc-index-list ul { margin: 0 0 4px; padding-left: 16px; }
+#sc-index-list li { margin: 1px 0; break-inside: avoid; }
+#sc-index-list a { color: #5a4500; }
+#scenario code { background: rgba(255, 255, 255, 0.7); padding: 0 3px; border-radius: 3px; }
+#os-parts li { cursor: default; }
+
+/* ---- the header's configuration line: the Onshape group's name, cut before the gear, never the gear ---- */
+#wizard .config-status { display: flex; align-items: center; min-width: 0; }
+#wizard .config-status .cfg-label { flex: none; white-space: pre; }
+#wizard .config-status .cfg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .gear-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -2px 0 -2px 3px; padding: 0;
+                    background: none; border: 1px solid transparent; border-radius: 4px; color: var(--muted); cursor: pointer; opacity: 0.7; }
+#wizard .gear-btn svg { width: 13px; height: 13px; }
+#wizard .gear-btn:hover { opacity: 1; color: var(--ink); background: var(--panel-2); border-color: var(--line); }
+#wizard .gear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+
+/* ---- the printer-status icon: "None free" in blue; the printer details as a list ---- */
+#wizard .pstat.s-busy .pdot { background: var(--accent); }
+#wizard .pstat.s-busy { color: #0969da; }
+.pstat-pop .pp-list { list-style: none; margin: 6px -6px 0; padding: 0; }
+.pstat-pop .pp-row { border-top: 1px solid var(--panel-2); }
+.pstat-pop .pp-row:first-child { border-top: 0; }
+#wizard .pstat-pop .pp-row-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; background: none; border: 0; border-radius: 4px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+#wizard .pstat-pop .pp-row-btn:hover { background: var(--panel-2); }
+.pstat-pop .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8c959f; }
+.pstat-pop .pp-dot.s-idle { background: var(--ok); }
+.pstat-pop .pp-dot.s-printing, .pstat-pop .pp-dot.s-sending { background: var(--accent); }
+.pstat-pop .pp-dot.s-waiting { background: var(--warn-line); }
+.pstat-pop .pp-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pstat-pop .pp-top { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.pstat-pop .pp-name { font-weight: 600; }
+.pstat-pop .pp-word { font-size: 12px; color: var(--muted); }
+.pstat-pop .pp-word.s-idle { color: var(--ok); }
+.pstat-pop .pp-word.s-waiting { color: var(--warn); }
+.pstat-pop .pp-word.s-printing, .pstat-pop .pp-word.s-sending { color: #0969da; }
+.pstat-pop .pp-line { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pstat-pop .pp-badge { flex: none; width: 14px; height: 14px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.pstat-pop .pp-badge.b-failed { background: var(--danger); }
+.pstat-pop .pp-badge.b-done { background: var(--ok); }
+.pstat-pop .pp-badge.b-stopped { background: #8c959f; border-radius: 2px; width: 11px; height: 11px; }
+.pstat-pop .pp-detail { padding: 0 6px 8px 22px; }
+.pstat-pop .pp-detail .pp-sub { overflow-wrap: anywhere; }
+.pstat-pop .pp-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; }
+#wizard .pstat-pop .pp-foot .linkish { font-size: 12px; }
+
+/* ---- a menu of rows with states (the printer choice, the Filament menu) ---- */
+#wizard .pick { position: relative; display: block; min-width: 0; }
+#wizard .pick.inline { display: inline-block; vertical-align: baseline; }
+#wizard .pick-btn { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 8px 34px 8px 8px; position: relative;
+                    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+#wizard .pick.inline .pick-btn { display: inline-flex; width: auto; padding: 1px 22px 1px 6px; font-size: 12px; font-weight: 600; border-radius: 4px; }
+#wizard .pick-btn .pick-label { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .pick-btn .pick-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wizard .pick-chev { position: absolute; right: 12px; top: 50%; width: 12px; height: 8px; margin-top: -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%235a6570' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 12px 8px; }
+#wizard .pick.inline .pick-chev { right: 6px; width: 10px; height: 7px; margin-top: -3px; background-size: 10px 7px; }
+#wizard .pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 35; margin: 0; padding: 4px; list-style: none; min-width: 230px;
+                     background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(31, 35, 40, 0.18); max-height: 340px; overflow-y: auto; }
+#wizard .pick.inline .pick-list { right: auto; width: min(300px, calc(var(--panel-width, 320px) - 40px)); font-weight: 400; }
+#wizard .pick-head { padding: 6px 8px 2px; font-size: 12px; font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; color: var(--muted); }
+#wizard .pick-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+#wizard .pick-item:hover, #wizard .pick-item:focus-visible { background: var(--panel-2); outline: none; }
+#wizard .pick-item.on { background: #ddf4ff; }
+#wizard .pick-item.off { cursor: default; color: var(--muted); }
+#wizard .pick-item.off:hover { background: none; }
+#wizard .pick-top { display: flex; align-items: center; gap: 6px; }
+#wizard .pick-item .pick-label { font-weight: 600; }
+#wizard .pick-item.off .pick-label { font-weight: 400; }
+#wizard .pick-state { font-size: 12px; color: var(--muted); }
+#wizard .pick-state.green { color: var(--ok); }
+#wizard .pick-state.blue { color: #0969da; }
+#wizard .pick-state.amber { color: var(--warn); }
+#wizard .pick-line { font-size: 12px; color: var(--muted); margin-top: 1px; padding-left: 0; }
+#wizard .pick-swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(31, 35, 40, 0.3); }
+
+/* ---- the Settings step: the grey line under the Profile menu ---- */
+#wizard .grey-line { margin: -6px 0 14px; font-size: 12px; color: var(--muted); }
+#wizard .grey-line .linkish { font-size: 12px; }
+
+/* ---- Layout: the plate from above in place of the 3D view, and the line of figures ---- */
+#wizard .plate-view { max-height: 360px; display: flex; align-items: center; justify-content: center; }
+#wizard .plate-svg { width: 100%; height: 100%; }
+#wizard .plate-rect { fill: #e4e8ee; stroke: #9aa5b1; stroke-width: 1.2; }
+#wizard .inst { stroke: rgba(31, 35, 40, 0.45); stroke-width: 0.8; }
+#wizard .inst.off { stroke: var(--danger); stroke-width: 2; }
+#wizard .view-note { position: absolute; left: 6px; bottom: 4px; font-size: 11px; color: var(--muted); pointer-events: none; }
+#wizard .figures { margin: 8px 0 0; }
+#wizard .figures strong { color: var(--ink); }
+#wizard .preview-ph { display: flex; }
+
+/* ---- advanced settings: the two tabs, the line under them, the dialog Save as profile ---- */
+#wizard .adv-actions { display: flex; gap: 6px; flex: none; }
+#wizard .advanced .adv-body { flex-direction: column; overflow: hidden; }
+#wizard .adv-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+#wizard .adv-wrap > .msg, #wizard .adv-wrap > .save-dialog { margin: 10px 14px 0; }
+#wizard .adv-tabs { display: flex; gap: 4px; padding: 10px 14px 0; border-bottom: 1px solid var(--line); flex: none; }
+#wizard .adv-tab { font: inherit; font-size: 13px; padding: 5px 10px; background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+                   color: var(--muted); cursor: pointer; margin-bottom: -1px; white-space: nowrap; }
+#wizard .adv-tab:hover { color: var(--ink); }
+#wizard .adv-tab.on { background: var(--bg); border-color: var(--line); color: var(--ink); font-weight: 600; }
+#wizard .adv-based { margin: 8px 14px 0; font-size: 12px; color: var(--muted); flex: none; }
+#wizard .adv-area { flex: 1; min-height: 0; display: flex; }
+#wizard .adv-area .adv-list { overflow: visible; }
+#wizard .adv-row .flow-note { color: var(--muted); }
+#wizard .also-set { max-width: 480px; margin-top: 6px; }
+#wizard .also-set .ctl { font-size: 13px; color: var(--muted); }
+#wizard .save-dialog { flex: none; max-width: 452px; }
+#wizard .sd-title { font-weight: 600; margin-bottom: 8px; }
+#wizard .sd-choice { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+#wizard .sd-fields { padding: 6px 0 2px 22px; }
+#wizard .sd-fields .field { margin-bottom: 8px; }
+#wizard .sd-acts, #wizard .cfg-form .acts, #wizard .cfg-inline .acts, #wizard .cfg-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#wizard .field-bad { font-size: 12px; color: var(--danger); margin: -10px 0 10px; }
+#wizard .field-bad:empty { display: none; }
+#wizard input[type="search"] { width: 100%; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: inherit; }
+
+/* ---- the configuration area: advanced settings' overlay, one column at most 480 px at the left ---- */
+#wizard .config-area .cfg-line { padding: 0 14px 8px; background: var(--panel); position: relative; z-index: 1; }
+#wizard .config-area .cfg-line .config-status { margin: 0; }
+#wizard .cfg-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; }
+#wizard .cfg-col { max-width: 480px; }
+#wizard .cfg-col > .msg:first-child { margin-top: 0; margin-bottom: 10px; }
+#wizard .cfg-foot { flex-wrap: wrap; justify-content: flex-start; }
+#wizard .cfg-foot .foot-q { flex-basis: 100%; margin: 0; font-size: 13px; }
+#wizard .cfg-list { list-style: none; margin: 0 0 10px; padding: 0; }
+#wizard .cfg-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line);
+                   border-radius: 6px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+#wizard .cfg-row:hover { border-color: var(--muted); }
+#wizard .cfg-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#wizard .cfg-row-name { font-weight: 600; }
+#wizard .cfg-row-sum { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-row-line { font-size: 12px; color: var(--muted); }
+#wizard .cfg-row-line.amber, #wizard .amber { color: var(--warn); }
+#wizard .cfg-swatch { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(31, 35, 40, 0.3); }
+#wizard .cfg-h { font-size: 14px; margin: 14px 0 6px; }
+#wizard .cfg-col > .cfg-h:first-child { margin-top: 0; }
+#wizard .cfg-empty { margin: 8px 0 14px; color: var(--muted); }
+#wizard .cfg-none { margin: 6px 0; }
+#wizard .cfg-top { margin-bottom: 12px; }
+#wizard .cfg-card { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 10px 12px; margin-bottom: 12px; }
+#wizard .cfg-c-name { font-weight: 700; }
+#wizard .cfg-c-line { font-size: 12px; }
+#wizard .cfg-c-line.ok { color: var(--ok); }
+#wizard .cfg-c-line.muted, #wizard .cfg-p-line.muted { color: var(--muted); }
+#wizard .cfg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+#wizard .cfg-acts .linkish { font-size: 12px; }
+#wizard .cfg-printer { border-top: 1px solid var(--panel-2); margin-top: 10px; padding-top: 8px; }
+#wizard .cfg-card > .cfg-printer:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+#wizard .cfg-printer.unsupported .cfg-p-name { color: var(--muted); }
+#wizard .cfg-p-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+#wizard .cfg-p-name { font-weight: 600; }
+#wizard .cfg-p-state { font-size: 12px; color: var(--muted); }
+#wizard .cfg-p-line { font-size: 12px; overflow-wrap: anywhere; }
+#wizard .cfg-p-line.bad { color: var(--danger); }
+#wizard .cfg-p-line.amber { color: var(--warn); }
+#wizard .cfg-card .msg { margin: 10px 0 0; }
+#wizard .cfg-card .msg .todo.amber { color: var(--warn); }
+#wizard .cfg-form { margin: 10px 0 0; background: var(--bg); }
+#wizard .cfg-form .field { margin-bottom: 10px; }
+#wizard .cfg-step { margin: 0 0 8px; font-size: 13px; }
+#wizard .cfg-step .linkish { font-size: 13px; }
+#wizard .cfg-inline { margin-top: 6px; }
+#wizard .cfg-inline .field { margin-bottom: 10px; }
+#wizard .cfg-confirm { margin-top: 8px; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 18px rgba(31, 35, 40, 0.10); font-size: 13px; }
+#wizard .cfg-confirm p { margin: 0 0 4px; }
+#wizard .cfg-confirm .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+#wizard .msg .acts .linkish { font-size: 13px; align-self: center; margin-left: 4px; }
+
+/* Add a filament */
+#wizard .cfg-count { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+#wizard .cfg-search { margin-bottom: 10px; }
+#wizard .cfg-menus { display: grid; grid-template-columns: 1fr; gap: 0 8px; }
+@container wiz (min-width: 480px) { #wizard .cfg-menus { grid-template-columns: 1fr 1fr 1fr; } }
+#wizard .cfg-menus .field { margin-bottom: 8px; }
+#wizard .cfg-results { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+#wizard .cfg-result { border-top: 1px solid var(--panel-2); }
+#wizard .cfg-result:first-child { border-top: 0; }
+#wizard .cfg-result label { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; cursor: pointer; }
+#wizard .cfg-result input { margin-top: 3px; flex: none; }
+#wizard .cfg-r-text { display: flex; flex-direction: column; min-width: 0; }
+#wizard .cfg-r-name { font-weight: 600; font-size: 13px; }
+#wizard .cfg-r-sub, #wizard .cfg-r-line { font-size: 12px; color: var(--muted); }
+#wizard .cfg-r-line.amber { color: var(--warn); }
+#wizard .cfg-results .cfg-none { padding: 10px; }
+#wizard .cfg-buttons.sticky { position: sticky; bottom: -14px; background: var(--bg); padding: 8px 0 10px; margin-bottom: -10px; }
+
+/* Profiles */
+#wizard .cfg-foot-line { margin-top: 4px; }
+#wizard .cfg-field-row { margin-bottom: 14px; }
+#wizard .cfg-field-row .field { margin-bottom: 4px; }
+#wizard .cfg-field-row .acts, #wizard .cfg-flow-row .acts, #wizard .cfg-proc-row .acts { display: flex; gap: 6px; margin-top: 6px; }
+#wizard .cfg-changes { font-size: 13px; }
+#wizard .cfg-flow-row, #wizard .cfg-proc-row { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; margin-bottom: 8px; }
+#wizard .cfg-flow-name, #wizard .cfg-proc-name { font-size: 13px; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+#wizard .cfg-flow-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+#wizard .cfg-flow-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+#wizard .cfg-flow-field input { width: 120px; padding: 4px 6px; font-size: 13px; text-align: right; }
+#wizard .cfg-flow-row .field-bad { margin: 6px 0 0; }
+#wizard .cfg-flow-row .hint { margin-top: 4px; }
+#wizard .cfg-proc-row .hint { margin-top: 4px; display: block; }
+#wizard .cfg-proc-row .hint:empty { display: none; }
+#wizard .cfg-lost { border: 1px solid #eedc82; border-left: 4px solid var(--warn-line); border-radius: 6px; background: var(--panel); padding: 8px 10px; margin-bottom: 12px; font-size: 13px; }
+#wizard .cfg-lost .acts-inline { display: inline-flex; margin-left: 4px; }
+#wizard .colour-input { width: 56px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+
+/* History */
+#wizard .cfg-history { list-style: none; margin: 0; padding: 0; }
+#wizard .cfg-entry { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; margin-bottom: 8px; }
+#wizard .cfg-e-head { font-size: 12px; color: var(--muted); }
+#wizard .cfg-e-head .linkish { font-size: 12px; }
+#wizard .cfg-e-line { font-size: 13px; margin-top: 2px; }
+
+/* the Send step's lines */
+#wizard .send-lines { margin-top: 0; }
+#wizard .send-sum .pick-list { left: auto; right: 0; min-width: 0; width: min(270px, calc(var(--panel-width, 320px) - 40px)); }
