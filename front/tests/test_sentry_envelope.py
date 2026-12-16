@@ -7,6 +7,7 @@ keeps exactly the library's seven keys and every `sentry.*` attribute."""
 import io
 import json
 
+import sentry_sdk
 from sentry_sdk.transport import Transport
 
 from front_helpers import environ
@@ -69,6 +70,47 @@ def test_every_key_of_an_error_is_within_the_allowed_envelope(tmp_path, clock):
     whole = b"".join(envelope.serialize() for envelope in Memory.kept)
     assert PLANTED.encode() not in whole
     assert b'"part_name"' not in whole
+
+
+def test_forty_exceptions_in_threads_send_no_more_than_the_days_share_and_nothing_planted(
+        tmp_path, clock, monkeypatch):
+    """Through the real library: forty threads fail, each with the DSN's key and an address in
+    its message. Only the gate's excepthook reaches Sentry, so the day's share and the
+    repeating rule hold and the replacement applies; were the library's own thread
+    integration on, each failure would leave whole beside them."""
+    import threading
+
+    Memory.kept = []
+    settings = Settings.from_environ(environ(
+        tmp_path, PENGUIN_SENTRY_DSN=f"http://{KEY}@127.0.0.1:9/1"))
+    log = Log(clock, io.StringIO(), None)
+    sender = sentry.Sender(settings, clock, release=RELEASE, version="v")
+    sender.record_read = True
+    log.sentry = sender
+    monkeypatch.setattr(threading, "excepthook", lambda args: None)     # Python's own: quiet
+    monkeypatch.setattr(sentry, "flush", lambda timeout_s: None)
+    assert sentry.init_sdk(settings, release=RELEASE, sender=sender, transport=Memory)
+    restore = sentry.install_hooks(log, sender)
+    try:
+        for n in range(40):
+            def fail(n=n):
+                raise RuntimeError(f"failure {n} with {KEY} at 192.0.2.61")
+
+            thread = threading.Thread(target=fail, name=f"following-j{n}")
+            thread.start()
+            thread.join()
+        sentry_sdk.get_client().flush(timeout=2)
+    finally:
+        restore()
+        sentry.shutdown()
+    events = [item.get_event() for envelope in Memory.kept for item in envelope.items
+              if item.get_event() is not None]
+    assert 1 <= len(events) <= sentry.SENTRY_ERRORS_PER_DAY
+    # The items only: the envelope's own header names the DSN, which is how the library
+    # authenticates, not something sent inside an error.
+    whole = b"".join(item.payload.get_bytes() for envelope in Memory.kept
+                     for item in envelope.items)
+    assert KEY.encode() not in whole and b"192.0.2.61" not in whole
 
 
 def test_before_send_log_keeps_the_seven_keys_and_every_library_attribute(tmp_path, clock):

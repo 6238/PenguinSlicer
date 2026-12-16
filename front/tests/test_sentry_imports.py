@@ -59,6 +59,37 @@ def test_no_code_outside_the_gates_two_senders_calls_the_librarys_capture_or_log
         assert _calls_outside(ast.parse(path.read_text()), allowed) == [], path.name
 
 
+def test_the_library_is_started_bare(tmp_path, monkeypatch):
+    """Each option of `init_sdk` that keeps the library from capturing or adding anything by
+    itself: with one of them changed, the library's own integrations (threads, logging),
+    local variables, a server name or a long wait at exit would come back."""
+    from sentry_sdk.integrations.atexit import AtexitIntegration
+
+    from front_helpers import environ
+    from penguin_front import sentry
+    from penguin_front.settings import Settings
+
+    given = {}
+    monkeypatch.setattr(sentry.sentry_sdk, "init", lambda **options: given.update(options))
+    for name in ("SENDER", "LINE_SENDER", "CURRENT"):
+        monkeypatch.setattr(sentry, name, getattr(sentry, name))
+    settings = Settings.from_environ(environ(
+        tmp_path, PENGUIN_SENTRY_DSN="http://0123456789abcdef0123456789abcdef@127.0.0.1:9/1"))
+    assert sentry.init_sdk(settings, release="r" * 40)
+    assert given["default_integrations"] is False
+    assert given["auto_enabling_integrations"] is False
+    assert [type(i) for i in given["integrations"]] == [AtexitIntegration]
+    assert given.get("send_default_pii", False) is False               # no personal data
+    assert given["include_local_variables"] is False
+    assert given["attach_stacktrace"] is False
+    assert given["server_name"] == ""
+    assert given["shutdown_timeout"] == 0
+    assert given["max_breadcrumbs"] == 0
+    assert given["enable_logs"] is True
+    assert given["before_send"] is sentry.before_send
+    assert given["before_send_log"] is sentry.before_send_log
+
+
 def test_the_page_and_the_printer_connector_name_no_sentry_library():
     """Read as text: an import, a script's source or an address naming Sentry, in the
     page's code, the Onshape integration's and the printer connector's."""
