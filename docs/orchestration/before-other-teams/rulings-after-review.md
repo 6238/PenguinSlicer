@@ -17,18 +17,29 @@ to reach 300.
    or High Flow): C's definition, in every spec, stored as two fields wherever one is
    stored. "Orca printer profile" is the name for Orca's own profile alone. (M2)
 2. **A group's filament names a catalog filament** (C's folded filament, of which there
-   are 234: 233 from Orca and G-Flex PETG), never one printer's filament profile. For a plate, the slice service takes the
-   filament profile of that catalog filament that fits the plate's printer profile. **A
-   group's filament profile's parent is a catalog filament** too, so it has a form on every
-   printer profile the catalog filament fits; its checks at a save run for each printer
-   profile the group slices for. E's "Add a filament" asks for no filament profile per
-   printer profile. (M3)
+   are 233, all Orca's), never one printer's filament profile. For a plate, the slice service
+   takes the filament profile of that catalog filament that fits the plate's printer profile.
+   **A profile holds the filament settings it changes itself**, beside the print settings it
+   changes, one value for each nozzle flow; there is no separately named filament profile of a
+   group, no list of them and no limit of 40 (the owner, Wed 2026-12-16). The changes have a
+   form on every printer profile the catalog filament fits; their checks at a save run for each
+   printer profile the group slices for. E's "Add a filament" asks for no filament profile per
+   printer profile. **G-Flex PETG** is an entry of the built-in default in that same shape, a
+   filament on Generic PETG whose profile Standard holds every one of the 29 values its own
+   filament profile replaces today, the filament id PMPE20, the vendor and the range included:
+   a built-in default profile may hold any filament setting, and the slice service accepts one
+   the page does not offer only with the value the built-in default holds. G-Flex PETG loses
+   nothing a user sees or prints with; it fits every printer profile Generic PETG fits, and its
+   sliced file names the filament profile "Generic PETG @BBL H2S" (both put to the owner). Its
+   own filament profile leaves the catalog in the release after the one that stops serving
+   pages of before. A value a user typed is kept as typed, never dropped for equalling Orca's;
+   a save never removes a setting it did not touch. (M3; the orchestrator, round 3)
 3. **The printer profiles a group slices for come from its printers:** each printer's
    reported model and nozzle select one (C's rule). Nobody adds a real printer's printer
    profile by hand, and adding a printer does not write the configuration document. The
    configuration document lists only the printer profiles a group enabled **for download**
    (a group with no printer, or one that downloads for a printer it has not paired). A
-   group that never saved and has no printer slices for the built-in default's printer
+   group with no printer and none for download slices for the built-in default's printer
    profile, the H2S with the 0.6 mm High Flow nozzle, as today. (M11)
 4. **S owns the one rule for the printer profile a plate is laid out and sliced for,** for
    groups with printers and without: the printer this user last sent to in this group if it
@@ -39,9 +50,11 @@ to reach 300.
    link to S's rule and state none of their own. The plate's printer is chosen on the Layout
    step's line of figures before any slice, and at the Send step after (the owner, Wed
    2026-12-16). (M5)
-5. **A profile always has a form for every printer profile.** A configuration profile
-   holds its name, its purpose, its replaced settings, and a process profile for each
-   printer profile where a user chose one. Where none is chosen, C's rule fills it when
+5. **A profile always has a form for every printer profile.** A profile (the one name for an
+   entry of the Profile menu; "configuration profile" is not used) holds its name, its
+   purpose, the print settings and filament settings it changes, and a process profile for
+   each printer profile where a user chose one. Every process profile Orca ships for a printer
+   profile can be chosen; none is enabled one by one (the owner, Wed 2026-12-16). Where none is chosen, C's rule fills it when
    needed, without saving: the process profile of the same name before " @" where one fits
    that printer profile, else Orca's default process profile for that printer profile; the
    replaced settings are kept. When the rule falls back to the default, the Settings step
@@ -52,24 +65,42 @@ to reach 300.
 6. **The configuration area's sections, owned and named by E:** **Printers** (S's screen:
    printer connectors and printers; under each printer C's line of the printer profile it
    selects; then C's list of printer profiles enabled for download), **Filaments** (the
-   group's filaments, the catalog's and the group's own filament profiles alike; "Add a
-   filament" opens C's search of the catalog filaments, the one way a filament is added;
+   group's filaments; "Add a filament" opens C's search of the catalog filaments, the one way
+   a filament is added;
    rename, colour, place and remove live here), **Profiles** (G's screen: the entries of
    the Profile menu under their filament; rename, remove, and each profile's process
    profile for each printer profile, chosen from C's list), **Uploaded files** and
    **History**. There is no "Slicer profiles", "Profiles made here" or "Print settings"
    section and no tabs named like a section. Removing a filament names the profiles that
    go with it and asks once. (M6, P2, P7)
-7. **E owns the document's shape and every save.** One shape (E's format 2, revised to
-   rulings 1 to 5), hidden identifiers for a filament, a profile and a group's filament
-   profile so that a rename changes only the name shown, one list for the group's filament
-   profiles with one limit (40), and no list no spec fills. G writes into that shape. One
-   rule when another user saved first, E's: the screen keeps the user's entries and says
-   who saved and when, with "Save again"; nothing merges silently, from any screen. A save
-   that adds or changes a group's filament profile, a profile's replaced settings or its
-   chosen process profiles is checked by the slice service before it is written (every
-   other save needs no check), and is refused while the slice service cannot be reached; E's details say so.
-   (M1, M7)
+7. **E owns the document's shape and every save.** The configuration stores a group's
+   **differences from the built-in default** (what it added, removed and changed), in files
+   with conditional writes, not a database (reconsidered when one change must span several
+   files or a question span groups). One entry shape for a profile, in the built-in default
+   and in the differences alike; hidden identifiers for a filament and a profile, so that a
+   rename changes only the name shown (the built-in default's fixed in the repository, of a
+   form the page never makes); no list no spec fills. G writes into that shape. An item
+   PenguinSlicer adds to the built-in default appears for every group that has not removed it;
+   a history entry "PenguinSlicer added ..." is shown to a group only when the change appeared
+   in its configuration, never naming another group or a person. What a group removed stays
+   removed; a field a group changed keeps its value, a field being as small as a user changes
+   it (one setting, one printer profile's process profile, a name), so the default's later
+   values for the others still reach it. Of two items of one name, the one holding the group's
+   differences shows; a dropped item stays (marked "No longer offered") also where it would
+   leave no filament or a filament with no profile. A group that never saved and one that has
+   behave alike. One rule when another user saved
+   first, E's: the screen keeps the user's entries and says who saved and when, with "Save
+   again"; nothing merges silently, from any screen. A save that adds or changes a profile's
+   changed settings or its chosen process profiles is checked by the slice service before it
+   is written (every other save needs no check), and is refused while the slice service cannot
+   be reached. **Put back** is the design: the history keeps 100 entries, each save's with the
+   group's differences after it; Put back restores those differences over the built-in default
+   as it is now, and its question and history line say "this Onshape group's changes as they
+   were", adding "PenguinSlicer's own changes since then stay." when the default moved; it is
+   not checked by the slice service nor refused by a limit. The one configuration saved whole
+   today is turned into differences at each read until its first save, compared with today's
+   format 1 default file, its G-Flex PETG matched by name to the built-in default's; tested.
+   (M1, M7; the owner, Wed 2026-12-16; the orchestrator, round 3)
 8. **S owns one table of a printer's states in the printer choice** (free, printing, not
    connected, nozzle not known, a believed model, model not known, no printer profile, two
    nozzles, the P2S), with for each: whether it can be chosen, what its row reads and the
@@ -92,7 +123,10 @@ to reach 300.
    list dropped still slices for a group that uses it, marked "No longer offered"; the
    slice service does not read the offered list. The lost state reads "PenguinSlicer can no
    longer slice with this filament." (and the like for a process profile and a printer
-   profile, each with what the user does next). G follows C. (M9)
+   profile, each with what the user does next). G follows C. An entry the built-in default
+   drops follows the "No longer offered" rule for a group whose differences use it, and
+   simply leaves for the others. A filament with no High Flow form on a High Flow nozzle is
+   offered with its standard values, as Orca does (the owner, Wed 2026-12-16). (M9)
 10. **One printer connector release, one restart.** The changes S, O and Y make to the
     printer connector ship together; S's section on the upgrade owns it and says what the
     relay does with a printer connector of before; O and Y link to it. The top document
@@ -179,9 +213,17 @@ to reach 300.
 22. **One name per thing across the set:** "the printers' screen" (the section Printers of
     the configuration area), "the plate's target", "IP address" for a printer's address,
     "printer connector" in prose (bare "connector" only as a code term in details files),
-    "the people who run PenguinSlicer", "process setting" for one value of a process profile
-    (the screens' "print settings" naming a process profile), Y's "repeating failure" and
-    mark "observed" (O's "standing" and "seen" are a model's), "can be sliced for" in O.
+    "PenguinSlicer developers" (never "the people who run PenguinSlicer"), "profile" for an
+    item of the Profile menu, "process setting" for one value of a process profile, Y's
+    "repeating failure" and mark "observed" (O's "standing" and "seen" are a model's), "can be
+    sliced for" in O, "entry" for a history entry only ("item" for a filament, profile or
+    printer profile for download). **On the page** (the orchestrator, round 3): "Profile" is
+    only what a user picks on the Settings step; a process profile reads "Print settings"
+    wherever the page shows it (advanced settings' tab "Print settings" shows the plate's);
+    "Advanced settings" is the per-plate editing; a printer profile reads "Bambu Lab X1
+    Carbon, 0.4 mm standard nozzle" or "…, 0.6 mm High Flow nozzle", always with its flow
+    word, and is a "printer type" where the page needs a noun; no page sentence says "profile"
+    for a filament profile or a printer profile.
 23. **A printer connector never clears printers on a refusal** (the orchestrator, after the
     second check). Not on a bare `403`, not on `401 repair`, not on anything a server fault, a
     deploy overlap, a restored state bucket, a lost record or a rotated key could produce. It
@@ -199,38 +241,61 @@ to reach 300.
     file.
 25. **A rename is last write wins:** never refused because the record changed; both renames
     are History entries.
+26. **Text on the page** (the owner, Wed 2026-12-16): every quoted sentence says "Onshape
+    group", never "group" alone, and "your Onshape group" when the page does not know the
+    name; E states it once as a requirement and lists the built sentences this work rewords,
+    the wizard's fallback and the service's "Tell the PenguinSlicer team …", which becomes
+    "Tell PenguinSlicer developers …", among them. A sentence names a sender only when
+    PenguinSlicer knows one; a print not sent from PenguinSlicer has its own form. Sentences are short: what was seen, then what to do. The page
+    says what PenguinSlicer needs and what to do; how a Bambu Lab product works goes on a
+    guide page the page links (O names the new guide page "Getting a Bambu Lab printer ready
+    for PenguinSlicer"; its content is listed in O's details).
+27. **G's profile copied into the built-in default:** the shape a page-made profile is saved
+    in is the built-in default's; a command (proposed in G's details) writes a named profile of
+    a group into the built-in default; a test round-trips one. With ruling 7 it then reaches
+    every group that has not removed its filament. The command refuses, each with a sentence,
+    a name the built-in default already holds in that place and a profile whose catalog
+    filament or print settings the catalog does not hold or offer; its tests cover the round
+    trip under an existing and a new filament and each refusal. **Every built-in default
+    profile meets the checks of a save** in the fast suite, and the real-Orca suite slices each
+    once on a printer profile it names.
+28. **Fault sentences for the X1, P1 and A1** come from Bambu Lab's server, fetched once by a
+    command at a release and committed, never by a running service; whose terms cover the
+    tables stays a risk in O; a code with no sentence shows today's sentence with the code
+    ("The printer reports 0500-8061 and gives no description of it.").
+29. **Temperatures:** a value past the fixed ceiling (nozzle 350 °C, bed 120 °C, chamber
+    70 °C) is refused as typed, with the note outside the recommended range (the profile's own
+    where it sets one, else the catalog filament's) (the owner, Wed 2026-12-16).
+30. **One value for each nozzle flow** (the orchestrator, round 3): for a setting Orca keeps for
+    each flow, the profile's screen in Profiles shows one field for each nozzle flow among the
+    group's printer profiles; a save from a plate sets the plate's flow and leaves the other,
+    and the dialog says which; the Settings step says in one line when the chosen profile sets
+    a value for the other flow only. The part-cooling fan settings are one value for both
+    flows, read in the pinned Orca's source.
 
 ## Choices to put to the owner, each in its spec with its backing
 
 Each as its own section: what it is, what the code does today with figures, each option
 with its cost and what a user sees, a recommendation, what is not known.
 
-- **S:** none left. Decided by the owner on Wed 2026-12-16: the plate's printer is also
-  chosen on the Layout step's line of figures; no limit on who sends to a printer at a home,
-  the place named at the press.
-- **E:** "Put back" in the History (already there). The gear in place of the reload glyph
-  stays decided and goes to the mockup round; say what the reload glyph did.
-- **C:** whether process profiles are enabled one by one (already there); **a filament
-  with no High Flow form on a High Flow nozzle** (hidden, against offered with the
-  standard form as Orca does, with the count of filaments lost on a P1S 0.4 mm High Flow
-  nozzle and Generic PLA and Generic PETG among them) (C's review M3).
-- **G:** one value or one for each nozzle kind (already there; correct its backing with
-  the review's counts); **how a group's filament profile is named and kept** (named by
-  the page and removed with the last profile that uses it, against named and kept by the
-  user as a thing of its own) (G's review M6); **a temperature far past what a printer
-  takes** (a line of warning only, against a refusal past a stated bound) (P3).
-- **O:** fault sentences for the X1, P1 and A1. Decided by the owner on Wed 2026-12-16:
-  two-nozzle models are left out; a believed model is sent to, its caution off the Send
-  step (which settles the choice on sending to a believed model as its option 1).
 - **Y:** **one Sentry project with the front server the only sender, against two projects
   with the page sending for itself as on the statbotics mirror,** with what each loses
-  (Y's review M4).
+  (Y's review M4). The one choice left in the six specs.
+- **S, E, C, G, O:** none left. Decided by the owner on Wed 2026-12-16: the plate's printer is
+  also chosen on the Layout step's line of figures; no limit on who sends to a printer at a
+  home; Put back in the History; process profiles follow the printer; a filament with no High
+  Flow form offered with its standard values; filament changes stored in the profile; one
+  value for each nozzle flow; the temperature ceiling; fault sentences from Bambu Lab's
+  server; two-nozzle models left out; a believed model sent to, its caution off the Send step.
+  The gear in place of the reload glyph stays decided and goes to the mockup round.
 
 Decided here, not put to the owner: the link to the printers' screen from the printer
 details stays (P4); a printer is added only while it is on and its printer connector
 reaches it, and S's "What the owner must do" says so for the printers at people's houses.
 Decided by an editor and kept as the design, listed for the owner in
-[the fixes of feedback round 2](feedback-round-2-fixes.md): see its section "For the owner".
+[the fixes of feedback round 2](feedback-round-2-fixes.md): see its section "For the owner";
+and those of round 3 in [the fixes of feedback round 3](feedback-round-3-fixes.md), section
+"Decisions the owner did not make".
 
 ## For every reviser
 

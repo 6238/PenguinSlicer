@@ -19,16 +19,17 @@ is the R2 bucket where the front server keeps every component's lines for 90 day
 **repeating failure** is the same fault met again and again. An **early warning** is a Sentry
 log line about something not yet failing ([Early warnings](#early-warnings)). A printer's model
 is **not yet seen** until a calibration run at a printer of that model has shown a whole print
-([other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms)).
+([other Bambu Lab models](2026-12-15-other-bambu-models-design.md#terms)). **Long work** is a
+slice job, a delivery job, a sweep or a deploy, each sending start, progress and finish lines;
+**background work** is what the front server runs by itself (the sweep, the minute's log file,
+the gathering of the slice service's lines, the relay's rounds), which the failure check judges.
 
 ## The problem
 
-PenguinSlicer keeps a complete record but tells nobody anything. Every failure is an error
-report with a stable code, and every component's lines reach the log bucket, where a reader
-prints reports for the regular look for errors, which the owner starts. Nothing mails the
-owner when the service breaks, and the reader's report of errors is an error system
-PenguinSlicer maintains itself. Other Onshape groups will meet faults nobody saw at FRC Team
-6238, so the owner should hear of a new fault on the day it first happens.
+PenguinSlicer keeps a complete record but tells nobody anything: every failure has a stable
+code and every line reaches the log bucket, yet nothing mails the owner when the service
+breaks, and the reader's report of errors is an error system PenguinSlicer maintains itself.
+Other Onshape groups will meet faults nobody saw at FRC Team 6238.
 
 ## What the work does
 
@@ -59,7 +60,7 @@ a test fails on a line with none. Where a reader might guess otherwise:
 | The first report of a printer whose model is not yet seen | A Sentry error, once for each model |
 | Slice jobs, delivery jobs, sweeps and deploys | Start, progress and finish lines |
 | The page's notes, drawing summaries, the story of a page in Onshape's panel | Nothing |
-| The printer connector's errors and warnings, from a paired connector | Errors and lines, fixed fields only |
+| The printer connector's errors and warnings, from a paired printer connector | Errors and lines, fixed fields only |
 | The printer's own messages | Nothing: up to 1 GB a day for each printer stays in the log bucket |
 
 ## Which failures are Sentry errors
@@ -96,10 +97,10 @@ One that takes up the work and finds that record stale with no stop mark sends a
 restarts a failed container up to ten times, so the owner hears of an outage when it returns.
 
 **A printer whose model is not yet seen** sends one Sentry error at its first report, naming
-the model and the printer's name, so the owner is mailed once for each such model: a
-calibration run is waiting. It is never sent again for that model. A field of its reports the
-relay cannot read is an early warning grouped by model and field, so a first P1S neither mails
-as a fault nor hides the same line from an H2S.
+the model and the printer's name, so the owner is mailed once for each such model: for a
+believed or slicing-only model a calibration run is waiting; for a model with two nozzles none
+is planned, and the mail records interest. It is never sent again for that model. A field of
+its reports the relay cannot read is an early warning grouped by model and field.
 
 ## A fault sent once, and when it is heard again
 
@@ -141,7 +142,7 @@ Four pieces of long work send Sentry log lines: every **slice job**, every **del
 (the sliced file fetched by the printer connector, uploaded, printed), every **sweep** of the
 sliced files (every ten minutes) and every **deploy**.
 
-- **The start line** says what was asked (a slice job's parts, printer profile, and filament
+- **The start line** says what was asked (a slice job's number of parts, printer profile, and filament
   and profile by the names the Onshape group gave them; a delivery job's printer by name and id). **The
   finish line**, sent too when the work fails or is stopped, carries the outcome and the
   figures that size the service: a slice job's wait, Orca's time and peak memory beside the
@@ -222,8 +223,7 @@ limit are read from the finish lines. The reader's other reports stay.
 
 ## The failure check
 
-Every minute the front server judges its background work: the sweep, the minute's log file,
-the gathering of the slice service's lines and the relay's rounds. One not finished within its
+Every minute the front server judges each piece of its background work. One not finished within its
 limit (counted from the front server's start until it first finishes) is late; one whose last
 run failed is failing; newly either is a Sentry error. When no front server holds the
 background work nothing runs the check; a restart without a stop covers that. The verdict
@@ -253,7 +253,7 @@ whole line. A stack travels as the file, line and function of each frame of Peng
 own code, with the exception's class, never its message or variables. Two sources need more.
 The printer connector runs on a user's computer, so the relay keeps a frame only when it names
 a function in the printer connector's code as the front server serves it, and an exception's
-class only when it is Python's own or defined in that code; nothing the connector sends as
+class only when it is Python's own or defined in that code; nothing the printer connector sends as
 text reaches Sentry, not even in a title. A deploy step that fails sends its name, exit code
 and time, never its output, which stays on the screen of the agent who ran the deploy.
 
@@ -336,9 +336,9 @@ days from one printer, so they stay in the log bucket.
 
 ## What the owner must do
 
-Decide [the choice below](#the-owners-choice-one-sentry-project-or-two). Nothing to set up:
-the account, the agents' token and the mail rule exist from the mirror's setup. The regular
-look reads Sentry first, and two of the log bucket's reports are retired.
+Decide [the choice below](#the-owners-choice-one-sentry-project-or-two), the one owner's
+choice left in the six designs. Nothing to set up: the account, the agents' token and the mail
+rule exist from the mirror's setup.
 
 ## The owner's choice: one Sentry project or two
 
@@ -382,8 +382,8 @@ the front server; nothing records it.
 - [Editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design.md):
   every failure it adds has a code with its kind in the contract. A saved configuration the
   front server cannot use, and a history entry that cannot be written, are Sentry errors here.
-- [Onshape group profiles](2026-12-15-group-profiles-design.md): the same, for building an Onshape group's
-  filament profile. [Other Bambu Lab models](2026-12-15-other-bambu-models-design.md): the
+- [Onshape group profiles](2026-12-15-group-profiles-design.md): the same, for building a
+  profile's filament settings at a slice. [Other Bambu Lab models](2026-12-15-other-bambu-models-design.md): the
   line at a model not yet seen's first report, the model in the form several printers fixes.
 
 ## Differences from the code as built

@@ -4,17 +4,17 @@ The builder's companion to [the design](2026-12-15-group-profiles-design.md), se
 it; not needed for approval. It holds the code-level names, the shapes that pass between
 components (written as changes "To be built" to the named contracts), figures, error codes,
 the tests and fakes, and the design process's three lists. A detail marked *proposed* is the
-builder's to settle; a shape between components is fixed here. Where an owner's choice bears
-on a shape, the recommended form comes first and the other is named.
+builder's to settle; a shape between components is fixed here.
 
 This design writes into shapes two sister designs own:
 [editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design.md) (the
-configuration document, its identifiers, every save, the rule when another user saved first)
-and [the wider profile catalog](2026-12-15-wider-profile-catalog-design.md) (printer profiles
-as `(printer, nozzle_flow)`, catalog filaments as `alias`, the table of settings' format 2,
-the catalog entries answer, the rule for a process profile not chosen, lost entries). Field
-names below that belong to those designs are theirs; where their revision renames one, theirs
-wins and this file follows.
+built-in default, an Onshape group's differences, the entry of a profile, its identifiers,
+every save, the rule when another user saved first) and
+[the wider profile catalog](2026-12-15-wider-profile-catalog-design.md) (printer profiles as
+`(printer, nozzle_flow)`, catalog filaments as `alias`, the table of settings' format 2, the
+catalog entries answer, the rule for a process profile not chosen, lost entries). Field names
+below that belong to those designs are theirs; where their revision renames one, theirs wins
+and this file follows.
 
 Facts below were read on Wed 2026-12-16 in the code of the branch `before-other-teams-specs`,
 in the pinned Orca 2.4.2's source at `slice/tools/orca-source` (only `Preset.cpp`,
@@ -37,9 +37,15 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   `per_variant`, a path no real setting exercises yet), `print_config.plate_needs` (the
   summary's `filament_profile` = `short_profile_name`, the name cut at `" @"`),
   `print_config.NOZZLE_FLOWS` (`Standard` → `standard`, `High Flow` → `high_flow`).
-- Own filament profiles: `slice/src/penguin_slice/profiles/own/filament/*.json`, built by
-  `slice/scripts/flatten_orca_profiles.py` with its refusals. Every flattened catalog file,
-  G-Flex PETG's included, holds `filament_settings_id` as `[""]`.
+- **G-Flex PETG as built** ([its plan](../plans/2026-12-14-g-flex-petg-filament-plan.md),
+  Mon 2026-12-14): the own filament profile
+  `slice/src/penguin_slice/profiles/own/filament/` `Polymaker G-Flex PETG @BBL H2S`, parent
+  `Generic PETG @BBL H2S`, fitting `Bambu Lab H2S 0.4 nozzle` and `0.6 nozzle`, built by
+  `slice/scripts/flatten_orca_profiles.py` with its refusals; `filament_id` `PMPE20` in
+  `contracts/examples/filament-profile-names.json` and the relay's copy; the built-in default's
+  third filament "G-Flex PETG" with one profile "Standard" naming it; the relay's line `send`
+  with `needs.filament_profile`; the log reader's `--report sends` naming the filament profile
+  from the table of names. Every flattened catalog file holds `filament_settings_id` as `[""]`.
 - The configuration: `front/src/penguin_front/configuration.py`, `GET`/`PUT
   /api/configuration` (`PUT` unused by the wizard); no check against the catalog or table.
 - The relay at Send: `delivery/relay/penguin_delivery_relay/plate_fit.py` (material warns,
@@ -49,10 +55,10 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
 
 | Design term | Contract and code name |
 |---|---|
-| Onshape group's filament profile | an entry of the editing design's list of Onshape group's filament profiles (`group_filament_profiles` in its format 2) |
-| configuration profile | an entry of a filament's `profiles` in the editing design's format 2 |
-| parent | `catalog_filament` of an Onshape group's filament profile, a catalog filament's `alias` |
-| replaced filament settings | `settings` of an Onshape group's filament profile; `filament_overrides` in a plate configuration |
+| profile | the entry of a profile in the editing design's format 2 (a filament's `profiles`, in the built-in default or in `added` and `changed` of the differences) |
+| process settings a profile changes | `overrides` of the entry; `overrides` in a plate configuration, as today |
+| filament settings a profile changes | `filament_overrides` of the entry; `filament_overrides` in a plate configuration |
+| catalog filament | the filament's `catalog_filament`, a catalog filament's `alias` |
 | the Filament tab's settings | the table's `filament_settings` |
 | nozzle flow | `nozzle_flow`, `"standard"` or `"high_flow"`, mapped from Orca's words by `print_config.NOZZLE_FLOWS` alone |
 
@@ -67,62 +73,80 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   filament setting), kept in memory for the page's life keyed by `orca_version`, alias and
   printer profile. A failure leaves the Filament tab showing the service's two sentences with
   its controls disabled; nothing else is affected. A setting's profile value is, in order:
-  the user's change; the Onshape group's filament profile's value (for the plate's nozzle flow under
-  the recommended form); the answer's value.
-- **Per nozzle flow** (recommended form). For a `per_variant` setting the Onshape group's filament
-  profile changes for one flow only, and only when the answer lists more than one variant,
-  the setting carries `Low fan changes this for the High Flow nozzle only.` (or `the standard
-  nozzle`) when the plate's printer profile is on the other flow. Orca's variant names map by
-  their flow word alone: `Direct Drive Standard` and `Bowden Standard` → `standard`, the two
-  `High Flow` ones → `high_flow` (the Bowden forms belong only to a model the catalog leaves
-  out). Under the other option, no line and one value per setting.
+  the user's change; the profile's `filament_overrides` value (for the plate's nozzle flow);
+  the answer's value. The tab's first line is `FILAMENT_BASED_ON` (*proposed*), "Based on
+  ${alias}"; the Print settings tab's is "Based on ${process name before ' @'}". A name of the
+  profile's `filament_overrides` that is not in `filament_settings` (only a built-in default
+  profile holds one) is listed at the tab's foot under "Also set by ${profile}", read-only.
+- **Per nozzle flow.** `per_variant` comes from `filament_options_with_variant` (36 names
+  besides `filament_extruder_id` and `filament_extruder_variant`; it holds
+  `during_print_exhaust_fan_speed` and `complete_print_exhaust_fan_speed` and none of
+  `fan_min_speed`, `fan_max_speed`, `overhang_fan_speed`, `additional_cooling_fan_speed`, read
+  in the pinned source). In advanced settings a change to a `per_variant` setting is for the
+  plate's nozzle flow; under it `FLOW_ONLY` (*proposed*), "For a High Flow nozzle. Set the
+  standard nozzle's in Profiles." (or the other way). On the Settings step, while the chosen
+  profile holds a `per_variant` value for one flow only and the plate's printer profile is on
+  the other, one grey line: "${profile} sets the ${setting, lower case} for a High Flow nozzle
+  only. ${target name} prints ${alias}'s." (one line for the first such setting, "and 2 more"
+  after it). Where the answer lists one variant (an A1), the profile's value for that printer
+  profile's flow applies. Orca's variant names map by their flow word alone: `Direct Drive
+  Standard` and `Bowden Standard` → `standard`, the two `High Flow` ones → `high_flow` (the
+  Bowden forms belong only to a model the catalog leaves out). Tests: the line shown and not
+  shown, the one-variant case.
 - **"Nil".** An entry with `nil_allowed` offers someone else's value beside a value
   (*proposed* control). `nil_allowed` comes from Orca's nullable type (`def->nullable`), not
   from the page. Its label comes from `nil_label`: `"printer"` → "Printer's value" (the
   retraction overrides), `"process"` → "Print settings' value" (the four ironing overrides).
-- **The temperature note** (both options of the choice). Under `nozzle_temperature` and
-  `nozzle_temperature_initial_layer`, only for a value the user changed or the Onshape group's
-  filament profile replaced, when it is outside the answer's
-  `nozzle_temperature_range_low` to `_high` (the parent's, for the plate's printer profile;
-  the two are not offered, so never the Onshape group's): `${value} °C is outside the ${low} to
-  ${high} °C that ${catalog filament} recommends.` No note when a bound is 0 or missing.
+- **The temperature note.** Under `nozzle_temperature` and `nozzle_temperature_initial_layer`,
+  only for a value the user changed or the profile changes, when it is outside the range (the
+  profile's `filament_overrides` `nozzle_temperature_range_low` and `_high` where it holds them,
+  as G-Flex PETG holds 240; else the answer's, the catalog filament's for the plate's printer
+  profile; the two are not offered): `${value} °C is outside the ${low} to ${high} °C that
+  ${alias} recommends.` (Generic PETG on the H2S: 220 to 270.) No note when a bound is 0 or
+  missing.
 - **The changes box.** A filament setting's line is the process setting line's text followed
   by ` (filament)`.
 - **Save as profile.** New sentences in `wizard/src/sentences.js`, exactly as the design
   gives them. Field limits: name 1 to 40 characters, purpose 1 to 120 (the configuration's
   rules; the contract requires `purpose`); both trimmed, control characters removed as typed.
-- **What a save writes**, through the editing design's read and `PUT` with `based_on`:
-  - *new profile:* a new entry in the current filament's `profiles` with a fresh `id`,
-    `name`, `purpose`, `overrides` (the starting profile's with the plate's process setting
-    changes on top), `processes` (the starting profile's choices, with the plate's printer
-    profile set to the process profile the plate used), and `filament_profile`: the
-    starting profile's when there are no filament changes, else a new Onshape group's
-    filament profile (below);
-  - *replace:* the same written over the current profile, keeping its `id`; with filament
-    changes, into its Onshape group's filament profile when it has one (shared, changing every
-    profile naming it), else into a new one;
-  - *a new Onshape group's filament profile:* a fresh `id`; `name` = `${filament name} ${profile
-    name}`, the first of that, `… 2`, `… 3` not used by the Onshape group's list nor equal to a
-    catalog filament profile's name or alias; `catalog_filament` = the current filament's alias;
-    `settings` = the starting Onshape group's filament profile's settings (if any) with the plate's
-    filament changes on top, each value equal to the answer's value for the plate's printer
-    profile left out; a `per_variant` value written under the plate's nozzle flow;
-  - every Onshape group's filament profile no profile names any more is removed in the same write
-    (recommended naming option);
-  - an Onshape group on the built-in default writes its first document as the editing design says.
+- **What a save writes**, through the editing design's read and `PUT` with `based_on`, into
+  the differences:
+  - *new profile:* a new entry of a profile in the current filament (`added` of the
+    filament's `profiles` for a built-in default filament, or the added filament's own
+    `profiles`), with a fresh `id`, `name`, `purpose`, `overrides` (the starting profile's with
+    the plate's process setting changes on top), `filament_overrides` (the starting profile's
+    with the plate's filament changes on top, every value as typed, one equal to Orca's
+    included; a `per_variant` value written under the plate's nozzle flow, the other flow's
+    kept), and `processes` (the starting profile's choices, with the plate's printer profile set
+    to the process profile the plate used);
+  - *replace:* the same written over the current profile, keeping its `id` (for a built-in
+    default profile, a `changed` entry holding the changed settings): every setting the plate
+    changed is set, for the plate's flow where `per_variant`, and every other setting and flow
+    the profile holds is left as it was. A save never removes a setting the user did not touch
+    in it. Wizard test: a profile holding flow limit 12 set on an A1 profile (catalog 8),
+    replaced from an H2S plate (catalog 12) that changed only the fan, keeps 12;
+  - the dialog shows `SAVED_FOR_FLOW` (*proposed*), "Filament settings are saved for a High
+    Flow nozzle." (or "a standard nozzle"), while the plate changes a `per_variant` setting;
+  - an Onshape group with no differences writes its first document as the editing design says.
 - **On `409 front.configuration_changed`:** the editing design's message and **Save again**.
   Save again rebuilds the same save on the newer document by `id`: a name now taken shows the
   taken-name line; a replaced profile gone turns the choice into a new profile with the old
-  name; an Onshape group's filament profile gone is made anew from every filament value the page
-  held (the read values plus the plate's changes), never named by an `id` that no longer
-  exists. Only the retry policy's repeat of a lost answer otherwise.
-- **The Profiles section** sits in the configuration area's frame. It reads the catalog
-  entries answer for every printer profile the Onshape group slices for, renames, removes and
-  changes `processes` by the editing design's save, and marks from the table and the entries
-  answer alone: a lost parent (`lost.filaments`), a lost chosen process profile
-  (`lost.processes`), one off the offered list (`offered: false`), a saved setting not in
-  `filament_settings` or `settings`, or out of its entry's bounds. **Drop this setting**
-  removes one name from `settings` or `overrides` in a save.
+  name. Only the retry policy's repeat of a lost answer otherwise.
+- **The Profiles section** sits in the configuration area's frame: a list of filaments with
+  their profiles, each row opening the profile's screen, which saves one change at a time by
+  the editing design's save (a rename, a purpose, one process profile chosen, one per-flow
+  field). It reads the catalog entries answer for every printer profile the Onshape group
+  slices for, and marks from the table and the entries answer alone: a lost catalog filament
+  (`lost.filaments`), a lost chosen process profile (`lost.processes`), one off the offered
+  list (`offered: false`), a saved setting not in `filament_settings` or `settings`, or out of
+  its entry's bounds. **Drop this setting**, beside such a setting's line, removes one name
+  from `filament_overrides` or `overrides` in a save. The process profile menu lists every
+  process profile of the entries answer that fits the printer profile. **Per-flow fields:** for
+  each `per_variant` setting the profile changes, one field for each nozzle flow among the
+  Onshape group's printer profiles (both when they hold both), checked by
+  `settings-at-bounds.json` as typed; an emptied field removes that flow's value. The line
+  naming a printer profile is its on-screen form, then ` · ` and the names of the printers that
+  select it, or ` · For download`, or nothing for the built-in default's printer profile.
 - **Before submitting,** the page refuses to submit a plate whose profile holds a saved
   setting the table lacks or a value its entry refuses, with the design's sentence (*proposed*
   `PROFILE_SETTING_LOST`); the slice service's codes are the backstop.
@@ -160,18 +184,17 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
     `TabFilament::build` (among them `filament_flush_temp` and
     `filament_flush_volumetric_speed`, whose lines are commented out there).
 - `filament_id` and `filament_settings_id` are not settings of the list; neither can be
-  replaced.
+  changed on the page (a built-in default profile may set `filament_id`, as G-Flex PETG does).
 - **Bounds PenguinSlicer adds** (in the classification, each with its reason, written into
   the table's entries so the bounds file, the page and the slice service share them):
   `filament_diameter` and `filament_max_volumetric_speed` above 0 (`min` 0 with
-  `min_exclusive`); under the recommended temperature option, `max` 350 for
-  `nozzle_temperature`, `nozzle_temperature_initial_layer`, `idle_temperature` and
-  `filament_tower_interface_print_temp`, 120 for the twelve plate temperatures, 70 for
-  `chamber_temperature` and `chamber_minimal_temperature`. Figures behind them: Orca's
-  `max_temp` 1,500; bed `max` 300; the highest `nozzle_temperature` in Bambu Lab's files 320
-  (`Generic PPS @BBL X1E`), highest `nozzle_temperature_range_high` 340 (`fdm_filament_pps`),
-  highest plate temperature 110 (`fdm_filament_pc`), highest chamber value 65 (in
-  `chamber_temperatures`, a key Orca 2.4.2's list does not hold).
+  `min_exclusive`); `max` 350 for `nozzle_temperature`, `nozzle_temperature_initial_layer`,
+  `idle_temperature` and `filament_tower_interface_print_temp`, 120 for the twelve plate
+  temperatures, 70 for `chamber_temperature` and `chamber_minimal_temperature`. Figures behind
+  them: Orca's `max_temp` 1,500; bed `max` 300; the highest `nozzle_temperature` in Bambu Lab's
+  files 320 (`Generic PPS @BBL X1E`), highest `nozzle_temperature_range_high` 340
+  (`fdm_filament_pps`), highest plate temperature 110 (`fdm_filament_pc`), highest chamber
+  value 65 (in `chamber_temperatures`, a key Orca 2.4.2's list does not hold).
 - Orca's Bambu Lab files hold keys the pinned Orca's list does not (`chamber_temperatures`,
   `filament_ramming_volumetric_speed`, `filament_pre_cooling_temperature`,
   `filament_overhang_*_speed` and others). The Filament tab cannot show them, and Orca 2.4.2
@@ -179,6 +202,50 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
 - `contracts/scripts/make_settings_bounds.py` writes `settings-at-bounds.json` for
   `filament_settings` as for `settings` (a `nil_allowed` entry gains `nil` as accepted and
   `NIL` as refused; a `min_exclusive` entry its bound as refused).
+
+## G-Flex PETG as an entry of the built-in default
+
+The built-in default's filament `dgflex` (*proposed* id), name "G-Flex PETG", colour
+`#9aa0a6`, `catalog_filament` `Generic PETG`, with one profile `dgflexstd`, name "Standard",
+purpose as today, `overrides` and `processes` as PETG's Structural (the H2S 0.6 mm High Flow
+nozzle's `0.24mm Balanced Quality @BBL H2S 0.6 nozzle`), and `filament_overrides` holding
+**every one of the 29 values the own filament profile's file replaces**, nothing left out: a
+`per_variant` one as `{standard, high_flow}` from the file's two values (`nozzle_temperature`
+and `nozzle_temperature_initial_layer` `{"standard": "230", "high_flow": "245"}`,
+`filament_flow_ratio`, `filament_retraction_length`, `filament_wipe` with `nil` for the
+standard nozzle), each other one as a string: the offered ones (`fan_min_speed` 10,
+`overhang_fan_speed` 100, `additional_cooling_fan_speed` 50, `slow_down_layer_time` 4,
+`filament_density`, `filament_cost`, `supertack_plate_temp` and the rest the classification
+offers) and the ones the page does not offer (`filament_id` `PMPE20`, `filament_vendor`
+`Polymaker`, `nozzle_temperature_range_high` 240, `temperature_vitrification`,
+`filament_prime_volume`, `filament_tower_ironing_area`, `filament_velocity_adaptation_factor`,
+the eight `hole_*` and `counter_*`, `impact_strength_z`, as the classification sorts them).
+
+**Built-in default profiles may hold settings the page does not offer.** The editing design's
+rule 10 allows, in the built-in default's file only, any name of `s_Preset_filament_options`
+and `filament_id`; a group's differences keep to `filament_settings`. The page sends them in
+the plate configuration's `filament_overrides` like any other. **The slice service accepts a
+name outside `filament_settings` only with the exact value a built-in default profile holds for
+it,** from its own copy of the built-in default's file in the repository (read at start; *proposed*
+`slice/src/penguin_slice/default_profile_values.json`, written from the front server's file by
+a fast test that fails when the two disagree), and refuses any other with
+`slice.bad_filament_overrides`, so no typed text reaches Orca.
+
+What follows: the summary's `material` is PETG and `filament_id` is `PMPE20`, as built, so the
+relay's preselection, the plate-clear line, the relay's `send` line and the sends report's name
+from `filament-profile-names.json` ("Polymaker G-Flex PETG") are unchanged, and `PMPE20` stays
+in that table for good. The written file's `name` (and so the summary's `filament_profile`) is
+`Generic PETG @BBL H2S` where it was `Polymaker G-Flex PETG @BBL H2S`, the one difference.
+**Tests:** a fast test that the entry's `filament_overrides` equal the own file's `settings`,
+every one of the 29; a real-Orca test slicing the sample part with the own filament profile
+and with the entry on the H2S 0.6 mm High Flow nozzle, the two G-code files equal but for the
+lines that name the filament profile; a hostile test that a page sending `filament_vendor`
+other than `Polymaker`, or `filament_id` other than a built-in default's, is refused.
+
+The own filament profile, its folder and `flatten_orca_profiles.py`'s own-profile rules stay
+while today's built-in default file is served to pages of before, and leave in the release
+after the one that retires that read (the editing design's 7-day rule), never in the same
+release, so the slice service and the front server need no deploy order.
 
 ## Contracts: To be built
 
@@ -201,147 +268,174 @@ Lab profile files at `slice/tools/orca/squashfs-root/resources/profiles/BBL/fila
   list in the order of `variants` for a `per_variant` setting, Orca's default where the
   profile holds none. `404 slice.unknown_filament` for an alias the catalog lacks or one with
   no filament profile for that printer profile. Example under `contracts/examples/to-be-built/`.
-- **`POST /profiles/check`.** Body `{"printers": [{"printer", "nozzle_flow"}],
-  "filament_profiles": [<entries, as in the configuration>], "profiles": [{"path":
-  "filaments[0].profiles[2]", "alias": "...", "filament_profile": "<id>" | null,
-  "processes": [{"printer", "nozzle_flow", "process"}], "overrides": {...}}]}`. The front
-  server sends only the entries the save adds or changes, and every printer profile the Onshape
-  group slices for. For each printer profile the entry's alias fits: the Onshape group's filament profile's
-  `settings` against `filament_settings` (names, values, the per-flow form) and the name
-  rules; each chosen process profile fits; `overrides` against `settings`. An alias that does
-  not fit a printer profile is skipped there, not refused. Answers `200 {"problems": []}`, or
-  `200 {"problems": [{"path", "printer", "report"}]}`, at most 50 (*proposed*). Each report is
-  a code below or `slice.profiles_not_offered`, `slice.bad_overrides`,
-  `slice.unknown_printer`. Body at most 512 kB (*proposed*). Reads no part and starts nothing;
-  the same functions the slice path runs.
+- **`POST /profiles/check`.** Body `{"printers": [{"printer", "nozzle_flow"}], "profiles":
+  [{"path": "filaments[0].profiles[2]", "alias": "...", "processes": [{"printer",
+  "nozzle_flow", "process"}], "overrides": {...}, "filament_overrides": {...}}]}`. The front
+  server sends only the profiles the save adds or changes, and every printer profile the
+  Onshape group slices for. For each printer profile the profile's alias fits:
+  `filament_overrides` against `filament_settings` (names, values, the per-flow form); each
+  chosen process profile fits; `overrides` against `settings`. An alias that does not fit a
+  printer profile is skipped there, not refused. Answers `200 {"problems": []}`, or `200
+  {"problems": [{"path", "printer", "report"}]}`, at most 50 (*proposed*). Each report is a
+  code below or `slice.profiles_not_offered`, `slice.bad_overrides`, `slice.unknown_printer`.
+  Body at most 512 kB (*proposed*). Reads no part and starts nothing; the same functions the
+  slice path runs.
 
 ### The plate configuration (`contracts/plate-configuration.md`)
 
-Three optional fields:
+One optional field:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `filament_overrides` | object | Settings replacing values of the filament profile `filament`, under Orca's names, one value string each, already resolved for the plate's nozzle flow. Only names of `filament_settings`, each value fitting its entry. A `per_variant` value is written for every variant the filament profile lists. Left out: none. |
-| `filament_profile_name` | string | The Onshape group's filament profile's name, for the summary's `filament_profile`, the file written for Orca and the log. 1 to 90 characters; none of U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029, nor a surrogate; not equal to a catalog filament profile's name or an alias. Left out: none. |
-| `filament_profile_id` | string | The Onshape group's filament profile's identifier, of the editing design's form, for the log only. With `filament_profile_name`. |
+| `filament_overrides` | object | Settings replacing values of the filament profile `filament`, under Orca's names, one value string each, already resolved for the plate's nozzle flow. Names of `filament_settings`, each value fitting its entry, or a name and value a built-in default profile holds (above). A `per_variant` value is written for every variant the filament profile lists. Left out: none. |
 
 The rule "Only the process profile's values are ever replaced" becomes "Only the process
 profile's and the filament profile's values are ever replaced; the printer profile's never
-are." Checks step 3 also checks the three fields. The summary's `filament_profile` is
-`filament_profile_name` when given, never cut at `" @"`. `material` and `filament_id` stay
-the parent's.
+are." Checks step 3 also checks the field. The summary's `filament_profile` and `material`
+stay the catalog filament profile's, and its `filament_id` too unless a built-in default
+profile sets it (G-Flex PETG's `PMPE20`).
 
 **How the slice service builds it.** In the slice job's scratch folder, under a file name of
 its own (*proposed* `filament.json`), the filament profile's flattened catalog form with each
 `filament_overrides` value written over it (a list of the profile's variant count for a
 `per_variant` setting; otherwise the value in the profile's own form, a list of one where it
-holds a list), `name` set to `filament_profile_name` by a JSON writer, and every other field,
-`filament_settings_id` (`[""]`), `compatible_printers` and `inherits` among them, left as
-the profile's. Orca slices with that file in place of the catalog's.
+holds a list), by a JSON writer, every other field, `name`, `filament_settings_id` (`[""]`),
+`compatible_printers` and `inherits` among them, left as the profile's. Orca slices with that
+file in place of the catalog's.
 
 New error codes (sentences follow the error report's rules):
 
 | Code | Kind | message | remedy |
 |---|---|---|---|
 | `slice.bad_filament_overrides` | user | `The filament setting ${name} cannot be changed here.` (not offered) or the value's sentence as for `slice.bad_overrides` | as `slice.bad_overrides` |
-| `slice.bad_filament_profile_name` | user | `The filament profile name ${name} cannot be used.` | `Choose another name.` |
-| `slice.filament_parent_lost` | user | `PenguinSlicer can no longer slice with the filament profile ${name}.` | `Choose another profile for this plate.` |
 | `slice.unknown_filament` | user | `PenguinSlicer does not have the filament ${alias} for this printer.` | `Choose a filament from the list.` |
 
-`detail` names the rule broken; none is `retryable`. A parent taken off the offered list is
-not refused: the slice service does not read the offered list.
+`detail` names the rule broken; neither is `retryable`. A catalog filament taken off the
+offered list is not refused: the slice service does not read the offered list. A lost catalog
+filament is refused by the wider catalog's fit check (`slice.profiles_not_offered`), after the
+page has marked it.
 
 ### The configuration (`contracts/configuration.md`, the editing design's format 2)
 
-- An entry of the editing design's list of Onshape group's filament profiles (0 to 40):
-
-  | Field | Type | Required | Meaning |
-  |---|---|---|---|
-  | `id` | string | yes | The editing design's identifier form, unique among the document's Onshape group's filament profiles |
-  | `name` | string | yes | As `filament_profile_name`; unique among the list |
-  | `catalog_filament` | string | yes | The parent: a catalog filament's alias |
-  | `settings` | object | yes | Recommended form: each value a string, or for a `per_variant` setting an object with `standard` and/or `high_flow`, each a string; a flow left out keeps the parent's. Other form: each value a string |
-  | `note` | string | no | As for the document |
-
-- A configuration profile gains `filament_profile` (optional, an `id` of that list),
-  and holds `processes` (optional, at most one for each printer profile:
-  `{printer, nozzle_flow, process}`), a shape the editing design owns and this design fills.
-- New invalid-document rules (front server, shape only): an entry breaking its row; two
-  entries of one `id` or one name; a `settings` name not 1 to 100 characters or a value not
-  of the form above; a `filament_profile` naming no entry, or an entry whose
-  `catalog_filament` differs from its filament's (the editing design's rule 10). The catalog
-  and the table are the slice service's checks.
+- The entry of a profile holds `filament_overrides` (optional): each value a string, or for a
+  `per_variant` setting an object with `standard` and/or `high_flow`, each a string; a flow
+  left out keeps the catalog filament's. The editing design owns the entry and its rule 10.
 - The annotated example's sentence "a group that needs another temperature needs another
-  Orca filament profile" becomes a pointer to the list.
+  Orca filament profile" becomes a pointer to `filament_overrides`.
 
 ### The wizard and the front server (`contracts/wizard-front-server.md`)
 
 - **`GET /api/filament-values`** passes the slice service's answer on. Signed in, Onshape
   group checked, repeat safe. `503 front.slice_unreachable` when the slice service cannot be reached.
-- **Inside the editing design's `PUT /api/configuration`:** before writing, when the new
-  document adds or changes (by `id`, compared by value) an Onshape group's filament profile's `catalog_filament`
-  or `settings`, or a profile's `filament_profile`, `overrides` or `processes`, the
-  front server asks `POST /profiles/check` with those entries and the Onshape group's printer
-  profiles (its printers' selected ones and those for download). A problem answers `422
-  front.configuration_invalid` with the slice service's report as the sentence and `where`
-  `{"path", "printer"}`. The slice service unreachable, or answering `404` (a slice service of
-  before), answers `503 front.slice_unreachable` and writes nothing. A
-  rename, a removal and any other change are written without asking.
+- **Inside the editing design's `PUT /api/configuration`:** before writing, when the merged
+  configuration adds or changes (by profile `id`, compared by value) a profile's `overrides`,
+  `filament_overrides` or `processes`, the front server asks `POST /profiles/check` with
+  those profiles and the Onshape group's printer profiles (its printers' selected ones and
+  those for download). A problem answers `422 front.configuration_invalid` with the slice
+  service's report as the sentence and `where` `{"path", "printer"}`. The slice service
+  unreachable, or answering `404` (a slice service of before), answers `503
+  front.slice_unreachable` and writes nothing. A rename, a removal and any other change are
+  written without asking.
+
+## A profile made on the page, shipped with PenguinSlicer
+
+- **The command** (*proposed* `python -m penguin_front profile-to-default --group <id>
+  --filament <name> --profile <name>`, with `make -C front profile-to-default ARGS=...`), run by
+  an agent with the state bucket's credentials, outside every suite: reads the Onshape group's
+  merged configuration, takes the named profile's entry unchanged but for a new fixed id of the
+  built-in default's form, and writes it into the built-in default's file under the built-in
+  default's filament of the same `name` and `catalog_filament`, else as a new filament with
+  that one profile (its name, colour and catalog filament copied, a new fixed id); appends to
+  `changes` the line `{"what": "profile", "how": "added", "id", "name", "filament"}` dated in
+  Pacific time (so `default_version` moves), never naming the Onshape group or a person. It
+  prints the change for the pull request and writes nothing else. Whoever runs it reads the
+  profile's name and purpose first: a user typed them, and they reach every Onshape group.
+- **Its refusals**, each a sentence on the command's output and exit status 2, nothing
+  written: "The built-in default already has a profile named Low fan under PETG."; "The
+  built-in default already has a filament named PETG on another catalog filament (Bambu PETG
+  HF)."; "The catalog no longer holds the filament Generic PETG that Low fan prints with." (or
+  "does not offer"); "The catalog no longer holds the print settings 0.24mm Balanced Quality
+  @BBL H2S 0.6 nozzle that Low fan chose." (or "does not offer"); and "The written file would
+  break a rule of the built-in default: <the rule>." after checking the result by the built-in
+  default's own rules.
+- **The tests** (front server, fast suite), the command's function on a built-in default in a
+  temporary folder: a profile saved through `PUT` with every kind of field (process and
+  filament changes, a per-flow value, two chosen process profiles) copied **under an existing
+  filament** and **as a new filament** (its name, colour and catalog filament carried); in each
+  case the written file passes the built-in default's rules and the slice service's fake check,
+  its ids are new and of the default's form, `changes` gained the line and `default_version`
+  moved; read through `GET ?shape=new` by an Onshape group with no differences, the plate
+  configuration the page would build (`overrides`, `filament_overrides`, `processes`) equals the
+  source Onshape group's for each printer profile the source slices for and for one it does
+  not; the source Onshape group's own read shows its own entry once, and its history shows no
+  PenguinSlicer entry for it; each refusal above produced on purpose.
 
 ## How a plate is sliced: where the checks live
 
-- One function in the slice service checks an Onshape group's filament profile for a printer profile
-  and is called by `POST /profiles/check` and the plate configuration's step 3 (*proposed*
-  beside `settings_table.validate_overrides`, which takes the array to check against).
-- At save, a value equal to the parent's is dropped by the page; the check does not refuse
-  it (an own filament profile's build does, since its file is hand-written).
+- One function in the slice service checks a profile's changes for a printer profile and is
+  called by `POST /profiles/check` and the plate configuration's step 3 (*proposed* beside
+  `settings_table.validate_overrides`, which takes the array to check against).
+- At save, a value equal to the catalog filament's is kept as typed; the check does not refuse
+  it.
+- **Every profile of the built-in default meets the save's checks:** a fast test in the slice
+  service runs the check function over each built-in default profile for every catalog printer
+  profile its catalog filament fits (beside today's check of the configurations' profiles), and
+  the real-Orca suite slices each built-in default profile once on the printer profile named
+  in the test's table (the H2S 0.6 mm High Flow nozzle for today's six and G-Flex PETG).
 
 ## What the printer is told at Send
 
 - No change to the relay, the connector or the start command. `plate_fit.py` reads
-  `material` and `filament_id` from the summary as today; both are the parent's.
-- The relay's line `send` carries `needs.filament_profile`, the Onshape group's name uncut;
-  `filament_profile_names.json` is unchanged.
+  `material` and `filament_id` from the summary as today; both are the catalog filament's for
+  a page-made profile, and G-Flex PETG keeps `PMPE20`, so its Send step is as built.
+- The relay's line `send` is unchanged; `needs.filament_profile` is the catalog filament
+  profile's short name. The log reader's `--report sends` adds the filament's and the
+  profile's names from the slice job's line of the same slice (`filament_name`,
+  `profile_name`, below), reading slice lines from two hours before the span (a sliced file's
+  life), so "name not known" shows only when that line is lost.
+- **Who supplies the names.** The page's submit of a plate (`POST /api/slices`, To be built in
+  `contracts/wizard-front-server.md`) carries `config_filament_id` and `config_profile_id`; the
+  front server reads the names from the Onshape group's merged configuration and writes them
+  into the slice job's line, so no page text is trusted. A front server test: a submit naming a
+  renamed profile's id writes the new name; an unknown id writes "name not known".
 
 ## When things fail
 
 - The page refuses nothing the slice service would accept and accepts nothing it would
   refuse, by `settings-at-bounds.json`. A check refusal at save shows in the dialog or the
   section with its sentence.
-- Full: the page refuses before `PUT` at 40 Onshape group's filament profiles or a serialized
-  document over 262,144 bytes; the front server's rules remain the backstop.
+- Full: the page refuses before `PUT` a serialized document over 262,144 bytes; the front
+  server's rules remain the backstop.
 
 ## What is kept where
 
-- The slice job's existing line gains `filament_overrides` (the count),
-  `filament_profile_name` and `filament_profile_id`. The editing design's history line kind
-  `group_filament_profile` covers the list. No line carries a setting's value beyond what the
-  history already keeps.
-- Sentry: `filament_profile_name` and a profile's name are allowed fields, as names an
-  Onshape group gives, in [the Sentry design](2026-12-15-sentry-design.md)'s fixed list; the
-  values and `filament_overrides` names are not sent.
+- The slice job's existing line gains `filament_overrides` (the count), `config_filament_id`,
+  `filament_name`, `config_profile_id` and `profile_name` (the configuration's identifiers and
+  names, named apart from Orca's `filament_id`, which the sliced file's summary and the relay's
+  `needs.filament_id` keep). The editing design's history line kind `profile_settings` covers a change of
+  settings. No line carries a setting's value beyond what the history already keeps.
+- Sentry: a filament's and a profile's name are allowed fields, as names an Onshape group
+  gives, in [the Sentry design](2026-12-15-sentry-design.md)'s fixed list; the values and
+  `filament_overrides` names are not sent.
 
 ## Older pages and deploys
 
-- The page sends `filament_overrides` only when non-empty and the two name fields only for a
-  Onshape group's filament profile.
-- An older page reads the editing design's format 2 without this design's fields. Needed
-  from that design: its page leaves out every profile whose `filament_profile` is set, so an
-  older page never offers such a profile and never slices its parent in its place. A plate
-  on such a profile changes profile with today's `CONFIG_PROFILE_GONE` notice.
+- The page sends `filament_overrides` only when non-empty.
+- A page of before reads only today's format 1 document (the editing design), which holds no
+  profile with filament changes, so it never slices such a profile's catalog filament plain;
+  today's built-in default file, whose G-Flex PETG names the own filament profile, is served to
+  it, and that profile stays in the catalog meanwhile.
 
 ## Limits
 
 | Limit | Value | Where |
 |---|---|---|
-| Onshape group's filament profiles in a configuration | 40 (the editing design's table holds it) | configuration rule, page |
-| Onshape group's filament profile name | 1 to 90 characters, bound above | configuration, plate configuration |
-| configuration profile name, purpose | 1 to 40, 1 to 120 | configuration |
+| profile name, purpose | 1 to 40, 1 to 120 | configuration |
 | configuration document | 262,144 bytes | configuration rule 1 |
 | `POST /profiles/check` body; problems in one answer | 512 kB; 50 (*proposed*) | slice service |
 
-About 110 settings may be offered; an Onshape group's filament profile replacing every one at about
-60 bytes each is about 7 kB, so 40 of them pass the document's limit, which then binds first.
+About 110 filament settings may be offered; a profile changing every one at about 60 bytes
+each is about 7 kB, so the document's limit binds after about 35 such profiles.
 
 ## Tests, by level
 
@@ -355,43 +449,45 @@ Each behaviour once, at the lowest level that shows it.
   - the check, each refusal producing its code: a name outside `filament_settings` (one
     misspelled, `filament_type`, `filament_start_gcode`), a value of the wrong form, out of
     bounds, at an exclusive bound, `nil` where not allowed, a per-flow object on a setting
-    that is not `per_variant`, a lost parent, an alias not fitting one printer profile
-    skipped, a name equal to a catalog name and to an alias;
-  - **hostile input:** into every offered filament setting and into the name, values holding
-    a G-code line (`M104 S999`), Orca's template braces (`{nozzle_temperature}`), `;`, a line
-    break, U+0085, U+2028, `../../etc`, a NUL and a 41-digit figure: every setting refuses
-    each (a 39-digit figure is accepted only where no greatest value applies, and the slice
-    job's time limit ends such a slice as an error report, which a fast test holds); the
-    name refuses the control and line-end characters and writes the rest as plain text in
-    the JSON file's `name` field only; the file's own name never changes;
+    that is not `per_variant`, a lost catalog filament, an alias not fitting one printer
+    profile skipped;
+  - **hostile input:** into every offered filament setting, values holding a G-code line
+    (`M104 S999`), Orca's template braces (`{nozzle_temperature}`), `;`, a line break, U+0085,
+    U+2028, `../../etc`, a NUL and a 41-digit figure: every setting refuses each (a 39-digit
+    figure is accepted only where no greatest value applies, and the slice job's time limit
+    ends such a slice as an error report, which a fast test holds); the file's own name never
+    changes;
   - the build: the written file equals the profile's catalog form with the overrides over it
-    (a `per_variant` value repeated for each variant), only `name` set,
-    `filament_settings_id` untouched; the summary's `filament_profile` is the Onshape group's
-    filament profile's name uncut, `material` and `filament_id` the parent's;
+    (a `per_variant` value repeated for each variant), `name` and `filament_settings_id`
+    untouched; the summary's `filament_profile`, `material` and `filament_id` the catalog
+    filament profile's;
   - `POST /profiles/check` for two printer profiles and `GET /filament-values` answers and
     refusals, held to their examples; `settings-at-bounds.json` over `filament_settings`.
 - **Slice service, real-Orca suite:** one slice of the sample part with
   `filament_overrides` `{"nozzle_temperature": "240", "fan_max_speed": "50"}` over Generic
   PETG's H2S filament profile, asserting the file's later-layer temperature and the fan
-  command, with a `filament_profile_name` holding `M104 S300 {nozzle_temperature} ;x`:
-  asserts no line of the G-code starts with `M104 S300`, nothing is expanded, and records
-  where the name appears (G-code comment, the 3MF's settings and XML). One more slice each
-  with `filament_diameter` and `filament_max_volumetric_speed` at their least accepted value
-  records what Orca does. Shows what no fake can: Orca takes the built file.
+  command; the built-in default's G-Flex PETG Standard sliced on the H2S 0.6 mm High Flow
+  nozzle, asserting 245 °C; one more slice each with `filament_diameter` and
+  `filament_max_volumetric_speed` at their least accepted value records what Orca does. Shows
+  what no fake can: Orca takes the built file.
 - **Front server, fast suite:** the save asks the fake slice service's check only for the
-  triggering changes, with the Onshape group's printer profiles; writes nothing on a problem (`422`,
-  path and printer kept), on an unreachable slice service or a `404` (`503`); a rename and a
-  removal never ask; `GET /api/filament-values` passes through; the new shape rules each
-  produce `configuration_invalid` with the path.
+  triggering changes, with the Onshape group's printer profiles; writes nothing on a problem
+  (`422`, path and printer kept), on an unreachable slice service or a `404` (`503`); a rename
+  and a removal never ask, nor a filament added with its empty profile; `GET
+  /api/filament-values` passes through; `filament_overrides` breaking its form (a plain string
+  for a `per_variant` setting among them) produces `configuration_invalid` with the path; the
+  copy command's tests above; G-Flex PETG's entry against the own file; `--report sends`
+  naming filament and profile from the slice job's line.
 - **Wizard, fast suite:** the tabs and counts; values asked on opening advanced settings
   only, and the tab's failure state; the Filament tab's first line; ` (filament)`; the
   per-flow line shown and not shown (one variant); both nil labels; the temperature note for
-  a changed value only, at and past each bound; the save documents for new and replace, with
-  and without filament changes, shared, derived name taken (` 2`), orphan removed; each
-  Save again case, including an Onshape group's filament profile gone; the Profiles section's
-  `processes` menu with Automatic, marks for lost and not offered, Drop this setting, remove
-  (only profile disabled); the refusal before submitting; the plate configuration's new
-  fields sent only when needed; the value check against `settings-at-bounds.json`.
+  a changed value only, at and past each bound, and the ceiling's refusal; the save documents
+  for new and replace, on a built-in default filament and on an added one, with and without
+  filament changes, every typed value kept, and the Replace test above; each Save again case;
+  the Profiles section's `processes` menu with Automatic and its line's three forms, the
+  per-flow fields, marks for lost and not offered, Drop this setting, remove (only profile
+  disabled); the "Also set by" list; the refusal before submitting; `filament_overrides` sent only when needed; the
+  value check against `settings-at-bounds.json`.
 - **Contracts' scripts:** `check_to_be_built.py` over the new examples;
   `check_user_words.py` over the new sentences.
 - **No joined test.** The parts' agreement is held by the shared bounds file and the contract
@@ -399,9 +495,10 @@ Each behaviour once, at the lowest level that shows it.
 
 ## Fakes
 
-- The wizard's fake front servers: a format 2 configuration with Onshape group's filament profiles,
-  the editing design's `409` with a given newer document, `GET /api/filament-values` from an
-  example and failing on demand, the table with `filament_settings`.
+- The wizard's fake front servers: a merged configuration with profiles holding
+  `filament_overrides`, the editing design's `409` with a given newer document, `GET
+  /api/filament-values` from an example and failing on demand, the table with
+  `filament_settings`.
 - The front server's fake slice service: `POST /profiles/check` answering a given problem
   list, `404`, or nothing; `GET /filament-values`.
 - No fake of an outside system changes: Orca is real in the real-Orca suite, and the printer
@@ -413,13 +510,13 @@ Each behaviour once, at the lowest level that shows it.
 
 | Principle | Where stated | Conforms or amends |
 |---|---|---|
-| Errors: every failure an error report, each with a test | plan, standing requirements | Conforms: four new codes, each tested |
+| Errors: every failure an error report, each with a test | plan, standing requirements | Conforms: two new codes, each tested |
 | Words: no "student", "mentor", "team" | plan | Conforms |
-| Deploys: no interruption, old and new together | plan; architecture | Conforms: slice service first, optional fields, page reload; the document's format is the editing design's |
+| Deploys: no interruption, old and new together | plan; architecture | Conforms: slice service first, optional field, page reload; the own filament profile kept while pages of before are served |
 | Retrying: one policy | plan | Conforms: Save again is a press; only a lost answer is repeated |
-| Supportable from the server | plan | Conforms: the slice job's line names the Onshape group's filament profile by id and name and counts its overrides |
+| Supportable from the server | plan | Conforms: the slice job's line names filament and profile by id and name and counts the filament changes |
 | Upstream code: taken routinely, never copied | plan | Conforms; the table's builder reads two more places of Orca's source |
-| Uploaded files as hostile input | architecture, Security | Amends by extension: typed filament values reach Orca, bounded by kind; no text setting offered; the name bounded and written by the slice service |
+| Uploaded files as hostile input | architecture, Security | Amends by extension: typed filament values reach Orca, bounded by kind; no text setting offered; no typed name reaches Orca |
 | Nothing read from the state bucket can start a print | architecture, Security | Conforms |
 | Inside an Onshape group no further limit | architecture, Security | Conforms |
 | What reaches Sentry | Sentry design | Conforms: names an Onshape group gives are allowed, values not sent |
@@ -431,13 +528,11 @@ Each behaviour once, at the lowest level that shows it.
 | Mechanism | Adversary | Note |
 |---|---|---|
 | Only `filament_settings`, no text setting, values by kind, at slice | Any signed-in person, who can make an Onshape group of their own, against the slice container | Real: G-code templates go through Orca's macro processing on the server |
-| The name's bound, written only into `name` by a JSON writer | The same | Real |
-| The slice service names its own files | The same, against a path made of typed text | Real |
+| The slice service names its own files and keeps the catalog's profile name | The same, against a path or a line made of typed text | Real |
 | The check inside the save | None; it tells the user at save, for every printer profile | Correctness |
 | The check again at slice | None; documents saved before an Orca upgrade | Correctness |
-| Name not a catalog name | None; keeps the log and the report of sends unambiguous | Correctness |
-| Material not offered | None; keeps the Send step's material check true | Correctness |
-| Temperature ceilings (recommended) and note | None; a typing slip by a user of the Onshape group | A guard against a mistake, not a defence |
+| Material and filament id not offered | None; keeps the Send step's material check true | Correctness |
+| Temperature ceilings and note | None; a typing slip by a user of the Onshape group | A guard against a mistake, not a defence |
 | Save again on a newer document | None; two users of one Onshape group at once | Correctness |
 
 No mechanism defends against a user of the same Onshape group.
@@ -447,13 +542,11 @@ No mechanism defends against a user of the same Onshape group.
 | System | Assumption | Ground | If wrong |
 |---|---|---|---|
 | Orca 2.4.2 | It slices with a filament profile written as a flattened file with replaced settings over it | Seen Sun 2026-12-13 for G-Flex PETG (same form, built at release); the real-Orca test keeps it | The real-Orca test fails; nothing ships |
-| Orca 2.4.2 | A `name` other than the catalog's, with `filament_settings_id` `[""]`, is accepted | Believed; the real-Orca test shows it | The real-Orca test fails; the build sets the name differently |
 | Orca 2.4.2 | For a `per_variant` setting it slices with the value of the printer's nozzle variant | Seen: G-Flex PETG's 245 °C (High Flow value) in the sliced file | The page writes one value for every variant, so no wrong value prints |
 | Orca 2.4.2 | Its `min`/`max` are what it accepts; a strange value inside them ends within the slice job's limits | Believed; the real-Orca test records the least diameter and flow limit | A slice fails with Orca's sentence under Details, or meets the time limit as an error report |
-| Orca 2.4.2 | It copies the name into the G-code as a comment and into the 3MF's settings, escaped | Believed; the G-code writer is not in the fetched source | The name's bound keeps it one line; the real-Orca test records where it goes |
 | Orca 2.4.2 | Its filament option names never equal a process option's | Read: one `PrintConfigDef` | The table builder fails on a name in both arrays (a test) |
-| H2S | It prints an Onshape group's filament profile as its parent, the material and id being the parent's | Believed: only catalog profiles printed (a 255 °C PETG file from a slot set to PolyLite PETG, Sun 2026-12-13); G-Flex PETG never printed | The printer waits for a person at the start, which the page shows; the first such print is the calibration run |
-| H2S | It refuses or caps a nozzle temperature beyond its hotend's | Believed, no source | Under the recommended option the ceiling binds first; under a note only, a slip reaches the hotend |
+| H2S | It prints a profile's filament changes as its catalog filament, the material and id being the catalog filament's | Believed: only catalog profiles printed (a 255 °C PETG file from a slot set to PolyLite PETG, Sun 2026-12-13); G-Flex PETG never printed | The printer waits for a person at the start, which the page shows; the first such print is the calibration run |
+| H2S | It refuses or caps a nozzle temperature beyond its hotend's | Believed, no source | The ceiling binds first |
 | Onshape, Sentry, Railway, R2 | No new assumption | — | — |
 
 ## Differences from the code as built
@@ -465,13 +558,21 @@ No mechanism defends against a user of the same Onshape group.
   type rule for text, no added bounds; `contracts/settings-table.md`: no `filament_settings`,
   `nil_allowed`, `nil_label` or `min_exclusive`.
 - `slice/src/penguin_slice/settings_table.py`, `print_config.py`, `web.py`: no
-  `filament_overrides`, no name fields, no filament build at slice time, no `GET
-  /filament-values`, no `POST /profiles/check`, none of the four codes; `plate_needs` cuts
-  every name at `" @"`. `contracts/slice-http-interface.md`, `contracts/plate-configuration.md`
-  and `contracts/error-report.md` gain them.
-- `front/src/penguin_front/configuration.py`: no Onshape group's filament profiles, no call to the
-  check; no `GET /api/filament-values`; `contracts/configuration.md` and
-  `contracts/wizard-front-server.md` gain them.
+  `filament_overrides`, no filament build at slice time, no `GET /filament-values`, no `POST
+  /profiles/check`, neither of the two codes. `contracts/slice-http-interface.md`,
+  `contracts/plate-configuration.md` and `contracts/error-report.md` gain them.
+- `front/src/penguin_front/configuration.py`: no `filament_overrides`, no call to the check; no
+  `GET /api/filament-values`; no copy command; `contracts/configuration.md` and
+  `contracts/wizard-front-server.md` gain them. The log reader's `--report sends` names the
+  filament profile from `filament-profile-names.json`; the slice job's line names no filament
+  or profile of the configuration.
+- G-Flex PETG, as listed under "The problem": the own filament profile becomes the built-in
+  default's entry above, with all 29 values, fitting every printer profile Generic PETG fits
+  (as built, the H2S's 0.4 and 0.6 mm nozzles only), its written file named `Generic PETG @BBL
+  H2S`; the own filament profiles and their build rules leave in the release after the one that
+  stops serving pages of before, with the G-Flex plan's tests of the own profile; `PMPE20`
+  stays in `filament-profile-names.json`. The slice service gains its copy of the built-in
+  default's values for settings the page does not offer.
 - `contracts/scripts/make_settings_bounds.py` covers `settings` only.
 - The guides and details of the wizard, the front server and the slice service describe
   advanced settings, the configuration and the table as process settings only; each gains this.

@@ -113,7 +113,7 @@ Each is produced on purpose by a test, and its sentences pass
 | `delivery.plate_for_another_model` | 409 | The plate's `printer_model` and the printer's model are both known and differ, compared in the one form of a model | The design's words |
 | `delivery.storage_card_missing` | 409 | `needs_storage_card` and the card reads 0 | The design's words, with the model's name |
 | `delivery.storage_card_problem` | 409 | `needs_storage_card` and the card reads 2 or 3 | "... reports a problem with its storage card ..." |
-| `delivery.start_refused_unverified` | (delivery job's end) | The start's answer has `result` failed and `reason` naming verification (claim) | The design's words, with the Developer Mode steps |
+| `delivery.start_refused_unverified` | (delivery job's end) | The start's answer has `result` failed and `reason` naming verification (claim) | The design's words: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again.", with the link "How to check" to the guide page's section for the family |
 
 All but the last are refusals at the send and in `for_plate`, never failures of the
 service. A card state the report does not give refuses nothing: the upload's own failure
@@ -121,7 +121,8 @@ then speaks. `delivery.signed_commands_possible` goes in `printer_warnings` when
 as hexadecimal, has bit `0x20000000` set, or `fun` is empty and `flag3` has bit `0x10` set
 (claim, ha-bambulab; `fun` clear on the H2S, seen Sat 2026-12-05). A `fun` of another form is
 a `printer_report_unread` line and no warning. `upload_refused` and `start_not_shown` gain
-one step: the Developer Mode switches at the family's `screen_place`.
+one step, "Check that LAN Only Mode and Developer Mode are on.", with the link "How to check"
+to the guide page's section for the family (the page names no place on the printer's screen).
 
 ### The sliced file's summary (the wider profile catalog's change)
 
@@ -207,14 +208,52 @@ replaced as in everything passed on.
   whole print is read right from that model's messages. The record goes beside
   [what the H2S sends](../orchestration/printer/h2s-messages.md), one file per model
   (*proposed* `<model>-messages.md`).
-- **The guide pages.** `docs/guides/how-to-pair-a-printer.md` (or the page the design for
-  several printers makes of it) gains "Where to find these on other Bambu Lab models" and
-  "Which models PenguinSlicer sends to", each model with its standing in words ("printed on",
-  "not yet printed on", "slicing and download only"). A front server test compares that list
-  with `MODEL_FAMILIES`. A new guide, *proposed* `docs/guides/first-prints-on-a-new-model.md`,
-  holds the short list for a person at the printer: one print to its end, a stop from
-  PenguinSlicer while it prints, a pause and a resume at the printer's screen, and, for a P1
-  or A1, a send with the card taken out.
+## The guide pages
+
+Each is made from `docs/guides/<guide>.md` with `front/scripts/render_guide.py`, as today's
+guide pages are, and written to the rules for a guide for a person in `CLAUDE.md`.
+
+- **"Getting a Bambu Lab printer ready for PenguinSlicer"** (new, *proposed*
+  `docs/guides/bambu-lab-printer-ready.md`, served at `/guides/bambu-lab-printer-ready`), linked
+  from the add-printer screen's sentence ("What this changes on the printer"), its link beside
+  the fields ("Where to find these on the printer's screen") and the signed-commands warning
+  ("How to check"). Its content, to be written at the build:
+  - what PenguinSlicer needs: LAN Only Mode and Developer Mode both on, and why (since Bambu
+    Lab's firmware of January 2025 a printer takes another program's commands only so);
+  - what that changes on the printer: it no longer connects to Bambu Lab's cloud, so the
+    Bambu Handy app and printing from Bambu Studio over the internet stop working for it, and
+    it no longer updates its firmware by itself (guide; believed); turning LAN Only Mode off
+    brings them back, and PenguinSlicer then cannot reach the printer (believed; to be seen at
+    the H2S, with whether the printer must sign in again);
+  - that Bambu Lab gives no customer support for Developer Mode (post of Mon 2025-01-20);
+  - for each family, a section with where the two switches are on its screen
+    (`screen_place`) and where the serial number, IP address and access code are read;
+  - for the P1 and A1 families, that the printer prints only from a microSD card, which must
+    be in it;
+  - "Which models PenguinSlicer sends to", each model with its standing in words ("printed
+    on", "not yet printed on", "slicing and download only"); a front server test compares
+    that list with `MODEL_FAMILIES`.
+- `docs/guides/how-to-pair-a-printer.md` (or the page the design for several printers makes
+  of it) links the new page in place of explaining the modes.
+- **"First prints on a new model"** (new, *proposed* `docs/guides/first-prints-on-a-new-model.md`):
+  the short list for a person at the printer (one print to its end, a stop from PenguinSlicer
+  while it prints, a pause and a resume at the printer's screen, and, for a P1 or A1, a send
+  with the card taken out); that PenguinSlicer developers read the messages of those prints,
+  which PenguinSlicer keeps; and that until they have, what PenguinSlicer shows about a print
+  on that model may be wrong, so the printer's own screen is the one to watch.
+
+## Fault sentences
+
+`make -C delivery fault-tables` takes today's seven tables from Orca's repository at the tag
+in `relay/pyproject.toml`, and gains a second source: for the X1, P1 and A1 families'
+prefixes (to be read from the first printer of each, or from Bambu Lab's host as Orca's
+`HMS.cpp` asks it), the tables Bambu Lab's server answers, in the same `hms_<language>_<prefix>`
+form, fetched over HTTPS by the command only, at a release, by an agent, and committed beside
+the others with the date and address they came from. No component fetches them at run time,
+and no fast test reaches the server (the command's parsing is tested on a recorded answer). A
+fault code no table holds, or a family whose table the server did not give, shows today's
+sentence with the code, as built. The address Orca's `HMS.cpp` uses is read from its source
+at the build; that the server answers a program other than Bambu Lab's is believed.
 
 ## Tests, by level
 
@@ -235,9 +274,12 @@ Each behaviour once, at the lowest level that shows it.
 - **Relay against the simulated printer (`test-sim`):** each new scenario read as its
   family's rows say.
 - **Front server, fast:** the guide page's list against the table; `printer_model` passed
-  into the relay's plate needs.
+  into the relay's plate needs; the two new guide pages equal what `render_guide.py` makes of
+  their sources.
+- **Printer delivery, fast:** the fault-table command's parsing of a recorded answer of Bambu
+  Lab's server; a code no table holds read as today.
 - **Wizard, fast (Node):** the model rows, a printer that is not supported absent from the
-  main screens and shown with its line on the printers' screen, the first-prints paragraph at
+  main screens and shown with its line on the printers' screen, the first-prints line at
   the addition and on the printers' screen and absent from the Send step, `printer_warnings`,
   and the previous page's `printer-model.js` reading the new examples' verdict whole.
 - **Joined suite:** nothing new. Each behaviour is shown by a fake that orders events.
@@ -260,9 +302,9 @@ log: `p1_changes_only_print`, `p1_slot_emptied_before_start`, `p1_no_card`,
 | Principle | Where stated | Conforms or amends |
 |---|---|---|
 | Errors: every failure an error report with a code and a test | the plan, "Errors" | conforms |
-| Words: no "team", "student" or "mentor" | the plan, "Words" | conforms; "the people who run PenguinSlicer" is the one name, on screen and in the documents |
+| Words: no "team", "student" or "mentor" | the plan, "Words" | conforms; "PenguinSlicer developers" is the one name, on screen and in the documents |
 | Supportable from the server | the plan | conforms: the lines, the connector's notes for a believed model |
-| Upstream code: read Orca, never copy its code | the plan, CLAUDE.md | conforms for code; the fault tables are data taken whole, whose licence position is unsettled and put to the owner |
+| Upstream code: read Orca, never copy its code | the plan, CLAUDE.md | conforms for code; the fault tables are data taken whole by a command at a release, whose licence position is unsettled and stated as a risk in the design |
 | Deploys, and one printer connector release | the plan; the owner's direction; ruling 10 | conforms: ships in the several printers design's release; the previous page reads the verdict |
 | Tests | the plan, "Tests" | conforms: no real printer, fake clock for the gate |
 | What may go to Sentry | ruling 11 | conforms: model, family, printer id and name only |
@@ -303,9 +345,10 @@ No mechanism defends against the owner or a user of the same Onshape group.
 | The printer's certificate carries its serial number | the H2S | seen on the H2S, believed elsewhere | The serial check refuses before any access code is sent |
 | A printed file can be removed from a card | the H2S's store | believed | The file stays on the card; a line says so |
 | The X1, P1 and A1 have no fault sentences in Orca's local tables | Orca's `resources/hms` and `HMS.cpp` | src | None |
-| Orca's tables carry no licence of their own beyond Orca's AGPL | Orca's README; the folder's listing | src, part read | The owner's choice on fault sentences settles it |
+| Bambu Lab's server gives those families' tables to the command | `HMS.cpp` fetches them (src); its terms not read | believed | Those codes show today's sentence with the code |
+| Orca's tables carry no licence of their own beyond Orca's AGPL | Orca's README; the folder's listing | src, part read | A reading of the terms settles it; the design states it as a risk |
 | A firmware update in LAN Only Mode needs a person's act | guide | guide | Printers could lose Developer Mode unchosen |
-| Turning LAN Only Mode off brings the cloud back | none read | believed; can be seen at the H2S | The cost paragraph's sentence changes |
+| Turning LAN Only Mode off brings the cloud back | none read | believed; can be seen at the H2S | The guide page's sentence changes |
 | Stop, pause and resume messages are the same for every model | Bambu Studio and Orca source | src | A stop refused; the existing refusal reading shows it |
 
 ## Differences from the code as built
@@ -326,8 +369,11 @@ No mechanism defends against the owner or a user of the same Onshape group.
 - `delivery/simulator/printer.py`: the new scenario keys beside `reports`.
 - Contracts: the printer object, the connector and the relay, under "To be built" with
   examples under `contracts/examples/to-be-built/`.
+- `make -C delivery fault-tables`: today it reads Orca's repository only; it gains Bambu
+  Lab's server for the X1, P1 and A1 families.
 - `delivery/README.md` "Which printers are supported" and "The printer's required mode",
-  `delivery/README-details.md`, `docs/guides/how-to-pair-a-printer.md`, the plan's backlog
+  `delivery/README-details.md`, `docs/guides/how-to-pair-a-printer.md`, the two new guide
+  pages, the plan's backlog
   entry "Other Bambu Lab models" (closed by this work, beside the entry
   [Two-nozzle printers](../plans/penguin-slicer-plan.md#known-future-work)), and the scenarios'
   README.

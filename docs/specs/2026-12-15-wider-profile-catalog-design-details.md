@@ -23,7 +23,7 @@ Orca was not run.
 | the Onshape group's filament | a configuration's filament entry, which names one alias ([editing an Onshape group's configuration](2026-12-15-editing-a-groups-configuration-design-details.md) owns the shape) |
 | filament profile | a filament profile's full Orca `name` |
 | process profile | a process profile's full Orca `name`; on screen the part before `" @"` |
-| configuration profile | a configuration's profile entry, with its chosen process profiles as `(printer, nozzle_flow) → name`, in the order chosen (the editing design's shape) |
+| profile | the entry of a profile in a configuration, with its chosen process profiles as `(printer, nozzle_flow) → name`, in the order chosen (the editing design's shape) |
 | offered list | `slice/src/penguin_slice/profiles/offered.json` (*proposed* path) |
 | lost | a name a configuration holds that the entries answer lists under `lost` |
 
@@ -70,16 +70,18 @@ them were counted on Wed 2026-12-16 from the same tree.
   process name before `" @"` has two process profiles that fit it.
 - Aliases that fit a model of the catalog (any printer profile): A1 198, A1 mini 171, H2S 109,
   P1P 209, P1S 220, P2S 100, X1 202, X1 Carbon 220, X1E 213.
-- Aliases fitting each printer profile, with the variant-string rule (the owner's choice,
-  option A) against `compatible_printers` alone (option B): every standard form and every
-  A1 form loses none. High Flow forms: H2S and P2S lose 27 each (all
-  addnorth; H2S 82 of 109); P1P 0.4 132 of 208, 0.6 116 of 187, 0.8 117 of 188; P1S 0.4
+- Aliases fitting each printer profile by `compatible_printers` alone (the rule taken: a
+  filament with no High Flow form is offered on a High Flow nozzle with its standard values),
+  and of those, the ones with a form for the flow (the variant string present): every
+  standard form and every A1 form has all. High Flow forms: H2S and P2S 82 of 109 (the 27
+  without are all addnorth's); P1P 0.4 132 of 208, 0.6 116 of 187, 0.8 117 of 188; P1S 0.4
   134 of 219, 0.6 113 of 193, 0.8 106 of 186; X1 0.4 107 of 201, 0.6 85 of 174, 0.8 84 of
   173; X1 Carbon 0.4 133 of 219, 0.6 112 of 193, 0.8 105 of 186; X1E 0.4 130 of 212, 0.6
-  109 of 186, 0.8 103 of 180. On the P1S, X1 and X1 Carbon High Flow forms, those lost
-  include Generic ABS, ASA, PA, PA-CF, PETG, PLA, PLA Silk, PLA-CF, PVA, SBS and TPU (and
-  Generic PC on the X1 and X1 Carbon); on the X1E all of those but ABS, ASA and PA-CF.
-- Aliases that fit all 57 printer profiles of the catalog under option A: 21, `Bambu PETG
+  109 of 186, 0.8 103 of 180. On the P1S, X1 and X1 Carbon High Flow forms, those without a
+  form include Generic ABS, ASA, PA, PA-CF, PETG, PLA, PLA Silk, PLA-CF, PVA, SBS and TPU (and
+  Generic PC on the X1 and X1 Carbon); on the X1E all of those but ABS, ASA and PA-CF. Each
+  such fit carries `no_high_flow_form`.
+- Aliases with a form for every one of the 57 printer profiles: 21, `Bambu PETG
   Basic`, `Bambu PETG HF`, `Bambu PETG Translucent`, `Bambu PLA Basic`, `Bambu PLA Dynamic`,
   `Bambu PLA Galaxy`, `Bambu PLA Glow`, `Bambu PLA Lite`, `Bambu PLA Matte`, `Bambu PLA
   Metal`, `Bambu PLA Silk`, `Bambu PLA Silk+`, `Bambu PLA Tough`, `Bambu PLA Tough+`,
@@ -125,16 +127,21 @@ them were counted on Wed 2026-12-16 from the same tree.
 - **Filaments and processes:** every instantiable one of the BBL tree whose
   `compatible_printers` names at least one machine profile the build takes; the names of
   skipped machines are dropped from its fits. Its fits are the
-  printer profiles `(P, F)` with `P` in its `compatible_printers` and, under option A of the
-  owner's choice, `"<P's main extruder type> <F>"` in its own variant list
-  (`filament_extruder_variant`, `print_extruder_variant`). The variant is found by its
-  string in each profile's own list, so the "dropped" check of today (index against index)
-  becomes this string check. Under option B a filament profile also fits `(P, F)` with its
-  string missing, and the index marks that fit `no_high_flow_form` (Orca believed to use
-  index 0, the standard values). Process profiles keep option A's rule under both.
-- **Own filament profiles:** as built for G-Flex PETG; their fits are their
-  `compatible_printers` crossed with the flows their parent has (G-Flex PETG: the H2S
-  0.4 and 0.6 mm, both flows).
+  printer profiles `(P, F)` with `P` in its `compatible_printers`. The variant
+  `"<P's main extruder type> <F>"` is looked for by its string in the profile's own list
+  (`filament_extruder_variant`, `print_extruder_variant`), so the "dropped" check of today
+  (index against index) becomes this string check: a filament profile whose list lacks it
+  still fits `(P, F)`, and the index marks that fit `no_high_flow_form` (Orca believed to use
+  index 0, the standard values). A process profile fits `(P, F)` only with its string
+  present.
+- **The own filament profile of G-Flex PETG** stays, as built, while today's built-in default
+  is served to pages of before, and leaves in the release after that read is retired
+  ([Onshape group profiles](2026-12-15-group-profiles-design-details.md#g-flex-petg-as-an-entry-of-the-built-in-default)).
+  Meanwhile it fits exactly what it fits today (the H2S 0.4 and 0.6 mm nozzles, High Flow, as
+  built), stands in the offered list's `not_offered` from the first release (reason "kept for
+  pages of before only"), so "Add a filament" never lists it, and is counted in none of the
+  figures (233 catalog filaments, the counts for each printer profile). A fast test on the
+  catalog entries answer holds that it is absent from every list a user adds from.
 - **The OrcaFilamentLibrary's own instantiable profiles** (empty `compatible_printers`)
   stay out, as today: the BBL tree holds its own form of each generic filament for every
   Bambu Lab printer.
@@ -147,11 +154,11 @@ them were counted on Wed 2026-12-16 from the same tree.
 | Folder | One file for | Holds | Figures |
 |---|---|---|---|
 | `printer/` | each `printer_model` | `format`, `model`, `shared` (the settings every printer profile of the model has with one value), `profiles` (each machine profile's name to its other settings) | 9 files; under 611 kB, the size measured with the three left-out models, largest 104 kB |
-| `filament/` | each alias | `format`, `alias`, `vendor`, `material`, `shared`, `profiles` (each filament profile's name to its other settings and its fits) | 233 + own files; under 5.77 MB, the size measured with the left-out models' 530 profiles; largest at most 110 kB (`Bambu PC`), median 16 kB measured with them |
+| `filament/` | each alias | `format`, `alias`, `vendor`, `material`, `shared`, `profiles` (each filament profile's name to its other settings and its fits) | 233 (and the G-Flex own file meanwhile); under 5.77 MB, the size measured with the left-out models' 530 profiles; largest at most 110 kB (`Bambu PC`), median 16 kB measured with them |
 | `process/` | each process profile | the flattened profile, as today | 150 files, about 7.5 kB each (198 files and 1.49 MB with the left-out models) |
 | `index.json` | the catalog | `orca_version`, printers (name, model, nozzle diameter, flows, usable area and height, file), aliases (alias, file), processes (name, fits, `standard_speeds_on_high_flow`, file), `skipped` | about 60 kB, *estimated* |
 
-With the index, the G-Flex file and the offered list, 395 files. Their size was measured only
+With the index and the offered list, 394 files (395 while the G-Flex own file stays). Their size was measured only
 with the left-out models, 446 files and about 7.9 MB; the catalog is smaller than that, and the
 build records its real size. Today's 158 files hold 1,116,482 bytes (1.12 MB). Sizes measured
 with JSON indented by one space and keys sorted. One flattened file per profile, indented by
@@ -187,7 +194,8 @@ and the profile of the alias `Generic PLA High Speed` that fits (one of the 21 t
 `error_string`, the summary's `nozzle_diameter_mm` and `nozzle_flow`, the time and
 `VmHWM`. It also slices `Generic PLA`
 on `Bambu Lab P1S 0.4 nozzle` High Flow and records whether the G-code carries its standard
-values (the check of the owner's choice). The record is a dated file under
+values (the check behind offering such a filament on a High Flow nozzle; if it does not, the
+build stops marking those fits and leaves them out). The record is a dated file under
 `docs/orchestration/catalog/records/` (*proposed*). A printer profile that fails, or whose
 summary names another nozzle, goes into the offered list's `not_offered` with the record's
 words.
@@ -223,10 +231,10 @@ screen, the printer choice, the Settings step and the plate configuration all ta
 `nozzle_diameter_mm` rounds to 0.2, the flow is not compared. A fast test for each side of
 the rule. The relay runs in the front server; the printer connector does not change.
 
-## What a configuration profile slices with on a printer profile
+## What a profile slices with on a printer profile
 
 In the wizard (*proposed:* `wizard/src/process-for-printer.js`), one pure function from a
-configuration profile's chosen process profiles (in the order chosen), a printer profile, the
+profile's chosen process profiles (in the order chosen), a printer profile, the
 process profiles that fit it (from the entries answer) and the machine's
 `default_print_profile`, to `{process, source}`, `source` being `chosen`, `same_name`,
 `default` or `default_after_lost`:
@@ -255,7 +263,8 @@ that gives 16, 10 and 22 over the whole tree's 78).
   "format": 1,
   "not_offered": [
     {"printer": "Bambu Lab P1P 0.2 nozzle", "nozzle_flow": "standard",
-     "reason": "the one-off slice's summary named a 0.4 mm nozzle"}
+     "reason": "the one-off slice's summary named a 0.4 mm nozzle"},
+    {"alias": "Polymaker G-Flex PETG", "reason": "kept for pages of before only"}
   ],
   "removed": []
 }
@@ -275,7 +284,7 @@ reads it at start, does not start when it fails these rules, and marks each cata
   once per page load and Onshape group when the entries answer's `lost` is not empty, with
   the Onshape group and the lost names; `printer_profile_none` once per printer and reason, with the
   printer's id, model, diameter, flow and reason; `process_fallback_shown` once per page
-  load, configuration profile and printer profile, with the profile's name, the printer
+  load, profile and printer profile, with the profile's name, the printer
   profile and the `source`. None holds a serial number or a part name. Whether any reaches
   Sentry is [Sentry](2026-12-15-sentry-design.md)'s.
 - **"Add a filament"'s filtering** is a pure function of the offered answer, the Onshape group's
@@ -286,28 +295,33 @@ reads it at start, does not start when it fails these rules, and marks each cata
   through the editing design's save, with every ticked alias.
 - **The Onshape group's filament made by "Add"** gets the colour `#9aa0a6` (1,970 of the 1,997
   filament profiles have no `default_filament_colour` and 27 an empty one), the catalog
-  filament's alias as its name, and one configuration profile "Standard" with no process
-  profile chosen.
-- **Words**, each checked by `contracts/scripts/check_user_words.py`: "Not for this printer";
-  "<alias> has no profile for a <model> with a <d> mm <flow> nozzle." (flow words "High Flow"
-  and "standard"); "None of this group's filaments fits <printer name>. Add one under
-  Filaments in the configuration."; "On <printer name>, <profile> prints with <process>,
-  since <chosen> is not made for its <d> mm <flow> nozzle."; "For a <model> with a <d> mm
-  <flow> nozzle, <profile> prints with <process>, since <chosen> is not made for it.";
-  "On <printer name>, <profile> prints with <process>, since PenguinSlicer can no longer
-  slice with <chosen>."; "<filaments> fit your printers." with "<n> shown."; "In use as
-  <filament>"; "Not for <printer name> (<d> mm nozzle)."; "Standard nozzle values on a High
-  Flow nozzle." (option B only); "No longer offered. It still slices."; "PenguinSlicer can
-  no longer slice with this filament. Add another filament and remove this one."; "Can no
-  longer be sliced"; "PenguinSlicer can no longer slice with the print settings <process>.
-  Choose others for <profile>."; "PenguinSlicer can no longer slice for this printer
-  profile. Remove it and add another."; "Prints at the standard nozzle's speeds on a High
-  Flow nozzle."; "Nozzle flow not reported: sliced for a standard nozzle."; and the rows for
-  the printer choice: "Nozzle not known", then the lines of a printer that is not supported,
-  shown at its addition and under it on the printers' screen only, "PenguinSlicer cannot
-  slice for a <model>.", "PenguinSlicer has no profile for a <model> with a <d> mm High Flow
-  nozzle.", "PenguinSlicer does not slice for a <model> with a <d> mm <flow> nozzle yet.",
-  "PenguinSlicer reads this printer's nozzle when its printer connector reaches it."
+  filament's alias as its name, and one profile "Standard" with no process profile chosen.
+- **Words**, each checked by `contracts/scripts/check_user_words.py`, the design's quoted
+  sentences being the authority; `<flow>` is "High Flow" or "standard", always written (one
+  on-screen form for a printer profile, "<model>, <d> mm <flow> nozzle"): "Not for this
+  printer"; "<alias> cannot be printed on a <model> with a <d> mm <flow> nozzle."; "None of
+  this Onshape group's filaments fits <printer name>. Add one under Filaments in the
+  configuration."; "On <printer name>, <profile> prints with <process>, since <chosen> is not
+  made for its <d> mm <flow> nozzle."; "For a <model> with a <d> mm <flow> nozzle, <profile>
+  prints with <process>, since <chosen> is not made for it."; "On <printer name>, <profile>
+  prints with <process>, since PenguinSlicer can no longer slice with <chosen>."; the count
+  line's three forms "<n> filaments fit your printers.", "<n> filaments fit a <model>, <d> mm
+  <flow> nozzle.", "<n> filaments." with "<n> shown."; "In use as <filament>"; "Not for
+  <printer name> (<d> mm <flow> nozzle)."; "Not for a <model>, <d> mm <flow> nozzle."; "Not for
+  your printers."; "No filament matches. Change the search or the menus."; "Standard nozzle
+  values on a High Flow nozzle."; "No longer offered. It still slices."; "PenguinSlicer can no
+  longer slice with this filament. Add another filament and remove this one."; "Can no longer
+  be sliced"; "PenguinSlicer can no longer slice with the print settings <process>. Choose
+  others for <profile>."; "PenguinSlicer can no longer slice for this printer type. Remove it
+  and add another."; "Remove <model>, <d> mm <flow> nozzle from For download?"; "Prints at the
+  standard nozzle's speeds on a High Flow nozzle."; "The printer does not report its nozzle
+  flow. PenguinSlicer slices for a standard nozzle."; and the rows for the printer choice:
+  "Nozzle not known", then the lines of a printer that is not supported, shown at its addition
+  and under it on the printers' screen only, "PenguinSlicer cannot slice for a <model>.",
+  "PenguinSlicer cannot slice for a <model> with a <d> mm High Flow nozzle.", "PenguinSlicer
+  does not slice for a <model> with a <d> mm <flow> nozzle yet.", "PenguinSlicer reads this
+  printer's nozzle when its printer connector reaches it." The button reads "Add a printer
+  type for download", its form's menu "Model".
 - **When the entries request fails,** the main screen behaves as when the table of settings
   fails today: the one retry policy, then the service's failure sentence.
 
@@ -373,7 +387,7 @@ editing design holds. Answer:
 
 | Field | Meaning |
 |---|---|
-| `filaments` | for each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered`, `profiles` (each with `name` and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `no_high_flow_form: true` under option B) |
+| `filaments` | for each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered`, `profiles` (each with `name` and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `no_high_flow_form: true` where the filament has no form for that flow) |
 | `processes` | each process profile asked that the catalog holds, and every process profile that fits a printer profile asked: `name`, `fits`, `offered`, `standard_speeds_on_high_flow` |
 | `process_values` | for each process profile of `processes`, as format 1's |
 | `lost` | `{"printers": [...], "filaments": [...], "processes": [...]}`: the names asked that the catalog does not hold |
@@ -420,12 +434,12 @@ Orca's own.
 ## What this design needs from the others
 
 See the spec. The shapes this design depends on and does not own: the configuration's list
-of printer profiles for download, the Onshape group's filament naming an alias, and a configuration
+of printer profiles for download, the Onshape group's filament naming an alias, and a
 profile's chosen process profiles in the order chosen (editing an Onshape group's configuration); a
 printer's model in one fixed form, its nozzle diameter and flow in the printer object, kept
 from its last report, and the table of a printer's states (several printers); the screen
-that chooses a process profile for each printer profile, and an Onshape group's filament profile's
-parent as an alias (Onshape group profiles).
+that chooses a process profile for each printer profile, and a profile's
+`filament_overrides` over its filament's alias (Onshape group profiles).
 
 ## Tests
 
@@ -435,9 +449,9 @@ profile tree.
 - **Slice service, fast,** on a made-up tree: printer flows from the variant list (a
   standard-only model, a two-flow model, a two-nozzle model skipped and listed in `skipped`
   with its filament and process profiles, a 0.2 mm profile standard only); filament and process fits by variant string
-  (a standard-only filament fits no High Flow printer profile under option A, and fits with
-  `no_high_flow_form` under B); grouped files, where every assembled profile equals the
-  flattened one; an own filament profile in the grouped form; the offered list's every
+  (a standard-only filament fits a High Flow printer profile with `no_high_flow_form`, a
+  standard-only process profile does not); grouped files, where every assembled profile
+  equals the flattened one; the offered list's every
   refusal and `removed` leaving the catalog; no catalog file over 256 kB, checked on the
   real checked-in catalog (a size check, not a time check); the checked-in offered list
   against the checked-in index; process values worked out at start equal the values of
@@ -504,7 +518,7 @@ profile tree.
 | Assumption | Rests on | Seen or believed | If wrong |
 |---|---|---|---|
 | Orca's command line slices with the flow named in `nozzle_volume_type` and takes each profile's values at that flow's variant string | `flatten_orca_profiles.py`'s reading of `update_values_to_printer_extruders` | Believed for standard; High Flow seen on the H2S 0.6 mm | The one-off slice and the new real-Orca slice of the 0.4 mm standard show it |
-| A filament profile with no High Flow variant, on a High Flow printer profile, is sliced with its standard values (variant index 0) | the build script's reading of Orca's variant lookup | Believed | The one-off check shows it; option B of the owner's choice is then not taken |
+| A filament profile with no High Flow variant, on a High Flow printer profile, is sliced with its standard values (variant index 0) | the build script's reading of Orca's variant lookup | Believed | The one-off check shows it; such fits are then left out on a High Flow nozzle |
 | Speeds are read as one value on 2.4.2 | `print_options_with_variant` in the pinned `PrintConfig.cpp` | Seen in source; the phase 2 review guide's section "The High Flow speeds Orca does not use" reports the 120 mm/s outer wall | Plates on High Flow are faster than the spec says |
 | A 0.2 mm nozzle is standard in Orca | `Plater.cpp` at v2.4.2 on the web | Seen in source, not at a printer | Harmless: the check at Send compares only the diameter for 0.2 mm |
 | The P1 and X1 families report their nozzle's flow | nothing | Not known | No flow reported selects standard; printer delivery's check skips a flow the printer does not report (`plate_fit.py` lines 82 to 86), so a High Flow nozzle on such a printer prints with standard values, and the Printers line says so |
@@ -525,7 +539,8 @@ profile tree.
   `process_values` and `catalog` and gains defaults, with a kept copy of today's table for
   format 1; values worked out at start; formats 1 and 2; the two new routes in `web.py`.
 - The sliced file's summary writer gains `printer_model`.
-- `slice/scripts/write_filament_profile_names.py`: its table grows from the H2S's ids to 234;
+- `slice/scripts/write_filament_profile_names.py`: its table grows from the H2S's ids to the catalog's 233 (with `PMPE20` while the G-Flex own
+  file stays);
   `contracts/examples/filament-profile-names.json` and the relay's copy follow.
 - `slice/tests/test_settings_table.py` counts 137 filaments; `tests_orca/test_settings_table.py`
   and the catalog's real-Orca check change with the form.

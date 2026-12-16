@@ -244,3 +244,196 @@ more review of what was applied.
   from the printer messages already kept, not left as "believed". Agent to read the log.
 - **The R2 log: checks that the cap on printer messages counts per printer** (owner): tests
   that verify the ceiling holds for each printer, and a way to see it in the hosted log.
+
+## 7. After the first applied set (owner, Wed 2026-12-16; collected, not yet applied)
+
+- **"What changed that you should know about": agreed** (the protocol's requirements and
+  orderings as the fixed part; a printer connector never clears access codes on a refusal,
+  with its stated cost; the catalog's figures without two-nozzle printers; the H2S seen
+  answering its model; the word rules merged).
+- **"Decisions made while applying": approved**, all eight, except as the next entry changes
+  the first: the plate-clear line keeps its built words; "Close configuration"; the Layout
+  step's line of figures without "plate"; which printers count as not supported, with
+  "Nozzle not known" greyed; sending to a believed model settled; a two-nozzle printer's
+  first report sends one Sentry error; renames are last write wins.
+- **Text on the page says "Onshape group", not "group"** (owner). Every quoted sentence in
+  the specs changes; the built sentences that say "this group" / "the group" change too
+  (the backlog entry on the rename takes the page's words in, or this work does: to settle
+  when applying).
+- **Editing an Onshape group's configuration: database or files?** The owner asked whether a
+  database should replace the file store, worried that locking and several users on flat
+  files cause problems over time, while noting edits are rare and files could be shared in
+  future. Answered in chat; not yet decided by the owner.
+- **Files, not a database** (owner agreed): the configuration stays in files with conditional
+  writes; reconsider when one change must span several files or a query must span Onshape
+  groups. Stated as the design in the configuration spec with its short reason.
+- **The configuration area's muted line always reads the same** (owner), something like
+  "Shared by everyone in 6238 (Popcorn Penguins)."; no different text before the first save.
+- **Put back is in** (owner): the History has the Put back button; History keeps at most 100
+  entries. The owner's choice "Put back" leaves the spec. (To check when applying: the spec
+  kept the whole document for only the newest 20 entries; with Put back on every entry
+  either all 100 keep their document or the spec says which can be put back. Agent's
+  default: all 100 keep their document, since a document is small.)
+- **A later change to the built-in default does not reach an Onshape group that has saved: a
+  concern** (owner): new capabilities must become known and available to existing users. The
+  owner asked how Orca handles this and whether inheritance could carry changes to the
+  default through. Answered in chat; not yet decided.
+- **Decided (owner): the configuration stores differences from the built-in default** (what
+  the Onshape group added, removed and changed). An entry added to the built-in default
+  appears for every Onshape group that has not removed it; what a group removed stays
+  removed; History gets an entry when PenguinSlicer adds something ("PenguinSlicer added
+  G-Flex PETG"). An Onshape group that has saved and one that has not behave alike, so no
+  cliff at the first save. (For applying: this changes the document's shape, which E owns
+  (ruling 7), Put back (what putting back an older entry means once the default has moved),
+  the rule for an entry the catalog or the default no longer holds (ruling 9), the upgrade
+  of configurations saved as whole documents today, and every spec that reads the
+  configuration; the review after applying checks each.)
+
+### The wider profile catalog
+
+- **"The owner's choice: whether process profiles are enabled one by one" is not
+  understandable** (owner: "I don't understand what this section means at all"). Explained
+  in chat; not yet decided. When applying: rewrite it from the user's side with one concrete
+  example, say what a process profile is in a sentence and how it differs from the profile a
+  user picks, and call the two by names that cannot be confused ("configuration profile"
+  appears here and may be a second name for "profile": check against the one-name rule).
+  If the owner takes the recommendation it becomes one sentence of design and the section
+  goes.
+- **Decided (owner): option A for process profiles.** Every process profile Orca ships for
+  an Onshape group's printers can be chosen when editing a profile; none is enabled one by
+  one. The choice section goes; one plain sentence of design stays.
+- **Decided (owner): "a filament with no High Flow form on a High Flow nozzle": option B,**
+  offered with the standard values, as Orca does. The choice section goes. (Read together
+  with group-profiles' choice on one value or one for each nozzle flow, still open.)
+
+### Profiles an Onshape group makes for itself
+
+- **"How an Onshape group's filament profile is named and kept" is confusing** (owner): why
+  are the filament changes not stored like the other fields of the profile, in the one file
+  being edited, instead of as a separately named Onshape group's filament profile? Answered
+  in chat: nothing requires the separate thing; agent recommends storing the filament
+  changes in the profile itself, with no separately named filament profile, which removes
+  this choice, the limit of 40 and the Filaments section's list of them. Not yet confirmed
+  by the owner. (It changes ruling 2 and the owner's earlier line "A group should have its
+  own filament profiles", read as: an Onshape group has its own filament settings, kept in
+  its profiles.)
+- **Decided (owner): filament changes are stored in the profile itself** ("go with my
+  version"). No separately named Onshape group's filament profile. The choice on naming and
+  keeping, the limit of 40 and the Filaments section's list of them leave the specs; ruling
+  2 changes.
+- **G-Flex PETG works the same way as a profile an Onshape group makes** (owner). It stops
+  being a special own filament profile kept as a repository file of its own kind and becomes
+  an entry of the same shape as a profile made on the page, in the built-in default.
+- **A profile made on the page can easily become one distributed with PenguinSlicer**
+  (owner, a requirement for the future): the shape a page-made profile is saved in is the
+  shape the built-in default holds, so moving one into the built-in default is a copy, not a
+  rewrite. (For applying: say how, as a requirement with its check, for example a command
+  that takes a profile from an Onshape group's configuration and writes the built-in
+  default's entry; since the configuration stores differences from the built-in default, a
+  distributed profile then reaches every Onshape group. To resolve when applying: G-Flex
+  PETG today is offered as a filament with its own name, and the Send step matches a spool
+  by the filament's material; as a profile over a catalog filament, what name and material
+  the Settings step, the Send step and the sends report show; the built G-Flex work
+  (`slice/`, the built-in default's third filament, the send log) goes in "Differences from
+  the code as built".)
+- **Decided (owner): one value for each nozzle flow** (the recommendation), for filament
+  settings a profile changes. The choice section goes. Still open as a fact, not a choice:
+  whether a fan setting is one Orca keeps per nozzle flow.
+- **Decided (owner): the temperature ceiling, with the note** (the recommendation): a value
+  past the fixed ceiling is refused; it stops typing mistakes, refuses nothing a Bambu Lab
+  profile asks, and uses the bounds the table already has. The choice section goes. With
+  this, no owner's choice remains in the group-profiles spec.
+
+### Sending to other Bambu Lab models (continued)
+
+- **The page does not explain how a Bambu Lab product works** (owner). Drop from the page:
+  "In that mode the printer does not connect to Bambu Lab's cloud, so the Bambu Handy app
+  and printing from Bambu Studio over the internet stop working for it, and the printer no
+  longer gets firmware updates by itself. Turning LAN Only Mode off brings them back, and
+  PenguinSlicer then cannot reach the printer." It can go in documentation (a guide page,
+  linked). A general rule for every spec: the page says what PenguinSlicer needs and what
+  to do; how a Bambu Lab product behaves goes in a guide.
+- **Shorten** (owner): "PenguinSlicer cannot send to a Bambu Lab P2S yet, because the people
+  who run PenguinSlicer have not checked how a P2S reports a print. To slice for it, add a
+  Bambu Lab P2S under For download."
+- **Shorten** (owner): "Shop P1S is a Bambu Lab P1S, a model PenguinSlicer has not printed
+  on yet. You can send to it. Until the people who run PenguinSlicer have checked its first
+  prints, what PenguinSlicer shows about a print on it may be wrong, so watch the printer's
+  own screen. PenguinSlicer keeps the messages this printer sends, to check them."
+- **"PenguinSlicer developers", never "the people who run PenguinSlicer"** (owner), in every
+  sentence a user reads, in every spec. (Agent: also a candidate for the contract's Rules.)
+- **Decided (owner): fault sentences for the X1, P1 and A1: take those families' tables
+  from Bambu Lab's server.** The choice section goes. (For applying: the spec's open
+  question of whose terms cover the tables and their sentences stays stated as a risk; say
+  what is fetched, when (at a release, by a command, committed; never by a running
+  service), and what a user sees when a code has no sentence.)
+- **A general reading of the last four entries (agent's, to hold in every spec):** sentences
+  a user reads are short; every new sentence is checked for length and for explanation that
+  belongs in a guide.
+
+### Sentry (owner, Wed 2026-12-16; collected, not yet applied)
+
+- **Agreed (owner): the page and the printer connector reach Sentry only through the front
+  server.** Open (owner's question): what about the slice service, should it send for
+  itself? Answered in chat with a recommendation; not yet decided. The choice section must
+  be rewritten: the page's and the connector's part is settled, and the slice service's is
+  the only question left, with its own options.
+- **Decided (owner): keep one sender.** The front server is the only sender to Sentry: the
+  page, the printer connector and the slice service all report through it; one Sentry
+  project. A slice service process that dies or fails to start shows in Sentry as a slice
+  job lost or the slice service not answering, and its cause is read from the slice
+  service's own log at Railway. The choice section goes; no owner's choice remains in the
+  six specs.
+- **"What may go to Sentry, and how that is held to" is much too tight** (owner). Most
+  things go to Sentry: once an error is being logged, send pretty much everything except
+  truly customer-private data on the internal details of their documents. This widens the
+  earlier rule (section 4: withhold part names and printer serial numbers; user name and
+  document name allowed) and ruling 11 (which also withheld error free text). (Agent's
+  reading, to confirm with the owner: the rule turns from a short allow list into a short
+  never list. Never: the internal details of a user's documents (part names, geometry, the
+  contents of uploaded and sliced files) and secrets (access codes, tokens, cookies, keys),
+  which no log holds anyway. Allowed: everything else an error line carries, including
+  error free text, ids, the names an Onshape group gives things, and the printer's fault
+  text. Asked of the owner: whole serial numbers and IP addresses, which the owner earlier
+  kept off the server's records.)
+- **Decided (owner): Sentry may have the last four characters of a printer's serial
+  number.** (Agent's reading: the whole serial number and the IP address stay out of Sentry,
+  as recommended; this replaces the earlier default that the last four never go to Sentry.
+  Error free text is sent, and a part name may occasionally ride inside Orca's text: the
+  owner did not object when asked; the spec says so as a known limit.)
+- **"Long work: start, progress and finish" is really important for the slicer** (owner).
+  (Agent's reading for applying: the section leads with the slice job as its main case and
+  says exactly what its start, progress and finish lines carry (the stage Orca reports and
+  its share, how long each stage took, the peak memory, the plate's size in instances and
+  bytes, the printer profile and profile, how it ended and Orca's own reason), so a slow,
+  stuck or lost slice can be understood from Sentry alone; with one sender, the progress
+  lines gathered before a slice service process died are what show how far it got, so the
+  spec says how fresh they are. Nothing here may be squeezed by the day's ceilings before
+  other long work is.)
+- **Getting errors in from the slicer is important** (owner). (Agent's reading for applying,
+  within "keep one sender": every failure of a slice job reaches Sentry with its cause in
+  full: Orca's own reason and warnings as free text, the stage it failed in, the figures of
+  the finish line. A failure of the slice service outside a slice job (an exception in its
+  own code, a failure at start) reaches Sentry too wherever the process lives long enough to
+  say it: the slice service hands such a line to the front server at once, not at the next
+  gathering, and a process that starts again reports that the one before it ended without a
+  finish. What still cannot arrive, a process killed outright, is stated as the one limit,
+  with where its cause is read. Stated as requirements with tests that produce each failure
+  on purpose.)
+- **Decided (owner), replacing "keep one sender": the slice service sends to Sentry
+  directly.** Two senders: the front server (for itself, the relay, the page and the
+  printer connector, which still reach Sentry only through it) and the slice service (for
+  itself). (Agent's defaults for applying, to list for the owner: one Sentry project for
+  both, the address a private setting of each service, never in the page; the component
+  where a thing happens reports it, so the slice service sends a slice job's errors with
+  Orca's reason and its start, progress and finish lines, and its own crashes and start
+  failures, while the front server sends what only it sees (the wait before a slice job
+  starts, a slice job lost with its process, the slice service not answering) and no longer
+  passes the slice service's lines on to Sentry, though it still gathers them into the log
+  bucket; the never list and the day's ceilings are held in each sender by the same
+  planted-values test; the shared 5,000 a month is split between them. The earlier entries
+  "keep one sender" and the hand-over "at once" to the front server are replaced.)
+- **Go (owner): apply all the Sentry changes to the Sentry spec and its details file, then
+  begin implementation and ship.** Sentry may go out before the UI design is final, since it
+  touches no screen. (The Sentry entries above are approved for building; the other five
+  specs still wait for the mockup round.)

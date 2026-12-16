@@ -41,10 +41,10 @@ components is fixed here and in the contracts.
   reports. The parts are now laid out for <new target>."; at the Send step with a slice,
   "<remover> removed <name>. <new target> is chosen in its place.", then the change goes by
   the table of changes. A printer that went with no `ended` record (aged out) gives
-  "<name> is no longer in this group's printers." in place of the first sentence, the name
-  taken from the stored target's `name`.
+  "<name> is no longer among this Onshape group's printers." in place of the first sentence,
+  the name taken from the stored target's `name`.
 - **No supported printer:** the icon and the Send step show their built state for no printer,
-  and the Send step's line reads "No printer of this group can be sent to." with the link
+  and the Send step's line reads "No printer of this Onshape group can be sent to." with the link
   **Printers** to the printers' screen.
 - **Plate size** comes from the printer profile the target selects (a printer through the
   catalog's selection from `model` and `nozzle`; a printer profile for download directly). The
@@ -82,7 +82,7 @@ components is fixed here and in the contracts.
   [other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)' field, which
   owns its values; the words are its and the catalog's, copied into the page's text table,
   never rebuilt. A `model_standing` of `believed` changes nothing at the Send step; that design's
-  first-prints paragraph shows in the addition's result and on the printers' screen.
+  first-prints line shows in the addition's result and on the printers' screen.
 - **The Printing line** reads "<name> can take a new print once this one ends. PenguinSlicer
   does not queue prints." A user with a print on one printer may send another plate to
   another at once.
@@ -195,13 +195,20 @@ configuration document and does not go through the configuration's save.
   its state (`removing` included); `removed` holds the
   id, name and remover of each record `removing` or `ended` by removal in its lifetime, for the
   page's sentences; a record `removing` or `ended` is never in `printers`.
+- **A sender's name only when PenguinSlicer knows one.** The Printing row, the removal
+  question's line for a print going and the connector removal's lines use `current.sender.name`
+  when the print is a delivery job of PenguinSlicer's; for a print seen at the printer with no
+  delivery job (`current.sender` `null`), the row reads "<name> · Printing 61%" and the line
+  "The print on it keeps printing, but PenguinSlicer stops following it." (or "The print on
+  <name> keeps printing, …" under a connector's removal). Tested by table with both.
 - **A printer that is not supported** shows its line from the page's text table under its row;
   the addition's result `applied` for it replaces "Everyone in <group> can now send to it." with
-  that line. For a `model_standing` of `believed`, other Bambu Lab models' first-prints paragraph
+  that line. For a `model_standing` of `believed`, other Bambu Lab models' first-prints line
   follows the result and stands under the row.
-- **The words beside the fields** are the H2S's (seen: Settings, then LAN Only, Thu 2026-12-03;
-  Settings, then Device, believed). [Other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md)
-  adds its paragraph and link.
+- **Above and beside the fields**, [other Bambu Lab models](2026-12-15-other-bambu-models-design-details.md#the-guide-pages)'
+  sentence and its links to the guide page, which says where each value is on each family's
+  screen (the H2S's places seen: Settings, then LAN Only, Thu 2026-12-03; Settings, then
+  Device, believed). The page itself explains nothing of the printer.
 - **History.** On a pairing, a rename, a removal of a connector or a printer, and an addition
   reaching `added`, the relay calls the caller's history writer (below), and the front server
   writes an entry in the configuration's history: `document` `null`, `revision` `null`,
@@ -229,23 +236,25 @@ that produces it on purpose; each passes `check_user_words.py`
 
 | Code | Status | On | `retryable` | Sentence (message, then remedy) |
 |---|---|---|---|---|
-| `delivery.connector_name_taken` | `409` | pair, rename connector | false | "Another printer connector of this group is named Shop." "Choose another name." |
-| `delivery.printer_name_taken` | `409` | add, rename printer | false | "Another printer of this group is named Garage H2S." "Choose another name." |
+| `delivery.connector_name_taken` | `409` | pair, rename connector | false | "Another printer connector of this Onshape group is named Shop." "Choose another name." |
+| `delivery.printer_name_taken` | `409` | add, rename printer | false | "Another printer of this Onshape group is named Garage H2S." "Choose another name." |
 | `delivery.name_invalid` | `422` | pair, add, renames | false | By the rule broken: "A name has 1 to 40 characters." "Type a shorter name." / "A name cannot be empty." "Type a name." / "A name cannot hold that character." "Type the name again without it." |
 | `delivery.serial_invalid` | `422` | add | false | "A serial number has 8 to 32 letters and digits." "Copy it again from the printer's screen." |
-| `delivery.connector_unknown` | `404` | add, rename connector | false | "This printer connector is no longer in this group." "Look at the list of printers again." |
+| `delivery.connector_unknown` | `404` | add, rename connector | false | "This printer connector is no longer in this Onshape group." "Look at the list of printers again." |
 | `delivery.connector_offline` | `409` | add | true | "The printer connector "Shop" is offline." "Start it, then press Add printer again." |
-| `delivery.printer_removed` | final report of a delivery job | its printer, or its printer's connector, removed | false | By how far the job had gone, from the job's record at the ending's own conditional write: no start granted at the gate, "Sam Rivera removed Garage H2S before the print started." "Choose another printer, then send again."; a start granted and the print not yet seen, "Sam Rivera removed Garage H2S as the print was starting." "Check the printer's screen to see whether it started."; the print seen, "Sam Rivera removed Garage H2S. PenguinSlicer no longer follows this print." "Check the printer's screen to see how it ends." `detail` names which (`not_started`, `starting`, `printing`). For a removed connector, "Sam Rivera removed the printer connector "Alex's house"" stands for "Sam Rivera removed Garage H2S" |
+| `delivery.printer_removed` | final report of a delivery job | its printer, or its printer's connector, removed | false | By how far the job had gone, from the job's record at the ending's own conditional write: no start granted at the gate, "Sam Rivera removed Garage H2S before the print started." "Choose another printer, then send again."; a start granted and the print not yet seen, "Sam Rivera removed Garage H2S as the print was starting." "Check the printer's screen to see whether it started."; the print seen, "Sam Rivera removed Garage H2S, and PenguinSlicer no longer follows this print." "Check the printer's screen to see how it ends." `detail` names which (`not_started`, `starting`, `printing`). For a removed connector, "Sam Rivera removed the printer connector "Alex's house"" stands for "Sam Rivera removed Garage H2S" |
 | `delivery.stop_after_removal` | the print stop's result | a print stop not yet taken by the connector when its printer was removed | false | "Sam Rivera removed Garage H2S before the stop reached it." "Stop the print on the printer's screen." |
 | `delivery.printer_was_removed` | `404` | send, rename printer, add (a repeat whose record is `removing` or `ended` by removal) | false | "Sam Rivera removed Garage H2S." "Choose another printer, then send." (for a rename or add, "Look at the list of printers again."); carries the printer's id so the page drops it from its menu at once |
 | `delivery.too_many_printers` | `409` | add | false | "The printer connector "Shop" already serves 10 printers." "Remove one before adding another." |
-| `delivery.too_many_connectors` | `409` | pair | false | "This group already has 20 printer connectors." "Remove one before pairing another." |
-| `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This group has several printers, and this page did not say which." "Reload the page to choose a printer." |
-| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start. The printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
+| `delivery.too_many_connectors` | `409` | pair | false | "This Onshape group already has 20 printer connectors." "Remove one before pairing another." |
+| `delivery.printer_not_named` | `409` | send without `printer`, several printers | false | "This Onshape group has several printers, and this page did not say which." "Reload the page to choose a printer." |
+| `delivery.connector_needs_restart` | final report of a delivery job | not started at the upgrade | false | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." "Send it again once it has restarted." |
 
 `delivery.printer_unknown` (`404`) gains the routes that name a printer it has no record of
 (send, rename), and its built sentence, which uses the retired word "paired" and the printer
-details' remedy, becomes "This printer is no longer in this group." "Choose another printer."
+details' remedy, becomes "This printer is no longer in this Onshape group." "Choose another
+printer." `delivery.not_paired` keeps its meaning, its sentence reworded to "No printer is
+paired with this Onshape group yet." (the editing design's list of built sentences).
 No removal answers `404`: an unknown or already removed printer or printer connector answers
 `200` (below). `delivery.already_paired` and `delivery.unpair_while_printing` are retired
 with their routes. `delivery.not_paired` stays for a send when the Onshape group has no printer
@@ -271,7 +280,7 @@ page's `additions[].result`:
 | `address_other_serial` | a certificate with another serial was read | "The printer at that IP address has another serial number." "Check the serial number and the IP address on the printer's screen." |
 | `already_added` | this serial is held under another printer id | "The printer connector "Shop" already has this printer, as Garage H2S." (`existing`, that id) |
 | `not_accepting` | the typed serial's certificate was read, then the status port refused or no first status came within 20 s | "The printer answered, but the printer connector could not connect to it." "Check that LAN Only Mode and Developer Mode are on." |
-| `not_added` | 10 minutes since the last press or repeat, with no result | "The printer connector "Shop" did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
+| `not_added` | 10 minutes from the press (the addition's `asked_at`, never moved by a repeat), with no result | "The printer connector "Shop" did not finish adding Garage H2S within 10 minutes." "Press Add printer again." |
 | `removed` | the record became `removing` before a result (a user pressed Remove) | "Sam Rivera removed Garage H2S before it was added." "Add it again to send to it." |
 
 No `pending` for an addition (`pending` stays a result word of a connection change, as built).
