@@ -5173,6 +5173,31 @@ reports them; `panel_width_px`, `pixel_ratio`; `in_onshape`. No part names and n
 The figures come from the same measuring the tests use, so a test and the log speak of the same
 frame rates and the same longest hold.
 
+**Where the reports reach Sentry** (the front server's, built Wed 2026-12-16; the page's code is
+unchanged by it). The page loads no Sentry library and talks to no outside service:
+`front/tests/test_sentry_imports.py` fails when any file under `wizard/src/` (or `onshape/src/`)
+names Sentry in an import, a script source or an address. Each `failure_report` the front server
+writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS` in
+`front/src/penguin_front/reports.py`; the rows in
+[the front server's details](../front/README-details.md#the-sender-to-sentry)), Sentry's
+`component` being `page` and its `subject` the report's `step`:
+
+| `what` | Kind | Sentry |
+|---|---|---|
+| `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
+| `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
+| `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen` | A note | Nothing |
+
+A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
+(`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:
+`part_sha256` is a never field and is dropped, and `detail`, the error's message and where it
+arose, goes after the gate's replacement, cut at 8,192 characters, so a part's name quoted in it
+can reach Sentry (the design's known limit). A new `what` needs its kind in `WHAT_KINDS`, and an
+error code of the wizard's (`SERVICE_CODES` in `wizard/src/slicing.js`) keeps the kind
+[Every code and its kind](../contracts/error-report.md#every-code-and-its-kind) gives it, which
+`contracts/scripts/check_user_words.py` holds both ways.
+
 **As built, the drawing summaries.** `reports.drawing(summary)` takes the view's own figures and adds
 the machine's from `browserEnvironment`: `os` from the browser's platform or its user agent,
 `drawing` from `software_3d`, `graphics_card` from a WebGL context's renderer (the unmasked one

@@ -21,6 +21,10 @@ this way.
 - **Two buckets at Cloudflare R2.** `penguinslicer-state` holds sliced files and records;
   `penguinslicer-log` holds the log, kept ninety days.
 - **Cloudflare** holds the DNS for `popcornpenguins.com` and passes requests on to Railway.
+- **Sentry** keeps the errors and the lines of long work that both services send, in one
+  project, `penguinslicer`, in the Sentry organisation the statbotics mirror also uses, and
+  mails the owner about each new fault. The log bucket still keeps every line
+  ([Sentry](#sentry)).
 - **Every setting that is not a secret** is written in one file, `deploy/settings.toml`. A
   setting changed by hand at Railway is put back the next time the setup command runs, so a
   setting is changed in that file, by pull request, and then the setup command is run. The
@@ -96,7 +100,9 @@ python3 -m penguin_deploy walk               # the walk alone
 
 `make -C deploy setup`, `make -C deploy deploy COMMIT=<commit>`, `make -C deploy check`,
 `make -C deploy check-credentials`, `make -C deploy r2-calibration` and `make -C deploy walk`
-do the same.
+do the same. The Sentry commands are listed in
+[the deploy command's README](../../deploy/README.md#sentry) and used below, under
+[Sentry](#sentry).
 
 The deploy command uploads each release to Railway with Railway's own command-line tool,
 `railway`, so it must be installed and on the path where the deploy command runs, as
@@ -113,9 +119,21 @@ run them:
 | `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, the credential check, the R2 calibration run, reading the log |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets, the front server's | setup, the credential check |
+| `SENTRY_AUTH_TOKEN` | The agents' Sentry token, which the owner made for the organisation: it creates the project, reads its DSN, reads errors and lines and resolves issues. No service holds it | every Sentry command; setup, to read the DSN; deploy, to send its own lines and print the month's use |
+| `SENTRY_ORG` (optional) | The Sentry organisation's slug | the Sentry commands, only when the token does not name it |
+| `SENTRY_HOST` (optional) | The address of Sentry's interface for the organisation, `https` with no path | the Sentry commands, only when the token does not name it |
 
 Deploying, the deploy check and the walk need Railway's token alone: the deploy check reads
-no bucket and holds no credential.
+no bucket and holds no credential. Without `SENTRY_AUTH_TOKEN`, setup leaves each service's
+DSN as it was (and ends with status 1, naming the service, when one holds none yet), and a
+deploy goes on without its own Sentry lines.
+
+`deploy/settings.toml` leaves the Sentry organisation's slug and host empty, because the
+repository is public. A Sentry command finds each in `SENTRY_ORG` and `SENTRY_HOST` when they
+are set, and otherwise in what `SENTRY_AUTH_TOKEN` names when it is an organisation token
+(believed: not yet tried with the real token). When neither gives one, the command stops
+before changing anything and names which is missing; then set the missing variable in the
+shell.
 
 When one is absent, the command stops and names it. On the owner's Mac, each is stored in the
 Keychain with `make secret-set SCOPE=popcornpenguins NAME=<variable>` in `~/agents/control`,
@@ -170,18 +188,22 @@ environment: those are PenguinCAM's.
 
 ## Setting it up from nothing
 
-1. Make sure `RAILWAY_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` and
-   `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` are in the shell.
-2. Run `python3 -m penguin_deploy setup` in `deploy/`. It creates the two buckets with their
+1. Make sure `RAILWAY_API_TOKEN`, `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN`,
+   `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` and `SENTRY_AUTH_TOKEN` are in the shell.
+2. Run `make -C deploy sentry-setup`. It makes the Sentry project `penguinslicer` and its mail
+   rule, or finds them ([Setting up Sentry](#setting-up-sentry)). Setup reads the project's
+   DSN in the next step, so the project must exist first.
+3. Run `python3 -m penguin_deploy setup` in `deploy/`. It creates the two buckets with their
    rules for deleting old files, the two services in `production` (or gives an existing
    service an instance there), every setting and non-secret variable, the cookie key and the
    relay's secret key (made at random, sent straight to Railway and never shown), the custom
    domain `penguinslicer.popcornpenguins.com` at Railway and its two DNS records at
-   Cloudflare (a proxied CNAME and a TXT that verifies it). Each value the owner makes that
-   is not yet given it names, with what the front server will lack, and goes on.
-3. Deploy (below) with `--every-service`. Without the owner's values the front server runs
+   Cloudflare (a proxied CNAME and a TXT that verifies it), and each service's Sentry DSN,
+   read from Sentry and never shown. Each value the owner makes that is not yet given it
+   names, with what the front server will lack, and goes on.
+4. Deploy (below) with `--every-service`. Without the owner's values the front server runs
    its **reduced form** ([below](#the-reduced-form)).
-4. The owner's steps (above). Once their values reach the shell, run
+5. The owner's steps (above). Once their values reach the shell, run
    `python3 -m penguin_deploy setup` again (it tries the R2 credential, then copies the
    owner's secrets into the front service and changes nothing else) and deploy with
    `--every-service`: the reduced form ends.
@@ -201,7 +223,8 @@ before the owner's values exist, the hosted front server starts without them:
   view, which still shows every line.
 
 It is never silent. The front server writes one warning line (`reduced_form`) for each at
-every start, its report of its joints names each, and the deploy check prints each at the
+every start, sends a Sentry error for it (once, then counted as a repeat), its report of
+its joints names each, and the deploy check prints each at the
 top of its report, as `WARNING  reduced: ...` lines before its steps, and still passes. Once
 the shell holds the owner's three values, the deploy command makes the check fail a front
 server that runs reduced (its `whole` step), so a release can never quietly fall back. The
@@ -263,6 +286,21 @@ python3 -m penguin_deploy deploy --commit <commit of main>
    first.
 5. Then the deploy check, given the commit each service runs.
 6. Once the deploy check passes, the walk (below).
+7. Last, the month's use of Sentry: one line with PenguinSlicer's errors and the
+   organisation's together, against the 5,000 a month, and a warning line past 2,500. When
+   Sentry does not answer, it prints `sentry: month's use not read`.
+
+Throughout, with `SENTRY_AUTH_TOKEN` in the shell, the deploy command sends its own lines to
+Sentry: a start line, a progress line every minute and a finish line, and one Sentry error
+for a step that failed, holding the step's name, exit code and time, never its output.
+Sentry not answering never stops a deploy or changes its outcome; without the DSN it prints
+`sentry: not sent: no DSN` and goes on.
+
+**A deploy that ships a fix** for a fault Sentry reported: once it passes, mark the fault's
+issue resolved with `make -C deploy sentry-resolve ISSUE=<issue>`. Sentry mails again only for
+an error on an issue marked resolved (believed), so a fault that comes back after an issue
+left open mails nobody; the regular look for errors would still find it, since it lists open
+issues that received an error after the last deploy.
 
 Nothing is rolled back by itself.
 
@@ -344,8 +382,12 @@ key, `penguinslicer-walk`: read them with `make -C front log ARGS="--user pengui
 
 The release is in production. The owner's rule: work from the records, not from guesses.
 
-1. **Read the records.** The check's report says which step failed and what it saw. The log
-   bucket holds every component's lines (below, [Reading the log](#reading-the-log)).
+1. **Read the records.** The check's report says which step failed and what it saw; its
+   `joints` step prints the front server's failure check, naming any background work that is
+   late or failing. Sentry holds the errors and the lines of the services' long work, each
+   error with an incident id that leads to its whole line in the log bucket
+   ([Reading Sentry](#reading-sentry)). The log bucket holds every component's lines (below,
+   [Reading the log](#reading-the-log)).
    Railway's own log view holds what never reached the bucket: open the Railway project,
    the service, **Deployments**, the deployment, **View logs** (kept seven days). A front
    server that refused to start says which setting in a line `start_refused`.
@@ -369,6 +411,13 @@ This builds the earlier code again with a new build moment, so its version is ne
 faulty one's and every open page reloads onto it. The variables at Railway stay as they are.
 Find the earlier commit in `git log main`, or in Railway's dashboard (each deployment's
 message is `release <commit>`).
+
+For Sentry, putting a release back is a new release like any other. Each standing fault
+sends one more Sentry error after it, because a fault last seen before the running release
+started counts as new. An issue whose fix the faulty release carried and that was marked
+resolved mails again if the earlier code meets that fault again, which is what should
+happen. A release from before Sentry was built ignores the services' Sentry settings and
+sends nothing; the settings stay at Railway for the next release.
 
 Railway also keeps earlier deployments for a time (believed, from its documentation: 72
 hours on this plan) and can redeploy one: the service, **Deployments**, the deployment's menu,
@@ -439,11 +488,28 @@ No cookie depends on it, so nobody is signed out. Whether sign-ins fail between 
 making the new secret and the front server having it is not known; do it at a quiet time
 and note in the front server's record what was seen.
 
+### The Sentry DSN
+
+The DSN is the address both services send to. Anyone holding it can send to the project and
+spend the organisation's 5,000 errors a month, so a leaked one is replaced at once. An agent
+does it, and nobody who uses PenguinSlicer notices:
+
+1. `make -C deploy sentry-setup ARGS=--new-key` makes a new client key for the project.
+2. `python3 -m penguin_deploy setup` writes its DSN to both services.
+3. `python3 -m penguin_deploy deploy --commit <the commit it runs> --every-service`.
+4. `make -C deploy sentry-revoke-key KEY=<the old key>` revokes the old key. It refuses the
+   key the services hold at Railway.
+
+To stop sends with a leaked DSN before step 3, `make -C deploy sentry-key-disable` stops
+every send at once ([Turning Sentry off](#turning-sentry-off)).
+
 ### The agents' tokens
 
 The Railway token is made at `https://railway.com/account/tokens` and the Cloudflare token
 at Cloudflare, **My Profile**, **API Tokens**; each is stored in the Keychain under its name
-and the old one deleted. Nothing at Railway or Cloudflare holds them.
+and the old one deleted. Nothing at Railway or Cloudflare holds them. The Sentry token is
+made in Sentry's organisation settings and stored as `SENTRY_AUTH_TOKEN` the same way;
+nothing at Railway holds it.
 
 ## Reading the log
 
@@ -460,6 +526,115 @@ describe, in Pacific time
 ([the front server's details](../../front/README-details.md#running-hosted)). The command only
 reads, but the token it holds could write to and empty the buckets: an agent reading the log
 is trusted with that, by the owner's decision.
+
+The log's reader counts no errors: Sentry does that. To read error lines raw from the
+log bucket, for a span older than Sentry keeps (believed 30 days) or when its month is spent, use
+`--event error`, `--code <error code>` or `--incident <incident id>` with a span, for example
+`make -C front log ARGS="--incident 3f9a0c1b2d4e --since 7d"`.
+
+## Sentry
+
+Sentry is where faults are heard; the log bucket is where everything is kept. Both services
+send to one Sentry project, `penguinslicer`, in the Sentry organisation the owner already
+uses for the statbotics mirror. The organisation's free plan allows 5,000 errors a month,
+shared by both projects, and 5 GB of log lines. Sentry mails the owner when an error starts a
+new issue and, believed, when one arrives on an issue marked resolved; a log line never mails.
+What is sent, and what never is, is under
+[the architecture's "Reading what happened"](../architecture.md#reading-what-happened) and
+[its "Security"](../architecture.md#security).
+
+**Nothing has been sent to the real Sentry yet** (Wed 2026-12-16). The first time is the
+calibration run, made by an agent after the first deploy that carries Sentry
+([the plan's section](../plans/2026-12-16-sentry-plan.md#the-calibration-run)). Until then,
+what this section says about Sentry's own behaviour is believed.
+
+The services' settings, each a Railway variable of the service:
+
+| Variable | Service | What it is |
+|---|---|---|
+| `PENGUIN_SENTRY_DSN` | both | The project's address, the DSN: the one secret of Sentry each service holds. Written by setup, read from Sentry; never in `deploy/settings.toml`, never printed. Empty or absent: the service sends nothing |
+| `PENGUIN_SENTRY_REQUIRED` | both | `"1"` in `deploy/settings.toml`: the service refuses to start without a DSN of the hosted form, naming `PENGUIN_SENTRY_DSN`, so a deploy lacking it fails its check and the running release keeps serving. Setup writes it only once the service holds a DSN. `"0"` in the off state |
+| `PENGUIN_SENTRY_LOG_FLUSH_S` | both | Seconds the services wait to send a batch of log lines; more than 0, at most 60, 5 by default. Not set at Railway |
+| `PENGUIN_SENTRY_SLOW_S` | front | Each request type's threshold for a slow-request line, as `type=seconds,...`; a type left out keeps its default (a page's ordinary request 1 s, the page's first load and the sign-in trip 2 s, an upload or a download 10 s, a call to Onshape 5 s, and the others in [the contract](../../contracts/sentry-events.md#request-types)). Not set at Railway |
+| `PENGUIN_SENTRY_SUMMARY_S` | front | Seconds between two summary lines of the requests; more than 0, at most 3,600, 300 by default. Not set at Railway |
+| `PENGUIN_SLICE_SENTRY_PROGRESS_S` | slice | Seconds between two progress lines of a running slice job, a whole number from 1 to 3,600, 5 by default. Not set at Railway |
+
+Which services take the DSN is `sentry_dsn = true` or `false` under each service in
+`deploy/settings.toml`; both are `true`. A refused value stops the service at its start,
+naming the variable, as for its other settings.
+
+### Setting up Sentry
+
+An agent does it; the owner has nothing to do.
+
+1. With `SENTRY_AUTH_TOKEN` in the shell, run `make -C deploy sentry-setup`. It makes the
+   project (with Sentry's scrubbing of IP addresses on) and its mail rule,
+   `penguinslicer: mail on a new issue`, and prints `found`, `created` or `changed` for
+   each. Run again, it prints `found` for everything. It refuses to create, change or delete
+   anything whose name does not begin `penguinslicer`, so the mirror's project, rules and
+   monitor are only ever read, and it refuses to go on if the organisation has more than one
+   member. If the organisation refuses another project or the token lacks a permission, it
+   prints `refused` with what was refused: tell the owner, and ship in the off state
+   ([Turning Sentry off](#turning-sentry-off)) until it is settled.
+2. Run `python3 -m penguin_deploy setup`. For each service it writes the DSN first, then
+   `PENGUIN_SENTRY_REQUIRED`. The release already running ignores both until the next deploy.
+3. Deploy with `--every-service`.
+
+### Reading Sentry
+
+With `SENTRY_AUTH_TOKEN` in the shell, from the repository's root; every time printed is in
+Pacific time:
+
+```
+make -C deploy sentry-repeating HOURS=24   # faults that keep happening, read first
+make -C deploy sentry-recent MIN=1440      # issues with an error in the span, new or reopened
+make -C deploy failures HOURS=24           # failures users could act on, by code
+make -C deploy sentry-logs MIN=60 QUERY="kind:early_warning"
+make -C deploy runs HOURS=24               # slice jobs, delivery jobs, sweeps and deploys
+make -C deploy requests HOURS=24           # how fast each type of request was answered
+make -C deploy sentry-usage                # the month's errors, of the shared 5,000
+make -C deploy sentry-resolve ISSUE=<issue>
+```
+
+- **A mail from Sentry** names what happened, to what, and where, with the error code as the
+  fault's stable name, for example "Slice job failed inside the service: slice.orca_crashed
+  (slice service)". The error carries an incident id; the whole line is in the log bucket
+  under it (`--incident`, above).
+- **A fault that keeps happening** is sent as an error once and then counted by a repeat line
+  at most once a minute, so `sentry-repeating` is where its size shows. It sends another
+  error after seven quiet days, after a new release, and once a week while it stands.
+- **An open issue with an error after the last deploy** is marked `reopened after deploy, not
+  resolved` by `sentry-recent`: a fault back after a fix whose issue was never resolved, which
+  mailed nobody.
+- **A slice job** is read from its lines in `runs`: the slice service's start, progress and
+  finish lines, with Orca's reason on a failure, and the front server's accepted line with
+  the group, the user and the profile's name, joined by the slice job's id. A slice job lost
+  with its slice service process shows as a finish line `lost`.
+
+The regular look for errors reads these commands for the span since the last look
+([the command](../../.claude/commands/error-look.md)).
+
+### Turning Sentry off
+
+There is one off state. It stops both services sending and holds through every later setup
+and deploy:
+
+1. By pull request, under both `[services.penguinslicer-front]` and
+   `[services.penguinslicer-slice]` of `deploy/settings.toml`: `sentry_dsn = false`, and in
+   each service's `variables` table `PENGUIN_SENTRY_REQUIRED = "0"`.
+2. Once merged, run `python3 -m penguin_deploy setup` from `main`. It writes the requirement
+   `0` first, then removes `PENGUIN_SENTRY_DSN` from both services, in that order so that
+   neither is ever left requiring a DSN it lacks. Run again, it changes nothing.
+3. Deploy `main` with `--every-service`. Railway gives a variable to a container only when
+   the container starts, so the running containers keep sending until this deploy.
+
+The deploy command never writes these variables, so a later deploy keeps the state. Turning
+Sentry on again is the same three steps with `true` and `"1"`.
+
+**To stop sending at once**, before that deploy or without it: `make -C deploy
+sentry-key-disable` marks the project's keys inactive, so Sentry refuses every send; the
+services count the refusals as drops and change nothing else. `make -C deploy
+sentry-key-enable` undoes it.
 
 ## The R2 calibration run
 

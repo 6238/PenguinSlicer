@@ -2948,6 +2948,30 @@ for that page load.
 Both kinds go by the same means and under the same limit: at most a few reports a minute
 from one page, and a report that cannot be sent is dropped, never retried into a loop.
 
+**Which reports reach Sentry, and as what.** The page loads nothing of Sentry and talks to no
+outside service: its reports go to the front server alone, which keeps each in the log and
+decides by what failed whether it also goes on to Sentry, the hosted service that mails the
+owner about errors ([the front server's guide](../front/README.md#what-reaches-sentry)). The
+page sends nothing it did not send before.
+
+- **A failure the user can act on** becomes a log line in Sentry, never mailed: a part the
+  page cannot draw, browser storage refused or found cleared, and a lost 3D drawing context.
+  Each comes from the user's file or the browser's state, and reloading or another file helps.
+- **A failure of the service** becomes an error, which mails the owner the first time it is
+  met: the page's own code failing, and the layout code failing on a part. Its title names
+  what failed and on which step, so one fault on one step is one error however many pages
+  meet it.
+- **The page's loop guard tripping** is an error of its own, named by the step, since
+  something repeating without bound is a fault of the page's whatever the user did.
+- **The notes** (a printer case shown, an ending's badge drawn or seen, another spool picked)
+  and **the drawing summaries** send nothing to Sentry: they record what a user saw, chose or
+  got, not a failure, and stay in the log.
+
+A report still holds no part's bytes or geometry and nothing of the storage, and what the
+front server passes on to Sentry is checked again there. The one thing of a user's document
+that can reach Sentry from a report is a part's name quoted in its free text, such as an
+error's message, which is the known limit the front server's guide states.
+
 ## Inside Onshape's panel and outside it
 
 The wizard is one body of code with two homes: a page opened directly in a browser tab,

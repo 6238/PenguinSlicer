@@ -109,6 +109,22 @@ lines to be gathered ([Asked to stop](#asked-to-stop), step 6, and [Settings](#s
 One series of measurements was made on the slice container on Railway; the figures it
 sets are not yet set ([To be built](#phase-3-hosted-on-railway)).
 
+**Errors and long work in Sentry** (of [the Sentry plan](../docs/plans/2026-12-16-sentry-plan.md),
+built Wed 2026-12-16, from [the design](../docs/specs/2026-12-15-sentry-design.md) and
+[its details](../docs/specs/2026-12-15-sentry-design-details.md)): the slice service's own
+Sentry sender, made before the settings are read, with its gate, its routing through
+`SafeLog`'s hooks, its records in `<work>/sentry/`, its excepthooks, its error at a failure at
+start and at a restart without a stop, its day's ceilings, its flush at the stop and
+`python -m penguin_slice sentry-test` ([The slice service's Sentry sender](#the-slice-services-sentry-sender));
+the slice job's start figures, its progress line every `PENGUIN_SLICE_SENTRY_PROGRESS_S` and
+its finish figures (`stage_s`, `failed_stage`, `exit_code`, `signal`, `orca_sentence`,
+`memory_share`, `time_share`; [The slice job's lines for Sentry](#the-slice-jobs-lines-for-sentry));
+and the four settings ([Settings](#settings)). Tested in the fast suite against the fake
+sender and a fake ingest on loopback. **Nothing has been sent to real Sentry yet:** the
+calibration run ([the plan](../docs/plans/2026-12-16-sentry-plan.md#the-calibration-run)) has
+not happened, so every statement here about what real Sentry does with what the sender sends
+is believed until it does.
+
 **Not built or not known:**
 
 - Orca 2.5.x cannot be taken yet (see
@@ -477,7 +493,20 @@ the stopping answer of [Submitting a plate configuration](../contracts/wizard-fr
    with the process, every line already written. Without the bound (one machine) the
    shutdown is waited for as long as it takes and the answers for `STOP_ANSWERS_S`. The
    remaining time is read on `__main__.MONOTONIC` (`time.monotonic`), which the fast suite
-   replaces.
+   replaces. **The Sentry sender's one flush** comes after `slice_service_stopped`
+   (`run_until_stopped(..., flush=sentry.flush)`), at most `sentry.SENTRY_FLUSH_S` (1 s), so
+   that line and every line before it leave for Sentry before the process exits. With the
+   bound, that second is taken out of `STOP_END_S`: the shutdown is waited for at most 7 s,
+   the answers get what is left of the 7 s, and the flush what is left of the 8 s, so the
+   whole stop still fits 28 s. Without the bound the flush is given its whole second after
+   the answers. On one machine a second stop that ends the wait of step 5 flushes once more,
+   for `slice_service_stopped` with `how` `second_stop`. A Sentry that does not answer costs
+   the stop that second and nothing more; the last lines then stay in the log alone. Tests
+   (`tests/test_serve_stop.py`): `test_one_flush_of_at_most_a_second_follows_the_stopped_line`
+   (and the record of running marked stopped),
+   `test_a_second_stop_while_waiting_for_the_lines_to_be_gathered_flushes_once_more` and
+   `test_with_the_stops_own_bound_the_flush_is_taken_out_of_the_end_of_the_stop` (7 s for the
+   shutdown, the flush its 1 s, on `__main__.MONOTONIC` replaced).
    The reason is Railway's order at a deploy: the new slice container starts, answers its
    health check (`GET /health`), takes the slice service's name, and only then is the old one
    told to stop, so nothing can count on reaching the old process, and the front server's
@@ -884,6 +913,11 @@ Underneath, the interface calls `service.slice_plate_configuration`, and that ca
 | `PENGUIN_SLICE_ORCA_USER` | (unset) | The Unix user Orca runs as (`slicer.orca_user`; see [Orca as a Unix user of its own](#orca-as-a-unix-user-of-its-own)). Unset or empty: Orca runs as the slice service's own user, as on one machine. Refused at start, naming it, for a user the machine does not know, the slice service's own user, a user whose group the slice service is not a member of, or when the slice service lacks `CAP_SETUID`, `CAP_SETGID` or `CAP_KILL` (`slicer.check_orca_user`). |
 | `PENGUIN_SLICE_STOP_S` | (unset) | The stop's own bound, in seconds (`limits.stop_bound_s`; see [Asked to stop](#asked-to-stop), step 6). Unset or empty: no bound, as on one machine, where a stop waits for the running slice and its collection as long as they take, and then for its lines to be gathered. Set: a first stop not drained by then stops as at a second stop, and a stop does not wait for its lines to be gathered. A whole number from 1 to 86,400 in the digits `0` to `9`; anything else is refused at start, naming it. At Railway, 20 (the deploy command's settings file), under the slice service's draining time of 30 s. |
 | `PENGUIN_VERSION` | (unset) | The slice service's version (`limits.release_version`), `<build moment in UTC, YYYYMMDDTHHMMSSZ>-<first 7 characters of the commit>`, given by `GET /health` and on the lines `slice_service_started` and `slice_service_load`. Unset or empty: `null`, as on one machine. Never refused. The slice container's start command sets it from the version file its build wrote, unless it is already set ([The slice container](#the-slice-container)). |
+| `PENGUIN_SENTRY_DSN` | (unset) | The DSN of the Sentry project `penguinslicer`, the slice service's one secret (`limits.sentry_settings`, `SentrySettings.dsn`, never in its `repr`; never printed, never quoted in a message, which gives only its length). Unset or empty: nothing is sent, and the gate, the records, the ceilings and the counts run all the same ([The slice service's Sentry sender](#the-slice-services-sentry-sender)). Two forms (`limits.dsn_form`): hosted, `https://<32 lowercase hex>@<host that is not loopback>/<digits>`; and loopback, `http://<32 lowercase hex>@<127.x.x.x, localhost or [::1]>:<port>/<digits>`, for a test's fake ingest. With `PENGUIN_SENTRY_REQUIRED` `1` only the hosted form is taken. A value of neither form with the requirement off sends nothing and prints `sentry: DSN not of its form, nothing sent` once (`dsn_refused`). Written at Railway by the deploy command's `setup`. |
+| `PENGUIN_SENTRY_REQUIRED` | (unset) | `1`: a DSN that is absent or not of the hosted form refuses the start, exit status 2, with a message naming `PENGUIN_SENTRY_DSN`. `0`, empty or unset: not required. Any other value refuses the start, naming `PENGUIN_SENTRY_REQUIRED`. At Railway `1`, from the deploy command's settings file, which `setup` writes only once the service holds the DSN. |
+| `PENGUIN_SENTRY_LOG_FLUSH_S` | 5.0 | How long the library's batcher of log lines waits before it sends (`LogBatcher.FLUSH_WAIT_TIME`, set by `sentry.init_sdk`). Seconds above 0 and at most 60 (`limits.SENTRY_LOG_FLUSH_MOST_S`), up to six digits with up to three decimals; anything else is refused at start, naming it. The subprocess tests set a small fraction of a second, so they wait on no production timer. |
+| `PENGUIN_SLICE_SENTRY_PROGRESS_S` | 5 | How often a running slice job writes `slice_job_progress` (`SentrySettings.progress_s`, `limits.DEFAULT_SENTRY_PROGRESS_S`). A whole number from 1 to 3,600 (`limits.SENTRY_PROGRESS_RANGE`); anything else is refused at start, naming it. `web.create_app` reads it and hands it to the pool (`JobPool(progress_s=...)`); the pool reads no environment ([The slice job's lines for Sentry](#the-slice-jobs-lines-for-sentry)). |
+| `PENGUIN_RELEASE_COMMIT` | (unset) | Sentry's `release` on every error and line (`sentry.RELEASE_ENV`), all 40 characters of the commit, which the deploy command sets on each service. Unset: `null`. Never refused. `version` (`PENGUIN_VERSION`) is carried beside it. |
 | `PENGUIN_SLICE_ORCA` | `slice/tools/orca/orca-slicer` | The Orca wrapper the service runs. |
 | `PENGUIN_SLICE_ORCA_DEST`, `PENGUIN_SLICE_ORCA_CACHE` | | For `scripts/install-orca.sh` only (see below). |
 
@@ -903,6 +937,19 @@ first deployed on Sat 2026-12-05 (for the trials, in the project's `staging` env
 the service runs in `production`), the slice container's limit, never set by hand, read
 8,000,000,000 bytes (`memory.max`, and Railway's `serviceInstanceLimits`: 8 GB, 8 vCPU),
 above the 6,902 MB.
+
+**Sentry's settings are read first.** `serve` reads the four Sentry settings
+(`limits.sentry_settings`) before any other, makes the sender from them, and only then
+calls `create_app`, which reads the rest: so every other refused setting is sent to Sentry
+as an error before the process exits ([The slice service's Sentry sender](#the-slice-services-sentry-sender),
+"A failure at start"). A refused Sentry setting itself is printed and exits 2 unsent, since
+the DSN may be the setting refused. `create_app` reads them again beside the others, so an
+application made without `serve` (the fast suite's) refuses them the same way. At Railway
+the slice service holds `PENGUIN_SENTRY_DSN` (written by `setup`) and
+`PENGUIN_SENTRY_REQUIRED` `1`; the other two stay at their defaults. The one state in which
+it sends nothing at Railway, and keeps sending nothing across the next `setup` and deploy, is
+the plan's [off state](../docs/plans/2026-12-16-sentry-plan.md#the-off-state):
+`PENGUIN_SENTRY_REQUIRED` `0` and no DSN.
 
 ## The slice container
 
@@ -2876,6 +2923,334 @@ after the receipt is still to be gathered, an `after` this process never handed 
 from 0 that follows gathers, an `after` past the lines handed out counts none of them, a buffer with no line is gathered, `when_gathered` told once, and the route's
 `stopping` false before the stop and true after.
 
+**Every line passes the Sentry sender too, and the front server routes none of them.**
+`jobs.SafeLog` holds two lists of hooks, `prepare` and `after`, on which the slice service's
+Sentry sender registers (`Sender.attach`, from `web.create_app`). Each call of the log runs
+every `prepare` hook with the entry, then the sink (the buffer), then every `after` hook;
+each is guarded on its own, so a hook that raises adds one to `SafeLog.failures`, as a
+failing sink does, and the sink and the other hooks still run. They run holding the pool's
+lock, so a hook never calls back into the pool and never reads or writes a file. The
+`prepare` hook puts `incident` (12 lowercase hexadecimal digits, `secrets.token_hex(6)`) on
+every line whose row can make a Sentry error, whether or not a limit then holds the error
+back, so the line the front server gathers carries the same id as the Sentry error; and it
+puts on `slice_service_load` the minute's `sentry_drops`, `route_faults` and `lines_held`
+([the contract](../contracts/slice-http-interface.md#fields-the-sentry-sender-reads)). The
+`after` hook routes the line ([The slice service's Sentry sender](#the-slice-services-sentry-sender)).
+The front server gathers these lines into the log bucket as it always has and sends none of
+them to Sentry: the slice service has already sent what it sends, so nothing is reported
+twice. Tests: `tests/test_seams.py` (the two hook lists, the order, a hook that raises
+counted and the line kept), `tests/test_sentry_incident.py` (`incident` on the line in the
+buffer `GET /log` serves and on the error, on a held line too, and on no line that makes no
+error).
+
+### The slice job's lines for Sentry
+
+Built Wed 2026-12-16 ([the design, "Long work"](../docs/specs/2026-12-15-sentry-design.md#long-work-start-progress-and-finish);
+[the contract's fields](../contracts/slice-http-interface.md#fields-the-sentry-sender-reads)).
+A slow, stuck, failed or lost slice is to be understood from its slice job's lines alone,
+so the pool writes, beside the `slice_job` lines above, the figures the Sentry sender turns
+into the slice job's start, progress and finish lines. Every one of them is first a line of
+the log, so the log bucket holds them whole.
+
+- **The start figures,** on every `slice_job` line of an accepted slice job from `queued`
+  on, since they are in its description (`PlateConfiguration.describe`): `parts_bytes` (the
+  sum of the parts' bytes in the part store), `plate_bytes` (the plate configuration's
+  Content-Length, added to the description by `web.py`'s `_queue`), `printer_profile` (the
+  catalog's printer profile name, else the profile file's own `name`) and `nozzle_flow` (from
+  its `nozzle_volume_type`, through `print_config.NOZZLE_FLOWS`; `null` when it cannot be
+  read, never a failure), `override_count` and `supports`, beside today's `part_count`,
+  `instance_count`, `filament`, `process`, `ahead`, `time_limit_s`, `memory_ceiling_mb`,
+  `expected_s` and `estimated_peak_mb`.
+- **The progress line,** `{"event": "slice_job_progress", ...}`, every `progress_s` seconds
+  while the slice job is `running`: `job`, `user_key`, `stage`, `fraction` (Orca's, left out
+  when none), `stage_s`, `elapsed_s`, and, from the memory watchdog's last reading,
+  `memory_kb` (Orca's group's resident memory), `peak_rss_kb` (its peak so far) and
+  `memory_share` (that peak over the memory ceiling, to three places). `progress_s` is
+  `PENGUIN_SLICE_SENTRY_PROGRESS_S` (5 s), which `web.create_app` reads and hands to
+  `JobPool(progress_s=...)`; a pool made without it takes `limits.DEFAULT_SENTRY_PROGRESS_S`.
+  One timer at a time for each slice job (`jobs.PROGRESS_TIMER`, `threading.Timer`, a thread that
+  never holds the process open; the suite's `progress_timers` fixture replaces it with timers the test fires),
+  started when the slice job starts running and started again by each line it writes. The
+  timer's call takes the pool's lock, and writes nothing once the slice job has left
+  `running` or no longer holds that timer, and `_finish` cancels it: so no progress line
+  follows a final line, even from a timer that fired as the slice job ended. A slice shorter
+  than the interval writes none and loses nothing, since its final line has every stage's
+  time. At 5 s the plates measured at Railway (4 to 30 s) write 0 to 5 progress lines, and a
+  slice at the time limit of 240 s writes 48.
+- **The watchdog's last reading.** Each slice job owns a `slicer.MemoryReading`, one
+  attribute `last`, `(resident kB, peak kB so far)` or `None`. The pool hands it to the
+  worker in its `JobContext` (`context.memory`, also carried by `context.progress`), and
+  `slicer.run_process` finds it on the `on_progress` it is handed and writes each of the
+  watchdog's samples into it. Only the watchdog's thread writes it and the progress line reads
+  it without a lock: one attribute replaced whole, so a reading is at most one sample (0.25 s)
+  old. With no memory ceiling there is no watchdog and the progress line carries no memory
+  figure; the slice service always has a ceiling (2,000 MB by default, 6,000 MB at Railway).
+- **The finish figures,** on the final `slice_job` lines (`done`, `failed`, `cancelled`):
+  `stage_s`, an object of each stage reached and its seconds (`JobPool._progress` notes each
+  change of stage on the pool's clock, a stage reached twice adds up, and the last is counted
+  to the end); `failed_stage` on a `failed` line, the last stage before the final report;
+  `exit_code` (Orca's exit code) or `signal` (the signal's name, `SIGSEGV`), from
+  `slicer.SliceError`, left out when Orca did not run; `orca_sentence` on a `failed` line
+  whose error report carries one; and `memory_share` (Orca's peak over the memory ceiling)
+  and `time_share` (Orca's wall time over the time limit), to three places, over 1 past the
+  bound, left out when the figure or the bound is unknown. On the two failures about a gap
+  (`slice.empty_layers`, `slice.empty_layers_with_supports`) `orca_reason` now also holds the
+  debug log's warnings, joined as for Orca's general failure, the sentence and the detail
+  unchanged.
+
+A line carries no `error_kind`: the Sentry sender works out each `error_code`'s kind from
+the one table of kinds, `errors.SERVICE_CODES`, when it builds the Sentry line or error.
+
+Tests: `tests/test_jobs.py` `TestProgressLines` (a slice job of 12 s writes progress at 5
+and 10 s and none after its finish; one of 3 s writes none and its final line has every
+stage's time; a stage reached twice adds up; the default interval; a slice job ended while
+waiting has no timer and no stages), `TestStageFiguresOnTheFinalLines` (`stage_s` on the
+three final lines only, `failed_stage` on a failed one only, the shares and their absence,
+`exit_code` and `signal`), `TestTheStartLinesFigures`; `tests/test_slicer.py`
+`TestHowOrcaEndedOnTheFailure` and `TestTheWatchdogsLastReadingOnTheProgressLine` (three
+readings give the last resident figure and the highest peak; no ceiling, no memory figure);
+`tests/test_job_figures_failures.py`, the line-level half of the required failures through
+the stand-in Orca: `slice.orca_failed` and `slice.empty_layers` with `orca_reason` holding
+`result.json`'s `error_string` and `warning_message` and the debug log's warning, the stage
+and `exit_code`; a crash on SIGSEGV with `signal`; SIGKILL to the stand-in's group,
+`slice.orca_killed`; a `PENGUIN_SLICE_ORCA` naming no file, `slice.orca_missing` at the first
+slice job; a read-only work folder, `slice.scratch_unwritable` with its cause; the time
+limit met when the test fires `slicer.TIMER`, and a ceiling of 1 MB, each with its share
+over 1.
+
+### The slice service's Sentry sender
+
+Built Wed 2026-12-16 ([the design](../docs/specs/2026-12-15-sentry-design.md), its
+[details](../docs/specs/2026-12-15-sentry-design-details.md) and
+[the plan](../docs/plans/2026-12-16-sentry-plan.md), unit C1;
+[Sentry's kinds and attributes](../contracts/sentry-events.md)). The slice service sends its
+own errors and log lines to the one Sentry project `penguinslicer`, which the front server
+sends to as well. It is the slice service's first outside service. `sentry.py` is the only
+module of `penguin_slice` that imports `sentry_sdk` (pinned at 2.78.0 in `pyproject.toml`),
+and only its `_sdk_send_error` and `_sdk_send_line` call the library, through the module
+variables `SENDER` and `LINE_SENDER`, which the fast suite replaces with `list.append` (the
+fake sender, the fixtures `sentry_sent` and `sentry_lines`). Nothing has been sent to real
+Sentry yet: what Sentry keeps, shows and mails is believed until the calibration run.
+
+**The library, bare** (`sentry.init_sdk`, called only when a DSN is given):
+`default_integrations=False` with the atexit integration alone and `shutdown_timeout=0`
+(the one flush is the stop's), `auto_enabling_integrations=False`,
+`include_local_variables=False`, `include_source_context=False`, `server_name=""`,
+`attach_stacktrace=False`, `enable_logs=True`, `environment` `production` when the DSN is
+required and `development` otherwise, `release` from `PENGUIN_RELEASE_COMMIT`, and its own
+transport (`_CountingTransport`), which counts every error and log line the library loses
+(a failed send, a full queue, a rate limit, a 429) and prints each as
+`sentry: not sent: <reason> (<category>)`. `before_send` keeps only the allowed envelope's
+keys (`EVENT_KEYS`, and in a frame only `FRAME_KEYS`), `before_send_log` only the seven keys
+the batcher needs (`LOG_KEYS`), the library's own `sentry.*` attributes and the contract's
+attributes, each passed through the replacement again. No excepthook, threading, logging or
+web framework integration: what the library would catch by itself comes to the gate
+instead (below). With no DSN the library is never started, and the gate, the records, the
+ceilings and the counts run all the same; only nothing leaves.
+
+**Made before the settings.** `serve` reads the Sentry settings first, then
+`sentry.start(work, settings)` starts the library when there is a DSN, makes the process's
+`Sender` on the work folder and installs its excepthooks; only then does `create_app`
+read every other setting. `create_app(..., sentry=sender)` calls `sender.start(log)`, which
+registers on `SafeLog`'s hooks, reads the record of running a previous process left (below)
+and writes this process's. An application made without `serve` (the fast suite's) makes a
+`Sender` of its own on the work folder, with the gate and the record of faults sent but no
+record of running.
+
+**A failure at start** (`Sender.start_failed`). A setting `create_app` refuses
+(`limits.SettingError`) is one error, title `Slice service failed at start: <setting>
+(slice service)`, the setting being the first `PENGUIN_…` name in the message (else
+`start`), fingerprint `[slice, start_failed, <setting>]`, carrying the message as `detail`.
+The record of faults sent is written at once when the work folder exists, then one flush of
+at most `SENTRY_FLUSH_S` (1 s), then `serve` prints the message and exits 2 as before. So a
+slice service refused at every start sends one error, then repeat lines, where the work
+folder survives, and at most one error each of Railway's ten restarts where it does not. A
+refused Sentry setting is not sent. The slice service does not check Orca at start; Orca
+missing is `slice.orca_missing` at the first slice job.
+
+**The rows** (`sentry.ROUTES`, every event the slice service writes; the design details'
+table "The slice service's rows"):
+
+| Event | In Sentry |
+|---|---|
+| `slice_job` `queued` | The slice job's start line: kind `run`, `event` `start`, `run` and `job` the slice job's id, `work` `slice_job`, with the start figures |
+| `slice_job_progress` | A progress line: `run`, `event` `progress`, `outcome` `running` |
+| `slice_job` `done`, `failed`, `cancelled` | The finish line: `run`, `event` `finish`, `outcome` `ok`, `failed` or `stopped`, `duration_s` (the wait and the slice job's wall time), with the finish figures. A `failed` whose code is of the service's kind is also an error, `Slice job failed inside the service: <code> (slice service)`, fingerprint `[slice, <code>]`, carrying the same fields |
+| `slice_job` `running`, `cancelling`, `file_deleted`, `expired` | Nothing (the progress lines carry the running slice job) |
+| `slice_job` `refused`, `part_upload` `refused`, `slice_http_refused` with a code of the kind "can act on" and a user key | A line `user_failure`, warning; `slice.busy` also the early warning `slice-queue-full`. A refused upload's line drops `error_detail`, which may quote the upload's first bytes |
+| `slice_http_refused` with `slice.unknown_job`, `slice.not_ready`, `slice.file_gone` or `slice.bad_request` (`ROUTINE_CODES`) | A line `routine`, info: answers of ordinary work after a restart or with two front servers at a deploy, never an error |
+| The same three events with any other code of the service's kind | An error, `<Request or Upload> failed inside the service: <code> (slice service)`, fingerprint `[slice, <code>, <subject>]`; `slice.unexpected` with an exception's fields is an unexpected failure (below) |
+| `slice_http_error`, `http_server_message` with a traceback, `slice_sweeper_error`, `slice_cleanup_error`, `slice_file_delete_error`, `slice_service_orca_not_gone`, `slice_service_lines_not_gathered`, `unexpected_exit`, `thread_failed` | An error: with an exception's fields, `Unexpected failure: <class> in <innermost function> (slice service)`, fingerprint `[slice, <class>, <file>, <function>]`; without, `<work> failed: <event> (slice service)`, fingerprint `[slice, <event>, <subject>]`. Within its slice job's limit when the line names one |
+| `slice_service_start_failed` | Slice service failed at start (above) |
+| `slice_service_restarted` | Slice service restarted without a stop (below) |
+| `slice_near_limit` | The early warning `slice-near-limit`, once while it stands for each limit (`memory`, `time`), `limit` the bound |
+| `slice_service_load` | Nothing but the early warning `memory-high` when the memory held passes 75 percent (`MEMORY_HIGH_SHARE`) of the slice container's limit, read from the cgroup's `memory.max` (`sentry.memory_limit_kb`; none when unreadable or `max`) |
+| `slice_service_started`, `slice_service_stopping`, `slice_service_stopped` | A line `container`, info |
+| `slice_service_answers_cut`, `running_record_unreadable` | A line `container`, warning |
+| `slice_repeat`, `part_upload` `stored` and `stored_again` | Nothing |
+
+An event with no row is sent nowhere and counted (`unrouted`); `tests/test_sentry_routes.py`
+reads `penguin_slice` with `ast` for every literal event and fails naming one with no row,
+which keeps that count at 0.
+
+**A placement failure is never a Sentry error** (the plan's decision 22): a part that does
+not fit or instances too close is the user's situation. For the eight placement codes
+(`PLACEMENT_CODES`: `slice.part_too_large`, `slice.placement_off_plate`,
+`slice.placement_too_tall`, `slice.placement_too_close`, `slice.orca_too_close`,
+`slice.crosses_edge`, `slice.left_off_plate`, `slice.rests_on_an_edge`) the finish line and
+the `user_failure` line carry the code and the figures (counts, distances, sizes) and none
+of `error_detail`, `orca_reason`, `orca_sentence`, `detail` or `message`, which name the
+part or the instances. The log bucket keeps the whole line.
+
+**A code's kind** (`sentry.error_kind`): `service` for a code of `errors.SERVICE_CODES` or a
+code the table does not know, `user` for every other code of `errors.CODES`, and `user` for
+`slice.part_missing`, whose usual case (with `missing_parts`) the user's page acts on. The
+kinds are those of [the error report's table](../contracts/error-report.md#every-code-and-its-kind),
+which `contracts/scripts/check_user_words.py` holds the two tables to.
+
+**The gate** (`Sender._gate`), the one place an error or a log line is built, in this order:
+
+1. **The never fields** are dropped by name at any depth before the row reads the line
+   (`NEVER`): part and instance names and every field that holds them (`parts`,
+   `instances`, `part`, `instance`, `other_instance`, `missing_parts`, `name`, `file`,
+   `picks`, `where`), geometry and contents (`size_mm`, `volume_mm3`, `triangles`,
+   `sha256`, `body`), secrets, headers and query strings, and the fields that name a whole
+   serial number or an address. In `frames` only `file`, `line` and `function` are kept.
+2. **Only the contract's attributes** are kept: the common ones (`component` `slice`,
+   `code_or_event`, `subject`, `release`, `version`, `user_key`), the kind's own
+   (`KIND_ATTRIBUTES`) and, on a run line, the slice job's figures (`RUN_FIGURES`). Every
+   log line also carries `kind`, its kind's name, and its body leads with it. `subject` is a
+   route's method and template from the fixed `SUBJECT_PATTERNS`, a fixed prefix, `other`, or
+   the event's name, never free text.
+3. **Each free text is cut** at `SENTRY_TEXT_CHARS` (8,192), with `cut` true; the log keeps
+   it whole.
+4. **The replacement,** in every string, the title and the fingerprint included: the DSN and
+   its key by `[removed]`, and every text of the shape of an IPv4 or IPv6 address by
+   `[address]`. The slice service holds no serial number or access code, so it has no other
+   values in hand.
+5. **The limits** (`Sender.decide`, then the ceilings).
+
+Free text that quotes a part name (Orca's warnings, the slice service's account of a failure,
+an exception's message) is sent: the design's known limit, but for the eight placement
+codes above.
+
+**One order for every limit** (`decide`), first match wins, against the record of faults
+sent: a fault (its fingerprint joined by `|`) already sent and not new again is a repeat
+line, at most one a minute a fault (`REPEAT_LINE_S`, 60), with `count` since the last and
+`first_sent`, counted against no limit; a new fault whose slice job already made its error
+(one error for one slice job) is a line marked `held`; past the day's share,
+`SENTRY_ERRORS_PER_DAY` (10 a UTC day for each slice service process), a line marked `held`,
+the first of the day also sending the one error `Sentry errors held: slice service reached
+its 10 today (slice service)`; otherwise an error. A fault is new again when it has been
+quiet seven days (`RETAIN_S`), when it was last seen before the release now running
+started, when it has stood seven days since its last error (`RESEND_S`), or when it was held.
+An early warning is sent once while it stands, remembered in the same record by the same
+rules. The share is the slice service's own; it reads nothing of the front server's.
+
+**The day's ceilings** on log lines, for each process and UTC day (`CEILINGS`):
+`SLICE_RUN_LINES_PER_DAY` 4,000 start and finish lines, `SLICE_PROGRESS_LINES_PER_DAY`
+17,280 progress lines (one slice running all day at 5 s), and `SLICE_OTHER_LINES_PER_DAY`
+1,000 of every other line (user failures, routine answers, early warnings, repeats, held
+lines, container lines). Each has its own count, so past the progress ceiling only progress
+lines are held and a finish line is never lost to it. A line held is counted in
+`lines_held`, and the first held of a ceiling that day is printed once
+(`sentry: lines past <name> (<figure>) on <day>; held back`).
+
+**The records,** in `<work>/sentry/`, which `service.clean_stale_scratch` leaves alone, each
+written whole (a temporary file, then a rename) and never on a request's thread:
+
+- **`sent.json`, the record of faults sent,** `{"format": 1, "day", "errors_today",
+  "release_started": "<release>@<UTC ms>", "faults": {"<fingerprint joined by |>": {"first",
+  "last", "sent", "held", "once"}}}`. Read when the `Sender` is made; one that cannot be read
+  starts empty, and `release_started` is set when the release differs from the record's.
+  Written when it changed, at most once a minute (`RECORD_EVERY_S`) by the load line's
+  thread (the `after` hook on `slice_service_load`), and at once in an excepthook, at a
+  failure at start and at the stop. A write that fails is printed once a minute at most and
+  kept for the next. So a second process started on the same work folder reads the first's
+  record, and a standing fault is a repeat line there.
+- **`running.json`, the record of running,** `{"format": 1, "process", "release",
+  "started_at", "refreshed_at", "jobs": [<slice jobs waiting or running>], "stopped_at":
+  null}`, kept by `serve`'s sender only: written at start, after the previous one is read;
+  at each slice job's `queued` and final line, by a short thread of its own
+  (`slice-sentry-records`), since the hook runs under the pool's lock; with each load line,
+  for `refreshed_at`; and with `stopped_at` after `slice_service_stopped`, on every way out
+  of `serve` that writes that line.
+
+**A restart without a stop.** A new process that finds a `running.json` with `stopped_at`
+null writes `slice_service_restarted` (`previous_process`, `previous_release`,
+`refreshed_at`, `jobs`, at most 50), which is one error, `Slice service restarted without a
+stop: not seen since <time> (slice service)`, the time in Pacific (`HH:MM` on the same day,
+`Ddd MM-DD HH:MM` otherwise), fingerprint `[slice, restarted_without_stop]`, naming the
+slice jobs that process held. A record with `stopped_at` set gives none. One that cannot be
+read is the line `running_record_unreadable` and is written over. On one machine the work
+folder outlives the process, so the report comes. At Railway `/work` is no volume, and a
+container Railway restarts after a failure is believed to start with an empty one, so the
+report is believed not to come there: the calibration run's `sentry-workfolder-check`
+settles it, with no change to the code either way. A slice service process the system kills
+outright sends nothing; the front server shows each slice job it held as lost.
+
+**The excepthooks** (`Sender.install_hooks`, by `sentry.start`): `sys.excepthook` writes
+`unexpected_exit` and `threading.excepthook` writes `thread_failed` (with `thread`, the
+thread's name), each with the exception's fields (`errors.frames_of`) through the log, so the
+gate routes it; each then writes the record of faults sent at once, flushes for at most 1 s,
+and hands on to Python's own hook. A thousand slice job threads raising the same exception
+give one error, then repeat lines, never more than the day's share.
+
+**The gate's own faults.** `route` catches every exception: it prints
+`sentry: not sent: <class> building <event>` once a minute at most, counts `route_faults`,
+and returns, so a fault of the sender never changes an answer, a slice job or a line in the
+buffer. A send that raises is a drop, counted and printed. No send waits on Sentry inside a
+request: the library sends from its own thread.
+
+**The flush at the stop.** One flush of at most 1 s after `slice_service_stopped`
+([Asked to stop](#asked-to-stop), step 6), one flush at a time (`sentry.flush`).
+
+**`python -m penguin_slice sentry-test --mark <mark>`** (`sentry.send_test`), run in the slice
+container by the deploy command's `sentry-hosted-test` for the calibration run: one error,
+`Test error from the slice service (release <first 12 characters>) <mark>`, fingerprint
+`[slice, test]`, and one `container` line, `Test line from the slice service (release …)
+<mark>`, both through the gate with no limit, with the DSN's key and a documentation-range
+address (`192.0.2.10`) planted in their `detail`, which must arrive replaced. It writes no
+record, so the calibration run moves no share. It flushes for at most 10 s
+(`TEST_FLUSH_S`), prints `sentry-test: sent one error and one line marked <mark>; dropped
+<n>`, and exits 0, or 1 on a drop; with no DSN it prints `sentry: not sent: no DSN` and
+exits 1; a refused Sentry setting exits 2.
+
+**Tests** (`make -C slice test`, against the fake sender, but the envelope and subprocess
+tests): `tests/test_sentry_imports.py` (only `sentry.py` imports `sentry_sdk`, and no other
+code captures); `tests/test_sentry_routes.py` (every literal event has a row);
+`tests/test_sentry_rows.py` (each row, the placement failures without their texts and with a
+planted part name in each of those fields, a route patched to raise
+`KeyError("PLANTED-PART-7f3a")`, the sweeper patched to raise); `tests/test_sentry_incident.py`;
+`tests/test_sentry_threads.py` (1,000 threads named `orca-memory`, the same message and 1,000
+different ones); `tests/test_sentry_decide.py` (the order of limits on a moved clock, the
+slice job's limit, a second process on the same work folder); `tests/test_sentry_record.py`;
+`tests/test_sentry_running.py`; `tests/test_sentry_gate.py` and `tests/test_sentry_planted.py`
+(the never fields, the replacement of the DSN, its key and both address shapes on every path,
+failing for each kind with the replacement off); `tests/test_sentry_titles.py` (under 100
+characters); `tests/test_sentry_ceilings.py`; `tests/test_sentry_settings.py` (the
+requirement with no hosted DSN exits 2 naming the DSN; `0` or unset starts with no library;
+a DSN of neither form said once; `conftest.py` refuses a DSN that is not loopback, so the
+suite never reaches Sentry); `tests/test_sentry_faults.py` (the router's fault, drops, a stuck
+transport, no DSN); `tests/test_sentry_events_contract.py` (the slice service's kinds and
+attributes equal [the contract's example](../contracts/examples/sentry-events.json) for
+`slice`, both ways, read from `ROUTES` and the builders); `tests/test_sentry_envelope.py`
+(the real library's envelope held to the allowed keys, through `tests/sentry_ingest.py`, the
+fake ingest on loopback port 0); `tests/test_sentry_edges.py` (the hooks' own failures, a
+record of another format or that cannot be written, the held error refused, a 429);
+`tests/test_sentry_process.py`
+(subprocesses of `serve` with the fake ingest: a hook that raises in the main thread is
+received before the process exits and is in `<work>/sentry/sent.json`;
+`PENGUIN_SLICE_TIME_LIMIT_S=abc` is received naming the setting, exit status 2; each waits on
+the fake ingest's event behind a hang guard, never on a duration);
+`tests/test_sentry_test_command.py`; and the join test J2,
+`tests/test_sentry_slicer_failures.py`, the design details' table of required failures from
+end to end (the stand-in Orca, the pool, `SafeLog` and its hooks, the gate, the fake sender):
+for `slice.orca_failed`, `slice.empty_layers`, `slice.orca_crashed`, `slice.orca_killed`,
+`slice.orca_missing` and `slice.scratch_unwritable`, one finish line with Orca's reason and
+the slice service's account whole, and an error only for a failure of the service's kind,
+carrying the same.
+
 ### A plate's slice jobs: repeats, replacement and the places
 
 Built in phase 2
@@ -2959,8 +3334,9 @@ slice job as it was; the race of two attempts at once.
 | `slicer.py` | Everything that runs Orca or reads what it writes |
 | `jobs.py` | The job queue: the places, progress reports with the count ahead, ending early and its reason, the replacement and the repeat, expiry, the stop, the log lines of the slice jobs |
 | `log_buffer.py` | The log lines kept for the front server to collect, numbered, with their time and component |
-| `__main__.py` | `serve`: the server on a thread of its own, the stop signals and the order of the stop |
-| `limits.py` | Every cap, the memory and time models, the memory ceiling setting, and the sentences that refuse them |
+| `__main__.py` | `serve`: the Sentry sender made first, the server on a thread of its own, the stop signals and the order of the stop with the flush; `sentry-test` |
+| `limits.py` | Every cap, the memory and time models, the memory ceiling setting, Sentry's four settings, and the sentences that refuse them |
+| `sentry.py` | The Sentry sender, the only module that imports `sentry_sdk`: the library started bare, the rows (`ROUTES`), the gate, the order of limits, the ceilings, the records in `<work>/sentry/`, the excepthooks, the failure at start, the restart without a stop and `sentry-test` |
 
 ## Error codes
 

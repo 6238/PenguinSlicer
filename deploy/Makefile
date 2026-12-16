@@ -48,7 +48,8 @@ walk:
 	cd $(CURDIR) && python3 -m penguin_deploy walk
 
 # Sentry (penguin_deploy/sentry*.py), outside every suite: each reads Sentry's interface with
-# SENTRY_AUTH_TOKEN, and needs [sentry]'s org and host filled in settings.toml where it runs.
+# SENTRY_AUTH_TOKEN, and finds [sentry]'s org and host (empty in settings.toml) in SENTRY_ORG
+# and SENTRY_HOST or in what the token names.
 # Times are printed in Pacific time.
 MIN ?= 60
 HOURS ?= 24

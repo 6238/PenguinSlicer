@@ -306,6 +306,11 @@ def _word(value, otherwise):
     return value if len(value) <= NAME_CHARS else value[:NAME_CHARS - 1] + "…"
 
 
+#: Answers that tell the page to send the same request again shortly, part of ordinary work:
+#: a pick still being read is asked again every second until its part is ready.
+WAIT_CODES = frozenset({"onshape.still_reading"})
+
+
 def _front_error(sender, line):
     """The front server's `error` line: by its code's kind and whether a user is signed in
     (the design's table "The front server's rows")."""
@@ -315,6 +320,8 @@ def _front_error(sender, line):
     signed = bool(line.get("user_key"))
     if code.startswith("slice."):
         return []                          # the slice service's own line is the one sent
+    if code in WAIT_CODES:
+        return []                          # an answer to ask again, not a failure
     if code == "front.unexpected":
         if line.get("exception_class"):
             return [_unexpected_offer(sender, line, "front")]

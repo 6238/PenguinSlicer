@@ -611,9 +611,10 @@ relay's typed in the front server. So the relay adds, to its lines and its objec
   when the relay knows printers apart from their connectors.
 - **`values_in_hand()`,** a call the front server makes on the relay object: a frozen set of
   the strings the relay holds at that moment that are serial numbers, addresses or access
-  codes (each paired-printer record's `printer_serial` and entered address as loaded, the
-  serials named by the syncs being answered, and the values of the additions, changes,
-  removals and connection changes passing through). The front server's Sentry gate replaces
+  codes (each paired-printer record's `printer_serial` as loaded, which is the only one of
+  these a record holds; the serials and addresses named by the syncs being answered and by
+  the snapshots the relay keeps of them; and the values of the connection changes passing
+  through or held). The front server's Sentry gate replaces
   each of them in every string it sends. It reads memory only and never raises.
 - **`last_tick_at`,** an attribute of the relay object: the moment, in the caller's
   [clock](#the-clock)'s seconds, at which the relay's last tick finished without an

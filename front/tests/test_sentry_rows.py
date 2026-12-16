@@ -40,6 +40,8 @@ ROWS = [
     ("front", "error", {"code": "delivery.printer_busy", "status": 409, **SIGNED},
      [("line", "user_failure")]),
     ("front", "error", {"code": "slice.busy", **SIGNED}, []),
+    # A pick still being read is asked again every second: ordinary work, not a failure.
+    ("front", "error", {"code": "onshape.still_reading", "status": 503, **SIGNED}, []),
     ("front", "refused", {"reason": "slice_unknown", **SIGNED}, [("line", "user_failure")]),
     ("front", "refused", {"reason": "slice_unknown"}, []),
     ("front", "panel_lines_dropped", {"dropped": 3, **SIGNED}, [("line", "user_failure")]),
