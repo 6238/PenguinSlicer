@@ -201,6 +201,15 @@ class Railway:
                              "serviceId": self._known(name), "variables": dict(values),
                              "skipDeploys": True}})
 
+    def delete_variable(self, name, environment, variable):
+        """Remove one variable of the service, without starting a deploy (the off state
+        removes the Sentry DSN). BELIEVED: `variableDelete`, from Railway's public GraphQL
+        schema, never called in a trial."""
+        self._ask("mutation($input: VariableDeleteInput!) { variableDelete(input: $input) }",
+                  {"input": {"projectId": self.project_id,
+                             "environmentId": self.environment_id(environment),
+                             "serviceId": self._known(name), "name": variable}})
+
     def create_custom_domain(self, name, environment, domain, port):
         self._ask("mutation($input: CustomDomainCreateInput!) { customDomainCreate(input: $input) "
                   "{ id } }", {"input": {"projectId": self.project_id, "domain": domain,

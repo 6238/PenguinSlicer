@@ -8,46 +8,78 @@ production).
     python -m penguin_deploy r2-calibration
     python -m penguin_deploy walk
 
+and Sentry's (penguin_deploy/sentry*.py, the Sentry design):
+
+    python -m penguin_deploy sentry-setup [--new-key]
+    python -m penguin_deploy sentry-usage | sentry-recent --minutes N | sentry-logs --minutes N
+        [--query Q] | sentry-repeating --hours N | runs --hours N | requests --hours N
+        | failures --hours N
+    python -m penguin_deploy sentry-resolve --issue ID
+    python -m penguin_deploy sentry-test --mark M
+    python -m penguin_deploy sentry-hosted-test --mark M | sentry-workfolder-check
+    python -m penguin_deploy sentry-key-disable | sentry-key-enable | sentry-revoke-key --key K
+    python -m penguin_deploy sentry-calibration
+
 Everything comes from the settings file and the environment (RAILWAY_API_TOKEN,
-POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID and the owner's
-secrets the settings file names); nothing is asked, so a workflow can run them. Each command
-first checks that everything it needs is present (each variable, Railway's command-line tool,
-the front server's environment the checks run in) and stops naming what is missing before
-it changes anything. The deploy command runs the deploy check, then the walk (walk.py).
+POPCORNPENGUINS_CLOUDFLARE_API_TOKEN, POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID, SENTRY_AUTH_TOKEN
+and the owner's secrets the settings file names); nothing is asked, so a workflow can run them.
+Each command first checks that everything it needs is present (each variable, Railway's
+command-line tool, the front server's environment the checks run in, `[sentry]`'s organisation
+and host) and stops naming what is missing before it changes anything. The deploy command runs
+the deploy check, then the walk (walk.py), sends its run lines to Sentry and prints the month's
+Sentry use at its end; Sentry not answering never stops it.
 Status: 0 done; 1 failed (a deploy, a check or the walk failed, something is missing,
-Railway or Cloudflare refused or was asked too often); 2 refused (an argument, a name or a
-state the commands will not act on); 3 the walk not finished because the slicer was busy
+Railway, Cloudflare or Sentry refused or was asked too often); 2 refused (an argument, a name or
+a state the commands will not act on); 3 the walk not finished because the slicer was busy
 with a user's slice, which is not a failure of the release. Guide: docs/guides/hosting.md.
 """
 
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 import time
 
 from . import config, deploy as deploy_module, r2_calibration, setup as setup_module
+from . import sentry as sentry_module, sentry_calibration, sentry_hosted, sentry_read
+from . import sentry_send, sentry_setup
 from . import walk as walk_module
 from .cloudflare import Cloudflare, CloudflareError
 from .git import Git
 from .railway import RAILWAY_CLI, Railway, RailwayError, RateLimited
 
-TOKENS = {"railway": "RAILWAY_API_TOKEN", "cloudflare": "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN"}
+TOKENS = {"railway": "RAILWAY_API_TOKEN", "cloudflare": "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
+          "sentry": sentry_module.TOKEN_VARIABLE}
 ACCOUNT = setup_module.ACCOUNT_VARIABLE
+#: The commands that read Sentry's interface with SENTRY_AUTH_TOKEN alone.
+SENTRY_COMMANDS = ("sentry-setup", "sentry-usage", "sentry-recent", "sentry-logs",
+                   "sentry-repeating", "runs", "requests", "failures", "sentry-resolve",
+                   "sentry-test", "sentry-key-disable", "sentry-key-enable",
+                   "sentry-calibration")
+HOSTED_COMMANDS = ("sentry-hosted-test", "sentry-workfolder-check")
 #: What each command needs from the environment, beyond the owner's secrets the setup command
 #: names itself (`setup.owner_secrets_missing`).
 #: The deploy check holds no credential (it asks the front server's report of its joints), so
-#: deploying and checking need Railway's token alone.
+#: deploying and checking need Railway's token alone; the deploy reads Sentry's DSN with
+#: SENTRY_AUTH_TOKEN when it is there and goes on without it.
 NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          "deploy": (TOKENS["railway"],),
          "check": (TOKENS["railway"],),
          "check-credentials": (ACCOUNT,),
          "r2-calibration": (TOKENS["cloudflare"], ACCOUNT),
          # The walk reads the cookie key at Railway with the same token.
-         "walk": (TOKENS["railway"],)}
+         "walk": (TOKENS["railway"],),
+         **{command: (TOKENS["sentry"],) for command in SENTRY_COMMANDS},
+         # The key stored at Railway is never revoked: it is read there first.
+         "sentry-revoke-key": (TOKENS["sentry"], TOKENS["railway"]),
+         # Railway's tool reads RAILWAY_API_TOKEN itself.
+         **{command: (TOKENS["railway"],) for command in HOSTED_COMMANDS}}
 #: The tools each command runs (the walk has the front server's code make its cookie).
 TOOLS = {"setup": ("front",), "deploy": ("railway", "front"), "check": ("front",),
-         "check-credentials": ("front",), "r2-calibration": ("front",), "walk": ("front",)}
+         "check-credentials": ("front",), "r2-calibration": ("front",), "walk": ("front",),
+         **{command: () for command in SENTRY_COMMANDS + ("sentry-revoke-key",)},
+         **{command: ("railway",) for command in HOSTED_COMMANDS}}
 TOOL_WORDS = {
     "railway": f"{RAILWAY_CLI} (Railway's command-line tool, not found on this machine: see "
                "docs/guides/hosting.md, \"What you need\")",
@@ -75,6 +107,34 @@ def parse(argv):
                         help="run the bucket interface's tests against a throwaway bucket of "
                              "the run's own")
     commands.add_parser("walk", help="walk the hosted service as the test identity")
+    setup = commands.add_parser("sentry-setup", help="bring PenguinSlicer's Sentry project, "
+                                                     "key and mail workflow to the design")
+    setup.add_argument("--new-key", action="store_true",
+                       help="make a new client key (the DSN's rotation)")
+    commands.add_parser("sentry-usage", help="the billing month's Sentry use")
+    for name, unit, words in (("sentry-recent", "--minutes", "issues with an error"),
+                              ("sentry-logs", "--minutes", "log lines"),
+                              ("sentry-repeating", "--hours", "faults repeating"),
+                              ("runs", "--hours", "run lines by work"),
+                              ("requests", "--hours", "requests by type, the slowest"),
+                              ("failures", "--hours", "failures users could act on")):
+        reader = commands.add_parser(name, help=f"{words} in the span")
+        reader.add_argument(unit, type=int, required=True)
+        if name == "sentry-logs":
+            reader.add_argument("--query", default="")
+    resolve = commands.add_parser("sentry-resolve", help="mark one issue resolved")
+    resolve.add_argument("--issue", required=True)
+    for name in ("sentry-test", "sentry-hosted-test"):
+        test = commands.add_parser(name, help="send the test errors and lines and read back")
+        test.add_argument("--mark", required=True)
+    commands.add_parser("sentry-workfolder-check",
+                        help="whether the slice service's work folder survives a restart")
+    commands.add_parser("sentry-key-disable", help="stop every send at once")
+    commands.add_parser("sentry-key-enable", help="undo sentry-key-disable")
+    revoke = commands.add_parser("sentry-revoke-key", help="revoke one old client key")
+    revoke.add_argument("--key", required=True)
+    commands.add_parser("sentry-calibration",
+                        help="the read-only calls of the calibration run, saved as shapes")
     try:
         return parser.parse_args(argv)
     except SystemExit as exc:
@@ -88,33 +148,51 @@ def _found(tool):
 
 
 def missing_for(command, settings, environ, found=_found):
-    """What `command` needs and lacks, in the order named: each variable, then each tool.
-    The setup command names the owner's secrets itself (it may go on without them)."""
+    """What `command` needs and lacks, in the order named: each variable, then each tool, then
+    `[sentry]`'s organisation and host for a command that reads Sentry. The setup command names
+    the owner's secrets itself (it may go on without them)."""
     missing = [name for name in NEEDS[command] if not environ.get(name)]
     if command == "check-credentials":
         missing += [source for source in settings.owner_secrets("penguinslicer-front").values()
                     if source.startswith("PENGUINSLICER_R2_") and not environ.get(source)]
     missing += [TOOL_WORDS[tool] for tool in TOOLS[command] if not found(tool)]
+    if command in SENTRY_COMMANDS + ("sentry-revoke-key",):
+        missing += settings.sentry.missing()
     return missing
 
 
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
          try_credentials=None, calibrate=None, found=_found, walk=None, clock=time.monotonic,
-         sleep=time.sleep, settings=None):
+         sleep=time.sleep, settings=None, sentry_opener=None, now=time.time,
+         ssh_run=subprocess.run, shapes=None):
     """The command; its status. `clients`, `git`, `check`, `try_credentials`, `calibrate`,
-    `found` and `walk` (`walk(railway)`, the walk's status) are replaced in tests."""
+    `found` and `walk` (`walk(railway)`, the walk's status) are replaced in tests;
+    `sentry_opener` (FakeSentry), `now` (Sentry's clock), `ssh_run` (a stand-in for the
+    `railway` program) and `shapes` (the calibration's folder) too."""
     environ = dict(os.environ) if environ is None else environ
     out = out or sys.stdout
+    redactor = sentry_module.Redactor()
 
     def say(text):
-        print(text, file=out, flush=True)
+        print(redactor.text(text), file=out, flush=True)
 
     try:
         args = parse(argv)
         settings = settings or config.load()
+        redactor = sentry_module.Redactor(sentry_module.secrets_in(environ, settings))
         missing = missing_for(args.command, settings, environ, found)
         if missing:
             raise config.MissingSecret(missing)
+        if args.command in SENTRY_COMMANDS + ("sentry-revoke-key",):
+            return _sentry_command(args, settings, environ, say, redactor, clients=clients,
+                                   opener=sentry_opener, now=now, clock=clock, sleep=sleep,
+                                   git=git, shapes=shapes)
+        if args.command in HOSTED_COMMANDS:
+            if args.command == "sentry-hosted-test":
+                return sentry_hosted.hosted_test(settings, args.mark, environ, run=ssh_run,
+                                                 say=say, redactor=redactor)
+            return sentry_hosted.workfolder_check(settings, environ, run=ssh_run, say=say,
+                                                  redactor=redactor, sleep=sleep)
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
         # Once the owner's values are here, the check fails a front server that runs reduced:
@@ -130,7 +208,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             return _walked(walk(railway), say)
         if args.command == "setup":
             setup_module.setup(settings, railway, cloudflare, environ, say=say,
-                               try_credentials=try_credentials)
+                               try_credentials=try_credentials,
+                               read_dsn=lambda: _read_dsn(settings, environ, sentry_opener,
+                                                          redactor))
             say("the hosting is set up as the settings file says")
         elif args.command == "check-credentials":
             if try_credentials() != 0:
@@ -142,12 +222,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             if calibrate(settings, cloudflare, environ, say=say) != 0:
                 return 1
         elif args.command == "deploy":
-            deploy_module.deploy(settings, args.commit, railway, git, check, say=say,
-                                 clock=clock, sleep=sleep, allow_unmerged=args.allow_unmerged,
-                                 every_service=args.every_service)
-            # After the deploy check passed: the walk, which fails the command as a failed
-            # check does (nothing is rolled back by itself).
-            return _walked(walk(railway), say)
+            return _deploy(args, settings, environ, railway, git, check, walk, say, redactor,
+                           opener=sentry_opener, now=now, clock=clock, sleep=sleep)
         else:
             railway.resolve(settings.project_id)
             commits = {name: railway.variables(name, settings.environment.name).get(
@@ -171,7 +247,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
     except RateLimited as exc:
         say(f"stopped: {exc}")
         return 1
-    except (deploy_module.DeployFailed, setup_module.CredentialsFailed, RailwayError,
+    except (deploy_module.DeployFailed, setup_module.CredentialsFailed,
+            setup_module.SentryDsnMissing, sentry_module.SentryRefused, RailwayError,
             CloudflareError) as exc:
         say(f"failed: {exc}")
         return 1
@@ -191,10 +268,138 @@ def _walked(status, say):
 def _clients(command, environ):
     """The clients a command uses (its variables are present: `missing_for`)."""
     railway = Railway(environ[TOKENS["railway"]]) \
-        if command in ("setup", "deploy", "check", "walk") else None
+        if command in ("setup", "deploy", "check", "walk", "sentry-revoke-key") else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
     return railway, cloudflare
+
+
+def _api(settings, environ, opener):
+    return sentry_module.SentryApi(settings.sentry.host, environ[TOKENS["sentry"]],
+                                   opener=opener)
+
+
+def _read_dsn(settings, environ, opener, redactor):
+    """The project's DSN for the setup command, added to what is never printed; raises with
+    the reason when it cannot be read."""
+    missing = settings.sentry.missing() + (
+        [] if environ.get(TOKENS["sentry"]) else [f"{TOKENS['sentry']} not given"])
+    if missing:
+        raise sentry_module.SentryRefused(", ".join(missing))
+    dsn = sentry_module.read_dsn(_api(settings, environ, opener), settings.sentry)
+    redactor.add(dsn)
+    return dsn
+
+
+def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *, opener, now,
+            clock, sleep):
+    """The deploy with its run lines, then the walk, then the month's Sentry use; Sentry not
+    answering never changes the outcome."""
+    full = git.resolve(args.commit)
+    dsn, api = None, None
+    if environ.get(TOKENS["sentry"]) and not settings.sentry.missing():
+        api = _api(settings, environ, opener)
+        try:
+            dsn = sentry_module.read_dsn(api, settings.sentry)
+            redactor.add(dsn)
+        except sentry_module.SentryRefused:
+            dsn = None
+    sender = sentry_send.Sender(dsn, full, redactor=redactor, opener=opener, now=now, say=say)
+    run = sentry_send.DeployRun(sender, clock=clock, say=say)
+    outcome, status = "failed", 1
+    try:
+        deploy_module.deploy(settings, full, railway, git, check, say=run.say, clock=clock,
+                             sleep=sleep, allow_unmerged=args.allow_unmerged,
+                             every_service=args.every_service, run=run)
+        # After the deploy check passed: the walk, which fails the command as a failed check
+        # does (nothing is rolled back by itself).
+        with run.step("walk") as step:
+            walked = walk(railway)
+            step.exit_code = 1 if walked == walk_module.FAILED else 0
+            run.walk = {walk_module.FAILED: "failed", walk_module.BUSY: "busy"}.get(
+                walked, "passed")
+        status = _walked(walked, run.say)
+        outcome = "ok"
+        return status
+    except KeyboardInterrupt:
+        outcome = "stopped"
+        raise
+    finally:
+        month = _month_use(api, settings, say, now) if run.started is not None or api else None
+        if run.started is not None:
+            run.finish(outcome, month_errors=month)
+
+
+def _month_use(api, settings, say, now):
+    """The month's Sentry errors, printed at the deploy's end with a warning past
+    `MONTH_WARNING`; None, said, when Sentry does not answer."""
+    try:
+        if api is None:
+            raise sentry_module.SentryRefused("no token")
+        use = sentry_read.Reader(api, settings.sentry, say).month_use(now())
+    except Exception:  # noqa: BLE001 - the month's use never fails a deploy
+        say("sentry: month's use not read")
+        return None
+    say(f"sentry: month's use: {use['total']:,} errors of {sentry_module.MONTHLY_ERRORS:,} "
+        f"({settings.sentry.project} {use['penguinslicer']:,}, the organisation's other "
+        f"projects {use['others']:,})")
+    if use["total"] > sentry_module.MONTH_WARNING:
+        say(f"sentry: warning: the month's use has passed {sentry_module.MONTH_WARNING:,} of "
+            f"{sentry_module.MONTHLY_ERRORS:,}")
+    return use["total"]
+
+
+def _sentry_command(args, settings, environ, say, redactor, *, clients, opener, now, clock,
+                    sleep, git, shapes):
+    api = _api(settings, environ, opener)
+    command = args.command
+    if command == "sentry-setup":
+        refused = sentry_setup.SentrySetup(api, settings.sentry, say, redactor.add).run(
+            new_key=args.new_key)
+        if refused:
+            say(f"sentry-setup: refused: {', '.join(refused)}")
+            return 1
+        say("sentry-setup: ok")
+        return 0
+    if command in ("sentry-key-disable", "sentry-key-enable"):
+        return sentry_setup.set_keys_active(api, settings.sentry,
+                                            command == "sentry-key-enable", say)
+    if command == "sentry-revoke-key":
+        railway = (clients or _clients(command, environ))[0]
+        railway.resolve(settings.project_id)
+        stored = [railway.variables(name, settings.environment.name).get(
+            config.SENTRY_DSN_VARIABLE) for name in config.SERVICES]
+        for dsn in stored:
+            redactor.add(dsn)
+        return sentry_setup.revoke_key(api, settings.sentry, args.key, stored, say)
+    if command == "sentry-calibration":
+        return sentry_calibration.calibrate(api, settings.sentry, say,
+                                            **({"folder": shapes} if shapes else {}))
+    reader = sentry_read.Reader(api, settings.sentry, say)
+    if command == "sentry-usage":
+        return reader.usage(now())
+    if command == "sentry-recent":
+        return reader.recent(args.minutes, now())
+    if command == "sentry-logs":
+        return reader.log_lines(args.minutes, args.query)
+    if command == "sentry-repeating":
+        return reader.repeating(args.hours)
+    if command == "runs":
+        return reader.runs(args.hours)
+    if command == "requests":
+        return reader.requests(args.hours)
+    if command == "failures":
+        return reader.failures(args.hours)
+    if command == "sentry-resolve":
+        return reader.resolve(args.issue)
+    # sentry-test: the deploy command's own test, then the read-back.
+    dsn = sentry_module.read_dsn(api, settings.sentry)
+    redactor.add(dsn)
+    release = (git or Git()).resolve("HEAD")
+    sender = sentry_send.Sender(dsn, release, redactor=redactor, opener=opener, now=now,
+                                say=say)
+    return reader.test(args.mark, sender, clock=clock, sleep=sleep,
+                       dsn_key=sentry_module.parse_dsn(dsn).key)
 
 
 if __name__ == "__main__":  # pragma: no cover - the module run as a command

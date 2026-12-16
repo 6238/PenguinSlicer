@@ -233,3 +233,67 @@ def test_each_dockerfile_copies_only_from_its_folders_in_the_settings_file(servi
     # release of a service whose image did not change.
     for folder in svc.folders:
         assert any(re.match(re.escape(folder.rstrip("/")), s) for s in sources), folder
+
+
+# Sentry's settings (docs/plans/2026-12-16-sentry-plan.md, unit D).
+
+def test_sentry_is_one_project_of_penguinslicers_and_both_services_take_the_dsn():
+    assert SETTINGS.sentry.project == "penguinslicer"
+    for service in SETTINGS.ordered_services():
+        assert service.sentry_dsn is True
+        assert service.variables[config.SENTRY_REQUIRED_VARIABLE] == "1"
+
+
+def test_no_value_of_a_dsns_form_and_no_dsn_variable_is_in_the_settings_file():
+    text = config.SETTINGS.read_text()
+    assert not re.search(r"https?://[0-9a-f]{32}@", text)
+    assert config.SENTRY_DSN_VARIABLE not in {v for s in SETTINGS.ordered_services()
+                                              for v in s.variables}
+
+
+@pytest.mark.parametrize("old, new, why", [
+    ('project = "penguinslicer"', 'project = "statbotics-server"', "penguinslicer"),
+    ('[sentry]', '[sentry-not]', "\\[sentry\\]"),
+    ('host = ""', 'host = "http://sentry.example.test"', "host"),
+    ('host = ""', 'host = "https://sentry.example.test/api"', "host"),
+    ('org = ""', 'org = "Not An Org"', "org"),
+    ('project = "penguinslicer"', 'project = "penguinslicer"\nmore = 1', "\\[sentry\\]"),
+    ("sentry_dsn = true", 'sentry_dsn = "yes"', "sentry_dsn"),
+    ('PENGUIN_SENTRY_REQUIRED = "1"', 'PENGUIN_SENTRY_REQUIRED = "2"', "PENGUIN_SENTRY_REQUIRED"),
+    ('PENGUIN_SENTRY_REQUIRED = "1"',
+     'PENGUIN_SENTRY_REQUIRED = "1"\nPENGUIN_SENTRY_DSN = "x"', "PENGUIN_SENTRY_DSN"),
+    ('PENGUIN_SLICE_STOP_S = "20"',
+     'PENGUIN_SLICE_STOP_S = "https://0123456789abcdef0123456789abcdef@o1.example.test/1"',
+     "DSN"),
+])
+def test_a_malformed_sentry_setting_is_refused(tmp_path, old, new, why):
+    with pytest.raises(config.Refused, match=why):
+        config.load(edited(tmp_path, old, new))
+
+
+def test_a_service_off_sentry_must_not_require_it(tmp_path):
+    # The off state is sentry_dsn false with the requirement "0" (the plan, "The off state"):
+    # false with "1" would refuse every start.
+    path = edited(tmp_path, "sentry_dsn = true", "sentry_dsn = false")
+    with pytest.raises(config.Refused, match="sentry_dsn = false"):
+        config.load(path)
+
+
+def test_the_off_state_is_read():
+    settings = off_state()
+    assert [s.sentry_dsn for s in settings.ordered_services()] == [False, False]
+    assert all(s.variables[config.SENTRY_REQUIRED_VARIABLE] == "0"
+               for s in settings.ordered_services())
+
+
+def test_the_organisation_and_host_are_filled_where_the_commands_run(tmp_path):
+    path = edited(tmp_path, 'org = ""', 'org = "made-up-org"')
+    settings = config.load(path)
+    assert settings.sentry.org == "made-up-org" and settings.sentry.host == ""
+    assert settings.sentry.missing() == ["host (empty under [sentry] in deploy/settings.toml)"]
+
+
+def off_state():
+    from fakes import off_settings
+
+    return off_settings()

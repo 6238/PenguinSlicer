@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, railway as railway_module
+from . import config, railway as railway_module, sentry, sentry_send
 
 FRONT, SLICE = "penguinslicer-front", "penguinslicer-slice"
 
@@ -39,10 +39,19 @@ def changed_services(settings, git, running, full):
     return names
 
 
+def _silent_run():
+    """A run whose lines go nowhere, for a deploy given none."""
+    return sentry_send.DeployRun(sentry_send.Sender(None, "", redactor=sentry.Redactor(),
+                                                    say=lambda text: None))
+
+
 def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_unmerged=False,
-           every_service=False):
+           every_service=False, run=None):
     """Returns the commits each service runs once done; raises `DeployFailed` or
-    `config.Refused`. `check(commits)` is the deploy check's status."""
+    `config.Refused`. `check(commits)` is the deploy check's status. `run`
+    (`sentry_send.DeployRun`) is given the start, each step (each service's deploy, the check)
+    and a tick after each ask of a deploy's state."""
+    run = run or _silent_run()
     environment = config.guard_environment(settings.environment.name)
     full = git.resolve(commit)
     if not git.on_main(full):
@@ -55,14 +64,24 @@ def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_un
                for s in settings.ordered_services()}
     names = [s.name for s in settings.ordered_services()] if every_service else \
         changed_services(settings, git, running, full)
+    run.start(names, {name: full for name in names})
     if not names:
         say(f"nothing to deploy: both services already run what {full[:12]} holds")
+
+    def ticking(seconds):
+        sleep(seconds)
+        run.tick()
+
     for name in names:
-        _one(railway, git, name, environment, full, say=say, clock=clock, sleep=sleep)
+        with run.step(f"deploy {name}"):
+            _one(railway, git, name, environment, full, say=say, clock=clock, sleep=ticking)
         running[name] = full
     # A service with no recorded commit was deployed above, so each has one now.
     commits = {name: running[name] for name in (FRONT, SLICE)}
-    if check(commits) != 0:
+    with run.step("check") as step:
+        step.exit_code = check(commits)
+        run.check = "passed" if step.exit_code == 0 else "failed"
+    if step.exit_code != 0:
         raise DeployFailed("the deploy check failed (its report is above). Nothing was rolled "
                            "back: see docs/guides/hosting.md, \"When the deploy check fails\"")
     say("the deploy check passed")

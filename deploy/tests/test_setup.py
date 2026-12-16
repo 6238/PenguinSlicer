@@ -2,10 +2,13 @@
 
 import pytest
 
-from fakes import CLIENT_ID, ENVIRONMENTS, FakeCloudflare, FakeRailway, filled_settings
+from fakes import (CLIENT_ID, ENVIRONMENTS, PROJECT_DSN, FakeCloudflare, FakeRailway,
+                   filled_settings, off_settings)
 from penguin_deploy import config
 from penguin_deploy.railway import RailwayError
-from penguin_deploy.setup import CredentialsFailed, Unsafe, dns_records, setup
+from penguin_deploy.sentry import SentryRefused
+from penguin_deploy.setup import (CredentialsFailed, SentryDsnMissing, Unsafe, dns_records,
+                                  setup)
 
 SETTINGS = filled_settings()
 PROD = ENVIRONMENTS["production"]
@@ -32,11 +35,12 @@ class Tried:
         return self.status
 
 
-def run(railway, cloudflare, environ=OWNER, **kwargs):
+def run(railway, cloudflare, environ=OWNER, settings=SETTINGS, **kwargs):
     said = []
-    setup(SETTINGS, railway, cloudflare, environ, say=said.append,
+    setup(settings, railway, cloudflare, environ, say=said.append,
           make_key=kwargs.pop("make_key", keys()),
-          try_credentials=kwargs.pop("try_credentials", Tried()), **kwargs)
+          try_credentials=kwargs.pop("try_credentials", Tried()),
+          read_dsn=kwargs.pop("read_dsn", lambda: PROJECT_DSN), **kwargs)
     return said
 
 
@@ -144,7 +148,7 @@ def test_the_client_id_left_empty_is_said_with_what_the_service_lacks_and_it_goe
     railway, cloudflare = FakeRailway(), FakeCloudflare()
     said = []
     setup(filled_settings(""), railway, cloudflare, OWNER, say=said.append,
-          make_key=keys(), try_credentials=Tried())
+          make_key=keys(), try_credentials=Tried(), read_dsn=lambda: PROJECT_DSN)
     assert said[0] == ("not given: PENGUIN_ONSHAPE_CLIENT_ID (empty in deploy/settings.toml); "
                        "the front server will run without signing in with Onshape (nobody "
                        "can sign in; a browser signed in goes on), and says so at every start")
@@ -336,7 +340,7 @@ def test_settings_naming_another_site_reach_neither_railway_nor_cloudflare():
         railway, cloudflare = FakeRailway(), FakeCloudflare()
         with pytest.raises(config.Refused):
             setup(settings, railway, cloudflare, OWNER, say=lambda s: None,
-                  try_credentials=Tried())
+                  try_credentials=Tried(), read_dsn=lambda: PROJECT_DSN)
         assert railway.calls == [] and cloudflare.calls == []
 
 
@@ -359,3 +363,116 @@ def test_the_dns_records_railway_asks_for():
         {"type": "TXT", "name": f"_railway-verify.{HOST}", "content": "railway-verify=abc",
          "proxied": False, "ttl": 1}]
     assert dns_records({"domain": "d", "status": None}, "popcornpenguins.com") == []
+
+
+# Sentry's DSN and requirement (the plan, decision 23 and "The off state").
+
+SERVICES = ("penguinslicer-slice", "penguinslicer-front")
+DSN, REQUIRED = config.SENTRY_DSN_VARIABLE, config.SENTRY_REQUIRED_VARIABLE
+
+
+def refusing():
+    raise SentryRefused("reading the project penguinslicer answered 403: refused")
+
+
+def sentry_calls(railway, name):
+    return [c[3] for c in railway.calls
+            if c[0] in ("set_variable", "delete_variable") and c[1] == name
+            and c[3] in (DSN, REQUIRED)]
+
+
+def test_each_service_is_given_the_dsn_first_then_the_requirement_and_the_dsn_is_never_said():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    said = run(railway, cloudflare)
+    for name in SERVICES:
+        assert sentry_calls(railway, name) == [DSN, REQUIRED]
+        values = railway.variables(name, "production")
+        assert (values[DSN], values[REQUIRED]) == (PROJECT_DSN, "1")
+        assert f"{name}: {DSN} set from Sentry (never shown)" in said
+    text = "\n".join(said)
+    assert PROJECT_DSN not in text and PROJECT_DSN.split("@")[0][8:] not in text
+    assert not [s for s in said if DSN in s and "not named" in s]
+
+
+def test_the_dsn_is_read_once_and_a_second_run_changes_nothing():
+    railway, cloudflare, reads = FakeRailway(), FakeCloudflare(), []
+
+    def read():
+        reads.append(1)
+        return PROJECT_DSN
+
+    run(railway, cloudflare, read_dsn=read)
+    railway.calls.clear()
+    assert run(railway, cloudflare, read_dsn=read) == []
+    assert len(reads) == 2
+    assert [c for c in railway.calls if c[0] in ("set_variable", "delete_variable")] == []
+
+
+def test_a_new_dsn_after_a_new_key_is_written_over_the_old():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare)
+    newer = PROJECT_DSN.replace("0123456789abcdef", "abcdef0123456789")
+    said = run(railway, cloudflare, read_dsn=lambda: newer)
+    assert all(railway.variables(n, "production")[DSN] == newer for n in SERVICES)
+    assert newer not in "\n".join(said)
+
+
+def test_a_first_run_sentry_refuses_writes_neither_and_names_each_service_after_the_rest():
+    railway, cloudflare, said = FakeRailway(), FakeCloudflare(), []
+    with pytest.raises(SentryDsnMissing) as stopped:
+        setup(SETTINGS, railway, cloudflare, OWNER, say=said.append, make_key=keys(),
+              try_credentials=Tried(), read_dsn=refusing)
+    assert stopped.value.names == list(SERVICES)
+    assert "sentry: DSN not read, left as it was" in said[0] or any(
+        s.startswith("sentry: DSN not read, left as it was") for s in said)
+    for name in SERVICES:
+        assert not {DSN, REQUIRED} & set(railway.variables(name, "production"))
+    # Everything else was set: the domain's records are the last of the run.
+    assert {r["type"] for r in cloudflare.dns} == {"CNAME", "TXT"}
+    assert railway.variables("penguinslicer-front", "production")["PORT"] == "8080"
+
+
+def test_a_later_run_sentry_refuses_leaves_the_stored_dsn_and_goes_on():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare)
+    railway.calls.clear()
+    said = run(railway, cloudflare, read_dsn=refusing)
+    assert any(s.startswith("sentry: DSN not read, left as it was") for s in said)
+    assert all(railway.variables(n, "production")[DSN] == PROJECT_DSN for n in SERVICES)
+    assert [c for c in railway.calls if c[0] in ("set_variable", "delete_variable")] == []
+
+
+def test_a_dsn_stored_without_the_requirement_is_given_it_though_sentry_refuses():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare)
+    for name in SERVICES:
+        railway.delete_variable(name, "production", REQUIRED)
+    run(railway, cloudflare, read_dsn=refusing)
+    assert all(railway.variables(n, "production")[REQUIRED] == "1" for n in SERVICES)
+
+
+def test_the_off_state_writes_the_requirement_0_first_then_removes_the_dsn():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare)
+    railway.calls.clear()
+    reads = []
+    said = run(railway, cloudflare, settings=off_settings(), read_dsn=lambda: reads.append(1))
+    assert reads == []                       # no service takes the DSN: Sentry is not asked
+    for name in SERVICES:
+        assert sentry_calls(railway, name) == [REQUIRED, DSN]
+        assert [c[0] for c in railway.calls if c[1:2] == (name,) and c[-1] in (DSN, REQUIRED)] \
+            == ["set_variable", "delete_variable"]
+        values = railway.variables(name, "production")
+        assert values[REQUIRED] == "0" and DSN not in values
+        assert f"{name}: {DSN} removed (Sentry off)" in said
+    railway.calls.clear()
+    assert run(railway, cloudflare, settings=off_settings()) == []
+    assert [c for c in railway.calls if c[0] in ("set_variable", "delete_variable")] == []
+
+
+def test_the_off_state_from_nothing_sets_the_requirement_0_and_removes_nothing():
+    railway, cloudflare = FakeRailway(), FakeCloudflare()
+    run(railway, cloudflare, settings=off_settings())
+    for name in SERVICES:
+        assert railway.variables(name, "production")[REQUIRED] == "0"
+        assert sentry_calls(railway, name) == [REQUIRED]

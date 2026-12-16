@@ -23,6 +23,17 @@ restart_retries = 10
 zone = "popcornpenguins.com"
 r2_endpoint = "https://{account}.r2.cloudflarestorage.com"
 
+[sentry]
+# The one Sentry project both services and the deploy command send to, in the organisation
+# the statbotics mirror's Sentry lives in (its ship.env's SENTRY_ORG and SENTRY_HOST). The
+# organisation's slug and the interface's host are left empty here, the repository being
+# public: they are filled in the checkout the Sentry commands run from, and each command stops
+# naming whichever is empty. The project is the commands' constant: they create, change or
+# delete nothing whose slug does not begin `penguinslicer`.
+org = ""
+host = ""
+project = "penguinslicer"
+
 [environment]
 # The one hosted environment: the Railway project's production environment (the owner
 # decided on Sat 2026-12-05 against a staging environment).
@@ -52,11 +63,18 @@ public = false
 health_path = "/health"
 health_timeout_s = 300
 draining_s = 30
+# Whether the setup command writes PENGUIN_SENTRY_DSN, the Sentry project's DSN read with
+# SENTRY_AUTH_TOKEN, to this service. The off state (docs/guides/hosting.md) is `false` here
+# with PENGUIN_SENTRY_REQUIRED = "0" below; the setup command then removes the DSN.
+sentry_dsn = true
 
 [services.penguinslicer-slice.variables]
 # Railway's health check asks on PORT; the slice service listens on 8640.
 PORT = "8640"
 PENGUIN_SLICE_STOP_S = "20"
+# "1": the service refuses to start without a DSN of the hosted form. The setup command writes
+# it only once the service holds the DSN, and before removing the DSN in the off state.
+PENGUIN_SENTRY_REQUIRED = "1"
 
 [services.penguinslicer-front]
 order = 2
@@ -67,10 +85,12 @@ public = true
 health_path = "/health"
 health_timeout_s = 300
 draining_s = 45
+sentry_dsn = true
 
 [services.penguinslicer-front.variables]
 # The port Railway's edge and its health check reach the front server on.
 PORT = "8080"
+PENGUIN_SENTRY_REQUIRED = "1"
 PENGUIN_BASE_URL = "{address}"
 PENGUIN_SLICE_URL = "http://penguinslicer-slice.railway.internal:8640"
 PENGUIN_R2_ENDPOINT = "{r2_endpoint}"
