@@ -1,0 +1,121 @@
+"""The gate (docs/specs/2026-12-15-sentry-design-details.md, "What never goes to Sentry"): the
+never fields dropped by name at any depth and every other field copied; each text cut at
+`SENTRY_TEXT_CHARS` with `cut` true; in every string the secrets the process holds, the
+request's cookie, `Authorization` and Onshape tokens, the relay's values in hand and anything
+shaped like an address replaced, each counted in `values_replaced`."""
+
+import pytest
+
+from front_helpers import RELAY_KEY, front
+from penguin_front import sentry
+from sentry_helpers import routed
+
+DSN_KEY = "0123456789abcdef0123456789abcdef"
+
+
+class Relay:
+    def __init__(self, *values):
+        self.values = frozenset(values)
+
+    def values_in_hand(self):
+        return self.values
+
+
+def test_the_never_fields_are_dropped_by_name_at_any_depth_and_every_other_field_goes(
+        tmp_path, clock, sentry_sent):
+    _sender, log, _said = routed(tmp_path, clock)
+    log.write("following_failed", slice="j1", odd_field_of_its_own=7,
+              parts=[{"name": "p"}], deep={"inner": {"access_code": "x", "serial": "y",
+                                                     "kept": 1}},
+              address="a", printer_address="b", token="t", cookie="c", sha256="d" * 64,
+              where={"part": "p"}, picks=[1])
+    extra = sentry_sent[0]["extra"]
+    for never in ("parts", "address", "printer_address", "token", "cookie", "sha256",
+                  "where", "picks"):
+        assert never not in extra
+    assert extra["deep"] == {"inner": {"kept": 1}}
+    assert extra["odd_field_of_its_own"] == 7 and extra["slice"] == "j1"
+
+
+def test_a_parts_name_is_dropped_on_its_upload_and_the_pairing_code_on_a_pairing():
+    assert sentry.Sender._never("name", "part_uploaded")
+    assert not sentry.Sender._never("name", "following_failed")
+    assert sentry.Sender._never("code", "pair")
+    assert not sentry.Sender._never("code", "error")
+
+
+def test_each_text_is_cut_with_cut_true(tmp_path, clock, sentry_sent):
+    _sender, log, _said = routed(tmp_path, clock)
+    log.write("following_failed", slice="j1", detail="d" * (sentry.SENTRY_TEXT_CHARS + 5),
+              why="short")
+    extra = sentry_sent[0]["extra"]
+    assert len(extra["detail"]) == sentry.SENTRY_TEXT_CHARS and extra["cut"] is True
+    assert extra["why"] == "short"
+
+
+def test_a_line_with_no_long_text_carries_no_cut(tmp_path, clock, sentry_sent):
+    _sender, log, _said = routed(tmp_path, clock)
+    log.write("following_failed", slice="j1", detail="short")
+    assert "cut" not in sentry_sent[0]["extra"]
+
+
+def test_the_process_secrets_are_replaced_in_every_string(tmp_path, clock, sentry_sent):
+    secret = "PLANTEDONSHAPESECRET7f3a"
+    # The development identity off, so the Onshape app's secret is held.
+    sender, log, _said = routed(
+        tmp_path, clock, PENGUIN_DEV_IDENTITY=None, PENGUIN_RELAY_SECRET_KEY=RELAY_KEY,
+        PENGUIN_ONSHAPE_CLIENT_SECRET=secret,
+        PENGUIN_SENTRY_DSN=f"http://{DSN_KEY}@127.0.0.1:9/1")
+    log.write("following_failed", slice="j1", detail=f"secret {secret} key {DSN_KEY}",
+              nested={"list": [f"in {secret}"]})
+    text = repr(sentry_sent)
+    assert secret not in text and DSN_KEY not in text
+    assert sentry_sent[0]["extra"]["detail"] == "secret [removed] key [removed]"
+    assert sender.counts()["values_replaced"] == 3
+
+
+def test_the_relays_values_in_hand_are_replaced(tmp_path, clock, sentry_sent):
+    _sender, log, _said = routed(tmp_path, clock,
+                                 relay=Relay("0938PLANTEDSNQZXW", "PLANTEDCODE01"))
+    log.write_as("relay", "tick_failed", error="serial 0938PLANTEDSNQZXW code PLANTEDCODE01")
+    assert sentry_sent[0]["extra"]["error"] == "serial [removed] code [removed]"
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("at 192.0.2.77 now", "at [address] now"),
+    ("at 2001:db8::77 now", "at [address] now"),
+    ("at fe80::1%eth0 then", "at [address] then"),
+    ("mapped ::ffff:192.0.2.1 here", "mapped [address] here"),
+    ("full 2001:0db8:0000:0000:0000:ff00:0042:8329.", "full [address]."),
+    ("at 22:14:05.250Z and 1.2.3", "at 22:14:05.250Z and 1.2.3"),
+    ("std::string and a:b", "std::string and a:b"),
+    ("version 20261127T221405Z-1a2b3c4", "version 20261127T221405Z-1a2b3c4"),
+    ("999.1.1.1 is not one", "999.1.1.1 is not one"),
+])
+def test_anything_shaped_like_an_address_is_replaced(tmp_path, clock, text, expected):
+    sender, _log, _said = routed(tmp_path, clock)
+    assert sender.scrub(text) == expected
+
+
+def test_the_requests_cookie_authorization_and_onshape_tokens_are_replaced(
+        tmp_path, clock, sentry_sent, monkeypatch):
+    sender, log, _said = routed(tmp_path, clock)
+    app = front(tmp_path, clock)
+    with app.test_request_context("/api/me", headers={
+            "Cookie": "penguin=PLANTEDCOOKIE7f3a", "Authorization": "Bearer PLANTEDTOKEN7f3a"}):
+        from flask import g
+
+        from penguin_front.cookie import Identity
+
+        g.penguin_identity = Identity("u-1", "A User", (), {"access": "PLANTEDACCESS7f3a",
+                                                            "refresh": "PLANTEDREFRESH7f3a"},
+                                      1)
+        log.write("error", code="front.state_bucket_unreachable", status=503, user_key="u-1",
+                  detail="PLANTEDCOOKIE7f3a PLANTEDTOKEN7f3a PLANTEDACCESS7f3a "
+                         "PLANTEDREFRESH7f3a")
+    text = repr(sentry_sent)
+    for planted in ("PLANTEDCOOKIE7f3a", "PLANTEDTOKEN7f3a", "PLANTEDACCESS7f3a",
+                    "PLANTEDREFRESH7f3a"):
+        assert planted not in text
+    assert sentry_sent[0]["user"] == {"id": "u-1", "username": "A User"}
+    assert sentry_sent[0]["tags"]["subject"] == "/api/me"

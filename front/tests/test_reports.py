@@ -459,3 +459,17 @@ def test_a_chosen_sources_fields_beside_another_what_are_dropped(client, log):
                                         slice="5e2b8c19")).status_code == 204
     [line] = written(log, "failure_report")
     assert not {"preselected", "picked", "slice"} & set(line)
+
+
+def test_each_what_has_its_kind_as_the_sentry_design_tabulates_it():
+    """docs/specs/2026-12-15-sentry-design-details.md, the table of the page's `what`."""
+    assert reports.WHAT_KINDS == {
+        "part_not_drawable": reports.KIND_CAN_ACT_ON,
+        "storage_refused": reports.KIND_CAN_ACT_ON,
+        "storage_cleared": reports.KIND_CAN_ACT_ON,
+        "drawing_context_lost": reports.KIND_CAN_ACT_ON,
+        "layout_failed": reports.KIND_SERVICE, "page_failed": reports.KIND_SERVICE,
+        "loop_guard_tripped": reports.KIND_OWN_ROW,
+        "printer_case_shown": reports.KIND_NOTE, "last_ending_badge_shown": reports.KIND_NOTE,
+        "last_ending_seen": reports.KIND_NOTE, "source_chosen": reports.KIND_NOTE}
+    assert set(reports.WHAT_KINDS) == set(reports.WHAT)

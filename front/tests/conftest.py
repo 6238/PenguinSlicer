@@ -10,6 +10,9 @@
 - The retry waits unspread: each is the policy's figure exactly (penguin_front.retrying).
 - No secret written: a log line or an answer of the front server holding a secret the test
   used fails the test (tests/secret_watch.py).
+- No real Sentry: the environment's Sentry settings are removed, and starting the library
+  with a DSN that is not on loopback fails the test. The fake sender (`sentry_sent`,
+  `sentry_lines`) holds what the gate hands to the library.
 """
 
 import ipaddress
@@ -18,6 +21,9 @@ import time
 
 import pytest
 
+# Imported before any test replaces `time.sleep`: the library binds `sleep` when it is
+# first imported (its background worker), and must bind the real one.
+import penguin_front.sentry  # noqa: F401
 from front_fakes import FakeClock
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain"}
@@ -305,6 +311,57 @@ def _no_part_stored(monkeypatch):
     found = parts_found(roots, uploaded)
     if found:
         raise PartStored(f"a part's bytes are in a bucket: {found[:5]}")
+
+
+class RealSentryUsed(AssertionError):
+    """A test started Sentry's library with a DSN that is not on loopback."""
+
+
+@pytest.fixture(autouse=True)
+def _no_real_sentry(monkeypatch):
+    """No test reaches Sentry: the environment's Sentry settings are removed, and the library
+    is started only with a loopback DSN (the fake ingest's). The fake sender's doors are put
+    back after each test, whatever a test started."""
+    from penguin_front import sentry
+    from penguin_front.settings import dsn_form
+
+    for name in ("PENGUIN_SENTRY_DSN", "PENGUIN_SENTRY_REQUIRED"):
+        monkeypatch.delenv(name, raising=False)
+    # The library's own advice to a person setting it up, printed when it finds a coding
+    # agent's variables in the environment (as in an agent's container): never in a run.
+    monkeypatch.setenv("SENTRY_AGENT_HINTS", "0")
+    real_init = sentry.init_sdk
+
+    def init_sdk(settings, **kwargs):
+        if settings.sentry_dsn is not None and dsn_form(settings.sentry_dsn) != "loopback":
+            raise RealSentryUsed("a test started Sentry's library with a DSN that is not on "
+                                 "loopback: the fast suite sends only to the fake ingest")
+        return real_init(settings, **kwargs)
+
+    monkeypatch.setattr(sentry, "init_sdk", init_sdk)
+    yield
+    if sentry.SENDER is sentry._capture_error:
+        sentry.shutdown()
+
+
+@pytest.fixture
+def sentry_sent(monkeypatch):
+    """The fake sender of errors: every error event the gate hands to the library."""
+    from penguin_front import sentry
+
+    sent = []
+    monkeypatch.setattr(sentry, "SENDER", sent.append)
+    return sent
+
+
+@pytest.fixture
+def sentry_lines(monkeypatch):
+    """The fake sender of log lines: every line the gate hands to the library."""
+    from penguin_front import sentry
+
+    lines = []
+    monkeypatch.setattr(sentry, "LINE_SENDER", lines.append)
+    return lines
 
 
 @pytest.fixture

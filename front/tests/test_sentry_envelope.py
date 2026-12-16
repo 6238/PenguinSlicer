@@ -1,0 +1,93 @@
+"""The allowed envelope (docs/specs/2026-12-15-sentry-design-details.md, "The allowed
+envelope" and "What a log line needs"): a real `sentry_sdk` with an in-memory transport, an
+exception raised in a function whose local variable holds the planted part name; every key at
+every depth is within the allowed envelope and the value appears nowhere. `before_send_log`
+keeps exactly the library's seven keys and every `sentry.*` attribute."""
+
+import io
+import json
+
+from sentry_sdk.transport import Transport
+
+from front_helpers import environ
+from penguin_front import errors, sentry
+from penguin_front.log import Log
+from penguin_front.settings import Settings
+from sentry_helpers import RELEASE
+from sentry_ingest import KEY
+
+PLANTED = "PLANTED-PART-7f3a"
+EXCEPTION_KEYS = {"type", "value", "stacktrace"}
+FRAME_KEYS = {"filename", "lineno", "function", "in_app"}
+
+
+class Memory(Transport):
+    """The library's transport, keeping each envelope in memory."""
+
+    kept = []
+
+    def capture_envelope(self, envelope):
+        Memory.kept.append(envelope)
+
+
+def _raise_with_a_local():
+    part_name = PLANTED  # noqa: F841 - a local the envelope must never carry
+    raise KeyError("the part is missing")
+
+
+def test_every_key_of_an_error_is_within_the_allowed_envelope(tmp_path, clock):
+    Memory.kept = []
+    settings = Settings.from_environ(environ(
+        tmp_path, PENGUIN_SENTRY_DSN=f"http://{KEY}@127.0.0.1:9/1"))
+    log = Log(clock, io.StringIO(), None)
+    sender = sentry.Sender(settings, clock, release=RELEASE, version="v")
+    sender.record_read = True
+    log.sentry = sender
+    assert sentry.init_sdk(settings, release=RELEASE, sender=sender, transport=Memory)
+    try:
+        try:
+            _raise_with_a_local()
+        except KeyError as exc:
+            log.write("error", code="front.unexpected", status=500, trace="t",
+                      **errors.frames_of(exc))
+        log.write("start", version="v")
+        sentry.flush(2)
+    finally:
+        sentry.shutdown()
+    events = [item.get_event() for envelope in Memory.kept for item in envelope.items
+              if item.get_event() is not None]
+    assert len(events) == 1
+    event = events[0]
+    assert set(event) <= sentry.ENVELOPE_KEYS, set(event) - sentry.ENVELOPE_KEYS
+    assert set(event.get("contexts", {})) <= {"runtime", "trace"}
+    assert set(event.get("user", {})) <= {"id", "username"}
+    for value in event["exception"]["values"]:
+        assert set(value) <= EXCEPTION_KEYS
+        for frame in value["stacktrace"]["frames"]:
+            assert set(frame) <= FRAME_KEYS
+    assert "request" not in event
+    whole = b"".join(envelope.serialize() for envelope in Memory.kept)
+    assert PLANTED.encode() not in whole
+    assert b'"part_name"' not in whole
+
+
+def test_before_send_log_keeps_the_seven_keys_and_every_library_attribute(tmp_path, clock):
+    settings = Settings.from_environ(environ(tmp_path))
+    sender = sentry.Sender(settings, clock, release=RELEASE)
+    log_line = {"severity_text": "info", "severity_number": 9, "body": "at 192.0.2.77",
+                "time_unix_nano": 1, "trace_id": "0" * 32, "span_id": None,
+                "attributes": {"sentry.release": RELEASE, "sentry.sdk.name": "x",
+                               "sentry.message.template": "at 192.0.2.77",
+                               "address": "192.0.2.9", "detail": "at 192.0.2.77"},
+                "an_added_key": 1}
+    previous, sentry.CURRENT = sentry.CURRENT, sender
+    try:
+        kept = sentry.before_send_log(log_line, {})
+    finally:
+        sentry.CURRENT = previous
+    assert set(kept) == sentry.LOG_KEYS
+    assert kept["attributes"]["sentry.release"] == RELEASE
+    assert kept["attributes"]["sentry.message.template"] == "at 192.0.2.77"   # the library's
+    assert "address" not in kept["attributes"]
+    assert kept["attributes"]["detail"] == "at [address]" and kept["body"] == "at [address]"
+    assert json.dumps(kept)
