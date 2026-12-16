@@ -82,9 +82,10 @@ go to the `detail`, and so to the log, for whoever runs PenguinSlicer:
 - a code, of PenguinSlicer's or of Orca's, an exit status or a signal;
 - the name of a component, a route, a setting of the service, or a function;
 - the words of before the printer connector's rename: its old name, "the PenguinSlicer
-  program", "PenguinSlicer's printer program", or that the computer it runs on is beside
-  the printer. A sentence says "the printer connector" and "the computer running the
-  printer connector", never "the computer the printer connector runs on";
+  program", "PenguinSlicer's printer program", or the computer it runs on placed by its
+  distance from the printer ([Rules](#rules)). A sentence says "the printer connector" and
+  "the computer running the printer connector", never "the computer the printer
+  connector runs on";
 - asking an administrator ("Ask an administrator to …"): an administrator is every user of
   a group, so the reader is told directly what to do ("Restart the printer connector").
 
@@ -303,6 +304,21 @@ itself, by these codes, so each is never renamed once released
   message that is only a remedy, are faults. The reader is told what to do, never to ask
   an administrator ([What a user never reads](#what-a-user-never-reads)); "someone at the
   printer" stays, for a thing done at the printer, which may be elsewhere.
+- **The printer connector's computer is placed by its network, never by its distance from
+  the printer.** What matters is that the computer is on the same network as the printer
+  and can reach it there, wherever it stands, so a sentence says that ("the computer
+  running the printer connector", "on the same network as the printer"). No sentence says
+  the computer, or the printer connector on it, is beside, next to, near, nearby, close to,
+  by or at the printer or the printers. "At the printer" stays for a person doing a thing
+  there ("someone at the printer", "stopped at the printer"), and "by the printer" for what
+  the printer does ("reported by the printer").
+- **"Plate" is not the user's word for the user's work.** A sentence speaks of the parts
+  and of what "can be printed together" ("Up to 150 can be printed together"), and the
+  button that empties the work says "Remove all parts". A few built sentences still say
+  "plate", such as "8 parts, 16 instances on one plate." and "This plate is too large to
+  slice."; rewording them, and a check that refuses the word, wait in
+  [the backlog](../docs/plans/penguin-slicer-plan.md#plate-in-the-users-words). A new
+  sentence does not say it.
 - **A first meeting with a term explains it.** A sentence a user may read before ever
   setting up a printer connector says what one is, or sits beside a link that does ("How to
   pair a printer").
@@ -355,7 +371,8 @@ itself, by these codes, so each is never renamed once released
   [What a user never reads](#what-a-user-never-reads), or when any example's `message` or
   `remedy`, of either kind, holds a word of before the connector's rename (the script's
   `NOT_THE_CONNECTORS_WORDS`: the connector's old name, "the PenguinSlicer program",
-  "PenguinSlicer's printer program", or that the computer is beside the printer), when any
+  "PenguinSlicer's printer program", or the computer placed by its distance from the
+  printer, as the rule above lists the words), when any
   example's `message`, `remedy` or hint holds a retired phrase (the script's
   `RETIRED_PHRASES`: "the computer the printer connector runs on", asking an administrator)
   or a contraction, and when the code that writes a user's sentences (the script's

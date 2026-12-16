@@ -5249,7 +5249,8 @@ collects the result.
   reads, nor "Onshape", "student", "mentor" or "team" but in "the PenguinSlicer team", nor
   the printer connector's names of before its rename (the check's list
   `NOT_THE_CONNECTORS_WORDS`: its old name, "the PenguinSlicer program", "PenguinSlicer's
-  printer program", or that the computer is beside the printer), each refused when planted
+  printer program", or the computer placed by its distance from the printer, such as
+  beside, next to, near or at the printers), each refused when planted
   on purpose and the connector's own words allowed; and
   only the configuration gives a `message` in place of a code's own, so the walk misses
   none. From phase 4 the Onshape integration's codes are walked the same way, with and

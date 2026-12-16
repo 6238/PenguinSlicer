@@ -4820,8 +4820,9 @@ No sentence of printer delivery that a user or an administrator reads says "stud
 `pair` command), the log lines and the names in the code. Nor does one say the words of
 before the connector's rename, the list `NOT_THE_CONNECTORS_WORDS` of
 `contracts/scripts/check_user_words.py` (the connector's old name, "the PenguinSlicer
-program", "PenguinSlicer's printer program", "computer beside", "beside the printer",
-"beside it"),
+program", "PenguinSlicer's printer program", "computer beside", "beside it", and the
+computer or the connector placed by its distance from the printer: "beside", "next to",
+"near", "close to" a printer or printers, and after the computer also "by" or "at" one),
 nor name a kind of network ("shop network"): the connector is "the printer connector" and
 its computer "the computer running the printer connector" in a sentence a user reads, a
 printer is "connected to the same network as the computer running the printer connector",
