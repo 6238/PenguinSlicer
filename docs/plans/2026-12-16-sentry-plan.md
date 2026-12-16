@@ -739,9 +739,9 @@ owner is not a step.
      background round after the walk's requests were answered).
    - **It must show:** each error arrived with its title, tags, fingerprint and release;
      each log line was accepted and is readable; no planted value arrived.
-   - Then the alert's fire history is read through the interface for the reopened issue's
-     mail. Only if it cannot be read is the owner asked, once, whether a second mail came
-     for the deploy command's test issue.
+   - No command reads the alert's fire history
+     ([the backlog's entry](penguin-slicer-plan.md#reading-the-alerts-fire-history)), so the
+     owner is asked, once, whether a second mail came for the deploy command's test issue.
 4. **The work folder's survival.** `make -C deploy sentry-workfolder-check`, run once.
    While it runs, a slice submitted is refused, as at any restart of the slice service.
    Then `sentry-usage` (after).

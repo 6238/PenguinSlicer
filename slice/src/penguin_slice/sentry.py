@@ -1193,6 +1193,11 @@ def start(work_dir, settings, environ=None, stderr=None):
     return sender
 
 
+#: The documentation-range address the test send plants beside the DSN's key, as
+#: contracts/examples/sentry-test-planted.json lists it for the deploy command's `sentry-test`.
+PLANTED_ADDRESS = "192.0.2.10"
+
+
 def send_test(mark, environ=None, stdout=None):
     """`python -m penguin_slice sentry-test --mark M`: one error (fingerprint [slice, test])
     and one line, each ending in M, through the gate, with the DSN's key and a
@@ -1214,7 +1219,7 @@ def send_test(mark, environ=None, stdout=None):
                     memory_limit=0, test=True)
     before = drops()
     # The DSN's key and a documentation-range address, planted: the gate must replace both.
-    line = {"event": "sentry_test", "detail": f"planted {' '.join(sender.in_hand[1:])} 192.0.2.10"}
+    line = {"event": "sentry_test", "detail": f"planted {' '.join(sender.in_hand[1:])} {PLANTED_ADDRESS}"}
     release_words = f"(release {(release or 'none')[:12]})"
     sender._send(_error(line, f"Test error from the slice service {release_words} {mark}"[-TITLE_MOST:],
                         [COMPONENT, "test"]), line)

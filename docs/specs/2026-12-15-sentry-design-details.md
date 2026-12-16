@@ -895,8 +895,9 @@ events, never durations. The slice service's subprocess tests (above) are its co
 `sentry-test` and the slice service's `sentry-test` in its container, each reading back its
 log lines (which settles what a log line needs, above, before the first deploy is called done);
 then `sentry-resolve` on the test issue and `sentry-test` again, recording whether a mail came:
-the agent reads the alert's fire history through the API; only if it cannot is the owner asked,
-once, whether two mails arrived.
+no command reads the alert's fire history, which Sentry's public interface documentation does
+not offer ([the backlog's entry](../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history)),
+so the owner is asked, once, whether two mails arrived.
 Whether the slice service's work folder survives a container restart: while nothing slices, it
 writes a marker file in `/work` from `railway ssh`, ends the slice service process with
 SIGKILL, and after Railway's restart looks for the marker and for the restart error. It reads

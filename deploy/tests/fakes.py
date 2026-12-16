@@ -340,6 +340,10 @@ MEMBER = {"id": "9001", "email": "owner@example.test", "name": "Made Up Owner",
 #: The mirror's workflow and monitor: read at most, never changed.
 MIRROR_WORKFLOW = "mirror: mail on a new issue or a monitor"
 START = datetime(2026, 12, 16, 20, 0, tzinfo=timezone.utc).timestamp()
+#: How long an accepted error waits before Sentry's usage reading counts it. That the reading
+#: lags is SEEN (Wed 2026-12-16: three errors raised it by one within minutes); the figure is
+#: BELIEVED, and no command or test depends on it.
+USAGE_LAG_S = 3600
 
 
 class _Answer:
@@ -382,8 +386,10 @@ class FakeSentry:
 
     BELIEVED and not modelled, so a test plants the answer it needs: Sentry answering 429 past
     the month's 5,000 errors (`ingest_status`), a log attribute keeping 8,192 characters, and
-    spike protection bounding a flood. The forms of the search terms, of `tags[name,number]`,
-    of the issues' list and of one event read whole are BELIEVED too, as marked below."""
+    spike protection bounding a flood. The forms of `tags[name,number]` and of the issues'
+    list are BELIEVED too; the search's `message:*text*` and `key:value` terms, one event read
+    whole and the usage reading's lag were SEEN at the calibration run of Wed 2026-12-16, as
+    marked below (docs/orchestration/sentry/records/2026-12-16-calibration.md)."""
 
     host = SENTRY_HOST
     org_slug = SENTRY_ORG
@@ -425,6 +431,9 @@ class FakeSentry:
         self.errors = []
         self.logs = []
         self.usage = {"101": 1200, "102": 300}
+        # Errors accepted and not yet in the usage reading: `(counted at, project id)`.
+        self.uncounted = []
+        self.usage_lag_s = USAGE_LAG_S
         self.log_bytes = {"101": 10 ** 9}
         self.billing_start = "2026-12-14"
         self.refuse_project = None
@@ -530,16 +539,17 @@ class FakeSentry:
             case ["projects", o, slug, "keys"] if o == org and slug in self.keys:
                 return 200, [dict(k) for k in self.keys[slug]]
             case ["projects", o, slug, "events", event_id] if o == org:
-                # BELIEVED: one error event whole, as the ingest kept it.
                 for row in self.errors:
                     if row["id"] == event_id and row["project"] == slug:
-                        return 200, dict(row["event"], eventID=event_id)
+                        return 200, self._event_read(row)
             case ["organizations", _, "detectors"]:
                 return 200, [dict(d) for d in self.detectors]
             case ["organizations", _, "workflows"]:
                 return 200, [dict(w) for w in self.workflows]
             case ["organizations", _, "workflows", _, "group-history"]:
-                # BELIEVED: the alert's fire history, a list of the issues it fired for.
+                # BELIEVED: the alert's fire history, a list of the issues it fired for. Not in
+                # Sentry's public interface documentation (read Wed 2026-12-16) and never read
+                # from the real Sentry: only `sentry-calibration` asks it, for its shape.
                 return 200, []
             case ["organizations", _, "monitors"]:
                 return 200, list(self.monitors)
@@ -621,12 +631,37 @@ class FakeSentry:
         return next((p["slug"] for p in self.projects.values() if p["id"] == str(project_id)),
                     None)
 
+    def _event_read(self, row):
+        """SEEN Wed 2026-12-16 (three senders' test errors read back): one error event read
+        whole is not the event as sent. It carries `fingerprints` (the sent `fingerprint`),
+        `tags` as a list of `{"key", "value"}` (the sent tags with `level`, `release` and
+        `environment` among them), the sent `extra` under `context`, `title`, `message`,
+        `release` and `groupID`, the issue it joined."""
+        event = row["event"]
+        tags = dict(event.get("tags") or {})
+        for name in ("level", "release", "environment"):
+            if event.get(name) is not None:
+                tags.setdefault(name, event[name])
+        return {"eventID": row["id"], "id": row["id"], "groupID": row["issue"],
+                "title": row["title"], "message": row["title"], "release": event.get("release"),
+                "fingerprints": list(event.get("fingerprint") or [row["title"]]),
+                "tags": [{"key": k, "value": v} for k, v in sorted(tags.items())],
+                "context": dict(event.get("extra") or {}),
+                "dateCreated": _iso(row["timestamp"])}
+
     def _stats(self, query):
         """SEEN: usage answers 400 while there is no project; the accepted errors by project
-        and outcome. BELIEVED: the log bytes under the category `log_byte`, and a third
+        and outcome. SEEN Wed 2026-12-16: the reading lags the ingest (three errors accepted
+        raised it by one within minutes), so an accepted error is counted only `usage_lag_s`
+        after it was taken; that figure is BELIEVED, as is whether the count is late or counts
+        otherwise. BELIEVED: the log bytes under the category `log_byte`, and a third
         project's use shown."""
         if not self.projects:
             return 400, {"detail": "no projects"}
+        counted = [p for p in self.uncounted if p[0] <= self.now]
+        self.uncounted = [p for p in self.uncounted if p[0] > self.now]
+        for _, project_id in counted:
+            self.usage[project_id] = self.usage.get(project_id, 0) + 1
         counts = self.log_bytes if query["category"] == ["log_byte"] else self.usage
         return 200, {"groups": [{"by": {"project": int(project), "outcome": "accepted"},
                                  "totals": {"sum(quantity)": n}}
@@ -682,8 +717,9 @@ class FakeSentry:
 
     @staticmethod
     def _matches(row, term):
-        """BELIEVED: the search's `has:`, `!has:`, `message:*text*` and `key:value` terms on a
-        log line's attributes (an error's tags)."""
+        """SEEN Wed 2026-12-16 (the read-back of `sentry-test`): the search's `message:*text*`
+        and `key:value` terms (`component:`, `kind:`, `release:`) on errors and on log lines.
+        BELIEVED: `has:` and `!has:` on a log line's attributes (an error's tags)."""
         attributes = row["attributes"]
         if term.startswith("!has:"):
             return term[5:] not in attributes
@@ -740,25 +776,29 @@ class FakeSentry:
 
     def _take_event(self, slug, project_id, event):
         """SEEN (the mirror's sender): an event with no exception is titled by its message's
-        first line and grouped by its fingerprint. BELIEVED: an error on a resolved issue
-        reopens it (`regressed`), and mails."""
+        first line and grouped by its fingerprint. SEEN Wed 2026-12-16: an error on a resolved
+        issue reopens it (`regressed`); the issue's title follows its newest error (the cause
+        not established). BELIEVED: the reopening mails. The usage reading counts the error
+        late (`_stats`)."""
         title = (event.get("logentry") or {}).get("formatted") or event.get("message") or ""
         title = title.splitlines()[0] if title else "<untitled>"
         tags = dict(event.get("tags") or {})
-        self.errors.append({"id": event["event_id"], "title": title, "project": slug,
-                            "project_id": project_id, "release": event.get("release"),
-                            "message": title, "timestamp": self.now, "attributes": tags,
-                            "event": event})
-        self.usage[project_id] = self.usage.get(project_id, 0) + 1
+        row = {"id": event["event_id"], "title": title, "project": slug,
+               "project_id": project_id, "release": event.get("release"), "message": title,
+               "timestamp": self.now, "attributes": tags, "event": event}
+        self.errors.append(row)
+        self.uncounted.append((self.now + self.usage_lag_s, project_id))
         fingerprint = tuple(event.get("fingerprint") or [title])
         for issue in self.issues.values():
             if issue["project"]["id"] == project_id and issue["fingerprint"] == fingerprint:
                 issue.update(count=str(int(issue["count"]) + 1), lastSeen=_iso(self.now),
-                             lastSeenAt=self.now)
+                             lastSeenAt=self.now, title=title)
                 if issue["status"] == "resolved":
                     issue.update(status="unresolved", substatus="regressed")
+                row["issue"] = issue["id"]
                 return
         number = str(len(self.issues) + 7000)
+        row["issue"] = number
         self.issues[number] = {
             "id": number, "shortId": f"{slug.upper()}-{len(self.issues) + 1}", "title": title,
             "firstSeen": _iso(self.now), "lastSeen": _iso(self.now), "lastSeenAt": self.now,
@@ -768,7 +808,8 @@ class FakeSentry:
 
     def _take_line(self, slug, project_id, line):
         """SEEN (the mirror): a line without `trace_id` is accepted with 200 and then
-        dropped. BELIEVED: the seven keys and the `sentry.*` attributes are all a line needs."""
+        dropped. SEEN Wed 2026-12-16 (each of the three senders' test lines accepted and read
+        back): the seven keys and the `sentry.*` attributes are all a line needs."""
         if not line.get("trace_id"):
             self.dropped.append(line)
             return
@@ -781,12 +822,14 @@ class FakeSentry:
 
     # Planting what a test reads back.
 
-    def plant_error(self, title, tags, *, release, extra=None, slug=config.SENTRY_PROJECT):
+    def plant_error(self, title, tags, *, release, extra=None, fingerprint=None,
+                    slug=config.SENTRY_PROJECT):
         """An error as a service's sender would have sent it, taken by the ingest now."""
         self._take_event(slug, self.projects[slug]["id"], {
             "event_id": f"{len(self.errors) + 1:032x}", "logentry": {"formatted": title},
-            "fingerprint": [tags.get("component", "x"), title], "tags": dict(tags),
-            "release": release, "extra": dict(extra or {})})
+            "fingerprint": fingerprint or [tags.get("component", "x"), title],
+            "tags": dict(tags), "release": release, "level": "error",
+            "extra": dict(extra or {})})
 
     def plant_line(self, body, attributes, *, slug=config.SENTRY_PROJECT, ago=120,
                    level="info", kind=None):

@@ -43,12 +43,20 @@ third sender: it sends its own run lines and the error of a failed step. Everyth
 Sentry's side is made and read by the commands here, with `SENTRY_AUTH_TOKEN`, which only
 these commands read and which no service holds.
 
-**Nothing has been sent to real Sentry yet** (Wed 2026-12-16): every statement below about
-how Sentry answers is believed until the calibration run
-([the plan's section](../docs/plans/2026-12-16-sentry-plan.md#the-calibration-run)) has been
-made. The stand-in for Sentry, `FakeSentry` in `tests/fakes.py`, marks each behaviour SEEN
-(at the mirror, against the real Sentry) or BELIEVED, as the stand-ins for Railway and
-Cloudflare do. The suite cannot reach the real Sentry: `tests/conftest.py` removes
+**The calibration run reached step 3 on Wed 2026-12-16**
+([its record](../docs/orchestration/sentry/records/2026-12-16-calibration.md),
+[the plan's section](../docs/plans/2026-12-16-sentry-plan.md#the-calibration-run)): every
+sender's test error and line were sent and read back. The stand-in for Sentry, `FakeSentry`
+in `tests/fakes.py`, marks each behaviour SEEN (at the mirror, or at that run, against the
+real Sentry) or BELIEVED, as the stand-ins for Railway and Cloudflare do; a statement below
+about how Sentry answers is believed unless its mark there says seen. What the run corrected:
+one error read whole carries `fingerprints`, `tags` as a list of key and value, the sent
+extra under `context`, `title` and `groupID`; an issue's title follows its newest error; an
+error on a resolved issue reopens it (whether that mails is not known: no command reads the
+alert's fire history,
+[the backlog's entry](../docs/plans/penguin-slicer-plan.md#reading-the-alerts-fire-history)); and the
+month's use lags what Sentry accepted, so `sentry-usage` and the deploy's last line say so
+and nothing waits on the count. The suite cannot reach the real Sentry: `tests/conftest.py` removes
 `SENTRY_AUTH_TOKEN` and every `PENGUIN_SENTRY_*` variable from each test's environment and
 makes the default opener raise (`tests/test_no_real_sentry.py`).
 
@@ -77,10 +85,10 @@ all outside every suite, every time printed in Pacific time with its weekday and
 | `runs HOURS=` | The run lines by work (slice jobs, delivery jobs, sweeps, deploys): finishes by outcome, the slowest, starts with no finish; slice jobs past 0.8 of their time or memory; failed slice jobs by code |
 | `requests HOURS=` | The summary lines by request type, then the twenty slowest requests |
 | `failures HOURS=` | The failures users could act on, by component and code |
-| `sentry-usage` | The billing month's errors (the month starts on the 14th): PenguinSlicer's, the organisation's other projects as one figure, and the total of 5,000; the log bytes of 5 GB |
+| `sentry-usage` | The billing month's errors (the month starts on the 14th): PenguinSlicer's, the organisation's other projects as one figure, and the total of 5,000; the log bytes of 5 GB; and that Sentry counts late, so errors sent recently may not be in the figures yet |
 | `sentry-resolve ISSUE=` | Marks one issue of `penguinslicer` resolved; refuses an issue of another project |
-| `sentry-test MARK=` | Sends the deploy command's own test error and line, then reads back the marked error and line of each sender and the release's first summary line, for up to 300 s; exits 1 naming anything not read back, or any planted value that arrived |
-| `sentry-hosted-test MARK=` | Runs each service's own `sentry-test` in its container through `railway ssh` (needs an `ssh-agent` holding a key registered at Railway) |
+| `sentry-test MARK=` | Sends the deploy command's own test error and line, then reads back the marked error and line of each sender and the release's first summary line, for up to 300 s; exits 1 naming anything not read back, or any planted value that arrived. The planted values are every sender's DSN's key and the values each service's own `sentry-test` plants, listed in [contracts/examples/sentry-test-planted.json](../contracts/examples/sentry-test-planted.json) (`sentry_read.PLANTED`, held to that table by the suite, as are the senders' own values by theirs); each is matched exactly, with its letter case, in every item read back, and the word "planted" in a test send's own text is none of them |
+| `sentry-hosted-test MARK=` | Runs each service's own `sentry-test` in its container through `railway ssh`. It needs an `ssh-agent` holding a key registered at Railway: `railway ssh keys add` names a key the agent holds by its comment or fingerprint, with `SSH_AUTH_SOCK` set; given a path to a `.pub` file (`--key <path>`) it answers `Key not found` (seen Wed 2026-12-16). Each service's output comes with two extra lines from `railway ssh`, the agent's key named and, at first contact, the known-hosts warning |
 | `sentry-workfolder-check` | Whether the slice service's work folder survives a restart at Railway: refuses while a slice job is listed, writes a marker in `/work`, kills the slice service process once, and looks for the marker once it serves again |
 | `sentry-key-disable`, `sentry-key-enable` | Mark the project's client keys inactive, which stops every send at once, and active again |
 | `sentry-revoke-key KEY=` | Revokes one old client key, never the one stored at Railway (it reads that with `RAILWAY_API_TOKEN`) |

@@ -1787,7 +1787,8 @@ def connector_names(folder):
 MARK = re.compile(r"[0-9a-f]{12}")
 #: What the test send plants, each given to the gate and none of which may arrive: a
 #: documentation-range address, and a made-up serial number and access code held as values
-#: in hand (the DSN's key is the process's own secret).
+#: in hand (the DSN's key is the process's own secret). The deploy command's `sentry-test`
+#: looks for each, as contracts/examples/sentry-test-planted.json lists them.
 PLANTED_ADDRESS = "192.0.2.61"
 PLANTED_SERIAL = "0938TESTSERIALQZXW"
 PLANTED_ACCESS_CODE = "TESTACCESS61"

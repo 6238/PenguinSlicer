@@ -2,7 +2,9 @@
 and on FakeSentry's clock."""
 
 import io
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -46,8 +48,21 @@ def test_usage_gives_penguinslicers_errors_the_others_as_one_figure_and_the_tota
         "penguinslicer: 42",
         "the organisation's other projects together: 1,500",
         "all projects: 1,542 of 5,000",
-        "log bytes: penguinslicer 0.20 GB, all projects 1.20 GB of 5 GB"]
+        "log bytes: penguinslicer 0.20 GB, all projects 1.20 GB of 5 GB",
+        "(Sentry counts late: errors sent recently may not be counted yet)"]
     assert not any(slug in text for slug in MIRROR)
+
+
+def test_usage_says_sentry_counts_late_and_no_reading_waits_for_the_count():
+    """SEEN Wed 2026-12-16: three errors accepted raised the reading by one within minutes.
+    Nothing waits for the count to catch up; the command says it may be behind."""
+    fake = FakeSentry(project=True)
+    fake.plant_error("An error just sent", {"component": "front"}, release=FRONT_RELEASE)
+    status, text = command(["sentry-usage"], fake)
+    assert status == 0 and "penguinslicer: 0" in text.splitlines()
+    assert sentry_read.COUNTS_LATE in text
+    fake.advance(fake.usage_lag_s)
+    assert "penguinslicer: 1" in command(["sentry-usage"], fake)[1].splitlines()
 
 
 def test_usage_while_sentry_answers_400_fails_plainly():
@@ -77,6 +92,41 @@ def test_recent_marks_new_reopened_and_reopened_after_deploy_first():
     assert any(line.startswith("PENGUINSLICER-2") and line.endswith("[new]") for line in lines)
     assert any("A regressed fault" in line and line.endswith("[reopened]") for line in lines)
     assert "Too old to list" not in text and "The mirror's" not in text
+
+
+def test_an_issues_title_follows_its_newest_error():
+    """SEEN Wed 2026-12-16: the deploy command's test issue, first sent at step 1, was titled
+    with the newer error's mark."""
+    fake = FakeSentry(project=True)
+    for mark in ("aaaaaaaaaaaa", "bbbbbbbbbbbb"):
+        fake.plant_error(f"Test error from the deploy command {mark}", {"component": "deploy"},
+                         release=HEAD, fingerprint=["deploy", "test"])
+        fake.advance(600)
+    status, text = command(["sentry-recent", "--minutes", "60"], fake)
+    assert status == 0
+    [line] = text.splitlines()
+    assert "Test error from the deploy command bbbbbbbbbbbb: 2 errors" in line
+
+
+def test_one_error_read_whole_has_the_shape_seen_at_sentry():
+    """SEEN Wed 2026-12-16: one event read whole carries `fingerprints`, `tags` as a list of
+    key and value, the sent extra under `context`, `title` and `groupID`; not the event as
+    sent."""
+    fake = FakeSentry(project=True)
+    fake.plant_error("Test error from the front", {"component": "front"},
+                     release=FRONT_RELEASE, extra={"detail": "a test send"})
+    [row] = fake.errors
+    status, event = fake._get(["projects", fake.org_slug, "penguinslicer", "events", row["id"]],
+                              {}, None)
+    assert status == 200
+    assert event["fingerprints"] == ["front", "Test error from the front"]
+    assert {"key": "component", "value": "front"} in event["tags"]
+    assert {"key": "release", "value": FRONT_RELEASE} in event["tags"]
+    assert event["context"] == {"detail": "a test send"}
+    assert event["title"] == event["message"] == "Test error from the front"
+    [issue] = fake.issues.values()
+    assert event["groupID"] == issue["id"] and event["release"] == FRONT_RELEASE
+    assert not {"fingerprint", "extra", "logentry"} & set(event)
 
 
 def test_recent_with_nothing_says_so():
@@ -233,17 +283,39 @@ def test_resolve_marks_penguinslicers_issue_and_refuses_another_projects():
     assert command(["sentry-resolve", "--issue", ours], fake)[0] == 1
 
 
-def services_sent(fake, *, planted=""):
+#: The shared table of what each sender's test send plants.
+PLANTED_TABLE = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
+                            "sentry-test-planted.json").read_text())
+#: Every planted value, `(name as printed, value)`: the DSN's key and each value of the table.
+EVERY_PLANTED = [("the DSN's key", DSN_KEY)] + [
+    (f"{sender} {name.replace('_', ' ')}", value)
+    for sender, values in PLANTED_TABLE["senders"].items() for name, value in values.items()]
+#: Every item `sentry-test` reads back that a service sent.
+SERVICE_ITEMS = ("front error", "front line", "slice error", "slice line", "request_summary")
+
+
+def services_sent(fake, *, detail=None, planted=None):
     """What each service's `sentry-test` would have sent, and the front server's first
-    summary line of its release, each line accepted now."""
+    summary line of its release, each line accepted now. `detail` is every item's own detail
+    (the services' test sends write prose there); `planted` maps an item to a text added to
+    its detail."""
+    planted = planted or {}
+
+    def text(item):
+        return " ".join(t for t in (detail, planted.get(item)) if t) or None
+
     for component in ("front", "slice"):
-        fake.plant_error(f"Test error from the {component} {MARK}{planted}",
-                         {"component": component}, release=FRONT_RELEASE)
-        fake.plant_line(f"Test line from the {component} {MARK}", {"component": component,
-                                                                  "release": FRONT_RELEASE},
-                        ago=0)
-    fake.plant_line("summary", {"type": "page", "p50_s": 0.1, "release": FRONT_RELEASE}, ago=0,
-                    kind="summary")
+        extra = {"detail": text(f"{component} error")} if text(f"{component} error") else {}
+        fake.plant_error(f"Test error from the {component} {MARK}", {"component": component},
+                         release=FRONT_RELEASE, extra=extra)
+        attributes = {"component": component, "release": FRONT_RELEASE}
+        if text(f"{component} line"):
+            attributes["detail"] = text(f"{component} line")
+        fake.plant_line(f"Test line from the {component} {MARK}", attributes, ago=0)
+    summary = {"type": "page", "p50_s": 0.1, "release": FRONT_RELEASE}
+    if planted.get("request_summary"):
+        summary["type"] = f"page {planted['request_summary']}"
+    fake.plant_line("summary", summary, ago=0, kind="summary")
 
 
 def test_sentry_test_sends_the_deploys_own_and_reads_back_every_senders_on_the_clock():
@@ -274,12 +346,37 @@ def test_sentry_test_names_what_was_not_read_back_after_300_s():
     assert 300 <= fake.now - start < 320
 
 
-def test_sentry_test_fails_on_a_planted_value_that_arrived():
+def test_the_readers_planted_values_are_the_shared_tables():
+    assert sentry_read.PLANTED == PLANTED_TABLE["senders"]
+    assert set(PLANTED_TABLE["senders"]) == set(sentry_read.SENDERS)
+
+
+@pytest.mark.parametrize("item", SERVICE_ITEMS)
+@pytest.mark.parametrize("name,value", EVERY_PLANTED, ids=[n for n, _ in EVERY_PLANTED])
+def test_sentry_test_fails_when_any_planted_value_arrives_in_any_item(name, value, item):
     fake = FakeSentry(project=True)
-    services_sent(fake, planted=" PLANTEDCODE01 at 192.0.2.77")
+    services_sent(fake, planted={item: f"at {value}."})
     status, text = command(["sentry-test", "--mark", MARK], fake)
-    assert status == 1
-    assert "sentry-test: planted values arrived: 192.0.2., PLANTED" in text
+    assert status == 1, text
+    assert f"sentry-test: planted values arrived: {name}\n" in text
+
+
+def test_the_services_own_words_about_what_they_plant_are_no_planted_value():
+    """SEEN Wed 2026-12-16: the front server's and the slice service's test sends write the
+    word "planted" into their detail, and the replacement marks where the gate replaced the
+    values; neither is a planted value arriving."""
+    fake = FakeSentry(project=True)
+    services_sent(fake, detail="a test send; planted, none of which may arrive: [removed], "
+                               "PLANTED [address] [removed] Planted")
+    status, text = command(["sentry-test", "--mark", MARK], fake)
+    assert status == 0, text
+    assert "planted values arrived" not in text
+
+
+def test_a_planted_value_is_matched_with_its_letter_case():
+    fake = FakeSentry(project=True)
+    services_sent(fake, detail="testaccess61 0938testserialqzxw")
+    assert command(["sentry-test", "--mark", MARK], fake)[0] == 0
 
 
 def test_sentry_test_fails_when_its_own_send_is_refused_and_takes_only_a_mark():
@@ -289,13 +386,6 @@ def test_sentry_test_fails_when_its_own_send_is_refused_and_takes_only_a_mark():
     status, text = command(["sentry-test", "--mark", MARK], fake)
     assert status == 1 and "deploy test error and line: not accepted" in text
     assert command(["sentry-test", "--mark", "not-a-mark"], fake)[0] == 2
-
-
-def test_the_dsns_key_arriving_is_named():
-    fake = FakeSentry(project=True)
-    services_sent(fake, planted=f" {DSN_KEY}")
-    status, text = command(["sentry-test", "--mark", MARK], fake)
-    assert status == 1 and "the DSN's key" in text
 
 
 def test_a_project_that_does_not_exist_fails_the_readers_plainly():

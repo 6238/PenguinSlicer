@@ -5,6 +5,8 @@ number and access code given to the gate as values in hand never arrive; no reco
 to the state bucket; a drop is exit status 1."""
 
 import io
+import json
+from pathlib import Path
 
 import pytest
 
@@ -52,6 +54,19 @@ def test_one_error_and_one_line_each_ending_in_the_mark_with_nothing_planted(tmp
     assert sentry_test.PLANTED_SERIAL[-4:] in raw            # its last four may go
     assert not (tmp_path / "state" / "sentry").exists()
     assert KEY not in out and MARK in out
+
+
+def test_what_the_test_send_plants_is_the_shared_tables_front_entry():
+    """contracts/examples/sentry-test-planted.json, which the deploy command's `sentry-test`
+    looks for in what it reads back (deploy/tests/test_sentry_read.py holds it to the same
+    table)."""
+    from penguin_front import sentry as sentry_test
+
+    table = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
+                        "sentry-test-planted.json").read_text())
+    assert table["senders"]["front"] == {"address": sentry_test.PLANTED_ADDRESS,
+                                         "serial_number": sentry_test.PLANTED_SERIAL,
+                                         "access_code": sentry_test.PLANTED_ACCESS_CODE}
 
 
 def test_a_drop_is_exit_status_one(tmp_path):

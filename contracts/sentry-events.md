@@ -37,6 +37,18 @@ holds the cases as data: each text, what may leave and how many addresses were r
 suites of `front/`, `slice/` and `deploy/` each run every case through their own replacement,
 so the three cannot drift apart.
 
+### What a test send plants
+
+Each sender's test send (`sentry-test --mark M`) plants values its gate must replace, none of
+which may arrive: every sender's DSN's key, and the values listed by sender in
+[examples/sentry-test-planted.json](examples/sentry-test-planted.json) (the front server's
+documentation-range address, made-up serial number and made-up access code; the slice
+service's documentation-range address; nothing more from the deploy command). The deploy
+command's `sentry-test` looks for each of them, exactly and with its letter case, in every
+item it reads back, and for nothing else: the word "planted" in a test send's own text is no
+planted value. The suites of `front/` and `slice/` hold their senders' values to the table,
+and the suite of `deploy/` holds the reader's list to it.
+
 ## Common attributes and tags
 
 Every error and every log line carries:
