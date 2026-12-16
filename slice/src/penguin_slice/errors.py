@@ -15,6 +15,8 @@ sentence and remedy. A failure of the service (SERVICE_CODES, and slice.part_mis
 its own sentence leads its `detail`, which keeps the evidence after it, so the log alone tells
 the failures apart.
 """
+import traceback
+
 from .jobs import GENERIC_FAILURE, SERVICE_MESSAGE, SERVICE_REMEDY, JobFailure, QueueFull, Stopping, exception_text
 from .mesh import MeshError
 from .plate import TOO_CLOSE_REMEDY
@@ -134,6 +136,32 @@ ORCA_SENTENCE_CODES = ("slice.empty_layers", "slice.empty_layers_with_supports")
 
 # The slice service's own exceptions: each carries message, details, error_code and where.
 _OWN = (PlateConfigurationRefused, MeshError, ProfileError, OverrideError, TableUnreadable, SliceError, SliceCancelled)
+
+
+# The most frames frames_of keeps: the innermost, where the failure happened.
+FRAMES_KEPT = 50
+
+
+def frames_of(exc):
+    """An exception's fields for a log line (contracts/slice-http-interface.md, "Fields the
+    Sentry sender reads"): its class's name, its message, and its traceback's frames, oldest
+    first, each {"file", "line", "function"}, at most the innermost FRAMES_KEPT. A file is
+    named from its package's folder on (penguin_slice/errors.py), or by its name alone, never
+    by the machine's path to it."""
+    frames = traceback.extract_tb(exc.__traceback__)[-FRAMES_KEPT:]
+    return {"exception_class": type(exc).__name__, "exception_message": str(exc),
+            "frames": [{"file": _short_file(frame.filename), "line": frame.lineno or 0, "function": frame.name}
+                       for frame in frames]}
+
+
+def _short_file(path):
+    """`path` from the folder after the last `site-packages` or `src` on, or its name."""
+    parts = path.replace("\\", "/").split("/")
+    for marker in ("site-packages", "src"):
+        if marker in parts[:-1]:
+            at = len(parts) - 1 - parts[::-1].index(marker)
+            return "/".join(parts[at + 1:])
+    return parts[-1]
 
 
 def report_for_code(code, message, detail="", where=None, remedy=None):

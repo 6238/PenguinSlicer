@@ -23,11 +23,17 @@ This script checks, with nothing but the standard library:
 5. no such message, remedy or hint holds a retired phrase (RETIRED_PHRASES: "the computer
    the printer connector runs on", asking an, your or the administrator) or a contraction ("can't",
    "isn't", "it's"), and no Python or JavaScript file of the code that writes a user's
-   sentences (SENTENCE_SOURCES) holds a retired phrase.
+   sentences (SENTENCE_SOURCES) holds a retired phrase;
+6. every code of the slice service's table (slice/src/penguin_slice/errors.py: CODES, with
+   SERVICE_CODES its codes of the service's kind) and of the wizard's (SERVICE_CODES in
+   wizard/src/slicing.js, the codes whose sentences are the service's words) has the kind
+   "Every code and its kind" gives it, both ways; slice.part_missing, of both kinds, is
+   settled by each table from the report. The Sentry senders read a code's kind from these
+   tables (contracts/sentry-events.md).
 
     python3 contracts/scripts/check_user_words.py              # this checkout
     python3 contracts/scripts/check_user_words.py <root>       # another copy of the repository
-    python3 contracts/scripts/check_user_words.py --self-test  # plants each fault of 3 to 5
+    python3 contracts/scripts/check_user_words.py --self-test  # plants each fault of 3 to 6
 
 It prints each fault and exits 1 when there is any, 0 and "ok" otherwise.
 """
@@ -182,9 +188,7 @@ def check(root):
         for report in reports(document):
             code = report["code"]
             where = f"{path.relative_to(root)} ({code})"
-            kind = kind_of.get(code)
-            if kind is None and code.startswith("delivery."):
-                kind = "service" if code == "delivery.request_too_large" else "user"
+            kind = _kind(kind_of, code)
             if kind is None:
                 faults.append(f"{where}: the code has no kind in error-report.md")
                 continue
@@ -216,6 +220,72 @@ def check(root):
                 if hit:
                     faults.append(f"{where}: holds {hit.group(0)!r}: {fault['hint']!r}")
     faults.extend(retired_in_sources(root))
+    faults.extend(kind_tables(root, kind_of))
+    return faults
+
+
+def _kind(kind_of, code):
+    """A code's kind by the contract: its tables, and the relay's rule for `delivery.*`."""
+    kind = kind_of.get(code)
+    if kind is None and code.startswith("delivery."):
+        kind = "service" if code == "delivery.request_too_large" else "user"
+    return kind
+
+
+#: The one code of both kinds: the service's without `where.missing_parts`, the user's with it.
+#: Each table settles it by the report, so neither is held to one kind for it.
+BOTH_KINDS = {"slice.part_missing"}
+
+
+def kind_tables(root, kind_of):
+    """Each code of the slice service's table (CODES, with SERVICE_CODES its codes of the
+    service's kind) and of the wizard's (SERVICE_CODES in slicing.js) whose kind there is not
+    the contract's. A copy of the repository without the slice service's source (the
+    contracts and the wizard's source alone) is checked without it, as retired_in_sources
+    passes over a folder the copy lacks."""
+    faults = [] if not (root / _SLICE_ERRORS).is_file() else _slice_kinds(root, kind_of)
+    return faults + _wizard_kinds(root, kind_of)
+
+
+def _slice_kinds(root, kind_of):
+    import ast
+    faults = []
+    tree = ast.parse((root / _SLICE_ERRORS).read_text(encoding="utf-8"))
+    tables = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            if node.targets[0].id == "SERVICE_CODES":
+                tables["service"] = set(ast.literal_eval(node.value))
+            elif node.targets[0].id == "CODES":
+                tables["all"] = [ast.literal_eval(key) for key in node.value.keys]
+    if set(tables) != {"service", "all"}:
+        return [f"{_SLICE_ERRORS}: CODES or SERVICE_CODES not found"]
+    for code in sorted(set(tables["all"]) | tables["service"]):
+        if code in BOTH_KINDS:
+            continue
+        kind = _kind(kind_of, code)
+        if kind is None:
+            faults.append(f"{_SLICE_ERRORS}: {code} has no kind in error-report.md")
+        elif (code in tables["service"]) != (kind == "service"):
+            faults.append(f"{_SLICE_ERRORS}: {code} is of the kind {kind!r} in error-report.md "
+                          f"but {'in' if code in tables['service'] else 'not in'} SERVICE_CODES")
+    return faults
+
+
+def _wizard_kinds(root, kind_of):
+    faults = []
+    match = re.search(r"SERVICE_CODES = new Set\(\[(.*?)\]\)",
+                      (root / _WIZARD_TABLE).read_text(encoding="utf-8"), re.DOTALL)
+    if not match:
+        return faults + [f"{_WIZARD_TABLE}: SERVICE_CODES not found"]
+    wizard = set(re.findall(r"""['"]([a-z]+\.[a-z_]+)['"]""", match.group(1)))
+    for code in sorted(wizard | {c for c in kind_of if kind_of[c] == "service"}):
+        if code in BOTH_KINDS:
+            continue
+        kind = _kind(kind_of, code)
+        if (code in wizard) != (kind == "service"):
+            faults.append(f"{_WIZARD_TABLE}: {code} is of the kind {kind!r} in error-report.md "
+                          f"but {'in' if code in wizard else 'not in'} SERVICE_CODES")
     return faults
 
 
@@ -237,6 +307,9 @@ def retired_in_sources(root):
     return faults
 
 
+#: The two tables of kinds held to the contract's (check 6).
+_SLICE_ERRORS = "slice/src/penguin_slice/errors.py"
+_WIZARD_TABLE = "wizard/src/slicing.js"
 #: Where a planted source file goes: the front server's, the relay's and the connector's
 #: folders of SENTENCE_SOURCES.
 _FRONT = "front/src/penguin_front/planted.py"
@@ -303,18 +376,51 @@ _CASES = [
 ]
 
 
+#: The kind tables' plantings: (name, the file, the text replaced, its replacement). Each moves
+#: one code to the other kind in a table that must agree with the contract.
+_KIND_CASES = [
+    ("a slice service code of the service's kind left out of SERVICE_CODES",
+     _SLICE_ERRORS, '"slice.unexpected",\n)', ")"),
+    ("a slice service code the user can act on put in SERVICE_CODES",
+     _SLICE_ERRORS, '"slice.unexpected",\n)', '"slice.unexpected", "slice.timeout",\n)'),
+    ("a wizard code of the service's kind left out of the wizard's table",
+     _WIZARD_TABLE, "'wizard.layout_failed', ", ""),
+    ("a wizard code the user can act on put in the wizard's table",
+     _WIZARD_TABLE, "'wizard.bad_answer', ", "'wizard.bad_answer', 'wizard.part_over_size', "),
+]
+
+
+def _copy(here, folder):
+    """A copy of what check() reads: the contracts, the wizard's source and the slice service's
+    table of codes."""
+    import shutil
+    copy = Path(folder)
+    shutil.copytree(here / "contracts", copy / "contracts")
+    shutil.copytree(here / "wizard" / "src", copy / "wizard" / "src")
+    (copy / _SLICE_ERRORS).parent.mkdir(parents=True)
+    shutil.copy(here / _SLICE_ERRORS, copy / _SLICE_ERRORS)
+    return copy
+
+
 def self_test():
     """Plant each case alone in a copy of the contracts and the wizard's source; return what
     went wrong."""
-    import shutil
     import tempfile
     here = Path(__file__).resolve().parent.parent.parent
     wrong = []
+    for name, path, old, new in _KIND_CASES:
+        with tempfile.TemporaryDirectory() as folder:
+            copy = _copy(here, folder)
+            text = (copy / path).read_text(encoding="utf-8")
+            if text.count(old) != 1:
+                wrong.append(f"{name}: the planting's text is not once in {path}")
+                continue
+            (copy / path).write_text(text.replace(old, new), encoding="utf-8")
+            if not check(copy):
+                wrong.append(f"{name} was not refused")
     for name, message, remedy, source, hint, wanted in _CASES:
         with tempfile.TemporaryDirectory() as folder:
-            copy = Path(folder)
-            shutil.copytree(here / "contracts", copy / "contracts")
-            shutil.copytree(here / "wizard" / "src", copy / "wizard" / "src")
+            copy = _copy(here, folder)
             planted = copy / "contracts" / "examples" / "wizard-front" / "printer-delivery-unknown.json"
             report = json.loads(planted.read_text(encoding="utf-8"))
             report["message"], report["remedy"] = message, remedy

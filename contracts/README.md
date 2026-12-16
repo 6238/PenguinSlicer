@@ -17,6 +17,7 @@ outside its own folder.
 | The connector and the relay: the connector's requests to the relay under `/printer/` and the relay's answers, the two halves of printer delivery, which deploy at different moments (phase 5) | Printer delivery's connector | Printer delivery's relay, and back | [connector-relay.md](connector-relay.md) |
 | Error report | Every component | Its caller | [error-report.md](error-report.md) |
 | Progress report | Every component | Its caller | [progress-report.md](progress-report.md) |
+| Sentry's kinds and attributes: the errors and log lines sent to Sentry, their tags and attribute names | The front server, the slice service and the deploy command | Sentry, read back by the deploy command's Sentry commands | [sentry-events.md](sentry-events.md) |
 
 A contract describes the code as built unless it says otherwise; what a later phase adds
 (hosting, signing in with Onshape and signing out in phase 3, the Onshape panel in phase 4,

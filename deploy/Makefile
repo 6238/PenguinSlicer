@@ -1,4 +1,7 @@
-.PHONY: install test coverage setup deploy check check-credentials r2-calibration walk
+.PHONY: install test coverage setup deploy check check-credentials r2-calibration walk \
+	sentry-setup sentry-usage sentry-recent sentry-logs sentry-repeating runs requests \
+	failures sentry-resolve sentry-test sentry-hosted-test sentry-workfolder-check \
+	sentry-key-disable sentry-key-enable sentry-revoke-key sentry-calibration
 
 UV ?= uv
 PYTHON = $(CURDIR)/.venv/bin/python
@@ -43,3 +46,68 @@ r2-calibration:
 # The walk alone (penguin_deploy/walk.py): needs `make -C front install`.
 walk:
 	cd $(CURDIR) && python3 -m penguin_deploy walk
+
+# Sentry (penguin_deploy/sentry*.py), outside every suite: each reads Sentry's interface with
+# SENTRY_AUTH_TOKEN, and finds [sentry]'s org and host (empty in settings.toml) in SENTRY_ORG
+# and SENTRY_HOST or in what the token names.
+# Times are printed in Pacific time.
+MIN ?= 60
+HOURS ?= 24
+
+# The project penguinslicer, its key and its mail workflow (ARGS=--new-key: a new key).
+sentry-setup:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-setup $(ARGS)
+
+# The billing month's errors: PenguinSlicer's, the organisation's other projects, the total.
+sentry-usage:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-usage
+
+sentry-recent:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-recent --minutes $(MIN)
+
+sentry-logs:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-logs --minutes $(MIN) --query "$(QUERY)"
+
+sentry-repeating:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-repeating --hours $(HOURS)
+
+runs:
+	cd $(CURDIR) && python3 -m penguin_deploy runs --hours $(HOURS)
+
+requests:
+	cd $(CURDIR) && python3 -m penguin_deploy requests --hours $(HOURS)
+
+failures:
+	cd $(CURDIR) && python3 -m penguin_deploy failures --hours $(HOURS)
+
+sentry-resolve:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-resolve --issue $(ISSUE)
+
+# The deploy command's test error and line, then every sender's read back (up to 300 s).
+sentry-test:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-test --mark $(MARK)
+
+# Each service's own sentry-test in its container, through `railway ssh` (an ssh-agent's key).
+sentry-hosted-test:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-hosted-test --mark $(MARK)
+
+# Whether the slice service's work folder survives a restart: it kills the slice service
+# process once, while nothing slices.
+sentry-workfolder-check:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-workfolder-check
+
+# Stop every send at once (the senders count the refusals as drops), and undo it.
+sentry-key-disable:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-key-disable
+
+sentry-key-enable:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-key-enable
+
+# Revoke an old client key, never the one stored at Railway (needs RAILWAY_API_TOKEN too).
+sentry-revoke-key:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-revoke-key --key $(KEY)
+
+# The calibration run's read-only calls, saved as shapes in tests/data/sentry/: an agent who
+# did not record them reads every file before it is committed.
+sentry-calibration:
+	cd $(CURDIR) && python3 -m penguin_deploy sentry-calibration

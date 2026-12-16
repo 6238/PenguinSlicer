@@ -57,6 +57,7 @@ accepted its slice job, and a server that runs several worker processes behind o
 address loses slice jobs.
 """
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -67,7 +68,8 @@ from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from . import limits, part_store, settings_table
-from .errors import error_report, of_the_service, report_for_code
+from . import sentry as sentry_sender
+from .errors import error_report, frames_of, of_the_service, report_for_code
 from .jobs import FINAL, KEEP_ALIVE, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
 from .log_buffer import LogBuffer
 from .mesh import MeshError
@@ -171,17 +173,20 @@ def remove_job_files(configuration):
         shutil.rmtree(configuration.work_dir, ignore_errors=True)
 
 
-def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, environ=None, store=None):
+def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, environ=None, store=None, sentry=None):
     """The app. `work_dir` holds every slice job's files and the part store (a new temporary
     folder when None); `pool` is a JobPool whose worker is slice_worker (made here when
     None); `store` is the part store (made here, in a new folder of `work_dir`, when None);
     `log` takes the pool's log lines (dicts), through jobs.SafeLog, so a log that fails never
     changes an answer or a slice job: the pool made here counts those failures
-    (JobPool.log_failures). Raises limits.SettingError, before anything else, for a setting
+    (JobPool.log_failures). `sentry` is the Sentry sender serve made before any setting was
+    read (made here on `work_dir` when None); it registers on the SafeLog's hooks, so every
+    line passes its gate. Raises limits.SettingError, before anything else, for a setting
     it refuses."""
     limits.max_peak_mb(environ)          # a bad setting stops the service at start
     limits.time_limit_s(environ)
     limits.stop_bound_s(environ)         # read again by serve, which uses it
+    sentry_settings = limits.sentry_settings(environ)
     version = limits.release_version(environ)
     places = {"max_running": limits.max_running(environ), "max_queued": limits.max_waiting(environ)}
     store_bytes = part_store.max_bytes(environ)
@@ -197,11 +202,17 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     # a failing buffer or sink is counted (SafeLog) and changes no answer.
     buffer = log if isinstance(log, LogBuffer) else LogBuffer(sink=log)
     log = SafeLog(buffer)
-    clean_stale_scratch(work_dir)
+    clean_stale_scratch(work_dir)        # leaves <work>/sentry/ alone: it is no scratch folder
+    if sentry is None:                   # no process's sender: the gate, with no record of running
+        sentry = sentry_sender.Sender(work_dir, sentry_settings, version=version, running_record=False,
+                                      release=(os.environ if environ is None else environ).get(
+                                          sentry_sender.RELEASE_ENV) or None)
+    sentry.start(log, process=buffer.process)
     if store is None:
         store = part_store.PartStore(make_scratch(work_dir, STORE_LABEL), store_bytes)
 
-    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log, **places)
+    pool = pool or JobPool(slice_worker, error_report=error_report, cleanup=remove_job_files, log=log,
+                           progress_s=sentry_settings.progress_s, **places)
     if start_sweeper:
         pool.start_sweeper(also=(store.sweep,))
         pool.start_load_lines(service_memory_kb, version=version)
@@ -212,6 +223,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     app.extensions["penguin_slice_log"] = log
     app.extensions["penguin_slice_log_buffer"] = buffer
     app.extensions["penguin_slice_version"] = version
+    app.extensions["penguin_slice_sentry"] = sentry
     health = json.dumps({"version": version})     # made once: the route reads nothing
     every_line = log
 
@@ -288,13 +300,16 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     def unexpected(error):
         body = error_report(error)
         trace = traceback.format_exc()[-2000:]
+        # The exception's fields, which the Sentry sender reads (it never parses `traceback`).
+        caught = frames_of(error)
         if uploading():
             _for_upload(body)
         if submitting() or uploading():
-            log_answered(body, 500, extra={"traceback": trace})
+            log_answered(body, 500, extra={"traceback": trace, **caught})
         else:
-            log({"event": "slice_http_error", "path": request.path[:80], "error": exception_text(error),
-                 "user_key": _logged(asked_key()), "error_code": body["code"], "traceback": trace})
+            log({"event": "slice_http_error", "path": request.path[:80], "method": request.method,
+                 "error": exception_text(error), "user_key": _logged(asked_key()), "error_code": body["code"],
+                 "traceback": trace, **caught})
         return jsonify(body), 500
 
     def no_user_key():
@@ -379,7 +394,8 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
                                                    BAD_CONFIGURATION_MESSAGE.format(problem=problem),
                                                    f"{type(exc).__name__}: {exc}"[:300]), 400
                 else:
-                    body, status = _repeat(data, asked_key()) or _stopping() or _queue(data, asked_key())
+                    body, status = _repeat(data, asked_key()) or _stopping() or \
+                        _queue(data, asked_key(), len(raw))
         if status != 202:
             log_refusal(body, status, data)
         return jsonify(body), status
@@ -417,9 +433,11 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         been asked to stop, else None."""
         return (error_report(Stopping()), 503) if pool.stopping() else None
 
-    def _queue(data, user_key):
+    def _queue(data, user_key, plate_bytes):
         """Check the plate configuration, hold its parts and queue its slice job: (answer,
-        status). Queueing it replaces the same plate's earlier unfinished slice job."""
+        status). Queueing it replaces the same plate's earlier unfinished slice job.
+        `plate_bytes`, the plate configuration's bytes as sent (its Content-Length), goes into
+        the slice job's description."""
         try:
             configuration = read_plate_configuration(data, lambda sha256, units: store.get(user_key, sha256, units),
                                                      environ=environ)
@@ -440,13 +458,13 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
                 part.stl_path = held[(part.sha256, part.units)]
             store.touch(entries)
             configuration.work_dir = job_dir
-            describe = {"user_key": _logged(user_key), **configuration.describe()}
+            describe = {"user_key": _logged(user_key), **configuration.describe(), "plate_bytes": plate_bytes}
             job_id = pool.submit(configuration, describe=describe, expected_s=configuration.expected_s,
                                  user_key=user_key, plate_id=configuration.plate_id,
                                  submission_id=configuration.submission_id)
         except RepeatedSubmission as exc:          # the same submission, accepted while this one was checked
             shutil.rmtree(job_dir, ignore_errors=True)
-            return _answer_repeat(exc.job_id, user_key) or _queue(data, user_key)
+            return _answer_repeat(exc.job_id, user_key) or _queue(data, user_key, plate_bytes)
         except part_store.PartsGone as exc:
             shutil.rmtree(job_dir, ignore_errors=True)
             gone = {(e.sha256, e.units) for e in exc.entries}

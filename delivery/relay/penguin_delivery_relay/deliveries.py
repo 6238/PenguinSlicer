@@ -114,6 +114,13 @@ STARTING = frozenset({'starting', 'start_not_shown'})
 FOLLOWING = frozenset({'preparing', 'printing', 'waiting_for_person'})
 #: The stages in which the printer's minutes left give an expected finish.
 UNDER_WAY = frozenset({'preparing', 'printing'})
+#: The phases of a delivery job's progress lines (`Delivery.progress_due`): the sliced file
+#: fetched or uploaded, and the print followed (FOLLOWING, whose names are the printer's
+#: stage classes, printer_reading.STAGE_CLASSES).
+TRANSFER, PRINT = 'transfer', 'print'
+TRANSFER_STAGES = frozenset({'downloading', 'uploading'})
+#: The figures of a `delivery_progress` line, each None where it does not apply.
+PROGRESS_FIGURES = ('stage_class', 'bytes', 'share', 'layer', 'percent', 'restored')
 #: Past the start gate, this long with no fresh word (the connector silent, or the printer
 #: unreachable or quiet) and the relay stops following the delivery job by itself: it ends
 #: `failed` with `delivery.outcome_unknown`, which says the outcome is not known. The one
@@ -258,6 +265,12 @@ class Delivery:
         self.fresh_at = now
         self.report = None
         self.transitions = []          # (state, stage) in order, for the log and the tests
+        #: Its progress lines (`progress_due`): the phase the last round saw (TRANSFER, PRINT
+        #: or None), since when, and whether the next round writes the line of a delivery job
+        #: taken up from its record after a restart. In memory only.
+        self.progress_phase = None
+        self.progress_at = None
+        self.progress_restored = False
         self._emit(now)
 
     # -- the report ---------------------------------------------------------------------
@@ -635,6 +648,40 @@ class Delivery:
                     or quiet >= PRINTER_QUIET_SECONDS):
                 return quiet + silent
         return None
+
+    def progress_due(self, now, transfer_s, print_s):
+        """The figures of this delivery job's `delivery_progress` line when one is due at this
+        round, else None (contracts/relay-caller.md, "What the front server's Sentry sender
+        reads"): every `transfer_s` while the sliced file is fetched or uploaded, with
+        `bytes` and `share`; every `print_s` while it prints, with `stage_class`, `layer` and
+        `percent`; at once, `restored` true, at the first round after it was taken up from
+        its record. A phase's interval counts from the round that first saw it; a field that
+        does not apply is None. Never one once it has ended."""
+        if self.final:
+            return None
+        phase = (TRANSFER if self.stage in TRANSFER_STAGES
+                 else PRINT if self.stage in FOLLOWING else None)
+        restored, self.progress_restored = self.progress_restored, False
+        if not restored:
+            if phase != self.progress_phase:
+                self.progress_phase, self.progress_at = phase, now
+                return None
+            interval = transfer_s if phase == TRANSFER else print_s
+            if phase is None or now - self.progress_at < interval:
+                return None
+        self.progress_phase, self.progress_at = phase, now
+        figures = dict.fromkeys(PROGRESS_FIGURES)
+        figures['restored'] = restored
+        if phase == TRANSFER:
+            figures['bytes'] = self.extras.get('bytes_sent')
+            figures['share'] = (None if self.stage_fraction is None
+                                else round(max(0.0, min(1.0, self.stage_fraction)), 4))
+        elif phase == PRINT:
+            figures['stage_class'] = (pr.class_of_name(self.extras.get('printer_stage'))
+                                      or self.stage)
+            figures['layer'] = self.extras.get('layer')
+            figures['percent'] = self.extras.get('percent')
+        return figures
 
     def refresh(self, now):
         """Apply the lazy rule, staleness. Returns True on a new report.

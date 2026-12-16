@@ -107,6 +107,15 @@ A user interface folds under **Details** only what a user can use, and nothing o
 Nothing else is ever under Details: not the `detail`, not the `code`, not a time, an id or
 an exit status. A failure of the service has no Details.
 
+## The incident on the log line
+
+The error report itself never changes for Sentry. The log line a component writes for a
+failure whose row can make a Sentry error ([Sentry's kinds and attributes](sentry-events.md))
+carries `incident`, 12 lowercase hexadecimal digits, the same id as on the Sentry error, whether
+or not a limit then holds that error back. The kinds the senders read are those of
+[Every code and its kind](#every-code-and-its-kind): the slice service's table of codes and the
+wizard's are held to them by `contracts/scripts/check_user_words.py`.
+
 ## Every code and its kind
 
 Every code a component can produce, with its kind. "Can act on" is a failure the user can

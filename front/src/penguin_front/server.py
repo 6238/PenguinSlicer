@@ -10,6 +10,7 @@ gathered.
 
 import ipaddress
 import json
+import os
 import signal
 import socket
 import threading
@@ -21,9 +22,9 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, connector_routes, hosting, parts, slices
+from . import configuration, connector_routes, hosting, parts, sentry, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
-from .errors import error_report
+from .errors import error_report, frames_of
 from .parts import MAX_PART_BYTES
 from .clock import RealClock
 from .every import Every
@@ -76,14 +77,21 @@ FINISH_BACKGROUND_S = 5
 DISPATCHER_S = 5
 
 
-def build(settings, *, clock, stdout, relay_package=None):
+def build(settings, *, clock, stdout, relay_package=None, release=None):
     """The application and its log, on the two buckets in the form the settings give (a
-    folder, or R2: `hosting`), with the relay of `relay_package` when one is given."""
+    folder, or R2: `hosting`), with the relay of `relay_package` when one is given. The
+    sender to Sentry's record of faults sent is read first, so that what the application
+    writes as it is made (its reduced form) is decided against it; a state bucket that does
+    not answer leaves it unread (sentry.SENTRY_ERRORS_UNREAD)."""
     log = Log(clock, stdout, hosting.log_bucket(settings, clock))
     version = settings.version or version_at(clock.now())
+    state_bucket = hosting.state_bucket(settings, clock)
+    sender = sentry.Sender(settings, clock, bucket=state_bucket, release=release,
+                           version=version)
+    sender.read_record()
     app = create_app(settings, clock=clock, log=log, version=version,
-                     state_bucket=hosting.state_bucket(settings, clock),
-                     relay_package=relay_package)
+                     state_bucket=state_bucket, relay_package=relay_package,
+                     sentry_sender=sender)
     return app, log
 
 
@@ -92,9 +100,12 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
     """Serve until stopped; 0 on a stop, 2 when a setting is refused, 1 when the relay's
     start fails."""
     clock = clock or RealClock()
+    env = os.environ if environ is None else environ
+    release = env.get(sentry.RELEASE_VARIABLE) or None
     try:
         settings = Settings.from_environ(environ)
-        app, log = build(settings, clock=clock, stdout=stdout, relay_package=relay_package)
+        app, log = build(settings, clock=clock, stdout=stdout, relay_package=relay_package,
+                         release=release)
     except SettingError as exc:  # a setting refused, or page files that cannot be served
         # The log's line, on standard output as every line is (the log bucket is not known
         # yet: its folder is a setting), and the same words for whoever typed the command.
@@ -103,6 +114,20 @@ def serve(args, *, environ=None, stdout, stderr, clock=None, on_listening=None,
                          "detail": str(exc)}), file=stdout, flush=True)
         print(f"penguin_front serve: {exc}", file=stderr, flush=True)
         return 2
+    # Sentry's library, started bare when the settings give a DSN, and the front server's
+    # own excepthooks, which pass the gate; both put back as they were when serving ends.
+    sender = app.extensions[EXTENSION]["sentry"]
+    started = sentry.init_sdk(settings, release=sender.release, sender=sender)
+    restore_hooks = sentry.install_hooks(log, sender)
+    try:
+        return _serve(args, settings, app, log, clock, stderr, on_listening)
+    finally:
+        restore_hooks()
+        if started:
+            sentry.shutdown()
+
+
+def _serve(args, settings, app, log, clock, stderr, on_listening):
     in_flight = InFlight(claiming(app, app.extensions[EXTENSION]["newest"]),
                          apart=connector_routes.is_connector_request)
     # Hosted, every client reaches the public address over HTTPS (Railway's edge ends the
@@ -353,7 +378,8 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
             ctx["relay"].start()
         except Exception as exc:
             log.write("relay_start_failed", trace="".join(traceback.format_exception(exc)),
-                      detail="the relay did not start; the front server stops")
+                      detail="the relay did not start; the front server stops",
+                      **frames_of(exc))
             raise RelayStartFailed() from exc
         ctx["relay_started"] = True
     # No background work before this front server claims it, which it does once Railway
@@ -375,6 +401,8 @@ def _start_background(ctx):
     ctx["collector"].start()
     ctx["gatherer"].start()
     ctx["sweeper"].start()
+    for loop in ctx["loops"]:
+        loop.start()
 
 
 def claiming(app, newest):
@@ -426,6 +454,8 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     ctx["collector"].halt()
     ctx["gatherer"].halt()
     ctx["sweeper"].halt()
+    for loop in ctx["loops"]:
+        loop.halt()
     # The relay first, while the web server still holds its connections: it answers its
     # held syncs at once and calls each delivery job's listener with None, so its progress
     # streams end with the pages' others below; then the connectors' answers are sent before
@@ -449,11 +479,26 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     # it, twice) never holds the stop past it: one still running is left to end with the
     # process, said in `stop_background_cut`, and the log is written all the same.
     for part, work in ((ctx["newest"], "newest"), (ctx["sweeper"], "sweep"),
-                       (ctx["gatherer"], "gathering"), (ctx["load_loop"], "load")):
+                       (ctx["gatherer"], "gathering"), (ctx["load_loop"], "load"),
+                       *((loop, loop.name) for loop in ctx["loops"])):
         _wait_for(part, work, deadline, log)
     server.task_dispatcher.shutdown(timeout=deadline.bound(DISPATCHER_S))
     wasyncore.close_all(server._map)
+    # The drain is over: each call registered for its end (`ctx["at_drain_end"]`), once; one
+    # that raises is written as a loop's failure is, and the next is made all the same.
+    for call in ctx["at_drain_end"]:
+        try:
+            call()
+        except Exception as exc:  # a fault of the front server's: written, the stop goes on
+            log.write("loop_failed", loop="at_drain_end",
+                      trace="".join(traceback.format_exception(exc)), **frames_of(exc))
     log.write("stop")
+    # The one flush to Sentry, inside the drain and within what is left of the stop's bound,
+    # after the record of faults sent is written by the front server at work.
+    sender = ctx.get("sentry")
+    if sender is not None and (sender.newest is None or sender.newest.working):
+        sender.write_record()
+    sentry.flush(deadline.bound(sentry.SENTRY_FLUSH_S))
     log.stop()
 
 

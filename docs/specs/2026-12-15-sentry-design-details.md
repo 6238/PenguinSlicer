@@ -285,7 +285,11 @@ fixes), else `unreadable`. Its record entry has no seven-day forgetting and no w
 (`"once": true`); it is never sent again for that model. A record holds at most
 `ONCE_ENTRIES` = 200 `once` entries (*proposed*); past it a new `once` fault is a log line, so
 a connector that sends invented model strings neither grows the record without end nor spends
-more than its connector's limit of 5 errors a day.
+more than its connector's limit of 5 errors a day. The front server's record holds at most
+`FAULT_ENTRIES` = 1,000 other entries (faults and early warnings): past it the held entry
+seen least recently is let go first, then the entry seen least recently, and a fault let go
+is new again when next heard, so a source of ever-new fingerprints cannot grow the record
+either.
 
 **Titles** (the mirror's report rule, brief section 2), under 100 characters:
 
@@ -726,7 +730,12 @@ body) and replaces with `[removed]`:
   as loaded, the serials named by the syncs it is answering, the values of additions, changes
   and removals passing through), which the front server's gate reads at each event;
 - anything shaped like an IPv4 address (four dotted decimal groups of 0 to 255) or an IPv6
-  address (the RFC 4291 text forms, `::` shortening included), replaced by `[address]`.
+  address (the RFC 4291 text forms, `::` shortening included), replaced by `[address]`, by
+  the one rule of [Sentry's kinds and attributes](../../contracts/sentry-events.md#addresses-in-every-string),
+  whose cases each sender's suite reads.
+
+Every string is replaced whole before it is cut at `SENTRY_TEXT_CHARS`, so a value in hand
+that runs across the cut never leaves in part.
 
 Each replacement is counted in `values_replaced`. A serial number not in hand is not
 recognised by shape (it has none a pattern could hold without catching ordinary words); the
@@ -820,6 +829,10 @@ exception's value); `QZXW` may appear, and the part name may appear only in free
 must be able to fail for each kind:** run again with the gate's replacement turned off (a test
 switch), it fails naming each of the secrets, the serial number and both addresses; run with
 the never fields not dropped, it fails naming the part name as a field and the file contents.
+The slice service, whose gate also passes only the contract's attributes, has a switch for
+each of its two protections: with the never fields not dropped it fails naming the part name
+held inside a contract attribute, and with every field passed it fails naming the part name in
+a field the contract does not name.
 Paths:
 
 - front server: every event of its `sentry.ROUTES`, through `Log.write_as`, and a request to a
@@ -882,8 +895,9 @@ events, never durations. The slice service's subprocess tests (above) are its co
 `sentry-test` and the slice service's `sentry-test` in its container, each reading back its
 log lines (which settles what a log line needs, above, before the first deploy is called done);
 then `sentry-resolve` on the test issue and `sentry-test` again, recording whether a mail came:
-the agent reads the alert's fire history through the API; only if it cannot is the owner asked,
-once, whether two mails arrived.
+no command reads the alert's fire history, which Sentry's public interface documentation does
+not offer ([the backlog's entry](../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history)),
+so the owner is asked, once, whether two mails arrived.
 Whether the slice service's work folder survives a container restart: while nothing slices, it
 writes a marker file in `/work` from `railway ssh`, ends the slice service process with
 SIGKILL, and after Railway's restart looks for the marker and for the restart error. It reads

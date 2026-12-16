@@ -40,6 +40,7 @@ from urllib.parse import quote
 
 import httpx
 
+from .requests_timing import untimed
 from .buckets import (CHUNK_BYTES, BucketUnavailable, ConditionFailed, Entry, NotFound,
                       Stored, check_name, noting_writes, _next_piece, _pieces, _SourceFailed)
 
@@ -137,6 +138,10 @@ class R2Bucket:
 
     #: The last write's outcome and the last write answered (`buckets.noting_writes`).
     last_write = last_answered_write = None
+    #: Times each request, around it (requests_timing.Timing.out, set by the application):
+    #: a record's as a call, a file written (a sliced file, a log file) as a store; none by
+    #: default.
+    timer = None
 
     def __init__(self, endpoint, bucket, access_key_id, secret_access_key, clock, *,
                  chunk_bytes=CHUNK_BYTES, transport=None):
@@ -174,12 +179,18 @@ class R2Bucket:
             secret_access_key=self._secret_access_key, moment=moment))
         sent.pop("host")
         target = self.endpoint + path + (f"?{canonical_query(query)}" if query else "")
-        try:
-            request = self._client.build_request(method, target, headers=sent, content=body)
-            return self._client.send(request, stream=stream)
-        except httpx.HTTPError as exc:
-            raise BucketUnavailable(f"{what}: R2 did not answer: {type(exc).__name__}: "
-                                    f"{exc}") from None
+        kind, route = _operation(method, name, headers)
+        with (self.timer or untimed)(kind, route, method) as timed:
+            timed.bytes = length
+            try:
+                request = self._client.build_request(method, target, headers=sent,
+                                                     content=body)
+                answer = self._client.send(request, stream=stream)
+            except httpx.HTTPError as exc:
+                raise BucketUnavailable(f"{what}: R2 did not answer: {type(exc).__name__}: "
+                                        f"{exc}") from None
+            timed.status = answer.status_code
+            return answer
 
     def _unavailable(self, answer, what):
         code = ""
@@ -313,6 +324,21 @@ class R2Bucket:
         """Nothing to remove: the R2 form begins no multipart upload, so a write cut short
         leaves nothing in the bucket (see the module's text)."""
         return []
+
+
+def _operation(method, name, headers):
+    """(the request type, `r2:<operation>`) of one request to R2, never naming the bucket,
+    the host or the object."""
+    if name is None:
+        return "call", "r2:list"
+    record = name.endswith(".json")
+    if method == "PUT" and "x-amz-copy-source" in (headers or {}):
+        return "call", "r2:copy"
+    if method == "PUT":
+        return ("call", "r2:put_record") if record else ("store", "r2:put_file")
+    if method == "DELETE":
+        return "call", "r2:delete"
+    return "call", "r2:get_record" if record else "r2:get_file"
 
 
 def _marker(etag):

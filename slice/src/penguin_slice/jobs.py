@@ -57,7 +57,11 @@ delivered slice's peak passed the ceiling, and its stop_note when a stop reached
 its sliced file was complete) and the wall time; the line that accepts a job (`queued`)
 carries how many jobs were running or waiting before it (`ahead`), a final line how long the
 job waited before it ran (`waited_s`), and a slice that came near its memory ceiling or its
-time limit writes a line marked as a warning (`slice_near_limit`). The log sink is called
+time limit writes a line marked as a warning (`slice_near_limit`). A final line also carries
+`stage_s` (each stage's seconds), `failed_stage` on a failed one, Orca's `exit_code` or
+`signal`, and `memory_share` and `time_share` of the ceiling and the limit; a running job
+writes `slice_job_progress` every PENGUIN_SLICE_SENTRY_PROGRESS_S with its stage, `stage_s`
+and the watchdog's last reading (slicer.MemoryReading). The log sink is called
 through SafeLog: a sink that raises is counted (log_failures) and never changes what a job
 does.
 
@@ -73,8 +77,9 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
+from . import limits
 from .limits import DEFAULT_MAX_RUNNING, DEFAULT_MAX_WAITING, near_limit
-from .slicer import SliceCancelled, Stop
+from .slicer import MemoryReading, SliceCancelled, Stop
 
 RECORD_TTL_S = 7200      # a final record expires this long after its final report: two hours
 # A follower's wait when nothing changes: follow then yields KEEP_ALIVE, which the progress
@@ -83,6 +88,9 @@ WAIT_S = 15.0
 KEEP_ALIVE = None        # what follow yields when WAIT_S passes with no new report
 SWEEP_INTERVAL_S = 10    # the sweeper's cadence
 LOAD_LINE_INTERVAL_S = 60    # the line with the memory held and the slices running and waiting (*proposed*)
+# The timer of a running slice job's progress lines (slice_job_progress), one at a time per
+# job, every PENGUIN_SLICE_SENTRY_PROGRESS_S; a test hands JobPool one it fires itself.
+PROGRESS_TIMER = threading.Timer
 # Why a slice job ended early (contracts/progress-report.md, cancel_reason): the same plate's
 # later slice job replaced it; the slice service was asked to stop; DELETE /slices/<job>.
 CANCEL_REASONS = ("replaced", "shutdown", "requested")
@@ -149,28 +157,50 @@ class JobFailure(Exception):
 class SafeLog:
     """The one place a log sink's failure is swallowed: calls `sink(entry)`, and when the
     sink raises (a closed or broken stderr), counts the failure in `failures` and goes on.
-    A log that fails never changes what a job does."""
+    A log that fails never changes what a job does.
+
+    Two lists of hooks, on which the Sentry sender registers (web.create_app): each of
+    `prepare` is called with the entry before the sink, and may add fields to it (`incident`);
+    each of `after` is called with the entry after the sink. A hook that raises is counted in
+    `failures` as a failing sink is, and the other hooks and the sink are called all the same.
+    The pool calls this holding its lock: a hook never calls back into the pool."""
 
     def __init__(self, sink):
         self._sink = sink
         self.failures = 0
+        self.prepare = []
+        self.after = []
 
     def __call__(self, entry):
-        try:
-            self._sink(entry)
-        except Exception:      # noqa: BLE001 - whatever the sink raises, the job goes on
-            self.failures += 1
+        for call in (*self.prepare, self._sink, *self.after):
+            try:
+                call(entry)
+            except Exception:      # noqa: BLE001 - whatever a sink or hook raises, the job goes on
+                self.failures += 1
+
+
+class _Progress:
+    """JobContext.progress: `progress(stage, fraction, message)` sends a progress report.
+    It carries the slice job's `memory` (a slicer.MemoryReading), which slicer.run_process
+    finds on the `on_progress` it is handed and fills with the watchdog's readings, so the
+    job's progress lines carry them without any caller in between passing it on."""
+
+    def __init__(self, pool, job_id, memory):
+        self._pool, self._job_id, self.memory = pool, job_id, memory
+
+    def __call__(self, stage, fraction=None, message=None):
+        self._pool._progress(self._job_id, stage, fraction)
 
 
 class JobContext:
     """What a worker gets: `stop`, set when the job is cancelled, and `progress(stage,
-    fraction, message)`, which sends a progress report."""
+    fraction, message)`, which sends a progress report; `memory` is the job's
+    slicer.MemoryReading, also carried by `progress`."""
 
-    def __init__(self, pool, job_id, stop):
+    def __init__(self, pool, job_id, stop, memory=None):
         self._pool, self.job_id, self.stop = pool, job_id, stop
-
-    def progress(self, stage, fraction=None, message=None):
-        self._pool._progress(self.job_id, stage, fraction)
+        self.memory = memory if memory is not None else MemoryReading()
+        self.progress = _Progress(pool, job_id, self.memory)
 
 
 UNEXPECTED_DETAIL_CHARS = 2000     # a bug's own words, at most: they may carry what a caller sent
@@ -187,6 +217,13 @@ def rfc3339(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _share(value, bound):
+    """`value` as a share of `bound`, to three places; None when either is unknown."""
+    if value is None or not bound:
+        return None
+    return round(value / bound, 3)
+
+
 def _default_error(exc):
     """The report of a failure whose own report could not be made: a failure of the service."""
     return {"code": "slice.unexpected", "message": SERVICE_MESSAGE, "remedy": SERVICE_REMEDY, "retryable": False,
@@ -198,12 +235,20 @@ class JobPool:
     fails the job with `error_report(exc)` as its error, SliceCancelled cancels it.
     `on_discard(result)` removes what a result left behind (its sliced file) when the result
     is thrown away; `cleanup(payload)` removes what a job's payload holds (its uploaded
-    files) once the job ends failed or cancelled, or its record expires."""
+    files) once the job ends failed or cancelled, or its record expires.
+
+    While a job runs, a line `slice_job_progress` is written every `progress_s` seconds
+    (web.create_app passes PENGUIN_SLICE_SENTRY_PROGRESS_S as its settings read it;
+    limits.DEFAULT_SENTRY_PROGRESS_S when None) by a timer made
+    with `progress_timer(interval, fn)` (PROGRESS_TIMER when None), and none once the job has
+    left running."""
 
     def __init__(self, worker, *, executor=None, max_running=DEFAULT_MAX_RUNNING, max_queued=DEFAULT_MAX_WAITING,
                  ttl_s=RECORD_TTL_S, clock=time.monotonic, log=None, error_report=None, on_discard=None,
-                 cleanup=None, wall_clock=None):
+                 cleanup=None, wall_clock=None, progress_s=None, progress_timer=None):
         self._worker = worker
+        self.progress_s = limits.DEFAULT_SENTRY_PROGRESS_S if progress_s is None else progress_s
+        self._progress_timer = progress_timer or PROGRESS_TIMER
         self._wall_clock = wall_clock or time.time      # the moment a job ended (ended_at), in UTC
         self._executor = executor or ThreadPoolExecutor(max_workers=max_running, thread_name_prefix="slice")
         self._places = max_running + max_queued
@@ -251,7 +296,13 @@ class JobPool:
                                   "stop": Stop(), "result": None, "describe": describe or {},
                                   "expected_s": expected_s, "cancel_asked": None, "payload": payload,
                                   "file_deleted": False, "ended_at": None,
-                                  "user_key": user_key, "plate_id": plate_id, "submission_id": submission_id}
+                                  "user_key": user_key, "plate_id": plate_id, "submission_id": submission_id,
+                                  # The seconds of each stage reached before the current one, the
+                                  # current one and the moment it was reached (stage_s), the
+                                  # stage it failed in, the progress lines' timer and the
+                                  # watchdog's last reading.
+                                  "stages": {}, "stage": None, "stage_since": None, "failed_stage": None,
+                                  "progress_timer": None, "memory": MemoryReading()}
             if expected_s is not None:
                 self._jobs[job_id]["report"]["expected_s"] = expected_s
             self._jobs[job_id]["report"]["ahead"] = ahead
@@ -545,9 +596,64 @@ class JobPool:
             stage = stage if stage in STAGES else record["report"].get("stage")
             if stage == record["report"].get("stage") and fraction == record["report"].get("fraction"):
                 return
+            if stage is not None and stage != record["stage"]:
+                self._close_stage(record)
+                record["stage"], record["stage_since"] = stage, self._clock()
             self._send(record, stage=stage, stage_label=STAGES.get(stage), fraction=fraction)
 
+    def _close_stage(self, record):
+        """Under the lock: the current stage's seconds to now added to the stages reached."""
+        if record["stage"] is not None:
+            spent = self._clock() - record["stage_since"]
+            record["stages"][record["stage"]] = record["stages"].get(record["stage"], 0.0) + spent
+            record["stage"] = record["stage_since"] = None
+
+    def _stage_s(self, record):
+        """Under the lock: each stage reached and its seconds, the current one counted to now."""
+        stages = dict(record["stages"])
+        if record["stage"] is not None:
+            stages[record["stage"]] = stages.get(record["stage"], 0.0) + self._clock() - record["stage_since"]
+        return {stage: round(seconds, 3) for stage, seconds in stages.items()}
+
+    def _start_progress_lines(self, job_id, record):
+        """Under the lock: the timer of the job's next progress line."""
+        thread = self._progress_timer(self.progress_s, lambda: self._progress_line(job_id, thread))
+        thread.daemon = True             # a timer is a thread: it never holds the process open
+        record["progress_timer"] = thread
+        thread.start()
+
+    def _progress_line(self, job_id, timer):
+        """The timer's call: one `slice_job_progress` line for a job still running, then the
+        timer of the next. A job that has left running (or a timer it no longer holds, one that
+        fired as the job finished) writes nothing: no progress line follows a final line."""
+        with self._lock:
+            record = self._jobs.get(job_id)
+            if record is None or record["state"] != "running" or record["progress_timer"] is not timer:
+                return
+            report, describe = record["report"], record["describe"]
+            entry = {"event": "slice_job_progress", "job": job_id, "user_key": describe.get("user_key"),
+                     "stage": report.get("stage")}
+            if report.get("fraction") is not None:
+                entry["fraction"] = report["fraction"]
+            entry["stage_s"] = self._stage_s(record)
+            entry["elapsed_s"] = round(self._clock() - record["started"], 3)
+            reading = record["memory"].last
+            if reading is not None:
+                entry["memory_kb"], entry["peak_rss_kb"] = reading
+                share = _share(reading[1], (describe.get("memory_ceiling_mb") or 0) * 1024)
+                if share is not None:
+                    entry["memory_share"] = share
+            self._log(entry)
+            self._start_progress_lines(job_id, record)
+
     def _finish(self, record, job_id, state, error=None, result=None, exc=None, discarded=None):
+        if record["progress_timer"] is not None:
+            record["progress_timer"].cancel()
+            record["progress_timer"] = None
+        if state == "failed":
+            record["failed_stage"] = record["report"].get("stage")
+        record["stage_s"] = self._stage_s(record)        # every stage's time, the last one to the end
+        self._close_stage(record)
         record["state"] = state
         record["finished"] = self._clock()
         record["ended_at"] = rfc3339(self._wall_clock())
@@ -585,11 +691,28 @@ class JobPool:
         if report.get("error"):
             entry["error_code"] = report["error"]["code"]
             entry["error_detail"] = report["error"]["detail"]
+            if report["error"].get("orca_sentence"):     # Orca's own sentence, as the report quotes it
+                entry["orca_sentence"] = report["error"]["orca_sentence"]
         if exc is not None:
             for name, key in (("reason", "orca_reason"), ("peak_rss_kb", "peak_rss_kb"), ("wall_s", "orca_wall_s"),
                               ("cpu_s", "orca_cpu_s")):
                 if getattr(exc, name, None):
                     entry[key] = getattr(exc, name)
+            for key in ("exit_code", "signal"):          # how Orca ended (slicer.SliceError)
+                if getattr(exc, key, None) is not None:
+                    entry[key] = getattr(exc, key)
+        if state in FINAL:
+            # Each stage's seconds, the stage a failed job failed in, and how near it came to
+            # its limits (the shares, over 1 past one).
+            entry["stage_s"] = record.get("stage_s") or {}
+            if state == "failed" and record["failed_stage"] is not None:
+                entry["failed_stage"] = record["failed_stage"]
+            describe = record["describe"]
+            for key, value, bound in (
+                    ("memory_share", entry.get("peak_rss_kb"), (describe.get("memory_ceiling_mb") or 0) * 1024),
+                    ("time_share", entry.get("orca_wall_s"), describe.get("time_limit_s"))):
+                if _share(value, bound) is not None:
+                    entry[key] = _share(value, bound)
         if record["cancel_asked"]:
             entry["cancel_reason"] = record["cancel_asked"]
         if reason:
@@ -626,8 +749,9 @@ class JobPool:
             record["started"] = self._clock()
             self._send(record, state="running", stage=None, stage_label=None, ahead=None)
             self._log_transition(job_id, "running")
-            stop = record["stop"]
-        context = JobContext(self, job_id, stop)
+            self._start_progress_lines(job_id, record)
+            stop, memory = record["stop"], record["memory"]
+        context = JobContext(self, job_id, stop, memory)
         result, error, state, exc = None, None, "done", None
         try:
             result = self._worker(job_id, payload, context)

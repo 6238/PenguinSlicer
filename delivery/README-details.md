@@ -87,6 +87,15 @@ computer asleep or late, every error and exception) to the relay, which proves e
 by the connector's token, keeps it within its limits and writes it in the log as the connector's;
 and no sentence, name or line of printer delivery says "student", "mentor" or "team"
 ([Connector telemetry and the words in phase 5](#connector-telemetry-and-the-words-in-phase-5)).
+Since [the Sentry plan](../docs/plans/2026-12-16-sentry-plan.md) (unit R, built
+Wed 2026-12-16), the relay's lines and object carry what the front server's Sentry sender
+reads: `error_kind` beside every code of the error report's, the exception's fields on every
+line written from an exception, `delivery_progress` lines, the line
+`printer_messages_near_ceiling`, `values_in_hand()` and `last_tick_at`. The relay itself
+loads no Sentry library and talks to no outside service: the front server sends for it, and
+for the connector, which sends nothing to Sentry either
+([What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)).
+Nothing has been sent to real Sentry yet.
 
 **Not done:**
 
@@ -1935,7 +1944,10 @@ relay's own send is not taken twice.
 The relay's lines are names and values handed to the caller's `log`, one for every
 request of a page or a connector, every refusal and every change of a delivery job's state
 or stage ([The log](#the-log)); no line holds a pairing code, a token, a download address
-or an access code.
+or an access code. The front server sends the relay's failures, its delivery jobs' start,
+progress and finish, and a paired connector's errors and warnings to Sentry from those lines
+([What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)),
+so the owner is told of a fault there and reads the whole story in the log bucket.
 
 The connector's own log file says what it is doing and what it is waiting for, and nothing in
 it looks like an error unless something failed; every line of it that no event names reaches
@@ -2732,7 +2744,8 @@ to three times, then raises `StoreUnavailable`).
 (the front server's fast suite makes one with each application). `start()` notes
 `started_at` and starts the thread `relay-tick`, which does `tick()` every
 `RelaySettings.tick_s` (5 s) on the clock's `sleep`; a round that raises writes
-`tick_failed` and the thread goes on. `stop()` tells every listener `None`, sets the
+`tick_failed` and the thread goes on. A round that ends without an exception sets
+`last_tick_at` to the clock's moment, which the front server's failure check reads. `stop()` tells every listener `None`, sets the
 thread's stop event, calls `clock.wake()` and joins the thread, raising `RuntimeError` when
 it has not ended within 10 s (`STOP_CEILING_S`); a subscription made after the stop is told
 `None` at once. `stop()` also answers every held sync at once, and no sync is held after it
@@ -2748,7 +2761,9 @@ connector's requests over plain HTTP as over HTTPS, always, and no field changes
 `connector_requests_per_minute` (60), `offers_per_minute` (60),
 `offers_per_address_per_minute` (10), `downloads_per_address_per_minute` (30),
 `online_s` (120), `offer_fresh_s` (90), `code_life_s` (900), `token_collection_s` (900), `record_keep_s`
-(86,400), `tick_s` (5), `overlap_s` (120, [Two relays at once](#two-relays-at-once)) and
+(86,400), `tick_s` (5), `delivery_transfer_progress_s` (60) and `delivery_print_progress_s`
+(600, [What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)),
+`overlap_s` (120, [Two relays at once](#two-relays-at-once)) and
 `stale_after_s` (40, `STALE_AFTER_SECONDS`). No setting names a connector's code: no connector is refused
 for its code id or build time, and whether it is out of date is decided by its abilities
 (`abilities.RELAYS`).
@@ -4248,9 +4263,15 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   ([its section](#the-last-prints-ending-and-the-printer-notice)).
 - An exception that escapes a connector route (`connector_request_failed`) or the relay's round
   (`tick_failed`) carries `error` and its stack trace, `trace`, cut to its last 4,000
-  characters (`MAX_TRACE_CHARS`), which name frames and never values. Its `path`, like the
-  `path` of a body too large (`too_large`), has any download address cut out
-  (`errors.redact`).
+  characters (`MAX_TRACE_CHARS`), which name frames and never values, and beside them the
+  exception's fields (`exception_class`, `exception_message`, `frames`), as every line
+  written from an exception does ([What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)).
+  Its `path`, like the `path` of a body too large (`too_large`, which carries `code`
+  `delivery.request_too_large`), has any download address cut out (`errors.redact`).
+- Every line that carries a code of the error report's carries `error_kind` beside it;
+  `delivery_progress` reports a delivery job's progress while it transfers or prints; and
+  `printer_messages_near_ceiling` says a connector's printer messages passed 80 percent of
+  the day's bytes (the same section).
 - No line holds a pairing code, a token, a download address, a secret key or the printer's
   access code; a line names a printer by its connector id and group.
 
@@ -4287,6 +4308,121 @@ guard sees every line of a whole delivery, and finds a token, a pairing code in 
 its forms, a code typed wrong, a download address, a secret key raw and in hexadecimal and
 an access code, and an access code or a token set in a connector's settings after their
 creation, each planted on purpose, and nothing in a line without one.
+
+### What the front server's Sentry sender reads
+
+Built Wed 2026-12-16, unit R of [the Sentry plan](../docs/plans/2026-12-16-sentry-plan.md);
+the shapes are [the contract's](../contracts/relay-caller.md#what-the-front-servers-sentry-sender-reads),
+and the kinds and attributes Sentry gets are [Sentry's kinds and attributes](../contracts/sentry-events.md).
+The front server sends the relay's failures, its delivery jobs and its warnings to Sentry,
+from the lines the relay hands its `log`, with no table of the relay's typed in the front
+server. **The relay itself loads no Sentry library** (`sentry_sdk` is imported only by the
+front server's `sentry.py` and the slice service's) and talks to no outside service; **the
+connector sends nothing to Sentry** and loads no Sentry library either, which the front
+server's `tests/test_sentry_imports.py` holds by reading `delivery/connector/`. The relay
+adds, to its lines and its object:
+
+- **`error_kind`** beside every code of the error report's on a line (the relay's lines name
+  it `code`): `errors.kind_of(code)` gives `service` for a `delivery.*` code whose sentence
+  is the service's words (`delivery.request_too_large`, now on the `too_large` line too) and
+  `user` for every other `delivery.*` code; a line whose `code` is not the error report's (a
+  connector request's refusal word such as `rate_limited`) carries none. `Relay.log` and
+  `Relay.log_fields` add it (`_for_sentry`), so no writer of a line can forget it. The front
+  server's own `error` line of a report the relay answered, which never passes the relay's
+  `log`, is routed by the same table: the front server asks `kind_of` rather than keep one
+  of its own.
+- **The exception's fields** on every line of `errors.EXCEPTION_EVENTS` (`tick_failed`,
+  `connector_request_failed`, `send_choice_failed`, `record_write_failed`,
+  `records_unread`, `record_unreadable`, `record_remove_failed`; a later line written from an
+  exception joins the set) written while its exception is handled (each is written in its
+  `except`, read with `sys.exc_info`), beside its `error` and `trace` text:
+  `exception_class`, `exception_message` (cut of any download token or bearer credential by
+  `errors.redact`) and `frames`, oldest first, each `{"file", "line", "function"}`, at most
+  the innermost `errors.FRAMES_KEPT` (50), the file named from its package's folder on
+  (`penguin_delivery_relay/service.py`), never by the machine's path
+  (`errors.exception_fields`). Such a line written with no exception in hand, and a line of
+  another event written inside an `except`, carries none. The front server never parses
+  `trace`.
+- **`delivery_progress`**, `{delivery, connector, group, user_key, slice, stage_class, bytes,
+  share, layer, percent, restored}`, written from the relay's round (`_progress_lines`, from
+  `PrinterRelay.progress_due` and `Delivery.progress_due`): every
+  `RelaySettings.delivery_transfer_progress_s` (60 s) while the sliced file is fetched or
+  uploaded (the stages `downloading` and `uploading`), with `bytes` (`bytes_sent`) and
+  `share` (the stage's fraction, 0 to 1); every `delivery_print_progress_s` (600 s) while the
+  print is followed (`preparing`, `printing`, `waiting_for_person`), with `stage_class` (the
+  class of the printer's stage, else the delivery job's stage), `layer` and `percent`; and at
+  the first round after a delivery job is taken up from its record at a restart, one line
+  with `restored` true. A phase's interval counts from the round that first saw it, so a
+  transfer shorter than 60 s writes none, and a field that does not apply is `null`. None is
+  written for a delivery job that waits or has ended, or by a relay stood down. The
+  progress state is in memory only.
+- **`printer_messages_near_ceiling`**, `{connector, group, bytes_today, limit, share}`: once a
+  UTC day for a connector whose printer messages pass 80 percent
+  (`telemetry.NEAR_CEILING_SHARE`) of the day's bytes
+  (`telemetry_printer_message_day_bytes`, 1,073,741,824), counted in the relay's memory beside
+  that ceiling ([Printer messages](#printer-messages)). The relay counts the day's bytes for
+  each connector; a printer's id joins it when the relay knows printers apart from their
+  connectors.
+- **`values_in_hand()`**, a frozen set of the texts the relay holds at that moment that are
+  serial numbers, addresses or access codes: each paired-printer record's `printer_serial`
+  as loaded; the serial and addresses named by each sync being answered
+  (`connector_app.py` holds them, through `Relay.hold_values`, from before the route until
+  its teardown, so a failure's line is written with them still in hand); the serial,
+  `address`, a followed printer's `from` and `to` and the outage's computer's `address_now`
+  and `address_then` of every snapshot the engine keeps (`PrinterRelay.named_values`,
+  `relay.snapshot_values`); the serial and values of the connection changes held for their
+  connectors; and, while a connection change's call passes, refused or not, the values the
+  user typed. A text shorter than four characters (`relay.MIN_VALUE_CHARS`) and the word
+  `public` are left out. It reads memory only and never raises: a fault part way gives what
+  was gathered before it. The front server's Sentry gate reads it at each event and replaces
+  each value in every string it sends. A record read from the store after a restart is in
+  hand once its group is read, not before.
+- **`last_tick_at`**, an attribute of the relay object: the clock's moment (`clock.now()`)
+  at which the relay's last round finished without an exception, `None` before the first;
+  a round that raises leaves it where it was, and a round of a relay stood down counts as
+  finished.
+
+**What the front server makes of them** (its routing, [the front server's details](../front/README-details.md#the-log)):
+each line of `EXCEPTION_EVENTS` and `connector_in_two_groups` is a Sentry error under the
+repeating rule, titled `Relay work failed: <event> (relay)`, its exception's fields and every
+text after the gate's replacement with the relay's values in hand; a
+`printer_report_unread` is one error for each model and field, within the connector's limit
+of 5 errors a day; the delivery job's start line comes from the relay's `send` line (`202`,
+not a repeat), its progress lines from `delivery_stage`, `delivery_restored` and
+`delivery_progress`, and its finish line from `delivery_ended` with `to_printer_s`,
+`printed_s`, `size_bytes`, `ended` and its `code` as `error_code`; the `delivery` line (a
+page asking a delivery job's progress) sends nothing; `delivery_quiet`, `connector_offline`
+and `printer_outage` are quiet `printer_event` lines; and `printer_messages_near_ceiling` is
+the early warning `printer-messages-high`, once while it stands. Its failure check judges the
+relay's rounds late when `last_tick_at` is more than 60 s old, and never failing: a round
+that keeps failing finishes none and so turns late after 60 s, and each failed round is
+already its own Sentry error (`tick_failed`). Judging it failing too needs the relay to say
+whether its last round failed, a stated limit recorded in
+[the plan's backlog](../docs/plans/penguin-slicer-plan.md#known-future-work).
+
+**`RelaySettings`** gains `delivery_transfer_progress_s` (60.0) and
+`delivery_print_progress_s` (600.0), which the tests set to move a fake clock past.
+
+*Tests* (`make -C delivery test`): `relay/tests/test_relay_log.py`
+(`test_every_relay_line_with_a_delivery_code_carries_its_kind`,
+`test_the_kind_of_every_code_is_the_error_reports`,
+`test_the_exception_lines_are_the_contracts`, and a test for each line of
+`EXCEPTION_EVENTS` written from a planted exception, one written with no exception, and
+another event's line inside an `except`); `relay/tests/test_relay_delivery_progress.py` (on a
+moved clock: a line every 60 s while uploading with its bytes and share, every 600 s while
+printing with its stage class, layer and percent, none for a delivery job that waits or has
+ended, one marked `restored` after a restart then every 600 s, the two intervals as
+settings, none from a relay stood down); `relay/tests/test_relay_telemetry.py` (the near
+ceiling's line once a day); `relay/tests/test_relay_values_in_hand.py` (a paired printer and
+its last sync, every address a kept snapshot names, a record read after a restart, a sync
+being answered held and let go, a connection change's values until collected and while its
+call passes, nothing once unpaired, short values and the word left out, never raising); and
+`relay/tests/test_relay_ticks.py` (none before the first tick, each finished tick moves it,
+a tick that raises leaves it, a stood-down round counts, the relay's own thread). In the
+front server's suite, the join tests J1 (`front/tests/test_sentry_planted_relay.py`: the
+planted-values test on every relay path, with the real relay's `values_in_hand()` and its
+exception fields) and J5 (`front/tests/test_sentry_relay_ticks.py`: the real relay's
+`last_tick_at` left past its limit gives `background_work_late` for the relay's rounds).
 
 ## Connector telemetry and the words in phase 5
 
@@ -4553,6 +4689,23 @@ The relay's own lines about the same connector carry the same `connector`, so th
 story is every line with that `connector`, read in order of `time`, and within one `boot` of
 `n`.
 
+**In Sentry** (built Wed 2026-12-16, [the Sentry plan](../docs/plans/2026-12-16-sentry-plan.md)).
+The connector sends nothing to Sentry and loads no Sentry library: the front server sends
+for it, from these lines, with nothing changed in the connector or in the request. Only a
+paired connector's reports count (`verified` true); an unproven report sends nothing. An
+`error` report is a Sentry error, `Printer connector failed: <class> in <function> (printer
+connector)`, fingerprint `[connector, error, <class>, <module>:<function>]`, its `message`
+and `detail` attributes after the gate's replacement, never in the title. The front server
+keeps a frame of `trace` (`module:function:line`) only when the connector's own code defines
+that function, and the class only when Python or the connector's code defines it, else
+`other`, so nothing the connector sends as text reaches a title. Every error made from one
+connector's reports, and the relay's `printer_report_unread` from its printer, counts toward
+that connector's limit of 5 a UTC day, past which they are lines. A report at `warning` level
+is the early warning `connector-warning`, by connector, printer and event, once while it
+stands. Reports at `info` (every `note` among them) send nothing, and neither does
+`connection_checked`, which is always sent without the token. The front server's
+routing and its tests are [its details'](../front/README-details.md#the-log).
+
 **Carrying it to another language.** What a connector in Rust or Go must keep: this request,
 these answers and what the connector does on each; the connector id and `boot` and `n`; the events
 and fields of the table with their types and lengths; the cleaning of every text; the
@@ -4758,6 +4911,10 @@ one relay line `printer_messages_refused` (`connector`, `count`) a minute at mos
 `telemetry_printer_message_day_bytes` (1,073,741,824 bytes of compact JSON in one UTC day
 for one connector, counted in the relay's memory, so the count starts again with the
 relay), counted in the day's `telemetry_day_full` line with `scope` `printer_messages`.
+Past 80 percent of that ceiling (`NEAR_CEILING_SHARE`) the relay writes one
+`printer_messages_near_ceiling` line for the connector that day (`bytes_today`, `limit`,
+`share`), which the front server sends to Sentry as an early warning
+([What the front server's Sentry sender reads](#what-the-front-servers-sentry-sender-reads)).
 Printer messages count toward no limit on telemetry reports, and reports held back by the
 minute's limit hold back none. The answer carries `printer_messages_through` only when the
 request held the list. The mark is in memory: after a restart of the front server it is 0,

@@ -349,3 +349,123 @@ def test_the_repository_default_for_the_wizards_files_is_the_checkouts_wizard_di
 
 def test_a_version_from_a_checkout_is_the_start_moment_in_utc_then_seven_zeros():
     assert version_at(1_795_817_645.9) =="20261127T221405Z-0000000"
+
+
+# --- Sentry's settings (contracts/sentry-events.md, "Settings") ---------------------------
+
+#: A made-up DSN key, 32 hexadecimal digits, and the two forms a DSN takes.
+DSN_KEY = "0123456789abcdef0123456789abcdef"
+HOSTED_DSN = f"https://{DSN_KEY}@o1.ingest.example/42"
+LOOPBACK_DSNS = [f"http://{DSN_KEY}@127.0.0.1:43210/1", f"http://{DSN_KEY}@localhost:9/1",
+                 f"http://{DSN_KEY}@[::1]:65535/7"]
+#: Values of neither form: no key, a short or upper-case key, no project, a path after it, a
+#: query, a hosted form over http, a loopback form over https or without a port, a host that
+#: is loopback in the hosted form, a port of 0 or past 65535, and words.
+NOT_A_DSN = [
+    "https://o1.ingest.example/42", f"https://{DSN_KEY[:31]}@o1.ingest.example/42",
+    f"https://{DSN_KEY.upper()}@o1.ingest.example/42", f"https://{DSN_KEY}@o1.ingest.example/",
+    f"https://{DSN_KEY}@o1.ingest.example/42/x", f"https://{DSN_KEY}@o1.ingest.example/42?a=1",
+    f"http://{DSN_KEY}@o1.ingest.example/42", f"https://{DSN_KEY}@127.0.0.1:43210/1",
+    f"http://{DSN_KEY}@127.0.0.1/1", f"https://{DSN_KEY}@localhost/1",
+    f"https://{DSN_KEY}@127.0.0.1/1", f"https://{DSN_KEY}@[::1]/1",
+    f"http://{DSN_KEY}@127.0.0.1:0/1", f"http://{DSN_KEY}@127.0.0.1:65536/1",
+    f"https://{DSN_KEY}:secret@o1.ingest.example/42", "a-dsn", " ",
+]
+
+
+def test_with_no_sentry_setting_nothing_is_sent_and_nothing_is_required():
+    s = Settings.from_environ(DEV)
+    assert s.sentry_dsn is None and s.sentry_dsn_refused is False
+    assert s.sentry_required is False
+    assert s.sentry_log_flush_s == 5.0
+    assert s.sentry_summary_s == 300.0
+    assert s.sentry_slow_s == settings_module.SENTRY_SLOW_S_DEFAULTS
+    assert s.sentry_slow_s == {"page": 1.0, "entry": 2.0, "transfer": 10.0, "stream_first": 2.0,
+                               "connector": 1.0, "connector_fetch": 30.0, "call": 2.0,
+                               "store": 10.0, "onshape": 5.0}
+
+
+def test_the_slow_types_are_the_contracts():
+    import json
+    example = json.loads((REPOSITORY / "contracts" / "examples" / "sentry-events.json")
+                         .read_text())
+    assert list(settings_module.SENTRY_SLOW_S_DEFAULTS) == example["slow_types"]
+
+
+@pytest.mark.parametrize("required", ["1", "0", "", None])
+def test_the_hosted_dsn_is_taken_whatever_the_requirement(required):
+    env = dict(DEV, PENGUIN_SENTRY_DSN=HOSTED_DSN)
+    if required is not None:
+        env["PENGUIN_SENTRY_REQUIRED"] = required
+    s = Settings.from_environ(env)
+    assert s.sentry_dsn == HOSTED_DSN and s.sentry_dsn_refused is False
+    assert s.sentry_required is (required == "1")
+
+
+@pytest.mark.parametrize("dsn", LOOPBACK_DSNS)
+def test_a_loopback_dsn_is_taken_with_the_requirement_off(dsn):
+    s = Settings.from_environ(dict(DEV, PENGUIN_SENTRY_DSN=dsn, PENGUIN_SENTRY_REQUIRED="0"))
+    assert s.sentry_dsn == dsn and s.sentry_dsn_refused is False
+
+
+@pytest.mark.parametrize("dsn", LOOPBACK_DSNS + NOT_A_DSN + ["", None])
+def test_with_the_requirement_on_only_the_hosted_dsn_starts_and_the_refusal_quotes_nothing(dsn):
+    env = dict(DEV, PENGUIN_SENTRY_REQUIRED="1")
+    if dsn is not None:
+        env["PENGUIN_SENTRY_DSN"] = dsn
+    with pytest.raises(SettingError) as refused:
+        Settings.from_environ(env)
+    assert str(refused.value).startswith("PENGUIN_SENTRY_DSN: ")
+    assert refused.value.setting == "PENGUIN_SENTRY_DSN"
+    if dsn and dsn.strip():
+        assert dsn not in str(refused.value) and DSN_KEY not in str(refused.value)
+
+
+@pytest.mark.parametrize("dsn", NOT_A_DSN)
+def test_a_dsn_of_neither_form_with_the_requirement_off_sends_nothing(dsn):
+    s = Settings.from_environ(dict(DEV, PENGUIN_SENTRY_DSN=dsn))
+    assert s.sentry_dsn is None and s.sentry_dsn_refused is True
+
+
+def test_the_dsn_is_never_in_the_settings_printed_form():
+    s = Settings.from_environ(dict(DEV, PENGUIN_SENTRY_DSN=HOSTED_DSN))
+    assert DSN_KEY not in repr(s) and DSN_KEY not in str(s)
+
+
+@pytest.mark.parametrize("value", ["2", "yes", "true", "on", " 1", "01"])
+def test_a_requirement_of_another_value_stops_the_start_naming_it(value):
+    with pytest.raises(SettingError, match="^PENGUIN_SENTRY_REQUIRED: "):
+        Settings.from_environ(dict(DEV, PENGUIN_SENTRY_DSN=HOSTED_DSN,
+                                   PENGUIN_SENTRY_REQUIRED=value))
+
+
+@pytest.mark.parametrize("name, value, read", [
+    ("PENGUIN_SENTRY_LOG_FLUSH_S", "0.05", 0.05), ("PENGUIN_SENTRY_LOG_FLUSH_S", "60", 60.0),
+    ("PENGUIN_SENTRY_SUMMARY_S", "0.05", 0.05), ("PENGUIN_SENTRY_SUMMARY_S", "3600", 3600.0),
+    ("PENGUIN_SENTRY_SUMMARY_S", "12.5", 12.5)])
+def test_the_sentry_intervals_are_read(name, value, read):
+    s = Settings.from_environ(dict(DEV, **{name: value}))
+    field = {"PENGUIN_SENTRY_LOG_FLUSH_S": "sentry_log_flush_s",
+             "PENGUIN_SENTRY_SUMMARY_S": "sentry_summary_s"}[name]
+    assert getattr(s, field) == read
+
+
+@pytest.mark.parametrize("name, value", [
+    ("PENGUIN_SENTRY_LOG_FLUSH_S", "0"), ("PENGUIN_SENTRY_LOG_FLUSH_S", "60.001"),
+    ("PENGUIN_SENTRY_LOG_FLUSH_S", "61"), ("PENGUIN_SENTRY_LOG_FLUSH_S", "-1"),
+    ("PENGUIN_SENTRY_LOG_FLUSH_S", "soon"), ("PENGUIN_SENTRY_SUMMARY_S", "0"),
+    ("PENGUIN_SENTRY_SUMMARY_S", "0.0"), ("PENGUIN_SENTRY_SUMMARY_S", "3600.5"),
+    ("PENGUIN_SENTRY_SUMMARY_S", "1e3"), ("PENGUIN_SENTRY_SLOW_S", "page"),
+    ("PENGUIN_SENTRY_SLOW_S", "page=0"), ("PENGUIN_SENTRY_SLOW_S", "page=-1"),
+    ("PENGUIN_SENTRY_SLOW_S", "pages=1"), ("PENGUIN_SENTRY_SLOW_S", "page=1,page=2"),
+    ("PENGUIN_SENTRY_SLOW_S", "page=1,"), ("PENGUIN_SENTRY_SLOW_S", "page=soon"),
+    ("PENGUIN_SENTRY_SLOW_S", "page = 1")])
+def test_a_sentry_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
+    with pytest.raises(SettingError, match=f"^{name}: "):
+        Settings.from_environ(dict(DEV, **{name: value}))
+
+
+def test_the_slow_thresholds_given_replace_their_types_defaults_alone():
+    s = Settings.from_environ(dict(DEV, PENGUIN_SENTRY_SLOW_S="page=0.5,onshape=12,call=0.001"))
+    assert s.sentry_slow_s == dict(settings_module.SENTRY_SLOW_S_DEFAULTS,
+                                   page=0.5, onshape=12.0, call=0.001)

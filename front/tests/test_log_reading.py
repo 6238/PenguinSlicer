@@ -147,77 +147,32 @@ def test_a_log_bucket_that_cannot_be_read_is_status_1(tmp_path):
 
 # The reports.
 
-def test_errors_are_grouped_by_component_and_code_with_users_and_first_and_last_time(folder):
+@pytest.mark.parametrize("retired", ["errors", "near-limit"])
+def test_the_reports_sentry_took_over_are_refused_as_unknown(folder, retired, capsys):
+    # The errors users met and the slices near a limit are Sentry's now (the Sentry design's
+    # details, "Where each stream goes"): raw lines are still read by event, incident and code.
+    status, out, _err = run(folder, "--report", retired)
+    assert status == 2 and out == []
+    assert f"invalid choice: '{retired}'" in capsys.readouterr().err
+
+
+def test_raw_lines_are_picked_out_by_incident_and_by_code(folder):
     write(folder, "2026-12-06T01:01:00Z",
-          line("2026-12-06T01:00:10Z", event="error", code="front.slice_unreachable",
-               user_key="u2", detail="the slice service did not answer\nTraceback ..."),
-          line("2026-12-06T01:00:15Z", event="error", code="front.slice_unreachable",
-               user_key="u3", detail="a later sentence"),
-          line("2026-12-06T01:00:20Z", "slice", "slice_job", error_code="slice.out_of_memory",
-               user_key="u1", error_detail="Orca passed its memory ceiling"),
-          line("2026-12-06T01:00:30Z", "wizard", "failure",
-               error={"code": "front.unexpected", "detail": "d" * 300, "message": "m" * 300}),
-          line("2026-12-06T01:00:40Z", "wizard", "failure_report", what="webgl_lost",
-               user_key="u1", detail="the drawing context was lost"),
-          line("2026-12-06T01:00:50Z", "slice", "slice_job", error_code="slice.part_missing",
-               user_key="u1", error_detail="the part Secret Bracket.stl was not found"),
+          line("2026-12-06T01:00:10Z", event="error", code="front.unexpected", status=500,
+               incident="0a1b2c3d4e5f"),
+          line("2026-12-06T01:00:20Z", "slice", "slice_job", job="j2", state="failed",
+               error_code="slice.out_of_memory", incident="ffeeddccbbaa"),
+          line("2026-12-06T01:00:30Z", event="error", code="front.slice_unreachable"),
           name_part="11111111")
-    status, out, _err = run(folder, "--report", "errors")
-    assert status == 0 and out[0].startswith("errors: Fri 12-04 17:03:00.000 PT to Sat")
-    # Only the code and the error's own sentence for a user: a `detail` can name a part or a
-    # file, and never reaches the text report.
-    assert out[1:4] == [
-        "      3  front error front.slice_unreachable  2 users  "
-        "Sat 12-05 16:59:30.000 PT to Sat 12-05 17:00:15.000 PT",
-        "      1  slice slice_job slice.out_of_memory  1 user  "
-        "Sat 12-05 17:00:20.000 PT to Sat 12-05 17:00:20.000 PT",
-        "      1  slice slice_job slice.part_missing  1 user  "
-        "Sat 12-05 17:00:50.000 PT to Sat 12-05 17:00:50.000 PT"]
-    assert out[4].startswith("      1  wizard failure front.unexpected  0 users  ")
-    assert out[5] == "           " + "m" * 157 + "..."
-    assert out[6].startswith("      1  wizard failure_report webgl_lost  1 user  ")
-    assert not any("Secret" in text or "Orca passed" in text or "drawing context" in text
-                   for text in out)
-    status, out, _err = run(folder, "--report", "errors", "--json")
-    [report] = [json.loads(text) for text in out]
-    details = {g["code"]: g["detail"] for g in report["groups"]}
-    assert details["slice.part_missing"] == "the part Secret Bracket.stl was not found"
-    assert details["front.slice_unreachable"] == "the slice service did not answer"
-
-
-def test_the_pages_lines_for_an_ending_are_no_errors(folder):
-    # A badge drawn and an ending seen record what a user was shown, not an error met; a
-    # filament source picked records what a user chose.
-    write(folder, "2026-12-06T01:01:00Z",
-          line("2026-12-06T01:00:00Z", "wizard", "failure_report",
-               what="last_ending_badge_shown", ending_id="j7c41a9e2", ended="failed"),
-          line("2026-12-06T01:00:05Z", "wizard", "failure_report", what="last_ending_seen",
-               ending_id="j7c41a9e2", ended="failed"),
-          line("2026-12-06T01:00:09Z", "wizard", "failure_report", what="source_chosen",
-               preselected=None, picked={"kind": "external"}, slice="5e2b8c19"),
-          name_part="11111111")
-    status, out, _err = run(folder, "--report", "errors", "--json")
-    [report] = [json.loads(text) for text in out]
-    assert status == 0
-    assert not any(g["code"].startswith("last_ending") or g["code"] == "source_chosen"
-                   for g in report["groups"])
-
-
-def test_the_grouped_errors_as_json(folder):
-    write(folder, "2026-12-06T01:01:00Z",
-          line("2026-12-06T01:00:00Z", "wizard", "failure_report", what="loop_guard_tripped",
-               page="p1"),
-          name_part="11111111")
-    status, out, _err = run(folder, "--report", "errors", "--json")
-    [report] = [json.loads(text) for text in out]
-    assert status == 0 and report["report"] == "errors"
-    assert report["since"] == "Fri 12-04 17:03:00.000 PT" and report["loop_guard_trips"] == 1
-    assert report["flooding_pages"] == 0 and report["test_identity_lines_left_out"] == 0
-    assert report["groups"] == [{
-        "component": "front", "event": "error", "code": "front.slice_unreachable", "count": 1,
-        "users": 1, "first": "Sat 12-05 16:59:30.000 PT", "last": "Sat 12-05 16:59:30.000 PT",
-        "first_utc": "2026-12-06T00:59:30Z", "last_utc": "2026-12-06T00:59:30Z",
-        "sentence": None, "detail": None}]
+    status, out, _err = run(folder, "--incident", "0a1b2c3d4e5f", "--json")
+    assert status == 0 and [json.loads(t)["code"] for t in out] == ["front.unexpected"]
+    status, out, _err = run(folder, "--code", "front.slice_unreachable", "--json")
+    assert [json.loads(t)["time"] for t in out] == ["2026-12-06T00:59:30.000Z",
+                                                    "2026-12-06T01:00:30Z"]
+    status, out, _err = run(folder, "--code", "slice.out_of_memory", "--json")
+    assert [json.loads(t)["incident"] for t in out] == ["ffeeddccbbaa"]
+    status, out, _err = run(folder, "--event", "error", "--incident", "ffeeddccbbaa")
+    assert status == 0 and out == []
 
 
 def slice_line(time, state, job, **fields):
@@ -279,25 +234,6 @@ def test_the_busiest_hours_of_the_pacific_day(folder):
     assert out[1:] == ["16:00-16:59 PT  4"]
 
 
-def test_the_slices_that_came_near_a_limit(tmp_path):
-    folder = tmp_path / "log"
-    write(folder, "2026-12-06T00:59:00Z",
-          line("2026-12-06T00:58:00Z", "slice", "slice_job", job="j1", group="g1",
-               peak_rss_kb=4_900 * 1024, memory_ceiling_mb=6000),
-          line("2026-12-06T00:58:01Z", "slice", "slice_job", job="j2",
-               peak_rss_kb=100 * 1024, memory_ceiling_mb=6000, orca_wall_s=200,
-               time_limit_s=240),
-          line("2026-12-06T00:58:02Z", "slice", "slice_near_limit", job="j3",
-               detail="over 80 percent of the time limit"),
-          line("2026-12-06T00:58:03Z", "slice", "slice_job", job="j4",
-               peak_rss_kb=100, memory_ceiling_mb=6000, orca_wall_s=1, time_limit_s=240))
-    status, out, _err = run(folder, "--report", "near-limit")
-    assert out[1:] == [
-        "Sat 12-05 16:58:00.000 PT  g1  j1  peak 4900 MB of a ceiling of 6000 MB",
-        "Sat 12-05 16:58:01.000 PT  -  j2  Orca ran 200 s of a limit of 240 s",
-        "Sat 12-05 16:58:02.000 PT  -  j3  over 80 percent of the time limit"]
-
-
 def test_the_years_calls_to_onshape_counted_from_the_oldest_day_the_log_holds(folder):
     # Files not of the log's own form, a moment that is no moment among them, are not the
     # oldest the log holds.
@@ -315,11 +251,9 @@ def test_the_years_calls_to_onshape_counted_from_the_oldest_day_the_log_holds(fo
 
 
 @pytest.mark.parametrize("report, said", [
-    ("errors", "No error in this time."),
     ("active", "No user or group did anything in this time."),
     ("groups", "No slice and no print ended in this time."),
     ("hours", "No line with a user in this time."),
-    ("near-limit", "No slice came near a limit in this time."),
     ("slicing", "No slice job in this time."),
     ("sends", "No send in this time."),
     ("onshape", "0 calls to Onshape this year in the log (the log holds no line).")])
@@ -475,7 +409,7 @@ def test_the_story_of_each_page_in_onshapes_panel(tmp_path):
     assert not any(USER in text or VERSION in text for text in story)
 
 
-def test_a_page_that_dropped_its_own_lines_says_so_under_its_heading_and_in_the_errors(tmp_path):
+def test_a_page_that_dropped_its_own_lines_says_so_under_its_heading(tmp_path):
     folder = tmp_path / "log"
     flood = [line(f"2026-12-06T00:{50 + i}:00Z", event="panel_lines_dropped", page_id=WIZARD,
                   user_key=USER, by_page=0, by_user=2, by_address=0, by_all=0, not_allowed=0,
@@ -496,15 +430,6 @@ def test_a_page_that_dropped_its_own_lines_says_so_under_its_heading_and_in_the_
     connect = next(i for i, text in enumerate(out) if text.startswith(f"page {CONNECT}"))
     assert out[connect + 1] == "  dropped: 0 lines by the page itself, 1 by the front server's limits"
     assert "WARNING" not in out[connect + 2]
-    _status, out, _err = run(folder, "--report", "errors", "--since", "2h")
-    assert out[1:] == ["      1  page that dropped over 1,000 of their own lines"]
-
-
-def test_a_pick_still_being_read_is_not_counted_as_an_error(tmp_path):
-    folder = tmp_path / "log"
-    write(folder, "2026-12-06T01:01:00Z",
-          line("2026-12-06T00:50:00Z", event="error", code="onshape.still_reading"))
-    assert run(folder, "--report", "errors", "--since", "2h")[1][1:] == ["No error in this time."]
 
 
 def test_a_time_with_no_page_says_so(tmp_path):

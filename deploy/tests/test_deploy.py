@@ -1,11 +1,13 @@
 """The deploy command and the check command, against the stand-ins; time on a fake clock."""
 
 import io
+import json
 import subprocess
 
 import pytest
 
-from fakes import FakeCloudflare, FakeGit, FakeRailway, filled_settings
+from fakes import PROJECT_DSN, FakeCloudflare, FakeGit, FakeRailway, FakeSentry, \
+    filled_settings
 from penguin_deploy import config, railway as railway_module
 from penguin_deploy.__main__ import _clients, main
 from penguin_deploy.deploy import (DeployFailed, changed_services, deploy, run_check,
@@ -38,7 +40,7 @@ def ready(running=None):
     """The hosting set up, each service recorded as running `running`."""
     railway = FakeRailway()
     setup(SETTINGS, railway, FakeCloudflare(), {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"},
-          say=lambda s: None, try_credentials=lambda: 0)
+          say=lambda s: None, try_credentials=lambda: 0, read_dsn=lambda: PROJECT_DSN)
     for name in (FRONT, SLICE):
         if running:
             railway.set_variable(name, ENV, config.DEPLOYED_VARIABLE, running)
@@ -232,25 +234,31 @@ def test_the_check_is_given_both_commits_and_no_credential():
 EVERYTHING = {"RAILWAY_API_TOKEN": "t", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "c",
               "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "acct",
               "PENGUINSLICER_ONSHAPE_CLIENT_SECRET": "s",
-              "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v"}
+              "PENGUINSLICER_R2_ACCESS_KEY_ID": "k", "PENGUINSLICER_R2_SECRET_ACCESS_KEY": "v",
+              "SENTRY_AUTH_TOKEN": "made-up-sentry-token"}
 
 
 def command(argv, railway, *, check_status=0, environ=None, found=lambda tool: True,
-            credentials_status=0, calibrate=None):
+            credentials_status=0, calibrate=None, sentry=None):
     out = io.StringIO()
     clock = Clock()
+    sentry = sentry or FakeSentry(project=True)
     status = main(argv, environ=EVERYTHING if environ is None else environ, out=out,
                   clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
                   check=lambda commits: check_status,
                   try_credentials=lambda: credentials_status, calibrate=calibrate,
                   found=found, walk=lambda railway: 0, clock=clock, sleep=clock.sleep,
-                  settings=SETTINGS)
+                  settings=SETTINGS, sentry_opener=sentry, now=lambda: sentry.now)
     return status, out.getvalue()
 
 
 def test_the_command_deploys_and_says_so():
     status, text = command(["deploy", "--commit", NEW[:7]], ready(OLD))
-    assert status == 0 and text.endswith("the deploy check passed\nthe walk passed\n")
+    assert status == 0 and text.endswith("the deploy check passed\nthe walk passed\n"
+                                         "sentry: month's use: 1,500 errors of 5,000 "
+                                         "(penguinslicer 0, the organisation's other projects "
+                                         "1,500; Sentry counts late: errors sent recently may "
+                                         "not be counted yet)\n")
 
 
 @pytest.mark.parametrize("argv, status, words", [
@@ -443,3 +451,182 @@ def test_the_credentials_check_without_the_front_servers_pair_names_it():
     assert stopped.value.names == ["PENGUINSLICER_R2_ACCESS_KEY_ID",
                                    "PENGUINSLICER_R2_SECRET_ACCESS_KEY",
                                    "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID"]
+
+
+# Sentry in the deploy command (the plan, unit D): its run lines, the month's use, the off
+# state across setup and deploy.
+
+def run_lines(sentry):
+    return [{k: v["value"] for k, v in line["attributes"].items()}
+            for kind, data, _ in sentry.received if kind == "log" for line in data["items"]]
+
+
+def test_a_deploy_sends_its_run_lines_with_each_step_and_the_months_use():
+    sentry = FakeSentry(project=True)
+    railway = ready(OLD)
+    railway.deploy_outcome = "SUCCESS"
+    status, text = command(["deploy", "--commit", NEW], railway, sentry=sentry)
+    assert status == 0
+    lines = run_lines(sentry)
+    assert [line["event"] for line in lines] == ["start", "finish"]
+    assert json.loads(lines[0]["services"]) == [SLICE, FRONT]
+    assert json.loads(lines[0]["commits"]) == {SLICE: NEW, FRONT: NEW}
+    finish = lines[-1]
+    assert (finish["outcome"], finish["check"], finish["walk"]) == ("ok", "passed", "passed")
+    assert finish["month_errors"] == 1500
+    assert set(json.loads(finish["steps"])) == {f"deploy {SLICE}", f"deploy {FRONT}", "check",
+                                                "walk"}
+    assert all(line["release"] == NEW for line in lines)
+    assert "made-up-sentry-token" not in text and PROJECT_DSN not in text
+
+
+def test_a_long_wait_for_railway_sends_progress_lines():
+    sentry = FakeSentry(project=True)
+    railway = ready(OLD)
+    real_latest = railway.latest_deployment
+    asks = []
+
+    def slow(name, environment):
+        asks.append(1)
+        latest = real_latest(name, environment)
+        return dict(latest, status="BUILDING") if latest and len(asks) % 10 else latest
+
+    railway.latest_deployment = slow
+    command(["deploy", "--commit", NEW], railway, sentry=sentry)
+    progress = [line for line in run_lines(sentry) if line["event"] == "progress"]
+    assert progress and {line["step"] for line in progress} <= {f"deploy {SLICE}",
+                                                                 f"deploy {FRONT}"}
+
+
+def test_a_failed_check_sends_one_error_and_a_failed_finish():
+    sentry = FakeSentry(project=True)
+    status, text = command(["deploy", "--commit", NEW], ready(OLD), check_status=1,
+                           sentry=sentry)
+    assert status == 1
+    [event] = [data for kind, data, _ in sentry.received if kind == "event"]
+    assert event["fingerprint"] == ["deploy", "deploy_step_failed", "check"]
+    finish = run_lines(sentry)[-1]
+    assert (finish["outcome"], finish["check"], finish["walk"]) == ("failed", "failed",
+                                                                   "not run")
+    assert "sentry: month's use: " in text
+
+
+def test_the_months_use_past_2500_is_warned_and_sentry_down_never_stops_a_deploy():
+    sentry = FakeSentry(project=True)
+    sentry.usage["101"] = 2600
+    status, text = command(["deploy", "--commit", NEW], ready(OLD), sentry=sentry)
+    assert status == 0 and "sentry: warning: the month's use has passed 2,500 of 5,000" in text
+    class DownAfterTheDsn(FakeSentry):
+        def __call__(self, request, timeout=None):
+            self.down = "/envelope/" in request.full_url or "stats_v2" in request.full_url
+            return super().__call__(request, timeout)
+
+    railway = ready(OLD)
+    status, text = command(["deploy", "--commit", NEW], railway,
+                           sentry=DownAfterTheDsn(project=True))
+    assert status == 0
+    assert "sentry: month's use not read" in text and "sentry: not sent: URLError" in text
+    assert [u[0] for u in railway.ups] == [SLICE, FRONT]
+
+
+def test_without_the_sentry_token_the_deploy_says_so_and_goes_on():
+    environ = {k: v for k, v in EVERYTHING.items() if k != "SENTRY_AUTH_TOKEN"}
+    status, text = command(["deploy", "--commit", NEW], ready(OLD), environ=environ)
+    assert status == 0
+    assert text.startswith("sentry: not sent: no DSN\n")
+    assert text.endswith("sentry: month's use not read\n")
+
+
+def test_a_deploy_with_a_token_that_names_nothing_sends_to_the_one_organisation_listed():
+    from penguin_deploy import config as deploy_config
+
+    environ = dict(EVERYTHING, SENTRY_AUTH_TOKEN="sntryu_MADEUPUSERTOKEN")
+    sentry, empty = FakeSentry(project=True), deploy_config.load()
+    out, clock = io.StringIO(), Clock()
+    assert main(["deploy", "--commit", NEW], environ=environ, out=out,
+                clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                check=lambda commits: 0, walk=lambda r: 0, found=lambda tool: True,
+                clock=clock, sleep=clock.sleep, settings=empty, sentry_opener=sentry,
+                now=lambda: sentry.now) == 0
+    assert sentry.calls[0] == ("GET", "organizations/") and run_lines(sentry)
+
+    # None listed: the deploy goes on without its Sentry lines, as with no token.
+    sentry, out = FakeSentry(project=True), io.StringIO()
+    sentry.visible = []
+    assert main(["deploy", "--commit", NEW], environ=environ, out=out,
+                clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                check=lambda commits: 0, walk=lambda r: 0, found=lambda tool: True,
+                clock=clock, sleep=clock.sleep, settings=empty, sentry_opener=sentry,
+                now=lambda: sentry.now) == 0
+    assert out.getvalue().startswith("sentry: not sent: no DSN\n")
+    assert sentry.calls == [("GET", "organizations/")]
+
+
+def test_a_project_sentry_will_not_give_the_dsn_of_sends_nothing():
+    sentry = FakeSentry()                    # no project penguinslicer
+    status, text = command(["deploy", "--commit", NEW], ready(OLD), sentry=sentry)
+    assert status == 0 and "sentry: not sent: no DSN" in text and sentry.received == []
+
+
+def test_the_deploy_writes_no_sentry_variable_so_the_off_state_holds_across_both():
+    from fakes import off_settings
+
+    railway = ready(OLD)
+    off = off_settings()
+    setup(off, railway, FakeCloudflare(), {"POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"},
+          say=lambda s: None, try_credentials=lambda: 0, read_dsn=lambda: PROJECT_DSN)
+    railway.calls.clear()
+    out, clock = io.StringIO(), Clock()
+    assert main(["deploy", "--commit", NEW, "--every-service"], environ=EVERYTHING, out=out,
+                clients=(railway, FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                check=lambda commits: 0, walk=lambda r: 0, found=lambda tool: True,
+                clock=clock, sleep=clock.sleep, settings=off,
+                sentry_opener=FakeSentry(project=True)) == 0
+    assert not [c for c in railway.calls if c[0] in ("set_variable", "set_variables",
+                                                     "delete_variable")
+                and c[3:4] and c[3].startswith("PENGUIN_SENTRY_")]
+    for name in (FRONT, SLICE):
+        values = railway.variables(name, ENV)
+        assert values[config.SENTRY_REQUIRED_VARIABLE] == "0"
+        assert config.SENTRY_DSN_VARIABLE not in values
+
+
+def test_the_setup_command_without_a_dsn_names_each_service_and_fails():
+    sentry = FakeSentry()
+    sentry.refuse_all = 403
+    status, text = command(["setup"], FakeRailway(), sentry=sentry)
+    assert status == 1
+    assert "sentry: DSN not read, left as it was" in text
+    assert "failed: no Sentry DSN for penguinslicer-slice, penguinslicer-front" in text
+
+
+def test_the_setup_command_reads_the_dsn_and_never_prints_it():
+    railway = FakeRailway()
+    status, text = command(["setup"], railway)
+    assert status == 0 and PROJECT_DSN not in text and "0123456789abcdef" not in text
+    assert railway.variables(FRONT, ENV)[config.SENTRY_DSN_VARIABLE] == PROJECT_DSN
+
+
+@pytest.mark.parametrize("environ, why", [
+    ({k: v for k, v in EVERYTHING.items() if k != "SENTRY_AUTH_TOKEN"},
+     "SENTRY_AUTH_TOKEN not given")])
+def test_the_setup_command_says_why_the_dsn_was_not_read(environ, why):
+    status, text = command(["setup"], FakeRailway(), environ=environ)
+    assert status == 1 and f"sentry: DSN not read, left as it was ({why})" in text
+
+
+def test_a_deploy_interrupted_in_its_walk_sends_a_stopped_finish_and_passes_it_on():
+    sentry = FakeSentry(project=True)
+    out, clock = io.StringIO(), Clock()
+
+    def interrupted(railway):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["deploy", "--commit", NEW], environ=EVERYTHING, out=out,
+             clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+             check=lambda commits: 0, walk=interrupted, found=lambda tool: True, clock=clock,
+             sleep=clock.sleep, settings=SETTINGS, sentry_opener=sentry, now=lambda: sentry.now)
+    finish = run_lines(sentry)[-1]
+    assert finish["outcome"] == "stopped" and json.loads(finish["steps"])["walk"] == {
+        "outcome": "stopped", "seconds": 0.0}

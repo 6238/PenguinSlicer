@@ -124,13 +124,22 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     watch(w)
     pair_in_the_details(w, wizard_front, wizard_connector)
     sliced_to_send(w, [CLAMP_PLATE])
+    # The print's end waits for the test: its few steps are shorter than a restart of the
+    # front server, and a print that ended while no front server ran ends "before" a time,
+    # as it should, never "at" one.
+    simulated_printer.hold_end()
     press_send(w)
     wait_card(w, "c && c.kind === 'printing' && c.pct !== ''", "the card printing, with a percent")
     before = len(seen(w)["card"])
     wizard_front.stop()
     wizard_front.restart()
-    # The page's stream was closed with no final report; it reopens by itself, and the card
-    # follows the same print to its end.
+    # The page's stream was closed with no final report; it reopens by itself, and once the
+    # connector's sync of the print going and the page's stream reach the new front server,
+    # the print may end, and the card follows it to its end.
+    wizard_front.running.wait_for_event("connector_request", route="sync", status=200,
+                                        state="running")
+    wizard_front.running.wait_for_event("stream_opened")
+    simulated_printer.let_end()
     assert last_print_note(w).startswith("Your print finished at ")
     # The first report after the restart names the print with none of the printer's figures
     # (the relay has none until the connector's next sync): the card never goes back past a stage

@@ -199,6 +199,170 @@ def bench():
     return Bench(settings=RelaySettings())
 
 
+# -- what the front server's Sentry sender reads (relay-caller.md) ---------------------------
+
+def test_every_relay_line_with_a_delivery_code_carries_its_kind(bench):
+    """`error_kind` beside every code of the error report's: `user` for each `delivery.*`
+    code, `service` for `delivery.request_too_large`; none beside a connector request's
+    refusal word, which is no code of the error report's."""
+    whole(bench)
+    for _ in range(11):
+        bench.relay.pair(SAM, 'ZZZZZZZZ')
+    big = b'{"x": "' + b'y' * 70_000 + b'"}'
+    assert bench.client.post('/printer/connector/sync', data=big,
+                             content_type='application/json').status_code == 413
+    assert bench.client.post('/printer/connector/sync', json={}).status_code == 401
+    coded = [(event, fields) for _c, event, fields in bench.log
+             if isinstance(fields.get('code'), str)]
+    codes = {fields['code'] for _e, fields in coded}
+    assert {'delivery.pairing_code_unknown', 'delivery.rate_limited', 'token_invalid'} <= codes
+    [refused_send] = [f for f in bench.log.events('send') if f['status'] == 409]
+    assert refused_send['code'].startswith('delivery.')     # written by `log_fields`
+    [ended] = bench.log.events('delivery_ended')[-1:]
+    assert ended.get('code') is None and 'error_kind' not in ended
+    for event, fields in coded:
+        expected = ('service' if fields['code'] == 'delivery.request_too_large'
+                    else 'user' if fields['code'].startswith('delivery.') else None)
+        assert fields.get('error_kind') == expected, (event, fields)
+    [too_large] = [f for f in bench.log.events('connector_request') if f['route'] == 'too_large']
+    assert (too_large['code'], too_large['error_kind']) == ('delivery.request_too_large',
+                                                            'service')
+
+
+def test_the_kind_of_every_code_is_the_error_reports():
+    from penguin_delivery_relay import errors
+
+    for code in errors.CODES:
+        assert errors.kind_of(code) == (
+            'service' if code == 'delivery.request_too_large' else 'user'), code
+    assert errors.kind_of('delivery.from_a_newer_connector') == 'user'
+    assert [errors.kind_of(value) for value in ('rate_limited', None, 7, '')] == [None] * 4
+
+
+#: The relay's lines written from an exception (relay-caller.md, "What the front server's
+#: Sentry sender reads").
+EXCEPTION_LINES = ('tick_failed', 'connector_request_failed', 'send_choice_failed',
+                   'record_write_failed', 'records_unread', 'record_unreadable',
+                   'record_remove_failed')
+
+
+def exception_line(log, event):
+    lines = log.events(event)
+    assert lines, f'no {event} line'
+    return lines[0]
+
+
+def assert_exception_fields(line, cls, message_part, function):
+    assert line['exception_class'] == cls, line
+    assert message_part in line['exception_message'], line
+    frames = line['frames']
+    assert frames and all(set(frame) == {'file', 'line', 'function'} for frame in frames)
+    assert all(isinstance(frame['line'], int) and frame['line'] > 0 for frame in frames)
+    assert all(not frame['file'].startswith('/') for frame in frames), frames
+    assert function in [frame['function'] for frame in frames], frames
+    assert 'error' in line          # the text beside them stays as it was
+
+
+def test_the_exception_lines_are_the_contracts():
+    from penguin_delivery_relay import errors
+
+    assert errors.EXCEPTION_EVENTS == frozenset(EXCEPTION_LINES)
+
+
+def test_a_round_that_raises_writes_its_exceptions_fields():
+    bench = Bench(start=False)
+
+    def broken():
+        raise RuntimeError('a fault in the round')
+
+    bench.relay.engine.tick = broken
+    bench.relay.start()
+    bench.clock.wait_for_sleepers(1)
+    bench.clock.round(5)
+    bench.relay.stop()
+    line = exception_line(bench.log, 'tick_failed')
+    assert_exception_fields(line, 'RuntimeError', 'a fault in the round', 'broken')
+    assert line['frames'][-1]['function'] == 'broken'          # oldest first
+    assert line['frames'][0]['file'] == 'penguin_delivery_relay/service.py'
+
+
+def test_a_connector_request_that_raises_writes_its_exceptions_fields(bench, monkeypatch):
+    bench.paired()
+
+    def broken(*args, **kwargs):
+        raise KeyError('a fault inside the relay')
+
+    monkeypatch.setattr(bench.relay.engine, 'store_status', broken)
+    assert bench.sync().status_code == 500
+    assert_exception_fields(exception_line(bench.log, 'connector_request_failed'), 'KeyError',
+                            'a fault inside the relay', 'broken')
+
+
+def test_a_fault_in_the_sends_choice_writes_its_exceptions_fields(bench, monkeypatch):
+    from penguin_delivery_relay import plate_fit
+
+    def broken(*args, **kwargs):
+        raise RuntimeError('a fault in the choice /download/' + 'a' * 32)
+
+    bench.paired()
+    monkeypatch.setattr(plate_fit, 'send_choice', broken)
+    bench.send()
+    line = exception_line(bench.log, 'send_choice_failed')
+    assert_exception_fields(line, 'RuntimeError', 'a fault in the choice', 'broken')
+    assert 'a' * 32 not in line['exception_message']      # a download address is cut out
+
+
+def test_a_write_the_store_refuses_writes_its_exceptions_fields(bench):
+    bench.paired()
+    bench.clock.advance(bench.relay.settings.online_s + 1)
+    bench.store.fail_writes = True
+    bench.relay.tick()
+    assert_exception_fields(exception_line(bench.log, 'record_write_failed'),
+                            'StoreUnavailable', 'the fake store is failing', 'put')
+
+
+def test_a_store_that_cannot_be_read_writes_its_exceptions_fields(bench):
+    bench.store.failing = True
+    bench.relay.tick()
+    assert_exception_fields(exception_line(bench.log, 'records_unread'), 'StoreUnavailable',
+                            'the fake store is failing', 'list')
+
+
+def test_a_record_that_cannot_be_read_writes_its_exceptions_fields(bench):
+    from penguin_delivery_relay import StoreUnavailable
+
+    bench.store.records[f'printer/paired/{GROUP}.json'] = b'{"format": 99}'
+    with pytest.raises(StoreUnavailable):
+        bench.relay.printer(ALEX)
+    line = exception_line(bench.log, 'record_unreadable')
+    assert line['exception_class'] == 'Unreadable' and line['frames']
+
+
+def test_a_removal_the_store_refuses_writes_its_exceptions_fields(bench):
+    assert bench.offer().status_code == 404
+    assert bench.relay.pair(ALEX, 'b6mq dn77').status == 201
+    bench.clock.advance(bench.relay.settings.token_collection_s + 1)
+    bench.store.fail_writes = True
+    bench.relay.tick()
+    assert_exception_fields(exception_line(bench.log, 'record_remove_failed'),
+                            'StoreUnavailable', 'the fake store is failing', 'delete')
+
+
+def test_a_line_of_such_an_event_written_with_no_exception_carries_no_fields(bench):
+    bench.relay.log('record_write_failed', group=GROUP, error='said, not raised')
+    [line] = bench.log.events('record_write_failed')
+    assert not {'exception_class', 'exception_message', 'frames'} & set(line)
+
+
+def test_a_line_of_another_event_carries_no_exception_fields_inside_an_except(bench):
+    try:
+        raise ValueError('handled elsewhere')
+    except ValueError:
+        bench.relay.log('relay_started', started_at='2026-11-28T18:12:30Z')
+    [line] = bench.log.events('relay_started')
+    assert 'exception_class' not in line
+
+
 def test_a_print_going_on_writes_no_line_per_sync_beyond_its_request_line(bench):
     """The log is one line per request and per change, never a line per figure: ten syncs
     of a print at the same stage write ten request lines and no stage line."""

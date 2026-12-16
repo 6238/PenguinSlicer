@@ -1841,6 +1841,31 @@ on purpose so that an administrator can type it. No line of either half, and no 
 a user or an administrator reads, says "student", "mentor" or "team"; a test reads every
 sentence of printer delivery's code, and every line a connector prints in any test, for them.
 
+**Sentry.** *Built Wed 2026-12-16; nothing has been sent to the real Sentry yet.* The log
+bucket keeps everything but mails nobody, so the front server also sends to Sentry, a hosted
+service that mails the owner about each new error and keeps log lines that can be searched.
+Neither half of printer delivery talks to Sentry or loads anything of it: the relay hands
+its lines to the front server as always, and the front server decides what of them goes, so
+the connector on a stranger's computer never holds the project's address. What goes: an
+unexpected fault inside the relay, or a record it cannot write or read, as an error; a
+printer report the relay cannot read, once for each printer model and field; each delivery
+job's lines, a start when a send is accepted, progress every minute while the file goes to
+the printer and every ten minutes with its layer while it prints, one more after a restart
+of the front server, and a finish with how long the file took to reach the printer, how long
+the print ran and how it ended; a print gone quiet or a connector gone offline, as quiet
+lines; and an early warning when one connector's printer messages pass 80 percent of the
+day's ceiling. The relay's own additions are small and serve only that: each line that
+carries a failure's code also says whether it is the user's to act on or the service's, so
+the front server keeps no table of the relay's codes; a fault's line names the exception's
+kind and where in the code it arose, so nothing has to read a stack trace as text; and the
+relay can say at any moment which printer serial numbers, addresses and access codes it
+holds, so the front server can remove each of them from everything it sends. It can also
+say when its last round finished, so the front server notices a relay whose rounds stopped:
+a round that keeps failing finishes none, so after a minute it is reported as late, and each
+failed round is already its own error. Telling "failing" from "late" for the relay would need
+one more fact from it, which waits until someone needs the difference
+([the plan's backlog](../docs/plans/penguin-slicer-plan.md#known-future-work)).
+
 **Connector telemetry** is the other half, built on both halves. It is tested against
 stand-ins for the printer library and the front server, and in the joined suite the real
 connector, on one machine with the simulated printer, sends its reports through the real
@@ -1970,6 +1995,17 @@ the server's, and a number that rises with each report since the connector last 
 gives the reports their order. The one exception is the report that says reports were
 dropped: it takes the number of the first report it counts, so that it stands where that
 report stood, and so it may carry a later time than the report after it.
+
+**What reaches Sentry from them.** The connector sends nothing to Sentry; the front server
+sends for it, from the lines above, and only for a paired connector, whose reports its token
+proves. A connector's error is a Sentry error, titled with the kind of failure and the
+function of the connector's code where it arose, and only names the connector's own code
+defines reach that title, so nothing a connector sends as text becomes a mail's subject. Its
+message goes along, with secrets and addresses removed. A connector's warning is an early
+warning, sent once while it stands. Everything made from one connector counts toward a limit
+of five errors a day, so a broken connector cannot spend the owner's allowance; past it, its
+errors become lines. Reports without a token, and the ordinary reports of a connector at
+work, send nothing.
 
 **The printer's own messages.** Built, and joined against the simulated printer; the first
 real printer's messages were kept on Sat 2026-12-05, half an hour of an idle H2S. Beside its
@@ -2404,6 +2440,17 @@ printer or the printer's word alone, kept in the record of the paired printer wi
 moments; the printer notice; and their lines in the log
 ([its section](#what-the-printer-can-do-now-how-its-last-print-ended-and-a-message-on-its-screen)).
 Not yet seen at the H2S.
+
+**Built: what the front server needs to send printer delivery to Sentry (Wed 2026-12-16).**
+The relay's lines say whether each failure is the user's or the service's, name an
+exception's kind and where it arose, report a delivery job's progress every minute while
+its file goes to the printer and every ten minutes while it prints, and warn when a
+connector's printer messages near their day's ceiling; the relay can say which serial
+numbers, addresses and access codes it holds and when its last round finished
+([The log, and connector telemetry](#the-log-and-connector-telemetry)). Neither half talks to
+Sentry; the front server sends for both. Tested in printer delivery's suite and, joined with
+the real front server's sending, in the front server's; nothing has been sent to the real
+Sentry yet.
 
 **Joined, on one machine against the simulated printer.** The front server's command runs
 the relay; the joined suite starts the real front server, the real slice service, the

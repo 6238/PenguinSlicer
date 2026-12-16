@@ -45,6 +45,17 @@ RELEASE_VARIABLE = "PENGUIN_RELEASE_COMMIT"
 #: leaves the record at what still runs, and the next deploy deploys that service again (the
 #: deploys review's finding 2).
 DEPLOYED_VARIABLE = "PENGUIN_DEPLOYED_COMMIT"
+#: The Sentry project's DSN on each service marked `sentry_dsn = true`: written by the setup
+#: command from Sentry's interface, never from the settings file, never printed.
+SENTRY_DSN_VARIABLE = "PENGUIN_SENTRY_DSN"
+#: "1": the service refuses to start without a DSN of the hosted form; "0" in the off state.
+SENTRY_REQUIRED_VARIABLE = "PENGUIN_SENTRY_REQUIRED"
+#: The one Sentry project of PenguinSlicer's, and the prefix of every slug the Sentry commands
+#: may create, change or delete: the organisation also holds the statbotics mirror's projects.
+SENTRY_PROJECT = "penguinslicer"
+SENTRY_SLUG_PREFIX = "penguinslicer"
+#: A DSN anywhere in the settings file is refused: the repository is public.
+_DSN_SHAPE = re.compile(r"[a-z]+://[0-9a-f]{32}(:[0-9a-f]{32})?@", re.IGNORECASE)
 
 
 class Refused(Exception):
@@ -99,6 +110,15 @@ def guard_calibration_bucket(name):
     return guard_bucket(name)
 
 
+def guard_sentry_slug(slug):
+    """Only a Sentry slug or name of PenguinSlicer's (`penguinslicer...`) is created, changed or
+    deleted: the mirror's projects, workflow and monitors are read at most."""
+    if not isinstance(slug, str) or not slug.startswith(SENTRY_SLUG_PREFIX):
+        raise Refused(f"the Sentry item {slug!r} is not PenguinSlicer's: only slugs beginning "
+                      f"{SENTRY_SLUG_PREFIX!r} are created, changed or deleted")
+    return slug
+
+
 def guard_zone(zone):
     if zone != ZONE:
         raise Refused(f"the DNS zone {zone!r} is not PenguinSlicer's: only {ZONE} is touched")
@@ -125,6 +145,85 @@ class Service:
     variables: dict
     owner_secrets: dict = field(default_factory=dict)
     made_keys: dict = field(default_factory=dict)
+    sentry_dsn: bool = False
+
+
+@dataclass(frozen=True)
+class SentrySettings:
+    """`[sentry]`: the organisation's slug and the interface's host, empty in the repository
+    and filled where the commands run, and the project, always `penguinslicer`."""
+    org: str
+    host: str
+    project: str
+
+    def resolved(self, environ, ask=None):
+        """These settings with an empty organisation or host found where the commands run,
+        so that nothing identifying is committed: from `SENTRY_ORG` and `SENTRY_HOST` when
+        set, else from what `SENTRY_AUTH_TOKEN` names (`token_names`), else, when `ask` is
+        given and either is still missing, from `ask()`: `(slug, host)` of the one
+        organisation Sentry lists for the token (`sentry.organisation_of`), which raises when
+        there is not exactly one. A value of the wrong form is not taken, and stays missing."""
+        named = token_names(environ.get(SENTRY_TOKEN_VARIABLE))
+        org = self.org or _taken(environ.get(SENTRY_ORG_VARIABLE), _ORG) or \
+            _taken(named.get("org"), _ORG)
+        host = self.host or _taken(environ.get(SENTRY_HOST_VARIABLE), _HOST) or \
+            _taken(named.get("host"), _HOST)
+        if ask is not None and not (org and host):
+            listed_org, listed_host = ask()
+            org, host = org or listed_org, host or listed_host
+        return SentrySettings(org or "", host or "", self.project)
+
+    @staticmethod
+    def takes(org, host):
+        """Whether `org` is of an organisation's slug's form and `host` of the host's."""
+        return bool(_taken(org, _ORG) and _taken(host, _HOST))
+
+    def missing(self):
+        return [f"{name} (empty under [sentry] in deploy/settings.toml, {variable} not set, "
+                f"and not named by {SENTRY_TOKEN_VARIABLE})"
+                for name, variable in (("org", SENTRY_ORG_VARIABLE),
+                                       ("host", SENTRY_HOST_VARIABLE))
+                if not getattr(self, name)]
+
+
+SENTRY_TOKEN_VARIABLE = "SENTRY_AUTH_TOKEN"
+SENTRY_ORG_VARIABLE = "SENTRY_ORG"
+SENTRY_HOST_VARIABLE = "SENTRY_HOST"
+
+
+def token_names(token):
+    """What an organisation's token names: `{"org", "host"}`, each absent when not named.
+
+    An organisation token's form is BELIEVED, never tried against a real one:
+    `sntrys_<payload>_<secret>`, its payload base64 of JSON holding `org` (the organisation's
+    slug), `url` and `region_url` (the interface's host, the region's preferred). A user's
+    token (`sntryu_`) names nothing: SEEN on Wed 2026-12-16; the commands then ask Sentry
+    which organisations it can see (`sentry.organisation_of`). Never raises, and never gives
+    anything of the token's secret part."""
+    import base64
+    import json
+
+    if not isinstance(token, str) or not token.startswith("sntrys_"):
+        return {}
+    payload = token[len("sntrys_"):].rsplit("_", 1)[0]
+    try:
+        data = json.loads(base64.b64decode(payload + "=" * (-len(payload) % 4)))
+    except (ValueError, TypeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    named = {}
+    if isinstance(data.get("org"), str):
+        named["org"] = data["org"]
+    for key in ("region_url", "url"):
+        if isinstance(data.get(key), str) and data[key]:
+            named["host"] = data[key].rstrip("/")
+            break
+    return named
+
+
+def _taken(value, form):
+    return value if isinstance(value, str) and form.fullmatch(value) else None
 
 
 @dataclass(frozen=True)
@@ -147,6 +246,7 @@ class Settings:
     environment: Environment
     services: dict
     buckets: dict
+    sentry: SentrySettings = SentrySettings("", "", SENTRY_PROJECT)
 
     def ordered_services(self):
         return sorted(self.services.values(), key=lambda s: s.order)
@@ -184,8 +284,13 @@ _BUCKET = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
 def load(path=SETTINGS):
     """The settings file, checked: the environment, every service and every bucket one of
     PenguinSlicer's, every variable name of the plain form."""
-    raw = tomllib.loads(Path(path).read_text())
+    text = Path(path).read_text()
+    if _DSN_SHAPE.search(text):
+        raise Refused("the settings file holds a value of a DSN's form: a DSN is written to "
+                      "Railway by the setup command, never to the public repository")
+    raw = tomllib.loads(text)
     rail, cloud, env = raw["railway"], raw["cloudflare"], raw["environment"]
+    sentry = _sentry(raw.get("sentry"))
     guard_project(rail["project_id"])
     guard_environment(env["name"])
     for bucket in (env["state_bucket"], env["log_bucket"]):
@@ -213,13 +318,14 @@ def load(path=SETTINGS):
                                   "ONSHAPE_CLIENT_* are another product's names)")
         if svc["public"] and name != "penguinslicer-front":
             raise Refused(f"{name}: only the front service may have a public domain")
+        _sentry_of_service(name, svc)
         services[name] = Service(
             name=name, order=svc["order"], dockerfile=svc["dockerfile"],
             folders=tuple(svc["folders"]), public=svc["public"],
             health_path=svc["health_path"], health_timeout_s=svc["health_timeout_s"],
             draining_s=svc["draining_s"], variables=dict(svc.get("variables", {})),
             owner_secrets=dict(svc.get("owner_secrets", {})),
-            made_keys=dict(svc.get("made_keys", {})))
+            made_keys=dict(svc.get("made_keys", {})), sentry_dsn=svc["sentry_dsn"])
     if set(services) != set(SERVICES):
         raise Refused("the settings file must name exactly the services " + " and ".join(SERVICES))
     front = services["penguinslicer-front"]
@@ -230,4 +336,42 @@ def load(path=SETTINGS):
                     region=rail["region"], restart_policy=rail["restart_policy"],
                     restart_retries=rail["restart_retries"], zone=cloud["zone"],
                     r2_endpoint=cloud["r2_endpoint"], environment=environment,
-                    services=services, buckets=dict(raw["buckets"]))
+                    services=services, buckets=dict(raw["buckets"]), sentry=sentry)
+
+
+_ORG = re.compile(r"[a-z0-9][a-z0-9_-]{0,49}")
+_HOST = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?")
+
+
+def _sentry(table):
+    """`[sentry]`: exactly `org`, `host` and `project`; the project `penguinslicer`; the
+    organisation a slug and the host an `https` address with no path, or either empty."""
+    if not isinstance(table, dict) or set(table) != {"org", "host", "project"}:
+        raise Refused("the settings file's [sentry] must hold exactly org, host and project")
+    if table["project"] != SENTRY_PROJECT:
+        raise Refused(f"[sentry] project must be {SENTRY_PROJECT!r}: the Sentry commands act on "
+                      "PenguinSlicer's one project")
+    org, host = table["org"], table["host"]
+    if not isinstance(org, str) or (org and not _ORG.fullmatch(org)):
+        raise Refused("[sentry] org is not an organisation's slug")
+    if not isinstance(host, str) or (host and not _HOST.fullmatch(host)):
+        raise Refused("[sentry] host must be an https address with no path, such as Sentry's "
+                      "own")
+    return SentrySettings(org, host, table["project"])
+
+
+def _sentry_of_service(name, svc):
+    """`sentry_dsn` true or false; the requirement "0" or "1", and "1" only with a DSN; the
+    DSN itself never in the file."""
+    if not isinstance(svc.get("sentry_dsn"), bool):
+        raise Refused(f"{name}: sentry_dsn must be true or false")
+    variables = svc.get("variables", {})
+    if SENTRY_DSN_VARIABLE in variables:
+        raise Refused(f"{name}: {SENTRY_DSN_VARIABLE} is never in the settings file; the setup "
+                      "command writes it from Sentry")
+    required = variables.get(SENTRY_REQUIRED_VARIABLE, "0")
+    if required not in ("0", "1"):
+        raise Refused(f"{name}: {SENTRY_REQUIRED_VARIABLE} must be \"0\" or \"1\"")
+    if required == "1" and not svc["sentry_dsn"]:
+        raise Refused(f"{name}: sentry_dsn = false with {SENTRY_REQUIRED_VARIABLE} \"1\" would "
+                      "refuse every start; the off state is \"0\"")

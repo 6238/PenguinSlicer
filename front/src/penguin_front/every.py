@@ -10,6 +10,8 @@ tests: it returns once `action` has run `n` times.
 import threading
 import traceback
 
+from .errors import frames_of
+
 #: The longest `wait_for_runs` waits: a backstop against a hang in a test.
 BACKSTOP_S = 10.0
 
@@ -17,6 +19,8 @@ BACKSTOP_S = 10.0
 class Every:
     def __init__(self, clock, seconds, action, log, name):
         self.seconds = seconds
+        #: The loop's name: its thread's, and its work's at the stop (`server._end`).
+        self.name = name
         self._clock = clock
         self._action = action
         self._log = log
@@ -49,7 +53,8 @@ class Every:
                 self._action()
             except Exception as exc:  # a fault of the front server's: logged, tried again
                 self._log.write("loop_failed", loop=self._name,
-                                trace="".join(traceback.format_exception(exc)))
+                                trace="".join(traceback.format_exception(exc)),
+                                **frames_of(exc))
             with self._ran:
                 self.runs += 1
                 self._ran.notify_all()

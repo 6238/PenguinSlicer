@@ -42,7 +42,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import httpx
 from flask import Response, current_app, g, request
 
-from . import onshape, pick_reading, retrying
+from . import onshape, pick_reading, retrying, sentry
 from .context import context
 from .errors import FrontError
 from .identity import acts_for_group, current_group, signed_in
@@ -440,8 +440,18 @@ def pick_route():
 
 
 def _read_pick(app, pick, identity, read):
-    """The read of one pick, in a thread of its own, ending its line whatever its end."""
-    with app.app_context():
+    """The read of one pick, in a thread of its own, ending its line whatever its end. The
+    user's Onshape tokens, as handed in and as renewed, are held in hand for the Sentry gate,
+    which knows a request's own tokens only inside it."""
+    def tokens():
+        held = []
+        for who in (identity, pick.calls.identity):
+            values = getattr(who, "tokens", None)
+            if isinstance(values, dict):
+                held.extend(values.values())
+        return held
+
+    with app.app_context(), sentry.holding(tokens):
         try:
             response = pick.make()
             read.answer = (response.get_data(), {name: response.headers[name] for name in

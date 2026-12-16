@@ -308,3 +308,94 @@ class TestMeasurePlate:
                                                "peak_mb": 100 + c + v}) + "\n" for c, v in ((1, 1), (2, 5), (3, 2))))
         assert main(["--fit", str(results)]) == 0
         assert json.loads(capsys.readouterr().out)["least_squares"]["MEMORY_PER_CM3_MB"] == 1.0
+
+
+# --- Sentry's settings (contracts/sentry-events.md, "Settings") ---------------------------
+
+#: A made-up DSN key, 32 hexadecimal digits, and the two forms a DSN takes.
+DSN_KEY = "0123456789abcdef0123456789abcdef"
+HOSTED_DSN = f"https://{DSN_KEY}@o1.ingest.example/42"
+LOOPBACK_DSNS = [f"http://{DSN_KEY}@127.0.0.1:43210/1", f"http://{DSN_KEY}@localhost:9/1",
+                 f"http://{DSN_KEY}@[::1]:65535/7"]
+#: Values of neither form (as the front server's tests/test_settings.py lists them).
+NOT_A_DSN = [
+    "https://o1.ingest.example/42", f"https://{DSN_KEY[:31]}@o1.ingest.example/42",
+    f"https://{DSN_KEY.upper()}@o1.ingest.example/42", f"https://{DSN_KEY}@o1.ingest.example/",
+    f"https://{DSN_KEY}@o1.ingest.example/42/x", f"https://{DSN_KEY}@o1.ingest.example/42?a=1",
+    f"http://{DSN_KEY}@o1.ingest.example/42", f"https://{DSN_KEY}@127.0.0.1:43210/1",
+    f"http://{DSN_KEY}@127.0.0.1/1", f"https://{DSN_KEY}@localhost/1",
+    f"https://{DSN_KEY}@127.0.0.1/1", f"https://{DSN_KEY}@[::1]/1",
+    f"http://{DSN_KEY}@127.0.0.1:0/1", f"http://{DSN_KEY}@127.0.0.1:65536/1",
+    f"https://{DSN_KEY}:secret@o1.ingest.example/42", "a-dsn", " ",
+]
+
+
+class TestSentrySettings:
+    def test_with_none_given_nothing_is_sent_or_required_and_the_defaults_hold(self):
+        s = limits.sentry_settings({})
+        assert (s.dsn, s.dsn_refused, s.required, s.log_flush_s, s.progress_s) == \
+            (None, False, False, 5.0, 5)
+
+    @pytest.mark.parametrize("required", ["1", "0", "", None])
+    def test_the_hosted_dsn_is_taken_whatever_the_requirement(self, required):
+        env = {"PENGUIN_SENTRY_DSN": HOSTED_DSN}
+        if required is not None:
+            env["PENGUIN_SENTRY_REQUIRED"] = required
+        s = limits.sentry_settings(env)
+        assert (s.dsn, s.dsn_refused, s.required) == (HOSTED_DSN, False, required == "1")
+
+    @pytest.mark.parametrize("dsn", LOOPBACK_DSNS)
+    def test_a_loopback_dsn_is_taken_with_the_requirement_off(self, dsn):
+        s = limits.sentry_settings({"PENGUIN_SENTRY_DSN": dsn, "PENGUIN_SENTRY_REQUIRED": "0"})
+        assert (s.dsn, s.dsn_refused) == (dsn, False)
+
+    @pytest.mark.parametrize("dsn", LOOPBACK_DSNS + NOT_A_DSN + ["", None])
+    def test_with_the_requirement_on_only_the_hosted_dsn_starts_and_nothing_is_quoted(self, dsn):
+        env = {"PENGUIN_SENTRY_REQUIRED": "1"}
+        if dsn is not None:
+            env["PENGUIN_SENTRY_DSN"] = dsn
+        with pytest.raises(limits.SettingError) as refused:
+            limits.sentry_settings(env)
+        assert str(refused.value).startswith("The setting PENGUIN_SENTRY_DSN ")
+        if dsn and dsn.strip():
+            assert dsn not in str(refused.value) and DSN_KEY not in str(refused.value)
+
+    @pytest.mark.parametrize("dsn", NOT_A_DSN)
+    def test_a_dsn_of_neither_form_with_the_requirement_off_sends_nothing(self, dsn):
+        s = limits.sentry_settings({"PENGUIN_SENTRY_DSN": dsn})
+        assert (s.dsn, s.dsn_refused) == (None, True)
+
+    def test_the_dsn_is_never_in_the_settings_printed_form(self):
+        assert DSN_KEY not in repr(limits.sentry_settings({"PENGUIN_SENTRY_DSN": HOSTED_DSN}))
+
+    @pytest.mark.parametrize("env, read", [
+        ({"PENGUIN_SENTRY_LOG_FLUSH_S": "0.05"}, ("log_flush_s", 0.05)),
+        ({"PENGUIN_SENTRY_LOG_FLUSH_S": "60"}, ("log_flush_s", 60.0)),
+        ({"PENGUIN_SLICE_SENTRY_PROGRESS_S": "1"}, ("progress_s", 1)),
+        ({"PENGUIN_SLICE_SENTRY_PROGRESS_S": "3600"}, ("progress_s", 3600))])
+    def test_the_intervals_are_read(self, env, read):
+        assert getattr(limits.sentry_settings(env), read[0]) == read[1]
+
+    @pytest.mark.parametrize("name, value", [
+        ("PENGUIN_SENTRY_REQUIRED", "2"), ("PENGUIN_SENTRY_REQUIRED", "yes"),
+        ("PENGUIN_SENTRY_REQUIRED", " 1"), ("PENGUIN_SENTRY_LOG_FLUSH_S", "0"),
+        ("PENGUIN_SENTRY_LOG_FLUSH_S", "60.5"), ("PENGUIN_SENTRY_LOG_FLUSH_S", "-1"),
+        ("PENGUIN_SENTRY_LOG_FLUSH_S", "1e1"), ("PENGUIN_SLICE_SENTRY_PROGRESS_S", "0"),
+        ("PENGUIN_SLICE_SENTRY_PROGRESS_S", "3601"), ("PENGUIN_SLICE_SENTRY_PROGRESS_S", "2.5"),
+        ("PENGUIN_SLICE_SENTRY_PROGRESS_S", "٣")])
+    def test_a_setting_of_the_wrong_form_is_refused_at_start_naming_itself(self, tmp_path, name, value):
+        from penguin_slice.web import create_app
+
+        with pytest.raises(limits.SettingError, match=f"^The setting {name} "):
+            limits.sentry_settings({name: value})
+        # And the start is refused, before the app is made.
+        with pytest.raises(limits.SettingError, match=f"^The setting {name} "):
+            create_app(tmp_path / "work", start_sweeper=False, environ={name: value})
+        assert not (tmp_path / "work").exists()
+
+    def test_a_dsn_required_and_absent_refuses_the_start(self, tmp_path):
+        from penguin_slice.web import create_app
+
+        with pytest.raises(limits.SettingError, match="^The setting PENGUIN_SENTRY_DSN "):
+            create_app(tmp_path / "work", start_sweeper=False,
+                       environ={"PENGUIN_SENTRY_REQUIRED": "1"})

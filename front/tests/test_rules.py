@@ -33,6 +33,8 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/health"), ("GET", "/health/joints"),
          # A guide page, for anyone with its address.
          ("GET", "/guides/<guide>"),
+         # The wizard's mark and the file for crawlers, which browsers and crawlers ask.
+         ("GET", "/favicon.ico"), ("GET", "/robots.txt"),
          # Phase 4: a pick into a part, the page's lines and the small scripts.
          ("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
          ("GET", "/open/<file>")}
@@ -42,7 +44,7 @@ BUILT_PHASE_4 = {("POST", "/api/onshape/parts"), ("POST", "/api/onshape/lines"),
 #: The phase 3 rows of the contract's table that are built.
 BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api/signout"),
                  ("GET", "/signed-out"), ("GET", "/health"), ("GET", "/health/joints"),
-                 ("GET", "/guides/<guide>")}
+                 ("GET", "/guides/<guide>"), ("GET", "/favicon.ico"), ("GET", "/robots.txt")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`.
 PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>")}
 
@@ -139,8 +141,9 @@ def test_the_contracts_table_is_read_whole():
     table = contract_requests()
     # 30 since the print stop was built (PR-11).
     # 31 since the health route was built (phase 3); 32 with the report of the joints;
-    # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change.
-    assert len(table) == 37 and table[("GET", "/api/me")] == "2"
+    # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
+    # the wizard's mark and the file for crawlers.
+    assert len(table) == 39 and table[("GET", "/api/me")] == "2"
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"

@@ -84,6 +84,9 @@ class SimulatedPrinter:
         #: `--upload-bytes-per-second`: an upload read no faster, so that its share sent is
         #: seen; None reads as fast as it comes.
         self.upload_rate = upload_rate
+        #: `--hold-end-while`: while this file exists the print's end is not played
+        #: (`hold_end`, `let_end`).
+        self.end_hold = self.folder / "hold-end"
         self.mqtt_port = self.ftps_port = 0
         self.serial = self.access_code = None
         self.running = None
@@ -98,7 +101,8 @@ class SimulatedPrinter:
         self.starts += 1
         argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
                 "--mqtt-port", self.mqtt_port, "--ftps-port", self.ftps_port,
-                "--step-seconds", self.step_s, "--keep-files", self.kept]
+                "--step-seconds", self.step_s, "--keep-files", self.kept,
+                "--hold-end-while", self.end_hold]
         if self.upload_rate:
             argv += ["--upload-bytes-per-second", self.upload_rate]
         if access_code:
@@ -124,6 +128,15 @@ class SimulatedPrinter:
 
     def restart(self, scenario=None, access_code=None):
         return self.start(scenario, access_code)
+
+    def hold_end(self):
+        """From now on the print's end waits until `let_end`: a test that must see the print
+        still going after something of its own (a restart) holds it before the send, rather
+        than racing the print's few steps."""
+        self.end_hold.write_text("")
+
+    def let_end(self):
+        self.end_hold.unlink(missing_ok=True)
 
     def received(self):
         """{name: bytes} of every file it received, as it received them."""

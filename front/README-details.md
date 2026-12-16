@@ -95,6 +95,23 @@ the groups read again and a different person under
 Onshape: [retrying](#retrying), the second route for an assembly, an instance id with a
 slash, the sign-in checked when the panel opens with the renewal in PenguinCAM's form, and
 the fake Onshape marked by what was seen.
+Of [errors and long work in Sentry](#errors-and-long-work-in-sentry), built Wed 2026-12-16
+against the fake sender and a fake ingest only, nothing yet sent to real Sentry: the whole of
+[The sender to Sentry](#the-sender-to-sentry) (the gate, the routing table `sentry.ROUTES`,
+the record of faults sent, the limits and the line ceilings, the library started bare, the
+excepthooks, `python -m penguin_front sentry-test`), the whole of
+[The lines written for Sentry](#the-lines-written-for-sentry) (the accepted line, the lost
+slice job with its mark, sign-in failing, the failure check, slow requests and summaries,
+the early warnings, the sweep's run lines, and the incident and exception fields on the
+lines), the restart without a stop under
+[Two front servers at once](#two-front-servers-at-once), the reader's retired reports and
+its two new filters under [The log](#the-log) ("Reading"), `failing` in the report of the
+joints and the deploy check's reading of it ([Running hosted](#running-hosted)),
+`GET /favicon.ico` and `GET /robots.txt`
+([Serving the wizard's pages](#serving-the-wizards-pages)), and the settings
+`PENGUIN_SENTRY_DSN`, `PENGUIN_SENTRY_REQUIRED`, `PENGUIN_SENTRY_LOG_FLUSH_S`,
+`PENGUIN_SENTRY_SLOW_S` and `PENGUIN_SENTRY_SUMMARY_S`
+([Secrets and settings](#secrets-and-settings)), each with the tests its section names.
 What this file says of those is true of the code in `front/` and `together/`;
 every other sentence is design: it restates each requirement of the guide in the builder's
 terms, with the code-level names (requests, settings, constants, error codes, records) and
@@ -380,6 +397,17 @@ followed by `-0000000`. A hosted release's image holds the built folder.
   `https://onshape.com https://*.onshape.com` (every `https` host under `onshape.com`).
 - **Starting without the page files.** A folder without `index.html`, or an `index.html`
   without the placeholder, stops the start with a log line naming the folder.
+- **`GET /favicon.ico` and `GET /robots.txt`** (built with the Sentry work, Wed 2026-12-16;
+  in the contract's list of paths outside the sign-in rule). Every browser asks a site for
+  the first by itself, and crawlers ask for the second; answered, neither is a `404`
+  `front.no_such_request` `error` line with no identity (such requests and other probes were
+  99 of the 103 error lines of the week the design measured). `GET /favicon.ico`
+  answers `200` with the wizard's mark from the build's `assets/` (the first by name of
+  the files named `favicon.<hash>.svg`, `pages._MARK`), `image/svg+xml` and `X-Content-Type-Options:
+  nosniff`, or `404` `front.no_such_request` when the build holds none; `GET /robots.txt`
+  answers `200` `text/plain` with `User-agent: *` and `Disallow: /` (`pages.ROBOTS`). Neither
+  needs a sign-in. Tests: `tests/test_pages.py` (additions), and the two rows of "The requests
+  at a glance" held by `tests/test_rules.py`.
 
 **As built** (`penguin_front.pages`): `load_pages(folder, version)` reads `index.html` (UTF-8)
 and the bytes of every file directly in `assets/` once, at start, so a rebuild of the folder
@@ -1280,7 +1308,8 @@ already being read joins it. The request waits for the read's end at most
 `PICK_ANSWER_WITHIN_S` (90, under Cloudflare's 100 s on a silent request, past which the page
 would see `524` and send a new pick) on the clock (`clock.sleep(…, read.done)`; the read wakes
 the clock at its end), then answers the part or the refusal, or, the read going on,
-`onshape.still_reading` (`503`, `Retry-After` 1), which the report `errors` does not count. A
+`onshape.still_reading` (`503`, `Retry-After` 1), an answer to ask again that is part of
+ordinary work, so its `error` line sends nothing to Sentry (`sentry.WAIT_CODES`). A
 renewal in the read sets the cookie of the request that answers. A read that ended while no
 request waited is kept `READ_KEPT_S` (600), at most `READS_KEPT` (1,024), until a repeat takes
 it once. `PICKS_PER_MINUTE` counts reads, not requests. Tests: `tests/test_pick_reads.py`.
@@ -1346,8 +1375,8 @@ limits) and, when the page dropped more than `PAGE_DROPPED_MANY` (1,000) of its 
 plain warning that it was probably repeating something, then its lines of both components in the order of `time`, the
 page's own in the order of `seq`, one line each, cut to 400 characters (`body`,
 `parameters`, and the `user_key`, `page_version` and `signed_in` the heading names, left
-out). The report `errors` counts, below the error groups, the pages that dropped more than
-`PAGE_DROPPED_MANY` of their own lines. `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
+out). Each `panel_lines_dropped` line also reaches Sentry as a `user_failure` line
+([The sender to Sentry](#the-sender-to-sentry)). `--folder <log folder>` reads a folder on this machine in place of the log bucket. The report `onshape` counts the `download`
 hops apart from the year's calls. Tests: `tests/test_log_reading.py`.
 
 Every load of the page in Onshape's panel has a page id. The front server records the load
@@ -2038,9 +2067,11 @@ it reloads (a new page id), its refused calls neither made nor counted. A refuse
 `loop_guard_tripped` (`where` `onshape`, `scope` `user` or `page`, `step`, `count`, `until`, a
 UTC time or "the page reloads", `user_key`, `page_id`). There is no ceiling across users. The calls to the slice service and to the buckets have no
 one client function between them and are not guarded; printer delivery's connector is not
-guarded either (its calls are not made through one function). The report `errors` puts the
-trips first, in capitals, counting these lines and the page's failure reports
-`loop_guard_tripped`; the report `panel` says so under the page's heading. Tests:
+guarded either (its calls are not made through one function). Each trip is a Sentry error,
+the front server's titled `Loop guard tripped: <where> (front server)` and the page's failure
+report `loop_guard_tripped` titled `Loop guard tripped: <step> (page)`
+([The sender to Sentry](#the-sender-to-sentry)); the report `panel` says so, in capitals,
+under the page's heading. Tests:
 `tests/test_loop_guard.py`.
 
 ### The records of a sliced file
@@ -3025,24 +3056,20 @@ which is how the tests reach the fake of R2; `--folder PATH` reads a folder that
 the log bucket (`tests/test_log_reading.py`). Every
 time is shown in Pacific time with its weekday and date (`Sat 12-05 17:03:00.123 PT`). It
 picks out lines by `--component`, `--group`, `--user` (the user key), `--connector`, `--job`
-(a line's `slice`, `job` or `delivery`) and `--event`, over `--since` and `--until` (a date
+(a line's `slice`, `job` or `delivery`), `--event`, `--incident` (the 12 hexadecimal digits a
+Sentry error and its log line share, so an agent goes from a mail to the whole line in one
+step) and `--code` (an error code, matched against a line's `code` or `error_code`), over
+`--since` and `--until` (a date
 read in Pacific time, an RFC 3339 time with its zone, or `7d`, `12h`, `30m` ago; the last
 day by default), reading only the day folders of that time and the files named in it (and
 five minutes past, `FILE_REACH`, for lines gathered late), and skipping, counted on standard
 error, a line that is not a JSON object with a time and a file not of the log's own form.
-Without `--report` it prints each line (`--json`: each as JSON with `time_pacific`); the
-reports (`--report`): `errors` (the errors users met, grouped, `log_reading.error_groups`:
-each `error` line's `code` but `onshape.still_reading`, each `error_code`, each `error`
-object's `code`, and each `failure_report`'s `what` but `loop_guard_tripped`, grouped by
-`component`, `event` and that code, so that one fault met fifty times is one group; per
-group a line of the count, the component, event and code, the distinct user keys
-(counted, never named), the first and last time in Pacific time, then, where the line has
-one, the error's own sentence for a user (a `message` of the line or of its `error`
-object), cut to `SENTENCE_CHARS` (160); never a `detail`, `error_detail` or `error`
-object's `detail`, which can name a part or a file: the first line of one of those is the
-group's `detail` in `--json` only; most met first; the loop guard's
-trips before every group and the pages that flooded their log after),
-`slicing` (whether slicing queued, `log_reading.slicing_figures`, from the slice service's
+Without `--report` it prints each line (`--json`: each as JSON with `time_pacific`). The
+errors users met, grouped, and the slices that came near a limit are read in Sentry, not
+here: the reader has no report of either, and `--report errors` and `--report near-limit` are
+refused as unknown reports, status 2. When Sentry holds nothing for a span, or an error's
+whole line is wanted, the raw lines are read here with `--event error`, `--code` and
+`--incident`. The reports (`--report`, `log_reading.REPORTS`): `slicing` (whether slicing queued, `log_reading.slicing_figures`, from the slice service's
 `slice_job` lines: the slice jobs accepted, `queued`, and how many had another ahead,
 `ahead` more than 0, with the most ahead and a count of `queued` lines carrying no `ahead`
 (written before the slice service gave it); the `refused` lines of `slice.busy`; how many
@@ -3052,11 +3079,7 @@ the Pacific time it ended; and the most `waiting` of a `slice_service_load` line
 identity's slice jobs are counted, since they take the slicer's places as any other),
 `active` (the user keys and groups of each Pacific day),
 `groups` (each group's `slice_ended` by `state` and `delivery_ended` by how it ended),
-`hours` (lines with a user key by Pacific hour, busiest first), `near-limit` (a line marked
-`level` `warning`, `warning` true or an event naming `near_limit`, or a `slice_job` line
-whose `peak_rss_kb` passed 80 percent of its `memory_ceiling_mb` or whose `orca_wall_s`
-passed 80 percent of its `time_limit_s`, as the slice service's phase 3 lines are to carry
-them), `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
+`hours` (lines with a user key by Pacific hour, busiest first), `onshape` (`onshape_call` lines since the start of the Pacific year, by month,
 naming the oldest moment the log holds, since it keeps ninety days) and `sends`
 (`log_reading.report_sends`, from the relay's `send` lines,
 [the line of a send](../contracts/relay-caller.md#the-line-of-a-send): under the heading the
@@ -3074,16 +3097,17 @@ the plate's filament profile, "choice not known" and its answer, and is neither 
 preselected; a `429` line is left out, having reached no rule.
 The last line counts them: `5 sends (3 accepted, 1 refused, 1 repeated), 2 changed`, ending
 `, 1 with the choice not known` when there is such a line; with
-none, "No send in this time."). With `--report errors`
-or `--report slicing`, `--json` prints the report as one JSON object instead (`report`,
-`since`, `until`, `test_identity_lines_left_out`, and the figures: `loop_guard_trips`,
-`flooding_pages` and `groups`, each group's `first` and `last` in Pacific time beside
-`first_utc` and `last_utc`; or `accepted`, `behind_another`, `most_ahead`,
+none, "No send in this time."), and `panel`
+([Reading a page's story](#reading-a-pages-story)). With `--report slicing`, `--json` prints
+the report as one JSON object instead (`report`, `since`, `until`,
+`test_identity_lines_left_out`, and the figures `accepted`, `behind_another`, `most_ahead`,
 `no_count_ahead`, `refused_busy`, `ran`, `ended`, `longest_wait`, `longest_slice` and
-`most_waiting`); the other reports ignore it. These two reports are what
-[the regular look for errors](../.claude/commands/error-look.md) reads
-(`tests/test_log_reading.py`). Statuses: 0, 1 the
-bucket unreadable, 2 a setting or argument refused. The reports `errors`, `active`, `groups`,
+`most_waiting`); the other reports ignore it.
+[The regular look for errors](../.claude/commands/error-look.md) reads Sentry through the
+deploy command's read commands, `--report slicing` here, and raw lines here by `--incident`
+and `--code` (`tests/test_log_reading.py`: the two retired reports refused as unknown, and raw lines
+picked out by incident and by code). Statuses: 0, 1 the
+bucket unreadable, 2 a setting or argument refused. The reports `active`, `groups`,
 `hours` and `sends` leave out the test identity's lines (a line whose `user_key` or `group` is the
 test identity's, `walk_identity.is_test_identity`) and say how many on their second line,
 "(N lines of the test identity, the walk after each deploy, left out)", so that the owner's
@@ -3104,6 +3128,371 @@ secret is added for it (`tests/test_walk_identity.py`).
 
 Accepted: users' names and parts' names stay ninety days, and removing one user's lines on
 request is not designed.
+
+### The sender to Sentry
+
+Guide: [What reaches Sentry](README.md#what-reaches-sentry). Contract:
+[Sentry's kinds and attributes](../contracts/sentry-events.md). Design:
+[the Sentry design](../docs/specs/2026-12-15-sentry-design.md) and
+[its details](../docs/specs/2026-12-15-sentry-design-details.md), as
+[the plan](../docs/plans/2026-12-16-sentry-plan.md) settles them. Built Wed 2026-12-16
+(`penguin_front.sentry`, the only module of `penguin_front` that imports `sentry_sdk`, pinned
+at 2.78.0 in `pyproject.toml`), against the fake sender and a fake ingest. Nothing has been
+sent to real Sentry yet: the calibration run has not happened, so every statement here about
+what real Sentry does with what it receives is believed until it does.
+
+The log bucket keeps every line whole, as before. Sentry gets the errors, the run lines of
+long work, the slow-request and summary lines, the early warnings and the failures a
+signed-in user could act on. The front server sends for itself, the relay, the page and the
+printer connector; the page and the connector load no Sentry library and talk to no outside
+service (`tests/test_sentry_imports.py` reads `wizard/src/`, `onshape/src/` and
+`delivery/connector/` for an import, a script source or an address naming Sentry). The lines
+the front server gathers from the slice service are never routed: the slice service sends its
+own (`tests/test_sentry_gathering.py`).
+
+**From a line to Sentry.** `Log.write_as` keeps the line for the log bucket and then hands a
+copy to `Sender.route` (the log's `sentry`, which `create_app` sets on a real `Log`). Before
+keeping it, the writer asks `Sender.would_error(component, event, fields)` whether the line's
+row can make an error and, if so, puts `incident` on the line (`secrets.token_hex(6)`, 12
+lowercase hexadecimal digits), whether or not a limit then holds the error back; the error
+carries the same id, so `--incident` finds its whole line ([Reading](#the-log)). The two lines
+the log writes of its own failure, `log_bucket_unwritable` and `log_lines_dropped`, are not
+written through `write_as`; `Log._own_failure` gives each an incident and routes it where it
+is made.
+
+**Every event has a row**, `sentry.ROUTES[component][event]`, and every event of the printer
+connector's telemetry the one row `CONNECTOR` (`row_of`). A row's `build(sender, line)` gives
+its offers: an error, a log line of one of the contract's kinds, an early warning, a count of
+an error with no identity, or a sweep run's end. An event with no row is sent nowhere and
+counted in `unrouted`; `tests/test_sentry_routes.py` reads every literal event passed to a
+write in `penguin_front` and in the relay's package with `ast` and fails naming each event
+with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
+
+| Line | Sentry |
+|---|---|
+| front `error`, a code of kind `SERVICE` (`errors.FRONT_REPORTS`, `ONSHAPE_REPORTS`; a code in neither is taken as `SERVICE`), signed in | Error `<Request, Upload or Delivery job> failed inside the service: <code> (front server)`, fingerprint `[front, <code>, <subject>]` |
+| front `error`, `front.unexpected` | Error whoever asked: with the exception fields an unexpected failure, `Unexpected failure: <class> in <top frame's function> (front server)`, fingerprint `[front, <class>, <top frame's file>, <function>]`; without them as the row above |
+| front `error`, `front.sign_in_unavailable` | Error, though nobody is signed in |
+| front `error`, a code of kind `USER`, signed in | Line `user_failure` |
+| front `error`, any other code with no identity | Nothing; counted by code in `unsigned_errors`, on the sweep's finish line |
+| front `error`, a `delivery.*` code | By the relay's kind, then as the rows above: `error_kind` when the line carries it, else asked of the relay's table (`penguin_delivery_relay.errors.kind_of`), as for the front server's own `error` line of a report the relay answered (`printer.PassedReport`), which carries no kind |
+| front `error`, a `slice.*` code | Nothing: the slice service's own line is the one sent |
+| `reduced_form`, hosted | Error `Front server in its reduced form: <sign_in, buckets or other> (front server)`, fingerprint `[front, reduced_form, <what>]`; nothing on one machine |
+| `front_server_restarted` | Error, fingerprint `[front, restarted_without_stop]` ([Two front servers at once](#two-front-servers-at-once)) |
+| `slice_accepted` | Line `slice_accepted` |
+| `sign_in_failing` | Error `Sign-in failing: 3 in a row with none finished (front server)`, fingerprint `[front, sign_in_failing]` |
+| `refused`, signed in | Line `user_failure`; nothing with no identity |
+| `background_work_late`, `background_work_failing` | Error `Background work late: the <work> has not finished for <n> minutes (front server)`, or `Background work failing: the <work> (front server)`, fingerprint `[front, <event>, <work>]` |
+| `background_work_recovered` | Line `container` |
+| `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
+| `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
+| `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
+| `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
+| `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |
+| `sweep_started`, `sweep_progress`, `sweep` | The sweep's run lines `start`, `progress` (`outcome` `running`) and `finish` (`outcome` `ok`), `work` `sweep` |
+| `sweep_failed` | The finish line with `outcome` `failed`, and an error as background work |
+| `sweep_item_failed` | Error `Sweep item failed: <state>, <class> (front server)`, fingerprint `[front, sweep_item_failed, <state>, <class>]`, within its run's limit |
+| `early_warning` | Line `early_warning`, once while it stands, by component, `warning` and `subject` |
+| `slow_request`, `request_summary` | Line `slow` (under the slow ceiling), line `summary` |
+| `start`, `stop`, `front_server_stood_down`, `slice_log_process_changed` | Line `container` |
+| `stop_requests_cut`, `stop_storing_cut`, `stop_background_cut`, `answer_after_stop`, `stop_connector_answers_cut`, `cookie_key_made`, `relay_key_made`, `dev_identity_reachable` | Line `container`, warning |
+| `panel_lines_dropped` | Line `user_failure`, warning, no code |
+| `slice_submitted`, `slice_unknown`, `load`, `sign_in`, `sign_in_trip`, `start_refused`, `front_server_newest`, `front_server_took_up` and every other front event | Nothing (`start_refused` because the sender may not exist yet and the DSN may be the setting refused; Railway's health check reports it) |
+| relay `record_write_failed`, `records_unread`, `record_unreadable`, `record_remove_failed`, `tick_failed`, `connector_request_failed`, `send_choice_failed`, `connector_in_two_groups` | Error `Relay work failed: <event> (relay)`, within the connector's limit when the line names a connector |
+| relay `printer_report_unread` | Error `Printer report not read: <model> (relay)`, fingerprint `[relay, printer_report_unread, <model>, <field>]`, a model or field not of the form `[A-Za-z0-9 ._-]{1,32}` read `unreadable`; for every model, since the notion of a model not yet seen comes with the design of other Bambu Lab models ([what is left before other groups](../docs/plans/2026-12-15-before-other-groups.md)) |
+| relay `send`, `202` and not a repeat | The delivery job's start line (`delivery`, `connector`, `bytes` from `size_bytes`) |
+| relay `delivery` (a page asking a delivery job's progress) | Nothing |
+| relay `delivery_stage`, `delivery_restored` (with `restored` true), `delivery_progress` | The delivery job's progress lines |
+| relay `delivery_ended` | The delivery job's finish line: `outcome` `ok`, `failed` or `stopped` from `ended`, the relay's `code` as `error_code`, `to_printer_s`, `printed_s`, `size_bytes` |
+| relay `delivery_quiet`, `connector_offline`, `printer_outage` | Line `printer_event` |
+| relay `printer_messages_near_ceiling` | Early warning `printer-messages-high`, by connector |
+| every other relay event | Nothing |
+| connector telemetry with a verified token, event `error` | Error `Printer connector failed: <class> in <function> (printer connector)`, fingerprint `[connector, error, <class>, <file>:<function>]`, within the connector's limit; `trace` and `kind` dropped, `frames` and `exception_class` rebuilt from what the connector's own code defines (below) |
+| connector telemetry with a verified token, `level` `warning` | Early warning `connector-warning`, by connector, printer and event |
+| any other connector telemetry, and any without a verified token | Nothing |
+| wizard `failure_report` | By `reports.WHAT_KINDS`: a `what` of the service's kind (`layout_failed`, `page_failed`) an error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]`; one a user can act on (`part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost`) a line `user_failure`; `loop_guard_tripped` an error `Loop guard tripped: <step> (page)`; the notes (`printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`) nothing |
+| wizard `drawing_report`; the panel's lines (`onshape` `panel_*`) | Nothing |
+
+**What each carries** (`Sender._common`; the contract's names). `component` is the line's,
+`wizard` becoming `page` and `onshape` `front`. `code_or_event` is the error code on an error
+or a `user_failure` line, else the event. `subject` comes from a fixed set, never free text:
+the request's route template (Flask's `url_rule`), else its method and the first segment of
+its path when that is one of `FIXED_PREFIXES`, else `other`; outside a request, the work's
+name, a failed loop's name or the event; the page's step for the page's reports. `release`
+is `PENGUIN_RELEASE_COMMIT` (`RELEASE_VARIABLE`), which the deploy command sets, else the
+version; `version` is `PENGUIN_VERSION`; `user_key`, and `user_name` from the request's
+identity or the line; `group`; `serial_end`, the last four characters of a serial number on
+the line. Every log line carries `kind`, its kind's name, which the deploy command's read
+commands ask by (`kind:repeat`, `kind:run`); its attributes go as text, a number or a yes or
+no, a list or an object as its JSON. An error carries `incident` and `title`, under
+`TITLE_CHARS` (100), its variable part cut by `fit`; its tags are `component`,
+`code_or_event`, `subject`, `release` and `incident`, Sentry's `user.id` the user key and
+`user.username` the user's name. A repeat line's `fingerprint` is the fault's fingerprint
+with its parts joined by `|`. The front server's sender passes every field the gate does not
+drop, under the line's own name (the design's "every other field goes"); a reader relies only
+on the contract's names.
+
+**The exception fields.** A failure line written from an exception carries
+`exception_class`, `exception_message` and `frames` beside its `trace` text
+(`errors.frames_of(exc)`: the frames oldest first, at most the innermost `FRAMES_KEPT`, 50,
+each `file`, `line`, `function`, the file named from the folder after the last
+`site-packages` or `src`, never by the machine's path): `front.unexpected`,
+`relay_start_failed`, `loop_failed`, `relay_stop_failed`, `following_failed`,
+`unexpected_exit` and `thread_failed`, and the relay's own failure lines. The router never
+parses `trace`.
+
+**The gate** (`Sender.gate`, `Sender.scrub`), the one place an error or a line is built:
+
+- **The never fields are dropped by name, at any depth** (`NEVER_FIELDS`): part and instance
+  names and the panel's picks (`parts`, `instances`, `where`, `part`, `instance`,
+  `other_instance`, `missing_parts`, `picks`, `description`, which drops a sliced file's
+  one-line description); geometry and file contents (`body`, `size_mm`, `volume_mm3`,
+  `triangles`, `sha256`, `part_sha256`); secrets, headers, cookies and query strings
+  (`access_code`, `token`, `cookie`, `authorization`, `code_hash`, `token_key`, `headers`,
+  `query`, `query_string`, `state`, `download`, `tokens`, `secret`); whole serial numbers and
+  the printer's own messages (`serial`, `printer_serial`, `serial_mark`, `printer_message`,
+  `message_text`); addresses (`address`, `printer_address`, `from`, `to`, `address_now`,
+  `address_then`, `client`, `x_real_ip`, `remote_addr`, `ip`). Some only on some events
+  (`NEVER_ON`): `name` on `part_uploaded`, `file` on the delivery and sliced file lines, `code`
+  on the pairing lines. `state` is kept on `sweep_item_failed`, `printer_outage`,
+  `connector_offline` and `delivery_quiet`, where it names a state of work
+  (`STATE_KEPT_ON`). Every other field goes.
+- **In every string, the exact value of each value in hand is replaced** by `[removed]`, the
+  longest first, none shorter than `SHORTEST_IN_HAND` (6) looked for: each secret the process
+  holds (both cookie keys, the Onshape app's secret, both relay keys in each written form, the
+  R2 key id and secret, the DSN and its key); the request's `Cookie` header and each cookie's
+  value, its `Authorization` and the credential in it, and the user's Onshape tokens on the
+  request's identity; what a thread a request hands work to holds through `sentry.holding`,
+  which only a pick's read uses (`picks._read_pick`, the user's tokens as handed in and as
+  renewed), no other path of the front server holding a user's token or cookie; and the
+  relay's `values_in_hand()` at that moment (the serial numbers, addresses and access codes
+  it holds, [the relay and its caller](../contracts/relay-caller.md)). Then every address
+  becomes `[address]`, by the rule the three senders share (`replace_addresses`, held by the
+  cases of [contracts/examples/sentry-addresses.json](../contracts/examples/sentry-addresses.json)).
+  Each replacement counts in `values_replaced`.
+- **Each text is then cut** at `SENTRY_TEXT_CHARS` (8,192), the error or line then carrying
+  `cut` true: replaced first, so a value in hand across the cut never leaves in part; the
+  log bucket keeps it whole.
+- **Free text that quotes a part name is sent:** Orca's warnings, an exception's message, an
+  account of a failure. That is the design's known limit; the slice service's placement
+  failures, which name parts, are the slice service's to hold back.
+- **The library's own hooks keep only the allowed envelope:** `before_send` keeps
+  `ENVELOPE_KEYS`, the contexts `runtime` and `trace`, the user's `id` and `username`, and of
+  an exception its type, value and each frame's `filename`, `lineno`, `function` and
+  `in_app`; `before_send_log` keeps the library's seven keys of a log line (`LOG_KEYS`; a line
+  without `trace_id` is dropped at Sentry) and every `sentry.*` attribute, and scrubs the
+  other attributes and the body again, with the line's own `event` as the gate had it (so
+  `state` stays on the lines of `STATE_KEPT_ON`).
+
+**One order for every limit** (`Sender.decide`, a fault named by its fingerprint joined by
+`|`; first match wins):
+
+1. **The repeating rule.** A fault in the record and not new again sends a `repeat` line at
+   most once each `REPEAT_LINE_S` (60 s), with its `count` since the last and `first_sent`,
+   and counts against nothing below. A fault is new again when quiet `RETAIN_S` (7 days),
+   when last seen before the running release started (`release_started`), or when its last
+   error is `RESEND_S` (7 days) old. A `once` entry is never new again; the record holds at
+   most `ONCE_ENTRIES` (200) of them, past which a new `once` fault is a line. Of its other
+   entries (faults and early warnings) it holds at most `FAULT_ENTRIES` (1,000): past it the
+   held entry seen least recently is let go first, then the entry seen least recently, and a
+   merged record is held to the same bound; a fault let go is new again when next heard, as
+   one quiet past `RETAIN_S`, so the day's share still bounds what it sends.
+2. **Its source's limit.** One sweep run sends at most `SENTRY_ERRORS_PER_RUN` (20) errors,
+   then lines, and at its end one error `Sentry errors held: <n> in sweep <run> (front
+   server)`; one printer connector's reports make at most `SENTRY_ERRORS_PER_CONNECTOR_DAY` (5)
+   errors a UTC day, a held one sent as a `connector` line.
+3. **The record unread.** Until the record is read, at most `SENTRY_ERRORS_UNREAD` (5).
+4. **The day's share.** `SENTRY_ERRORS_PER_DAY` (20) a UTC day. Past it an error is a line of
+   its kind with `held` true and its title, and once that day one more error, `Sentry errors
+   held: front server reached its 20 today (front server)`.
+
+A fault held back is remembered as held and sends its error once a limit allows.
+
+**Line ceilings**, for each process and UTC day (`CEILINGS`): `RUN_LINES_PER_DAY` (3,000)
+start and finish lines, `RUN_PROGRESS_LINES_PER_DAY` (10,000) progress lines,
+`SLOW_LINES_PER_DAY` (2,000) slow lines and `OTHER_LINES_PER_DAY` (3,000) others. A line past
+its ceiling is held, counted in `lines_held` (and a slow one in `slow_lines_held`), and the
+first of each day printed: `sentry: lines held: <ceiling> lines past <n> today`.
+
+**An early warning** is a line sent once while it stands: its entry in the record, under
+`warning|<component>|<warning>|<subject>` (the connector's and the relay's by their own
+keys), follows the repeating rule's three ways of being new again.
+
+**The record of faults sent** is `sentry/sent.json` in the state bucket (`RECORD_NAME`,
+`format` 1): `day`, `errors_today`, `release_started` (`<release>@<UTC milliseconds>`) and
+`faults`, each `first`, `last`, `sent`, `held` and `once`. `server.build` reads it before the
+application is made, so that what the application writes as it is made (its reduced form) is
+decided against it: none there is an empty record, read; a state bucket that does not answer
+leaves it unread, read again at the next round. After each minute's log file the log's loop
+calls `Sender.round`, which sets `release_started` when the release changed, lets go of
+entries quiet past `RETAIN_S`, and writes the record at most once each `RECORD_WRITE_S`
+(60 s), by the front server at work only (`newest.working`), under the marker it read
+(`if_marker`, or `if_absent`); a write refused because another front server wrote it is read
+again and merged (the union of faults, the latest moments, the larger count), up to three
+tries. A stood-down front server writes nothing. At the stop the front server at work writes
+it once after the drain, and the excepthooks write it at once. Nothing writes it inside a
+request, so a state bucket that hangs on the write holds no answer.
+
+**The library** (`init_sdk`, from `serve`, only when the settings give a DSN): started with
+`default_integrations` and `auto_enabling_integrations` off and the atexit integration alone
+(`shutdown_timeout` 0), so nothing of the library's captures by itself; no local variables,
+an empty `server_name`, no breadcrumbs, logs on; `environment` `production` when the DSN is
+required, else `development`; the release. Its transport (`CountingTransport`) counts what it
+drops in `sentry_drops` and prints each reason and category once (`sentry: not sent: <reason>
+(<category>)`); its batcher of log lines waits `PENGUIN_SENTRY_LOG_FLUSH_S`. The fake
+sender's two doors, `SENDER` (errors) and `LINE_SENDER` (log lines), then become the
+library's; with no DSN they send nowhere, and the gate, the record, the ceilings and the
+counts all still run (`tests/test_sentry_no_dsn.py`). **Nothing is sent or flushed inside a
+request:** the library sends from its own thread, and the one flush is the stop's, after the
+calls of `ctx["at_drain_end"]` and the record, within what is left of the stop's bound and at
+most `SENTRY_FLUSH_S` (2 s), besides an excepthook's. `shutdown` closes the library when
+serving ends.
+
+**Its own faults never reach a write:** `route` never raises; a fault building a row prints
+`sentry: not sent: <class> building <event>` at most once each `FAULT_PRINT_S` (60 s) and
+counts `route_faults`.
+
+**The excepthooks** (`install_hooks`, from `serve`, put back when serving ends):
+`sys.excepthook` writes `unexpected_exit` and `threading.excepthook` writes `thread_failed`
+(with `thread`, the thread's name), each with `trace` and the exception fields, so its row
+offers it to the gate; then the record is written at once, the library flushed for at most
+`SENTRY_FLUSH_S`, and Python's own hook called.
+
+**The printer connector's frames** (`Sender.connector_frames`, `connector_class`): the
+connector's telemetry carries its `trace` as text, `module:function:line` joined by ` > `. A
+frame is kept only when its `module:function` is one the connector's own code defines, read
+with `ast` from its package when the front server packs the connector
+(`sentry.connector_names`, `ConnectorFiles.known_functions`), and its line is a whole number
+under 100,000; any other is dropped and counted in `frames_dropped`. A `kind` that is neither
+a built-in exception nor a class of the connector's own becomes `other`. The title is built
+only from what is kept, so nothing the connector sends as text reaches a title.
+
+**The counts on the sweep's line** (`Sender.counts`, given as `ctx["sentry_counts"]` to the
+sweep's `counts`): since the last sweep, each of `unsigned_errors` (by code), `errors_sent`,
+`sentry_drops`, `lines_held`, `slow_lines_held`, `route_faults` and `values_replaced` that is
+not zero; a quiet sweep's line is as it was.
+
+**The test send** (`python -m penguin_front sentry-test --mark <M>`, `sentry.test_command`;
+the plan's decision 7, no route added for it): `M` is 12 lowercase hexadecimal digits. It
+sends one error, fingerprint `[front, test]`, title `Sentry test error (front server): <M>`,
+and one `container` line titled `Sentry test line (front server): <M>`, through the front
+server's own gate and library, with `PENGUIN_RELEASE_COMMIT` as its release. It plants the
+DSN's key, the documentation-range address `192.0.2.61` (`PLANTED_ADDRESS`), and a made-up
+serial number and access code (`PLANTED_SERIAL`, `PLANTED_ACCESS_CODE`) given to the gate as
+values in hand, none of which may arrive. It writes no record and moves no share, and
+flushes for at most `TEST_FLUSH_S` (10 s). Status 0 when both left, 1 when the library
+dropped one, 2 for an argument or a setting refused, or no DSN. The deploy command's
+`sentry-hosted-test` runs it inside the front container.
+
+### The lines written for Sentry
+
+Each is one line through `Log.write`, kept whole in the log bucket like any other, and
+routed by its row above. Built Wed 2026-12-16 and tested at the log line, with no Sentry; the
+join of each with its row is `tests/test_sentry_front_lines.py` (J3).
+
+- **The accepted line** (`slice_accepted`: `job`, `profile_name`, `profiles_matching`,
+  `override_count`, `plate_id`, `submission_id`, `user_name`, with `user_key`, `group` and
+  `slice`). The slice service never learns a group's names, so this line joins the group, the
+  user and the profile's name to the slice service's own lines by `job`. Only a following that
+  `POST /api/slices` starts, not a repeat's, is handed what the line needs: the plate
+  configuration's `printer`, `filament`, `process` and `overrides`, read from the body already
+  in hand (`slices.plate_profile`). The following's own thread writes the line once, first
+  (`Follower._accept`), so the submit request reads nothing more. The profile is found there
+  (`slices.accepted_profile`) from the group's configuration (`config/<group>.json`, or the
+  built-in default where there is none or one that cannot be used): among the profiles whose
+  printer, filament and process are the plate's and whose every override the plate holds with
+  the same value, those with the most overrides. One: `profile_name` its filament's name and
+  its own (`PETG Structural`), `profiles_matching` 1. None, or a tie: `null` and the count. A
+  plate that cannot be read gives `null` and 0, a configuration the state bucket does not
+  give `null` and `null`, and a fault finding it writes `following_failed`; the line comes
+  all the same. A following started by collecting at start or by a page's ask writes none.
+- **A slice job lost with its slice service process** (`slice_job_lost`: `job`, `waited_s`
+  and `duration_s` as far as the following knows, from its start and the first report past
+  `queued`, `marked`). The one trigger is the following's own call answered
+  `slice.unknown_job` before any final report reached it (`Follower._lost`); a lost slice job
+  is never inferred from a line. The mark `sliced/sentry/lost/<job>.json`
+  (`following.lost_mark_name`, three segments, so the sweep, which takes only
+  `sliced/<user key>/<leaf>`, never reads one, and the lifecycle rule on `sliced/` removes it)
+  is written with `if_absent` on the following's thread before the line: a mark already there
+  (another front server, or this one before a restart) says nothing, and a state bucket that
+  does not answer says it with `marked` false, at most once for each front server alive.
+  `slice.unknown_job` after a final `done`, and `slice.file_gone` with no `stored` or
+  `failed` record, are the sliced file's loss, `sliced_file_lost`, never a second finish line.
+  When the front server and the slice service restart together nobody reports the loss:
+  Sentry shows the slice service's start line with no finish.
+- **Sign-in failing** (`sign_in_failing`: `codes`, the three). `signing_in.FailingInARow`
+  counts, in memory across every address, the callbacks with a trip open that fail
+  `front.sign_in_failed` (the trip's cookie found and its value held) or
+  `front.onshape_unreachable`; at `SIGN_IN_FAILURES_IN_A_ROW` (3) it writes the line and
+  counts again, and every finished sign-in starts the count again. `front.sign_in_refused`,
+  `front.sign_in_limited` and a callback with no trip open never count.
+- **The failure check** (`penguin_front.failure_check`, registered on the application, its
+  loop in `ctx["loops"]`). Every `FAILURE_CHECK_S` (60) the front server at work judges each
+  piece of background work from moments it already holds, the ones the report of the joints
+  reads:
+
+  | `work` | Late after (`LIMITS_S`) | Failing when |
+  |---|---|---|
+  | `sweep` | 1,500 s since its last finish | its last run ended `failed` (`Sweeper.last_outcome`) |
+  | `log_file` | 180 s since the log bucket's last answered write | its last write was refused |
+  | `slice_log` | 60 s since the gathering last read the slice service's log, not judged while `slice_log_unavailable` stands (a silent slice service is that one error, not two) | not judged |
+  | `relay` | 60 s since the relay's last finished tick (`last_tick_at`) | not judged |
+
+  Before a work's first finish, lateness counts from the check's own first run. A work with
+  nothing to judge it by is not judged (a log with no bucket, no relay, or a relay that tells
+  no tick). A work newly in the list writes `background_work_late` or
+  `background_work_failing` (`work`, `since`, `limit_s`) once while it stays (a change of
+  reason writes the new one), and leaving the list writes `background_work_recovered`. `since`
+  is the last good moment when late, the failed run's or write's moment when failing. **The
+  relay's rounds are judged late only, never failing:** a tick that keeps failing finishes
+  none, so it turns late after 60 s, and each failed tick is already its own Sentry error
+  (`tick_failed`). This is a stated limit, recorded in the backlog of
+  [the plan](../docs/plans/penguin-slicer-plan.md#known-future-work). A stood-down front
+  server runs no check and reports nothing failing. The list is the report of the joints'
+  `failing` ([Running hosted](#running-hosted)). At the drain's end the check's module also
+  marks the newest front server's record stopped (`Newest.mark_stopped`,
+  [Two front servers at once](#two-front-servers-at-once)).
+- **Slow requests and summaries** (`penguin_front.requests_timing`). Every request of the
+  page's is timed from the first byte the WSGI application sees to its answer's last byte
+  handed to waitress (a progress stream to its first report), every request of the printer
+  connector's the same through the relay's own WSGI application, which `register` wraps, and
+  each call out to the slice service, R2 and Onshape around the call (their clients' `timer`).
+  Nine types (`PENGUIN_SENTRY_SLOW_S`, the contract's table): `entry` (`GET /`, `/signin`,
+  `/signin/callback`), `transfer` (`POST /api/parts`, a sliced file served), `stream_first`
+  (the two progress streams), `page` (every other request of the page's), `connector`,
+  `connector_fetch`, `call`, `store` and `onshape`. The health routes and the connector's held
+  sync are not timed. A request past its type's threshold writes `slow_request`
+  (`direction` `in` or `out`, `type`, `route` a template, never the path, the query string or a
+  host, `method`, `status`, `duration_s`, `bytes`, `in_flight`, `threads_in_use`, and
+  `user_key` when signed in); a request with no signed-in user writes none, but for the entry
+  type and the connector's requests whose token was not refused. Every request is counted in
+  the summary: every `PENGUIN_SENTRY_SUMMARY_S` (300 s), from its own loop in `ctx["loops"]`,
+  and once more at the drain's end, one `request_summary` for each type with a request in the
+  interval (`count`, the buckets `b_0_1` to `b_inf`, `p50_s`, `p90_s` and `max_s` by nearest
+  rank, `status_5xx`, `status_4xx`, `threads_max`). A summary of the page's requests whose
+  `p90_s` passes `SLOW_P90_ALERT_S` (5.0) over at least `SLOW_P90_MIN_COUNT` (10) requests
+  writes the early warning `requests-slow`. The thresholds start unmeasured: after two weeks
+  of summaries they are moved to where the summaries show the bulk (the backlog entry
+  "Slow-request thresholds moved").
+- **The early warnings** (`early_warning`: `warning`, `subject`, `share`, `limit` and the
+  figures of that warning), each written once while it stands: `memory-high` from the `load`
+  line when the resident memory reaches `MEMORY_HIGH_SHARE` (0.75) of the cgroup's
+  `memory.max` (`load.memory_limit_bytes`; none where it cannot be read or is `max`);
+  `store-retrying` (`early_warnings.StoreRetries`) when the state bucket is tried again
+  `STORE_RETRIES` (5) times in one storing of a sliced file or in any `STORE_RETRY_WINDOW_S`
+  (60 s), counting only the storing's steps the state bucket refused; `run-slow` from a sweep
+  past `RUN_SLOW_SHARE` (half) of its interval; `requests-slow` (above); and from the relay
+  `printer-messages-high` (`printer_messages_near_ceiling`) and from a paired connector
+  `connector-warning`, which the rows make.
+- **The sweep's run lines.** Each sweep of the front server at work writes `sweep_started`
+  with its run id (`secrets.token_hex(6)`), `sweep_progress` (`run`, `elapsed_s`, `checked`)
+  each time another `SWEEP_PROGRESS_S` (60 s) has passed, judged between two items, and ends
+  with `sweep` carrying `run`, `duration_s` and the sender's counts beside its own, or
+  `sweep_failed` with `run` and `duration_s`; `sweep_item_failed` names the run too.
+- **The restart without a stop** (`front_server_restarted`) is under
+  [Two front servers at once](#two-front-servers-at-once).
 
 ### Tests
 
@@ -3154,6 +3543,90 @@ request is not designed.
   request over HTTP through the running server reaches both once (built:
   `tests/test_relay_log.py`).
 - The log folder failing to be written leaves every answer unchanged (built).
+
+The sender to Sentry and the lines written for it (built Wed 2026-12-16, each in
+`make -C front test`, waiting on events and never on a duration, reaching nothing beyond
+loopback; `tests/conftest.py` gives the fake sender as the fixtures `sentry_sent` and
+`sentry_lines` and refuses a DSN that is not loopback, and `tests/sentry_ingest.py` is the
+fake ingest, a receiver on loopback port 0 that can answer, refuse or hold a request until the
+test releases it):
+
+- Only `sentry.py` imports `sentry_sdk`, nothing outside the gate captures (read with `ast`),
+  and no file of the page, the Onshape integration or the connector names Sentry
+  (`tests/test_sentry_imports.py`).
+- Every literal event of `penguin_front` and the relay has a row; an event with no row at run
+  time counts in `unrouted` (`tests/test_sentry_routes.py`).
+- Each row as the table says, table-driven from a line per row, and Onshape's allowance under
+  250 one error a Pacific year (`tests/test_sentry_rows.py`); the page's `what` kinds
+  (`tests/test_reports.py`, additions).
+- `incident` on every line whose row can make an error, held or not, and the two lines that do
+  not pass `write_as` routed (`tests/test_log.py`, additions).
+- The gathering routes nothing, though its lines hold every planted value
+  (`tests/test_sentry_gathering.py`).
+- The never fields dropped at any depth, every other field kept, each text cut with `cut`, and
+  each kind of value in hand and both address shapes replaced and counted
+  (`tests/test_sentry_gate.py`).
+- **The planted values**, on every path of the front server's, the page's and the
+  connector's, against the stand-in relay's `values_in_hand()`: none but a part name in free
+  text arrives, and with the replacement turned off it fails naming each kind
+  (`tests/test_sentry_planted.py`, which alone registers its planted values with the gate
+  rather than with the suite's secret watch); and **J1**, the same on every relay path with
+  the real relay's `values_in_hand()` and its exception fields: a planted serial number and
+  address arrive nowhere but as the serial's last four characters, and with the relay's values
+  in hand taken away the serial number would leave (`tests/test_sentry_planted_relay.py`).
+- **The order of every limit** on a moved clock: a fault every minute for 7 days is one error
+  and its repeat lines; one more after the release changes; repeating 8 days gives two; quiet
+  8 days then back gives two; the day's share plus one gives the share, the held error, a line,
+  and the last fault's error the next day; `once` never resent and bounded; a connector's
+  sixth; a sweep's 21st and its run's end error; the record unread (`tests/test_sentry_decide.py`).
+- The record written at most once a minute by the front server at work, a refused write merged,
+  a stood-down one writing nothing, the excepthook writing at once, and a hanging state bucket
+  holding no request (`tests/test_sentry_record.py`).
+- Titles under 100 characters with the longest name of each field, the unexpected failure's
+  title, tags, fingerprints and `subject` from the fixed set (`tests/test_sentry_titles.py`);
+  the connector's frames and classes kept and dropped (`tests/test_sentry_connector.py`); the
+  exception fields on each line that holds an exception
+  (`tests/test_sentry_exception_fields.py`).
+- No DSN: starts, sends nothing, everything before the send still runs; a DSN not of its form
+  printed once (`tests/test_sentry_no_dsn.py`). The excepthooks (`tests/test_sentry_hooks.py`).
+  The router's own fault, the transport's drops, and a stuck library whose transport waits on
+  an event the test releases while requests are answered and a sweep finishes, its `HANG_S`
+  guarding only a broken test (`tests/test_sentry_faults.py`). The four ceilings
+  (`tests/test_sentry_ceilings.py`). The front server's kinds and attributes equal the
+  contract's example for `front`, both ways (`tests/test_sentry_events_contract.py`, one of
+  the three contract tests, J4).
+- `sentry-test` against the fake ingest: one error and one line ending in the mark, no planted
+  value arriving, no record written, status 1 on a drop (`tests/test_sentry_test_command.py`).
+- The envelope, a real `sentry_sdk` with a transport in memory: every key within the allowed
+  envelope and a planted local value nowhere (`tests/test_sentry_envelope.py`).
+- **The real process** (`tests/test_sentry_real_process.py`), what no fake sender shows: the
+  front server under waitress on port 0 sends to the fake ingest with
+  `PENGUIN_SENTRY_LOG_FLUSH_S` and `PENGUIN_SENTRY_SUMMARY_S` at 0.05; a request raising with
+  planted values in its query string, a header, a cookie and its body arrives with none of
+  them and no `request`; the `request_summary` sent from the background round arrives after
+  the answer; an ingest that never answers holds no request.
+- The accepted line: only a submission's following writes it, once, each built-in profile
+  named, a changed setting giving `null` and 0, a tie giving `null` and its count, a
+  configuration that cannot be read giving `null` with the line still written, the submit
+  request reading nothing more (`tests/test_slice_accepted.py`).
+- The lost slice job: one mark and one line; none from a second front server on the same
+  bucket; `marked` false when the mark cannot be written; `sliced_file_lost` after a final
+  `done`; the sweep reading no mark (`tests/test_slice_lost.py`).
+- Sign-in failing at the third and not the second, a finished sign-in between, and the three
+  codes that never count (`tests/test_signing_in_failing.py`).
+- The failure check on a moved clock, each work late, failing and recovered, the gathering not
+  judged while the slice service is silent, the relay judged by a stand-in's `last_tick_at`,
+  a stood-down front server checking nothing (`tests/test_failure_check.py`); and **J5**, the
+  real relay's `last_tick_at` left past its limit giving `background_work_late` for its
+  rounds (`tests/test_sentry_relay_ticks.py`).
+- Slow requests and summaries, the excluded requests, the calls out timed
+  (`tests/test_requests_timing.py`); the early warnings (`tests/test_load.py`, additions, and
+  `tests/test_early_warnings.py`); the sweep's run lines (`tests/test_sweep_runs.py`).
+- **J3** (`tests/test_sentry_front_lines.py`): each of these lines written by the real code
+  reaches the fake sender as its row says (the restart's error, the lost slice job's finish
+  line and error, sign-in failing, late and failing, slow and summary lines within their
+  ceiling and an early warning once, the sweep's finish line carrying the sender's counts
+  through `ctx["sentry_counts"]`).
 
 ## The page's reports about itself
 
@@ -3553,8 +4026,11 @@ application's context as `newest`):
   `newest_front_server` (`records.FORMATS`, format 1): `boot` (sixteen hexadecimal digits
   made at random for the process), `started_at` (the moment of its claim, RFC 3339 in UTC,
   to the millisecond), `version`, `round` (a count, the number of the write) and
-  `refreshed_at` (the moment of that write, for a person reading the bucket; never
-  compared). A record of the previous release has no `round` and no `refreshed_at`.
+  `refreshed_at` (the moment of that write, for a person reading the bucket, and for the
+  restart's verdict below), and from the Sentry work `stops_marked` (always `true`) and, once
+  its holder has stopped, `stopped_at` (UTC to the millisecond). A record of a release
+  before the rounds has no `round` and no `refreshed_at`; one of a release before the Sentry
+  work has no `stops_marked` and never a `stopped_at`.
 - **Claimed on Railway's traffic, never at the start.** The running server arms its
   `Newest` at its start (`arm`, in `server._begin`) and starts its rounds; until the claim,
   `may_work` answers no without reading and its rounds do nothing. It claims (`claim`, line
@@ -3618,15 +4094,45 @@ application's context as `newest`):
   following: the page's progress stream closes at once (`following_ended`), and its next
   asking, which reaches the newest front server, starts the following there
   ([Following](#following-slice-jobs-and-storing-sliced-files), spec review S13).
+- **Its stop marked** (built with the Sentry work, Wed 2026-12-16; `Newest.mark_stopped`,
+  called once the drain is over from `ctx["at_drain_end"]`, registered by `failure_check`):
+  `stopped_at` is written into the record under the marker read, and only while the record is
+  still this front server's (its `boot`), so a front server stood down never writes over the
+  newer one's. Nothing is written when it never claimed or the state bucket does not answer.
+- **A holder that died is said: the restart without a stop** (`front_server_restarted`). At
+  `claim` the front server first reads the record it is about to replace (one more read of the
+  state bucket, once a process, the plan's decision 6), and at a take-up it has the stale
+  record in hand. A record that carries `stops_marked`, no `stopped_at`, another `boot`, and a
+  `refreshed_at` at least `STALE_ROUNDS` rounds old (six rounds of the record's loop, 30 s
+  at its default) was
+  left by a front server that ended without its stop: one line `front_server_restarted`
+  (`stale_boot`, `stale_version`, and `refreshed_at` and `seen_at` written in Pacific as the
+  error's title needs them, `newest.pacific_span`: the first with its day, `Fri 11-27 11:14`,
+  the second `HH:MM` on the same day, else with its own). The sender makes it the error `Front
+  server restarted without a stop: not seen from <refreshed_at> to <seen_at> (front server)`,
+  fingerprint `[front, restarted_without_stop]`. A record without `stops_marked`, as every
+  release before this one writes it, is never judged, so the first deploy of this release
+  sends nothing; neither does a fresh record, a stopped one, or one the state bucket does not
+  give. **A known false alarm:** a front server whose stop could not be marked (the state
+  bucket not answering at its drain), or whose refreshes failed past the stale bound before a
+  deploy replaced it, is taken for one that died: one error, kept single by the repeating
+  rule. The reading code of before (`read_record`, `_seen`) reads a record holding the two new
+  fields to the same verdicts.
 
 **What both may still write is harmless twice:** a sliced file stored twice is the same bytes
 under the same name; a `stored` or `failed` record is never replaced by `lost`
 ([Following](#following-slice-jobs-and-storing-sliced-files)); the slice service's lines are
 written by whichever front server moves the log's cursor, which is written only if it has
 not changed, and the one refused throws its lines away ([The log](#the-log)); a delivery
-job's permission to start is given once, by the bucket's own check; and the relay reads the
+job's permission to start is given once, by the bucket's own check; the relay reads the
 store before it answers that it does not know a delivery job, a connector or a pairing
-([printer delivery's details](../delivery/README-details.md#two-relays-at-once)).
+([printer delivery's details](../delivery/README-details.md#two-relays-at-once)); a lost slice
+job is said once whatever the front servers, by its mark written with `if_absent`
+([The lines written for Sentry](#the-lines-written-for-sentry)); and the record of faults
+sent is written only by the front server at work, under its marker, a refused write merged
+([The sender to Sentry](#the-sender-to-sentry)). Each sender to Sentry holds its own day's
+share in memory, so two front servers alive at a deploy may each send up to their share that
+day.
 
 ### Tests
 
@@ -3648,7 +4154,15 @@ start given once), `tests/test_stopping.py`
 (`test_the_start_claims_nothing_until_railway_gives_it_traffic`,
 `test_a_request_that_is_not_a_health_check_claims_before_it_is_handled` and
 `test_taking_the_work_up_again_collects_again`, on the running server) and
-`tests/test_previous_records.py` (the record as the previous release writes it).
+`tests/test_previous_records.py` (the record as the previous release writes it). The stop
+mark and the restart (built with the Sentry work): `tests/test_newest.py` (additions: a claim
+over a fresh record, over a stale one with `stopped_at`, or over one shaped as the release
+before writes it, gives nothing; over a stale one with `stops_marked` and no `stopped_at`, one
+`front_server_restarted` with its times in Pacific; a take-up the same verdicts; the new
+fields read by the reading code of before to the same verdicts; `stopped_at` written only
+while the record is the front server's own) and `tests/test_stopping.py` (addition: the end
+of the drain marks the stop in the record); the error it makes, in J3
+(`tests/test_sentry_front_lines.py`).
 
 ## Threads
 
@@ -4171,8 +4685,8 @@ fields `ending_id` (`j` and eight, or `e` and sixteen, lowercase hexadecimal dig
 `what` (`400` `front.bad_request` without them) and dropped with any other; the line is the
 `failure_report` of every other `what`, counted toward the page's reports a minute. A front
 server of before answers `400` to either `what`; the page sends each line once and never again
-after a refusal. The log's report `errors` leaves both out (`log_reading.NOT_ERRORS`): they
-record what a user was shown, not an error met.
+after a refusal. Neither reaches Sentry: they record what a user was shown, not an error met,
+and `reports.WHAT_KINDS` gives both the kind of a note, which routes nowhere.
 
 *Tests:* `tests/test_reports.py::test_the_last_ending_lines`,
 `::test_a_last_ending_line_without_its_fields`,
@@ -4196,8 +4710,8 @@ relay reads of a printer's report, so every place the printer object gives the p
 while a negative or enormous number (two 4,001-digit integers once made an 8.4 kB line) is
 refused. The line is the
 `failure_report` of every other `what`, counted toward the page's reports a minute; it
-records what a user chose, so the log's report `errors` leaves it out
-(`log_reading.NOT_ERRORS`). With the relay's line `send`, whose `preselected` is the relay's
+records what a user chose, so it does not reach Sentry (`reports.WHAT_KINDS` gives it the
+kind of a note). With the relay's line `send`, whose `preselected` is the relay's
 preselection at the moment of the send, it tells a user's choice from a change at the
 printer between the status and the send.
 
@@ -4391,8 +4905,9 @@ what they are built against.
 
 Guide: [Secrets](README.md#secrets).
 
-PenguinSlicer has five secrets. The front server holds four, as settings given to it through
-Railway: the Onshape app's secret (`PENGUIN_ONSHAPE_CLIENT_SECRET`, with its
+PenguinSlicer has five secrets, and with Sentry a sixth, the DSN of its Sentry project, which
+the front server and the slice service each hold. The front server holds five, as settings
+given to it through Railway: the DSN (`PENGUIN_SENTRY_DSN`, below); the Onshape app's secret (`PENGUIN_ONSHAPE_CLIENT_SECRET`, with its
 identifier `PENGUIN_ONSHAPE_CLIENT_ID`, which is not a secret, by the owner's ruling of
 Sat 2026-12-05: it is in every signing-in user's address bar, is set from
 `deploy/settings.toml`, and a log line may show it), from phase 3; the cookie key (`PENGUIN_COOKIE_KEY`, and from
@@ -4520,10 +5035,53 @@ unset`. Neither the key id nor the secret is in the settings' printed form.
 `PENGUIN_BEHIND_RAILWAY_EDGE` is `1` (on) or unset, empty or `0` (off)
 ([Running hosted](#running-hosted)).
 
+**Sentry's settings** (built Wed 2026-12-16, `settings._sentry`; the names and forms are
+[the contract's](../contracts/sentry-events.md#settings)):
+
+- `PENGUIN_SENTRY_DSN`, the DSN of the project `penguinslicer`, a secret. Empty or absent:
+  nothing is sent, and everything before the send still runs. With the requirement `1`, only
+  the hosted form is accepted (`https://<32 lowercase hexadecimal digits>@<host>/<project
+  number>`, a host that is not loopback); with the requirement off, the loopback form too
+  (`http://<32 hex>@<127.x.x.x, localhost or [::1]>:<port>/<number>`), for a test's fake
+  ingest (`settings.dsn_form`). A DSN of neither form with the requirement off sends nothing,
+  and the sender prints `sentry: DSN not of its form, nothing sent` once
+  (`Settings.sentry_dsn_refused`). It is never in the settings' printed form, never quoted in a
+  refusal (its length only), and is replaced wherever it appears in what is sent, with its key.
+  The deploy command's `setup` writes it to each service marked `sentry_dsn = true` in
+  `deploy/settings.toml`, before it writes the requirement; it is never in the repository.
+- `PENGUIN_SENTRY_REQUIRED`: `1`, a DSN absent or not of the hosted form refuses the start,
+  naming `PENGUIN_SENTRY_DSN`, so a hosted release lacking it fails Railway's health check and
+  the release before keeps serving; `0`, empty or absent, not required; any other value
+  refuses the start naming itself. Hosted, `setup` sets it `1`, or `0` in
+  [the off state](../deploy/README.md), which also removes the DSN.
+- `PENGUIN_SENTRY_LOG_FLUSH_S`: the seconds the library's batcher of log lines waits, more
+  than 0 and at most 60; 5.0 unset.
+- `PENGUIN_SENTRY_SLOW_S`: each request type's slow threshold, `type=seconds,...` in the form of
+  `PENGUIN_RELAY_RATE_LIMITS`, over the nine types (`settings.SENTRY_SLOW_S_DEFAULTS`: `page`
+  1.0, `entry` 2.0, `transfer` 10.0, `stream_first` 2.0, `connector` 1.0, `connector_fetch`
+  30.0, `call` 2.0, `store` 10.0, `onshape` 5.0), each named once with seconds above zero; a
+  type left out keeps its default.
+- `PENGUIN_SENTRY_SUMMARY_S`: the seconds between two summaries of the requests, more than 0
+  and at most 3,600, fractions allowed (the real-process test sets 0.05); 300 unset.
+
+`PENGUIN_RELEASE_COMMIT`, the commit the deploy command sets on each service, is read as
+Sentry's `release` (`sentry.RELEASE_VARIABLE`), not as a setting: absent, the version stands
+in. Every other share, ceiling, interval and threshold is a constant of its module
+([The sender to Sentry](#the-sender-to-sentry), [The lines written for Sentry](#the-lines-written-for-sentry)),
+changed by pull request like the settings file. A start refused for any setting
+(`start_refused`) sends nothing to Sentry. Tests: `tests/test_settings.py` (additions: every
+form of the DSN with the requirement `1` and off, a loopback DSN refused with it `1`, the
+requirement's values, the flush, the slow thresholds, the summary interval with a fraction),
+`tests/test_sentry_no_dsn.py`.
+
 Every secret can be replaced, and a planned replacement interrupts nobody who uses
 PenguinSlicer within a week of it; the procedures are in
 [the architecture](../docs/architecture.md#security) and are written in the repository in
 phase 3. The cookie key's two keys are under [Two cookie keys](#two-cookie-keys-and-replacing-one).
+The DSN: the deploy command's `sentry-setup --new-key` makes a new client key, `setup` and a
+deploy of both services give it to them, and `sentry-revoke-key` then revokes the old one; a
+send with a key revoked or disabled is a drop, counted, and changes no answer
+([the deploy command's guide](../deploy/README.md)).
 The Onshape app's secret: no cookie depends on it, so replacing it signs nobody out.
 **Open:** [replacing the Onshape app's secret](README.md#replacing-the-onshape-apps-secret)
 (whether sign-ins fail between Onshape issuing the new secret and the front server having it);
@@ -4668,11 +5226,18 @@ condition that did not hold is); `slice_service` `version` and `heard_at`, the v
 newest line of the slice service's log read and when (`Gatherer.slice_heard`, set in
 `gather_once`), and `slice_log_gathered_at` (`Gatherer.last_gathered`, a round that read the
 log); `log_file_written_at`, the log bucket's last answered write (nothing else of the front
-server writes that bucket). Tested in `tests/test_joints.py`: a fresh process's report, no
+server writes that bucket); and from the Sentry work (built Wed 2026-12-16) `failing`, the
+failure check's list (`FailureCheck.failing`, judged from memory at the moment of asking):
+one `{"work", "reason", "since"}` for each background work late or failing now, `work` one of
+`sweep`, `log_file`, `slice_log` and `relay`, `reason` `late` or `failing`; empty when all is
+well, before the check's first run and on a front server stood down
+([The lines written for Sentry](#the-lines-written-for-sentry)). The report still answers
+`200` with `failing` not empty: it is evidence, and something outside may read it later (no
+uptime monitor reads it now). Tested in `tests/test_joints.py`: a fresh process's report, no
 check refusing it hosted, a state bucket's write answered then refused, a log file written,
 the slice service's version from its newest line read and kept through a round with nothing
 new, an unreachable slice service moving no moment, nothing read but memory and no user's
-name.
+name, and (additions) `failing` held with the report still `200`.
 
 **The deploy check** (`python -m penguin_front check-deploy`,
 `make -C front test-hosted URL= EXPECT= EXPECT_SLICE=`), the hosting design's term,
@@ -4701,7 +5266,10 @@ own, so no two clocks are compared:
   of it (the first is written about a minute after the start);
 - the slice service's log read within `GATHERED_RECENT_S` (60 s; every 5 s when well), else
   "the front server does not reach the slice service"; and its version of the commit
-  expected heard within `SLICE_RECENT_S` (300 s; its version is on a line once a minute).
+  expected heard within `SLICE_RECENT_S` (300 s; its version is on a line once a minute);
+- no background work in `failing`, each one listed named as broken, `background work <reason>:
+  the <work>, since <since>`; a report with no `failing`, from a front server of before,
+  passes (`deploy_check._failing`).
 
 A healthy fresh start passes within a round or two; a front server that cannot reach R2 or
 the slice service fails at the end of the wait, the step's line naming each joint still
@@ -4717,7 +5285,8 @@ line of a version of another commit) and the stand-in relay, the report asked ag
 gathering's round; and each failure against answers a test chooses: each joint broken in
 turn, each bound on its edge passing, a report that is not one or holds no moment, the
 report asked again until it holds and failing after the bounded wait; each of the two
-commits refused when of the wrong form, and both required.
+commits refused when of the wrong form, and both required; an empty `failing` passing and a
+non-empty one named (additions).
 
 **Trying the owner's credential** (`python -m penguin_front check-credentials`,
 `penguin_front.credentials_check`, run by the setup command before it gives Railway
@@ -5796,6 +6365,44 @@ is built:
     printer object's `last_ending` and `printer_notice` passed on from the relay, and the
     page's lines `last_ending_badge_shown` and `last_ending_seen`
     ([The last print's ending and the printer's state: the front server's half](#the-last-prints-ending-and-the-printers-state-the-front-servers-half)).
+
+### Errors and long work in Sentry
+
+Designed in [the Sentry design](../docs/specs/2026-12-15-sentry-design.md), approved
+Wed 2026-12-16, and built by [its plan](../docs/plans/2026-12-16-sentry-plan.md) as units A
+(the seams and settings), B1 (the sender) and B2 (the lines), with the join tests J1, J3, J4
+and J5. Every item is built, Wed 2026-12-16, against the fake sender and a fake ingest only:
+nothing has been sent to real Sentry, and what real Sentry does with what it receives is
+believed until the calibration run (the plan's "The calibration run").
+
+1. **Built: the settings** `PENGUIN_SENTRY_DSN`, `PENGUIN_SENTRY_REQUIRED`,
+   `PENGUIN_SENTRY_LOG_FLUSH_S`, `PENGUIN_SENTRY_SLOW_S` and `PENGUIN_SENTRY_SUMMARY_S`
+   ([Secrets and settings](#secrets-and-settings)).
+2. **Built: the sender** ([The sender to Sentry](#the-sender-to-sentry)): the routing table
+   with a row for every event, the gate, the limits in their one order, the line ceilings,
+   the record of faults sent, the library started bare, the excepthooks, the exception fields
+   on the lines that hold an exception, the incident on every line whose row can make an
+   error, the printer connector's frames, and `python -m penguin_front sentry-test`.
+3. **Built: the lines written for Sentry**
+   ([The lines written for Sentry](#the-lines-written-for-sentry)): the accepted line, the
+   lost slice job with its mark, sign-in failing, the failure check with `failing` in the
+   report of the joints and the deploy check's reading of it
+   ([Running hosted](#running-hosted)), the slow-request and summary lines, the early
+   warnings, and the sweep's run lines.
+4. **Built: the stop mark and the restart without a stop**
+   ([Two front servers at once](#two-front-servers-at-once)).
+5. **Built: the reader's two reports retired** (`errors`, `near-limit`) and its filters
+   `--incident` and `--code` ([The log](#the-log), "Reading").
+6. **Built: `GET /favicon.ico` and `GET /robots.txt`**
+   ([Serving the wizard's pages](#serving-the-wizards-pages)).
+
+Left, with no code to write: the calibration run, which sends the front server's test error
+through `sentry-hosted-test` once the hosted service holds the DSN; and the slow-request
+thresholds, moved after two weeks of summaries (the backlog entry "Slow-request thresholds
+moved"). The rows of the events the other designs of
+[what is left before other groups](../docs/plans/2026-12-15-before-other-groups.md) add
+(a printer of a model not yet seen among them) come with those designs; the routing table's
+test makes each one's build add its rows.
 
 ### In no phase
 

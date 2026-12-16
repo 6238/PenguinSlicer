@@ -1,0 +1,33 @@
+{
+  "about": "The address replacement every sender's gate applies to every string (contracts/sentry-events.md, \"Addresses in every string\"): each text as written, the text as it may leave, and how many addresses were replaced. The suites of front/, slice/ and deploy/ each run every case through their own replacement.",
+  "cases": [
+    {"text": "at 192.0.2.77.", "sent": "at [address].", "replaced": 1},
+    {"text": "could not reach the slice service at 10.20.30.40.", "sent": "could not reach the slice service at [address].", "replaced": 1},
+    {"text": "from 192.0.2.77 then", "sent": "from [address] then", "replaced": 1},
+    {"text": "at 192.0.2.77... and again", "sent": "at [address]... and again", "replaced": 1},
+    {"text": "printer at 192.0.2.77.local now", "sent": "printer at [address].local now", "replaced": 1},
+    {"text": "http://192.0.2.77:8080/x and 192.0.2.78:9", "sent": "http://[address]:8080/x and [address]:9", "replaced": 2},
+    {"text": "[192.0.2.77] (192.0.2.78) <192.0.2.79>", "sent": "[[address]] ([address]) <[address]>", "replaced": 3},
+    {"text": "address=192.0.2.77,192.0.2.78;192.0.2.79", "sent": "address=[address],[address];[address]", "replaced": 3},
+    {"text": "ip192.168.1.5 a_192.168.1.6 192.168.1.7a", "sent": "ip[address] a_[address] [address]a", "replaced": 3},
+    {"text": "padded 010.001.002.003", "sent": "padded [address]", "replaced": 1},
+    {"text": "the name 5.2.0.192.in-addr.arpa", "sent": "the name [address].in-addr.arpa", "replaced": 1},
+    {"text": "to 2001:db8::77.", "sent": "to [address].", "replaced": 1},
+    {"text": "at 2001:db8::77 now", "sent": "at [address] now", "replaced": 1},
+    {"text": "full 2001:0db8:0000:0000:0000:ff00:0042:8329.", "sent": "full [address].", "replaced": 1},
+    {"text": "[2001:db8::77]:443 and (2001:db8::78)", "sent": "[[address]]:443 and ([address])", "replaced": 2},
+    {"text": "mapped ::ffff:192.0.2.1 here", "sent": "mapped [address] here", "replaced": 1},
+    {"text": "mapped ::ffff:192.0.2.1.", "sent": "mapped [address].", "replaced": 1},
+    {"text": "at fe80::1%eth0 then", "sent": "at [address] then", "replaced": 1},
+    {"text": "link fe80::1%eth0.", "sent": "link [address].", "replaced": 1},
+    {"text": "loopback ::1, then 2001:db8::77", "sent": "loopback [address], then [address]", "replaced": 2},
+    {"text": "at 12:34:56 on version 2.78.0 and 1.2.3.4.5", "sent": "at 12:34:56 on version 2.78.0 and 1.2.3.4.5", "replaced": 0},
+    {"text": "1.2.3.4.5.6 and 1.2.3.400 and 1234.5.6.7", "sent": "1.2.3.4.5.6 and 1.2.3.400 and 1234.5.6.7", "replaced": 0},
+    {"text": "999.1.1.1 is no address", "sent": "999.1.1.1 is no address", "replaced": 0},
+    {"text": "at 22:14:05.250Z and 1.2.3", "sent": "at 22:14:05.250Z and 1.2.3", "replaced": 0},
+    {"text": "version 20261127T221405Z-1a2b3c4", "sent": "version 20261127T221405Z-1a2b3c4", "replaced": 0},
+    {"text": "Slic3r::Print::process and Bridge::addEdge", "sent": "Slic3r::Print::process and Bridge::addEdge", "replaced": 0},
+    {"text": "std::string and a:b", "sent": "std::string and a:b", "replaced": 0},
+    {"text": "a ::: b and a :: c", "sent": "a ::: b and a :: c", "replaced": 0}
+  ]
+}

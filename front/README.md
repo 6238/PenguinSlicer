@@ -1249,8 +1249,8 @@ front server's part is small:
   itself: when it first draws an ending's badge, and when the user has seen the ending.
   Each names the ending and how it ended, so the log shows how long users take to come back
   to a print, and whether one user meets the same ending in two browsers. The front server
-  refuses either note without them. These notes are no errors: the report of the errors users
-  met leaves them out.
+  refuses either note without them. These notes are no errors, and nothing of them goes to
+  Sentry ([What reaches Sentry](#what-reaches-sentry)).
 
 ## Restarts and deploys
 
@@ -1419,6 +1419,24 @@ background.
 - **A slice submitted through the old front server** in those seconds is not followed there:
   the page's progress stream closes at once, and the page's next question about its slice
   reaches the new front server, which follows it from then on and stores its sliced file.
+- **A stop is marked, so a crash can be told from a deploy.** When the front server at work
+  has finished draining at its stop, it writes the moment of its stop into its record, but
+  only while the record is still its own, so a front server already stood down never writes
+  over the newer one's. The next front server to claim the work, or to take it up again,
+  reads the record it replaces first. A record left unmarked and not refreshed for thirty
+  seconds belonged to a front server that died without stopping, and the new one says so to
+  Sentry with the times it was last seen and seen gone, in Pacific time
+  ([What reaches Sentry](#what-reaches-sentry)). A record written by the release before this
+  one, which never marks its stops, is never judged, so the first deploy of this release
+  sends nothing. One false alarm is known and accepted: a front server whose stop could not
+  be marked, because the state bucket did not answer at that moment, is taken for one that
+  died, and sends one error, which the rule that a fault is sent once keeps to one.
+- **What both say to Sentry is said once.** A slice job lost with its slice service is
+  reported by whichever front server first leaves its mark in the state bucket; the other
+  finds the mark and says nothing. Only the front server at work writes the record of what
+  it has sent to Sentry, and a write that meets the other's is merged with it. Each holds
+  its own day's allowance of errors, so for the minute of a deploy the two together could
+  send up to twice one front server's day.
 
 A fast test holds each of these with two front servers on one set of buckets.
 
@@ -1465,12 +1483,16 @@ user's: that it is the front server doing the background work; that the state bu
 answered one of its writes since it started, and neither bucket refused its last one; that
 it has written a file of the log since it started, or that its first is not yet due; and
 that it has read the slice service's lines over the private network in the last minute,
-the newest showing the slice service's own commit within the last five. Every moment in
+the newest showing the slice service's own commit within the last five; and the failure
+check's list of background work that is late or failing, empty when all is well
+([What reaches Sentry](#what-reaches-sentry)). The report answers normally whatever that
+list holds: it gives evidence, never a verdict. Every moment in
 that report is the front server's own clock, so no two clocks are compared. A fresh start
 shows it all within a minute or two, so the deploy check asks again for up to two and a
 half minutes. It ends failing, with one plain line naming each joint still broken (the
-front server cannot reach R2, or does not reach the slice service), and the deploy ends
-failing with it.
+front server cannot reach R2, or does not reach the slice service, or a piece of background
+work is late or failing, named with since when), and the deploy ends failing with it. A
+front server of the release before, whose report has no such list, passes that part.
 
 Once the deploy check passes, the walk uses the hosted service as a signed-in user would:
 a made-up user, the test identity, signs in with a cookie the front server's own code makes
@@ -1486,10 +1508,13 @@ While a faulty release serves, users may see the page's retrying and, after 300
 seconds, its message that the server could not be reached; their work stays in the
 browser, and a print already at the printer goes on.
 
-At any other time the owner learns that the service is down from a user or from the
-log, which is read on demand. Something outside the host that asks the service every
-few minutes whether it answers, and tells the owner when it does not, comes later, once
-users rely on the service.
+At any other time the owner learns of trouble from Sentry's mail: an error new to Sentry,
+background work the failure check finds late or failing, or a front server that crashed and
+came back ([What reaches Sentry](#what-reaches-sentry)). A front server that is down sends
+nothing, so the owner hears of an outage when the service returns, or from a user before
+that. Something outside the host that asks the service every few minutes whether it
+answers, and tells the owner when it does not, is not set up (the owner's decision of
+Tue 2026-12-15); the report of the joints holds what it would read.
 
 ### Old and new versions together
 
@@ -1517,11 +1542,20 @@ the new one, and from phase 5 an installed connector keeps working. These rules 
 
 ## Secrets
 
-PenguinSlicer has five secrets. The front server holds four, as settings given to it
-through Railway: the Onshape app's secret, which proves to Onshape that a sign-in comes from
-PenguinSlicer; the cookie key; from phase 5 the relay's secret key,
-which signs the tokens that prove a connector is paired; and the credential that reads and
-writes both buckets. None is in the repository, a bucket, a log line or a page. The Onshape
+PenguinSlicer has five secrets, and with Sentry a sixth: the project's address, which lets a
+service send to PenguinSlicer's Sentry project and which the front server and the slice
+service each hold ([What reaches Sentry](#what-reaches-sentry)). The front server holds five,
+as settings given to it through Railway: the project's address; the Onshape app's secret,
+which proves to Onshape that a sign-in comes from PenguinSlicer; the cookie key; from phase 5
+the relay's secret key, which signs the tokens that prove a connector is paired; and the
+credential that reads and writes both buckets. None is in the repository, a bucket, a log line
+or a page. The project's address is never sent to Sentry either, and anyone holding it could
+spend the Sentry organisation's shared monthly allowance, so only the two services and the
+deploy command hold it. Hosted, it is required, unless the sending is turned off in the
+hosting's settings: a front server without it, or with a value not of its form, does not
+start. Replacing it means a new key made at Sentry, given to both
+services by the hosting's setup and a deploy, and the old key then revoked; while a key is
+disabled or revoked, what the services send is refused and counted, and nothing else changes. The Onshape
 app's identifier is not a secret, by the owner's ruling: every user who signs in sees it in
 the address bar. It is an ordinary setting, written in the repository with the hosting's
 other settings, and the log may show it. The front server reads the app's identifier and
@@ -1691,8 +1725,9 @@ for the sliced plate, naming both places and the slice job. With the relay's own
 each send, which names the filament source preselected at that moment and the one sent, that
 last note tells a user's choice from a change at the printer between the step being shown and
 the send. The front server refuses that note when either place or the slice job's id is not
-of the contract's form, and the report of the errors users met leaves it out, as it leaves out
-the notes about an ending: they record what a user saw or chose, not an error.
+of the contract's form. Like the notes about an ending, it sends nothing to Sentry: these
+notes record what a user saw or chose, not an error
+([What reaches Sentry](#what-reaches-sentry)).
 
 A report never holds a part's bytes or geometry, and never the contents of the
 browser's storage; the front server writes only the fields above and drops anything
@@ -1703,6 +1738,127 @@ browser says it is, so that a broken or hostile page cannot fill the log; it
 reads no report larger than 16 kB, many times an honest one. A report that breaks the
 contract (a field missing, a value off its list, or a number too large for any honest
 figure) is refused and not written.
+
+### What reaches Sentry
+
+The log remembers everything, but it tells nobody anything: a fault sits in the log bucket
+until someone thinks to look. Sentry is the hosted service that tells. It keeps errors and
+log lines and mails the owner when a new error arrives. PenguinSlicer's services send to one
+Sentry project of its own, in a Sentry organisation it shares with the statbotics mirror, the
+owner's other hosted project. A service sends there with the project's address, a secret
+each sending service holds ([Secrets](#secrets)). Sentry tells; the log bucket still
+remembers, every line whole.
+
+**What the front server sends.** It sends for itself, for the relay that runs in its
+process, for the page and for the printer connector. The page and the connector never talk to
+Sentry and load nothing of it: everything they report reaches Sentry, if at all, through the
+front server. The slice service sends its own, so the slice service's lines the front server
+gathers for the log bucket go no further than the bucket; nothing is reported twice. What
+goes:
+
+- **Errors, each a mail when it is new.** A failure of the service; an unexpected failure
+  anywhere in the front server's code, the relay's or the page's; a failure of background
+  work (the log bucket refusing its files, a record that cannot be written, the slice service
+  not answering, a saved configuration the front server cannot use); a slice job lost with the
+  slice service process that held it; a printer connector's own failure; a hosted start in
+  the reduced form; a front server that crashed and came back; sign-in failing for everyone;
+  and Onshape's yearly allowance down to its last 250 calls, because missing that costs a
+  year.
+- **Log lines, never mailed:** a failure a signed-in user could act on, such as a part too
+  large; the start, progress and end of each delivery job and each sweep; one line when a
+  slice job is accepted, with its group, its user and the name of the profile it was made from
+  (the slice service never learns a group's names, so this line is how a slice is tied to who
+  asked for it); slow requests and a summary of request times every five minutes; early
+  warnings; and a few lines about the front server's own life, such as its starts and stops.
+- **Nothing** for the page's notes and drawing summaries, a page's story in Onshape's panel,
+  or the printer's own messages, which stay in the log bucket.
+
+The page's reports are sorted by what failed: a part the page cannot draw, or browser storage
+refused or cleared, is a failure the user can act on and becomes a log line; the page's own
+code failing, or its layout code failing on a part, is a failure of the service and becomes
+an error; the notes about what a user saw or chose send nothing
+([the wizard's guide](../wizard/README.md#what-the-wizard-reports-about-itself)).
+
+**A visitor who is not signed in makes no error**, unless the request broke something in
+PenguinSlicer's own code. In the week before the first regular look, 99 of the 103 error lines
+in the log were probes, a browser asking for the site's small icon, and uploads that did not
+come from the page. So the front server answers the icon and a short file asking search
+engines to stay away, with no sign-in needed, and every other failure of a visitor who is not signed in is counted, by
+its error code, on the next sweep's line rather than sent. Two exceptions, because nobody can sign
+in while they last: signing in that the front server cannot offer at all, and three failed
+sign-ins in a row with none finished between them, each after Onshape came back to a trip the
+front server opened, are each an error.
+
+**A front server that crashed and came back says so.** A front server marks its record in
+the state bucket when it stops cleanly. The next one to start reads the record it replaces;
+one left unmarked and stale means its holder died, and the new one sends an error saying how
+long the service was not seen, so the owner hears of an outage when the service returns. A
+deploy that stopped cleanly sends nothing.
+
+**A slice job lost with its slice service** (the slice service's process killed outright,
+so it could say nothing) is said once by the front server, with the slice job's end, however
+many front servers meet the loss: the first leaves a mark in the state bucket, and the others
+find it. When the front server and the slice service both die at once nobody can tell, and
+Sentry shows the slice's start with no end.
+
+**The failure check.** Every minute the front server judges its background work: the sweep of
+old sliced files, the minute's log file, the gathering of the slice service's lines and the
+relay's rounds. One that has not finished within its limit is late; one whose last run failed
+is failing; either, when new, is an error, and recovery is a line. The sweep is late after 25
+minutes, the log file after 3, the gathering and the relay's rounds after 1. The relay's rounds
+can only be late, never failing: a round that keeps failing never finishes, so it turns late
+after a minute, and each failed round is already an error of its own. The check's verdict is
+also in the front server's public report of its joints, which the deploy check reads.
+
+**Slow requests and early warnings.** A request slower than its type's threshold is a line
+(a page's ordinary request from 1 second, an upload or a download from 10, a call to Onshape
+from 5), with its route, never the address it asked or anything in it, at most 2,000 a day;
+every five minutes a summary of each type's times. The thresholds are guesses for now; after
+two weeks of summaries they move to where the summaries show the bulk. Early warnings say
+something is not yet failing, once while it stands: the front server's memory past three
+quarters of its container's limit, the state bucket needing five retries, a sweep running past
+half its interval, the page's requests running slow, a printer's messages near their day's
+ceiling, and a printer connector's own warning.
+
+**What never goes to Sentry.** Everything an error carries goes, its cause text first (the
+reason a write failed, an exception's message and where it happened, the printer's fault
+text), with ids, user and group names, printer and connector names, and the last four
+characters of a printer's serial number. Three things never go: the inside of a user's
+documents (part and instance names as fields, geometry, file contents), secrets of any kind
+(the keys, tokens, cookies, access and pairing codes, and the project's address), and whole serial numbers and network addresses. Each error and line is built and
+checked in one place in the front server's code before it leaves: fields that hold those by
+design are dropped by name; in every piece of text, the exact value of every secret the
+process holds, of the request's cookie and Onshape tokens, and of every serial number, address
+and access code the relay holds at that moment is replaced, and so is anything shaped like a
+network address. **The known limit:** free text that happens to quote a part's name is sent
+(an exception's message, or an account of a failure that names the part), because cutting it
+would cut the cause. A test plants every kind of forbidden value on every path and fails if
+any but that part name in free text arrives.
+
+**How much is sent, and when a fault is heard again.** A fault is sent once: the same fault
+again is a short line, at most one a minute, counting the repeats. A fault already sent is new
+again, and sends another error, after a quiet week, after a deploy (so a fix that did not hold
+is heard), or after a week of standing without an error. One sweep sends at most 20 errors,
+one printer connector's reports at most 5 a day, and the front server at most 20 a day in all;
+past any of these an error waits as a line, one more error saying so, and is sent once the
+limit allows. The front server keeps its record of what it sent in the state bucket, so a
+deploy forgets nothing. Its lines have day ceilings too, so a runaway fault cannot spend
+Sentry's monthly allowance, which the owner's other project shares.
+
+**Sentry failing never fails the work.** Nothing is sent or waited for inside a request:
+Sentry's library sends from a thread of its own, and a send that Sentry refuses, drops or never
+answers changes no answer; it is counted and said once on standard output. The one wait is at
+a stop, at most two seconds within the stop's own bound. The front server's own fault in
+building an error is caught the same way. A hosted front server without the project's address
+does not start, so a release that lacks it fails its deploy and the release before keeps
+serving. Sending can be turned off by a change to the hosting's settings file, which then
+holds across every later setup and deploy, and stopped at once by disabling the project's key
+in Sentry ([the hosting guide](../docs/guides/hosting.md)).
+
+**Not yet tried against the real Sentry.** All of this is built and tested against stand-ins
+for Sentry. The calibration run, in which an agent sends a marked test error from each service
+and reads it back, has not happened, so everything said here of what Sentry does with what it
+receives is believed until then.
 
 ### Where it goes, and who reads it
 
@@ -1740,16 +1896,17 @@ repository (built in phase 3). There is no credential that only reads the log, b
 owner's decision: the token an agent reads with could also write to and empty every bucket
 of the account and change the domain's records, a cost the owner accepted. It shows every time in
 Pacific time, with its weekday and date, and picks out the lines of one component, one
-group, one user, one connector or one job over the time asked (the last day unless told).
-It gives the reports the architecture asks for: the errors users met, grouped so that one
-fault met fifty times reads as one entry, each with how often it happened, how many
-different users met it (counted, never named), when it was first and last seen and one
-sentence that describes it, with any runaway repetition the service stopped listed before
-them all; whether slicing queued: how many slices were asked for, how many had to wait
+group, one user, one connector or one job over the time asked (the last day unless told),
+and the lines of one error code, or the one line that carries the incident id a Sentry error
+names, so an agent goes from a mail to the whole line in one step. The errors users met, and
+the slices that came near a limit, are read in Sentry, which groups them
+([What reaches Sentry](#what-reaches-sentry)); the command has no report of either, and when
+Sentry holds nothing for a span an agent reads the error lines raw here. Its reports:
+whether slicing queued: how many slices were asked for, how many had to wait
 behind another and the most that were ahead of one, how many were turned away because the
 queue was full, how they ended, and the longest wait before a slice started and the
 longest slice; the users and groups active each day; the slices and prints of each group;
-the busiest hours of the day; the slices that came near a limit; the year's calls to
+the busiest hours of the day; each page's story in Onshape's panel; the year's calls to
 Onshape; and the sends to the printer, one line each with its time, the plate's filament
 profile by its short name, the spool PenguinSlicer preselected, the spool sent, whether the
 user changed it and how the send was answered, then how many sends there were and how many
@@ -1758,12 +1915,13 @@ the printer counts it, from 0, which the report says under its heading). A send 
 the relay could not work out reads "choice not known", counts as neither changed nor
 unchanged, and the last line says how many there were. The log bucket
 keeps ninety days, so the count of calls to Onshape starts at the oldest day it still holds,
-and the report says which day that is. The errors and the slicing figures are
-what an agent reads in a regular look at the errors users meet: about once a day while the
-owner works, an agent offers to run it, judges each group a fault of the service, a
-mistake of a user that clearer words could have prevented, or expected, and records what
-was done about each in a ledger kept in the repository, with nothing in it that names a
-person, a document or a machine. The same command reads the folder that
+and the report says which day that is. A regular look at the errors users meet reads
+Sentry first, through commands kept in the repository, then the slicing figures here: about
+once a day while the owner works, an agent offers to run it, judges each fault a fault of the
+service, a mistake of a user that clearer words could have prevented, or expected, marks
+resolved in Sentry each one whose fix has shipped, and records what was done about each in a
+ledger kept in the repository, with nothing in it that names a person, a document or a
+machine. The same command reads the folder that
 stands for the log bucket on one machine, which is how it is tested. The form of a line is
 in [the architecture](../docs/architecture.md#reading-what-happened).
 
@@ -2435,6 +2593,33 @@ token after the relay's secret key is replaced ([Secrets](#secrets)), and the wa
 front server with the development identity gives when it listens on more than the machine
 itself ([The development identity](#the-development-identity)); and the front server's half
 of [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to).
+
+**Built Wed 2026-12-16: errors and long work in Sentry**
+([What reaches Sentry](#what-reaches-sentry)), tested against stand-ins for Sentry only, with
+nothing yet sent to the real one:
+
+- the front server's sending to Sentry, for itself, the relay, the page and the printer
+  connector: every kind of line given its place (an error, a log line, or nothing), with a
+  test that fails on any line without one; the one place where everything sent is built and
+  checked, keeping out the inside of users' documents, secrets, whole serial numbers and
+  network addresses; a fault sent once and heard again after a quiet week, a deploy or a week
+  standing; the limits on errors for a sweep, a connector and a day, and the day ceilings on
+  lines; the record of what was sent, kept in the state bucket; Sentry's library started so
+  that it sends nothing by itself; and a command that sends one marked test error and line;
+- the new lines: a slice job accepted with its group, user and profile's name; a slice job
+  lost with its slice service, said once; sign-in failing for everyone; the failure check
+  every minute, with its list in the report of the joints and in the deploy check; slow
+  requests and summaries of request times; the early warnings; and each sweep's start,
+  progress and end;
+- the stop marked in the record of the front server at work, and a crash said when the next
+  front server starts ([Two front servers at once](#two-front-servers-at-once));
+- the log command's reports of errors and of slices near a limit retired, read in Sentry
+  instead, and the log's lines picked out by error code and by incident id;
+- the site's small icon and the file for search engines, both with no sign-in.
+
+What is left is the calibration run against the real Sentry, and moving the slow-request
+thresholds once two weeks of summaries exist. The page and the printer connector are
+unchanged: neither talks to Sentry.
 
 **Built of phase 3,** against a stand-in for Onshape, since there was not yet an Onshape app
 of PenguinSlicer's own to try it with:

@@ -180,6 +180,21 @@ class Settings:
     #: From phase 4, for runs on one machine only: the seconds between the page's batches of
     #: lines (PENGUIN_PANEL_LINES_S), written into the page; None, the page's own 2.
     panel_lines_s: float | None = None
+    #: The Sentry project's DSN (PENGUIN_SENTRY_DSN); None: nothing is sent
+    #: (contracts/sentry-events.md, "Settings").
+    sentry_dsn: str | None = field(default=None, repr=False)
+    #: Whether a DSN was given that is of neither form, with the requirement off: nothing is
+    #: sent, and the sender says so once.
+    sentry_dsn_refused: bool = False
+    #: Whether a DSN of the hosted form is required to start (PENGUIN_SENTRY_REQUIRED `1`).
+    sentry_required: bool = False
+    #: Seconds the Sentry library's batcher of log lines waits (PENGUIN_SENTRY_LOG_FLUSH_S).
+    sentry_log_flush_s: float = 5.0
+    #: Each request type's slow threshold in seconds (PENGUIN_SENTRY_SLOW_S), every type of
+    #: SENTRY_SLOW_S_DEFAULTS present.
+    sentry_slow_s: dict = field(default_factory=lambda: dict(SENTRY_SLOW_S_DEFAULTS))
+    #: Seconds between two summary lines of the requests (PENGUIN_SENTRY_SUMMARY_S).
+    sentry_summary_s: float = 300.0
 
     @classmethod
     def from_environ(cls, environ=None):
@@ -259,6 +274,7 @@ class Settings:
             onshape_extra_origin=_extra_origin(env, "PENGUIN_ONSHAPE_EXTRA_ORIGIN",
                                                hosted=base_url.startswith("https://")),
             panel_lines_s=_seconds(env, "PENGUIN_PANEL_LINES_S", None),
+            **_sentry(env),
         )
 
 
@@ -509,6 +525,83 @@ def _rate_limits(env, name):
                                      "as syncs_per_minute=6000, named once, from 1 to 1000000")
         limits[found.group(1)] = int(found.group(2))
     return limits
+
+
+#: The request types of the slow lines and their thresholds in seconds by default
+#: (contracts/sentry-events.md, "Request types"), in the contract's order.
+SENTRY_SLOW_S_DEFAULTS = {"page": 1.0, "entry": 2.0, "transfer": 10.0, "stream_first": 2.0,
+                          "connector": 1.0, "connector_fetch": 30.0, "call": 2.0, "store": 10.0,
+                          "onshape": 5.0}
+#: The DSN's two forms: hosted (https, no port) and on loopback (http, a port), for a test's
+#: receiver. The key is 32 lowercase hexadecimal digits, the project a number.
+_DSN_HOSTED = re.compile(r"https://[0-9a-f]{32}@([A-Za-z0-9.-]+)/[0-9]{1,20}")
+_DSN_LOOPBACK = re.compile(r"http://[0-9a-f]{32}@(127(?:\.[0-9]{1,3}){3}|localhost|\[::1\])"
+                           r":([0-9]{1,5})/[0-9]{1,20}")
+
+
+def dsn_form(value):
+    """`hosted`, `loopback` or None: which of the DSN's forms `value` takes."""
+    hosted = _DSN_HOSTED.fullmatch(value)
+    if hosted:
+        host = hosted.group(1).lower()
+        loopback = host == "localhost" or host.endswith(".localhost") \
+            or re.fullmatch(r"127(\.[0-9]{1,3}){3}", host)
+        return None if loopback else "hosted"
+    found = _DSN_LOOPBACK.fullmatch(value)
+    if found and 1 <= int(found.group(2)) <= 65535:
+        return "loopback"
+    return None
+
+
+def _sentry(env):
+    """Sentry's settings, as Settings' fields. A DSN is a secret: never quoted."""
+    required = env.get("PENGUIN_SENTRY_REQUIRED", "")
+    if required not in ("", "0", "1"):
+        raise SettingError("PENGUIN_SENTRY_REQUIRED", f"{required!r} is neither 1 (a DSN is "
+                                                      "required) nor 0 or unset (not required)")
+    dsn = env.get("PENGUIN_SENTRY_DSN") or None
+    form = None if dsn is None else dsn_form(dsn)
+    if required == "1" and form != "hosted":
+        raise SettingError("PENGUIN_SENTRY_DSN",
+                           "PENGUIN_SENTRY_REQUIRED is 1, and the DSN is "
+                           + ("not given" if dsn is None else
+                              f"a value of {len(dsn)} characters not of the form "
+                              "https://<32 hexadecimal digits>@<host that is not loopback>/"
+                              "<project number>"))
+    return {"sentry_dsn": dsn if form else None,
+            "sentry_dsn_refused": dsn is not None and form is None,
+            "sentry_required": required == "1",
+            "sentry_log_flush_s": _seconds_at_most(env, "PENGUIN_SENTRY_LOG_FLUSH_S", 5.0, 60),
+            "sentry_slow_s": _slow_thresholds(env, "PENGUIN_SENTRY_SLOW_S"),
+            "sentry_summary_s": _seconds_at_most(env, "PENGUIN_SENTRY_SUMMARY_S", 300.0, 3600)}
+
+
+def _seconds_at_most(env, name, default, most):
+    """`_seconds`, at most `most`."""
+    value = _seconds(env, name, default)
+    if value > most:
+        raise SettingError(name, f"{env[name]!r} is more than {most} seconds")
+    return value
+
+
+def _slow_thresholds(env, name):
+    """`page=1.5,onshape=8`: each request type named once with its seconds above zero; a type
+    left out keeps its threshold by default."""
+    thresholds = dict(SENTRY_SLOW_S_DEFAULTS)
+    value = env.get(name)
+    if not value:
+        return thresholds
+    named = set()
+    for part in value.split(","):
+        found = re.fullmatch(r"([a-z_]+)=([0-9]{1,6}(?:\.[0-9]{1,3})?)", part)
+        if not found or found.group(1) not in thresholds or found.group(1) in named \
+                or float(found.group(2)) <= 0:
+            raise SettingError(name, f"{part!r} is not one request type with its seconds above "
+                                     f"zero, such as page=1.5, named once; the types are "
+                                     f"{', '.join(SENTRY_SLOW_S_DEFAULTS)}")
+        named.add(found.group(1))
+        thresholds[found.group(1)] = float(found.group(2))
+    return thresholds
 
 
 def _seconds_or_never(env, name):

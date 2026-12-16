@@ -26,7 +26,10 @@ the millisecond), `now` among them, so a reader compares no two clocks:
   of its log read over the private network says, and when it was read;
 - `slice_log_gathered_at`: when the slice service's log was last read;
 - `log_file_written_at`: when this process last wrote a file of the log (the log bucket's
-  last answered write; the log bucket is written by nothing else of the front server).
+  last answered write; the log bucket is written by nothing else of the front server);
+- `failing`: each background work the failure check finds late or failing now, as
+  `{"work", "reason", "since"}` (failure_check.py), empty when all is well, before the
+  check's first run and on a front server stood down. The report still answers `200`.
 """
 
 from datetime import datetime, timezone
@@ -81,6 +84,7 @@ def report(ctx):
                           "heard_at": None if heard is None else moment(heard[1])},
         "slice_log_gathered_at": moment(getattr(gatherer, "last_gathered", None)),
         "log_file_written_at": log_bucket["last_answered_write_at"],
+        "failing": ctx["failure_check"].failing() if ctx.get("failure_check") else [],
     }
 
 

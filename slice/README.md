@@ -1164,7 +1164,13 @@ naming its id or value.
 **What it holds.** No credentials: no sign-in secret, no key to the state bucket or the log bucket, no
 token of Onshape's or of a printer's. That is why the front server fetches each sliced
 file and each batch of log lines from the slice service, where the slice service would
-otherwise have needed a credential to store them itself. What it does hold is users'
+otherwise have needed a credential to store them itself. Its one secret is the address of
+PenguinSlicer's project in Sentry ([the log](#the-log)), which lets it send errors and log
+lines there and nothing more. Someone who stole it could read nothing with it, but could
+spend the month's allowance of errors that PenguinSlicer shares with the statbotics mirror; that
+is why it is a private setting of the service, never in the repository, and replaced in
+everything the slice service sends. Sentry is the only service outside Railway the slice
+service talks to. Beyond that, what it holds is users'
 models: each part for two hours after its last use, and each sliced file for the moments
 until the front server has stored it.
 
@@ -1294,6 +1300,10 @@ table below, "the service's words" means those two sentences.
 | The slice service has a bug | The service's words. The full trace goes to the log | Tell the team |
 | The slice job is not known (it expired, or the slice service restarted) | From phase 2: if the slice was waiting or running and was submitted less than two hours ago, nothing, the page submits it again by itself. If it had finished, nothing: the page finds its sliced file through the front server, which keeps it until two hours after the slice ended or two hours after its last print ended, whichever is later. Once the sliced file itself has expired, the page keeps the plate and, on its Preview or Send step, says that the slice has expired | Nothing, or slice again |
 | A part is no longer in the part store (phase 2) | Nothing: the page uploads it again and submits again | Nothing |
+
+A user sees nothing new for Sentry. The owner hears of a failure of the service in this
+table as a Sentry error, once while it keeps happening, and a failure a user can act on is a
+Sentry log line with its code, which mails nobody ([Errors and long work, in Sentry](#errors-and-long-work-in-sentry)).
 
 Two endings of a slice job are not failures and appear in no error report: a slice job
 replaced by the same plate's later slice, and one ended because the slice service was
@@ -1439,7 +1449,8 @@ the new front server.
 *Built: one line for every change of a slice job's state, written to the process's
 output and kept for the front server to collect, with the name of the component, the time
 and the user key on every line, and from phase 3 the figures for sizing and three more kinds
-of line.*
+of line; and, built Wed 2026-12-16 and not yet seen working against real Sentry, the slice
+service's own errors and the lines of each slice job sent to Sentry.*
 
 The owner runs the service alone and cannot look at a user's screen, so the log has
 to answer what went wrong and whether the service is the right size. The slice service
@@ -1505,6 +1516,86 @@ and the commit it was built from, is on its line at start and on its line once a
 as it is on its answer to Railway's health check. The deploy check finds the
 slice service's release by it in the log bucket, whether or not the slice service was
 deployed just then. On one machine it has no version.
+
+### Errors and long work, in Sentry
+
+*Built Wed 2026-12-16, tested against stand-ins for Sentry; nothing has been sent to the
+real Sentry yet, so everything said here about what Sentry itself does is believed until
+the first run against it.*
+
+The log bucket keeps everything but tells nobody anything: nothing in it mails the owner
+when the slicer breaks. So the slice service also sends to Sentry, a hosted service that
+collects errors, mails the owner about each new one, and keeps log lines that can be
+searched. The log bucket still gets every line, whole; Sentry gets the lines that matter for
+noticing and understanding a problem. The front server sends to the same Sentry project for
+itself, printer delivery and the page. It does not pass on the slice service's lines it
+gathers, since the slice service has already sent what it sends: each thing is reported once,
+by the component where it happened.
+
+**What becomes a Sentry error, which mails the owner.** A slice that fails inside the
+service (Orca crashed, was killed or is missing, its output cannot be read), titled with the
+failure's code, so the mail says what failed and where in one line under 100 characters. An
+exception in the slice service's own code, with its message and where it
+happened, including one that ends the process, which is sent before the process exits. A
+setting the slice service refuses at start, sent before it exits, naming the setting. And a
+slice service that starts again and finds that the one before it never stopped cleanly:
+it says when the previous one was last seen and which slice jobs it held. That last report
+needs the work folder to outlive the process. It does on one machine; at Railway the folder
+is believed to start empty after a crash, so the report is believed not to come there, and
+the first run against real Sentry checks it. A slice service killed outright by the system
+sends nothing itself; the front server then reports each slice job it held as lost.
+
+**What becomes a log line, which mails nobody.** A failure the user can act on, with its code
+and the user key: the plate too large to slice, two instances too close. These are the
+user's situation, not a fault of the service. A part that does not fit or instances too close
+is never a Sentry error, and its line carries only the code and the figures, never the
+sentence, which names the part. A routine answer to the front server that is no fault (a
+slice job not known after a restart, a file already gone at a deploy) is a quiet line. So is
+the slice service starting and stopping. An early warning, sent once while it stands: a slice
+past 80 percent of the memory ceiling or the time limit, every place taken, the container's
+memory past three quarters of its limit.
+
+**The lines of each slice job.** A slow, stuck or failed slice has to be understood from
+Sentry alone. Each slice job sends a start line when it is accepted (how many parts and
+instances, the bytes uploaded, the printer, filament and process, how many slice jobs were
+ahead, the limits and the estimates), a progress line every 5 seconds while Orca runs (the
+stage Orca reports, how long each stage has taken so far, and Orca's memory now and at its
+peak), and a finish line however it ends (how it ended, the code and Orca's own reason and
+warnings when it failed, the stage it failed in, how Orca exited, the wait, the times, the
+peak beside the ceiling, the size of the sliced file). Five seconds because the plates
+measured at Railway took 4 to 30 seconds: a line a minute would show none of them, while at
+5 seconds they send up to five and a slice at the time limit 48. A shorter slice sends no
+progress line and loses nothing, since its finish line holds every stage's time. The
+interval is a setting. The slice service never learns a user's group or names, so the front
+server sends its own line when it accepts the slice job, and a reader joins the two by the
+slice job's id.
+
+**What never goes.** The inside of a user's documents (part and instance names as fields,
+geometry, the contents of parts and sliced files), secrets, and anything shaped like an IP
+address, which is replaced. Everything else an error carries goes, its cause text included:
+the slice service's own account of a failure and Orca's reason and warnings, each cut at
+8,192 characters (the log bucket keeps them whole). **The known limit:** Orca's warnings and
+the slice service's account of a failure can quote a part's name ("It seems object Bracket #1
+has floating regions"), and that text is sent, but never for the placement failures above.
+
+**Keeping it within the free plan, and quiet.** A fault that keeps happening is mailed once;
+while it goes on, at most one line a minute counts its repeats. It is mailed again only when
+it has been quiet a week, when it comes back after a new release, or when it has stood a
+week since its last mail. One slice job makes at most one error. The slice service sends at
+most 10 errors a day for each slice service process; past that it sends one more saying it
+is holding errors back, and the rest become lines. It remembers what it sent in its work
+folder, so a restart on the same folder does not send a standing fault again. Its lines
+have day ceilings of their own (17,280 progress lines, one slice running all day; 4,000
+start and finish lines; 1,000 others), each counted apart, so a flood of progress lines
+never costs a finish line.
+
+**When Sentry fails.** A send that Sentry refuses, drops or never answers changes no answer
+and holds no slice: it is counted and printed. The slice service's own sending faults are
+caught the same way. At a stop it waits at most one second for what is still to be sent,
+inside the stop's time bound at Railway. A hosted slice service without the project's
+address does not start, so a deploy that lacks it fails its check and the running version
+keeps serving. On one machine, with no address, nothing is sent and everything else runs as
+it would.
 
 ## Taking a new Orca version
 
@@ -1608,6 +1699,17 @@ that leaves a branch unreached fails. Its rules:
   ([Shared plates for the two placement checks](#shared-plates-for-the-two-placement-checks)).
 - **No test can hang.** Behind every wait is a backstop that fails the test and names what
   never happened.
+- **Nothing reaches Sentry.** The fast suite replaces the Sentry sender with a list the test
+  reads, and refuses to run with a real project's address in its environment. The few tests
+  that use the real Sentry library send to a small stand-in receiver on the machine: one
+  checks that what leaves holds only the allowed fields, and two start the slice service as
+  its own process to show that an exception that ends it, and a setting it refuses at start,
+  arrive before it exits. A test plants a part name, a secret and an address on every path
+  the slice service sends from, and fails if any arrives (but the part name in free text,
+  the known limit); with the replacement turned off it fails for each. One test runs each
+  required slicer failure from the stand-in Orca through to what would be sent, and checks
+  there is one finish line for each, with Orca's reason whole, and an error only for a
+  failure of the service.
 - **Any order, any number of times.** The suite is run in random order and repeatedly; a
   test that fails once is fixed at its cause.
 
@@ -1758,6 +1860,16 @@ to its own folder, slices with the real Orca, and stops cleanly at a deploy):
 measurements made on the slice container, and a plate heavier than any measured so far
 ([Unmeasured](#unmeasured)).
 
+**Errors and long work in Sentry, built Wed 2026-12-16 and tested against stand-ins only**
+([Errors and long work, in Sentry](#errors-and-long-work-in-sentry)): the slice service's own
+sending, set up before it reads any other setting so that a refused setting is sent; its
+errors and lines; the start, progress and finish lines of each slice job, with each stage's
+time and Orca's memory from the watchdog's last reading; its limits and its memory of what it
+sent; the report of a restart without a stop; the one-second wait for what is still to be
+sent at a stop; and a test command, run in the slice container, that sends one marked error
+and one marked line. Nothing has been sent to the real Sentry yet: the first run against it,
+which also checks whether the work folder survives a restart at Railway, is still to do.
+
 **Phases 4 and 5 add nothing here.** Parts from Onshape arrive as any part does, and
 printing does not pass through the slice service.
 
@@ -1829,6 +1941,15 @@ page submits again by itself for 300 seconds only. At Railway the new one starts
 old one stops, so a deploy makes no user wait for it; a restart after a crash does. *What
 depends on it:* how high the time limit may be set on one machine. *What is known:* on
 Railway a deployed slice container answered about six seconds after its image was ready.
+
+**Whether the work folder survives a restart at Railway.** *To be learned:* whether the slice
+container's work folder is still there when Railway restarts the slice service after a
+crash. *Why it matters:* the report that the slice service restarted without a stop, and its
+memory of the Sentry errors it already sent, both live in that folder. *What is believed:*
+the folder is not a volume, so it starts empty and neither works there; the report then
+comes on one machine only, and a standing fault sends one more error after each restart.
+*How it is learned:* the first run against real Sentry ends the slice service once with a
+kill while nothing slices, and looks for the report. Nothing in the code changes either way.
 
 **Railway's limit on the body of a request.** *To be learned:* whether a part of 7.5 MB
 passes it. *What depends on it:* the limit on one part. The item is the front server's,

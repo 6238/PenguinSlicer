@@ -1,9 +1,9 @@
 # The regular look at the errors users meet
 
 The ledger of [the regular look for errors](../.claude/commands/error-look.md): one entry
-for each look, newest first. Each entry says the span of the log looked at, the counts, and
-each finding on one line with its outcome. The next look starts where the newest entry's
-span ends.
+for each look, newest first. Each entry says the span looked at, the counts, and each
+finding on one line with its outcome. A look reads Sentry first and the log bucket for the
+figures of slicing. The next look starts where the newest entry's span ends.
 
 This file is public, as the whole repository is. Nothing in it identifies a person, a
 document or a machine: no name, user key, group, email, part or document name, page or
@@ -14,25 +14,38 @@ says what happened in words of its own.
 ## The form of an entry
 
 ```markdown
-## Mon 12-07 09:00 PT to Tue 12-08 10:15 PT
+## Thu 12-17 09:00 PT to Fri 12-18 10:15 PT
 
-Span: `--since 2026-12-07T09:00:00-08:00 --until 2026-12-08T10:15:00-08:00`.
-Errors: 640 in 12 groups, met by 5 users; loop guard trips: 0; pages that flooded their
-log: 0. Slicing: 18 slice jobs accepted, 2 behind another (at most 1 ahead), 0 refused
-because the queue was full, longest wait before starting 41 s, longest slice 95 s.
+Span: `--since 2026-12-17T09:00:00-08:00 --until 2026-12-18T10:15:00-08:00` (1,515 minutes).
+Faults repeating: 2. Sentry errors: 4 in 3 issues (1 new, 1 reopened after deploy, not
+resolved). Failures users could act on: 9 of 3 codes, by 4 users. Early warnings: 1. Runs:
+slice jobs 18 ok, 1 failed, 0 stopped, 0 lost; delivery jobs 3 ok; sweeps 101 ok; deploys
+1 ok. Requests: 2,140, 12 slow lines. Month's use: 31 of 5,000 errors. Issues resolved: 1.
+Slicing: 18 slice jobs accepted, 2 behind another (at most 1 ahead), 0 refused because the
+queue was full, longest wait before starting 41 s, longest slice 95 s.
 
-- front error `front.no_such_request`, 584, 0 users: expected (requests for paths the
-  service does not offer, from no signed-in user); no action.
-- slice part_upload `slice.part_too_large`, 6, 2 users: a user's mistake clearer words
+- slice error `slice.orca_crashed`, 1, 1 user: a fault of the service; fixed in pull
+  request #123, issue resolved.
+- slice user_failure `slice.part_too_large`, 6, 2 users: a user's mistake clearer words
   could prevent; [Known future work entry](plans/penguin-slicer-plan.md#known-future-work).
-- front error `front.slice_unreachable`, 3, 1 user: a fault of the service; fixed in
-  pull request #123.
+- front early_warning `requests-slow`, 1: the page's requests slow for one five-minute
+  summary during a deploy; no action.
 ```
 
-Each finding's outcome is one of: a fix merged, with its pull request; an entry in the
-plan's [Known future work](plans/penguin-slicer-plan.md#known-future-work), linked; or no
-action, with why. The span's times are Pacific, with weekday and date in the heading and as
-RFC 3339 with the zone in the `Span:` line, which the next look passes to the log's reader.
+The counts line gives, for the span: the faults with repeat lines (`sentry-repeating`); the
+Sentry errors and the issues they fell in, new or reopened (`sentry-recent`); the failures
+users could act on (`failures`); the early warnings (`sentry-logs` with
+`QUERY=kind:early_warning`); the runs by work and outcome (`runs`); the requests and the slow
+lines (`requests`); the month's use (`sentry-usage`); the issues the look resolved; then the
+slicing figures from the log's report `slicing`. A finding names the component, the kind or
+event, the error code or warning, the count and the number of users.
+
+Each finding's outcome is one of: a fix merged, with its pull request, and its issue
+resolved; an entry in the plan's
+[Known future work](plans/penguin-slicer-plan.md#known-future-work), linked; or no action,
+with why. The span's times are Pacific, with weekday and date in the heading and as RFC 3339
+with the zone in the `Span:` line, which the next look passes to the log's reader; the
+minutes it covers are what the Sentry commands take (`MIN=`, and `HOURS=` rounded up).
 
 ## Looks
 
@@ -51,7 +64,8 @@ before starting 0.0 s, longest slice 6.8 s.
   signed-in user); no action. A `robots.txt` and a favicon served by the front server would
   remove about 28 of them; it is left until the errors move to Sentry, where each such line
   counts against a monthly allowance
-  ([Known future work, "Errors to Sentry"](plans/penguin-slicer-plan.md#known-future-work)).
+  (the backlog entry "Errors to Sentry", built Wed 2026-12-16 as
+  [the Sentry design](specs/2026-12-15-sentry-design.md), which serves both).
 - front error `front.not_signed_in`, 9, 0 users: expected (requests with no cookie from
   the same automated clients); no action.
 - front error `front.not_from_wizard`, 6, 0 users: expected (uploads without the wizard's

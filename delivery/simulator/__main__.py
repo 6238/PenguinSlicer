@@ -35,15 +35,24 @@ def newly_received(files, seen):
     return names
 
 
+def end_held(steps, hold_end_while):
+    """Whether the last thing the scenario plays (a print's end) waits: `hold_end_while`
+    names a file that exists, and that last step is the only one left. A test makes the file
+    before the print and removes it on the event it waits for, so that a print cannot end
+    before then however fast or slow the machine is."""
+    return bool(hold_end_while) and len(steps) == 1 and os.path.exists(hold_end_while)
+
+
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
-        as_recorded=False, access_code=None):
+        as_recorded=False, access_code=None, hold_end_while=None):
     """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
     What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
     scenario of whole messages goes its own `after_s` after the one before it.
     With `keep_files`, a folder, each file the printer receives is also written there
     whole under its own name, once received, so that whoever runs it can compare it with
-    the file sent (the joined suite does).
+    the file sent (the joined suite does). With `hold_end_while`, a path, the scenario's last
+    step is not played while that file exists (`end_held`).
 
     Each round waits ROUND_SECONDS on `stop` and measures the steps on `clock`: a test
     passes a fake clock and that clock's event, and moves the rounds on itself."""
@@ -101,6 +110,8 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
                 continue
             if playing_since is None:
                 playing_since = clock()
+            if end_held(printer.steps, hold_end_while):
+                continue
             after_s = printer.next_after_s() if as_recorded else None
             if clock() - playing_since >= (step_seconds if after_s is None else after_s):
                 printer.step()
@@ -140,11 +151,15 @@ def main(argv=None):
                         help='the access code it takes (default 12345678), so that a test '
                              'can start it again with another, as a printer whose access '
                              'code was changed at its screen')
+    parser.add_argument('--hold-end-while', default=None, metavar='FILE',
+                        help="do not play the scenario's last step (a print's end) while FILE "
+                             "exists, so that a test decides when the print may end")
     args = parser.parse_args(argv)
     return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
                step_seconds=args.step_seconds, keep_files=args.keep_files,
                upload_bytes_per_second=args.upload_bytes_per_second,
-               as_recorded=args.as_recorded, access_code=args.access_code)
+               as_recorded=args.as_recorded, access_code=args.access_code,
+               hold_end_while=args.hold_end_while)
 
 
 def _access_code(text):

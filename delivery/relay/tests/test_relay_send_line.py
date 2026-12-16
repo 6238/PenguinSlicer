@@ -28,7 +28,9 @@ SPOOL_NAME = 'Polymaker G-Flex'
 CHOICE = {'needs', 'sources', 'nozzle', 'preselected', 'print_from', 'changed'}
 ACCEPTED = {'status', 'group', 'user_key', 'delivery', 'connector', 'slice', 'size_bytes'}
 REPEATED = {'status', 'group', 'user_key', 'delivery', 'slice', 'repeat'}
-REFUSED = {'status', 'code', 'group', 'user_key', 'user_name', 'slice'}
+#: A refusal's code carries its kind beside it (relay-caller.md, "What the front server's
+#: Sentry sender reads").
+REFUSED = {'status', 'code', 'error_kind', 'group', 'user_key', 'user_name', 'slice'}
 
 
 def slot(n, colour, info_idx):

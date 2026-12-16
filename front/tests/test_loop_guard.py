@@ -83,15 +83,15 @@ def at(time, **line):
     return log_reading.moment_of(time), {"time": time, **line}
 
 
-def test_the_reports_show_a_trip_first():
+def test_the_panel_report_shows_a_trip_first():
+    # The report `errors` that put a trip first is retired: a trip is a Sentry error now (the
+    # Sentry design's details, "Where each stream goes"); the page's story still leads with it.
     lines = [at("2026-12-06T18:00:00Z", component="front", event="loop_guard_tripped",
                 where="onshape", page_id="7c1d9e2f-3a4b-4c5d-8e6f-0a1b2c3d4e5f"),
              at("2026-12-06T18:00:01Z", component="wizard", event="failure_report",
                 what="loop_guard_tripped", page="7c1d9e2f-3a4b-4c5d-8e6f-0a1b2c3d4e5f"),
              at("2026-12-06T18:00:02Z", component="front", event="error",
                 code="front.unexpected")]
-    errors = log_reading.report_errors(lines)
-    assert errors[0].startswith("      2  LOOP GUARD TRIPPED")
     panel = log_reading.report_panel(lines)
     assert panel[1] == "  LOOP GUARD TRIPPED 2 times: something on this page repeated without " \
                        "bound and was stopped"
