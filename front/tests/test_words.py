@@ -104,7 +104,9 @@ def assert_readable(code, message, remedy):
 @pytest.mark.parametrize("text", [
     "Start the daemon.", "The PenguinSlicer program has not finished pairing.",
     "Ask at the computer beside the printer.", "PenguinSlicer's printer program 1.0",
-    "Check the computer beside it.", "Ask your team."])
+    "Check the computer beside it.", "Ask your team.",
+    "Run the printer connector on a computer next to the printers.",
+    "Restart the computer at the printer.", "Keep the laptop near a printer."])
 def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
     with pytest.raises(AssertionError):
         assert_readable("front.planted", text, "Try again.")
@@ -112,7 +114,8 @@ def test_a_sentence_with_a_word_a_user_never_reads_is_refused(text):
 
 @pytest.mark.parametrize("text", [
     "Pairing is not finished. The printer connector has not connected yet.",
-    "Check the computer running the printer connector.", "Put it beside the plate."])
+    "Check the computer running the printer connector.", "Put it beside the plate.",
+    "Ask someone at the printer to resume or cancel the paused print."])
 def test_a_sentence_in_the_printer_connectors_words_is_readable(text):
     assert_readable("front.planted", text, "Try again.")
 

@@ -32,6 +32,16 @@ export const SENTENCE_FILES = {
   'preview/preview-errors.js': previewErrors,
 };
 
+// The parts of the patterns that refuse the printer connector's computer placed by distance: one
+// printer or several after an optional determiner and one optional word, never the printer's own
+// thing or the printer connector; the words of pure distance; the words of placing allowed
+// between the computer and them.
+const PRINTERS = String.raw`(?:(?:the|a|an|your|its|each|every|both|all|those|these|that|this|one)\s+)?`
+  + String.raw`(?:[\w-]+\s+)?printers?\b(?!['’]s|\s+connector)`;
+const DISTANCE = String.raw`(?:beside|next\s+to|near(?:by)?|close\s+to)`;
+const PLACING = String.raw`(?:(?:that|which|is|are|was|sits?|sitting|stands?|standing|placed|put|kept|located|`
+  + String.raw`set\s+up|right|just|somewhere|physically)\s+){0,3}`;
+
 // What a user never reads, as words: the contract's list (contracts/scripts/check_user_words.py
 // holds its unambiguous words, all of them here) and the rest of its items put as words.
 export const NEVER_READ = [
@@ -52,11 +62,18 @@ export const NEVER_READ = [
   // role words (the one exception is "the PenguinSlicer team" of the service's words)
   /\bstudents?\b/i, /\bmentors?\b/i, /\badministrators?\b/i, /\bteams?\b/i,
   // the printer connector's one name (the design of Thu 2026-12-03, "The words a user reads"):
-  // never the old names, the bare "connector" or a computer said to be beside the printer. The
-  // contracts' list refuses "beside it" too; here an instance waits "beside it", beside the plate,
-  // so a computer beside anything is caught by "computer beside" instead.
+  // never the old names, the bare "connector" or the computer placed by its distance from the
+  // printer (contracts/error-report.md, "Rules": the computer is on the same network as the
+  // printer). The contracts' list refuses "beside it" too; here an instance waits "beside it",
+  // beside the plate, so a computer beside anything is caught by "computer beside" instead. These
+  // are the contracts' patterns (contracts/scripts/check_user_words.py): "beside", "next to",
+  // "near" or "close to" a printer or printers whoever stands there, and "by" or "at" one only
+  // after the computer, since a person "at the printer" and "reported by the printer" are honest.
   /\bdaemons?\b/i, /(?<!printer )\bconnectors?\b/i, /the PenguinSlicer program/i, /PenguinSlicer's printer program/i,
-  /\bcomputer beside\b/i, /\bbeside (?:the printer|a printer)\b/i,
+  /\bcomputer beside\b/i,
+  new RegExp(String.raw`\b${DISTANCE}\s+${PRINTERS}`, 'i'),
+  new RegExp(String.raw`\b(?:computers?|laptops?|PCs?|machines?|connectors?)\s+${PLACING}`
+    + String.raw`(?:${DISTANCE}|by|at)\s+${PRINTERS}`, 'i'),
 ];
 const TEAM = 'the PenguinSlicer team';
 const CODE = /^wizard\.[a-z_]+$/;
@@ -208,11 +225,16 @@ test('the check finds the printer connector\'s old names, planted, and lets its 
     'PenguinSlicer\'s printer program', 'Restart the connector.', 'Shop H2S does not answer the computer beside it.',
     'No computer beside a printer is showing that code right now.',
     'Wait beside the printer.', 'Stand beside a printer.', 'Two daemons run.', 'Both connectors are paired.',
+    'Run the printer connector on a computer next to the printers.', 'Keep the laptop near a printer.',
+    'Restart the computer that sits close to your 3D printer.', 'Restart the computer by the printer.',
+    'Restart the computer at the printer.', 'Look for a computer nearby the printers.',
   ]) assert.notDeepEqual(forbidden(planted), [], planted);
   for (const allowed of [
     'Pairing is not finished. The printer connector has not connected yet.', 'beside the plate', 'your CAD program',
     'Check that the printer is on and connected to the same network as the computer running the printer connector.',
     'Slab #2 no longer fits on the plate and waits beside it.', '90 instances on the plate, 10 beside it.',
+    'Ask someone at the printer to resume or cancel the paused print, then send this one.',
+    'Look at the printer and clear its screen, then send the print again.', 'Look at the printer\'s screen.',
   ]) assert.deepEqual(forbidden(allowed), [], allowed);
 });
 
