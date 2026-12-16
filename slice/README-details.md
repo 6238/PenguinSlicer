@@ -3187,11 +3187,13 @@ stop: not seen since <time> (slice service)`, the time in Pacific (`HH:MM` on th
 `Ddd MM-DD HH:MM` otherwise), fingerprint `[slice, restarted_without_stop]`, naming the
 slice jobs that process held. A record with `stopped_at` set gives none. One that cannot be
 read is the line `running_record_unreadable` and is written over. On one machine the work
-folder outlives the process, so the report comes. At Railway `/work` is no volume, and a
-container Railway restarts after a failure is believed to start with an empty one, so the
-report is believed not to come there: the calibration run's `sentry-workfolder-check`
-settles it, with no change to the code either way. A slice service process the system kills
-outright sends nothing; the front server shows each slice job it held as lost.
+folder outlives the process, so the report comes. At Railway `/work` is no volume, yet it
+outlives a process that is killed: the calibration run's `sentry-workfolder-check` ended the
+process with SIGKILL on Wed 2026-12-16, the marker it had written in `/work` was there when
+the service served again, and the new process sent the report (seen). A deploy starts a new
+container with an empty `/work`, after a clean stop. A slice service process the system kills
+outright sends nothing itself; the next process reports it, and the front server shows each
+slice job it held as lost.
 
 **The excepthooks** (`Sender.install_hooks`, by `sentry.start`): `sys.excepthook` writes
 `unexpected_exit` and `threading.excepthook` writes `thread_failed` (with `thread`, the
