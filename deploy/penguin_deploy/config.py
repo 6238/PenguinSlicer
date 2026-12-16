@@ -156,17 +156,27 @@ class SentrySettings:
     host: str
     project: str
 
-    def resolved(self, environ):
+    def resolved(self, environ, ask=None):
         """These settings with an empty organisation or host found where the commands run,
         so that nothing identifying is committed: from `SENTRY_ORG` and `SENTRY_HOST` when
-        set, else from what `SENTRY_AUTH_TOKEN` names (`token_names`). A value of the wrong
-        form is not taken, and stays missing."""
+        set, else from what `SENTRY_AUTH_TOKEN` names (`token_names`), else, when `ask` is
+        given and either is still missing, from `ask()`: `(slug, host)` of the one
+        organisation Sentry lists for the token (`sentry.organisation_of`), which raises when
+        there is not exactly one. A value of the wrong form is not taken, and stays missing."""
         named = token_names(environ.get(SENTRY_TOKEN_VARIABLE))
         org = self.org or _taken(environ.get(SENTRY_ORG_VARIABLE), _ORG) or \
             _taken(named.get("org"), _ORG)
         host = self.host or _taken(environ.get(SENTRY_HOST_VARIABLE), _HOST) or \
             _taken(named.get("host"), _HOST)
+        if ask is not None and not (org and host):
+            listed_org, listed_host = ask()
+            org, host = org or listed_org, host or listed_host
         return SentrySettings(org or "", host or "", self.project)
+
+    @staticmethod
+    def takes(org, host):
+        """Whether `org` is of an organisation's slug's form and `host` of the host's."""
+        return bool(_taken(org, _ORG) and _taken(host, _HOST))
 
     def missing(self):
         return [f"{name} (empty under [sentry] in deploy/settings.toml, {variable} not set, "
@@ -184,10 +194,11 @@ SENTRY_HOST_VARIABLE = "SENTRY_HOST"
 def token_names(token):
     """What an organisation's token names: `{"org", "host"}`, each absent when not named.
 
-    BELIEVED, never tried against the real token: an organisation token of Sentry has the
-    form `sntrys_<payload>_<secret>`, its payload base64 of JSON holding `org` (the
-    organisation's slug), `url` and `region_url` (the interface's host, the region's
-    preferred); a user's token (`sntryu_`) names nothing. Never raises, and never gives
+    An organisation token's form is BELIEVED, never tried against a real one:
+    `sntrys_<payload>_<secret>`, its payload base64 of JSON holding `org` (the organisation's
+    slug), `url` and `region_url` (the interface's host, the region's preferred). A user's
+    token (`sntryu_`) names nothing: SEEN on Wed 2026-12-16; the commands then ask Sentry
+    which organisations it can see (`sentry.organisation_of`). Never raises, and never gives
     anything of the token's secret part."""
     import base64
     import json

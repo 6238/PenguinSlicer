@@ -41,6 +41,18 @@ def test_a_command_given_no_client_with_a_token_set_reaches_nothing(monkeypatch,
     assert "made-up-token-7f3a" not in out.getvalue()
 
 
+def test_asking_which_organisations_the_token_sees_goes_through_the_guarded_client(
+        monkeypatch):
+    from penguin_deploy import config
+
+    monkeypatch.setenv("SENTRY_AUTH_TOKEN", "sntryu_MADEUPUSERTOKEN")
+    before = len(conftest.BLOCKED)
+    out = io.StringIO()
+    assert main(["sentry-usage"], out=out, settings=config.load()) == 1
+    assert conftest.BLOCKED[before:] == ["https://sentry.io/api/0/organizations/"]
+    assert "sntryu_MADEUPUSERTOKEN" not in out.getvalue()
+
+
 def test_without_the_guard_the_token_would_be_there(monkeypatch):
     # What the guard removed: a command run with no environment given reads os.environ, which
     # here holds no token, so it stops naming the token and asks nothing.

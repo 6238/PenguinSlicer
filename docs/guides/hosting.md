@@ -120,8 +120,8 @@ run them:
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets, the front server's | setup, the credential check |
 | `SENTRY_AUTH_TOKEN` | The agents' Sentry token, which the owner made for the organisation: it creates the project, reads its DSN, reads errors and lines and resolves issues. No service holds it | every Sentry command; setup, to read the DSN; deploy, to send its own lines and print the month's use |
-| `SENTRY_ORG` (optional) | The Sentry organisation's slug | the Sentry commands, only when the token does not name it |
-| `SENTRY_HOST` (optional) | The address of Sentry's interface for the organisation, `https` with no path | the Sentry commands, only when the token does not name it |
+| `SENTRY_ORG` (optional) | The Sentry organisation's slug | the Sentry commands, only when the token does not name it and Sentry does not list exactly one organisation for it |
+| `SENTRY_HOST` (optional) | The address of Sentry's interface for the organisation, `https` with no path | the Sentry commands, only when the token does not name it and Sentry does not list exactly one organisation for it |
 
 Deploying, the deploy check and the walk need Railway's token alone: the deploy check reads
 no bucket and holds no credential. Without `SENTRY_AUTH_TOKEN`, setup leaves each service's
@@ -131,9 +131,12 @@ deploy goes on without its own Sentry lines.
 `deploy/settings.toml` leaves the Sentry organisation's slug and host empty, because the
 repository is public. A Sentry command finds each in `SENTRY_ORG` and `SENTRY_HOST` when they
 are set, and otherwise in what `SENTRY_AUTH_TOKEN` names when it is an organisation token
-(believed: not yet tried with the real token). When neither gives one, the command stops
-before changing anything and names which is missing; then set the missing variable in the
-shell.
+(believed: not yet tried with a real one). A user token, like the one stored now, names
+neither; the command then asks Sentry once which organisations the token can see, and when
+Sentry lists exactly one it uses that one and its address. When Sentry lists none or
+several, or cannot be asked, the command stops before changing anything, says how many it
+found (naming them only when there are several), and asks for `SENTRY_ORG` and
+`SENTRY_HOST`; set both in the shell and run it again.
 
 When one is absent, the command stops and names it. On the owner's Mac, each is stored in the
 Keychain with `make secret-set SCOPE=popcornpenguins NAME=<variable>` in `~/agents/control`,

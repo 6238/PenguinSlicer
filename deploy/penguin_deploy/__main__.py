@@ -180,10 +180,12 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
     try:
         args = parse(argv)
         settings = settings or config.load()
-        # The organisation and the host, empty in the public settings file, found where the
-        # command runs (the environment, or what the token names).
-        settings = dataclasses.replace(settings, sentry=settings.sentry.resolved(environ))
         redactor = sentry_module.Redactor(sentry_module.secrets_in(environ, settings))
+        # The organisation and the host, empty in the public settings file, found where the
+        # command runs (the environment, what the token names, or else the one organisation
+        # Sentry lists for the token).
+        settings = dataclasses.replace(settings, sentry=_resolved_sentry(
+            args.command, settings.sentry, environ, sentry_opener))
         missing = missing_for(args.command, settings, environ, found)
         if missing:
             raise config.MissingSecret(missing)
@@ -242,6 +244,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
     except (config.Refused, setup_module.Unsafe) as exc:
         say(f"refused: {exc}")
         return 2
+    except sentry_module.OrganisationUnknown as exc:
+        say(f"stopped before anything was changed: {exc}.")
+        return 1
     except config.MissingSecret as exc:
         say("stopped before anything was changed: still to be given: " + ", ".join(exc.names)
             + ". A secret is stored by the owner and reaches the shell as that variable; a "
@@ -256,6 +261,24 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             CloudflareError) as exc:
         say(f"failed: {exc}")
         return 1
+
+
+def _resolved_sentry(command, sentry_settings, environ, opener):
+    """`[sentry]` resolved (`config.SentrySettings.resolved`). A command that reads Sentry
+    with the token in the shell asks Sentry for the organisation when nothing else gives it;
+    when that fails the command stops (`sentry.OrganisationUnknown`), but for the deploy,
+    which goes on without its Sentry lines, as Sentry not answering never changes its
+    outcome."""
+    token = environ.get(TOKENS["sentry"])
+    if not token or command not in SENTRY_COMMANDS + ("sentry-revoke-key", "setup", "deploy"):
+        return sentry_settings.resolved(environ)
+    try:
+        return sentry_settings.resolved(
+            environ, ask=lambda: sentry_module.organisation_of(token, opener=opener))
+    except sentry_module.OrganisationUnknown:
+        if command != "deploy":
+            raise
+        return sentry_settings.resolved(environ)
 
 
 def _walked(status, say):

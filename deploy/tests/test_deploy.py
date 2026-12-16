@@ -536,6 +536,31 @@ def test_without_the_sentry_token_the_deploy_says_so_and_goes_on():
     assert text.endswith("sentry: month's use not read\n")
 
 
+def test_a_deploy_with_a_token_that_names_nothing_sends_to_the_one_organisation_listed():
+    from penguin_deploy import config as deploy_config
+
+    environ = dict(EVERYTHING, SENTRY_AUTH_TOKEN="sntryu_MADEUPUSERTOKEN")
+    sentry, empty = FakeSentry(project=True), deploy_config.load()
+    out, clock = io.StringIO(), Clock()
+    assert main(["deploy", "--commit", NEW], environ=environ, out=out,
+                clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                check=lambda commits: 0, walk=lambda r: 0, found=lambda tool: True,
+                clock=clock, sleep=clock.sleep, settings=empty, sentry_opener=sentry,
+                now=lambda: sentry.now) == 0
+    assert sentry.calls[0] == ("GET", "organizations/") and run_lines(sentry)
+
+    # None listed: the deploy goes on without its Sentry lines, as with no token.
+    sentry, out = FakeSentry(project=True), io.StringIO()
+    sentry.visible = []
+    assert main(["deploy", "--commit", NEW], environ=environ, out=out,
+                clients=(ready(OLD), FakeCloudflare()), git=FakeGit(GIT, main=[OLD, NEW]),
+                check=lambda commits: 0, walk=lambda r: 0, found=lambda tool: True,
+                clock=clock, sleep=clock.sleep, settings=empty, sentry_opener=sentry,
+                now=lambda: sentry.now) == 0
+    assert out.getvalue().startswith("sentry: not sent: no DSN\n")
+    assert sentry.calls == [("GET", "organizations/")]
+
+
 def test_a_project_sentry_will_not_give_the_dsn_of_sends_nothing():
     sentry = FakeSentry()                    # no project penguinslicer
     status, text = command(["deploy", "--commit", NEW], ready(OLD), sentry=sentry)

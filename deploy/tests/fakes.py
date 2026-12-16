@@ -19,7 +19,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-from penguin_deploy import config
+from penguin_deploy import config, sentry
 from penguin_deploy.cloudflare import CloudflareError
 
 #: A made-up Onshape client id, of the real one's form: it ends in `=`.
@@ -402,6 +402,15 @@ class FakeSentry:
         self.dropped = []
         self.org = {"id": "4242", "slug": self.org_slug, "name": "Made Up Organisation",
                     "teams": [{"id": "77", "slug": "made-up-team"}]}
+        # The organisations the token can see, asked at Sentry's default host
+        # (`GET <sentry.DEFAULT_HOST>/api/0/organizations/`). SEEN for a user's token
+        # (`sntryu_`) on Wed 2026-12-16: a list, each entry with `slug` and
+        # `links.regionUrl`, the host the organisation's interface lives at. `listed_at`
+        # records the host each such call reached.
+        self.visible = [{"id": "4242", "slug": self.org_slug, "name": "Made Up Organisation",
+                         "links": {"organizationUrl": "https://made-up-org.example.test",
+                                   "regionUrl": self.host}}]
+        self.listed_at = []
         self.members = [dict(MEMBER, id=str(9001 + 10 * n),
                              user=dict(MEMBER["user"], id=str(9002 + 10 * n)))
                         for n in range(members)]
@@ -468,8 +477,13 @@ class FakeSentry:
         url = urllib.parse.urlsplit(request.full_url)
         body = json.loads(request.data) if request.data and request.full_url.startswith(
             self.host + "/api/0/") else request.data
+        listing = url.path == "/api/0/organizations/"
+        if listing:
+            self.listed_at.append(f"{url.scheme}://{url.netloc}")
         if url.path.startswith("/api/0/"):
-            assert request.full_url.startswith(self.host + "/api/0/"), request.full_url
+            assert request.full_url.startswith(self.host + "/api/0/") or (
+                listing and request.full_url.startswith(sentry.DEFAULT_HOST + "/api/0/")), \
+                request.full_url
             self.token_seen.append(request.get_header("Authorization"))
             status, answer = self._interface(request.get_method(), url.path[len("/api/0/"):],
                                              urllib.parse.parse_qs(url.query), body)
@@ -502,6 +516,8 @@ class FakeSentry:
     def _get(self, parts, query, body):
         org = self.org_slug
         match parts:
+            case ["organizations"]:
+                return 200, list(self.visible)
             case ["organizations", _]:
                 return 200, self.org
             case ["organizations", _, "members"]:

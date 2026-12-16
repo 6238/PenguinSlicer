@@ -56,9 +56,14 @@ makes the default opener raise (`tests/test_no_real_sentry.py`).
 because the repository is public; `project` is `penguinslicer`. Each Sentry command finds
 the organisation's slug in `SENTRY_ORG` and the interface's host in `SENTRY_HOST` when they
 are set, and otherwise in what `SENTRY_AUTH_TOKEN` itself names, when it is an organisation
-token (`config.token_names`; BELIEVED, never tried against a real token). A value of the
-wrong form is not taken. A command that still lacks either stops before it changes anything,
-naming which is missing. The owner supplies nothing new.
+token (`config.token_names`; BELIEVED, never tried against a real one). A user token
+(`sntryu_`) names nothing (SEEN, Wed 2026-12-16): a command that reads Sentry then asks
+`GET https://sentry.io/api/0/organizations/` once (`sentry.organisation_of`) and takes the
+`slug` and `links.regionUrl` of the one organisation listed. None or several listed, or the
+call failing, stops the command before it changes anything, saying how many and that
+`SENTRY_ORG` and `SENTRY_HOST` settle it; the deploy instead goes on without its Sentry
+lines. A value of the wrong form is not taken. Without the token a command stops naming
+the token and whichever of the two is missing. The owner supplies nothing new.
 
 **The commands**, each `make -C deploy <target>` (or `python3 -m penguin_deploy <command>`),
 all outside every suite, every time printed in Pacific time with its weekday and date:

@@ -176,11 +176,13 @@ def test_without_the_token_or_the_organisation_the_commands_stop_naming_them():
     assert main(["sentry-setup"], environ={}, out=out, settings=SETTINGS,
                 sentry_opener=fake) == 1
     assert "still to be given: SENTRY_AUTH_TOKEN" in out.getvalue() and fake.calls == []
+    # Without the token Sentry cannot be asked for the organisation either.
     out = io.StringIO()
-    assert main(["sentry-usage"], environ={"SENTRY_AUTH_TOKEN": TOKEN}, out=out,
+    assert main(["sentry-usage"], environ={}, out=out,
                 settings=config.load(), sentry_opener=fake) == 1
-    assert "org (empty under [sentry] in deploy/settings.toml, SENTRY_ORG not set, and not " \
-           "named by SENTRY_AUTH_TOKEN), host (empty" in out.getvalue()
+    assert "still to be given: SENTRY_AUTH_TOKEN, org (empty under [sentry] in " \
+           "deploy/settings.toml, SENTRY_ORG not set, and not named by SENTRY_AUTH_TOKEN), " \
+           "host (empty" in out.getvalue()
     assert fake.calls == []
 
 
@@ -197,6 +199,54 @@ def test_the_organisation_and_host_the_token_names_are_used_with_an_empty_settin
     assert main(["sentry-usage"], environ={"SENTRY_AUTH_TOKEN": token}, out=out,
                 settings=config.load(), sentry_opener=fake, now=lambda: fake.now) == 0
     assert fake.calls and "MADEUPSECRETPART" not in out.getvalue()
+
+
+USER_TOKEN = "sntryu_MADEUPUSERTOKEN7f3a"
+
+
+def run_with_user_token(fake, argv=("sentry-usage",)):
+    out = io.StringIO()
+    status = main(list(argv), environ={"SENTRY_AUTH_TOKEN": USER_TOKEN}, out=out,
+                  settings=config.load(), sentry_opener=fake, now=lambda: fake.now)
+    return status, out.getvalue()
+
+
+def test_a_token_that_names_nothing_takes_the_one_organisation_sentry_lists():
+    fake = FakeSentry(project=True)
+    status, text = run_with_user_token(fake)
+    assert status == 0
+    assert fake.calls[0] == ("GET", "organizations/") and len(fake.calls) > 1
+    assert fake.calls.count(("GET", "organizations/")) == 1     # asked once
+    assert fake.listed_at == [sentry.DEFAULT_HOST]
+    assert USER_TOKEN not in text and fake.org_slug not in text
+
+
+@pytest.mark.parametrize("plant, words", [
+    (lambda fake: setattr(fake, "visible", []),
+     "Sentry lists 0 organisations for SENTRY_AUTH_TOKEN"),
+    (lambda fake: fake.visible.append({"slug": "second-made-up-org",
+                                       "links": {"regionUrl": "https://de.example.test"}}),
+     "Sentry lists 2 organisations for SENTRY_AUTH_TOKEN (made-up-org, second-made-up-org)"),
+    (lambda fake: setattr(fake, "visible", [{"slug": "made-up-org", "links": {}}]),
+     "Sentry lists 1 organisation for SENTRY_AUTH_TOKEN, without its slug or its host"),
+    (lambda fake: setattr(fake, "visible", ["not an organisation"]),
+     "Sentry lists 1 organisation for SENTRY_AUTH_TOKEN, without its slug or its host"),
+    (lambda fake: fake.refuse.update({("GET", "organizations/"): 401}),
+     "Sentry did not list the organisations SENTRY_AUTH_TOKEN can see (401: refused by "
+     "the test)"),
+    (lambda fake: setattr(fake, "down", True),
+     "Sentry did not list the organisations SENTRY_AUTH_TOKEN can see (nothing answered"),
+])
+def test_no_single_organisation_listed_stops_before_anything_is_changed(plant, words):
+    fake = FakeSentry(project=True)
+    plant(fake)
+    status, text = run_with_user_token(fake, ["sentry-setup"])
+    assert status == 1
+    assert text.startswith("stopped before anything was changed: " + words)
+    assert "SENTRY_ORG and SENTRY_HOST settle it" in text
+    assert fake.calls in ([], [("GET", "organizations/")])
+    if "lists 2" not in words:
+        assert "made-up-org" not in text
 
 
 # The key commands.

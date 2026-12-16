@@ -231,6 +231,42 @@ def pacific(value):
     return moment(value).astimezone(PACIFIC).strftime("%a %m-%d %H:%M PT")
 
 
+#: Where the organisations a token can see are asked when nothing else gives the organisation
+#: and its host (`organisation_of`).
+DEFAULT_HOST = "https://sentry.io"
+
+
+class OrganisationUnknown(Exception):
+    """Sentry did not list exactly one organisation for the token, or could not be asked; the
+    message says how many, and that SENTRY_ORG and SENTRY_HOST settle it."""
+
+
+def organisation_of(token, *, opener=None):
+    """`(slug, host)` of the one organisation `token` can see, asked once at `DEFAULT_HOST`
+    (SEEN for a user's token on Wed 2026-12-16: a list, each entry with `slug` and
+    `links.regionUrl`). Raises `OrganisationUnknown` for none, several, an entry of another
+    form, or a call that failed; only for several are the slugs named."""
+    settle = (f"; {config.SENTRY_ORG_VARIABLE} and {config.SENTRY_HOST_VARIABLE} settle it "
+              "(docs/guides/hosting.md)")
+    status, body = SentryApi(DEFAULT_HOST, token, opener=opener).call("GET", "organizations/")
+    if status != 200 or not isinstance(body, list):
+        raise OrganisationUnknown(f"Sentry did not list the organisations {TOKEN_VARIABLE} "
+                                  f"can see ({detail(status, body)}){settle}")
+    if len(body) != 1:
+        slugs = "" if len(body) < 2 else " (" + ", ".join(
+            str(entry.get("slug")) if isinstance(entry, dict) else "?" for entry in body) + ")"
+        raise OrganisationUnknown(f"Sentry lists {len(body)} organisations for "
+                                  f"{TOKEN_VARIABLE}{slugs}{settle}")
+    entry = body[0] if isinstance(body[0], dict) else {}
+    links = entry.get("links") if isinstance(entry.get("links"), dict) else {}
+    slug, host = entry.get("slug"), links.get("regionUrl")
+    host = host.rstrip("/") if isinstance(host, str) else host
+    if not config.SentrySettings.takes(slug, host):
+        raise OrganisationUnknown(f"Sentry lists 1 organisation for {TOKEN_VARIABLE}, "
+                                  f"without its slug or its host in the form expected{settle}")
+    return slug, host
+
+
 def project_of(api, sentry_settings):
     """PenguinSlicer's project as Sentry answers it, or None when it does not exist; raises
     `SentryRefused` for any other answer."""
