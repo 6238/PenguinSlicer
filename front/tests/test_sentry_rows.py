@@ -104,7 +104,13 @@ ROWS = [
     ("relay", "printer_report_unread", {"connector": "c1", "model": "H2S",
                                         "path": "print.x"},
      [("error", ("relay", "printer_report_unread", "H2S", "print.x"))]),
-    ("relay", "delivery", {"delivery": "d1", "connector": "c1"}, [("line", "run")]),
+    # A delivery job starts at its send (202, not a repeat); `delivery` is a page asking its
+    # progress, which may come every second while it prints.
+    ("relay", "send", {"status": 202, "delivery": "d1", "connector": "c1",
+                       "size_bytes": 1000}, [("line", "run")]),
+    ("relay", "send", {"status": 202, "delivery": "d1", "repeat": True}, []),
+    ("relay", "send", {"status": 409, "code": "delivery.printer_busy", **SIGNED}, []),
+    ("relay", "delivery", {"delivery": "d1", "connector": "c1"}, []),
     ("relay", "delivery_progress", {"delivery": "d1", "share": 0.5}, [("line", "run")]),
     ("relay", "delivery_ended", {"delivery": "d1", "ended": "done", "to_printer_s": 40,
                                  "printed_s": 3600, "size_bytes": 1000},

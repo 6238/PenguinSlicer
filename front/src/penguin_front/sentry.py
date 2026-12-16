@@ -538,6 +538,19 @@ def _relay_delivery(event):
     return Row(build, f"delivery {event}")
 
 
+def _send(_sender, line):
+    """The relay's `send`: a delivery job's start line when the send started one (202, not a
+    repeat); a refused send's failure is the front server's own `error` line."""
+    if line.get("status") != 202 or line.get("repeat") or line.get("delivery") is None:
+        return []
+    fields = {name: line.get(name) for name in ("component", "user_key", "user_name", "group",
+                                                "connector", "slice")
+              if line.get(name) is not None}
+    return [("line", "run", {**fields, "event": "start", "run": line["delivery"],
+                             "work": "delivery_job", "delivery": line["delivery"],
+                             "bytes": line.get("size_bytes")})]
+
+
 def _report_unread(_sender, line):
     model = _bounded(line.get("model"))
     field = _bounded(line.get("path") if line.get("field") is None else line.get("field"))
@@ -682,7 +695,8 @@ ROUTES = {
             "record_remove_failed", "tick_failed", "connector_request_failed",
             "send_choice_failed", "connector_in_two_groups")},
         "printer_report_unread": Row(_report_unread, "printer report unread"),
-        "delivery": _relay_delivery("start"),
+        # The delivery job starts at its send; `delivery` is a page asking its progress.
+        "send": Row(_send, "delivery start"), "delivery": NONE,
         "delivery_stage": _relay_delivery("progress"),
         "delivery_restored": _relay_delivery("progress"),
         "delivery_progress": _relay_delivery("progress"),
@@ -691,7 +705,7 @@ ROUTES = {
         "printer_outage": PRINTER_EVENT,
         "printer_messages_near_ceiling": Row(_near_ceiling, "printer messages near ceiling"),
         **{event: NONE for event in (
-            "send", "printer_message", "pair", "unpair", "token_collected", "token_key_moved",
+            "printer_message", "pair", "unpair", "token_collected", "token_key_moved",
             "token_reissued", "connection_change", "connection_change_result_dropped",
             "printer_ending", "printer_notice", "connector_request", "stop_print",
             "relay_started", "relay_stopped", "relay_stood_down", "relay_took_up",
@@ -1607,14 +1621,48 @@ def dsn_key(dsn):
     return dsn.split("://", 1)[-1].split("@", 1)[0]
 
 
+#: The values a thread working for a request outside it holds in hand (`holding`): each a
+#: callable giving the values at the moment of an event.
+_HELD = threading.local()
+
+
+class holding:
+    """`with sentry.holding(values):` the thread holds in hand what `values()` gives at each
+    event, as a request holds its cookie and tokens: for work a request hands to a thread of
+    its own (a pick's read, `picks._read_pick`), which carries the user's Onshape tokens
+    where no request is in hand."""
+
+    def __init__(self, values):
+        self._values = values
+
+    def __enter__(self):
+        held = getattr(_HELD, "values", None)
+        _HELD.values = [*(held or []), self._values]
+        return self
+
+    def __exit__(self, *_exc):
+        _HELD.values = _HELD.values[:-1]
+        return False
+
+
+def _held_values():
+    values = set()
+    for give in getattr(_HELD, "values", None) or []:
+        try:
+            values.update(str(v) for v in give() if isinstance(v, str) and v)
+        except Exception:  # noqa: BLE001 - a holder that cannot say holds nothing back
+            pass
+    return values
+
+
 def _request_values():
     """The cookie and `Authorization` values of the request in hand, and the user's Onshape
-    tokens it holds."""
+    tokens it holds; and what the thread holds in hand for a request (`holding`)."""
     from flask import g, has_request_context, request
 
     if not has_request_context():
-        return set()
-    values = set()
+        return _held_values()
+    values = _held_values()
     header = request.headers.get("Cookie")
     if header:
         values.add(header)

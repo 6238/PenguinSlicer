@@ -97,6 +97,50 @@ def test_anything_shaped_like_an_address_is_replaced(tmp_path, clock, text, expe
     assert sender.scrub(text) == expected
 
 
+def test_a_thread_working_for_a_request_holds_the_users_tokens_in_hand(
+        tmp_path, clock, sentry_sent):
+    # Outside a request the gate knows no token, but what the thread holds (`holding`).
+    _sender, log, _said = routed(tmp_path, clock)
+    with sentry.holding(lambda: ["PLANTEDACCESS7f3a", 7]):
+        log.write("following_failed", slice="j1", detail="PLANTEDACCESS7f3a")
+    clock.advance(8 * 86400)
+    log.write("following_failed", slice="j1", detail="PLANTEDACCESS7f3a")
+    held, unheld = (repr(event) for event in sentry_sent)
+    assert "PLANTEDACCESS7f3a" not in held and "PLANTEDACCESS7f3a" in unheld
+
+
+def test_a_picks_read_holds_the_users_tokens_in_hand_in_its_own_thread(
+        tmp_path, clock, sentry_sent):
+    import threading
+    from types import SimpleNamespace
+
+    from penguin_front import picks
+
+    _sender, log, _said = routed(tmp_path, clock)
+    app = front(tmp_path, clock)
+    renewed = SimpleNamespace(tokens={"access": "PLANTEDRENEWED7f3a"})
+    identity = SimpleNamespace(tokens={"access": "PLANTEDACCESS7f3a", "expires": 1})
+
+    class Pick:
+        calls = SimpleNamespace(identity=renewed)
+        ctx = {"clock": clock}
+
+        def make(self):
+            log.write("following_failed", slice="j1",
+                      detail="PLANTEDACCESS7f3a PLANTEDRENEWED7f3a")
+            raise RuntimeError("stop here")
+
+        def end(self, _code):
+            pass
+
+    read = SimpleNamespace(done=threading.Event(), renewed=None, error=None)
+    thread = threading.Thread(target=picks._read_pick, args=(app, Pick(), identity, read))
+    thread.start()
+    thread.join(10)                                  # a hang guard only
+    text = repr(sentry_sent)
+    assert sentry_sent and "PLANTEDACCESS7f3a" not in text and "PLANTEDRENEWED7f3a" not in text
+
+
 def test_the_requests_cookie_authorization_and_onshape_tokens_are_replaced(
         tmp_path, clock, sentry_sent, monkeypatch):
     sender, log, _said = routed(tmp_path, clock)

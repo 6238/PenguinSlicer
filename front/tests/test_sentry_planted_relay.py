@@ -42,7 +42,8 @@ TEXT = f"printer {SERIAL} at {ADDRESS}"
 #: What each relay row needs to make what it makes.
 NEEDED = {"delivery": "d1", "connector": "c1", "group": "g-1", "user_key": "u-1",
           "code": "delivery.request_too_large", "error_kind": "service", "ended": "failed",
-          "model": "H2S", "path": "print.x", "warning": "printer-messages-high"}
+          "model": "H2S", "path": "print.x", "warning": "printer-messages-high",
+          "status": 202, "size_bytes": 1000}
 
 
 @pytest.fixture(autouse=True)
