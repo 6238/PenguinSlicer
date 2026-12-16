@@ -1,0 +1,15 @@
+{
+  "about": "What each sender's test send (`sentry-test`) plants, none of which may arrive at Sentry (contracts/sentry-events.md, \"What a test send plants\"). Every sender also plants its DSN's key, which is a secret and so is not written here: the deploy command's `sentry-test` is given it. Each value is matched exactly, letter case included, in every item read back; no word of a test send's own text counts. The suites of front/ and slice/ hold their senders' planted values to their entry, and the suite of deploy/ holds `sentry-test`'s list to every entry, so the senders and the reader cannot drift apart.",
+  "dsn_key": "the DSN's key",
+  "senders": {
+    "front": {
+      "address": "192.0.2.61",
+      "serial_number": "0938TESTSERIALQZXW",
+      "access_code": "TESTACCESS61"
+    },
+    "slice": {
+      "address": "192.0.2.10"
+    },
+    "deploy": {}
+  }
+}

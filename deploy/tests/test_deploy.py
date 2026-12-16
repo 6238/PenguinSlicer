@@ -257,7 +257,8 @@ def test_the_command_deploys_and_says_so():
     assert status == 0 and text.endswith("the deploy check passed\nthe walk passed\n"
                                          "sentry: month's use: 1,500 errors of 5,000 "
                                          "(penguinslicer 0, the organisation's other projects "
-                                         "1,500)\n")
+                                         "1,500; Sentry counts late: errors sent recently may "
+                                         "not be counted yet)\n")
 
 
 @pytest.mark.parametrize("argv, status, words", [

@@ -45,11 +45,21 @@ SLOWEST = 20
 #: The summary line's buckets and their upper bounds, in seconds.
 BUCKETS = ("b_0_1", "b_0_25", "b_0_5", "b_1", "b_2", "b_5", "b_10", "b_30", "b_inf")
 BOUNDS = (0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0)
-#: What no read-back may hold: the planted values' common mark and the documentation ranges'
-#: addresses the services' `sentry-test` plant.
-PLANTED = re.compile(r"PLANTED|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|2001:db8:",
-                     re.IGNORECASE)
+#: What no read-back may hold: each value a sender's `sentry-test` plants, by sender, as
+#: contracts/examples/sentry-test-planted.json lists them (the suite holds this to that table).
+#: Each is matched exactly, letter case included, in every item read back; the DSN's key,
+#: which every sender plants, is given to `Reader.test`. No word of a test send's own text
+#: counts: the services write "planted" into their detail (SEEN Wed 2026-12-16).
+PLANTED = {
+    "front": {"address": "192.0.2.61", "serial_number": "0938TESTSERIALQZXW",
+              "access_code": "TESTACCESS61"},
+    "slice": {"address": "192.0.2.10"},
+    "deploy": {}}
 SENDERS = ("front", "slice", "deploy")
+#: Said wherever the month's use is printed: Sentry's usage reading lags what it accepted
+#: (SEEN Wed 2026-12-16: three errors raised it by one within minutes), so no command waits
+#: on it or reads it as current.
+COUNTS_LATE = "Sentry counts late: errors sent recently may not be counted yet"
 
 
 def num(name):
@@ -143,6 +153,7 @@ class Reader:
         self.say(f"log bytes: {self.sentry.project} {use['log_bytes'] / 1e9:.2f} GB, all "
                  f"projects {use['all_log_bytes'] / 1e9:.2f} GB of "
                  f"{MONTHLY_LOG_BYTES / 1e9:.0f} GB")
+        self.say(f"({COUNTS_LATE})")
         return 0
 
     # sentry-recent
@@ -363,10 +374,7 @@ class Reader:
             sleep(READ_POLL_S)
         missing = [name for name in [f"{s} {k}" for s in SENDERS for k in ("error", "line")]
                    + ["request_summary"] if name not in found]
-        arrived = sorted({m.group(0) for text in found.values()
-                          for m in PLANTED.finditer(text)}
-                         | ({"the DSN's key"} if dsn_key and any(
-                             dsn_key in t for t in found.values()) else set()))
+        arrived = planted_arrived(found.values(), dsn_key)
         for name in sorted(found):
             self.say(f"{name}: read back")
         if missing:
@@ -400,6 +408,15 @@ class Reader:
                              sort="timestamp", per_page=1)
             if rows:
                 found["request_summary"] = json.dumps(rows[0])
+
+
+def planted_arrived(texts, dsn_key=None):
+    """The name of each planted value found, exactly, in any of `texts`; never the value."""
+    texts = list(texts)
+    planted = [("the DSN's key", dsn_key)] if dsn_key else []
+    planted += [(f"{sender} {name.replace('_', ' ')}", value)
+                for sender, values in PLANTED.items() for name, value in values.items()]
+    return [name for name, value in planted if any(value in text for text in texts)]
 
 
 def percentile(counts, p, max_s):

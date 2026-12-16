@@ -290,8 +290,10 @@ python3 -m penguin_deploy deploy --commit <commit of main>
 5. Then the deploy check, given the commit each service runs.
 6. Once the deploy check passes, the walk (below).
 7. Last, the month's use of Sentry: one line with PenguinSlicer's errors and the
-   organisation's together, against the 5,000 a month, and a warning line past 2,500. When
-   Sentry does not answer, it prints `sentry: month's use not read`.
+   organisation's together, against the 5,000 a month, and a warning line past 2,500. The
+   line says Sentry counts late: errors sent in the last minutes, the deploy's own among
+   them, may not be in it yet. When Sentry does not answer, it prints
+   `sentry: month's use not read`.
 
 Throughout, with `SENTRY_AUTH_TOKEN` in the shell, the deploy command sends its own lines to
 Sentry: a start line, a progress line every minute and a finish line, and one Sentry error
@@ -460,7 +462,11 @@ says: move `PENGUIN_RELAY_SECRET_KEY` to `PENGUIN_RELAY_SECRET_KEY_PREVIOUS`, se
 `python -m penguin_front previous-key-connectors` lists no connector, or after one week,
 delete the previous key and deploy. The command reads the front server's settings and its
 state bucket, so it runs inside the front service's container, from a shell Railway opens
-there (`railway ssh` needs an SSH key registered with Railway first):
+there. `railway ssh` needs an SSH key registered with Railway first: load the key into an
+`ssh-agent` (with `SSH_AUTH_SOCK` set in the shell), then register it with
+`railway ssh keys add`, naming the key by its comment or its fingerprint. Giving it the path
+of a `.pub` file (`--key <path>`) does not work: Railway answers `Key not found` (seen Wed
+2026-12-16). Remove the key afterwards with `railway ssh keys remove <fingerprint>`.
 
 ```
 railway ssh --project 5efcca6a-ec51-449a-8bd2-e5d42569d74f --environment production --service penguinslicer-front -- /app/front/.venv/bin/python -m penguin_front previous-key-connectors
@@ -541,15 +547,22 @@ Sentry is where faults are heard; the log bucket is where everything is kept. Bo
 send to one Sentry project, `penguinslicer`, in the Sentry organisation the owner already
 uses for the statbotics mirror. The organisation's free plan allows 5,000 errors a month,
 shared by both projects, and 5 GB of log lines. Sentry mails the owner when an error starts a
-new issue and, believed, when one arrives on an issue marked resolved; a log line never mails.
+new issue and, believed, when one arrives on an issue marked resolved (such an error reopens
+the issue, which was seen; whether it also mails has not been read, since no command reads
+the alert's fire history: [the backlog's entry](../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history));
+a log line never mails.
 What is sent, and what never is, is under
 [the architecture's "Reading what happened"](../architecture.md#reading-what-happened) and
 [its "Security"](../architecture.md#security).
 
-**Nothing has been sent to the real Sentry yet** (Wed 2026-12-16). The first time is the
-calibration run, made by an agent after the first deploy that carries Sentry
-([the plan's section](../plans/2026-12-16-sentry-plan.md#the-calibration-run)). Until then,
-what this section says about Sentry's own behaviour is believed.
+**The calibration run** ([the plan's section](../plans/2026-12-16-sentry-plan.md#the-calibration-run)),
+made by an agent after the first deploy that carried Sentry, reached its step 3 on Wed
+2026-12-16 ([its record](../orchestration/sentry/records/2026-12-16-calibration.md)): the
+test error and line of the front server, the slice service and the deploy command were sent
+and read back, with none of the values the tests plant arriving. What this section says
+about Sentry's own behaviour is believed unless it says it was seen. One thing seen: Sentry's
+count of the month's errors runs behind what it accepted (three errors raised it by one within
+minutes), so a figure read soon after sending may leave the newest errors out.
 
 The services' settings, each a Railway variable of the service:
 

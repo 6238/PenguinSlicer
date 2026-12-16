@@ -369,7 +369,7 @@ def _month_use(api, settings, say, now):
         return None
     say(f"sentry: month's use: {use['total']:,} errors of {sentry_module.MONTHLY_ERRORS:,} "
         f"({settings.sentry.project} {use['penguinslicer']:,}, the organisation's other "
-        f"projects {use['others']:,})")
+        f"projects {use['others']:,}; {sentry_read.COUNTS_LATE})")
     if use["total"] > sentry_module.MONTH_WARNING:
         say(f"sentry: warning: the month's use has passed {sentry_module.MONTH_WARNING:,} of "
             f"{sentry_module.MONTHLY_ERRORS:,}")
