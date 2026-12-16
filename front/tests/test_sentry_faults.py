@@ -83,5 +83,8 @@ def test_a_stuck_sentry_holds_no_request_and_no_sweep(tmp_path, clock, monkeypat
         assert done.wait(HANG_S)
     finally:
         ingest.release()
+        # What the library still holds goes to the ingest before it stops, so no send fails
+        # after the test (and prints) on a closed port.
+        sentry.flush(HANG_S)
         sentry.shutdown()
         ingest.stop()
