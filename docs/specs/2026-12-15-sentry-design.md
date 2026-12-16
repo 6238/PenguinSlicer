@@ -135,10 +135,10 @@ list):
   finish, when it can know.** Each slice service process keeps a small record in its work
   folder, marked when it stops cleanly. A new process that finds it unmarked sends "Slice
   service restarted without a stop: not seen since 14:02 (slice service)", naming the slice
-  jobs that process held. On one machine the work folder survives, so it can know there. On
-  Railway the report is believed not possible: `/work` is no volume, and a restarted container
-  is believed to start with an empty one. The calibration run settles it by ending the slice
-  service process with a kill while nothing slices and looking for the report.
+  jobs that process held. At Railway the work folder survives a process that is killed, and
+  the report comes (seen Wed 2026-12-16: the process was ended with a kill while nothing
+  sliced, and the next one sent it). A deploy starts a new container with an empty folder, and
+  a deploy is a clean stop, so nothing is lost there.
 - **The one limit: a slice service process the system kills outright sends nothing.** Sentry
   then shows each slice job it held as lost, from the front server, after the last progress
   line that slice job sent; the cause is read from the slice service's own log at Railway.
@@ -369,8 +369,9 @@ a guide, not a bound.
   services and the deploy command hold it, and spike protection is set on the project
   (observed at the mirror; that it bounds a flood is believed).
 - **Believed, and confirmed by the calibration run:** that Railway lets the library send after
-  a request is answered; whether the slice service's work folder survives Railway restarting a
-  failed container; that the organisation takes a third project; the mail on a reopened issue.
+  a request is answered (seen); that the slice service's work folder survives Railway
+  restarting a killed process (seen); that the organisation takes a third project (seen); the
+  mail on a reopened issue (not readable by a command, still believed).
 
 ## What the owner must do
 
