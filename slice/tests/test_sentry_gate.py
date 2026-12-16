@@ -59,6 +59,25 @@ def test_the_dsn_and_its_key_are_replaced_in_every_string_and_counted(tmp_path, 
     assert sender.counts["values_replaced"] >= 4
 
 
+def across_the_cut(value):
+    """A text over SENTRY_TEXT_CHARS with `value` starting before the cut and ending after."""
+    return "x" * (sentry.SENTRY_TEXT_CHARS - len(value) // 2) + value + " and after"
+
+
+def test_a_held_value_across_the_cut_leaves_in_no_part(tmp_path, sentry_lines):
+    """The slice service holds one secret, its DSN, and the DSN's key within it; it holds no
+    serial number (one reaches it only as a never field)."""
+    _sender, log, _buffer = made_sender(tmp_path, dsn=DSN)
+    log(finished(code="slice.timeout", orca_reason=across_the_cut(DSN_KEY),
+                 memory_note=across_the_cut(DSN)))
+    (finish,) = sentry_lines
+    attributes = finish["attributes"]
+    assert attributes["cut"] is True
+    for name, value in (("orca_reason", DSN_KEY), ("memory_note", DSN)):
+        assert len(attributes[name]) <= sentry.SENTRY_TEXT_CHARS
+        assert value[:len(value) // 2] not in attributes[name], name
+
+
 def test_a_free_text_is_cut_with_cut_true(tmp_path, sentry_lines):
     _sender, log, buffer = made_sender(tmp_path)
     reason = "r" * (sentry.SENTRY_TEXT_CHARS + 500)

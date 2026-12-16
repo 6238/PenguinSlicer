@@ -944,14 +944,16 @@ class Sender:
         attributes = {k: v for k, v in attributes.items() if v is not None}
         title = output.get("title")
         fingerprint = output.get("fingerprint")
-        attributes, was_cut = cut(attributes)
-        if was_cut:
-            attributes["cut"] = True
+        # Replaced whole, then cut: a value in hand that runs across the cut is replaced before
+        # the cut could leave a part of it that no longer matches.
         if self.replace:
             (attributes, title, fingerprint), n = replaced([attributes, title, fingerprint], self.in_hand)
             if n:
                 with self._lock:
                     self.counts["values_replaced"] += n
+        attributes, was_cut = cut(attributes)
+        if was_cut:
+            attributes["cut"] = True
         if kind == "error":
             return self._error_event(output, line, attributes, short_title(title), fingerprint)
         return self._log_line(output, attributes)

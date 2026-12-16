@@ -1090,12 +1090,12 @@ class Sender:
         if depth > 64:
             return "<nested too deep>"
         if isinstance(value, str):
-            text = value
+            # Replaced whole, then cut: a value in hand that runs across the cut is replaced
+            # before the cut could leave a part of it that no longer matches.
+            text = self._replace(value, hand, state) if self.replacing else value
             if len(text) > SENTRY_TEXT_CHARS:
                 text = text[:SENTRY_TEXT_CHARS]
                 state["cut"] = True
-            if self.replacing:
-                text = self._replace(text, hand, state)
             return text
         if isinstance(value, dict):
             out = {}

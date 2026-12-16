@@ -86,6 +86,27 @@ def test_the_relays_values_in_hand_are_replaced(tmp_path, clock, sentry_sent):
     assert sentry_sent[0]["extra"]["error"] == "serial [removed] code [removed]"
 
 
+def across_the_cut(value):
+    """A text over SENTRY_TEXT_CHARS with `value` starting before the cut and ending after."""
+    return "x" * (sentry.SENTRY_TEXT_CHARS - len(value) // 2) + value + " and after"
+
+
+def test_a_held_value_across_the_cut_leaves_in_no_part(tmp_path, clock, sentry_sent):
+    secret = "PLANTEDONSHAPESECRET7f3a"
+    serial = "0938PLANTEDSNQZXW"
+    _sender, log, _said = routed(
+        tmp_path, clock, relay=Relay(serial), PENGUIN_DEV_IDENTITY=None,
+        PENGUIN_RELAY_SECRET_KEY=RELAY_KEY, PENGUIN_ONSHAPE_CLIENT_SECRET=secret,
+        PENGUIN_SENTRY_DSN=f"http://{DSN_KEY}@127.0.0.1:9/1")
+    log.write("following_failed", slice="j1", first=across_the_cut(serial),
+              second=across_the_cut(secret), third=across_the_cut(DSN_KEY))
+    (event,) = sentry_sent
+    for name, value in (("first", serial), ("second", secret), ("third", DSN_KEY)):
+        sent = event["extra"][name]
+        assert len(sent) <= sentry.SENTRY_TEXT_CHARS and event["extra"]["cut"] is True
+        assert value[:len(value) // 2] not in sent, name
+
+
 ADDRESS_CASES = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "examples" /
                            "sentry-addresses.json").read_text())["cases"]
 
