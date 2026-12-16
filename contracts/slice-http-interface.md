@@ -331,7 +331,7 @@ allows):
 | `stage_s` | The final `slice_job` lines (`done`, `failed`, `cancelled`) and `slice_job_progress` | An object: each stage reached and the seconds spent in it, the current one counted to now |
 | `failed_stage` | A `failed` `slice_job` line | The last stage before the final report |
 | `exit_code`, `signal` | A `failed` `slice_job` line whose Orca ended with a code or on a signal | Orca's exit code, or the signal's name (`SIGSEGV`); absent when Orca did not run |
-| `parts_bytes`, `plate_bytes`, `printer_profile`, `nozzle_flow`, `override_count`, `supports` | The `queued` `slice_job` line | The sum of the parts' bytes, the plate configuration's Content-Length, the catalog's Orca printer profile name and its nozzle flow, the number of overrides, and whether supports are on |
+| `parts_bytes`, `plate_bytes`, `printer_profile`, `nozzle_flow`, `override_count`, `supports` | Every `slice_job` line of a slice job accepted, from `queued` on, as the slice job's description is | The sum of the parts' bytes, the plate configuration's Content-Length, the catalog's Orca printer profile name and its nozzle flow, the number of overrides, and whether supports are on |
 | `exception_class`, `exception_message`, `frames` | Every line written from an exception (`slice_http_error`, `slice_sweeper_error`, `unexpected_exit`, `thread_failed`, …) | The exception's class name, its message, and its traceback's frames, oldest first, each `{"file", "line", "function"}` |
 | `sentry_drops`, `route_faults`, `lines_held` | `slice_service_load` | Since the last load line: events and lines Sentry's library dropped, faults of the sender's own routing, and lines held past a day's ceiling |
 

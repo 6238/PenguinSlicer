@@ -240,7 +240,14 @@ BOTH_KINDS = {"slice.part_missing"}
 def kind_tables(root, kind_of):
     """Each code of the slice service's table (CODES, with SERVICE_CODES its codes of the
     service's kind) and of the wizard's (SERVICE_CODES in slicing.js) whose kind there is not
-    the contract's."""
+    the contract's. A copy of the repository without the slice service's source (the
+    contracts and the wizard's source alone) is checked without it, as retired_in_sources
+    passes over a folder the copy lacks."""
+    faults = [] if not (root / _SLICE_ERRORS).is_file() else _slice_kinds(root, kind_of)
+    return faults + _wizard_kinds(root, kind_of)
+
+
+def _slice_kinds(root, kind_of):
     import ast
     faults = []
     tree = ast.parse((root / _SLICE_ERRORS).read_text(encoding="utf-8"))
@@ -262,6 +269,11 @@ def kind_tables(root, kind_of):
         elif (code in tables["service"]) != (kind == "service"):
             faults.append(f"{_SLICE_ERRORS}: {code} is of the kind {kind!r} in error-report.md "
                           f"but {'in' if code in tables['service'] else 'not in'} SERVICE_CODES")
+    return faults
+
+
+def _wizard_kinds(root, kind_of):
+    faults = []
     match = re.search(r"SERVICE_CODES = new Set\(\[(.*?)\]\)",
                       (root / _WIZARD_TABLE).read_text(encoding="utf-8"), re.DOTALL)
     if not match:
