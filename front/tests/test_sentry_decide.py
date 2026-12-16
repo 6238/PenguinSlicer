@@ -103,6 +103,53 @@ def test_a_once_fault_never_resends_and_the_record_holds_at_most_once_entries(
     assert len(once) == sentry.ONCE_ENTRIES
 
 
+def test_the_record_holds_at_most_fault_entries_letting_the_held_seen_least_recently_go_first(
+        tmp_path, clock, sentry_sent, sentry_lines, monkeypatch):
+    monkeypatch.setattr(sentry, "FAULT_ENTRIES", 30)
+    sender, _log, _said = routed(tmp_path, clock)
+    _fault(sender, "sent_first")                           # sent: kept over every held one
+    _fault(sender, "model", once=True)                     # `once`: its own bound, not this one
+    sender._record["errors_today"] = sentry.SENTRY_ERRORS_PER_DAY     # every later one held
+    for n in range(40):
+        clock.advance(60)
+        _fault(sender, f"held_{n}")
+    faults = sender._record["faults"]
+    others = {key for key, entry in faults.items() if not entry.get("once")}
+    assert len(others) == 30
+    assert "front|sent_first|x" in others and "front|model|x" in faults
+    assert {f"front|held_{n}|x" for n in range(11, 40)} <= others        # the 29 seen last
+    assert not any(f"front|held_{n}|x" in faults for n in range(11))     # the 11 seen first
+
+
+def test_with_none_held_the_record_lets_the_entry_seen_least_recently_go(
+        tmp_path, clock, sentry_sent, sentry_lines, monkeypatch):
+    monkeypatch.setattr(sentry, "FAULT_ENTRIES", 5)
+    sender, _log, _said = routed(tmp_path, clock)
+    for n in range(7):
+        clock.advance(60)
+        _fault(sender, f"sent_{n}")
+    assert set(sender._record["faults"]) == {f"front|sent_{n}|x" for n in range(2, 7)}
+    _fault(sender, "sent_0")                               # let go, so new again: an error
+    assert len(_errors(sentry_sent)) == 8
+
+
+def test_early_warnings_are_held_to_fault_entries(tmp_path, clock, sentry_sent, sentry_lines, monkeypatch):
+    monkeypatch.setattr(sentry, "FAULT_ENTRIES", 4)
+    sender, _log, _said = routed(tmp_path, clock)
+    for n in range(6):
+        clock.advance(60)
+        sender.warning({"component": "front", "event": "slice_near_limit"}, ["near", n])
+    assert set(sender._record["faults"]) == {f"warning|near|{n}" for n in range(2, 6)}
+
+
+def test_a_merged_record_is_held_to_fault_entries(monkeypatch):
+    monkeypatch.setattr(sentry, "FAULT_ENTRIES", 3)
+    one = {"faults": {f"a{n}": {"first": n, "last": n, "sent": n, "held": False} for n in range(3)}}
+    other = {"faults": {f"b{n}": {"first": n, "last": 10 + n, "sent": None, "held": True}
+                        for n in range(3)}}
+    assert set(sentry._merged(one, other)["faults"]) == {"a0", "a1", "a2"}
+
+
 def test_a_sixth_new_fault_of_one_connector_in_a_day_is_a_line_then_an_error_next_day(
         tmp_path, clock, sentry_sent, sentry_lines):
     sender, _log, _said = routed(tmp_path, clock)

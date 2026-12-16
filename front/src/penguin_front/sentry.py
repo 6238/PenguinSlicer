@@ -65,6 +65,10 @@ SENTRY_ERRORS_PER_RUN = 20
 SENTRY_ERRORS_PER_CONNECTOR_DAY = 5
 #: The most entries the record holds that are never sent again (`once`).
 ONCE_ENTRIES = 200
+#: The most other entries the record holds (faults and early warnings). Past it the entry
+#: held and seen least recently is let go first, then the entry seen least recently; a fault
+#: let go is new again when next heard, as one quiet past RETAIN_S.
+FAULT_ENTRIES = 1000
 #: The longest a fault waits between two repeat lines.
 REPEAT_LINE_S = 60
 #: A fault not seen for this long is new again.
@@ -1323,6 +1327,7 @@ class Sender:
                                    "sent": entry["sent"] if standing else now,
                                    "held": False, "once": False}
             self._dirty = True
+            _bounded(faults)
         if not standing:
             self.line("early_warning", fields)
 
@@ -1352,7 +1357,13 @@ class Sender:
         at most once a minute, with its count); a new fault whose source's limit is spent, or
         past the day's share, or past the errors sent unread, is held (a line); otherwise an
         error. Gives "error", "held", "held_quiet", ("repeat", count, first sent) or
-        "quiet"."""
+        "quiet". The record is then held to FAULT_ENTRIES."""
+        with self._lock:
+            verdict = self._decide(key, source, once=once)
+            _bounded(self._record["faults"])
+            return verdict
+
+    def _decide(self, key, source, *, once):
         with self._lock:
             now = self._now_ms()
             record = self._record
@@ -1578,6 +1589,18 @@ def _parsed_record(data):
     return found
 
 
+def _bounded(faults):
+    """Let entries go, in place, until at most FAULT_ENTRIES that are not `once` remain: held
+    ones first, each kind the one seen least recently first."""
+    others = [key for key, entry in faults.items() if not entry.get("once")]
+    excess = len(others) - FAULT_ENTRIES
+    if excess <= 0:
+        return
+    others.sort(key=lambda key: (not faults[key].get("held"), faults[key].get("last") or 0))
+    for key in others[:excess]:
+        del faults[key]
+
+
 def _merged(one, other):
     """Two records as one: the union of faults, the latest moments, the larger count."""
     out = dict(one)
@@ -1596,6 +1619,7 @@ def _merged(one, other):
             mine[moment] = max(values) if values else None
         mine["held"] = bool(mine.get("held")) and bool(theirs.get("held"))
         mine["once"] = bool(mine.get("once")) or bool(theirs.get("once"))
+    _bounded(faults)
     out["faults"] = faults
     if one.get("day") == other.get("day"):
         out["errors_today"] = max(one.get("errors_today") or 0, other.get("errors_today") or 0)

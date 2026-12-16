@@ -285,7 +285,11 @@ fixes), else `unreadable`. Its record entry has no seven-day forgetting and no w
 (`"once": true`); it is never sent again for that model. A record holds at most
 `ONCE_ENTRIES` = 200 `once` entries (*proposed*); past it a new `once` fault is a log line, so
 a connector that sends invented model strings neither grows the record without end nor spends
-more than its connector's limit of 5 errors a day.
+more than its connector's limit of 5 errors a day. The front server's record holds at most
+`FAULT_ENTRIES` = 1,000 other entries (faults and early warnings): past it the held entry
+seen least recently is let go first, then the entry seen least recently, and a fault let go
+is new again when next heard, so a source of ever-new fingerprints cannot grow the record
+either.
 
 **Titles** (the mirror's report rule, brief section 2), under 100 characters:
 

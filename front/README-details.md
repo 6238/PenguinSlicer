@@ -3291,7 +3291,11 @@ parses `trace`.
    and counts against nothing below. A fault is new again when quiet `RETAIN_S` (7 days),
    when last seen before the running release started (`release_started`), or when its last
    error is `RESEND_S` (7 days) old. A `once` entry is never new again; the record holds at
-   most `ONCE_ENTRIES` (200) of them, past which a new `once` fault is a line.
+   most `ONCE_ENTRIES` (200) of them, past which a new `once` fault is a line. Of its other
+   entries (faults and early warnings) it holds at most `FAULT_ENTRIES` (1,000): past it the
+   held entry seen least recently is let go first, then the entry seen least recently, and a
+   merged record is held to the same bound; a fault let go is new again when next heard, as
+   one quiet past `RETAIN_S`, so the day's share still bounds what it sends.
 2. **Its source's limit.** One sweep run sends at most `SENTRY_ERRORS_PER_RUN` (20) errors,
    then lines, and at its end one error `Sentry errors held: <n> in sweep <run> (front
    server)`; one printer connector's reports make at most `SENTRY_ERRORS_PER_CONNECTOR_DAY` (5)
