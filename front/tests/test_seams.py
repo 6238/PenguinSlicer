@@ -64,9 +64,13 @@ def test_frames_of_an_exception_never_raised_has_no_frames_and_a_long_trace_is_c
     assert frames[-1]["function"] == "deep"
 
 
-def test_the_application_holds_the_seams_empty(tmp_path, clock):
+def test_the_application_holds_the_seams_with_what_unit_b2_registers(tmp_path, clock):
+    # Empty as unit A landed them; unit B2's two modules fill them from their `register`:
+    # the request summary's loop, the failure check's, and their calls at the drain's end.
     ctx = front(tmp_path, clock).extensions["penguin_front"]
-    assert ctx["loops"] == [] and ctx["at_drain_end"] == []
+    assert [loop.name for loop in ctx["loops"]] == ["request_summary", "failure_check"]
+    assert ctx["at_drain_end"] == [ctx["requests_timing"].summarise,
+                                   ctx["newest"].mark_stopped]
     assert ctx["sentry_counts"]() == {}
 
 

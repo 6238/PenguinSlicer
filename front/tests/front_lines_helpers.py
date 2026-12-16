@@ -4,6 +4,8 @@ real one does, and a bucket that refuses writes the way the bucket interface not
 
 Nothing here reads the real clock or sleeps."""
 
+from flask.testing import FlaskClient
+
 from front_helpers import Lines, environ
 from penguin_front.app import create_app
 from penguin_front.buckets import BucketUnavailable, FolderBucket, noting_writes
@@ -57,6 +59,21 @@ def application(tmp_path, clock, *, log=None, state_bucket=None, relay_package=N
     return create_app(Settings.from_environ(environ(tmp_path, **extra)), clock=clock,
                       log=log if log is not None else Lines(), state_bucket=state_bucket,
                       relay_package=relay_package)
+
+
+class BufferedClient(FlaskClient):
+    """The test client, reading each answer whole and closing it, as the web server does: a
+    request's timing ends at its body's close (requests_timing.py)."""
+
+    def open(self, *args, **kwargs):
+        kwargs.setdefault("buffered", True)
+        return super().open(*args, **kwargs)
+
+
+def buffered(app):
+    """`app`, its test clients closing every answer."""
+    app.test_client_class = BufferedClient
+    return app
 
 
 def context_of(app):

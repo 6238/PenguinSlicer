@@ -28,6 +28,8 @@ from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
 import httpx
 
+from .requests_timing import untimed
+
 #: Onshape's approval page and token exchange where they are SEEN working: on
 #: `cad.onshape.com`, with the client's credentials in HTTP Basic at the exchange, as
 #: PenguinCAM's integration has used them against real Onshape in production
@@ -229,6 +231,10 @@ class Onshape:
     each request for its line; `recorder`, given only by the calibration command, is told the
     shape of every answer (calibration.py)."""
 
+    #: Times each call, not a whole export (requests_timing.Timing.out, set by the
+    #: application); none by default.
+    timer = None
+
     def __init__(self, *, client_id, client_secret, redirect_uri, log, clock,
                  authorize_url=None, token_url=None, api_url=None, recorder=None,
                  timeout_s=ONSHAPE_TIMEOUT_S):
@@ -399,10 +405,13 @@ class Onshape:
         if max_bytes is JSON_LIMIT:
             max_bytes = MAX_JSON_BYTES
         try:
-            with self._client().stream("GET", url, params=query, headers=headers,
-                                       timeout=timeout) as response:
+            with (self.timer or untimed)("onshape", f"onshape:{step}", "GET") as timed, \
+                    self._client().stream("GET", url, params=query, headers=headers,
+                                          timeout=timeout) as response:
+                timed.status = response.status_code
                 body, too_large = _read_up_to(response, max_bytes, self._clock,
                                               started + timeout)
+                timed.bytes = len(body) if isinstance(body, (bytes, bytearray)) else None
         except httpx.HTTPError as exc:
             why = f"no answer from Onshape: {type(exc).__name__}"
             self._log.write("onshape_call", **line, status=None, user_key=user_key,
@@ -462,8 +471,12 @@ class Onshape:
                                    query=COMPANIES_QUERY, step="groups"))
 
     def _send(self, what, method, url, **kwargs):
+        operation = {"the token exchange": "token_exchange", "the renewal": "renewal"}.get(
+            what, "other")
         try:
-            answer = self._client().request(method, url, **kwargs)
+            with (self.timer or untimed)("onshape", f"onshape:{operation}", method) as timed:
+                answer = self._client().request(method, url, **kwargs)
+                timed.status = answer.status_code
         except httpx.HTTPError as exc:
             raise OnshapeUnreachable(what, f"no answer from Onshape: {type(exc).__name__}") \
                 from None
