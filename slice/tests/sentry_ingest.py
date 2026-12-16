@@ -56,8 +56,7 @@ class FakeIngest:
             def log_message(self, *args):         # quiet: a passing run prints nothing
                 pass
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)     # its request threads end with the test
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     @property
