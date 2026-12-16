@@ -33,6 +33,12 @@ ROWS = [
      [("error", ("front", "delivery.request_too_large", "other"))]),
     ("front", "error", {"code": "delivery.printer_busy", "error_kind": "user", **SIGNED},
      [("line", "user_failure")]),
+    # The front server's own `error` line of a report the relay answered carries no
+    # `error_kind`: the relay's table gives it.
+    ("front", "error", {"code": "delivery.request_too_large", "status": 413, **SIGNED},
+     [("error", ("front", "delivery.request_too_large", "other"))]),
+    ("front", "error", {"code": "delivery.printer_busy", "status": 409, **SIGNED},
+     [("line", "user_failure")]),
     ("front", "error", {"code": "slice.busy", **SIGNED}, []),
     ("front", "refused", {"reason": "slice_unknown", **SIGNED}, [("line", "user_failure")]),
     ("front", "refused", {"reason": "slice_unknown"}, []),

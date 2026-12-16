@@ -586,9 +586,13 @@ The front server sends the relay's failures, delivery jobs and warnings to Sentr
 ([Sentry's kinds and attributes](sentry-events.md)) from the lines above, with no table of the
 relay's typed in the front server. So the relay adds, to its lines and its object:
 
-- **`error_kind`** beside every `error_code` on a line: `"user"` for every `delivery.*` code
-  but `delivery.request_too_large`, which is `"service"`
-  ([Printer delivery's codes](error-report.md#printer-deliverys)).
+- **`error_kind`** beside every code of the error report's on a line (the relay's lines name
+  it `code`): `"user"` for every `delivery.*` code but `delivery.request_too_large`, which is
+  `"service"` ([Printer delivery's codes](error-report.md#printer-deliverys)). A line whose
+  `code` is not one of the error report's (a connector request's refusal word such as
+  `rate_limited`) carries none. The front server's own `error` line for a report the relay
+  answered is routed by the same kind, which the front server asks of the relay's table
+  (`penguin_delivery_relay.errors.kind_of`) rather than typing one of its own.
 - **The exception's fields** on every line written from an exception (`tick_failed`,
   `connector_request_failed`, `send_choice_failed`, `record_write_failed`, `records_unread`,
   `record_unreadable`, `record_remove_failed`, and any later one), beside its `trace` text:

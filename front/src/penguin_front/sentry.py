@@ -44,6 +44,7 @@ from zoneinfo import ZoneInfo
 
 import sentry_sdk
 import sentry_sdk.logger
+from penguin_delivery_relay.errors import kind_of as relay_kind_of
 from sentry_sdk.transport import HttpTransport
 
 from . import errors as front_errors
@@ -319,7 +320,10 @@ def _front_error(sender, line):
     if code == "front.sign_in_unavailable":
         return [_report_error(sender, line, code)]
     if code.startswith("delivery."):
-        kind = line.get("error_kind")
+        # The relay's own kind: written beside `code` on the relay's lines, and asked of the
+        # relay's table for the front server's `error` line of a report the relay answered
+        # (printer.PassedReport), which the relay's kind never reaches.
+        kind = line.get("error_kind") or relay_kind_of(code)
     else:
         kind = _front_kind(code)
     if kind == front_errors.SERVICE and signed:
