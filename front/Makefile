@@ -67,7 +67,8 @@ test-hosted:
 	$(PYTHON) -m penguin_front check-deploy --url "$(URL)" --expect "$(EXPECT)" \
 		--expect-slice "$(EXPECT_SLICE)"
 
-# The command that reads the log bucket: ARGS="--report errors --since 7d", and the rest of
+# The command that reads the log bucket: ARGS="--report slicing --since 7d", or raw lines by
+# ARGS="--event error --code front.unexpected" or "--incident <id>", and the rest of
 # `python -m penguin_front log --help`.
 log:
 	$(PYTHON) -m penguin_front log $(ARGS)
