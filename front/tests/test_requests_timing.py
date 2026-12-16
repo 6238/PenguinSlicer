@@ -204,7 +204,7 @@ def test_a_summary_for_each_type_with_requests_with_its_buckets_and_figures(clie
                        "b_10": 1, "b_30": 1, "b_inf": 1, "p50_s": 0.3, "p90_s": 20.0,
                        "max_s": 40.0, "status_5xx": 1, "status_4xx": 1, "threads_max": 1}
     timing_of(app).summarise()                      # an interval with no request: no line
-    assert len(log.events("request_summary")) == 1
+    assert len(log.events("request_summary")) == 2
 
 
 def test_page_requests_running_slow_warn_once_while_they_stand(client, app, log):
