@@ -113,6 +113,53 @@ def test_forty_exceptions_in_threads_send_no_more_than_the_days_share_and_nothin
     assert KEY.encode() not in whole and b"192.0.2.61" not in whole
 
 
+def test_every_attribute_the_gate_gives_a_line_reaches_the_ingest_through_the_real_library(
+        tmp_path, clock, monkeypatch):
+    """The fast suite's fake sender sits before the library; these lines go on through the
+    real pinned library's own processing (`before_send_log`, the batcher, the transport) to the
+    fake ingest on loopback, so an attribute the library or its hook drops (`kind`, which the
+    reading commands select by, or a printer's `state`) is seen here."""
+    from sentry_ingest import FakeIngest
+
+    handed = []
+
+    def line_sender(line):
+        handed.append(line)
+        sentry._capture_line(line)
+
+    ingest = FakeIngest()
+    ingest.start()
+    try:
+        settings = Settings.from_environ(environ(tmp_path, PENGUIN_SENTRY_DSN=ingest.dsn,
+                                                 PENGUIN_SENTRY_LOG_FLUSH_S="0.05"))
+        log = Log(clock, io.StringIO(), None)
+        sender = sentry.Sender(settings, clock, release=RELEASE, version="v")
+        sender.record_read = True
+        log.sentry = sender
+        assert sentry.init_sdk(settings, release=RELEASE, sender=sender)
+        monkeypatch.setattr(sentry, "LINE_SENDER", line_sender)
+        try:
+            log.write("start", version="v")
+            log.write_as("relay", "printer_outage", connector="c1", state="lost", since=1.0)
+            assert len(handed) == 2
+            ingest.wait_for(lambda items: sum(len(payload.get("items", []))
+                                              for header, payload in items
+                                              if header.get("type") == "log") >= 2)
+        finally:
+            sentry.shutdown()
+        received = [line for payload in ingest.of_type("log") for line in payload["items"]]
+    finally:
+        ingest.stop()
+    for given in handed:
+        (arrived,) = [line for line in received if line["body"] == given["body"]]
+        attributes = arrived["attributes"]
+        assert set(given["attributes"]) <= set(attributes), \
+            set(given["attributes"]) - set(attributes)
+        for name, value in given["attributes"].items():
+            if isinstance(value, (str, bool, int, float)):
+                assert attributes[name]["value"] == value, name
+
+
 def test_before_send_log_keeps_the_seven_keys_and_every_library_attribute(tmp_path, clock):
     settings = Settings.from_environ(environ(tmp_path))
     sender = sentry.Sender(settings, clock, release=RELEASE)

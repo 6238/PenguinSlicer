@@ -74,6 +74,43 @@ def test_every_key_is_within_the_allowed_envelope_and_the_planted_local_is_nowhe
     assert KEY not in json.dumps(items)
 
 
+def test_every_attribute_the_gate_gives_a_line_reaches_the_ingest_through_the_real_library(tmp_path, monkeypatch):
+    """The fast suite's fake sender sits before the library; this line goes on through the
+    real pinned library's own processing (`before_send_log`, the batcher, the transport) to the
+    fake ingest on loopback, so an attribute the library or its hook drops (`kind`, which the
+    reading commands select by) is seen here."""
+    from sentry_helpers import finished
+    from sentry_ingest import FakeIngest
+
+    handed = []
+
+    def line_sender(line):
+        handed.append(line)
+        sentry._sdk_send_line(line)
+
+    with FakeIngest() as ingest:
+        monkeypatch.setattr(sentry, "SENDER", sentry._sdk_send_error)
+        monkeypatch.setattr(sentry, "LINE_SENDER", line_sender)
+        sentry.init_sdk(ingest.dsn, "f" * 40, log_flush_s=0.05)
+        try:
+            _sender, log, _buffer = made_sender(tmp_path, dsn=ingest.dsn)
+            log(finished(state="done", part_count=2, orca_wall_s=1.5, stage_s={"slicing": 1.0}))
+            assert handed
+            ingest.wait_for(lambda item: item["type"] == "log")
+        finally:
+            sentry_sdk.get_client().close(timeout=0)
+            sentry_sdk.get_global_scope().set_client(None)
+            sentry._secrets_in_hand = ()
+        (received,) = ingest.log_items()
+    (given,) = handed
+    arrived = received["attributes"]
+    assert set(given["attributes"]) <= set(arrived), set(given["attributes"]) - set(arrived)
+    for name, value in given["attributes"].items():
+        if isinstance(value, (str, bool, int, float)):
+            assert arrived[name]["value"] == value, name
+    assert arrived["kind"]["value"] == "run"
+
+
 def test_before_send_log_keeps_exactly_the_seven_keys_and_every_sentry_attribute():
     log = {"severity_text": "info", "severity_number": 9, "body": f"key {KEY} from 192.0.2.1",
            "attributes": {"sentry.release": "r", "sentry.message.template": "t", "component": "slice",

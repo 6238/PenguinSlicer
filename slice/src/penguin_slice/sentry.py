@@ -77,6 +77,7 @@ REMOVED, ADDRESS = "[removed]", "[address]"
 COMMON = ("component", "code_or_event", "subject", "release", "version", "user_key", "user_name", "group",
           "serial_end", "cut")
 ERROR_ONLY = ("incident", "title")
+LINE_ONLY = ("kind",)
 TAGS = ("component", "code_or_event", "subject", "release", "incident")
 KINDS = ("error", "user_failure", "routine", "container", "run", "early_warning", "repeat")
 KIND_ATTRIBUTES = {
@@ -235,7 +236,7 @@ EVENT_KEYS = ("event_id", "timestamp", "platform", "level", "release", "environm
               "tags", "fingerprint", "user", "contexts", "extra")
 FRAME_KEYS = ("filename", "lineno", "function", "in_app")
 LOG_KEYS = ("severity_text", "severity_number", "body", "attributes", "time_unix_nano", "trace_id", "span_id")
-SENT_ATTRIBUTES = frozenset(COMMON + ERROR_ONLY + tuple(a for names in KIND_ATTRIBUTES.values() for a in names)
+SENT_ATTRIBUTES = frozenset(COMMON + ERROR_ONLY + LINE_ONLY + tuple(a for names in KIND_ATTRIBUTES.values() for a in names)
                             + RUN_FIGURES["slice_job"])
 
 _secrets_in_hand = ()          # the DSN and its key, for the library's own callbacks

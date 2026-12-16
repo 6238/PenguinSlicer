@@ -20,6 +20,7 @@ def test_each_kinds_attributes_and_the_slice_jobs_figures_are_the_examples_both_
     assert set(sentry.RUN_FIGURES["slice_job"]) == set(EXAMPLE["run_figures"]["slice_job"])
     assert set(sentry.COMMON) == set(EXAMPLE["common"])
     assert set(sentry.ERROR_ONLY) == set(EXAMPLE["error_only"])
+    assert set(sentry.LINE_ONLY) == set(EXAMPLE["line_only"])
     assert set(sentry.TAGS) == set(EXAMPLE["tags"])
     assert sentry.COMPONENT in EXAMPLE["components"]
     assert set(sentry.WARNINGS) <= set(EXAMPLE["warnings"])

@@ -857,7 +857,9 @@ def before_send_log(log, _hint):
     attributes = kept.get("attributes") or {}
     if sender is not None:
         own = {k: v for k, v in attributes.items() if not k.startswith("sentry.")}
-        own = sender.scrub(own, counting=False)
+        # With the line's own event, as the gate had it: a field kept on some events only (a
+        # printer's `state`) is kept here too.
+        own = sender.scrub(own, counting=False, event=own.get("event"))
         kept["attributes"] = {**{k: v for k, v in attributes.items()
                                  if k.startswith("sentry.")}, **own}
         kept["body"] = sender.scrub(kept.get("body"), counting=False)
