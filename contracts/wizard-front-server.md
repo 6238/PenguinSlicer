@@ -124,7 +124,7 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
                 "last_answered_write_at": "2026-12-06T02:00:03.400Z"},
  "slice_service": {"version": "20261206T014800Z-9f8e7d6", "heard_at": "2026-12-06T02:01:05.000Z"},
  "slice_log_gathered_at": "2026-12-06T02:01:05.000Z",
- "log_file_written_at": "2026-12-06T02:00:03.400Z"}
+ "log_file_written_at": "2026-12-06T02:00:03.400Z", "failing": []}
 ```
 
 | Field | What it is |
@@ -137,6 +137,7 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
 | `slice_service` | `version`: the slice service's version as the newest line of its log read over the private network says; `heard_at`: when that line was read |
 | `slice_log_gathered_at` | When the slice service's log was last read |
 | `log_file_written_at` | When this process last wrote a file of the log |
+| `failing` | The front server's failure check: one `{"work", "reason", "since"}` for each background work late or failing, empty when all is well. `work` is `sweep`, `log_file`, `slice_log` or `relay`; `reason` is `late` (not finished within its limit) or `failing` (its last run failed); `since` is the moment it entered the list. Always empty on a front server not doing the background work. The report still answers `200`, and the deploy check reads the list into its own report. A reader of before ignores it |
 
 `/connector.py` and `/connector/<wheel>` begin `/connector`; the relay's routes for a connector's own requests begin
 `/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
@@ -158,8 +159,9 @@ These hold for every request and every answer below, and are not repeated under 
 ### Signed in
 
 Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
-`/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>` and, from
-phase 4, `/open/<file>` and `/api/onshape/lines`, which each say what they do without one. The sign-in is the **cookie**, one
+`/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>`,
+`/favicon.ico` (the wizard's mark) and `/robots.txt` (`User-agent: *` and `Disallow: /`), and,
+from phase 4, `/open/<file>` and `/api/onshape/lines`, which each say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
 `/assets/` request without a readable cookie in date is answered `401` with the error report
