@@ -43,6 +43,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import sentry_sdk
+import sentry_sdk.logger
 from sentry_sdk.transport import HttpTransport
 
 from . import errors as front_errors
@@ -1662,6 +1663,83 @@ def connector_names(folder):
                 classes.add(node.name)
         functions.add(f"{module}:<module>")
     return frozenset(functions), frozenset(classes)
+
+
+# -- The test send (the plan's decision 7) ---------------------------------------------------
+
+#: A test send's mark: 12 lowercase hexadecimal digits, the run id's form.
+MARK = re.compile(r"[0-9a-f]{12}")
+#: What the test send plants, each given to the gate and none of which may arrive: a
+#: documentation-range address, and a made-up serial number and access code held as values
+#: in hand (the DSN's key is the process's own secret).
+PLANTED_ADDRESS = "192.0.2.61"
+PLANTED_SERIAL = "0938TESTSERIALQZXW"
+PLANTED_ACCESS_CODE = "TESTACCESS61"
+#: The longest the test send waits for the library to send.
+TEST_FLUSH_S = 10.0
+
+
+def test_command(argv, *, environ, stdout, stderr, clock=None):
+    """`sentry-test --mark M`: one error (fingerprint `[front, test]`) and one line through
+    the front server's own gate and library, each ending in M; no record written, no share
+    moved. Exit status 0 when both left, 1 when the library dropped one, 2 for an argument or
+    a setting refused."""
+    import argparse
+
+    from .clock import RealClock
+    from .settings import SettingError, Settings
+
+    parser = argparse.ArgumentParser(prog="python -m penguin_front sentry-test",
+                                     exit_on_error=False)
+    parser.add_argument("--mark", required=True)
+    try:
+        args = parser.parse_args(argv)
+    except (argparse.ArgumentError, SystemExit) as exc:
+        print(f"penguin_front sentry-test: {exc}", file=stderr, flush=True)
+        return 2
+    if not MARK.fullmatch(args.mark or ""):
+        print("penguin_front sentry-test: --mark is 12 lowercase hexadecimal digits",
+              file=stderr, flush=True)
+        return 2
+    try:
+        settings = Settings.from_environ(environ)
+    except SettingError as exc:
+        print(f"penguin_front sentry-test: {exc}", file=stderr, flush=True)
+        return 2
+    if settings.sentry_dsn is None:
+        print("penguin_front sentry-test: PENGUIN_SENTRY_DSN is not given, or not of its "
+              "form: nothing to send to", file=stderr, flush=True)
+        return 2
+    said = []
+    sender = Sender(settings, clock or RealClock(), release=environ.get(RELEASE_VARIABLE),
+                    version=settings.version, say=said.append, writes_record=False)
+    init_sdk(settings, release=sender.release, sender=sender)
+    planted = (PLANTED_ADDRESS, PLANTED_SERIAL, PLANTED_ACCESS_CODE)
+    detail = (f"a test send; planted, none of which may arrive: the DSN's key "
+              f"{dsn_key(settings.sentry_dsn)}, the address {PLANTED_ADDRESS}, the serial "
+              f"number {PLANTED_SERIAL}, the access code {PLANTED_ACCESS_CODE}")
+    try:
+        sender.error({"component": "front", "event": "sentry_test", "detail": detail,
+                      "printer_serial": PLANTED_SERIAL},
+                     ["front", "test"], fit("Sentry test error (front server): ", args.mark,
+                                            ""),
+                     in_hand=planted, record=False)
+        sender.line("container", {"component": "front", "event": "sentry_test",
+                                  "how": "test", "detail": detail,
+                                  "title": f"Sentry test line (front server): {args.mark}"},
+                    in_hand=planted)
+        flush(TEST_FLUSH_S)
+    finally:
+        shutdown()
+    for text in said:
+        print(text, file=stdout, flush=True)
+    if sender.total["sentry_drops"]:
+        print(f"sentry-test: not sent: {sender.total['sentry_drops']} dropped, mark "
+              f"{args.mark}", file=stdout, flush=True)
+        return 1
+    print(f"sentry-test: one error and one line sent, mark {args.mark}", file=stdout,
+          flush=True)
+    return 0
 
 
 # -- The excepthooks -------------------------------------------------------------------------
