@@ -1158,6 +1158,15 @@ def test_one_port_only_listens(scenario, listening, closed):
             assert _ftps_login(sim, sim.access_code).startswith('230')
 
 
+def test_a_started_printer_leaves_nothing_in_the_temporary_folder(tmp_path, monkeypatch):
+    """Its certificate's files are gone once it listens, so a printer that is killed and
+    never stopped (`python -m simulator` ended by a signal) leaves nothing behind."""
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    with SimulatedPrinter('whole_print') as sim:
+        assert list(tmp_path.iterdir()) == []
+        assert _ftps_login(sim, sim.access_code).startswith('230')
+
+
 def test_both_ports_listen_by_default():
     with SimulatedPrinter('whole_print') as sim:
         assert _MqttClient(sim).return_code == 0
