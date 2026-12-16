@@ -44,23 +44,26 @@ def settings_text(client_id=CLIENT_ID):
     return text
 
 
-def write_settings(text):
-    path = Path(tempfile.mkdtemp(prefix="penguin-deploy-test-")) / "settings.toml"
-    path.write_text(text)
-    return path
+def load_settings(text):
+    """`config.load` of a settings file holding `text`; the file is read once and removed, so
+    a run leaves nothing in the temporary folder."""
+    with tempfile.TemporaryDirectory(prefix="penguin-deploy-test-") as folder:
+        path = Path(folder) / "settings.toml"
+        path.write_text(text)
+        return config.load(path)
 
 
 def filled_settings(client_id=CLIENT_ID):
     """The settings file as it is, with the Onshape app's client id made up (or empty) and
     `[sentry]` filled."""
-    return config.load(write_settings(settings_text(client_id)))
+    return load_settings(settings_text(client_id))
 
 
 def off_settings():
     """The settings file in the off state (the plan, "The off state")."""
     text = settings_text().replace("sentry_dsn = true", "sentry_dsn = false").replace(
         'PENGUIN_SENTRY_REQUIRED = "1"', 'PENGUIN_SENTRY_REQUIRED = "0"')
-    return config.load(write_settings(text))
+    return load_settings(text)
 from penguin_deploy.railway import RailwayError
 
 PROJECT = config.PROJECT_ID

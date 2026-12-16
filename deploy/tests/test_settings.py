@@ -1,9 +1,11 @@
 """The settings file and the names the commands act on."""
 
 import re
+import tempfile
 
 import pytest
 
+from fakes import filled_settings, off_settings
 from penguin_deploy import config
 
 SETTINGS = config.load()
@@ -344,3 +346,12 @@ def off_state():
     from fakes import off_settings
 
     return off_settings()
+
+
+def test_the_suites_settings_leave_nothing_in_the_temporary_folder(tmp_path, monkeypatch):
+    """The stand-in settings are written to a file for `config.load` and removed at once, so
+    a run of the suite leaves no folder behind."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    assert filled_settings().environment.name == "production"
+    assert off_settings().environment.name == "production"
+    assert list(tmp_path.iterdir()) == []
