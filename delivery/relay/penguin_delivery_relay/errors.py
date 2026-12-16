@@ -375,6 +375,61 @@ def exception_text(error):
     return redact(text[:200])
 
 
+# -- what the front server's Sentry sender reads (contracts/relay-caller.md) ----------------
+
+def kind_of(code):
+    """The kind of a code a relay line carries (contracts/error-report.md, "Printer
+    delivery's"): `service` for a code whose sentence is the service's words
+    (`delivery.request_too_large`), `user` for every other `delivery.*` code, None for
+    anything else (a connector request's refusal word such as `rate_limited`)."""
+    if not isinstance(code, str) or not code.startswith('delivery.'):
+        return None
+    definition = CODES.get(code)
+    if definition is not None and definition.message == SERVICE_MESSAGE:
+        return 'service'
+    return 'user'
+
+
+#: The relay's lines written from an exception: each carries the exception's fields
+#: (`exception_fields`) beside its `error` and `trace` text, so that the front server never
+#: parses `trace`. A later such line joins this set.
+EXCEPTION_EVENTS = frozenset({
+    'tick_failed', 'connector_request_failed', 'send_choice_failed', 'record_write_failed',
+    'records_unread', 'record_unreadable', 'record_remove_failed'})
+#: The most frames `exception_fields` keeps: the innermost, where the failure happened (the
+#: front server's `errors.FRAMES_KEPT`).
+FRAMES_KEPT = 50
+
+
+def exception_fields(error):
+    """An exception's fields for a line: `exception_class` (its class's name),
+    `exception_message` (its message, any download token or bearer credential cut out) and
+    `frames` (its traceback's frames, oldest first, each `{"file", "line", "function"}`, at
+    most the innermost FRAMES_KEPT). A file is named from its package's folder on
+    (`penguin_delivery_relay/service.py`), never by the machine's path to it."""
+    import traceback
+
+    frames = traceback.extract_tb(error.__traceback__)[-FRAMES_KEPT:]
+    return {'exception_class': type(error).__name__,
+            'exception_message': redact(str(error)),
+            'frames': [{'file': _short_file(frame.filename), 'line': frame.lineno or 0,
+                        'function': frame.name} for frame in frames]}
+
+
+def _short_file(path):
+    """`path` from the folder after the last `site-packages` or `src` on; else from its
+    folder on, when that folder is one of PenguinSlicer's packages (`penguin_*`); else its
+    name alone."""
+    parts = path.replace('\\', '/').split('/')
+    for marker in ('site-packages', 'src'):
+        if marker in parts[:-1]:
+            at = len(parts) - 1 - parts[::-1].index(marker)
+            return '/'.join(parts[at + 1:])
+    if len(parts) > 1 and parts[-2].startswith('penguin_'):
+        return '/'.join(parts[-2:])
+    return parts[-1]
+
+
 #: `[text with {figures}|otherwise]` in a message: the text when every figure in it is
 #: known, else `otherwise` (or nothing). A missing figure never reaches a sentence as
 #: "None" or "unknown": every figure in CODES sits inside such a part, and a test renders

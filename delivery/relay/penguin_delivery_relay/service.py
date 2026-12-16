@@ -25,6 +25,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import sys
 import threading
 import traceback
 import unicodedata
@@ -46,7 +47,8 @@ from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
 from .limits import Limit, RateLimiter
-from .relay import BOOT_RE, PrinterRelay, bounded_report, new_job_id, normalize_code
+from .relay import (BOOT_RE, PrinterRelay, bounded_report, held_value, new_job_id,
+                    normalize_code)
 
 #: A connector id: `d` and sixteen lowercase hexadecimal digits.
 CONNECTOR_ID_RE = re.compile(r'd[0-9a-f]{16}')
@@ -510,6 +512,13 @@ class Relay:
         #: writes one line: at most MAX_DROPPED kept, the oldest forgotten first.
         self._dropped = {}
         self._started_at = None
+        #: The clock's moment at which the last tick finished without an exception; None
+        #: before the first (contracts/relay-caller.md, "What the front server's Sentry
+        #: sender reads").
+        self.last_tick_at = None
+        #: The serial numbers, addresses and access codes each request or call being answered
+        #: holds (`values_in_hand`): a token -> a frozenset, removed when it is answered.
+        self._passing = {}
         #: When the last taking up again began its overlap (`take_up`); None: the start's.
         self._overlap_from = None
         #: Set by `stand_down`, cleared by `take_up`: a newer front server's relay writes
@@ -533,7 +542,7 @@ class Relay:
         """One of the relay's lines, handed to the caller's `log`. Never raises."""
         kept = {key: value for key, value in fields.items() if value is not None}
         try:
-            self._log_function('relay', event, kept)
+            self._log_function('relay', event, self._for_sentry(event, kept))
         except Exception:      # the caller's log never raises; a fault there is not ours
             pass
 
@@ -541,15 +550,69 @@ class Relay:
         """One of the relay's lines with its fields as given, a null among them (connector
         telemetry's lines name `connector` null for a count of the whole relay)."""
         try:
-            self._log_function('relay', event, dict(fields))
+            self._log_function('relay', event, self._for_sentry(event, dict(fields)))
         except Exception:
             pass
+
+    @staticmethod
+    def _for_sentry(event, fields):
+        """What the front server's Sentry sender reads on a line (contracts/relay-caller.md):
+        `error_kind` beside a code of the error report's, and on a line of
+        `errors.EXCEPTION_EVENTS` written while an exception is handled (each is written in
+        its `except`), that exception's fields beside the `error` and `trace` text."""
+        kind = errors.kind_of(fields.get('code'))
+        if kind is not None:
+            fields['error_kind'] = kind
+        if event in errors.EXCEPTION_EVENTS and 'exception_class' not in fields:
+            handled = sys.exc_info()[1]
+            if handled is not None:
+                fields.update(errors.exception_fields(handled))
+        return fields
 
     def log_connector(self, event, fields):
         try:
             self._log_function('connector', event, dict(fields))
         except Exception:
             pass
+
+    # -- the values the front server's Sentry gate replaces ------------------------------
+
+    def values_in_hand(self):
+        """A frozen set of the serial numbers, addresses and access codes the relay holds at
+        this moment (contracts/relay-caller.md, "What the front server's Sentry sender
+        reads"): each paired-printer record's `printer_serial` as loaded, the serials and
+        addresses named by the syncs being answered and by the snapshots the engine keeps of
+        them, and the values of the connection changes passing through or held. Memory
+        only; never raises: a fault part way gives what was gathered before it."""
+        found = set()
+        try:
+            with self._lock:
+                records = [group.paired for group in self._groups.values()
+                           if isinstance(group.paired, dict)]
+                changes = list(self._changes.values())
+                passing = [value for values in self._passing.values() for value in values]
+            found.update(passing)
+            for record in records:
+                found.add(record.get('printer_serial'))
+            for change in changes:
+                found.add(change.serial)
+                found.update((change.values or {}).values())
+            found.update(self.engine.named_values())
+        except Exception:       # the gate reads it at each event: it must never fail one
+            pass
+        return frozenset(value for value in map(held_value, found) if value is not None)
+
+    def hold_values(self, values):
+        """Hold `values` (serial numbers, addresses, access codes) in hand while a request or
+        a call that names them is answered; returns the token `release_values` takes."""
+        token = object()
+        with self._lock:
+            self._passing[token] = frozenset(v for v in values if isinstance(v, str))
+        return token
+
+    def release_values(self, token):
+        with self._lock:
+            self._passing.pop(token, None)
 
     # -- start, tick and stop ------------------------------------------------------------
 
@@ -645,9 +708,14 @@ class Relay:
     def tick(self):
         """One round of the relay's own work, at once: every deadline applied, every moment
         the store has not yet taken written again, records past their day removed, a
-        pairing whose token was not collected in time undone. A store that fails is
-        written in the log and tried again at the next round. Once stood down, a round only
-        writes the connectors' telemetry's counts to the log."""
+        pairing whose token was not collected in time undone, and each delivery job's
+        progress line that is due. A store that fails is written in the log and tried again
+        at the next round. Once stood down, a round only writes the connectors' telemetry's
+        counts to the log. A round that ends without an exception sets `last_tick_at`."""
+        self._round()
+        self.last_tick_at = self.clock.now()
+
+    def _round(self):
         now = self.clock.now()
         if self._stood_down:
             self.telemetry.flush(now)
@@ -726,6 +794,24 @@ class Relay:
                 self.log('pairing_undone', group=group_id, connector=paired['connector'],
                          why='the connector did not collect its token within '
                              f'{int(self.settings.token_collection_s // 60)} minutes')
+        self._progress_lines()
+
+    def _progress_lines(self):
+        """Each delivery job's `delivery_progress` line that is due (deliveries.py,
+        `Delivery.progress_due`): every `delivery_transfer_progress_s` while its sliced file is
+        fetched or uploaded, every `delivery_print_progress_s` while it prints, and one marked
+        `restored` after it was taken up from its record. A field that does not apply is
+        null."""
+        for job_id, figures in self.engine.progress_due(
+                self.settings.delivery_transfer_progress_s,
+                self.settings.delivery_print_progress_s):
+            with self._lock:
+                delivery = self._deliveries.get(job_id)
+            if delivery is None:
+                continue
+            self.log_fields('delivery_progress', dict(
+                delivery=job_id, connector=delivery.connector, group=delivery.group,
+                user_key=delivery.sender_key, slice=delivery.record.get('slice'), **figures))
 
     def _read_every_group(self):
         """The first round after a start reads every group's records, so that a record
@@ -2868,12 +2954,20 @@ class Relay:
         self._change_line(group_id, change)
         return None
 
-    @_uncounted_on_store_failure
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
         """`POST /api/printer/connection-change` (contracts/relay-caller.md, "The call for a
         connection change"): a new access code, IP address or both for the group's paired
         printer, held in memory for its connector. Nothing of it is written to the store,
-        and no value is in any line or answer."""
+        and no value is in any line or answer. What the user typed is in hand
+        (`values_in_hand`) while the call passes, refused or not."""
+        token = self.hold_values(values.values() if isinstance(values, dict) else ())
+        try:
+            return self._connection_change(asker, printer, values, change, entered_age_s)
+        finally:
+            self.release_values(token)
+
+    @_uncounted_on_store_failure
+    def _connection_change(self, asker, printer, values, change, entered_age_s):
         limited = self._changes_limited('connection_change', asker)
         if limited is not None:
             return limited

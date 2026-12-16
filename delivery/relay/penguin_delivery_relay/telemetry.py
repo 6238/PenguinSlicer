@@ -79,6 +79,10 @@ MAX_EVENT_CHARS = 64
 MAX_NUMBER = 10 ** 12
 #: A `telemetry_unknown` line is written at most this often for each connector.
 UNKNOWN_LINE_EVERY_S = 60.0
+#: Past this share of the day's bytes of printer messages, a connector's one
+#: `printer_messages_near_ceiling` line of the UTC day (contracts/relay-caller.md, "What the
+#: front server's Sentry sender reads").
+NEAR_CEILING_SHARE = 0.8
 
 BOOT_RE = re.compile(r'[0-9a-f]{8}')
 CONNECTOR_RE = re.compile(r'd[0-9a-f]{16}')
@@ -483,6 +487,9 @@ class Intake:
         self._day = None
         self._day_counts = {}               # ('connector', id) | ('address', a) | ('relay',) -> n
         self._day_dropped = {}              # the same keys -> reports dropped past the day's
+        #: The ('printer_messages', id) keys whose `printer_messages_near_ceiling` line was
+        #: written this UTC day.
+        self._day_near = set()
 
     # -- the day ----------------------------------------------------------------------------
 
@@ -496,6 +503,7 @@ class Intake:
                 return
             ended, dropped = self._day, self._day_dropped
             self._day, self._day_counts, self._day_dropped = today, {}, {}
+            self._day_near = set()
         for key, count in sorted(dropped.items(), key=lambda item: repr(item[0])):
             self._relay.log_fields('telemetry_day_full', {
                 'connector': key[1] if key[0] in ('connector', 'printer_messages') else None,
@@ -636,12 +644,19 @@ class Intake:
                 key.refused += 1
                 continue
             day, size = ('printer_messages', key.connector), compact_size(entry)
+            limit = settings.telemetry_printer_message_day_bytes
             with self._lock:
-                if self._day_counts.get(day, 0) + size > \
-                        settings.telemetry_printer_message_day_bytes:
+                if self._day_counts.get(day, 0) + size > limit:
                     self._day_dropped[day] = self._day_dropped.get(day, 0) + 1
                     continue
-                self._day_counts[day] = self._day_counts.get(day, 0) + size
+                self._day_counts[day] = today = self._day_counts.get(day, 0) + size
+                near = (today > NEAR_CEILING_SHARE * limit and day not in self._day_near)
+                if near:
+                    self._day_near.add(day)
+            if near:
+                self._relay.log('printer_messages_near_ceiling', connector=key.connector,
+                                group=group, bytes_today=today, limit=limit,
+                                share=round(today / limit, 4))
             fields = {'connector': key.connector, 'group': group, 'boot': key.boot, 'seq': seq,
                       'connector_time': ascii_text(entry.get('at'), MAX_STAMP_CHARS),
                       'bytes': entry['bytes']}
