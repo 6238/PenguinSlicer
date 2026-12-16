@@ -10,9 +10,9 @@ number, host or token is written here.
 |---|---|
 | 1. Before shipping: `sentry-setup`, the deploy command's test error and line | Run: the project made, the test error and line sent and read back (its details are not part of this record) |
 | 2. At shipping: `sentry-setup`, `setup` | Run before the deploy (its details are not part of this record); both services then sent, so each held its DSN |
-| 3. After the deploy: `sentry-usage`, `sentry-hosted-test`, `sentry-test`, `sentry-recent` | Run; `sentry-test` failed by its own verdict, a false alarm of its check (below), now corrected |
-| 4. The work folder's survival: `sentry-workfolder-check`, the `check` after it, `sentry-usage` (after) | **Not yet run** |
-| Resolving the test issues (`sentry-resolve` for the three issues) | **Not yet run** |
+| 3. After the deploy: `sentry-usage`, `sentry-hosted-test`, `sentry-test`, `sentry-recent` | Run; `sentry-test` failed by its own verdict, a false alarm of its check (below), now corrected; run again with the corrected check on Wed 12-16 04:48 PT with the same mark: the deploy command's error and line, the front server's and the slice service's error and line and the `request_summary` all read back, no planted value among them |
+| 4. The work folder's survival: `sentry-workfolder-check`, the `check` after it, `sentry-usage` (after) | **Refused, not run:** tried once on Wed 12-16 04:50 PT; `sentry-workfolder-check` refused because the slice service listed 1 slice job (the deploy walk leaves its slice job listed for two hours). To run when the slice service lists none. The `check` after it passed (runs whole, nothing reduced). `sentry-usage` afterwards: `penguinslicer` 5, all projects 33 of 5,000, counted late |
+| Resolving the test issues (`sentry-resolve` for the three issues) | Run: the three test issues resolved (`PENGUINSLICER-1`, `-2`, `-3`) |
 | `sentry-calibration` (the read-only shapes) | **Not yet run** |
 
 ## Step 3 as run
@@ -114,7 +114,7 @@ agent notes now say how it is done.
   history ([the backlog's entry](../../../plans/penguin-slicer-plan.md#reading-the-alerts-fire-history)).
   The owner is to be asked once whether a second mail came.
 - Why the usage reading rose by one for three errors: a lag, or another way of counting.
-- Whether the slice service's work folder survives a restart (step 4 not yet run).
+- Whether the slice service's work folder survives a restart (step 4 refused once, not run): until it is run, that a slice service process reports the one before it ending without a finish stays believed not possible at Railway.
 - The figures of the `request_summary` line.
 
 ## Clean-up
