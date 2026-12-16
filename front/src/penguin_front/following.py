@@ -107,6 +107,9 @@ class _Followed:
     running_at: float | None = None
     #: Whether a final `done` reached this following: a loss after it is the sliced file's.
     done_seen: bool = False
+    #: Given only by a submission (slices.py): the accepted line's fields and a callable
+    #: giving (the profile's name, how many profiles match), called on this thread.
+    accepted: dict | None = None
 
 
 @dataclass
@@ -167,7 +170,7 @@ class Follower:
 
     # What the rest of the front server asks of it.
 
-    def follow(self, user_key, job, group, *, ended_at=None, description=None):
+    def follow(self, user_key, job, group, *, ended_at=None, description=None, accepted=None):
         """Follow `job` of `user_key`, noting `group` beside it, unless it is followed
         already. `ended_at`, for a slice job that has already ended (collecting at start),
         is when the slice service says it ended, from which the two hours count; otherwise
@@ -175,7 +178,9 @@ class Follower:
         one-line description written at the submission, goes into the stored record; without
         one, the `submitted` record's is taken when the sliced file is stored. Gives whether
         a following started now: never once this front server has stopped being the newest
-        (`newest.Newest`), which it reads before each new following."""
+        (`newest.Newest`), which it reads before each new following. `accepted`, given only by
+        a submission, makes the following's thread write the accepted line first
+        (`_accept`)."""
         if not self._note_followed(job, ended_at):
             return False
         if not self._newest.may_work("following"):
@@ -184,7 +189,8 @@ class Follower:
             if not self._note_followed_locked(job, ended_at):
                 return False
             followed = _Followed(user_key, job, group, ended_at=ended_at,
-                                 description=description, started_at=self._clock.now())
+                                 description=description, started_at=self._clock.now(),
+                                 accepted=accepted)
             self._jobs[job] = followed
             thread = threading.Thread(target=self._run, args=(followed,),
                                       name=f"follow-{job}", daemon=True)
@@ -333,6 +339,7 @@ class Follower:
         self._line("slice_followed", followed)
         waits = Waits()
         try:
+            self._accept(followed)
             while True:
                 try:
                     if self._read_stream(followed, waits):
@@ -359,6 +366,21 @@ class Follower:
             self._close(followed)
             with self._lock:
                 self._threads.discard(threading.current_thread())
+
+    def _accept(self, followed):
+        """The accepted line of a following a submission started, once, on this thread: the
+        group's configuration is read here, never on the submit request. A fault finding the
+        profile still writes the line, naming none."""
+        if followed.accepted is None:
+            return
+        try:
+            name, matching = followed.accepted["profile"]()
+        except Exception as exc:  # a fault of the front server's: written, the line still comes
+            name, matching = None, None
+            self._line("following_failed", followed,
+                       trace="".join(traceback.format_exception(exc)), **frames_of(exc))
+        self._line("slice_accepted", followed, **followed.accepted["fields"],
+                   profile_name=name, profiles_matching=matching)
 
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
