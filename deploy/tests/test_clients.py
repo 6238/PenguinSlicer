@@ -91,6 +91,17 @@ def test_several_variables_are_set_in_one_change_without_a_deploy():
         "variables": {"A": "1", "B": "2"}, "skipDeploys": True}
 
 
+def test_a_variable_is_removed_from_one_service_of_this_environment():
+    client, opener = railway({"data": {"variableDelete": True}})
+    client.delete_variable("penguinslicer-slice", "production", "PENGUIN_SENTRY_DSN")
+    assert "variableDelete" in opener.body()["query"]
+    assert opener.body()["variables"]["input"] == {
+        "projectId": config.PROJECT_ID, "environmentId": "e-p", "serviceId": "s-slice",
+        "name": "PENGUIN_SENTRY_DSN"}
+    with pytest.raises(config.Refused):
+        client.delete_variable("website", "production", "PENGUIN_SENTRY_DSN")
+
+
 def test_a_service_is_created_in_one_environment():
     client, opener = railway({"data": {"serviceCreate": {"id": "s-front", "name": "x"}}})
     assert client.create_service("penguinslicer-front", "production") == "s-front"

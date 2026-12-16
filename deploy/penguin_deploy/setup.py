@@ -66,7 +66,20 @@ def owner_values_complete(settings, environ):
     return not owner_secrets_missing(settings, environ)
 
 
-def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
+class SentryDsnMissing(Exception):
+    """Services marked `sentry_dsn = true` that hold no DSN after the setup command: each runs
+    without Sentry, and was given no requirement. `names` lists them."""
+
+    def __init__(self, names):
+        self.names = list(names)
+        super().__init__(
+            f"no Sentry DSN for {', '.join(self.names)}: Sentry did not give one and none was "
+            f"stored, so {config.SENTRY_REQUIRED_VARIABLE} was not written there and each runs "
+            "without Sentry. Run make -C deploy sentry-setup, then the setup command again "
+            "(docs/guides/hosting.md)")
+
+
+def setup(settings, railway, cloudflare, environ, *, say, try_credentials, read_dsn,
           make_key=random_source.token_hex):
     """Bring the hosted environment to the settings file. `say(text)` reports each change.
     A value the owner makes that is absent is said, with what the front server will lack,
@@ -74,7 +87,15 @@ def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
     without the other stops it (`config.MissingSecret`), since the front server would refuse
     to start. `try_credentials()` gives the status of the owner's credential's check, run
     when the R2 pair is given, once the buckets exist and before Railway is asked anything;
-    not 0 raises `CredentialsFailed`."""
+    not 0 raises `CredentialsFailed`.
+
+    Sentry (the plan's decision 23 and "The off state"): `read_dsn()` gives the project's DSN
+    or raises; it is asked once, only when a service is marked `sentry_dsn = true`. Such a
+    service is given `PENGUIN_SENTRY_DSN` first, and `PENGUIN_SENTRY_REQUIRED` only once it
+    holds a DSN (read now, or stored before), so no service ever holds the requirement without
+    the DSN. When the DSN cannot be read, the one stored is left; a marked service holding
+    none raises `SentryDsnMissing` after everything else is set. A service marked `false` is
+    given its requirement ("0") first, then its DSN is removed."""
     env = settings.environment
     environment = config.guard_environment(env.name)
     config.guard_zone(settings.zone)
@@ -97,9 +118,48 @@ def setup(settings, railway, cloudflare, environ, *, say, try_credentials,
         raise CredentialsFailed("the owner's R2 credential did not pass its check (its "
                                 "report is above); nothing was given to Railway")
     railway.resolve(settings.project_id)
+    dsn = _dsn(settings, read_dsn, say)
+    without = []
     for service in settings.ordered_services():
-        _service(settings, environment, service, railway, environ, say, make_key)
+        if not _service(settings, environment, service, railway, environ, say, make_key, dsn):
+            without.append(service.name)
     _domain(settings, env, railway, cloudflare, say)
+    if without:
+        raise SentryDsnMissing(without)
+
+
+def _dsn(settings, read_dsn, say):
+    """The project's DSN, read once when a service takes it; None when it was not read."""
+    if not any(s.sentry_dsn for s in settings.ordered_services()):
+        return None
+    try:
+        return read_dsn()
+    except Exception as exc:  # noqa: BLE001 - Sentry not answering leaves the stored DSN
+        say(f"sentry: DSN not read, left as it was ({exc})")
+        return None
+
+
+def _sentry_variables(environment, service, railway, current, wanted, dsn, say):
+    """The DSN and the requirement, in the order that never leaves the requirement without
+    the DSN; True when the service ends as it should (a marked one holding a DSN)."""
+    dsn_name, required = config.SENTRY_DSN_VARIABLE, config.SENTRY_REQUIRED_VARIABLE
+    if not service.sentry_dsn:
+        if wanted is not None and current.get(required) != wanted:
+            railway.set_variable(service.name, environment, required, wanted)
+            say(f"{service.name}: {required} set to {wanted}")
+        if dsn_name in current:
+            railway.delete_variable(service.name, environment, dsn_name)
+            say(f"{service.name}: {dsn_name} removed (Sentry off)")
+        return True
+    if dsn and current.get(dsn_name) != dsn:
+        railway.set_variable(service.name, environment, dsn_name, dsn)
+        say(f"{service.name}: {dsn_name} set from Sentry (never shown)")
+    if not (dsn or current.get(dsn_name)):
+        return False
+    if wanted is not None and current.get(required) != wanted:
+        railway.set_variable(service.name, environment, required, wanted)
+        say(f"{service.name}: {required} set to {wanted}")
+    return True
 
 
 def _buckets(settings, env, cloudflare, say):
@@ -124,7 +184,7 @@ def _rules(rules):
                   for r in rules)
 
 
-def _service(settings, environment, service, railway, environ, say, make_key):
+def _service(settings, environment, service, railway, environ, say, make_key, dsn):
     # "Created" is of this environment: a Railway service is one object across the project's
     # environments, and one with no instance in this environment is new here.
     created = False
@@ -162,6 +222,7 @@ def _service(settings, environment, service, railway, environ, say, make_key):
     _settings(settings, environment, service, instance, railway, say)
     account = environ[ACCOUNT_VARIABLE]
     want = settings.variables(service.name, account)
+    required = want.pop(config.SENTRY_REQUIRED_VARIABLE, None)
     for variable, value in sorted(want.items()):
         if value != "" and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
@@ -177,13 +238,16 @@ def _service(settings, environment, service, railway, environ, say, make_key):
         if value and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set from {source} (never shown)")
+    whole = _sentry_variables(environment, service, railway, current, required, dsn, say)
     named = set(want) | set(settings.owner_secrets(service.name)) | set(service.made_keys) \
-        | {config.RELEASE_VARIABLE, config.DEPLOYED_VARIABLE}
+        | {config.RELEASE_VARIABLE, config.DEPLOYED_VARIABLE, config.SENTRY_DSN_VARIABLE,
+           config.SENTRY_REQUIRED_VARIABLE}
     for variable in sorted(current):
         # Railway's own variables (RAILWAY_*) are Railway's, not a setting changed by hand.
         if variable not in named and not variable.startswith("RAILWAY_"):
             say(f"{service.name}: {variable} is set at Railway and not named in the settings "
                 "file; left as it is")
+    return whole
 
 
 def _reachable_only_as_designed(service, instance, railway, environment):

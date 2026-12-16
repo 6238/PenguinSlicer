@@ -1,14 +1,22 @@
-"""Stand-ins for Railway and Cloudflare, with the same methods as `penguin_deploy.railway.Railway`
-and `penguin_deploy.cloudflare.Cloudflare`, holding their state in memory.
+"""Stand-ins for Railway, Cloudflare and Sentry, with the same methods as
+`penguin_deploy.railway.Railway` and `penguin_deploy.cloudflare.Cloudflare`, and for Sentry an
+opener answering `penguin_deploy.sentry.SentryApi` and the senders, holding their state in
+memory.
 
 Each behaviour is marked SEEN (with where) or BELIEVED. The believed ones are the first
 suspects when the real service disagrees; a calibration run is the setup command run against
 staging, read beside these marks.
 """
 
+import email.message
+import io
 import itertools
+import json
 import re
 import tempfile
+import urllib.error
+import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
 
 from penguin_deploy import config
@@ -18,15 +26,41 @@ from penguin_deploy.cloudflare import CloudflareError
 CLIENT_ID = "MADEUPCLIENTIDNOTAREALONE0000000000000A="
 
 
-def filled_settings(client_id=CLIENT_ID):
-    """The settings file as it is, with the Onshape app's client id made up (or empty)."""
+#: A made-up Sentry organisation and interface host, filled into `[sentry]` as the checkout
+#: the Sentry commands run from fills them (the repository leaves them empty).
+SENTRY_ORG = "made-up-org"
+SENTRY_HOST = "https://sentry.example.test"
+
+
+def settings_text(client_id=CLIENT_ID):
+    """The settings file's text, the Onshape app's client id made up (or empty) and `[sentry]`
+    filled with the made-up organisation and host."""
     text, count = re.subn(r'(?m)^PENGUIN_ONSHAPE_CLIENT_ID = ".*"$',
                           f'PENGUIN_ONSHAPE_CLIENT_ID = "{client_id}"',
                           config.SETTINGS.read_text())
     assert count == 1
+    text = text.replace('org = ""', f'org = "{SENTRY_ORG}"', 1).replace(
+        'host = ""', f'host = "{SENTRY_HOST}"', 1)
+    return text
+
+
+def write_settings(text):
     path = Path(tempfile.mkdtemp(prefix="penguin-deploy-test-")) / "settings.toml"
     path.write_text(text)
-    return config.load(path)
+    return path
+
+
+def filled_settings(client_id=CLIENT_ID):
+    """The settings file as it is, with the Onshape app's client id made up (or empty) and
+    `[sentry]` filled."""
+    return config.load(write_settings(settings_text(client_id)))
+
+
+def off_settings():
+    """The settings file in the off state (the plan, "The off state")."""
+    text = settings_text().replace("sentry_dsn = true", "sentry_dsn = false").replace(
+        'PENGUIN_SENTRY_REQUIRED = "1"', 'PENGUIN_SENTRY_REQUIRED = "0"')
+    return config.load(write_settings(text))
 from penguin_deploy.railway import RailwayError
 
 PROJECT = config.PROJECT_ID
@@ -147,6 +181,13 @@ class FakeRailway:
         self.calls.append(("set_variables", name, environment, tuple(sorted(values))))
 
     refuse_collection = False
+
+    def delete_variable(self, name, environment, variable):
+        """BELIEVED (Railway's public GraphQL schema, never called in a trial):
+        `variableDelete` removes one variable of the service in the environment, without a
+        deploy; removing one that is absent is not asked."""
+        del self.variables_of[self._key(name, environment)][variable]
+        self.calls.append(("delete_variable", name, environment, variable))
 
     def create_custom_domain(self, name, environment, domain, port):
         """SEEN (trials/railway.md, D): Railway answers a CNAME target and a TXT record to
@@ -276,3 +317,477 @@ class FakeGit:
 
     def discard(self, tree):
         self.exported.remove(next(f for f in self.exported if tree.endswith(f[:7])))
+
+
+# Sentry.
+#
+# Every value below is invented. The marks start from the statbotics mirror's, seen against
+# the real Sentry on Mon 2026-12-14 and Tue 2026-12-15 (the plan, "The fakes that stand for
+# Sentry"); the calibration run corrects them.
+
+#: The DSN's key of PenguinSlicer's project once FakeSentry makes it, and its secret part.
+DSN_KEY = "0123456789abcdef0123456789abcdef"
+KEY_SECRET = "fedcba9876543210fedcba9876543210"
+INGEST_HOST = "o1.ingest.example.test"
+#: PenguinSlicer's project's DSN as FakeSentry makes it (the project's id is 103).
+PROJECT_DSN = f"https://{DSN_KEY}@{INGEST_HOST}/103"
+#: The mirror's projects, as the organisation holds them (names and ids invented).
+MIRROR = {"mirror-server": "101", "mirror-pages": "102"}
+#: The organisation's one member.
+MEMBER = {"id": "9001", "email": "owner@example.test", "name": "Made Up Owner",
+          "user": {"id": "9002", "email": "owner@example.test", "name": "Made Up Owner",
+                   "username": "made-up-owner"}}
+#: The mirror's workflow and monitor: read at most, never changed.
+MIRROR_WORKFLOW = "mirror: mail on a new issue or a monitor"
+START = datetime(2026, 12, 16, 20, 0, tzinfo=timezone.utc).timestamp()
+
+
+class _Answer:
+    def __init__(self, status, body):
+        self.status = status
+        self.headers = {"content-type": "application/json"}
+        self._raw = b"" if body is None else json.dumps(body).encode()
+
+    def read(self):
+        return self._raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _iso(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _period_s(text):
+    """`60m`, `24h`, `7d` in seconds (BELIEVED: the interface's `statsPeriod`)."""
+    number, unit = int(text[:-1]), text[-1]
+    return number * {"m": 60, "h": 3600, "d": 86400}[unit]
+
+
+class FakeSentry:
+    """Sentry's interface (`<host>/api/0/...`) and its ingest (`/api/<project id>/envelope/`),
+    as an opener: `FakeSentry()(request, timeout)` answers as `urllib.request.urlopen` does,
+    raising `HTTPError` for a status of 400 or more. `now` is its clock, in seconds since the
+    epoch, which a test moves (`advance`). `calls` lists every call to the interface by
+    method and path, `received` every item the ingest took.
+
+    The organisation holds the mirror's two projects, its workflow, its error detectors and
+    issue streams, and one member. `refuse_all` makes every call to the interface answer that
+    status; `refuse` maps `(method, path prefix)` to a status; `down` makes nothing answer;
+    `ingest_status` is what the ingest answers.
+
+    BELIEVED and not modelled, so a test plants the answer it needs: Sentry answering 429 past
+    the month's 5,000 errors (`ingest_status`), a log attribute keeping 8,192 characters, and
+    spike protection bounding a flood. The forms of the search terms, of `tags[name,number]`,
+    of the issues' list and of one event read whole are BELIEVED too, as marked below."""
+
+    host = SENTRY_HOST
+    org_slug = SENTRY_ORG
+
+    def __init__(self, *, members=1, project=False):
+        self.now = START
+        self.token_seen = []
+        self.calls = []
+        self.queries = []
+        self.refuse_all = None
+        self.refuse = {}
+        self.refusal_detail = "refused by the test"
+        self.down = False
+        self.ingest_status = 200
+        self.received = []
+        self.dropped = []
+        self.org = {"id": "4242", "slug": self.org_slug, "name": "Made Up Organisation",
+                    "teams": [{"id": "77", "slug": "made-up-team"}]}
+        self.members = [dict(MEMBER, id=str(9001 + 10 * n),
+                             user=dict(MEMBER["user"], id=str(9002 + 10 * n)))
+                        for n in range(members)]
+        self.projects = {}
+        self.keys = {}
+        self.detectors = []
+        self.workflows = [{"id": "500", "name": MIRROR_WORKFLOW, "enabled": True,
+                           "detectorIds": [], "config": {"frequency": 0},
+                           "triggers": {"conditions": []}, "actionFilters": []}]
+        self.monitors = [{"slug": "mirror-monitor", "project": {"slug": "mirror-server"}}]
+        self.issues = {}
+        self.errors = []
+        self.logs = []
+        self.usage = {"101": 1200, "102": 300}
+        self.log_bytes = {"101": 10 ** 9}
+        self.billing_start = "2026-12-14"
+        self.refuse_project = None
+        self._ids = itertools.count(103)
+        self._key_ids = itertools.count(1)
+        for slug, project_id in MIRROR.items():
+            self._add_project(slug, project_id, "python")
+        if project:
+            self._add_project(config.SENTRY_PROJECT, str(next(self._ids)), "python")
+            self.projects[config.SENTRY_PROJECT]["scrubIPAddresses"] = True
+
+    def advance(self, seconds):
+        self.now += seconds
+
+    @property
+    def dsn(self):
+        project = self.projects[config.SENTRY_PROJECT]
+        return f"https://{DSN_KEY}@{INGEST_HOST}/{project['id']}"
+
+    def _add_project(self, slug, project_id, platform):
+        """SEEN (the mirror's setup): a project made with `default_rules` false gets one key
+        named Default, `scrubIPAddresses` false until set, spike protection on, an error
+        detector and an issue stream detector."""
+        self.projects[slug] = {"id": project_id, "slug": slug, "name": slug,
+                               "platform": platform, "scrubIPAddresses": False,
+                               "options": {"quotas:spike-protection-disabled": False}}
+        key = DSN_KEY if slug == config.SENTRY_PROJECT else f"{int(project_id):032x}"
+        self.keys[slug] = [self._key(slug, key, "Default")]
+        self.detectors += [{"id": f"e{project_id}", "type": "error", "projectId": project_id},
+                           {"id": f"s{project_id}", "type": "issue_stream",
+                            "projectId": project_id}]
+        if not any(d["projectId"] is None for d in self.detectors):
+            self.detectors.append({"id": "s0", "type": "issue_stream", "projectId": None})
+
+    def _key(self, slug, public, name):
+        project_id = self.projects[slug]["id"]
+        number = next(self._key_ids)
+        return {"id": f"k{number}", "name": name, "public": public,
+                "secret": KEY_SECRET if public == DSN_KEY else f"{number:032x}",
+                "isActive": True, "projectId": int(project_id),
+                "dateCreated": _iso(self.now + number),
+                "dsn": {"public": f"https://{public}@{INGEST_HOST}/{project_id}"}}
+
+    # The opener.
+
+    def __call__(self, request, timeout=None):
+        assert timeout, "every call to Sentry has a timeout"
+        if self.down:
+            raise urllib.error.URLError("nothing answered (made down by the test)")
+        url = urllib.parse.urlsplit(request.full_url)
+        body = json.loads(request.data) if request.data and request.full_url.startswith(
+            self.host + "/api/0/") else request.data
+        if url.path.startswith("/api/0/"):
+            assert request.full_url.startswith(self.host + "/api/0/"), request.full_url
+            self.token_seen.append(request.get_header("Authorization"))
+            status, answer = self._interface(request.get_method(), url.path[len("/api/0/"):],
+                                             urllib.parse.parse_qs(url.query), body)
+        elif re.fullmatch(r"/api/[0-9]+/envelope/", url.path):
+            status, answer = self._ingest(url.path.split("/")[2], request, body)
+        else:
+            status, answer = 404, {"detail": "not found"}
+        if status >= 400:
+            headers = email.message.Message()
+            headers["content-type"] = "application/json"
+            raise urllib.error.HTTPError(request.full_url, status, "refused", headers,
+                                         io.BytesIO(json.dumps(answer).encode()))
+        return _Answer(status, answer)
+
+    def _interface(self, method, path, query, body):
+        self.calls.append((method, path))
+        self.queries.append(query)
+        if self.refuse_all:
+            return self.refuse_all, {"detail": self.refusal_detail}
+        for (how, prefix), status in self.refuse.items():
+            if how == method and path.startswith(prefix):
+                return status, {"detail": self.refusal_detail}
+        parts = path.strip("/").split("/")
+        org = self.org_slug
+        if len(parts) > 1 and parts[1] != org and parts[0] != "projects":
+            return 404, {"detail": "organisation not found"}
+        route = getattr(self, "_" + method.lower(), None)
+        return route(parts, query, body)
+
+    def _get(self, parts, query, body):
+        org = self.org_slug
+        match parts:
+            case ["organizations", _]:
+                return 200, self.org
+            case ["organizations", _, "members"]:
+                return 200, self.members
+            case ["organizations", _, "projects"]:
+                return 200, [dict(p) for p in self.projects.values()]
+            case ["projects", o, slug] if o == org:
+                return (200, dict(self.projects[slug])) if slug in self.projects else (
+                    404, {"detail": "The requested resource does not exist"})
+            case ["projects", o, slug, "keys"] if o == org and slug in self.keys:
+                return 200, [dict(k) for k in self.keys[slug]]
+            case ["projects", o, slug, "events", event_id] if o == org:
+                # BELIEVED: one error event whole, as the ingest kept it.
+                for row in self.errors:
+                    if row["id"] == event_id and row["project"] == slug:
+                        return 200, dict(row["event"], eventID=event_id)
+            case ["organizations", _, "detectors"]:
+                return 200, [dict(d) for d in self.detectors]
+            case ["organizations", _, "workflows"]:
+                return 200, [dict(w) for w in self.workflows]
+            case ["organizations", _, "workflows", _, "group-history"]:
+                # BELIEVED: the alert's fire history, a list of the issues it fired for.
+                return 200, []
+            case ["organizations", _, "monitors"]:
+                return 200, list(self.monitors)
+            case ["customers", _]:
+                # SEEN: the billing month starts on the 14th.
+                return 200, {"billingPeriodStart": self.billing_start,
+                             "billingPeriodEnd": "2027-01-13"}
+            case ["organizations", _, "stats_v2"]:
+                return self._stats(query)
+            case ["organizations", _, "events"]:
+                return self._events(query)
+            case ["organizations", _, "issues"]:
+                return self._issue_list(query)
+            case ["organizations", _, "issues", issue] if issue in self.issues:
+                return 200, dict(self.issues[issue])
+        return 404, {"detail": "The requested resource does not exist"}
+
+    def _post(self, parts, query, body):
+        match parts:
+            case ["teams", _, team, "projects"] if team == self.org["teams"][0]["slug"]:
+                if self.refuse_project:
+                    # BELIEVED: a free organisation takes a third project; a refusal is
+                    # planted by the test.
+                    return self.refuse_project, {"detail": "project limit reached"}
+                if body["slug"] in self.projects:
+                    return 409, {"detail": "A project with this slug already exists."}
+                self._add_project(body["slug"], str(next(self._ids)), body["platform"])
+                assert body.get("default_rules") is False
+                return 201, dict(self.projects[body["slug"]])
+            case ["organizations", _, "spike-protections"]:
+                for slug in body["projects"]:
+                    self.projects[slug]["options"]["quotas:spike-protection-disabled"] = False
+                return 201, {}
+            case ["projects", _, slug, "keys"] if slug in self.keys:
+                key = self._key(slug, f"{next(self._key_ids) + 7:032x}", body.get("name"))
+                self.keys[slug].append(key)
+                return 201, dict(key)
+            case ["organizations", _, "workflows"]:
+                workflow = dict(body, id=str(600 + len(self.workflows)))
+                self.workflows.append(workflow)
+                return 201, dict(workflow)
+        return 404, {"detail": "not found"}
+
+    def _put(self, parts, query, body):
+        match parts:
+            case ["projects", _, slug] if slug in self.projects:
+                self.projects[slug].update(body)
+                return 200, dict(self.projects[slug])
+            case ["projects", _, slug, "keys", key_id]:
+                for key in self.keys.get(slug, []):
+                    if key["id"] == key_id:
+                        # BELIEVED: a client key is disabled and enabled by `isActive`.
+                        key.update(body)
+                        return 200, dict(key)
+            case ["organizations", _, "workflows", workflow_id]:
+                for workflow in self.workflows:
+                    if workflow["id"] == workflow_id:
+                        workflow.update(body)
+                        return 200, dict(workflow)
+            case ["organizations", _, "issues", issue] if issue in self.issues:
+                # BELIEVED: an issue is resolved through the interface with the token.
+                self.issues[issue].update(body)
+                return 200, dict(self.issues[issue])
+        return 404, {"detail": "not found"}
+
+    def _delete(self, parts, query, body):
+        match parts:
+            case ["projects", _, slug, "keys", key_id]:
+                # BELIEVED: a client key is revoked (deleted) through the interface.
+                before = len(self.keys.get(slug, []))
+                self.keys[slug] = [k for k in self.keys.get(slug, []) if k["id"] != key_id]
+                if len(self.keys[slug]) < before:
+                    return 204, None
+        return 404, {"detail": "not found"}
+
+    # Reading.
+
+    def _slug_of(self, project_id):
+        return next((p["slug"] for p in self.projects.values() if p["id"] == str(project_id)),
+                    None)
+
+    def _stats(self, query):
+        """SEEN: usage answers 400 while there is no project; the accepted errors by project
+        and outcome. BELIEVED: the log bytes under the category `log_byte`, and a third
+        project's use shown."""
+        if not self.projects:
+            return 400, {"detail": "no projects"}
+        counts = self.log_bytes if query["category"] == ["log_byte"] else self.usage
+        return 200, {"groups": [{"by": {"project": int(project), "outcome": "accepted"},
+                                 "totals": {"sum(quantity)": n}}
+                                for project, n in counts.items()]
+                     + [{"by": {"project": 101, "outcome": "filtered"},
+                         "totals": {"sum(quantity)": 999}}]}
+
+    def _events(self, query):
+        dataset = query["dataset"][0]
+        span = _period_s(query["statsPeriod"][0])
+        wanted = query.get("project", ["-1"])[0]
+        terms = query.get("query", [""])[0].split()
+        fields = query["field"]
+        if dataset == "logs":
+            # SEEN: a line is readable about 61 s after it was accepted, and only the most
+            # accurate search finds a rare line among many.
+            rows = [r for r in self.logs if r["readable_at"] <= self.now
+                    and r["timestamp"] >= self.now - span]
+            if query.get("sampling") != ["HIGHEST_ACCURACY"]:
+                rows = sorted(rows, key=lambda r: r["timestamp"])[:100]
+        else:
+            # SEEN: the errors dataset answers empty when nothing was seen.
+            rows = [r for r in self.errors if r["timestamp"] >= self.now - span]
+        rows = [r for r in rows if wanted in ("-1", r["project_id"])
+                and all(self._matches(r, term) for term in terms)]
+        sort = query.get("sort", ["-timestamp"])[0]
+        key = sort.lstrip("-")
+        rows.sort(key=lambda r: (self._value(r, key) is None, self._value(r, key) or 0),
+                  reverse=sort.startswith("-"))
+        rows = rows[:int(query.get("per_page", ["100"])[0])]
+        return 200, {"data": [{f: self._field(r, f) for f in fields} for r in rows]}
+
+    @staticmethod
+    def _value(row, name):
+        number = re.fullmatch(r"tags\[(.+),number\]", name)
+        if number:
+            value = row["attributes"].get(number.group(1))
+            return float(value) if isinstance(value, (int, float)) else None
+        if name == "timestamp":
+            return row["timestamp"]
+        return row["attributes"].get(name)
+
+    def _field(self, row, name):
+        if name == "timestamp":
+            return _iso(row["timestamp"])
+        if name in ("message", "title", "project", "severity", "release", "id"):
+            return row[name]
+        value = self._value(row, name)
+        if re.fullmatch(r"tags\[.+,number\]", name):
+            return value
+        return None if value is None else (value if isinstance(value, str)
+                                           else json.dumps(value))
+
+    @staticmethod
+    def _matches(row, term):
+        """BELIEVED: the search's `has:`, `!has:`, `message:*text*` and `key:value` terms on a
+        log line's attributes (an error's tags)."""
+        attributes = row["attributes"]
+        if term.startswith("!has:"):
+            return term[5:] not in attributes
+        if term.startswith("has:"):
+            return term[4:] in attributes
+        name, _, value = term.partition(":")
+        if name == "message":
+            return value.strip("*") in (row["message"] or "")
+        if name == "severity":
+            return row["severity"] == value
+        return str(attributes.get(name, "")).lower() == value.lower() or (
+            name == "release" and row.get("release") == value)
+
+    def _issue_list(self, query):
+        project = query.get("project", [None])[0]
+        span = _period_s(query["statsPeriod"][0]) if "statsPeriod" in query else None
+        terms = [t for t in query.get("query", [""])[0].split()]
+        found = []
+        for issue in self.issues.values():
+            if project and issue["project"]["id"] != project:
+                continue
+            if span and issue["lastSeenAt"] < self.now - span:
+                continue
+            if "is:unresolved" in terms and issue["status"] != "unresolved":
+                continue
+            if not all(issue["tags"].get(k) == v for k, _, v in
+                       (t.partition(":") for t in terms if not t.startswith("is:"))):
+                continue
+            found.append({k: v for k, v in issue.items() if k not in ("tags", "lastSeenAt")})
+        return 200, sorted(found, key=lambda i: i["lastSeen"], reverse=True)
+
+    # The ingest.
+
+    def _ingest(self, project_id, request, raw):
+        slug = self._slug_of(project_id)
+        auth = request.get_header("X-sentry-auth") or ""
+        keys = [k["public"] for k in self.keys.get(slug, []) if k["isActive"]]
+        if not slug or not any(f"sentry_key={k}" in auth for k in keys):
+            return 401, {"detail": "unknown or disabled key"}
+        if self.ingest_status != 200:
+            return self.ingest_status, {"detail": "refused by the test"}
+        lines = raw.decode().strip("\n").split("\n")
+        header = json.loads(lines[0])
+        for item_header, payload in zip(lines[1::2], lines[2::2]):
+            kind = json.loads(item_header)["type"]
+            data = json.loads(payload)
+            self.received.append((kind, data, header))
+            if kind == "event":
+                self._take_event(slug, project_id, data)
+            elif kind == "log":
+                for line in data["items"]:
+                    self._take_line(slug, project_id, line)
+        return 200, {"id": header.get("event_id")}
+
+    def _take_event(self, slug, project_id, event):
+        """SEEN (the mirror's sender): an event with no exception is titled by its message's
+        first line and grouped by its fingerprint. BELIEVED: an error on a resolved issue
+        reopens it (`regressed`), and mails."""
+        title = (event.get("logentry") or {}).get("formatted") or event.get("message") or ""
+        title = title.splitlines()[0] if title else "<untitled>"
+        tags = dict(event.get("tags") or {})
+        self.errors.append({"id": event["event_id"], "title": title, "project": slug,
+                            "project_id": project_id, "release": event.get("release"),
+                            "message": title, "timestamp": self.now, "attributes": tags,
+                            "event": event})
+        self.usage[project_id] = self.usage.get(project_id, 0) + 1
+        fingerprint = tuple(event.get("fingerprint") or [title])
+        for issue in self.issues.values():
+            if issue["project"]["id"] == project_id and issue["fingerprint"] == fingerprint:
+                issue.update(count=str(int(issue["count"]) + 1), lastSeen=_iso(self.now),
+                             lastSeenAt=self.now)
+                if issue["status"] == "resolved":
+                    issue.update(status="unresolved", substatus="regressed")
+                return
+        number = str(len(self.issues) + 7000)
+        self.issues[number] = {
+            "id": number, "shortId": f"{slug.upper()}-{len(self.issues) + 1}", "title": title,
+            "firstSeen": _iso(self.now), "lastSeen": _iso(self.now), "lastSeenAt": self.now,
+            "count": "1", "status": "unresolved", "substatus": "new",
+            "project": {"id": project_id, "slug": slug}, "fingerprint": fingerprint,
+            "tags": tags}
+
+    def _take_line(self, slug, project_id, line):
+        """SEEN (the mirror): a line without `trace_id` is accepted with 200 and then
+        dropped. BELIEVED: the seven keys and the `sentry.*` attributes are all a line needs."""
+        if not line.get("trace_id"):
+            self.dropped.append(line)
+            return
+        attributes = {k: v["value"] for k, v in line["attributes"].items()}
+        self.logs.append({"timestamp": line["timestamp"], "readable_at": self.now + 61,
+                          "project": slug, "project_id": project_id, "id": None,
+                          "title": None, "release": attributes.get("sentry.release"),
+                          "severity": line["level"], "message": line["body"],
+                          "attributes": attributes})
+
+    # Planting what a test reads back.
+
+    def plant_error(self, title, tags, *, release, extra=None, slug=config.SENTRY_PROJECT):
+        """An error as a service's sender would have sent it, taken by the ingest now."""
+        self._take_event(slug, self.projects[slug]["id"], {
+            "event_id": f"{len(self.errors) + 1:032x}", "logentry": {"formatted": title},
+            "fingerprint": [tags.get("component", "x"), title], "tags": dict(tags),
+            "release": release, "extra": dict(extra or {})})
+
+    def plant_line(self, body, attributes, *, slug=config.SENTRY_PROJECT, ago=120,
+                   level="info"):
+        project_id = self.projects[slug]["id"]
+        self.logs.append({"timestamp": self.now - ago, "readable_at": self.now - ago + 61,
+                          "project": slug, "project_id": project_id, "id": None,
+                          "title": None, "release": attributes.get("release"),
+                          "severity": level, "message": body, "attributes": dict(attributes)})
+
+    def plant_issue(self, title, tags, *, first_ago, last_ago, status="unresolved",
+                    substatus="ongoing", slug=config.SENTRY_PROJECT):
+        project_id = self.projects[slug]["id"]
+        number = str(len(self.issues) + 7000)
+        self.issues[number] = {
+            "id": number, "shortId": f"{slug.upper()}-{len(self.issues) + 1}", "title": title,
+            "firstSeen": _iso(self.now - first_ago), "lastSeen": _iso(self.now - last_ago),
+            "lastSeenAt": self.now - last_ago, "count": "3", "status": status,
+            "substatus": substatus, "project": {"id": project_id, "slug": slug},
+            "fingerprint": (title,), "tags": dict(tags)}
+        return number

@@ -92,8 +92,10 @@ class FrontStandIn:
     `busy`: how many submissions are answered `slice.busy` first (-1: every one)."""
 
     def __init__(self, clock, *, cookie="made-up-cookie-value", stream="ok", busy=0,
-                 sliced=None, removes_cookie=True, marks=True, versioned=True, extends=None):
+                 sliced=None, removes_cookie=True, marks=True, versioned=True, extends=None,
+                 failing=()):
         self.clock = clock
+        self.failing = list(failing)
         self.cookie = cookie
         self.stream = stream
         self.busy = busy
@@ -159,6 +161,9 @@ class FrontStandIn:
         if handler.command == "POST" and self.marks \
                 and handler.headers.get("X-PenguinSlicer-Wizard") != "1":
             return self.json(handler, 403, report("front.not_from_wizard"))
+        if path == "/health/joints":
+            # Outside the sign-in rule, as the front server's report of its joints is.
+            return self.json(handler, 200, self.joints())
         if path == "/api/signout":
             gone = "=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Secure; HttpOnly; " \
                    "Path=/; SameSite=None"
@@ -212,6 +217,19 @@ class FrontStandIn:
             return self.raw(handler, 200, self.sliced, "application/octet-stream",
                             [("Content-Disposition", f'attachment; filename="{FILE_NAME}"')])
         return self.json(handler, 404, report("front.no_such_request"))
+
+    def joints(self):
+        """The report of the joints in the contract's form (contracts/wizard-front-server.md,
+        `GET /health/joints`), its `failing` the failure check's list: empty when all is well,
+        or what the test planted (`failing`)."""
+        now = "2026-12-06T02:01:10.250Z"
+        written = {"last_write_ok": True, "last_write_at": now, "last_answered_write_at": now}
+        return {"version": VERSION, "reduced": [], "now": now, "started_at": now,
+                "background_work": True, "state_bucket": dict(written),
+                "log_bucket": dict(written),
+                "slice_service": {"version": VERSION, "heard_at": now},
+                "slice_log_gathered_at": now, "log_file_written_at": now,
+                "failing": [dict(f) for f in self.failing]}
 
     def details(self):
         return {"slice": "s1", "file": FILE_NAME, "size_bytes": len(self.sliced),
