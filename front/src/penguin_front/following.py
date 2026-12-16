@@ -34,6 +34,14 @@ stream (`subscribe`), so three pages on one slice job cost the slice service one
 
 Each change of a slice job's state or stage, each wait, each storing and each end writes one
 log line, with the user key, the current group and the slice job.
+
+For Sentry (the Sentry design's details): a slice service answering the slice job unknown
+before any final report is a **slice job lost** with its slice service process (`_lost`: the
+mark `sliced/sentry/lost/<job>.json` written with `if_absent`, then `slice_job_lost`, once for
+each slice job whatever the front servers); answered unknown after a final `done`, it is the
+sliced file that is lost, handled as `slice.file_gone`. A following a submission started
+writes **the accepted line** first (`_accept`). The retries of the steps the state bucket
+refused count toward the early warning `store-retrying` (early_warnings.py).
 """
 
 import hashlib
@@ -46,6 +54,7 @@ import httpx
 
 from . import sliced
 from .buckets import CHUNK_BYTES, BucketUnavailable, ConditionFailed, NotFound
+from .early_warnings import StoreRetries
 from .errors import error_report, frames_of
 from .keeping import NO_USE, Keeping
 from .newest import ALWAYS
@@ -65,6 +74,9 @@ def lost_mark_name(job):
 #: How many times a `lost` record's conditional write is tried within one step when the
 #: record keeps changing under it (*proposed*); then the step is tried again after a wait.
 LOST_WRITE_TRIES = 3
+#: The steps of storing that the state bucket refused, whose retries count toward the early
+#: warning `store-retrying` (early_warnings.py).
+BUCKET_STEPS = ("reading the record", "storing the sliced file", "writing the record")
 
 class _Ended(Exception):
     """The following of a slice job ends here, with no final report for the pages."""
@@ -151,6 +163,8 @@ class Follower:
         self._bucket = bucket
         self._log = log
         self._max_file_bytes = max_file_bytes
+        #: The retries of the state bucket while storing, for the early warning.
+        self._store_retries = StoreRetries(clock, log)
         self._lock = threading.Lock()
         self._jobs = {}
         #: The followings' threads still running: each removes itself as it ends, so the set
@@ -469,9 +483,12 @@ class Follower:
                     wait = waits.take()
                     self._line("sliced_file_retry", followed, step=again.step, why=again.why,
                                wait_s=wait)
+                    if again.step in BUCKET_STEPS:
+                        self._store_retries.note(followed.job)
                     if self._sleep(wait):
                         return
         finally:
+            self._store_retries.ended(followed.job)
             self._storing_changed(-1)
 
     def _store_steps(self, followed, storing):
