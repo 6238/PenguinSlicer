@@ -71,6 +71,11 @@ class Served:
     wheel: bytes
     code_of: str
     build_time: str | None
+    #: The `module:function` pairs and the class names the connector's package defines, read
+    #: with `ast` at the packing: the frames and classes of its telemetry kept for Sentry
+    #: (sentry.Sender.connector_frames).
+    known_functions: frozenset = frozenset()
+    known_classes: frozenset = frozenset()
 
 
 def _usable(address):
@@ -109,8 +114,12 @@ def pack(relay_package, settings):
     if ADDRESS_PLACEHOLDER not in files.script_template:
         raise ConnectorFolderUnusable(f"the printer connector's folder {folder} holds a "
                                       f"connector.py without {ADDRESS_PLACEHOLDER}")
+    from .sentry import connector_names
+
+    functions, classes = connector_names(folder)
     return Served(template=files.script_template, wheel_name=files.wheel_name,
-                  wheel=files.wheel, code_of=files.code_of, build_time=files.build_time)
+                  wheel=files.wheel, code_of=files.code_of, build_time=files.build_time,
+                  known_functions=functions, known_classes=classes)
 
 
 def register(app):

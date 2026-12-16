@@ -157,7 +157,7 @@ NEVER_FIELDS = frozenset({
     "body", "size_mm", "volume_mm3", "triangles", "sha256", "part_sha256",
     # Secrets.
     "access_code", "token", "cookie", "authorization", "code_hash", "token_key", "headers",
-    "query", "query_string", "state",
+    "query", "query_string", "state", "download", "tokens", "secret",
     # Whole serial numbers, and the printer's own messages.
     "serial", "printer_serial", "serial_mark", "printer_message", "message_text",
     # Addresses.
@@ -166,7 +166,10 @@ NEVER_FIELDS = frozenset({
 })
 #: Fields dropped only on some events: a part's name on its upload, a sliced file's name,
 #: and the pairing code.
-NEVER_ON = {"name": {"part_uploaded"}, "file": None,
+NEVER_ON = {"name": {"part_uploaded"},
+            "file": {"delivery", "delivery_stage", "delivery_restored", "delivery_progress",
+                     "delivery_ended", "send", "sliced_file_sent", "sliced_file_served",
+                     "sliced_file_deleted", "sliced_file_expired", "sliced_file_lost"},
             "code": {"pair", "pairing_offered", "token_collected", "pairing_ended",
                      "pairing_undone"}}
 #: Fields whose value is a state of work, not a secret, though their name is on the list:
@@ -284,9 +287,16 @@ def _unexpected_offer(sender, line, comp):
     return ("error", _fields(line), fingerprint, title, None, False)
 
 
+#: The longest name from code (a class, a function, a file) put in a title or fingerprint.
+NAME_CHARS = 40
+
+
 def _word(value, otherwise):
-    """A name from code (a class, a function, a file), as text, or `otherwise`."""
-    return value if isinstance(value, str) and value else otherwise
+    """A name from code (a class, a function, a file), as text cut to NAME_CHARS, or
+    `otherwise`."""
+    if not isinstance(value, str) or not value:
+        return otherwise
+    return value if len(value) <= NAME_CHARS else value[:NAME_CHARS - 1] + "…"
 
 
 def _front_error(sender, line):
@@ -356,9 +366,16 @@ def _sign_in_failing(_sender, line):
     return [("error", _fields(line), ["front", "sign_in_failing"], title, None, False)]
 
 
+#: A name the front server's own code gives (a work, a loop, a state): never free text.
+CODE_NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
+
+
+def _code_name(value):
+    return value if isinstance(value, str) and CODE_NAME.fullmatch(value) else "other"
+
+
 def _work_name(line):
-    work = line.get("work")
-    return work if isinstance(work, str) and re.fullmatch(r"[a-z_]{1,32}", work) else "other"
+    return _code_name(line.get("work"))
 
 
 def _late(sender, line):
@@ -408,8 +425,7 @@ def _refused(_sender, line):
 
 def _loop_guard(sender, line):
     comp = COMPONENTS.get(line.get("component"), "front")
-    kind = line.get("where") if isinstance(line.get("where"), str) else "other"
-    kind = kind if re.fullmatch(r"[a-z_]{1,32}", kind) else "other"
+    kind = _code_name(line.get("where"))
     title = fit("Loop guard tripped: ", kind, f" ({NAMED[comp]})")
     return [("error", _fields(line), [comp, "loop_guard_tripped", kind], title, None, False)]
 
@@ -442,8 +458,7 @@ def _sweep_failed(sender, line):
 
 
 def _sweep_item(sender, line):
-    state = line.get("state") if isinstance(line.get("state"), str) else "other"
-    state = state if re.fullmatch(r"[a-z_]{1,32}", state) else "other"
+    state = _code_name(line.get("state"))
     cls = _word(line.get("exception_class"), "unknown")
     title = fit("Sweep item failed: ", f"{state}, {cls}", " (front server)")
     run = line.get("run")
@@ -1038,12 +1053,13 @@ class Sender:
 
         def address(match):
             candidate = match.group(0)
+            stripped = candidate.rstrip(".")          # a sentence's full stop after it
             try:
-                ipaddress.IPv6Address(candidate.split("%")[0])
+                ipaddress.IPv6Address(stripped.split("%")[0])
             except ValueError:
                 return candidate
             state["replaced"] += 1
-            return ADDRESS
+            return ADDRESS + candidate[len(stripped):]
 
         if ":" in text:
             text = _IPV6_CANDIDATE.sub(address, text)
@@ -1075,10 +1091,9 @@ class Sender:
         route = _request_route()
         if route is not None:
             return route
-        if isinstance(line.get("work"), str) and re.fullmatch(r"[a-z_]{1,32}", line["work"]):
+        if _code_name(line.get("work")) != "other":
             return line["work"]
-        if line.get("event") == "loop_failed" and isinstance(line.get("loop"), str) \
-                and re.fullmatch(r"[a-z_]{1,40}", line["loop"]):
+        if line.get("event") == "loop_failed" and _code_name(line.get("loop")) != "other":
             return line["loop"]
         event = line.get("event")
         if event == "error":
