@@ -65,6 +65,64 @@ def machine(monkeypatch):
     monkeypatch.setattr(slicer, "MEMORY_READER", lambda pgid: (1024, 1024))
 
 
+SENTRY_SETTINGS = ("PENGUIN_SENTRY_DSN", "PENGUIN_SENTRY_REQUIRED", "PENGUIN_SENTRY_LOG_FLUSH_S",
+                   "PENGUIN_SLICE_SENTRY_PROGRESS_S")
+
+
+def refuse_hosted_dsn(environ):
+    """No test reaches Sentry: a DSN in the suite's environment that is not of the loopback
+    form (a test's fake ingest) stops the run. Returns the refusal's words, or None."""
+    from penguin_slice import limits
+    dsn = environ.get("PENGUIN_SENTRY_DSN")
+    if dsn and limits.dsn_form(dsn) != "loopback":
+        return "PENGUIN_SENTRY_DSN is set and is not a loopback DSN: the fast suite never reaches Sentry"
+    return None
+
+
+def pytest_configure(config):
+    import os
+    refusal = refuse_hosted_dsn(os.environ)
+    if refusal:
+        raise pytest.UsageError(refusal)
+    # The library prints a setup hint at exit when it sees a coding agent's environment; a
+    # passing run is quiet, here and in the processes the suite starts.
+    os.environ["SENTRY_AGENT_HINTS"] = "0"
+
+
+class FakeSender:
+    """The fake sender's two lists: `errors` (sentry.SENDER) and `lines` (LINE_SENDER), each
+    event or line exactly as the gate hands it to the library."""
+
+    def __init__(self):
+        self.errors, self.lines = [], []
+
+
+@pytest.fixture(autouse=True)
+def fake_sender(monkeypatch):
+    """Every test runs with the fake sender, no Sentry setting from the environment, and
+    Python's own excepthooks back after it (serve installs the sender's)."""
+    from penguin_slice import sentry
+    for name in SENTRY_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
+    made = FakeSender()
+    monkeypatch.setattr(sentry, "SENDER", made.errors.append)
+    monkeypatch.setattr(sentry, "LINE_SENDER", made.lines.append)
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
+    import threading
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    return made
+
+
+@pytest.fixture
+def sentry_sent(fake_sender):
+    return fake_sender.errors
+
+
+@pytest.fixture
+def sentry_lines(fake_sender):
+    return fake_sender.lines
+
+
 @pytest.fixture(autouse=True)
 def placeholder_orca(tmp_path, monkeypatch):
     path = tmp_path / "orca-placeholder" / "orca-slicer"
