@@ -31,8 +31,26 @@
   function pname(key) { return 'Bambu Lab ' + parts(key).model + ', ' + nozzleText(key); }
   function pwith(key) { return 'a Bambu Lab ' + parts(key).model + ' with a ' + nozzleText(key); }
   function psize(key) { return PS.MODELS[parts(key).model].size; }
-  PS.pkey = pkey; PS.pparts = parts; PS.pname = pname; PS.pwith = pwith; PS.nozzleText = nozzleText; PS.psize = psize;
+  PS.pkey = pkey; PS.pparts = parts; PS.pname = pname; PS.pwith = pwith; PS.nozzleText = nozzleText; PS.psize = psize; PS.normFlow = normFlow;
   PS.DEFAULT_PROFILE = 'H2S|0.6|hf';
+
+  /* ================================================================ nozzles: a thing of their own, not part of the printer */
+  /* a nozzle: { size, flow ('std' | 'hf' | null when the printer does not report it), name } */
+  PS.nozzleWords = function (n) { return n.size + ' mm ' + (n.flow === null ? '' : (normFlow(n.size, n.flow) === 'hf' ? 'High Flow ' : 'standard ')) + 'nozzle'; };
+  PS.nozzleNamed = function (n) { return PS.nozzleWords(n) + (n.name ? ' named ' + n.name : ''); };
+  PS.sameNozzle = function (a, b) { return a.size === b.size && normFlow(a.size, a.flow) === normFlow(b.size, b.flow); };
+  /* the nozzle a printer reports as fitted now, or null while it has reported none */
+  PS.fitted = function (p) { return p.nozzleKnown ? { size: p.nozzle, flow: p.flowReported ? p.flow : null } : null; };
+  /* whether what the printer reports agrees with a nozzle (a printer that does not report its flow agrees on the size) */
+  PS.fittedMatches = function (p, n) { var f = PS.fitted(p); return !!f && f.size === n.size && (f.flow === null || normFlow(f.size, f.flow) === normFlow(n.size, n.flow)); };
+  /* the kept nozzles a printer's report fits: it cannot tell two of the same size and flow apart */
+  PS.keptMatching = function (p) { var f = PS.fitted(p); return f ? (p.kept || []).filter(function (k) { return k.size === f.size && (f.flow === null || normFlow(k.size, k.flow) === normFlow(f.size, f.flow)); }) : []; };
+  PS.plateProfile = function (cfg) { cfg = cfg || PS.config(); var f = PS.findFilament(cfg, S.plate.filamentId) || cfg.filaments[0]; return PS.findProfile(cfg, f.id, S.plate.profileId) || f.profiles[0]; };
+  /* a nozzle for a new profile: the first printer's fitted nozzle, else the built-in default's */
+  PS.newProfileNozzle = function () {
+    var p = PS.supportedPrinters().filter(function (x) { return x.nozzleKnown; })[0];
+    return p ? { size: p.nozzle, flow: p.flowReported ? normFlow(p.nozzle, p.flow) : 'std', name: null } : { size: 0.6, flow: 'hf', name: null };
+  };
 
   /* ================================================================ printers */
   /* standing: seen, believed, not_known, disagree, outside, nozzle_outside, not_offered, two, p2s */
@@ -64,15 +82,26 @@
   };
   PS.findFilament = function (cfg, id) { return cfg.filaments.filter(function (f) { return f.id === id; })[0]; };
   PS.findProfile = function (cfg, fid, pid) { var f = PS.findFilament(cfg, fid); return f && f.profiles.filter(function (p) { return p.id === pid; })[0]; };
-  /* every printer profile the Onshape group slices for: its supported printers' (nozzle known), then For download; else the built-in default's */
-  PS.groupProfiles = function (cfg) {
-    var keys = [], seen = {};
-    PS.supportedPrinters().forEach(function (p) { if (p.nozzleKnown) { var k = PS.printerKey(p); if (!seen[k]) { seen[k] = 1; keys.push(k); } } });
+  /* the models of the Onshape group's supported printers */
+  PS.groupModels = function () { var m = []; PS.supportedPrinters().forEach(function (p) { if (m.indexOf(p.model) < 0) m.push(p.model); }); return m.sort(); };
+  /* the printer types a profile slices for: each model of the Onshape group's printers with the profile's
+     nozzle, then For download; else the built-in default's model with the profile's nozzle */
+  PS.profileKeys = function (prof, cfg) {
+    var keys = [], seen = {}, n = prof.nozzle;
+    PS.groupModels().forEach(function (m) { var k = pkey(m, n.size, n.flow); if (!seen[k]) { seen[k] = 1; keys.push(k); } });
     (cfg || PS.config()).downloads.forEach(function (d) { if (!d.lost && !seen[d.key]) { seen[d.key] = 1; keys.push(d.key); } });
+    if (!keys.length) keys.push(pkey('H2S', n.size, n.flow));
+    return keys;
+  };
+  /* every printer type the Onshape group slices for: every profile's */
+  PS.groupProfiles = function (cfg) {
+    cfg = cfg || PS.config();
+    var keys = [], seen = {};
+    cfg.filaments.forEach(function (f) { f.profiles.forEach(function (p) { PS.profileKeys(p, cfg).forEach(function (k) { if (!seen[k]) { seen[k] = 1; keys.push(k); } }); }); });
     if (!keys.length) keys.push(PS.DEFAULT_PROFILE);
     return keys;
   };
-  PS.printersOfProfile = function (key) { return PS.supportedPrinters().filter(function (p) { return p.nozzleKnown && PS.printerKey(p) === key; }); };
+  PS.printersOfProfile = function (key) { var m = parts(key).model; return PS.supportedPrinters().filter(function (p) { return p.model === m; }); };
   PS.fits = function (catalogName, key) { var c = PS.catalogByName[catalogName]; return !!c && c.fits.indexOf(parts(key).model) >= 0; };
   /* the process profile a profile slices with on a printer profile: chosen, else by name, else Orca's default */
   PS.processFor = function (profile, key) {
@@ -93,25 +122,42 @@
     return { id: id, name: name, online: online, system: system, pairedBy: pairedBy, pairedOn: pairedOn, offlineSince: offlineSince || null };
   }
   function printer(o) {
-    var p = { id: uid('p'), name: '', conn: 'c-shop', model: 'H2S', nozzle: 0.6, flow: 'hf', nozzleKnown: true, serialEnd: '7Q2X', standing: 'seen', state: 'free', job: null, ending: null, flowReported: true };
+    /* nozzle and flow: the nozzle the printer reports as fitted now; kept: the nozzles the Onshape group keeps for it */
+    var p = { id: uid('p'), name: '', conn: 'c-shop', model: 'H2S', nozzle: 0.6, flow: 'hf', nozzleKnown: true, serialEnd: '7Q2X', standing: 'seen', state: 'free', job: null, ending: null, flowReported: true, kept: null };
     for (var k in o) p[k] = o[k];
+    if (!p.kept) p.kept = PS.supported(p) && p.model ? [{ size: p.nozzle, flow: p.flowReported ? normFlow(p.nozzle, p.flow) : 'std', name: null }] : [];
     return p;
   }
+  function nz(size, flow, name) { return { size: size, flow: flow, name: name || null }; }
   PS.makePrinter = printer;
   function op(fn) { return { fn: fn }; }
 
   /* the Onshape group's changes, each a function over the configuration */
+  function prof(id, name, purpose, nozzle, changes, fchanges) { return { id: id, name: name, purpose: purpose, nozzle: nozzle, changes: changes || {}, fchanges: fchanges || {}, processes: {} }; }
   var OPS = {
-    lowFan: op(function (cfg) { PS.findFilament(cfg, 'd-petg').profiles.push({ id: 'g-lowfan1', name: 'Low fan', purpose: 'Stronger layers: less part cooling', changes: { wall_loops: 6 }, fchanges: { fan_min_speed: 10, fan_max_speed: 30 }, processes: {} }); }),
+    lowFan: op(function (cfg) { PS.findFilament(cfg, 'd-petg').profiles.push(prof('g-lowfan1', 'Low fan', 'Stronger layers: less part cooling', nz(0.6, 'hf'), { wall_loops: 6 }, { fan_min_speed: 10, fan_max_speed: 30 })); }),
     lowFanLost: op(function (cfg) { var p = PS.findProfile(cfg, 'd-petg', 'g-lowfan1'); p.fchanges.fan_max_speed = 25; p.lost = { key: 'pressure_advance_model', label: 'Pressure advance model', value: '0.02' }; }),
-    blackPPA: op(function (cfg) { cfg.filaments.push({ id: 'g-blackppa', name: 'Black PPA', catalog: 'Bambu PPA-CF', colour: '#222222', profiles: [{ id: 'g-blackppa-std', name: 'Standard', purpose: 'Bambu PPA-CF as Orca ships it', changes: {}, fchanges: {}, processes: {} }] }); }),
+    blackPPA: op(function (cfg) { cfg.filaments.push({ id: 'g-blackppa', name: 'Black PPA', catalog: 'Bambu PPA-CF', colour: '#222222', profiles: [prof('g-blackppa-std', 'Standard', 'Bambu PPA-CF as Orca ships it', nz(0.4, 'std'))] }); }),
     dlX1C: op(function (cfg) { cfg.downloads.push({ key: 'X1 Carbon|0.4|std' }); }),
     dlP1P: op(function (cfg) { cfg.downloads.push({ key: 'P1P|0.2|std', noLonger: true }); }),
     dlX1ELost: op(function (cfg) { cfg.downloads.push({ key: 'X1E|0.8|hf', lost: true }); }),
-    warm: op(function (cfg) { PS.findFilament(cfg, 'd-petg').profiles.push({ id: 'g-warm0001', name: 'Warm', purpose: 'Better layer bonding: hotter nozzle', changes: {}, fchanges: { nozzle_temperature: { hf: 260 } }, processes: {} }); }),
-    silkLost: op(function (cfg) { cfg.filaments.push({ id: 'g-silkblue', name: 'Silk Blue', catalog: 'Bambu PLA Silk', colour: '#3b6fd8', lost: true, profiles: [{ id: 'g-silk-std', name: 'Standard', purpose: 'As Orca ships it', changes: {}, fchanges: {}, processes: {} }] }); }),
-    redPLA: op(function (cfg) { cfg.filaments.push({ id: 'g-redpla01', name: 'Red PLA', catalog: 'Bambu PLA Basic', colour: '#d0312d', profiles: [{ id: 'g-redpla-std', name: 'Standard', purpose: 'Bambu PLA Basic as Orca ships it', changes: {}, fchanges: {}, processes: {} }] }); }),
-    tough: op(function (cfg) { var p = PS.findProfile(cfg, 'd-pla', 'd-pla-structural'); p.changes.wall_loops = 6; })
+    warm: op(function (cfg) { PS.findFilament(cfg, 'd-petg').profiles.push(prof('g-warm0001', 'Warm', 'Better layer bonding: hotter nozzle', nz(0.4, 'std'), {}, { nozzle_temperature: { hf: 260 } })); }),
+    silkLost: op(function (cfg) { cfg.filaments.push({ id: 'g-silkblue', name: 'Silk Blue', catalog: 'Bambu PLA Silk', colour: '#3b6fd8', lost: true, profiles: [prof('g-silk-std', 'Standard', 'As Orca ships it', nz(0.6, 'hf'))] }); }),
+    redPLA: op(function (cfg) { cfg.filaments.push({ id: 'g-redpla01', name: 'Red PLA', catalog: 'Bambu PLA Basic', colour: '#d0312d', profiles: [prof('g-redpla-std', 'Standard', 'Bambu PLA Basic as Orca ships it', nz(0.6, 'hf'))] }); }),
+    tough: op(function (cfg) { var p = PS.findProfile(cfg, 'd-pla', 'd-pla-structural') || PS.findProfile(cfg, 'd-petg', 'd-petg-structural'); p.changes.wall_loops = 6; }),
+    /* the One printer setup: PETG, TPU and PA6-CF, their profiles spread across the H2S's three nozzles */
+    oneFilaments: op(function (cfg) {
+      cfg.filaments = cfg.filaments.filter(function (f) { return f.id === 'd-petg'; });
+      cfg.filaments.push({ id: 'g-tpu00001', name: 'TPU', catalog: 'Generic TPU', colour: '#e0a526', profiles: [
+        prof('g-tpu-grip', 'Grip', 'Wheels and pads: soft, 3 walls', nz(0.6, 'std', 'TPU'), { wall_loops: 3, sparse_infill_density: 20 }),
+        prof('g-tpu-bump', 'Bumper', 'Bumpers: dense and slow', nz(0.6, 'std', 'TPU'), { sparse_infill_density: 60 }, { filament_max_volumetric_speed: { std: 4 } })
+      ] });
+      cfg.filaments.push({ id: 'g-pa6cf001', name: 'PA6-CF', catalog: 'Bambu PA6-CF', colour: '#3d3d3d', profiles: [
+        prof('g-pa6-strong', 'Strong', 'Gearbox plates: 5 walls, 50% infill', nz(0.6, 'std', 'PA6-CF only'), { wall_loops: 5, sparse_infill_density: 50 }),
+        prof('g-pa6-light', 'Light', 'Brackets: 3 walls, 25% infill', nz(0.6, 'std', 'PA6-CF only'), { wall_loops: 3, sparse_infill_density: 25 }),
+        prof('g-pa6-draft', 'Draft', 'Quick test fits', nz(0.6, 'std', 'PA6-CF only'), { sparse_infill_density: 10 })
+      ] });
+    })
   };
   PS.OPS = OPS;
 
@@ -129,17 +175,12 @@
     });
   }
 
-  PS.SCENARIOS = {
-    none: 'No printer, nothing changed from the built-in default',
-    one: 'One printer',
-    several: 'Several printers on two printer connectors',
-    unsupported: 'A printer not supported',
-    conflict: 'Another user saved first',
-    offline: 'A printer connector offline'
-  };
+  /* the three setups of the bar; the index's links may start a variant of one (S.scenario) */
+  PS.SETUPS = { none: 'No printer', one: 'One printer', several: 'Several printers' };
+  PS.SETUP_OF = { none: 'none', one: 'one', conflict: 'one', several: 'several', offline: 'several', unsupported: 'several' };
 
   PS.startScenario = function (name) {
-    S.scenario = name;
+    S.scenario = name; S.setup = PS.SETUP_OF[name];
     S.connectors = []; S.printers = [];
     S.nextSave = 'ok'; S.nextAdd = 'added'; S.addModel = 'H2S'; S.nextPair = 'paired';
     S.lastSent = null; S.myPrint = null; S.filamentFail = false; S.unusable = false;
@@ -150,13 +191,13 @@
       history([]);
     } else if (name === 'one' || name === 'conflict') {
       S.connectors = [shop];
-      S.printers = [printer({ name: 'Shop H2S', serialEnd: '7Q2X' })];
+      S.printers = [printer({ name: 'Shop H2S', serialEnd: '7Q2X', kept: [nz(0.6, 'hf'), nz(0.6, 'std', 'TPU'), nz(0.6, 'std', 'PA6-CF only')] })];
       history([
         prn('Alex Chen', 'Fri Dec 11', '7:40 pm', ['Paired the printer connector Shop.']),
         prn('Alex Chen', 'Fri Dec 11', '7:46 pm', ['Added the printer Shop H2S to the printer connector Shop.']),
-        save('Sam Rivera', 'Sat Dec 12', '9:30 am', ['Added the profile Low fan of PETG.'], [OPS.lowFan]),
+        prn('Alex Chen', 'Fri Dec 11', '7:50 pm', ['Added a 0.6 mm standard nozzle named TPU to Shop H2S.', 'Added a 0.6 mm standard nozzle named PA6-CF only to Shop H2S.']),
         dflt('Mon Dec 14', ['Added the filament G-Flex PETG.']),
-        save('Alex Chen', 'Tue Dec 15', '4:32 pm', ['Added the filament Red PLA.'], [OPS.redPLA])
+        save('Sam Rivera', 'Tue Dec 15', '4:32 pm', ['Added the filament TPU, with the profiles Grip and Bumper.', 'Added the filament PA6-CF, with the profiles Strong, Light and Draft.', 'Removed the filaments PLA and G-Flex PETG.'], [OPS.oneFilaments])
       ]);
       S.lastSent = S.printers[0].id;
       if (name === 'conflict') S.nextSave = 'conflict_other';
@@ -164,17 +205,19 @@
       S.connectors = [shop, alex];
       S.printers = [
         printer({ name: 'Shop H2S', serialEnd: '7Q2X', state: 'printing', job: { sender: 'Alex Chen', you: false, pct: 61, left: '1 h 10 min', finish: '3:50 pm', desc: '12 instances' } }),
-        printer({ name: 'Garage H2S', serialEnd: '3K9D', ending: { id: 'e1', kind: 'failed', when: 'at 10:05 am', who: 'Sam Rivera', news: true } }),
+        printer({ name: 'Garage H2S', serialEnd: '3K9D', ending: { id: 'e1', kind: 'failed', when: 'at 10:05 am', who: 'Sam Rivera', news: true }, kept: [nz(0.6, 'hf'), nz(0.4, 'std')] }),
         printer({ name: 'Shop P1S', model: 'P1S', nozzle: 0.4, flow: null, flowReported: false, nozzleKnown: false, serialEnd: 'M41C', standing: 'believed' }),
-        printer({ name: 'Alex\'s X1C', conn: 'c-alex', model: 'X1 Carbon', nozzle: 0.4, flow: 'std', serialEnd: 'A8F2', standing: 'believed' }),
+        printer({ name: 'Alex\'s X1C', conn: 'c-alex', model: 'X1 Carbon', nozzle: 0.6, flow: 'hf', serialEnd: 'A8F2', standing: 'believed', kept: [nz(0.6, 'hf'), nz(0.4, 'std')] }),
         printer({ name: 'Alex\'s A1', conn: 'c-alex', model: 'A1', nozzle: 0.4, flow: 'std', serialEnd: '5TZ7', standing: 'believed' })
       ];
+      S.printers.push(printer({ name: 'Shop H2D', model: 'H2D', serialEnd: 'B7N4', standing: 'two' }));
       history([
         prn('Alex Chen', 'Fri Dec 11', '7:40 pm', ['Paired the printer connector Shop.']),
         prn('Alex Chen', 'Fri Dec 11', '7:46 pm', ['Added the printer Shop H2S to the printer connector Shop.']),
         prn('Alex Chen', 'Sat Dec 12', '9:02 am', ['Added the printer Garage H2S to the printer connector Shop.']),
         save('Sam Rivera', 'Sat Dec 12', '9:30 am', ['Added the profile Low fan of PETG.'], [OPS.lowFan]),
         prn('Sam Rivera', 'Sun Dec 13', '6:10 pm', ['Added the printer Shop P1S to the printer connector Shop.']),
+        prn('Sam Rivera', 'Sun Dec 13', '6:20 pm', ['Added the printer Shop H2D to the printer connector Shop.']),
         dflt('Mon Dec 14', ['Added the filament G-Flex PETG.']),
         save(PS.ME, 'Mon Dec 14', '3:10 pm', ['Added the filament Black PPA.'], [OPS.blackPPA]),
         save('Alex Chen', 'Tue Dec 15', '4:32 pm', ['Added Bambu Lab X1 Carbon, 0.4 mm standard nozzle under For download.', 'Added Bambu Lab P1P, 0.2 mm standard nozzle under For download.'], [OPS.dlX1C, OPS.dlP1P]),
@@ -238,10 +281,12 @@
     return 'd:' + PS.DEFAULT_PROFILE;
   };
   PS.targetPrinter = function (t) { t = t || S.plate.target; return t && t.indexOf('p:') === 0 ? S.printers.filter(function (p) { return 'p:' + p.id === t; })[0] : null; };
-  PS.targetKey = function (t) {
+  /* the printer type the plate slices for: a printer's model with the chosen profile's nozzle (the
+     nozzle follows the profile, not the printer); a printer type for download as it is listed */
+  PS.targetKey = function (t, profile) {
     t = t || S.plate.target;
     var p = PS.targetPrinter(t);
-    if (p) return PS.printerKey(p);
+    if (p) { var n = (profile || PS.plateProfile()).nozzle; return pkey(p.model, n.size, n.flow); }
     return t ? t.slice(2) : PS.DEFAULT_PROFILE;
   };
   PS.targetName = function (t) { var p = PS.targetPrinter(t); return p ? p.name : pname(PS.targetKey(t)); };

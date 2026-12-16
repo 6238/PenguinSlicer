@@ -10,17 +10,19 @@
   PS.NOW_TEXT = 'Wed Dec 16';
 
   /* ---- models: plate size and whether the model has a High Flow nozzle ---- */
+  /* maxBed: the hottest bed the model heats (a sample, for the change of printer at the Send step) */
   PS.MODELS = {
-    'H2S':       { size: [340, 320, 340], flows: true },
-    'X1 Carbon': { size: [256, 256, 256], flows: true },
-    'X1':        { size: [256, 256, 256], flows: true },
-    'X1E':       { size: [256, 256, 256], flows: true },
-    'P1S':       { size: [256, 256, 256], flows: true },
-    'P1P':       { size: [256, 256, 256], flows: true },
-    'P2S':       { size: [256, 256, 256], flows: true },
-    'A1':        { size: [256, 256, 256], flows: false },
-    'A1 mini':   { size: [180, 180, 180], flows: false }
+    'H2S':       { size: [340, 320, 340], flows: true, maxBed: 120 },
+    'X1 Carbon': { size: [256, 256, 256], flows: true, maxBed: 110 },
+    'X1':        { size: [256, 256, 256], flows: true, maxBed: 110 },
+    'X1E':       { size: [256, 256, 256], flows: true, maxBed: 120 },
+    'P1S':       { size: [256, 256, 256], flows: true, maxBed: 100 },
+    'P1P':       { size: [256, 256, 256], flows: true, maxBed: 100 },
+    'P2S':       { size: [256, 256, 256], flows: true, maxBed: 110 },
+    'A1':        { size: [256, 256, 256], flows: false, maxBed: 100 },
+    'A1 mini':   { size: [180, 180, 180], flows: false, maxBed: 80 }
   };
+  PS.NOZZLE_SIZES = [0.2, 0.4, 0.6, 0.8];
   PS.DOWNLOAD_MODELS = ['A1', 'A1 mini', 'H2S', 'P1P', 'P1S', 'P2S', 'X1', 'X1 Carbon', 'X1E'];
 
   /* the process profiles each nozzle size offers (a sample in Orca's naming) */
@@ -64,20 +66,23 @@
   /* the recommended nozzle temperature range of a catalog filament (a sample) */
   PS.RANGE = { 'Generic PETG': [220, 270], 'Generic PLA': [190, 240], 'Bambu PPA-CF': [280, 320] };
 
-  /* ---- the built-in default ---- */
+  /* ---- the built-in default. Each profile names the nozzle it is made for (size and flow), and
+     may name a kept nozzle to use; the built-in default's profiles are all for the H2S's
+     0.6 mm High Flow nozzle. ---- */
+  function hf6() { return { size: 0.6, flow: 'hf', name: null }; }
   PS.DEFAULT = function () {
     return { units: 'mm', downloads: [], filaments: [
       { id: 'd-petg', name: 'PETG', catalog: 'Generic PETG', colour: '#3a7bd5', profiles: [
-        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
-        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: fine layers', changes: { wall_loops: 4 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.18mm Fine' } },
-        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
+        { id: 'd-petg-structural', name: 'Structural', purpose: 'Strong parts: 6 walls, 40% infill', nozzle: hf6(), changes: { wall_loops: 6, sparse_infill_density: 40 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
+        { id: 'd-petg-pulley', name: 'Pulley', purpose: 'Round parts that turn: fine layers', nozzle: hf6(), changes: { wall_loops: 4 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.18mm Fine' } },
+        { id: 'd-petg-draft', name: 'Draft', purpose: 'Quick test fits', nozzle: hf6(), changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
       ] },
       { id: 'd-pla', name: 'PLA', catalog: 'Generic PLA', colour: '#f2f2f2', profiles: [
-        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
-        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
+        { id: 'd-pla-structural', name: 'Structural', purpose: 'Strong parts: 5 walls, 30% infill', nozzle: hf6(), changes: { wall_loops: 5, sparse_infill_density: 30 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } },
+        { id: 'd-pla-draft', name: 'Draft', purpose: 'Quick test fits', nozzle: hf6(), changes: { sparse_infill_density: 10 }, fchanges: {}, processes: { 'H2S|0.6|hf': '0.36mm Draft' } }
       ] },
       { id: 'd-gflex', name: 'G-Flex PETG', catalog: 'Generic PETG', colour: '#1d1d1d', profiles: [
-        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
+        { id: 'd-gflex-standard', name: 'Standard', purpose: 'Polymaker G-Flex PETG', nozzle: hf6(), changes: { wall_loops: 6, sparse_infill_density: 40 }, builtin: true,
           fchanges: { nozzle_temperature: { std: 230, hf: 245 }, nozzle_temperature_initial_layer: { std: 235, hf: 250 }, fan_min_speed: 10, fan_max_speed: 40, filament_max_volumetric_speed: { std: 10, hf: 18 } },
           alsoSet: [['Filament id', 'PMPE20'], ['Vendor', 'Polymaker'], ['Recommended nozzle temperature', '220 to 240 °C']],
           processes: { 'H2S|0.6|hf': '0.24mm Balanced Quality' } }

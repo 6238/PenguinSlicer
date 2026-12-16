@@ -20,8 +20,8 @@
   <div id="scenario" aria-label="Mockup controls">
     <div class="sc-row">
       <span class="sc-badge">Mockup controls, not part of PenguinSlicer</span>
-      <label>Start from
-        <select id="sc-scenario"></select>
+      <label class="sc-setup">Setup
+        <select id="sc-setup"></select>
       </label>
       <label>Width
         <select id="sc-width">
@@ -39,7 +39,7 @@
       <label title="Sets every printer's state at once">Printers' states
         <select id="sc-states">
           <option value="">choose…</option>
-          <optgroup label="One printer">
+          <optgroup label="One printer" data-setups="one">
             <option value="free">Free</option>
             <option value="printing">Printing (Alex Chen's print)</option>
             <option value="waiting">Waiting for a person</option>
@@ -47,7 +47,7 @@
             <option value="offline">Its printer connector offline</option>
             <option value="badge">Its last print failed (badge)</option>
           </optgroup>
-          <optgroup label="Several printers (icon rules)">
+          <optgroup label="Several printers (icon rules)" data-setups="several">
             <option value="r1">Rule 1: your own print is going</option>
             <option value="r1w">Rule 1: your own print waits for a person</option>
             <option value="r2">Rule 2: some free</option>
@@ -63,17 +63,26 @@
       <label>Make it happen
         <select id="sc-event">
           <option value="">choose…</option>
-          <option value="nozzle_known">Shop P1S reports its nozzle</option>
-          <option value="remove_target">Sam Rivera removes the printer the parts are set for</option>
-          <option value="remove_mine">Sam Rivera removes the printer your print is on</option>
-          <option value="config_changed">Alex Chen saves a change to the configuration</option>
-          <option value="nozzle_changed">The chosen H2S now reports a 0.4 mm standard nozzle</option>
-          <option value="storage_card">Shop P1S reports no storage card</option>
-          <option value="signed">Shop P1S may not take commands</option>
-          <option value="alex_offline">Alex's house goes offline</option>
-          <option value="alex_online">Alex's house comes back online</option>
-          <option value="filament_fail">The Filament tab's values cannot be read</option>
-          <option value="unusable">The saved configuration cannot be used</option>
+          <optgroup label="The nozzle the chosen printer reports" data-setups="one several">
+            <option value="fit:0.6:hf">reports a 0.6 mm High Flow nozzle</option>
+            <option value="fit:0.6:std">reports a 0.6 mm standard nozzle</option>
+            <option value="fit:0.4:std">reports a 0.4 mm standard nozzle</option>
+            <option value="fit:none">has not reported a nozzle yet</option>
+          </optgroup>
+          <optgroup label="Printers" data-setups="one several">
+            <option value="nozzle_known" data-setups="several">Shop P1S reports its nozzle</option>
+            <option value="remove_target">Sam Rivera removes the printer the parts are set for</option>
+            <option value="remove_mine">Sam Rivera removes the printer your print is on</option>
+            <option value="storage_card" data-setups="several">Shop P1S reports no storage card</option>
+            <option value="signed" data-setups="several">Shop P1S may not take commands</option>
+            <option value="alex_offline" data-setups="several">Alex's house goes offline</option>
+            <option value="alex_online" data-setups="several">Alex's house comes back online</option>
+          </optgroup>
+          <optgroup label="The configuration" data-setups="none one several">
+            <option value="config_changed">Alex Chen saves a change to the configuration</option>
+            <option value="filament_fail">The Filament tab's values cannot be read</option>
+            <option value="unusable">The saved configuration cannot be used</option>
+          </optgroup>
         </select>
       </label>
       <label>Next save
@@ -119,7 +128,7 @@
       </label>
     </div>
     <details class="sc-how" id="sc-index"><summary>Every screen and state (a link opens it)</summary>
-      <p>You are Jordan Lee, in the Onshape group 6238 (Popcorn Penguins). Nothing is real: no server, no slicing, no printer, nothing is kept after a reload. The gear in the panel's header opens the configuration. Each link below starts the scenario it needs and goes to the screen; add <code>&amp;w=tab</code> to the address for the wide tab.</p>
+      <p>You are Jordan Lee, in the Onshape group 6238 (Popcorn Penguins). Nothing is real: no server, no slicing, no printer, nothing is kept after a reload. The gear in the panel's header opens the configuration. Each link below opens its screen in the Setup chosen above where the screen exists there, otherwise in the setup named after it; the address carries both (<code>#setup=one&amp;s=printer</code>). Add <code>&amp;w=tab</code> to the address for the wide tab.</p>
       <div id="sc-index-list"></div>
     </details>
   </div>
@@ -238,15 +247,24 @@
       <div class="adv-foot"><button type="button" class="btn primary" id="adv-done">Back to Settings</button></div>
     </div>
 
-    <!-- ===== the configuration area: fills the whole panel, as advanced settings does ===== -->
+    <!-- ===== the configuration area: fills the whole panel, as advanced settings does. A band of
+         its own with the one way out, the line that says where the user is, the sections always
+         in view (a row below 480 px, a list down the left from 480 px), and the section's or
+         item's content. ===== -->
     <div id="config" class="advanced config-area" hidden>
       <div class="brand-row adv-brand"><div class="brand">PenguinSlicer</div></div>
-      <div class="cfg-line" id="cfg-line"></div>
-      <div class="adv-head">
-        <div class="adv-title"><strong id="cfg-title">Configuration</strong><span id="cfg-sub"></span></div>
+      <div class="cfg-band">
+        <div class="cfg-band-top">
+          <span class="cfg-band-title">Configuration</span>
+          <button type="button" class="btn small cfg-close" id="cfg-close">Close configuration</button>
+        </div>
+        <p class="cfg-where" id="cfg-where"></p>
       </div>
-      <div class="cfg-body" id="cfg-body"></div>
-      <div class="adv-foot cfg-foot" id="cfg-foot"></div>
+      <div class="cfg-main">
+        <nav class="cfg-nav" id="cfg-nav" aria-label="Sections of the configuration"></nav>
+        <div class="cfg-body" id="cfg-body"></div>
+      </div>
+      <div class="adv-foot cfg-foot" id="cfg-foot" hidden></div>
     </div>
   </div>
 

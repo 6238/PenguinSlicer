@@ -56,11 +56,14 @@
     var cfg = PS.config(), fil = PS.findFilament(cfg, S.plate.filamentId);
     if (it.download) return { key: it.key, label: PS.pname(it.download), heading: null };
     var p = it.printer, r = { key: it.key, label: p.name };
-    if (!p.nozzleKnown) { r.state = 'Nozzle not known'; r.disabled = true; r.line = 'PenguinSlicer reads this printer\'s nozzle when its printer connector reaches it.'; return r; }
-    if (fil && !PS.fits(fil.catalog, PS.printerKey(p))) { r.state = 'Not for ' + fil.name; r.disabled = true; r.line = fil.catalog + ' cannot be printed on ' + PS.pwith(PS.printerKey(p)) + '.'; return r; }
+    if (fil && !PS.fits(fil.catalog, PS.targetKey(it.key))) { r.state = 'Not for ' + fil.name; r.disabled = true; r.line = fil.catalog + ' cannot be printed on a Bambu Lab ' + p.model + '.'; return r; }
+    /* the nozzle follows the profile: a printer whose fitted nozzle differs can still be chosen, and the row says what it has */
+    var prof = PS.plateProfile(), f = PS.fitted(p);
+    if (PS.connected(p) && f && !PS.fittedMatches(p, prof.nozzle)) r.line = 'Has a ' + PS.nozzleWords(f) + ' now. ' + prof.name + ' is for a ' + PS.nozzleWords(prof.nozzle) + '.';
     if (!PS.connected(p)) { r.state = 'Not connected'; r.stateCls = 'muted'; return r; }
     if (p.state === 'waiting') { r.state = 'Waiting for a person'; r.stateCls = 'amber'; return r; }
     if (p.state === 'printing' || p.state === 'sending') { r.state = (p.state === 'sending' ? 'Sending ' : 'Printing ') + p.job.pct + '%' + (p.job.sender ? ', ' + (p.job.you ? 'you' : p.job.sender) : ''); r.stateCls = 'blue'; return r; }
+    if (!p.nozzleKnown) { r.state = 'Nozzle not known'; r.stateCls = 'muted'; return r; }
     r.state = 'Free'; r.stateCls = 'green'; return r;
   };
   PS.choiceRows = function () {
@@ -142,7 +145,7 @@
     pop.appendChild(head);
     if (!sp.length) {
       var n = el('div', 'pp-note', 'PenguinSlicer needs to be paired with a printer. ');
-      n.appendChild(link('How to pair a printer', function () { closePop(); PS.openConfig('printers'); }));
+      n.appendChild(link('How to pair a printer', function () { closePop(); PS.openConfig('printers'); PS.C.form = { type: 'pair', code: '', name: '' }; PS.cfgRender(); }));
       pop.appendChild(n);
     }
     var ul = el('ul', 'pp-list');
@@ -166,15 +169,14 @@
       if (S.ppOpen === p.id) li.appendChild(printerDetails(p));
       ul.appendChild(li);
     });
-    pop.appendChild(ul);
-    var foot = el('div', 'pp-foot'); foot.appendChild(link('Printers', function () { closePop(); PS.openConfig('printers'); }));
-    pop.appendChild(foot);
+    if (sp.length) pop.appendChild(ul);
     placePop();
   }
   /* one printer's details as built: printing figures, last ending, or the case of a printer not connected */
   function printerDetails(p) {
     var d = el('div', 'pp-detail'), c = PS.connectorOf(p);
-    d.appendChild(el('div', 'pp-sub', PS.pname(PS.printerKey(p)) + ' · Printer connector: ' + c.name + ' · Serial number ending ' + p.serialEnd));
+    var f = PS.fitted(p);
+    d.appendChild(el('div', 'pp-sub', 'Bambu Lab ' + p.model + (f ? ' with a ' + PS.nozzleWords(f) : '') + ' · Printer connector: ' + c.name + ' · Serial number ending ' + p.serialEnd));
     if (!c.online) {
       d.appendChild(el('div', 'pp-note pp-ending', 'The printer connector is offline.'));
       d.appendChild(el('div', 'pp-note', 'PenguinSlicer last heard from it at ' + c.offlineSince + '.'));
@@ -293,7 +295,8 @@
     var sel = el('select'); f.profiles.forEach(function (p) { var o = el('option', null, p.name); o.value = p.id; o.title = p.purpose; if (p.id === pr.id) o.selected = true; sel.appendChild(o); });
     sel.addEventListener('change', function () { S.plate.profileId = sel.value; S.plate.changes = {}; S.plate.slices = {}; renderSettings(); renderSummary(); });
     pf.appendChild(sel); box.appendChild(pf);
-    /* the grey lines under the Profile menu */
+    /* the grey lines under the Profile menu: first, the nozzle the profile is made for, which the print follows */
+    box.appendChild(el('p', 'grey-line', 'For a ' + PS.nozzleWords(pr.nozzle) + (pr.nozzle.name ? ', the one named ' + pr.nozzle.name : '') + '.'));
     var proc = PS.processFor(pr, key), tp = PS.targetPrinter(), tname = tp ? tp.name : null;
     if (!proc.chosen && proc.fellBack) {
       box.appendChild(el('p', 'grey-line', tname
@@ -452,15 +455,15 @@
   function changeOutcome(fromKey, item) {
     var toKey = PS.targetKey(item.key), name = PS.targetName(item.key);
     if (toKey === fromKey) return { kind: 'same' };
-    var bad = [], max = PS.MAX_LAYER[String(PS.pparts(toKey).nozzle)];
-    if (S.plate.changes.layer_height != null && S.plate.changes.layer_height > max) bad.push('Layer height ' + S.plate.changes.layer_height + ' mm is more than ' + name + ' prints, at most ' + max + ' mm.');
+    var bad = [], maxBed = PS.MODELS[PS.pparts(toKey).model].maxBed;
+    if (S.plate.changes.hot_plate_temp != null && S.plate.changes.hot_plate_temp > maxBed) bad.push('Bed temperature ' + S.plate.changes.hot_plate_temp + ' °C is more than ' + name + ' heats, at most ' + maxBed + ' °C.');
     if (bad.length) return { kind: 'settings', lines: bad };
     var off = PS.offPlate(toKey), size = PS.psize(toKey);
     if (off) return { kind: 'layout', line: off + ' of 16 instances do not fit on ' + name + ' (' + size[0] + ' × ' + size[1] + ' mm) as they are laid out.' };
     var p = PS.targetPrinter(item.key);
-    return { kind: 'slice', line: p ? p.name + ' is ' + PS.pwith(toKey) + '. The parts are sliced again for it.' : 'The parts are sliced again for ' + PS.pwith(toKey) + '.' };
+    return { kind: 'slice', line: p ? p.name + ' is a Bambu Lab ' + p.model + '. The parts are sliced again for it.' : 'The parts are sliced again for ' + PS.pwith(toKey) + '.' };
   }
-  function takesAsIs(p, key) { return p.nozzleKnown && PS.printerKey(p) === key && PS.fits(PS.findFilament(PS.config(), S.plate.filamentId).catalog, key); }
+  function takesAsIs(p, key) { return PS.targetKey('p:' + p.id) === key && PS.fittedMatches(p, PS.plateProfile().nozzle) && PS.fits(PS.findFilament(PS.config(), S.plate.filamentId).catalog, key); }
 
   function renderSend() {
     var box = $('#send-body'); box.innerHTML = '';
@@ -489,12 +492,25 @@
     var sp = PS.supportedPrinters();
     if (!sp.length) {
       var nm = msg('warn', 'Sliced file cannot be sent directly to printer.', null);
-      var nl = el('div', 'todo'); nl.appendChild(document.createTextNode('No printer of this Onshape group can be sent to. ')); nl.appendChild(link('Printers', function () { PS.openConfig('printers'); })); nm.appendChild(nl);
+      nm.appendChild(el('div', 'todo', 'No printer of this Onshape group can be sent to.'));
+      nm.appendChild(el('div', 'todo', 'To add one, press No printer at the top of the panel.'));
       lines.appendChild(nm); box.appendChild(lines); setSendButton(null, true); return;
     }
-    /* 1. a refusal with Send off */
-    var refused = p && S.plate.sliceRefusal && S.plate.sliceRefusal.printer === p.id;
-    if (refused) { lines.appendChild(msg('error', S.plate.sliceRefusal.what, null, [['Slice for ' + p.name, function () { S.plate.sliceRefusal = null; delete S.plate.slices[key]; PS.gotoStep('preview'); }]])); sendOn = false; }
+    /* 1. the nozzle: the print follows the profile's nozzle, and the printer reports the one fitted now */
+    var prof = PS.plateProfile(cfg), refused = false, notes = [];
+    if (p && PS.connected(p)) {
+      var fit = PS.fitted(p);
+      if (!fit) {
+        lines.appendChild(msg('warn', p.name + ' has not reported its nozzle yet, so PenguinSlicer cannot check it.', ['Send is off until it does. You can download the file now.'])); sendOn = false; refused = true;
+      } else if (!PS.fittedMatches(p, prof.nozzle)) {
+        lines.appendChild(msg('error', p.name + ' has a ' + PS.nozzleWords(fit) + ', and these parts were sliced for a ' + PS.nozzleWords(prof.nozzle) + '.',
+          'Change the nozzle on ' + p.name + ', or go back and choose a profile for the ' + PS.nozzleWords(fit) + '.', [['Choose another profile', function () { PS.gotoStep('settings'); }]]));
+        sendOn = false; refused = true;
+      } else {
+        if (fit.flow === null) notes.push(p.name + ' does not report its nozzle flow. Check that it has a ' + (PS.normFlow(prof.nozzle.size, prof.nozzle.flow) === 'hf' ? 'High Flow' : 'standard') + ' nozzle.');
+        if (prof.nozzle.name) notes.push('This profile is for the nozzle named ' + prof.nozzle.name + '.');
+      }
+    }
     if (p && S.plate.storageCard && p.model === 'P1S') { lines.appendChild(msg('error', p.name + ' has no storage card in it.', 'Put a microSD card in the printer, then send again.')); sendOn = false; }
     /* 2. the chosen item's line */
     if (item.download) { sendOn = false; }
@@ -533,8 +549,9 @@
       lines.appendChild(sw);
     }
     if (S.myPrint && S.myPrint.printerId === (p && p.id) && !S.myPrint.removed) sendOn = false;
-    /* 6. the plate-clear line, only while Send is on */
+    /* 6. the plate-clear line, only while Send is on, with the nozzle's reminders under it */
     if (p && sendOn) lines.appendChild(plateClear(p));
+    notes.forEach(function (t) { lines.appendChild(el('p', 'grey-line send-grey', t)); });
     if (S.plate.configChangedAfter) lines.appendChild(configChangedLine());
     box.appendChild(lines);
     setSendButton(p && sendOn ? p : null, !!item.download, p);
@@ -713,6 +730,7 @@
       var n2 = el('label', 'field'); n2.appendChild(el('span', null, 'What it is for')); var i2 = el('input'); i2.type = 'text'; i2.maxLength = 120; i2.value = d.purpose; n2.appendChild(i2); fl.appendChild(n2);
       i1.addEventListener('input', function () { d.name = i1.value; var t = f.profiles.some(function (p) { return p.name.toLowerCase() === d.name.trim().toLowerCase(); }); tk.textContent = t ? f.name + ' already has a profile named ' + d.name.trim() + '. Choose another name.' : ''; upd(); });
       i2.addEventListener('input', function () { d.purpose = i2.value; upd(); });
+      fl.appendChild(el('p', 'hint', 'It is for a ' + PS.nozzleWords(pr.nozzle) + ', as ' + pr.name + ' is.'));
       box.appendChild(fl);
     }
     box.appendChild(radio('replace', 'Replace ' + pr.name));
@@ -734,7 +752,7 @@
           return { fn: function (cfg2) {
             var fil = PS.findFilament(cfg2, fid); if (!fil) return;
             var base = PS.findProfile(cfg2, fid, pid) || fil.profiles[0];
-            var target = d.choice === 'new' ? { id: newId, name: name, purpose: purpose, changes: H.clone(base.changes), fchanges: H.clone(base.fchanges), processes: H.clone(base.processes) } : base;
+            var target = d.choice === 'new' ? { id: newId, name: name, purpose: purpose, nozzle: H.clone(base.nozzle), changes: H.clone(base.changes), fchanges: H.clone(base.fchanges), processes: H.clone(base.processes) } : base;
             Object.keys(ch).forEach(function (k) {
               var s = PS.SETTING[k];
               if (!s.filament) target.changes[k] = ch[k];
