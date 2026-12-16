@@ -76,7 +76,7 @@ def made(tmp_path, clock, standin):
     shut(app, standin)
 
 
-def _planted_everywhere(made, clock):
+def _planted_everywhere(made, clock, holding=True):
     app, bucket, log, relay = made
     sender = app.extensions["penguin_front"]["sentry"]
     sender.record_read = True
@@ -92,13 +92,20 @@ def _planted_everywhere(made, clock):
     in_memory = [group.paired for group in relay._groups.values() if group.paired]
     assert in_memory and all(r.get("printer_serial") != SERIAL for r in in_memory), \
         "nor did the record the relay holds in memory: the snapshot alone names it"
+    if holding:
+        assert {SERIAL, ADDRESS} <= relay.values_in_hand(), "the real relay holds them in hand"
+    # The clock stands still: the real relay's thread runs its rounds on it, and a round on a
+    # clock moved on forgets the snapshot as stale. Each fault is made new by emptying the
+    # record of faults sent instead.
     for event in sentry.ROUTES["relay"]:
-        sender._record["errors_today"] = 0
+        with sender._lock:
+            sender._record["errors_today"] = 0
+            sender._record["faults"].clear()
+            sender._repeats.clear()
         log.write_as("relay", event, **NEEDED, detail=TEXT, error=TEXT, message=TEXT,
                      why=TEXT, exception_class="ValueError", exception_message=TEXT,
                      frames=[{"file": "penguin_delivery_relay/service.py", "line": 1,
                               "function": "tick"}], serial=SERIAL, printer_address=ADDRESS)
-        clock.advance(8 * 86400)                   # each a new fault
 
 
 def test_no_serial_or_address_held_only_in_a_snapshot_leaves_on_any_relay_path(
@@ -121,5 +128,5 @@ def test_without_the_relays_values_in_hand_the_serial_would_leave(
     # number reaches a payload (the address is still caught by its shape).
     relay = made[3]
     monkeypatch.setattr(relay, "values_in_hand", lambda: frozenset())
-    _planted_everywhere(made, clock)
+    _planted_everywhere(made, clock, holding=False)
     assert SERIAL in json.dumps([sentry_sent, sentry_lines])
