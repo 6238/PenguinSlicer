@@ -33,7 +33,8 @@ def _refuse(request, *args, **kwargs):
 @pytest.fixture(autouse=True)
 def no_real_sentry(monkeypatch):
     for name in list(os.environ):
-        if name == "SENTRY_AUTH_TOKEN" or name.startswith("PENGUIN_SENTRY_"):
+        if name in ("SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_HOST") \
+                or name.startswith("PENGUIN_SENTRY_"):
             monkeypatch.delenv(name)
     monkeypatch.setattr(urllib.request, "urlopen", _refuse)
     monkeypatch.setitem(web.send.__kwdefaults__, "opener", _refuse)

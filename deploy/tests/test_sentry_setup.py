@@ -179,8 +179,24 @@ def test_without_the_token_or_the_organisation_the_commands_stop_naming_them():
     out = io.StringIO()
     assert main(["sentry-usage"], environ={"SENTRY_AUTH_TOKEN": TOKEN}, out=out,
                 settings=config.load(), sentry_opener=fake) == 1
-    assert "org (empty under [sentry] in deploy/settings.toml), host (empty" in out.getvalue()
+    assert "org (empty under [sentry] in deploy/settings.toml, SENTRY_ORG not set, and not " \
+           "named by SENTRY_AUTH_TOKEN), host (empty" in out.getvalue()
     assert fake.calls == []
+
+
+def test_the_organisation_and_host_the_token_names_are_used_with_an_empty_settings_file():
+    import base64
+    import json
+
+    from fakes import SENTRY_HOST, SENTRY_ORG
+
+    fake = FakeSentry(project=True)
+    payload = base64.b64encode(json.dumps({"org": SENTRY_ORG, "url": SENTRY_HOST}).encode())
+    token = f"sntrys_{payload.decode().rstrip('=')}_MADEUPSECRETPART"
+    out = io.StringIO()
+    assert main(["sentry-usage"], environ={"SENTRY_AUTH_TOKEN": token}, out=out,
+                settings=config.load(), sentry_opener=fake, now=lambda: fake.now) == 0
+    assert fake.calls and "MADEUPSECRETPART" not in out.getvalue()
 
 
 # The key commands.

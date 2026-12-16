@@ -25,11 +25,12 @@ r2_endpoint = "https://{account}.r2.cloudflarestorage.com"
 
 [sentry]
 # The one Sentry project both services and the deploy command send to, in the organisation
-# the statbotics mirror's Sentry lives in (its ship.env's SENTRY_ORG and SENTRY_HOST). The
-# organisation's slug and the interface's host are left empty here, the repository being
-# public: they are filled in the checkout the Sentry commands run from, and each command stops
-# naming whichever is empty. The project is the commands' constant: they create, change or
-# delete nothing whose slug does not begin `penguinslicer`.
+# the statbotics mirror's Sentry lives in. The organisation's slug and the interface's host
+# are left empty here, the repository being public: the Sentry commands find each in the
+# environment (SENTRY_ORG, SENTRY_HOST) or else in what the organisation token
+# SENTRY_AUTH_TOKEN names (BELIEVED: penguin_deploy/config.py, token_names), and each command
+# stops naming whichever none of these gives. The project is the commands' constant: they
+# create, change or delete nothing whose slug does not begin `penguinslicer`.
 org = ""
 host = ""
 project = "penguinslicer"

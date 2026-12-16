@@ -156,9 +156,63 @@ class SentrySettings:
     host: str
     project: str
 
+    def resolved(self, environ):
+        """These settings with an empty organisation or host found where the commands run,
+        so that nothing identifying is committed: from `SENTRY_ORG` and `SENTRY_HOST` when
+        set, else from what `SENTRY_AUTH_TOKEN` names (`token_names`). A value of the wrong
+        form is not taken, and stays missing."""
+        named = token_names(environ.get(SENTRY_TOKEN_VARIABLE))
+        org = self.org or _taken(environ.get(SENTRY_ORG_VARIABLE), _ORG) or \
+            _taken(named.get("org"), _ORG)
+        host = self.host or _taken(environ.get(SENTRY_HOST_VARIABLE), _HOST) or \
+            _taken(named.get("host"), _HOST)
+        return SentrySettings(org or "", host or "", self.project)
+
     def missing(self):
-        return [f"{name} (empty under [sentry] in deploy/settings.toml)"
-                for name in ("org", "host") if not getattr(self, name)]
+        return [f"{name} (empty under [sentry] in deploy/settings.toml, {variable} not set, "
+                f"and not named by {SENTRY_TOKEN_VARIABLE})"
+                for name, variable in (("org", SENTRY_ORG_VARIABLE),
+                                       ("host", SENTRY_HOST_VARIABLE))
+                if not getattr(self, name)]
+
+
+SENTRY_TOKEN_VARIABLE = "SENTRY_AUTH_TOKEN"
+SENTRY_ORG_VARIABLE = "SENTRY_ORG"
+SENTRY_HOST_VARIABLE = "SENTRY_HOST"
+
+
+def token_names(token):
+    """What an organisation's token names: `{"org", "host"}`, each absent when not named.
+
+    BELIEVED, never tried against the real token: an organisation token of Sentry has the
+    form `sntrys_<payload>_<secret>`, its payload base64 of JSON holding `org` (the
+    organisation's slug), `url` and `region_url` (the interface's host, the region's
+    preferred); a user's token (`sntryu_`) names nothing. Never raises, and never gives
+    anything of the token's secret part."""
+    import base64
+    import json
+
+    if not isinstance(token, str) or not token.startswith("sntrys_"):
+        return {}
+    payload = token[len("sntrys_"):].rsplit("_", 1)[0]
+    try:
+        data = json.loads(base64.b64decode(payload + "=" * (-len(payload) % 4)))
+    except (ValueError, TypeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    named = {}
+    if isinstance(data.get("org"), str):
+        named["org"] = data["org"]
+    for key in ("region_url", "url"):
+        if isinstance(data.get(key), str) and data[key]:
+            named["host"] = data[key].rstrip("/")
+            break
+    return named
+
+
+def _taken(value, form):
+    return value if isinstance(value, str) and form.fullmatch(value) else None
 
 
 @dataclass(frozen=True)

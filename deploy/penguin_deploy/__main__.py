@@ -35,6 +35,7 @@ with a user's slice, which is not a failure of the release. Guide: docs/guides/h
 """
 
 import argparse
+import dataclasses
 import os
 import shutil
 import subprocess
@@ -179,6 +180,9 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
     try:
         args = parse(argv)
         settings = settings or config.load()
+        # The organisation and the host, empty in the public settings file, found where the
+        # command runs (the environment, or what the token names).
+        settings = dataclasses.replace(settings, sentry=settings.sentry.resolved(environ))
         redactor = sentry_module.Redactor(sentry_module.secrets_in(environ, settings))
         missing = missing_for(args.command, settings, environ, found)
         if missing:

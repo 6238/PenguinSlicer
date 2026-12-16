@@ -290,7 +290,54 @@ def test_the_organisation_and_host_are_filled_where_the_commands_run(tmp_path):
     path = edited(tmp_path, 'org = ""', 'org = "made-up-org"')
     settings = config.load(path)
     assert settings.sentry.org == "made-up-org" and settings.sentry.host == ""
-    assert settings.sentry.missing() == ["host (empty under [sentry] in deploy/settings.toml)"]
+    assert settings.sentry.missing() == [
+        "host (empty under [sentry] in deploy/settings.toml, SENTRY_HOST not set, and not "
+        "named by SENTRY_AUTH_TOKEN)"]
+
+
+def _org_token(payload):
+    import base64
+    import json
+    text = base64.b64encode(json.dumps(payload).encode()).decode().rstrip("=")
+    return f"sntrys_{text}_MADEUPSECRETPART"
+
+
+def test_an_empty_organisation_and_host_are_found_in_the_environment_first():
+    empty = config.load().sentry
+    assert (empty.org, empty.host) == ("", "")         # nothing identifying is committed
+    found = empty.resolved({"SENTRY_ORG": "made-up-org",
+                            "SENTRY_HOST": "https://sentry.example.test",
+                            "SENTRY_AUTH_TOKEN": _org_token({"org": "other-org"})})
+    assert (found.org, found.host) == ("made-up-org", "https://sentry.example.test")
+    assert found.missing() == []
+
+
+def test_else_in_what_an_organisations_token_names():
+    token = _org_token({"iat": 1, "url": "https://sentry.example.test",
+                        "region_url": "https://us.sentry.example.test/", "org": "made-up-org"})
+    found = config.load().sentry.resolved({"SENTRY_AUTH_TOKEN": token})
+    assert (found.org, found.host) == ("made-up-org", "https://us.sentry.example.test")
+    assert config.token_names(token) == {"org": "made-up-org",
+                                         "host": "https://us.sentry.example.test"}
+    assert config.token_names(_org_token({"org": "made-up-org", "url": ""})) == {
+        "org": "made-up-org"}
+    assert config.token_names(_org_token({"org": 7, "url": "https://h.example.test"})) == {
+        "host": "https://h.example.test"}
+
+
+@pytest.mark.parametrize("token", [None, "", "sntryu_MADEUPUSERTOKEN", "sntrys_%%%_x",
+                                   "sntrys_bm90IGpzb24_x", "sntrys_WzFd_x"])
+def test_a_token_that_names_nothing_leaves_both_missing(token):
+    found = config.load().sentry.resolved({"SENTRY_AUTH_TOKEN": token})
+    assert [m.split(" ")[0] for m in found.missing()] == ["org", "host"]
+
+
+def test_a_value_of_the_wrong_form_is_not_taken():
+    found = config.load().sentry.resolved({"SENTRY_ORG": "Not A Slug",
+                                           "SENTRY_HOST": "http://sentry.example.test/path"})
+    assert [m.split(" ")[0] for m in found.missing()] == ["org", "host"]
+    filled = config.SentrySettings("made-up-org", "https://h.example.test", "penguinslicer")
+    assert filled.resolved({"SENTRY_ORG": "other"}) == filled    # the file's value first
 
 
 def off_state():

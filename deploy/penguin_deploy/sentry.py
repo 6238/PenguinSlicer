@@ -25,7 +25,7 @@ from . import config
 
 USER_AGENT = "penguinslicer-deploy/1"
 TIMEOUT_S = 30
-TOKEN_VARIABLE = "SENTRY_AUTH_TOKEN"
+TOKEN_VARIABLE = config.SENTRY_TOKEN_VARIABLE
 PACIFIC = ZoneInfo("America/Los_Angeles")
 #: The free plan's errors a month, shared by every project of the organisation, and its log
 #: bytes (the design's details, "Fitting the free plan").
