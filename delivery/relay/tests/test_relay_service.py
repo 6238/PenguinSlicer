@@ -430,6 +430,47 @@ def test_a_printer_paired_by_its_address_is_named_by_the_model_its_syncs_name(pr
     assert bench.relay.printer(ALEX).body['printer']['name'] == name
 
 
+def test_a_first_sync_landing_while_the_status_is_built_never_shows_free_unnamed(monkeypatch):
+    """The page's ask of the status and the connector's first sync after the pairing, in the
+    order the joined suite once met (test_browser_printer.py read "Bambu Lab printer" with the
+    icon Free): the sync has passed the gate (its time is the last sync's) but not yet stored
+    its snapshot when the ask begins, and stores it while the ask is being answered. The
+    printer object is built from one snapshot: either the printer is not heard from yet, or it
+    is free and named by that snapshot's serial."""
+    bench = Bench()
+    assert bench.offer(name=None, model=None).status_code == 404
+    bench.relay.pair(ALEX, CODE)
+    bench.offer(name=None, model=None)
+    bench.reports = False
+    engine = bench.relay.engine
+    store_status, printer_status = engine.store_status, engine.printer_status
+    answers, stored = [], []
+
+    def status_while_the_sync_stores(code):
+        snapshot = printer_status(code)
+        if not stored:
+            stored.append(store_status(*pending))     # the sync stores its snapshot now
+        return snapshot
+
+    def ask_between_gate_and_store(code, snapshot, progress=None, reading=None):
+        pending[:] = [code, snapshot, progress, reading]
+        monkeypatch.setattr(engine, 'printer_status', status_while_the_sync_stores)
+        answers.append(bench.relay.printer(ALEX).body['printer'])
+        monkeypatch.setattr(engine, 'printer_status', printer_status)
+        return stored[0] if stored else store_status(code, snapshot, progress, reading)
+
+    pending = []
+    monkeypatch.setattr(engine, 'store_status', ask_between_gate_and_store)
+    serial = {'model': '', 'name': '', 'serial': '0930000A0000001'}
+    assert bench.sync(dict(IDLE, printer=serial)).status_code == 200
+    [printer] = answers
+    assert (printer['state'], printer['name']) in (
+        ('not_heard_from', 'Bambu Lab printer'), ('free', 'Bambu Lab H2S')), printer
+    monkeypatch.setattr(engine, 'store_status', store_status)
+    after = bench.relay.printer(ALEX).body['printer']
+    assert (after['state'], after['name']) == ('free', 'Bambu Lab H2S')
+
+
 def test_the_model_named_by_a_sync_stays_while_the_connector_is_silent():
     bench = Bench()
     bench.offer(name=None, model=None)

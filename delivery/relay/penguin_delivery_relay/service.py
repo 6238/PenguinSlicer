@@ -1687,9 +1687,12 @@ class Relay:
         stop = paired.get('print_stop') if isinstance(paired.get('print_stop'), dict) else None
         live = self._live(asker.group)
         # Named from the paired-printer record, and from the connector's last sync this
-        # process holds for what the record does not name.
-        last_snapshot, _at = self.engine.printer_status((asker.group, connector))
-        printer = dict(empty, name=self._shown_name(paired, last_snapshot),
+        # process holds for what the record does not name. The one snapshot read here names
+        # the printer and gives its state below: a sync that stores its snapshot while this
+        # object is built (its time already the last sync's) must not give a state its name
+        # was not read with ("Bambu Lab printer" shown Free, before the serial was seen).
+        snapshot, _received = self.engine.printer_status((asker.group, connector))
+        printer = dict(empty, name=self._shown_name(paired, snapshot),
                        pairing='complete' if paired.get('token_collected_at')
                        else 'awaiting_connector',
                        last_print=self._last_print(asker, group, now))
@@ -1728,7 +1731,6 @@ class Relay:
             printer['silent_for_s'] = int(now - last_sync)
             printer['silent_at_least'] = False
             return printer
-        snapshot, _received = self.engine.printer_status((asker.group, connector))
         if not snapshot:
             printer['state'] = 'not_heard_from'
             return printer
