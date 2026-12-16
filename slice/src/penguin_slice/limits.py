@@ -222,6 +222,85 @@ def release_version(environ=None):
     return (os.environ if environ is None else environ).get(VERSION_ENV) or None
 
 
+# Sentry's settings (contracts/sentry-events.md, "Settings"). The DSN is a secret: never quoted.
+SENTRY_DSN_ENV = "PENGUIN_SENTRY_DSN"
+SENTRY_REQUIRED_ENV = "PENGUIN_SENTRY_REQUIRED"
+SENTRY_LOG_FLUSH_ENV = "PENGUIN_SENTRY_LOG_FLUSH_S"
+SENTRY_PROGRESS_ENV = "PENGUIN_SLICE_SENTRY_PROGRESS_S"
+DEFAULT_SENTRY_LOG_FLUSH_S = 5.0
+SENTRY_LOG_FLUSH_MOST_S = 60
+DEFAULT_SENTRY_PROGRESS_S = 5
+SENTRY_PROGRESS_RANGE = (1, 3600)
+# The DSN's two forms: hosted (https, no port) and on loopback (http, a port), for a test's
+# receiver. The key is 32 lowercase hexadecimal digits, the project a number.
+_DSN_HOSTED = re.compile(r"https://[0-9a-f]{32}@([A-Za-z0-9.-]+)/[0-9]{1,20}")
+_DSN_LOOPBACK = re.compile(r"http://[0-9a-f]{32}@(127(?:\.[0-9]{1,3}){3}|localhost|\[::1\])"
+                           r":([0-9]{1,5})/[0-9]{1,20}")
+
+
+class SentrySettings:
+    """Sentry's settings as read at start: `dsn` (None: nothing is sent), `dsn_refused` (a
+    DSN of neither form was given with the requirement off: nothing is sent, and the sender
+    says so once), `required`, `log_flush_s` and `progress_s`."""
+
+    __slots__ = ("dsn", "dsn_refused", "required", "log_flush_s", "progress_s")
+
+    def __init__(self, dsn, dsn_refused, required, log_flush_s, progress_s):
+        self.dsn, self.dsn_refused, self.required = dsn, dsn_refused, required
+        self.log_flush_s, self.progress_s = log_flush_s, progress_s
+
+    def __repr__(self):
+        return (f"SentrySettings(dsn={'given' if self.dsn else None}, "
+                f"dsn_refused={self.dsn_refused}, required={self.required}, "
+                f"log_flush_s={self.log_flush_s}, progress_s={self.progress_s})")
+
+
+def dsn_form(value):
+    """`hosted`, `loopback` or None: which of the DSN's forms `value` takes."""
+    hosted = _DSN_HOSTED.fullmatch(value)
+    if hosted:
+        host = hosted.group(1).lower()
+        loopback = host == "localhost" or host.endswith(".localhost") \
+            or re.fullmatch(r"127(\.[0-9]{1,3}){3}", host)
+        return None if loopback else "hosted"
+    found = _DSN_LOOPBACK.fullmatch(value)
+    if found and 1 <= int(found.group(2)) <= 65535:
+        return "loopback"
+    return None
+
+
+def sentry_settings(environ=None):
+    """Sentry's settings. Raises SettingError naming the setting: PENGUIN_SENTRY_REQUIRED
+    other than 1, 0 or unset; with it 1, PENGUIN_SENTRY_DSN absent or not of the hosted form;
+    PENGUIN_SENTRY_LOG_FLUSH_S not seconds above 0 and at most 60; and
+    PENGUIN_SLICE_SENTRY_PROGRESS_S not a whole number from 1 to 3,600."""
+    env = os.environ if environ is None else environ
+    required = env.get(SENTRY_REQUIRED_ENV, "")
+    if required not in ("", "0", "1"):
+        raise SettingError(f"The setting {SENTRY_REQUIRED_ENV} is {required[:40]!r}, which is neither 1 (a DSN "
+                           "is required) nor 0; set it so, or unset it for not required.")
+    dsn = env.get(SENTRY_DSN_ENV) or None
+    form = None if dsn is None else dsn_form(dsn)
+    if required == "1" and form != "hosted":
+        given = "not given" if dsn is None else f"a value of {len(dsn)} characters not of the form " \
+            "https://<32 hexadecimal digits>@<host that is not loopback>/<project number>"
+        raise SettingError(f"The setting {SENTRY_DSN_ENV} is {given}, and {SENTRY_REQUIRED_ENV} is 1; "
+                           "give the project's DSN, or set the requirement to 0.")
+    raw = env.get(SENTRY_LOG_FLUSH_ENV, "")
+    flush = DEFAULT_SENTRY_LOG_FLUSH_S
+    if raw != "":
+        if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,3})?", raw) \
+                or not 0 < float(raw) <= SENTRY_LOG_FLUSH_MOST_S:
+            raise SettingError(f"The setting {SENTRY_LOG_FLUSH_ENV} is {raw[:40]!r}, which is not a number of "
+                               f"seconds above 0 and at most {SENTRY_LOG_FLUSH_MOST_S} written in the digits 0 "
+                               f"to 9; set it so, or unset it for the default of {DEFAULT_SENTRY_LOG_FLUSH_S}.")
+        flush = float(raw)
+    progress = _whole_setting(environ, SENTRY_PROGRESS_ENV, DEFAULT_SENTRY_PROGRESS_S,
+                              *SENTRY_PROGRESS_RANGE, "seconds")
+    return SentrySettings(dsn if form else None, dsn is not None and form is None,
+                          required == "1", flush, progress)
+
+
 def near_limit(peak_kb, ceiling_mb, orca_s, time_limit):
     """The limits a slice came near without reaching (NEAR_LIMIT_SHARE of each): a list of
     ("memory", value, limit) and ("time", value, limit), the value over the share and not over

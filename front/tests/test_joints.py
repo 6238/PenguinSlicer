@@ -14,7 +14,7 @@ from test_gathering import Followed, Kept
 
 FIELDS = {"version", "reduced", "now", "started_at", "background_work", "state_bucket",
           "log_bucket",
-          "slice_service", "slice_log_gathered_at", "log_file_written_at"}
+          "slice_service", "slice_log_gathered_at", "log_file_written_at", "failing"}
 NEVER_WRITTEN = {"last_write_ok": None, "last_write_at": None, "last_answered_write_at": None}
 
 
@@ -146,6 +146,20 @@ def test_the_report_holds_the_gatherers_and_whether_this_one_works(tmp_path, clo
     assert report["slice_service"] == {"version": "20261206T020000Z-bbbbbbb",
                                        "heard_at": "1970-01-01T00:01:40.000Z"}
     assert report["slice_log_gathered_at"] == "1970-01-01T00:01:45.000Z"
+
+
+def test_the_report_holds_the_failure_checks_failing_and_still_answers_200(tmp_path, clock):
+    # The Sentry design's details, "The failure check": empty when all is well (and before
+    # the check's first run), each work late or failing named once the check has begun.
+    app = front(tmp_path, clock)
+    client = app.test_client()
+    assert client.get("/health/joints").get_json()["failing"] == []
+    app.extensions["penguin_front"]["failure_check"].run()
+    clock.advance(61)
+    answer = client.get("/health/joints")
+    assert answer.status_code == 200
+    assert answer.get_json()["failing"] == [
+        {"work": "slice_log", "reason": "late", "since": joints.moment(clock.now() - 61)}]
 
 
 @pytest.mark.parametrize("newest, working", [

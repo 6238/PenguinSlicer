@@ -289,6 +289,34 @@ def error_report(code, detail, where=None, action=None, message=None, name=None)
     return report
 
 
+#: The most frames `frames_of` keeps: the innermost, where the failure happened.
+FRAMES_KEPT = 50
+
+
+def frames_of(exc):
+    """An exception's fields for a log line (contracts/sentry-events.md): its class's name,
+    its message, and its traceback's frames, oldest first, each `{"file", "line",
+    "function"}`, at most the innermost `FRAMES_KEPT`. A file is named from its package's
+    folder on (`penguin_front/errors.py`), or by its name alone, never by the machine's path
+    to it."""
+    import traceback
+
+    frames = traceback.extract_tb(exc.__traceback__)[-FRAMES_KEPT:]
+    return {"exception_class": type(exc).__name__, "exception_message": str(exc),
+            "frames": [{"file": _short_file(frame.filename), "line": frame.lineno or 0,
+                        "function": frame.name} for frame in frames]}
+
+
+def _short_file(path):
+    """`path` from the folder after the last `site-packages` or `src` on, or its name."""
+    parts = path.replace("\\", "/").split("/")
+    for marker in ("site-packages", "src"):
+        if marker in parts[:-1]:
+            at = len(parts) - 1 - parts[::-1].index(marker)
+            return "/".join(parts[at + 1:])
+    return parts[-1]
+
+
 class FrontError(Exception):
     """A failure the front server answers with its own error report. Raised anywhere a
     request is being answered; the application turns it into the answer."""

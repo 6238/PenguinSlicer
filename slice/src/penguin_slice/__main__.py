@@ -27,7 +27,14 @@ and SIGTERM (what a container host sends) are the same request to stop
 
 A setting it refuses (limits.SettingError) stops it at start, before it listens, with a
 message naming the setting on stderr and exit status 2; an address it cannot listen on, with
-exit status 1.
+exit status 1. Its Sentry sender (sentry.py) is made first, before any other setting is read,
+so a refused setting is sent as one error, and the record of faults sent is written, before
+it exits; its excepthooks send an exception that ends the process or a thread.
+
+    uv run python -m penguin_slice sentry-test --mark <mark>
+
+sends one test error and one test line to Sentry, each ending in the mark, and exits 1 when
+either was dropped (the calibration run, from the slice container).
 """
 import argparse
 import contextlib
@@ -45,8 +52,9 @@ import traceback
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler
 
-from . import limits
+from . import limits, sentry
 from .limits import SettingError
+from .sentry import SENTRY_FLUSH_S
 
 DEFAULT_PORT = 8640
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
@@ -149,7 +157,8 @@ def _on_signals(handler):
             signal.signal(sig, old)
 
 
-def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, stop_bound_s=None):
+def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, stop_bound_s=None,
+                      flush=lambda _seconds: None):
     """Wait for the first STOP in `events` (a queue.SimpleQueue, which a signal handler may
     put into), then stop as the module says: "drained" once the pool is drained, or
     "second_stop" at a second STOP, or "stop_bound" when `stop_bound_s` (PENGUIN_SLICE_STOP_S)
@@ -160,7 +169,9 @@ def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, s
     the wait for the drain: a shutdown still running past it writes
     `slice_service_orca_not_gone` and is left running, and `before_stopped` is given what is
     left (at most STOP_ANSWERS_S); without, the shutdown is waited for and `before_stopped`
-    is given STOP_ANSWERS_S."""
+    is given STOP_ANSWERS_S. After `slice_service_stopped`, `flush(seconds)` (the Sentry
+    sender's one flush) is given at most sentry.SENTRY_FLUSH_S; with `stop_bound_s` that
+    second is taken out of STOP_END_S, before `before_stopped`'s share."""
     while events.get() != STOP:
         pass
     ended = pool.stop()
@@ -191,13 +202,17 @@ def run_until_stopped(pool, events, log, before_stopped=lambda _seconds: None, s
     if stop_bound_s is None:
         pool.shutdown()      # at a second stop, ends the running slice job early and waits until Orca is gone
         before_stopped(STOP_ANSWERS_S)
+        flush_s = SENTRY_FLUSH_S
     else:
         end = MONOTONIC() + STOP_END_S
-        if not _within(pool.shutdown, STOP_END_S):
-            log({"event": "slice_service_orca_not_gone", "waited_s": STOP_END_S})
-        before_stopped(max(0, min(STOP_ANSWERS_S, end - MONOTONIC())))
+        shutdown_s = max(0, STOP_END_S - SENTRY_FLUSH_S)       # the flush's second kept back
+        if not _within(pool.shutdown, shutdown_s):
+            log({"event": "slice_service_orca_not_gone", "waited_s": shutdown_s})
+        before_stopped(max(0, min(STOP_ANSWERS_S, end - SENTRY_FLUSH_S - MONOTONIC())))
+        flush_s = max(0, min(SENTRY_FLUSH_S, end - MONOTONIC()))
     lost =[entry["job"] for entry in pool.listing() if entry["file_on_disk"]]
     log({"event": "slice_service_stopped", "how": how, "files_lost": lost})
+    flush(flush_s)
     return how
 
 
@@ -317,10 +332,19 @@ def serve(args, stderr):
         print(json.dumps(entry, default=str), file=stderr, flush=True)
 
     cap_malloc_arenas()
+    # The Sentry sender first, before any other setting is read, so that a refused setting is
+    # sent. A refused Sentry setting itself cannot be sent, and is not.
     try:
-        app = create_app(args.work, log=write)
+        sentry_settings = limits.sentry_settings()
     except SettingError as exc:
         print(f"penguin_slice serve: {exc}", file=stderr, flush=True)
+        return 2
+    sender = sentry.start(args.work, sentry_settings, stderr=stderr)
+    try:
+        app = create_app(args.work, log=write, sentry=sender)
+    except SettingError as exc:
+        print(f"penguin_slice serve: {exc}", file=stderr, flush=True)
+        sender.start_failed(exc)
         return 2
     pool, log = app.extensions["penguin_slice_pool"], app.extensions["penguin_slice_log"]
     answering = InFlight()
@@ -346,13 +370,14 @@ def serve(args, stderr):
             # whose answer tells the front server its file is stored.
             stop_bound_s = limits.stop_bound_s()
             how = run_until_stopped(pool, events, log, before_stopped=answers_written,
-                                    stop_bound_s=stop_bound_s)
+                                    stop_bound_s=stop_bound_s, flush=sentry.flush)
             if how == "drained" and stop_bound_s is None:
                 # On one machine it then goes on answering until the front server holds every
                 # line it wrote, and the answer that was the receipt is written before it exits.
                 # With the stop's own bound (hosted) it does not: Railway has moved the name to
                 # the new container, so nothing can count on reaching this one to gather.
-                wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log)
+                if wait_until_gathered(app.extensions["penguin_slice_log_buffer"], events, log) == "second_stop":
+                    sentry.flush(SENTRY_FLUSH_S)
                 answers_written()
         finally:
             server.shutdown()
@@ -368,7 +393,11 @@ def main(argv=None, stderr=None):
     serve_cmd.add_argument("--work", required=True, help="the directory every slice job's files live in")
     serve_cmd.add_argument("--host", default="127.0.0.1")
     serve_cmd.add_argument("--port", type=int, default=DEFAULT_PORT)
+    test_cmd = commands.add_parser("sentry-test", help="send one test error and one test line to Sentry")
+    test_cmd.add_argument("--mark", required=True, help="what the test error and line end in")
     args = parser.parse_args(argv)
+    if args.command == "sentry-test":
+        return sentry.send_test(args.mark)
     return serve(args, stderr)
 
 

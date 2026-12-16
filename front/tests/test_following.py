@@ -1114,6 +1114,11 @@ def test_a_report_without_a_sequence_is_a_fault_logged_and_the_stream_opened_aga
     clock.next_wait()
     [line] = log.events("following_failed")
     assert "without a sequence" in line["trace"] and line["slice"] == "j1"
+    # The exception's own fields beside the trace (errors.frames_of), which Sentry's router
+    # reads in place of the trace's text.
+    assert line["exception_class"] == "ValueError"
+    assert "without a sequence" in line["exception_message"]
+    assert line["frames"][-1]["file"] == "penguin_front/following.py"
 
 
 def test_a_fault_while_storing_is_logged_and_the_done_report_is_handled_again(

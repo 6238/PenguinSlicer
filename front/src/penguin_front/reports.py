@@ -66,6 +66,19 @@ CASE_SHOWN = "printer_case_shown"
 PRINTER_CASES = ("connector_offline", "access_code_rejected", "connected_no_status",
                  "connector_computer_moved", "other_device", "blocked_on_computer",
                  "printer_not_accepting", "no_answer", "not_known")
+#: Each `what`'s kind, for Sentry (docs/specs/2026-12-15-sentry-design-details.md, the table
+#: of the page's `what`): a failure the user can act on (a line), the service's (an error),
+#: the loop guard's own row, or a note (nothing).
+KIND_CAN_ACT_ON, KIND_SERVICE, KIND_OWN_ROW, KIND_NOTE = "can act on", "service", "own row", \
+    "note"
+WHAT_KINDS = {
+    "part_not_drawable": KIND_CAN_ACT_ON, "storage_refused": KIND_CAN_ACT_ON,
+    "storage_cleared": KIND_CAN_ACT_ON, "drawing_context_lost": KIND_CAN_ACT_ON,
+    "layout_failed": KIND_SERVICE, "page_failed": KIND_SERVICE,
+    "loop_guard_tripped": KIND_OWN_ROW,
+    "printer_case_shown": KIND_NOTE, "last_ending_badge_shown": KIND_NOTE,
+    "last_ending_seen": KIND_NOTE, "source_chosen": KIND_NOTE,
+}
 STEP = ("parts", "settings", "advanced", "layout", "preview", "send", "none")
 VIEW = ("layout", "preview")
 DRAWING = ("graphics_card", "software")

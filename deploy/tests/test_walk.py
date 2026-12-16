@@ -58,6 +58,35 @@ def failure_line(said):
     return lines[0]
 
 
+def joints_of(standin):
+    import http.client
+
+    connection = http.client.HTTPConnection("127.0.0.1", standin.server.server_address[1],
+                                            timeout=5)
+    try:
+        connection.request("GET", "/health/joints")
+        answer = connection.getresponse()
+        return answer.status, json.loads(answer.read())
+    finally:
+        connection.close()
+
+
+def test_the_standins_report_of_the_joints_carries_failing_as_the_contract_gives_it(clock):
+    # The joints report gained `failing` (the Sentry plan's addition to the wizard and front
+    # server contract): the stand-in answers it, empty when all is well, without a sign-in.
+    example = json.loads((config.REPOSITORY / "contracts" / "examples" /
+                          "sentry-events.json").read_text())
+    with FrontStandIn(clock) as standin:
+        status, report_ = joints_of(standin)
+    assert status == 200 and report_["failing"] == []
+    planted = [{"work": "sweep", "reason": "late", "since": "2026-12-06T02:00:00.000Z"}]
+    with FrontStandIn(clock, failing=planted) as standin:
+        status, report_ = joints_of(standin)
+    assert status == 200 and report_["failing"] == planted
+    assert {f["work"] for f in report_["failing"]} <= set(example["failing_work"])
+    assert set(report_) >= {"version", "reduced", "background_work", "failing"}
+
+
 # A walk that passes.
 
 def test_a_walk_that_passes_prints_a_few_lines_with_its_total_and_slowest_steps(clock):
@@ -575,7 +604,10 @@ def command(argv, *, walk_status=0, check_status=0):
 @pytest.mark.parametrize("argv", [["walk"], ["deploy", "--commit", "NEW"]])
 def test_the_walk_runs_alone_and_after_every_deploy(argv):
     status, text, same, walks = command(argv)
-    assert (status, walks, same) == (0, 1, True) and text.endswith("the walk passed\n")
+    # A deploy's last line is the month's Sentry use, after the walk's verdict.
+    assert (status, walks, same) == (0, 1, True) and "the walk passed\n" in text
+    assert text.endswith("the walk passed\n" if argv == ["walk"]
+                         else "the walk passed\nsentry: month's use not read\n")
 
 
 @pytest.mark.parametrize("argv", [["walk"], ["deploy", "--commit", "NEW"]])

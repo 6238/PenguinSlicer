@@ -580,6 +580,46 @@ code. A line names a printer by its connector id and group.
   `day`), once when a UTC day ends in which a connector's printer messages passed the
   day's ceiling.
 
+### What the front server's Sentry sender reads
+
+The front server sends the relay's failures, delivery jobs and warnings to Sentry
+([Sentry's kinds and attributes](sentry-events.md)) from the lines above, with no table of the
+relay's typed in the front server. So the relay adds, to its lines and its object:
+
+- **`error_kind`** beside every code of the error report's on a line (the relay's lines name
+  it `code`): `"user"` for every `delivery.*` code but `delivery.request_too_large`, which is
+  `"service"` ([Printer delivery's codes](error-report.md#printer-deliverys)). A line whose
+  `code` is not one of the error report's (a connector request's refusal word such as
+  `rate_limited`) carries none. The front server's own `error` line for a report the relay
+  answered is routed by the same kind, which the front server asks of the relay's table
+  (`penguin_delivery_relay.errors.kind_of`) rather than typing one of its own.
+- **The exception's fields** on every line written from an exception (`tick_failed`,
+  `connector_request_failed`, `send_choice_failed`, `record_write_failed`, `records_unread`,
+  `record_unreadable`, `record_remove_failed`, and any later one), beside its `trace` text:
+  `exception_class` (the class's name), `exception_message` (its message) and `frames` (the
+  traceback's frames, oldest first, each `{"file", "line", "function"}`). The front server
+  never parses `trace`.
+- **The event `delivery_progress`,** `delivery`, `connector`, `stage_class`, `bytes`,
+  `share`, `layer`, `percent` and `restored`: every `delivery_transfer_progress_s` (60) while
+  the sliced file is fetched or uploaded, with `bytes` and `share`; every
+  `delivery_print_progress_s` (600) while it prints, with `stage_class`, `layer` and
+  `percent`; and once after a restart of the relay, `restored` true. A field that does not
+  apply is `null`.
+- **The event `printer_messages_near_ceiling`,** `connector`, `bytes_today`, `limit` and
+  `share`: once a UTC day for a connector whose printer messages pass 80 percent of the day's
+  bytes. The relay counts the day's bytes for each connector; a printer's id is added to it
+  when the relay knows printers apart from their connectors.
+- **`values_in_hand()`,** a call the front server makes on the relay object: a frozen set of
+  the strings the relay holds at that moment that are serial numbers, addresses or access
+  codes (each paired-printer record's `printer_serial` as loaded, which is the only one of
+  these a record holds; the serials and addresses named by the syncs being answered and by
+  the snapshots the relay keeps of them; and the values of the connection changes passing
+  through or held). The front server's Sentry gate replaces
+  each of them in every string it sends. It reads memory only and never raises.
+- **`last_tick_at`,** an attribute of the relay object: the moment, in the caller's
+  [clock](#the-clock)'s seconds, at which the relay's last tick finished without an
+  exception, or `None` before the first. A failed tick leaves it as it was.
+
 ### The line of a send
 
 The line of each call of `send`, event `send`, says what the plate needed, what the printer

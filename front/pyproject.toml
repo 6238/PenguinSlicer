@@ -8,6 +8,9 @@ dependencies = [
     "cryptography>=42",
     "flask>=3.0",
     "httpx>=0.27",
+    # The front server's sender to Sentry (sentry.py, the only module that imports it), at
+    # the version whose log keys and batcher were read (docs/specs/2026-12-15-sentry-design-details.md).
+    "sentry-sdk==2.78.0",
     "waitress>=3.0",
     # Printer delivery's relay, run inside the front server's process from phase 5
     # (contracts/relay-caller.md): a path dependency on its own project.

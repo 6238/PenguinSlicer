@@ -21,6 +21,13 @@ A line written with `printed=False` is kept for the file and not printed: from P
 printer's messages, which are too many and too large for standard output. Each minute's file
 then begins with a line `printer_messages_kept` (`count`, `bytes`), which is printed, so that
 standard output shows they arrive.
+
+With a sender to Sentry (`sentry`, set by the application), every line written through
+`write_as` is handed to it once kept (`sentry.Sender.route`), and so are the two lines the
+log writes of its own failures (`log_bucket_unwritable`, `log_lines_dropped`); a line whose
+row can make a Sentry error first gets an `incident`, whether or not a limit then holds the
+error back. The gathered lines are never handed on: the slice service sends its own. After
+each minute's file, the sender's round (`Sender.round`) writes its record of faults sent.
 """
 
 import json
@@ -132,6 +139,8 @@ class Log:
         self.max_pending = max_pending
         self.max_pending_bytes = max_pending_bytes
         self.on_flush = on_flush
+        #: The sender to Sentry (`sentry.Sender`), or None: nothing routed.
+        self.sentry = None
         self._pending = []
         self._pending_bytes = 0
         self._dropped = 0
@@ -155,6 +164,10 @@ class Log:
         line = {"time": utc_milliseconds(self.clock.now()), "component": component,
                 "event": event}
         line.update((k, v) for k, v in fields.items() if k not in line)
+        sender = self.sentry
+        if sender is not None and "incident" not in line \
+                and sender.would_error(component, event, fields):
+            line["incident"] = secrets.token_hex(6)
         text = line_text(line)
         if printed:
             self._print(text)
@@ -163,7 +176,19 @@ class Log:
                 self._unprinted += 1
                 self._unprinted_bytes += len(text)
         self._keep([text])
-        return json.loads(text)
+        written = json.loads(text)
+        if sender is not None:
+            sender.route(json.loads(text))
+        return written
+
+    def _own_failure(self, line):
+        """One of the log's lines about its own failure, as text, routed like every line
+        written through `write_as` (it is printed, not written through it)."""
+        sender = self.sentry
+        if sender is not None:
+            line["incident"] = secrets.token_hex(6)
+            sender.route(dict(line))
+        return json.dumps(line)
 
     def gather(self, lines):
         """Keep lines another component wrote (each already a dict with its component)."""
@@ -219,7 +244,7 @@ class Log:
                 dropped, self._dropped = self._dropped, 0
             if not texts and not dropped:
                 return None
-            note = [json.dumps({
+            note = [self._own_failure({
                 "time": utc_milliseconds(self.clock.now()), "component": "front",
                 "event": "log_lines_dropped", "dropped": dropped})] if dropped else []
             name = self._write_file(note + texts, kept=len(texts))
@@ -245,9 +270,9 @@ class Log:
             except Exception as exc:  # noqa: BLE001 - no failure of the log reaches a user
                 failure = exc
                 break
-        self._print(json.dumps({"time": utc_milliseconds(self.clock.now()),
-                                "component": "front", "event": "log_bucket_unwritable",
-                                "lines_kept": kept, "detail": str(failure)}))
+        self._print(self._own_failure({"time": utc_milliseconds(self.clock.now()),
+                                       "component": "front", "event": "log_bucket_unwritable",
+                                       "lines_kept": kept, "detail": str(failure)}))
         return None
 
     # The minute's loop.
@@ -260,6 +285,11 @@ class Log:
     def _run(self):
         while not self.clock.sleep(self.flush_s, self._stop):
             self.flush()
+            if self.sentry is not None:
+                try:
+                    self.sentry.round()
+                except Exception:  # noqa: BLE001 - the record waits for the next minute
+                    pass
             if self.on_flush is not None:
                 self.on_flush()
 

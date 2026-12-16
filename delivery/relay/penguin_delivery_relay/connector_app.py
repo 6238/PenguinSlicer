@@ -41,7 +41,7 @@ from .contract import SlicedFileGone, StoreUnavailable
 from .errors import (MAX_DETAIL_CHARS, error_report, exception_text, reason_text, redact,
                      report_for_code)
 from .limits import Limit, address_key
-from .relay import bounded_snapshot
+from .relay import bounded_snapshot, snapshot_values
 from .service import code_from_agent, trace_text
 
 #: The largest request body the relay reads on every route but telemetry, which reads its
@@ -183,9 +183,25 @@ def make_connector_app(relay):
             return too_large(None)
         return None
 
+    @app.before_request
+    def hold_what_a_sync_names():
+        """The serial number and the addresses a sync's body names are in hand
+        (`values_in_hand`) until its request is answered, its failure's line included: the
+        error handler runs before the teardown that lets them go."""
+        if request.endpoint == 'sync':
+            g.values_token = relay.hold_values(snapshot_values(request.get_json(silent=True)))
+        return None
+
+    @app.teardown_request
+    def let_go_of_what_a_sync_named(_error):
+        token = g.pop('values_token', None)
+        if token is not None:
+            relay.release_values(token)
+
     @app.errorhandler(413)
     def too_large(_error):
-        line('too_large', 413, path=routed_path(), bytes=request.content_length)
+        line('too_large', 413, path=routed_path(), bytes=request.content_length,
+             code='delivery.request_too_large')
         report = report_for_code('delivery.request_too_large',
                                  detail=f'{request.content_length} bytes; at most '
                                         f'{MAX_REQUEST_BYTES} are read')

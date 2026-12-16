@@ -149,7 +149,12 @@ wizard's built page, never by importing their code.
   its standard input as an administrator answers it, its `run` stopped by Ctrl-C (`SIGINT`).
   A test marked `upload_rate` has the simulated printer read an upload at that many bytes a
   second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, larger than the
-  kernel's buffers on loopback hold, so that the share sent is seen rising. The connector's
+  kernel's buffers on loopback hold, so that the share sent is seen rising. A test that must
+  see a print still going after something of its own holds the print's end
+  (`SimulatedPrinter.hold_end`, the simulated printer's `--hold-end-while`) before the send
+  and lets it go on the event it waits for (`let_end`): the restart during a print lets it go
+  once the new front server has the connector's sync of the print going and the page's
+  stream, since the print's few steps are shorter than a restart. The connector's
   screen holds only what a person needs, with everything else in its log file; a joined test
   waits on the screen (`Connector.wait_for`) for a line the screen has, such as the pairing's,
   and reads no log file.

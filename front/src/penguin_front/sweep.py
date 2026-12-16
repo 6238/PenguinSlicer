@@ -36,7 +36,18 @@ read, else none: a sweep has no current group) and the sweep goes on; a malforme
 its file are left as they are, and fail again at every sweep; a
 listing that fails writes `sweep_failed`. Each sweep ends with the line `sweep` and its
 counts.
+
+**Its run lines** (the Sentry design's details, "Long work"): each sweep a front server at
+work begins writes `sweep_started` with its run id (12 lowercase hexadecimal digits), then
+`sweep_progress` (`run`, `elapsed_s`, `checked` so far) each time another `SWEEP_PROGRESS_S`
+of its run have passed, judged between two items, and ends with `sweep` carrying `run`,
+`duration_s` and the counts of the `counts` callable beside its own, or `sweep_failed`
+carrying `run` and `duration_s`; `sweep_item_failed` names the run too. A sweep that runs
+past half its interval writes one early warning `run-slow` in that run. The last finish
+(`last_outcome`: `ok` or `failed`, and its moment) is kept for the failure check.
 """
+
+import secrets
 
 from . import log_retention, sliced
 from .buckets import BucketUnavailable
@@ -52,6 +63,10 @@ SWEEP_INTERVAL_S = 600
 #: sliced file takes, so a write under way is never removed, and short beside the two hours
 #: a sliced file may be kept.
 ABANDONED_WRITE_S = 600
+#: How often a sweep in progress writes its progress line.
+SWEEP_PROGRESS_S = 60
+#: The share of its interval past which a sweep in progress warns `run-slow`.
+RUN_SLOW_SHARE = 0.5
 
 _RECORD = ".json"
 _FILE = ".gcode.3mf"
@@ -60,9 +75,12 @@ _FILE = ".gcode.3mf"
 class Sweeper:
     def __init__(self, *, clock, bucket, follower, log, log_bucket=None,
                  interval_s=SWEEP_INTERVAL_S, keeping=None, keep_log_within=False,
-                 newest=ALWAYS):
+                 newest=ALWAYS, counts=dict):
         #: Asked before each sweep whether this front server is still the newest.
         self._newest = newest
+        #: Gives more counts for the `sweep` line, beside the sweep's own (the Sentry sender's,
+        #: `ctx["sentry_counts"]`); by default none. It must not raise.
+        self._counts = counts
         self._clock = clock
         self._bucket = bucket
         self._follower = follower
@@ -76,6 +94,9 @@ class Sweeper:
         #: The log bucket held to its ninety days and size by each sweep: a folder's only,
         #: since a hosted bucket's own rule removes its old files.
         self._log_to_trim = log_bucket if keep_log_within else None
+        self._interval_s = interval_s
+        #: How the last sweep ended, `ok` or `failed`, and its moment; None before the first.
+        self.last_outcome = None
         self.every = Every(clock, interval_s, self.sweep, log, "sweep")
 
     def start(self):
@@ -96,6 +117,8 @@ class Sweeper:
         if not self._newest.may_work("sweep"):
             return None
         now = self._clock.now()
+        run = _Run(secrets.token_hex(6), now, self._clock, self._log, self._interval_s)
+        self._log.write("sweep_started", run=run.id)
         self._remove_abandoned(now)
         if self._log_to_trim is not None:
             log_retention.trim(self._log_to_trim, now, log_retention.LOG_KEEP_DAYS,
@@ -103,7 +126,9 @@ class Sweeper:
         try:
             entries = self._bucket.list(sliced.PREFIX)
         except BucketUnavailable as exc:
-            self._log.write("sweep_failed", why=str(exc))
+            self._log.write("sweep_failed", why=str(exc), run=run.id,
+                            duration_s=run.elapsed())
+            self.last_outcome = ("failed", self._clock.now())
             return None
         records, files = {}, {}
         for entry in entries:
@@ -118,6 +143,7 @@ class Sweeper:
         counts = {"checked": 0, "files_expired": 0, "records_deleted": 0, "files_deleted": 0,
                   "failed": 0}
         for (user_key, job) in sorted(set(records) | set(files)):
+            run.between_items(counts["checked"])
             if job in followed:
                 continue
             counts["checked"] += 1
@@ -130,7 +156,8 @@ class Sweeper:
             except BucketUnavailable as exc:
                 counts["failed"] += 1
                 self._log.write("sweep_item_failed", user_key=user_key,
-                                group=seen.get("group"), slice=job, why=str(exc))
+                                group=seen.get("group"), slice=job, why=str(exc),
+                                run=run.id)
                 continue
             except (KeyError, ValueError, TypeError) as exc:
                 # A record of a readable format with a field missing or malformed: it is
@@ -138,11 +165,15 @@ class Sweeper:
                 counts["failed"] += 1
                 self._log.write("sweep_item_failed", user_key=user_key,
                                 group=seen.get("group"), slice=job,
-                                why=f"the record is malformed: {type(exc).__name__}: {exc}")
+                                why=f"the record is malformed: {type(exc).__name__}: {exc}",
+                                run=run.id)
                 continue
             if outcome is not None:
                 counts[outcome] += 1
-        self._log.write("sweep", **counts)
+        run.between_items(counts["checked"])
+        self._log.write("sweep", **{**self._counts(), **counts, "run": run.id,
+                                    "duration_s": run.elapsed()})
+        self.last_outcome = ("ok", self._clock.now())
         return counts
 
     def _remove_abandoned(self, now):
@@ -197,3 +228,34 @@ class Sweeper:
         self._log.write("sliced_file_deleted", user_key=user_key, slice=job,
                         why="no record", size_bytes=entry.size)
         return "files_deleted"
+
+
+class _Run:
+    """One sweep's run: its id, its start, and what it writes between two items (its progress
+    each `SWEEP_PROGRESS_S`, and `run-slow` once past half the interval)."""
+
+    def __init__(self, run_id, started, clock, log, interval_s):
+        self.id = run_id
+        self._started = started
+        self._clock = clock
+        self._log = log
+        self._interval_s = interval_s
+        self._next_progress = SWEEP_PROGRESS_S
+        self._warned = False
+
+    def elapsed(self):
+        """The seconds since the start, whole."""
+        return round(self._clock.now() - self._started)
+
+    def between_items(self, checked):
+        elapsed = self._clock.now() - self._started
+        if elapsed >= self._next_progress:
+            self._log.write("sweep_progress", run=self.id, elapsed_s=round(elapsed),
+                            checked=checked)
+            while self._next_progress <= elapsed:
+                self._next_progress += SWEEP_PROGRESS_S
+        if not self._warned and elapsed >= RUN_SLOW_SHARE * self._interval_s:
+            self._warned = True
+            self._log.write("early_warning", warning="run-slow", subject="sweep", run=self.id,
+                            share=round(elapsed / self._interval_s, 3),
+                            limit=self._interval_s, duration_s=round(elapsed))

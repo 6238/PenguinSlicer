@@ -275,7 +275,15 @@ OTHER = "20261127T221405Z-9999999"
     ([1, 2], "is not a report"),
     (joints(now=None), "gives no moment"), (joints(started_at="soon"), "gives no moment"),
     (joints(now="2026-12-06T02:01:10"), "gives no moment"),
-    (joints(state_bucket="x", slice_service="x"), "no write to the state bucket")])
+    (joints(state_bucket="x", slice_service="x"), "no write to the state bucket"),
+    # The failure check's list (the Sentry design's details, "The failure check").
+    (joints(failing=[{"work": "sweep", "reason": "failing",
+                      "since": "2026-12-06T01:50:00.000Z"}]),
+     "background work failing: the sweep, since 2026-12-06T01:50:00.000Z"),
+    (joints(failing=[{"work": "log_file", "reason": "late",
+                      "since": "2026-12-06T01:50:00.000Z"}]),
+     "background work late: the log_file, since 2026-12-06T01:50:00.000Z"),
+    (joints(failing="x"), "the report's failing is not a list")])
 def test_each_broken_joint_is_named(clock, report, said):
     status, lines, _err = check(args(), clock=clock, client=answers([report]))
     assert status == 1 and joints_step(lines).startswith("FAIL  joints: ")
@@ -289,7 +297,9 @@ def test_each_broken_joint_is_named(clock, report, said):
     joints(slice_log_gathered_at="2026-12-06T02:00:10.000Z"),
     joints(slice_service__heard_at="2026-12-06T01:56:10.000Z"),
     joints(state_bucket__last_answered_write_at="2026-12-06T02:00:40.000Z",
-           state_bucket__last_write_ok=None)])
+           state_bucket__last_write_ok=None),
+    # The failure check's list empty passes; a front server of before has none.
+    joints(failing=[])])
 def test_a_report_on_the_edge_of_each_bound_is_healthy(clock, report):
     status, lines, _err = check(args(), clock=clock, client=answers(report))
     assert status == 0, lines

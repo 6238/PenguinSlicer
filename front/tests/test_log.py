@@ -465,3 +465,57 @@ def test_the_log_folder_failing_leaves_every_answer_unchanged(tmp_path, clock, s
 def test_the_time_of_a_line_is_utc_to_the_millisecond():
     assert utc_milliseconds(1_795_817_645.4129) == "2026-11-27T22:14:05.412Z"
     assert utc_milliseconds(1_795_817_645.9999) == "2026-11-27T22:14:05.999Z"
+
+
+# Routing to Sentry (docs/specs/2026-12-15-sentry-design-details.md, "Where each sender
+# routes" and "The incident id").
+
+def test_a_line_whose_row_can_make_an_error_carries_an_incident_whatever_a_limit_does(
+        tmp_path, clock, sentry_sent, sentry_lines):
+    from penguin_front import sentry
+    from sentry_helpers import routed
+
+    sender, log, _said = routed(tmp_path, clock)
+    line = log.write("error", code="front.state_bucket_unreachable", status=503,
+                     user_key="u-1")
+    assert len(line["incident"]) == 12 and int(line["incident"], 16) >= 0
+    assert sentry_sent[0]["tags"]["incident"] == line["incident"]
+    # Past the day's share the error is held, and its line still carries an incident.
+    sender._record["errors_today"] = sentry.SENTRY_ERRORS_PER_DAY
+    held = log.write("following_failed", slice="j1")
+    assert "incident" in held and len(sentry_sent) == 2           # the `held` error alone
+    # A line no row can make an error of carries none; an incident given is kept.
+    assert "incident" not in log.write("error", code="front.group_not_allowed", status=403,
+                                       user_key="u-1")
+    assert "incident" not in log.write("start", version="v")
+    assert log.write("error", code="front.unexpected", status=500,
+                     incident="0123456789ab")["incident"] == "0123456789ab"
+
+
+def test_routing_follows_keeping_and_the_line_is_kept_whole(tmp_path, clock, sentry_sent):
+    from sentry_helpers import kept_lines, routed
+
+    _sender, log, _said = routed(tmp_path, clock)
+    log.write("following_failed", slice="j1", detail="x" * 9000, parts=["PLANTED"])
+    [kept] = kept_lines(log)
+    assert kept["parts"] == ["PLANTED"] and len(kept["detail"]) == 9000
+    assert "parts" not in sentry_sent[0]["extra"]
+
+
+def test_the_two_lines_that_bypass_write_as_are_routed_where_they_are_written(
+        tmp_path, clock, sentry_sent):
+    from sentry_helpers import routed
+
+    _sender, writer, _said = routed(tmp_path, clock)
+    blocker = tmp_path / "blocked"
+    blocker.write_bytes(b"")
+    writer.bucket = FolderBucket(blocker, clock)
+    writer.max_pending = 1
+    writer.write("line", n=1)
+    writer.write("line", n=2)
+    writer.flush()                                   # the bucket refuses: unwritable
+    writer.flush()                                   # and the dropped line is said
+    routed_events = [event["extra"]["event"] for event in sentry_sent]
+    assert "log_bucket_unwritable" in routed_events
+    assert "log_lines_dropped" in routed_events
+    assert all(event["tags"].get("incident") for event in sentry_sent)

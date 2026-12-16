@@ -41,7 +41,7 @@ def test_the_start_writes_the_record_and_the_newest_goes_on_working(bucket, cloc
     record, _ = read_record(bucket, NAME, KIND, Lines())
     assert record == {"format": 1, "boot": "a1b2", "started_at": "2026-11-27T22:14:05.000Z",
                       "version": "v-a1b2", "round": 0,
-                      "refreshed_at": "2026-11-27T22:14:05.000Z"}
+                      "refreshed_at": "2026-11-27T22:14:05.000Z", "stops_marked": True}
     assert log.events("front_server_newest") == [
         {"event": "front_server_newest", "boot": "a1b2",
          "started_at": "2026-11-27T22:14:05.000Z"}]
@@ -412,3 +412,137 @@ def test_its_rounds_run_at_its_interval_until_stopped(bucket, clock):
 def test_the_record_is_a_kind_of_the_front_servers_records(bucket, clock):
     write_record(bucket, NAME, KIND, {"boot": "x", "started_at": None, "version": None})
     assert read_record(bucket, NAME, KIND, Lines())[0]["format"] == 1
+
+
+# A front server that crashed and came back says so (the Sentry design's details, "Front
+# server restarted without a stop"; docs/plans/2026-12-16-sentry-plan.md, decision 6).
+
+def _record_of_before(bucket, clock, *, stopped=False, marked=True, boot="dead", age_s=None,
+                      version="v-dead"):
+    """The record a front server of before left: refreshed `age_s` ago (by default past the
+    stale bound), with `stopped_at` when it stopped, and `stops_marked` unless it is of
+    today's release, which never writes it."""
+    age_s = STALE_ROUNDS * newest_module.ROUND_S + 1 if age_s is None else age_s
+    record = {"boot": boot, "started_at": "2026-11-27T21:00:00.000Z", "version": version,
+              "round": 40,
+              "refreshed_at": newest_module.utc_milliseconds(clock.now() - age_s)}
+    if marked:
+        record["stops_marked"] = True
+    if stopped:
+        record["stopped_at"] = newest_module.utc_milliseconds(clock.now() - age_s)
+    write_record(bucket, NAME, KIND, record)
+
+
+def test_a_claim_over_a_fresh_record_says_nothing(bucket, clock):
+    log = Lines()
+    _record_of_before(bucket, clock, age_s=STALE_ROUNDS * newest_module.ROUND_S - 1)
+    assert front_server(bucket, clock, "a", log).claim()
+    assert log.events("front_server_restarted") == []
+
+
+def test_a_claim_over_a_stale_record_that_stopped_says_nothing(bucket, clock):
+    log = Lines()
+    _record_of_before(bucket, clock, stopped=True)
+    assert front_server(bucket, clock, "a", log).claim()
+    assert log.events("front_server_restarted") == []
+
+
+def test_a_claim_over_a_stale_record_with_no_stop_says_it_restarted(bucket, clock):
+    log = Lines()
+    _record_of_before(bucket, clock, age_s=3 * 3600)
+    assert front_server(bucket, clock, "a", log).claim()
+    # START is Fri 2026-11-27 14:14:05 PT: the record was last refreshed at 11:14 that day.
+    assert log.events("front_server_restarted") == [
+        {"event": "front_server_restarted", "stale_boot": "dead",
+         "refreshed_at": "Fri 11-27 11:14", "seen_at": "14:14", "stale_version": "v-dead"}]
+    # Its own record is written all the same, marked.
+    assert record_now(bucket)["boot"] == "a" and record_now(bucket)["stops_marked"] is True
+
+
+def test_the_restart_names_the_day_of_each_time_when_they_differ(bucket, clock):
+    log = Lines()
+    _record_of_before(bucket, clock, age_s=20 * 3600)
+    front_server(bucket, clock, "a", log).claim()
+    line = log.events("front_server_restarted")[0]
+    assert (line["refreshed_at"], line["seen_at"]) == ("Thu 11-26 18:14", "Fri 11-27 14:14")
+
+
+def test_a_claim_over_a_stale_record_of_todays_release_says_nothing(bucket, clock):
+    log = Lines()
+    _record_of_before(bucket, clock, marked=False)
+    assert front_server(bucket, clock, "a", log).claim()
+    assert log.events("front_server_restarted") == []
+
+
+def test_a_claim_over_no_record_or_one_it_cannot_read_says_nothing(bucket, clock):
+    log = Lines()
+    assert front_server(bucket, clock, "a", log).claim()
+    bucket.delete(NAME)
+    bucket.put(NAME, b"not a record")
+    assert front_server(bucket, clock, "b", log).claim()
+    _record_of_before(bucket, clock)
+    bucket.refuse_reads = True
+    assert front_server(bucket, clock, "c", log).claim()
+    assert log.events("front_server_restarted") == []
+
+
+def test_a_take_up_gives_the_same_verdicts(bucket, clock):
+    for stopped, marked, expected in ((False, True, 1), (True, True, 0), (False, False, 0)):
+        log = Lines()
+        old, _new, _actions = stood_down_by(bucket, clock)
+        old._log = log
+        # The newer one's record, left by it as it died, stopped or was replaced.
+        _record_of_before(bucket, clock, boot="new", stopped=stopped, marked=marked,
+                          age_s=0)
+        for _ in range(STALE_ROUNDS + 1):
+            clock.advance(newest_module.ROUND_S)
+            old.round()
+        assert not old.stood_down
+        assert len(log.events("front_server_restarted")) == expected, (stopped, marked)
+        bucket.delete(NAME)
+
+
+def test_the_new_fields_change_no_verdict_of_todays_reading(bucket, clock):
+    # A front server of today's release reads a record holding `stopped_at` and
+    # `stops_marked` through the same code path as before: read, its mark and round seen.
+    _record_of_before(bucket, clock, stopped=True)
+    record, _marker = read_record(bucket, NAME, KIND, Lines())
+    assert newest_module._seen(record) == ("dead", 40)
+    old = front_server(bucket, clock, "a")
+    old.claim()
+    clock.advance(1)
+    _record_of_before(bucket, clock, boot="newer", stopped=True, age_s=0)
+    assert not old.may_work("sweep") and old.stood_down
+
+
+def test_stopped_at_is_written_at_the_stop_under_its_own_marker(bucket, clock):
+    built = front_server(bucket, clock, "a")
+    built.claim()
+    clock.advance(12)
+    built.halt()
+    built.mark_stopped()
+    record = record_now(bucket)
+    assert record["boot"] == "a" and record["stopped_at"] == "2026-11-27T22:14:17.000Z"
+    assert record["stops_marked"] is True
+
+
+def test_a_stood_down_one_never_writes_its_stop_over_the_newer_ones_record(bucket, clock):
+    old, _new, _actions = stood_down_by(bucket, clock)
+    before = bucket.get(NAME)
+    old.halt()
+    old.mark_stopped()
+    assert bucket.get(NAME) == before
+
+
+def test_one_that_never_claimed_or_cannot_reach_the_bucket_writes_no_stop(bucket, clock):
+    log = Lines()
+    never = front_server(bucket, clock, "a", log)
+    never.mark_stopped()
+    assert list(bucket.list("")) == []
+    built = front_server(bucket, clock, "b", log)
+    built.claim()
+    before = bucket.get(NAME)
+    bucket.refuse_reads = True
+    built.mark_stopped()
+    bucket.refuse_reads = False
+    assert bucket.get(NAME) == before

@@ -354,4 +354,7 @@ def stop_relay(relay, log):
     try:
         relay.stop()
     except Exception as exc:  # noqa: BLE001 - the stop line and the log are still written
-        log.write("relay_stop_failed", trace="".join(traceback.format_exception(exc)))
+        from .errors import frames_of
+
+        log.write("relay_stop_failed", trace="".join(traceback.format_exception(exc)),
+                  **frames_of(exc))

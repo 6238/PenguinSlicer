@@ -1,7 +1,8 @@
 """The slice service stands alone: its package and scripts import only the standard library,
 numpy, shapely and the package itself, and its HTTP interface (web.py) and the command that
-runs it (__main__.py), and only they, Flask and Flask's werkzeug;
-nothing of Onshape, a team configuration or another component."""
+runs it (__main__.py), and only they, Flask and Flask's werkzeug; its Sentry sender
+(sentry.py), and only it, sentry_sdk (tests/test_sentry_imports.py holds that from the other
+side); nothing of Onshape, a team configuration or another component."""
 import ast
 import sys
 
@@ -29,6 +30,8 @@ def imported_roots(path):
 @pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.relative_to(SLICE_ROOT).as_posix())
 def test_imports_stay_inside_the_slice_service(path):
     allowed = WEB_ALLOWED if path in WEB_FILES else ALLOWED | (SCRIPT_MODULES if path in SCRIPTS else set())
+    if path == PACKAGE / "sentry.py":
+        allowed = allowed | {"sentry_sdk"}
     outside = sorted(set(imported_roots(path)) - allowed)
     assert outside == [], f"{path.name} imports {outside}"
 

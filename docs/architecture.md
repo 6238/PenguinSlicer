@@ -72,6 +72,10 @@ each decision made there now lives.
 - **The log records every error, the figures needed to size the service, and who uses
   it.** Its lines go to Railway's log view and to the log bucket, one file each minute
   holding the lines of every component, which the owner's coding agents can read.
+- **Sentry tells, the log bucket remembers.** The front server and the slice service send
+  their errors, the lines of long work, slow requests, early warnings and failures a user
+  could act on to one project at Sentry, which mails the owner about a new fault. The log
+  bucket still keeps every line whole.
 - **Every secret can be replaced,** and a planned replacement interrupts nobody who
   uses PenguinSlicer within a week of it.
 
@@ -112,6 +116,9 @@ flowchart TB
     on["Onshape"] <--> fr
     ag["coding agents"] -->|"read only"| lb
     dm --> pr["printer"]
+    fr --> se["Sentry"]
+    sl --> se
+    ag --> se
 ```
 
 One address serves everything: `https://penguinslicer.popcornpenguins.com/`, the one hosted
@@ -125,8 +132,16 @@ The browser and the connectors talk only to the front server, and the front serv
 slice service over Railway's private network. So the slice service's HTTP interface is
 not reachable from the internet, and the browser never makes a cross-origin request.
 
+**Sentry is the one outside service both containers call.** The front server sends to it
+for itself, the relay, the page and the connectors; the slice service sends for itself, and
+Sentry is the slice service's first and only outside service. The page and the connector
+never talk to Sentry. Each service holds the project's address, the DSN, which lets it send
+and nothing more; the coding agents read Sentry and make its project with a token of their
+own, which no service holds ([Reading what happened](#reading-what-happened)).
+
 **Why two containers.** Orca reads files that strangers upload. The slice container holds
-no credentials, so a flaw in Orca reaches no sign-in secret and no bucket. The split also
+no credential for the buckets or for signing in (its one secret is the DSN, which only
+sends to Sentry), so a flaw in Orca reaches no sign-in secret and no bucket. The split also
 keeps Orca's memory spike, and a deploy of the slice container, from cutting off every
 connector, and lets a change to the wizard be deployed without touching a running slice.
 Railway bills by use, so two containers cost what one would. What the split adds is the
@@ -489,6 +504,41 @@ current group.
   behaviour is read from afterwards
   ([printer delivery's guide](../delivery/README.md#connector-telemetry)). One connector
   may have a gigabyte of them kept in a day.
+- **Sentry** gets a chosen part of the lines, each first written to the log as above, so
+  the log bucket still has it whole. Two services send, to one Sentry project,
+  `penguinslicer`, in the Sentry organisation the statbotics mirror also uses: the front
+  server for itself, the relay, the page and the connectors' telemetry; the slice service for
+  itself. The front server gathers the slice service's lines into the log bucket and passes
+  none of them on, so nothing is reported twice. The deploy command an agent runs is a third
+  sender, for its own deploy. What goes ([the design](specs/2026-12-15-sentry-design.md)):
+  - **A Sentry error**, which can mail the owner: a failure of the service's kind, an
+    unexpected failure anywhere in PenguinSlicer's code, a failure in background work (the
+    log bucket refusing files, a record that cannot be written, the slice service not
+    answering), background work the failure check finds late or failing, a broken sign-in,
+    a hosted start in the reduced form, a front server back after a crash, a slice service
+    process back after one (only where its work folder survived the restart, which at
+    Railway is believed not to happen), and a slice job lost with its slice service process.
+  - **A Sentry log line**, never mailed: each failure a signed-in user could act on, with its
+    code; the start, progress (every 5 seconds) and finish lines of each slice job, with
+    Orca's reason on a failure, and the same lines, shorter, for delivery jobs, sweeps and
+    deploys; the front server's line when it accepts a slice job, with the group, the user
+    and the profile's name; slow requests and a summary of each type of request every five
+    minutes; early warnings, each once while it stands.
+  - **Nothing** for a client that is not signed in (but a broken sign-in or an unexpected
+    failure), for the page's notes and drawing summaries, for a page's story in Onshape's
+    panel, or for the printer's own messages.
+
+  A repeating fault is sent once; while it goes on, at most one log line a minute counts
+  its repeats. It is heard again after seven quiet days, after a new release, or once a
+  week while it stands. Each sender keeps its own record of the faults it sent and its own
+  share of errors a day (the front server 20, each slice service process 10), so one loop
+  cannot spend the 5,000 errors a month the organisation shares with the mirror. Every
+  error carries an incident id that is also on its line in the log bucket, so a mail leads
+  to the whole line in one step. A send that Sentry refuses, drops or never answers changes
+  no answer and holds no work; a hosted service with no DSN does not start, so a deploy
+  lacking it fails its check while the running version keeps serving. Nothing has yet been
+  sent to the real Sentry: what Sentry does with what it receives is believed until the
+  calibration run ([the plan's section](plans/2026-12-16-sentry-plan.md#the-calibration-run)).
 
 Each file is newline-separated JSON: one JSON object on each line, one line for each log
 line, so a file is read a line at a time with ordinary tools. Every line carries the
@@ -502,9 +552,20 @@ so the front server adds the group to the slice service's lines as it gathers th
 One command, kept in the repository and built in phase 3, reads the log bucket. Picking
 out one component's lines is its job, not the store's, and it shows every time in
 Pacific time. It pulls everything about one component, one group, one user, one connector
-or one job, and it reports: errors counted by code, the
+or one job, and lines by their incident id or error code, and it reports: the
 users and groups active each day, slices and prints for each group, the busiest hours,
-the slices that came near a limit, and the year's calls to Onshape.
+whether slicing queued, the sends to a printer, a page's story in Onshape's panel, and the
+year's calls to Onshape. Errors are not counted there: Sentry holds them.
+
+**Sentry is read with commands in the repository** ([the deploy command's README](../deploy/README.md#sentry)),
+with the agents' Sentry token: the faults repeating, the recent issues, the log lines, the
+runs of long work, the requests, the failures users could act on and the month's use, each
+in Pacific time. The agent who deploys a fix marks its issue resolved, since Sentry mails
+again only for an issue marked resolved (believed); the regular look for errors reads these
+commands, lists first any open issue with an error after the last deploy, and resolves the
+issues whose fix has shipped. When Sentry holds nothing for a span, error lines are read raw
+from the log bucket. The front server's report of its joints carries the failure check's
+verdict, `failing`, which the check after each deploy prints.
 
 The owner's coding agents read the log bucket with R2 keys derived from the Cloudflare token
 they already hold (the owner's decision of Sat 2026-12-05: no credential of its own for the
@@ -515,11 +576,15 @@ joints, which needs no sign-in.
 
 No log line holds a secret, a token, a pairing code or a part's geometry. Log lines do
 hold users' names and part names, and a printer's messages hold its serial number and the
-names of the files it prints, so the log bucket is private.
+names of the files it prints, so the log bucket is private. Sentry is a second place, at an
+outside service, that holds users' names and keys, document names, group ids, the names a
+group gives its printers, connectors and profiles, the last four characters of serial
+numbers, and the free text of errors; what never goes there is under
+[Security](#security).
 
 ## All the state, in one table
 
-Every kind of state the two containers, the buckets and the browser keep, where it
+Every kind of state the two containers, the buckets, Sentry and the browser keep, where it
 lives, and what a restart of the container holding it does. What the connector keeps on its
 own computer is described under
 [What the connector keeps on its computer](../delivery/README.md#what-the-connector-keeps-on-its-computer).
@@ -544,6 +609,11 @@ own computer is described under
 | A connection change (a new access code or IP address entered on the page) | The relay's memory, and the memory of the tab that entered it | Until the connector collects it, 10 minutes at most; its result an hour more, without the value | Gone; the tab sends it again, unasked, within its 10 minutes |
 | Pairing codes that connectors are offering | The relay's memory | Fifteen minutes at most, while the connector keeps offering | Gone; back within half a minute, as each connector offers again |
 | Log lines of every component, connector telemetry and the page's reports, one file each minute | The log bucket | Ninety days | Kept, except the last minute of lines before a crash of the front server, and the slice service's last 5 seconds of lines before a crash of the slice container ([The slice service's lines at a deploy](#the-slice-services-lines-at-a-deploy)), which stay only in Railway's log view (seven days) |
+| The front server's record of faults sent to Sentry (each fault's first and last moment, when its error was last sent, whether a limit held it, and the day's count of errors) | The state bucket, `sentry/sent.json` | Each fault until seven quiet days, but the faults sent once only (a printer model not yet seen), which stay | Kept; written by background work at most once a minute, so a crash loses at most the last minute of changes. If it cannot be read at start, the front server sends at most 5 errors until it can |
+| The slice service's record of faults sent to Sentry, of the same form | The slice container's work folder, `sentry/sent.json` | As the front server's | Kept where the work folder survives; at Railway a new container is believed to start with an empty work folder, so the record starts empty and a standing fault sends one more error |
+| The slice service process's record of running: when it started, the slice jobs it holds, and whether it stopped cleanly | The slice container's work folder, `sentry/running.json` | Rewritten at each start, at each slice job's start and end, and at a clean stop | Read by the next process: found unmarked, it reports the restart without a stop, naming the slice jobs held. Where the work folder does not survive, nothing is found and nothing is reported |
+| The mark that a lost slice job was reported | The state bucket, `sliced/sentry/lost/<job>.json`, written only if absent | Three days, by the rule that deletes old files under `sliced/` | Kept, so one front server reports a lost slice job once, across restarts and two front servers alive at a deploy |
+| Errors and log lines sent to Sentry | Sentry's project `penguinslicer` | Sentry's own retention, believed 30 days | Not affected: a send waiting in a service's memory at a crash is lost from Sentry, and the log bucket has its line |
 
 ## Restarts and deploys
 
@@ -763,7 +833,8 @@ Users of one group do see each other's names and a one-line description of a pla
 is printing, on the printer-status icon.
 
 **Uploaded files as hostile input.** Orca and the slice service's own checks run in the
-slice container, which holds no credentials and has no address on the internet. Inside it,
+slice container, which holds no credential but the DSN (it only sends to Sentry) and has no
+address on the internet. Inside it,
 Orca runs as a Unix user of its own, with no capability, that can write only the scratch
 folder of its slice job, so a flaw in Orca cannot alter the slice service or reach
 another slice job's files. A flaw in the slice service itself is worse: until the slice
@@ -784,6 +855,53 @@ either has a cost (Orca in a network of its own, a secret between the front serv
 slice service, or a Railway project of PenguinSlicer's own), and nothing closes it today;
 [the hosting design](specs/2026-12-05-phase-3-hosting-design.md#what-the-private-network-lets-through)
 gives each closing, its cost and what is not known.
+
+**What goes to Sentry, and what never does.** Sentry is an outside service, so what reaches
+it is held to a rule. Everything an error or a line carries goes, its cause text first (the
+slice service's own account of a failure, Orca's reason and warnings, the printer's fault
+text, an exception's message and its frames), with ids, users' and documents' names and the
+names a group gives its printers, connectors and profiles. The rule is **the never list**:
+
+- **the inside of a user's documents:** part and instance names as fields, geometry, the
+  contents of uploaded parts and sliced files, and a sliced file's description;
+- **secrets:** access codes, pairing codes, tokens, cookies, keys, the DSN, and the one-time
+  code a sign-in carries back from Onshape; every request header, cookie and query string;
+- **whole printer serial numbers and IP addresses** (the last four characters of a serial
+  number go).
+
+Each sender holds the list at its one **gate**, the one place in its code where everything it
+sends is built and checked. The gate drops by name, at any depth, the fields that hold the
+never list by design; it copies every other field. The front server's gate passes on every
+field it does not drop; the slice service's passes only the attributes the contract names
+([Sentry's kinds and attributes](../contracts/sentry-events.md)), and readers rely only on
+those. Then, in every string, free text included, the gate replaces the exact value of each
+secret its process holds; the cookie, the `Authorization` header and the user's Onshape
+tokens of the request in hand, recognised on a request's own paths and on the one thread a
+request hands work to, a pick's read (no other path of the front server holds a user's token
+or cookie); each access code, whole serial number and address the relay holds at that moment;
+and anything shaped like an IPv4 or IPv6 address. Free text is cut at 8,192 characters. What
+the Sentry library would send by itself (an unhandled exception, an exception in a thread)
+is routed to the gate, and every other part of the library that captures by itself is
+turned off. For each sender, a test plants each kind of value on every path and fails if any
+arrives, and fails for each kind when the gate's replacement is turned off.
+
+**The known limit: free text that quotes a part's name is sent.** Orca's warnings name the
+object ("It seems object Bracket #1 has floating regions"), the slice service's account of a
+failure about a part or two instances names them, and an exception's message may hold a
+name it was handed. The one exception is the eight failures of placement (a part too large,
+off the plate, too tall, too close, and their four forms found by Orca): they are the user's
+situation, not a fault of the service, and their lines in Sentry carry the code and the
+figures only, never the sentence. A serial number not in the relay's hands has no shape a
+pattern could catch, so the paths that hold one are all named in
+[the design's details](specs/2026-12-15-sentry-design-details.md#what-never-goes-to-sentry),
+and each passes the values it holds.
+
+**Who can read Sentry.** The organisation has one member, the owner, and the setup command
+refuses to go on otherwise; the coding agents read it with the token the owner made for
+them. Anyone holding the DSN can send to the project and spend the 5,000 errors a month the
+organisation shares with the statbotics mirror, so only the two services and the deploy
+command hold it, and spike protection is set on the project (that it bounds a flood is
+believed).
 
 **Printers.** The aim is that nobody outside a group can reach its printer.
 
@@ -818,7 +936,7 @@ its printer, change its access code or IP address, and a sent print starts by it
 for the small groups PenguinSlicer is meant for; permissions are added later if a group
 needs them.
 
-**Secrets.** There are five.
+**Secrets.** There are six.
 
 1. The Onshape app's client secret. (Its client identifier is not a secret: every user who
    signs in sees it in the address bar. It is a setting of the front server, and the log may
@@ -827,13 +945,17 @@ needs them.
 3. The relay's secret key, which signs the connectors' tokens.
 4. The credential with which the front server reads and writes the two buckets.
 5. The owner's own sign-in to Cloudflare, which reaches both buckets.
+6. The DSN, the address of the Sentry project, which lets its holder send to it and read
+   nothing.
 
 They are the one hosted environment's; the Onshape app also serves the development copy.
 The first four are environment variables of the front server, set in Railway, where every
-member of the Railway project can read them. The fifth is the owner's alone. The agents'
-own tokens for Railway and Cloudflare are kept with the owner's other secrets and reach a
-coding agent as environment variables; the log is read with the Cloudflare token. None is
-in the repository, a bucket, a log line or a page.
+member of the Railway project can read them. The fifth is the owner's alone. The sixth is an
+environment variable of both services, written by the setup command, which reads it from
+Sentry. The agents' own tokens for Railway, Cloudflare and Sentry are kept with the owner's
+other secrets and reach a coding agent as environment variables; the log is read with the
+Cloudflare token, and Sentry with the Sentry token, which no service holds. None is in the
+repository, a bucket, a log line, Sentry or a page.
 
 Without the first or the fourth (or the Onshape app's client identifier), the hosted front
 server still starts, in a stated reduced form (the owner's decision of Sat 2026-12-05, so
@@ -841,7 +963,9 @@ production can be brought up before those values exist): without the Onshape app
 nobody can sign in, a browser already signed in going on; without the R2 credential both
 buckets are on the container's own disk and nothing outlasts a deploy or a restart. It says
 so at every start, in its report of its joints and at the top of the deploy check's report.
-Without the second or the third, it does not start.
+Without the second or the third, it does not start. Neither service starts without the
+DSN while the setting that requires it is on, as it is hosted; Sentry is turned off only by
+the one off state of [the hosting guide](guides/hosting.md#turning-sentry-off).
 
 **Replacing a secret.** Every secret can be replaced, and a planned replacement
 interrupts nobody who uses PenguinSlicer within a week of it. Replacing any of the first four changes a setting of the front server, which restarts as
@@ -854,6 +978,7 @@ at any deploy.
 | The buckets' credentials | A new credential is made at Cloudflare and given to the front server, or for the read-only one to the owner's secrets, and the old one is then cancelled |
 | The Onshape app's secret | Onshape's developer portal makes a new secret for the same app. No cookie depends on it, so nobody is signed out |
 | The owner's sign-in to Cloudflare | Changed at Cloudflare; nothing in PenguinSlicer holds it |
+| The DSN | An agent makes a new client key for the project, the setup command writes its DSN to both services, both are deployed, and the old key is then revoked ([the deploy command's README](../deploy/README.md#sentry)). Nobody who uses PenguinSlicer notices; sends between the revoking and a container still holding the old key would be refused and counted as drops |
 
 The previous key of either pair is removed after one week, or sooner for the relay's
 secret key once every paired-printer record shows the current key. The front server
@@ -913,6 +1038,12 @@ Each of these is believed and not yet checked.
   renewals run one at a time and a spent token's new pair is shared, as
   [the front server's guide](../front/README.md#the-cookie-and-why-there-are-no-sessions)
   says.)
+- **What the real Sentry does.** Nothing had been sent to it by Wed 2026-12-16. That the
+  organisation takes a third project, that a log line as the services build it is kept,
+  that Sentry mails again for an error on a resolved issue, that a service at Railway can
+  send after a request is answered, and whether the slice service's work folder survives
+  Railway restarting its container are each believed until the calibration run
+  ([the plan's section](plans/2026-12-16-sentry-plan.md#the-calibration-run)).
 - **An Onshape account with no company or classroom.** What Onshape answers for one was
   not checked.
 - **Memory and disk.** What the front server uses with fifty held syncs and forty

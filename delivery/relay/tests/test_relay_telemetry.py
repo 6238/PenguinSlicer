@@ -881,6 +881,32 @@ def test_the_days_ceiling_drops_printer_messages_past_it_and_writes_one_line():
     assert len(bench.log.events('telemetry_day_full')) == 1
 
 
+def test_printer_messages_past_80_percent_of_the_days_bytes_write_one_line_a_day():
+    """`printer_messages_near_ceiling` (relay-caller.md, "What the front server's Sentry
+    sender reads"): once a UTC day for a connector whose printer messages pass 80 percent of
+    the day's bytes, with the day's bytes, the ceiling and the share; none below it."""
+    size = entry_size(pm(1))
+    settings = RelaySettings(telemetry_printer_message_day_bytes=10 * size)
+    bench = Bench(settings=settings).paired()
+    post(bench, with_messages([], [pm(seq) for seq in range(1, 9)]), token=bench.token)
+    assert bench.log.events('printer_messages_near_ceiling') == []        # 80 percent: not past
+    post(bench, with_messages([], [pm(9)]), token=bench.token)
+    [near] = bench.log.events('printer_messages_near_ceiling')
+    assert near == {'connector': CONNECTOR, 'group': GROUP, 'bytes_today': 9 * size,
+                    'limit': 10 * size, 'share': 0.9}
+    assert [comp for comp, event, _f in bench.log
+            if event == 'printer_messages_near_ceiling'] == ['relay']
+    post(bench, with_messages([], [pm(10), pm(11)]), token=bench.token)
+    assert len(bench.log.events('printer_messages_near_ceiling')) == 1    # once a day
+    bench.clock.advance(24 * 3600)
+    bench.relay.tick()
+    # Each of these is one byte larger (a two-digit seq): seven are under 80 percent.
+    post(bench, with_messages([], [pm(seq) for seq in range(12, 19)]), token=bench.token)
+    assert len(bench.log.events('printer_messages_near_ceiling')) == 1
+    post(bench, with_messages([], [pm(19), pm(20)]), token=bench.token)
+    assert len(bench.log.events('printer_messages_near_ceiling')) == 2    # the next day's
+
+
 def test_other_reports_are_kept_after_printer_messages_reach_the_days_ceiling():
     settings = RelaySettings(telemetry_printer_message_day_bytes=1)
     bench = Bench(settings=settings).paired()

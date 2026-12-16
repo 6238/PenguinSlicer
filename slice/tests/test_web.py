@@ -479,6 +479,17 @@ class TestSubmit:
                 create_app(work, start_sweeper=False, environ=environ)
             assert not work.exists()
 
+    def test_the_progress_interval_reaches_the_pool(self, work):
+        # The environ handed to create_app, not the process's environment, sets the interval
+        # of the slice job's progress lines.
+        app = create_app(work, start_sweeper=False, log=lambda entry: None,
+                         environ={"PENGUIN_SLICE_SENTRY_PROGRESS_S": "9"})
+        pool = app.extensions["penguin_slice_pool"]
+        try:
+            assert pool.progress_s == 9
+        finally:
+            pool.shutdown()
+
     def test_the_time_limit_set_fires_slice_timeout(self, tmp_path, monkeypatch, work, timers):
         # Phase 3, item 1: the time limit is the setting, given to Orca's timer (slicer.TIMER,
         # replaced), which the test fires.

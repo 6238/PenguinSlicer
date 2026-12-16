@@ -13,7 +13,7 @@ from . import limits, settings_table
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
-from .print_config import write_process_with_overrides
+from .print_config import NOZZLE_FLOWS, printer_profile, write_process_with_overrides
 from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, slice_plate
 
 MODEL_FILE = "plate.3mf"
@@ -71,11 +71,19 @@ class PlateConfiguration:
         return [warning for part in self.parts.values() for warning in part.warnings]
 
     def describe(self):
-        """The plate configuration for the server log: profiles, overrides, parts and instances."""
+        """The plate configuration for the server log: profiles, overrides, parts and instances,
+        and the slice job's start figures (contracts/slice-http-interface.md, "Fields the Sentry
+        sender reads"): `parts_bytes`, the sum of the parts' bytes in the part store;
+        `printer_profile` and `nozzle_flow`, the printer profile's name (the catalog's, else the
+        profile file's own) and its nozzle flow; `override_count`; and `supports`."""
+        profile_name, nozzle_flow = self._printer_figures()
+        sizes = [self.stored[ref].size for ref in self.parts if ref in self.stored]
         return {
             "plate_id": self.plate_id, "submission_id": self.submission_id,
             "printer": self.printer, "filament": self.filament, "process": self.process,
             "overrides": dict(self.overrides), "supports_on": self.supports_on,
+            "parts_bytes": sum(sizes) if sizes else None, "printer_profile": profile_name,
+            "nozzle_flow": nozzle_flow, "override_count": len(self.overrides), "supports": self.supports_on,
             "estimated_peak_mb": self.estimated_peak_mb, "memory_ceiling_mb": self.memory_ceiling_mb,
             "time_limit_s": self.time_limit_s, "expected_s": self.expected_s,
             "part_count": len(self.parts), "instance_count": len(self.instances),
@@ -86,6 +94,18 @@ class PlateConfiguration:
                 "warnings": [w["code"] for w in p.warnings]} for ref, p in self.parts.items()},
             "instances": [{"name": label, **instance} for label, instance in zip(self.labels, self.instances)],
         }
+
+    def _printer_figures(self):
+        """(printer profile name, nozzle flow) from the chosen printer profile; each None when
+        it cannot be read, never a failure: they are figures for the log."""
+        try:
+            profile = printer_profile(self.profiles)
+        except (OSError, ValueError, TypeError):
+            return self.printer, None
+        name = self.printer or (profile.get("name") if isinstance(profile.get("name"), str) else None)
+        flow = profile.get("nozzle_volume_type")
+        flow = flow[0] if isinstance(flow, list) and flow else flow
+        return name, NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None
 
 
 ONE_INSTANCE_MEMORY_REMEDY = "Split the part in CAD into smaller pieces, or simplify it, and slice again."
