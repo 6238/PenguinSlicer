@@ -40,6 +40,8 @@ def test_the_never_fields_are_dropped_by_name_at_any_depth_and_every_other_field
 def test_a_parts_name_is_dropped_on_its_upload_and_the_pairing_code_on_a_pairing():
     assert sentry.Sender._never("name", "part_uploaded")
     assert not sentry.Sender._never("name", "following_failed")
+    # A sliced file's description ("3 instances of Bracket") names the parts, on any line.
+    assert sentry.Sender._never("description", "following_failed")
     assert sentry.Sender._never("code", "pair")
     assert not sentry.Sender._never("code", "error")
 

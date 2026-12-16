@@ -159,7 +159,7 @@ NAMED = {"front": "front server", "relay": "relay", "connector": "printer connec
 NEVER_FIELDS = frozenset({
     # Part and instance names as fields, and the panel's picks.
     "parts", "instances", "where", "part", "instance", "other_instance", "missing_parts",
-    "picks",
+    "picks", "description",
     # Geometry and file contents.
     "body", "size_mm", "volume_mm3", "triangles", "sha256", "part_sha256",
     # Secrets.
